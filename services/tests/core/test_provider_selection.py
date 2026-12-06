@@ -178,3 +178,11 @@ def test_production_explicit_opt_outs_accept_no_push_and_self_attested_seals():
                                       "seal_tsa_url": "", "seal_timestamp_network": False,
                                       "seal_allow_self_attested": True})
     assert s.problems() == []
+
+
+def test_regtest_needs_the_explicit_test_server_opt_out():
+    assert Settings(env="production", **{**REAL, "escrow_btc_network": "regtest",
+                                         "escrow_btc_allow_regtest": True}).problems() == []
+    probs = Settings(env="production", **{**REAL, "escrow_btc_network": "signet",
+                                          "escrow_btc_allow_regtest": True}).problems()
+    assert any("AGORA_ESCROW_BTC_NETWORK" in p for p in probs), probs

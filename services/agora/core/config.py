@@ -81,6 +81,9 @@ class Settings(BaseSettings):
     escrow_btc_fee_rate_sat_vb: float = 2.0
     escrow_btc_min_conf: int = 1
     escrow_btc_fee_address: str = ""  # Agora's revenue address for the platform-fee output
+    # Explicit opt-out for a private TEST server whose node runs regtest (worthless coins): production then accepts
+    # AGORA_ESCROW_BTC_NETWORK=regtest instead of refusing it. Never set this where real people deal.
+    escrow_btc_allow_regtest: bool = False
 
     # Fine-tuning labs (module ftlabs). fake | torch (needs the `.[training]` extra on the training host).
     ftlabs_backend: str = "fake"
@@ -203,10 +206,11 @@ class Settings(BaseSettings):
                 out.append("AGORA_ZENODO_URL must be set explicitly (the default is the Zenodo SANDBOX: test DOIs)")
             if _on(self.publishing_real) and self.crossref_prefix and not self.crossref_url:
                 out.append("AGORA_CROSSREF_URL must be set explicitly (the default is Crossref's TEST deposit endpoint)")
+            regtest_ok = self.escrow_btc_allow_regtest and self.escrow_btc_network == "regtest"
             if self.escrow_chain_provider.strip().lower() == "bitcoin_core" and self.escrow_btc_network not in (
-                    "mainnet", "testnet"):
+                    "mainnet", "testnet") and not regtest_ok:
                 out.append("AGORA_ESCROW_BTC_NETWORK must be set explicitly in production (default regtest: worthless "
-                           "coins); mainnet for real deals")
+                           "coins); mainnet for real deals, or AGORA_ESCROW_BTC_ALLOW_REGTEST=true on a private test server")
             if not (self.seal_tsa_url or self.seal_ots_calendars) and not self.seal_allow_self_attested:
                 out.append("seals would only carry Agora's own clock: set AGORA_SEAL_TSA_URL or AGORA_SEAL_OTS_CALENDARS "
                            "(with AGORA_SEAL_TIMESTAMP_NETWORK=true), or AGORA_SEAL_ALLOW_SELF_ATTESTED=true")
