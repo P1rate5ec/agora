@@ -12,6 +12,10 @@ const WEB = env.AGORA_LIVE_WEB_URL;
 const API = env.AGORA_LIVE_API_URL;
 const KC = env.AGORA_LIVE_KEYCLOAK_URL;
 const PASSWORD = env.AGORA_LIVE_WEB_PASSWORD;
+// Overridable so a deployment can use fresh members per run (infra/deploy/test-server/e2e.sh).
+const ADA_U = env.AGORA_LIVE_ADA || "weblive-ada";
+const BEA_U = env.AGORA_LIVE_BEA || "weblive-bea";
+const CY_U = env.AGORA_LIVE_CY || "forms-cy";
 const SHOTS = env.AGORA_LIVE_WEB_SHOTS || "/tmp/agora-screens/shots";
 if (!(WEB && API && KC && PASSWORD)) {
   console.log("SKIP: needs the live-local harness (scripts/live_screens.sh)");
@@ -88,8 +92,8 @@ async function setUpDevice(m, pass) {
 }
 
 const browser = await chromium.launch({ args: ["--disable-dev-shm-usage"] });
-const ada = await member(browser, "weblive-ada");
-const bea = await member(browser, "weblive-bea");
+const ada = await member(browser, ADA_U);
+const bea = await member(browser, BEA_U);
 
 await step("both members sign in; bea connects with ada", async () => {
   await signIn(ada);
@@ -116,7 +120,7 @@ await step("secure: both set up a device in the browser; only public keys reach 
 
 await step("secure: ada sends a disappearing message; the mailbox holds only a PGP MESSAGE", async () => {
   const { page } = ada;
-  await page.getByLabel(new RegExp(`weblive-bea ${RUN}`)).check();
+  await page.getByLabel(new RegExp(`${BEA_U} ${RUN}`)).check();
   await page.getByRole("button", { name: "Start" }).click();
   const thread = page.getByRole("region", { name: /Conversation with/ });
   await thread.getByLabel("Message", { exact: true }).fill(`soil samples arrive Tuesday ${RUN}`);
@@ -134,7 +138,7 @@ await step("secure: ada sends a disappearing message; the mailbox holds only a P
 await step("secure: bea decrypts it, sees the expiry, and both see the same safety number", async () => {
   const { page } = bea;
   await page.getByRole("button", { name: "Check for messages" }).click();
-  await page.getByRole("button", { name: new RegExp(`weblive-ada ${RUN}`) }).click();
+  await page.getByRole("button", { name: new RegExp(`${ADA_U} ${RUN}`) }).click();
   const thread = page.getByRole("region", { name: /Conversation with/ });
   await thread.getByText(`soil samples arrive Tuesday ${RUN}`).waitFor({ timeout: 20000 });
   await thread.getByText(/disappears in/).first().waitFor();
@@ -167,7 +171,7 @@ await step("secure: after reload the device unlocks with the passphrase and keep
   await page.getByLabel("Passphrase").fill(`ada passphrase ${RUN}`);
   await page.getByRole("button", { name: "Unlock" }).click();
   await page.getByText(/Device unlocked/).waitFor({ timeout: 30000 });
-  await page.getByRole("button", { name: new RegExp(`weblive-bea ${RUN}`) }).click();
+  await page.getByRole("button", { name: new RegExp(`${BEA_U} ${RUN}`) }).click();
   await page.getByRole("list", { name: "Messages" }).getByText(`great, thanks ${RUN}`).waitFor();
 });
 

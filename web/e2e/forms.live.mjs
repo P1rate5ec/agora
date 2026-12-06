@@ -12,6 +12,10 @@ const WEB = env.AGORA_LIVE_WEB_URL;
 const API = env.AGORA_LIVE_API_URL;
 const KC = env.AGORA_LIVE_KEYCLOAK_URL;
 const PASSWORD = env.AGORA_LIVE_WEB_PASSWORD;
+// Overridable so a deployment can use fresh members per run (infra/deploy/test-server/e2e.sh).
+const ADA_U = env.AGORA_LIVE_ADA || "weblive-ada";
+const BEA_U = env.AGORA_LIVE_BEA || "weblive-bea";
+const CY_U = env.AGORA_LIVE_CY || "forms-cy";
 if (!(WEB && API && KC && PASSWORD)) {
   console.log("SKIP: needs the live-local harness (scripts/live_forms.sh)");
   process.exit(0);
@@ -93,10 +97,17 @@ async function submit(m, { slug, form, group, values = {}, files = {}, click = [
   await f.waitFor({ timeout: 15000 });
   for (const [name, v] of Object.entries(values)) {
     const el = f.locator(`[name="${name}"]`);
+    if ((await el.count()) > 1 && (await el.first().getAttribute("type")) === "checkbox") {
+      // A checkbox group (e.g. CRediT roles): tick each listed value.
+      for (const one of String(v).split(",").map((x) => x.trim())) await f.locator(`[name="${name}"][value="${one}"]`).check();
+      continue;
+    }
     const tag = await el.evaluate((n) => n.tagName);
     if (tag === "SELECT") {
-      await el.locator("option", { hasText: String(v) }).first().waitFor({ state: "attached", timeout: 15000 });
-      await el.selectOption({ label: String(v) }).catch(() => el.selectOption(String(v)));
+      // Person pickers show names and keep the id as the option value, so match either.
+      const opt = el.locator(`option[value="${String(v)}"]`).or(el.locator("option", { hasText: String(v) }));
+      await opt.first().waitFor({ state: "attached", timeout: 15000 });
+      await el.selectOption(String(v)).catch(() => el.selectOption({ label: String(v) }));
     } else await el.fill(String(v));
   }
   for (const [name, content] of Object.entries(files))
@@ -128,9 +139,9 @@ async function lists(m, slug, group) {
 }
 
 const browser = await chromium.launch();
-const ada = await member(browser, "weblive-ada");
-const bea = await member(browser, "weblive-bea");
-const cy = await member(browser, "forms-cy");
+const ada = await member(browser, ADA_U);
+const bea = await member(browser, BEA_U);
+const cy = await member(browser, CY_U);
 const G = { ada: `Ada lab ${RUN}`, solo: `Ada solo ${RUN}`, bea: `Bea lab ${RUN}` };
 const st = {};
 
@@ -153,7 +164,7 @@ await step("groups: ada creates a group with bea from Chats & groups", async () 
   await page.goto(`${WEB}/chats`);
   await page.getByRole("button", { name: "New group" }).click();
   await page.getByLabel("Group name").fill(G.ada);
-  await page.getByLabel(new RegExp(`weblive-bea ${RUN}`)).check();
+  await page.getByLabel(new RegExp(`${BEA_U} ${RUN}`)).check();
   const resp = page.waitForResponse((r) => r.url() === `${API}/v1/groups` && r.request().method() === "POST");
   await page.getByRole("button", { name: "Create group" }).click();
   const r = await resp;
