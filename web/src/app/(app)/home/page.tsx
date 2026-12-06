@@ -18,11 +18,14 @@ export default function HomePage() {
   const forYou = useApi(() => feed.forYouTimeline());
   const sugg = useApi(() => feed.suggestions());
   const current = tab === "following" ? timeline : forYou;
+  // Posting needs a linked feed: show the one-click connect where the composer would be, instead of letting the
+  // member write a post that can only fail.
+  const unlinked = timeline.data?.feed_linked === false;
 
   return (
     <>
       <PageHeader title="Home" subtitle="Posts from people you follow, plus picks from Agora." />
-      <Composer onPosted={() => { timeline.reload(); setTab("following"); }} />
+      {unlinked ? <FeedLinkCard /> : <Composer onPosted={() => { timeline.reload(); setTab("following"); }} />}
       <BlindSpotCard />
       <div className="tabs" role="tablist" aria-label="Feed">
         <button role="tab" id="tab-following" aria-controls="panel" aria-selected={tab === "following"} onClick={() => setTab("following")}>Following</button>
@@ -30,7 +33,7 @@ export default function HomePage() {
       </div>
       <div className="stack">
         <section id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-          {current.data?.feed_linked === false ? <FeedLinkCard />
+          {current.data?.feed_linked === false ? <p className="muted">Your timeline shows up here once your feed is connected.</p>
             : (
               <Async state={current} empty={(d) => d.items.length === 0}>
                 {(d) => d.items.map((s) => <StatusCard key={s.id} s={s} />)}

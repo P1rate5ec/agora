@@ -37,10 +37,10 @@ describe("SuggestionCard", () => {
 
 describe("BlockReport", () => {
   it("blocks after confirmation and files a report", async () => {
-    vi.spyOn(window, "confirm").mockReturnValue(true);
     const user = userEvent.setup();
     render(<BlockReport targetId="u_lin" userId="u_lin" name="Lin" />);
     await user.click(screen.getByRole("button", { name: "Block" }));
+    await user.click(screen.getByRole("button", { name: "Block Lin" }));
     expect(await screen.findByText("Lin is blocked.")).toBeInTheDocument();
     expect(mockDb().blocks).toContain("u_lin");
     await user.click(screen.getByRole("button", { name: "Report" }));

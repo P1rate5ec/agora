@@ -72,6 +72,18 @@ export const profile = {
       await http.patch<Wire>("/profile/me", { visibility: data.visibility });
     }
   },
+  /** After the last UI step: any required API step the member left empty with "Next" counts as skipped (they can
+   * fill it in later from Profile). Without this the server keeps `completed: false` and the app sends the member
+   * back to step 1 forever. Returns the final state. */
+  finishOnboarding: async (): Promise<OnboardingState> => {
+    let state = await http.get<OnboardingState>("/profile/onboarding");
+    for (const s of state.steps) {
+      if (!s.complete && !s.skipped && !s.optional) {
+        state = await http.put<OnboardingState>("/profile/onboarding", { step: s.step, data: {}, skip: true });
+      }
+    }
+    return state;
+  },
   taxonomy: (kind: "fields" | "methods" | "topics", q = "") =>
     http.get<{ kind: string; items: string[] }>("/profile/taxonomy", { kind, q }),
 };

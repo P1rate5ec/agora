@@ -3,6 +3,7 @@ import { useState } from "react";
 import { escrow, type Deal } from "@/lib/api/escrow";
 import { ArbiterAnswer, ArbiterDecision, btc, Cosign, Funding, KeyForm, SellerPayouts } from "./EscrowPanels";
 import { StatusTag } from "@/components/ui";
+import { AskButton } from "@/components/Confirm";
 
 export function money(minor: number, currency: string): string {
   if (currency === "BTC") return btc(minor);  // crypto deals are in satoshis
@@ -57,7 +58,7 @@ export function DealCard({ deal, onChange }: { deal: Deal; onChange: (d: Deal) =
                 <span>{m.description || `Milestone ${m.position + 1}`} · {money(m.amount_minor, deal.currency)} <StatusTag status={m.state} /></span>
                 <span className="row">
                   {role === "seller" && deal.state === "in_progress" && m.state === "pending" && (
-                    <button className="btn btn-sm" onClick={() => act(() => escrow.deliver(deal.id, m.id, window.prompt("Delivery note") ?? ""))}>Mark delivered</button>
+                    <AskButton label="Mark delivered" prompt="Delivery note (optional)" submitLabel="Mark delivered" onSubmit={(note) => act(() => escrow.deliver(deal.id, m.id, note))} />
                   )}
                   {role === "buyer" && m.state === "delivered" && (
                     <button className="btn btn-sm btn-primary" onClick={() => act(() => escrow.approve(deal.id, m.id))}>Approve and release</button>
@@ -75,7 +76,7 @@ export function DealCard({ deal, onChange }: { deal: Deal; onChange: (d: Deal) =
         {deal.state === "funded" && role === "seller" && <button className="btn" onClick={() => act(() => escrow.start(deal.id))}>Start work</button>}
         {["draft", "proposed", "accepted"].includes(deal.state) && party && <button className="btn btn-danger" onClick={() => act(() => escrow.cancel(deal.id))}>Cancel</button>}
         {["funded", "in_progress"].includes(deal.state) && party && (
-          <button className="btn btn-danger" onClick={() => { const s = window.prompt("What went wrong?"); if (s) void act(() => escrow.dispute(deal.id, s)); }}>Open dispute</button>
+          <AskButton label="Open dispute" className="" danger required prompt="What went wrong?" submitLabel="Open dispute" onSubmit={(s) => act(() => escrow.dispute(deal.id, s))} />
         )}
       </div>
       {err && <p role="alert" className="alert alert-error">{err}</p>}

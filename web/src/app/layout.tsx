@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
+import { headers } from "next/headers";
 import { RuntimeConfig } from "./RuntimeConfig";
 
 export const metadata: Metadata = {
@@ -24,11 +25,18 @@ export const viewport: Viewport = {
 /** Applies the stored theme (ThemeToggle, key "agora.theme") before first paint, so the page never flashes Dusk. */
 const THEME_SCRIPT = `try{var t=localStorage.getItem("agora.theme");if(t==="dusk")t="dark";if(t==="dark"||t==="light"||t==="sumi")document.documentElement.setAttribute("data-theme",t)}catch(e){}`;
 
+/** The theme script needs the per-request CSP nonce (src/proxy.ts); without it the browser blocks it and the stored
+ * theme only applies after hydration (a visible flash). */
+async function ThemeScript() {
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+  return <script id="agora-theme" nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />;
+}
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script id="agora-theme" dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <ThemeScript />
         <RuntimeConfig />
       </head>
       <body>

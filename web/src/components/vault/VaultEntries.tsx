@@ -8,6 +8,7 @@ import { decryptEntry, decryptMeta, encryptEntry, unwrapKey, wrapKey, type Ident
 import { timeAgo, EmptyState, StatusTag } from "@/components/ui";
 import { downloadJson } from "./download";
 import { Watermarked } from "./Watermarked";
+import { ConfirmButton } from "@/components/Confirm";
 
 interface Opened { id: string; title: string; text: string }
 
@@ -58,7 +59,6 @@ export function VaultEntries({ identity }: { identity: Identity }) {
     }
   }
   async function remove(id: string) {
-    if (!window.confirm("Delete this entry and all its shares? The seal (a bare hash) stays as evidence.")) return;
     await vault.remove(id).catch((x: unknown) => setErr(x instanceof Error ? x.message : "Failed"));
     list.reload();
   }
@@ -99,7 +99,7 @@ export function VaultEntries({ identity }: { identity: Identity }) {
                       <button className="btn btn-sm" onClick={() => open(e)}>View</button>
                       <button className="btn btn-sm" onClick={() => setSharing(sharing === e.id ? null : e.id)}>Share</button>
                       <button className="btn btn-sm" onClick={() => proof(e.id)}>Download proof</button>
-                      <button className="btn btn-sm btn-danger" onClick={() => remove(e.id)}>Delete</button>
+                      <ConfirmButton label="Delete" yesLabel="Delete" question="Delete this entry and all its shares? The seal (a bare hash) stays as evidence." onConfirm={() => remove(e.id)} />
                     </div>
                   </div>
                   {sharing === e.id && <ShareForm entryId={e.id} identity={identity} onDone={() => setSharing(null)} />}

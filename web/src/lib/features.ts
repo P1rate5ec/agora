@@ -19,9 +19,11 @@ export const NAV_GROUPS: NavGroup[] = ["Discover", "Groups", "Research tools", "
  * the browser) sent as `[{user_id: <me>, public_key}]`. `installs`: the workspace field and tool-bundle picker
  * (src/components/WorkspaceInstalls.tsx); its value is spread into the body as fields, bundles, tools,
  * with_optional and tiers (nothing is sent when nothing is picked).
+ * `person`: pick one of your connections by name (or paste a member id); sends the user id.
+ * `multi`: tick any of `options`; sends the ticked values as a list.
  */
 export type FieldType = "text" | "textarea" | "number" | "select" | "checkbox" | "list" | "date" | "file-sha256" | "key-b64" | "json"
-  | "group" | "admin-key" | "installs";
+  | "group" | "admin-key" | "installs" | "person" | "multi";
 export interface Field {
   name: string;
   label: string;
@@ -41,6 +43,8 @@ export interface Field {
   /** select: load the options at runtime from this GET (relative to /v1): `key` names an array (or a single string)
    * in the response, `value`/`label` the item keys. `options` is the fallback. */
   optionsFrom?: { path: string; key: string; value?: string; label?: string };
+  /** person: also offer "Me" at the top of the list. */
+  includeMe?: boolean;
   /** Value the contract test (and docs) use for this field; defaults to a value derived from the type. */
   example?: unknown;
 }
@@ -208,8 +212,11 @@ const WAVE1_FEATURES: Feature[] = [
           { name: "subject_id", label: "Project or paper", required: true },
           { name: "kind", label: "Kind", type: "select", options: ["code", "data", "writing", "analysis", "review", "idea", "other"], required: true },
           { name: "description", label: "Description", type: "textarea" },
-          { name: "credit_roles", label: "CRediT roles (comma separated)", type: "list", example: ["Software", "Formal analysis"],
-            hint: "Conceptualization, Data curation, Formal analysis, Funding acquisition, Investigation, Methodology, Project administration, Resources, Software, Supervision, Validation, Visualization, Writing - original draft, Writing - review & editing" },
+          { name: "credit_roles", label: "CRediT roles", type: "multi", example: ["Software", "Formal analysis"],
+            options: ["Conceptualization", "Data curation", "Formal analysis", "Funding acquisition", "Investigation", "Methodology",
+              "Project administration", "Resources", "Software", "Supervision", "Validation", "Visualization",
+              "Writing - original draft", "Writing - review & editing"],
+            hint: "Leave all unticked to use the usual roles for the kind you picked." },
           { name: "links", label: "Links (comma separated)", type: "list", example: ["https://example.org/commit/1"] },
         ] },
       },
@@ -359,7 +366,7 @@ const WAVE1_FEATURES: Feature[] = [
         create: { label: "New split plan", path: "/payments/groups/{group_id}/plans", fields: [
           { name: "name", label: "Name" },
           { name: "mode", label: "Mode", type: "select", options: ["equal", "single"], required: true, hint: "equal: every member pays the same share; single: one member pays" },
-          { name: "payer_user_id", label: "Payer (user id, single mode only)", example: "$me" },
+          { name: "payer_user_id", label: "Payer (single mode only)", type: "person", includeMe: true, example: "$me" },
           { name: "monthly_amount_minor", label: "Monthly amount (cents)", type: "number", required: true },
           { name: "currency", label: "Currency", type: "select", options: ["USD", "CAD", "EUR"] },
         ] },
@@ -388,7 +395,7 @@ const WAVE1_FEATURES: Feature[] = [
           { name: "plan", label: "Plan", type: "select", options: ["small-1c-2g"], optionsFrom: { path: "/workspaces/catalog", key: "plans", value: "id", label: "id" }, required: true },
           { name: "template", label: "Template", type: "select", required: true, optionsFrom: { path: "/workspaces/catalog", key: "templates", value: "id", label: "label" },
             options: ["notebooks", "files", "code", "mix", "lab-datascience", "lab-latex", "lab-git", "lab-bioinformatics", "lab-gpu-ml"] },
-          { name: "upload_rules", label: "Upload rules (comma separated, optional)", type: "list", example: ["malware_scan"], hint: "malware_scan, strip_metadata, redact_personal_data" },
+          { name: "upload_rules", label: "Upload rules (optional)", type: "multi", example: ["malware_scan"], options: ["malware_scan", "strip_metadata", "redact_personal_data"] },
           { name: "admin_keys", label: "Your admin public key (X25519)", type: "admin-key", required: true,
             hint: "Each admin's key; Agora stores public keys only. Generate one here and save the private key, or paste an age1… recipient." },
           { name: "installs", label: "Tool bundles (optional)", type: "installs",
@@ -415,7 +422,7 @@ const WAVE1_FEATURES: Feature[] = [
       {
         title: "Given", list: "/assists/given", titleKeys: ["text"], metaKeys: ["status", "receiver_id"],
         create: { label: "Give an assist", path: "/assists", fields: [
-          { name: "receiver_id", label: "Who helped you (user id)", required: true, example: "$user" },
+          { name: "receiver_id", label: "Who helped you", type: "person", required: true, example: "$user" },
           { name: "text", label: "What they did and what it unblocked", type: "textarea", required: true, hint: "At least 40 characters",
             example: "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission." },
           { name: "link", label: "Link (URL or DOI)", example: "https://example.org/notes" },

@@ -4,6 +4,7 @@ import { securemsg, type SecureConfig, type Suite } from "@/lib/api/securemsg";
 import { SecureDevice, hasDevice } from "@/lib/securemsg/client";
 import { forgetBlob, MIN_PASSPHRASE, type KeyValueStore } from "@/lib/securemsg/localStore";
 import { Glyph } from "@/components/Glyph";
+import { ConfirmButton } from "@/components/Confirm";
 
 export const MODE_LABELS: Record<Suite, string> = {
   openpgp: "Standard (OpenPGP)",
@@ -49,7 +50,7 @@ export function DeviceSetup({ userId, config, store, onReady }: {
     });
   }
   function forget() {
-    if (!existing || !window.confirm("Remove this device? Messages stored on it are deleted and cannot be recovered.")) return;
+    if (!existing) return;
     void guard(async () => {
       await securemsg.revoke(existing.device_id).catch(() => undefined);
       forgetBlob(store, userId);
@@ -66,7 +67,7 @@ export function DeviceSetup({ userId, config, store, onReady }: {
         {err && <p role="alert" className="alert alert-error">{err}</p>}
         <div className="row">
           <button className="btn btn-primary" disabled={busy}>{busy ? "Unlocking…" : "Unlock"}</button>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={forget} disabled={busy}>Remove this device</button>
+          <ConfirmButton label="Remove this device" disabled={busy} yesLabel="Remove" question="Remove this device? Messages stored on it are deleted and cannot be recovered." onConfirm={forget} />
         </div>
       </form>
     );

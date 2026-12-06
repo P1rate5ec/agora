@@ -78,7 +78,7 @@ function InterviewBox({ iv }: { iv: Interview }) {
     <div className="alert stack">
       <strong>Intro call</strong>
       {iv.conversation_id && <a href={dmUrl(iv.conversation_id)} target="_blank" rel="noreferrer">Open the intro chat</a>}
-      {iv.jitsi_url && <a href={iv.jitsi_url} target="_blank" rel="noreferrer">Join the video call (Jitsi)</a>}
+      {iv.jitsi_url && <a href={iv.jitsi_url} target="_blank" rel="noreferrer">Join the video call</a>}
       <div className="row">
         <span className="small">After the call: good fit?</span>
         <button type="button" className="btn btn-sm" onClick={() => rate(true)} disabled={!!rated}>Yes</button>

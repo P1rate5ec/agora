@@ -6,6 +6,7 @@ import { useApi } from "@/lib/useApi";
 import { Async, StatusTag } from "@/components/ui";
 import { ResultsView } from "./ResultsView";
 import { paymentLabel } from "./SurveyLists";
+import { ConfirmButton } from "@/components/Confirm";
 
 function downloadText(name: string, text: string, type: string) {
   const url = URL.createObjectURL(new Blob([text], { type }));
@@ -43,7 +44,6 @@ export function SurveyManage({ survey, onChange }: { survey: OwnedSurvey; onChan
   });
   const close = () => act(async () => onChange(await surveys.close(s.id)));
   const remove = () => act(async () => {
-    if (!window.confirm("Delete this survey and every answer? This cannot be undone.")) return;
     await surveys.remove(s.id);
     router.push("/surveys");
   });
@@ -76,7 +76,7 @@ export function SurveyManage({ survey, onChange }: { survey: OwnedSurvey; onChan
           {s.status === "draft" && <button type="button" className="btn btn-primary" disabled={busy} onClick={publish}>{s.audience === "agora" && !s.paid ? `Pay and publish` : "Publish"}</button>}
           {["live", "paused", "in_review"].includes(s.status) && <button type="button" className="btn" disabled={busy} onClick={close}>Close now</button>}
           {s.status === "closed" && <button type="button" className="btn btn-sm" disabled={busy} onClick={exportJson}>Download summary (JSON)</button>}
-          <button type="button" className="btn btn-sm btn-danger" disabled={busy} onClick={remove}>Delete survey and answers</button>
+          <ConfirmButton label="Delete survey and answers" disabled={busy} yesLabel="Delete" question="Delete this survey and every answer? This cannot be undone." onConfirm={remove} />
         </div>
       </section>
       <section className="card stack" aria-label="Questions">
