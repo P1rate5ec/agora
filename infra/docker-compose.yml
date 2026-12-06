@@ -130,6 +130,8 @@ services:
       # Signs per-viewer Jitsi room tokens (services/agora/core/meetings.py reads these straight from the environment).
       AGORA_JITSI_APP_ID: ${AGORA_JITSI_APP_ID:-agora}
       AGORA_JITSI_APP_SECRET: ${AGORA_JITSI_APP_SECRET}
+      # The web app calls the API from app.<domain>; without this the browser blocks every call (found 2026-12-06).
+      AGORA_CORS_ORIGINS: ${PUBLIC_SCHEME}://app.${DOMAIN}
     # No Docker socket is mounted here, ever. Payment/hosting/signing credentials only via the transitional file.
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]

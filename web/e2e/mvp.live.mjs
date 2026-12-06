@@ -3,6 +3,8 @@
 // the env vars below); skipped (exit 0) without them. Not part of `npm test`.
 //   AGORA_LIVE_WEB_URL, AGORA_LIVE_API_URL, AGORA_LIVE_KEYCLOAK_URL, AGORA_LIVE_ZULIP_EDGE, AGORA_LIVE_MASTODON_EDGE,
 //   AGORA_LIVE_WEB_PASSWORD, AGORA_LIVE_WEB_SHOTS (screenshot folder)
+// Against a real deployment (infra/deploy/test-server) leave both *_EDGE unset and set AGORA_LIVE_CHAT_HOST /
+// AGORA_LIVE_SOCIAL_HOST to the engines' public names (chat.<domain>, social.<domain>): no request rewriting then.
 // Two Keycloak members (weblive-ada, weblive-bea) sign in, onboard, see each other in matching, connect (Bea sends,
 // Ada accepts), open the intro chat, Ada creates a group with Bea, both connect their feed (OAuth consent on the feed
 // engine), Ada posts, and notifications are checked. Each step is reported PASS/FAIL; the exit code is the number of
@@ -18,8 +20,11 @@ const KC = env.AGORA_LIVE_KEYCLOAK_URL;
 const ZEDGE = env.AGORA_LIVE_ZULIP_EDGE;
 const MEDGE = env.AGORA_LIVE_MASTODON_EDGE;
 const PASSWORD = env.AGORA_LIVE_WEB_PASSWORD;
+const DEPLOYED = !ZEDGE && !MEDGE;
+const CHAT_HOST = env.AGORA_LIVE_CHAT_HOST || "chat.localhost";
+const SOCIAL_HOST = env.AGORA_LIVE_SOCIAL_HOST || "social.localhost";
 const SHOTS = env.AGORA_LIVE_WEB_SHOTS || "/tmp/agora-web-live";
-if (!(WEB && API && KC && ZEDGE && MEDGE && PASSWORD)) {
+if (!(WEB && API && KC && PASSWORD && (DEPLOYED ? env.AGORA_LIVE_CHAT_HOST : ZEDGE && MEDGE))) {
   console.log("SKIP: needs the live-local harness (scripts/live_web.sh)");
   process.exit(0);
 }
@@ -131,7 +136,7 @@ async function apiAs(page, method, path, body) {
 
 async function member(browser, username) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
-  await mapEngines(context);
+  if (!DEPLOYED) await mapEngines(context);
   const page = await context.newPage();
   page.on("pageerror", (e) => console.log(`  [${username}] page error: ${e.message}`));
   page.on("response", (r) => {
@@ -262,13 +267,13 @@ async function openChat(m, href) {
   await tab.waitForURL((u) => /\/login\//.test(u.pathname), { timeout: 8000 }).catch(() => undefined);
   if (/\/login\//.test(tab.url())) {
     await tab.locator("form[action='/accounts/login/social/oidc'] button").first().click();
-    await tab.waitForURL((u) => u.href.startsWith(KC) || (u.host === "chat.localhost" && !/^\/(login|complete|accounts)\//.test(u.pathname)),
+    await tab.waitForURL((u) => u.href.startsWith(KC) || (u.host === CHAT_HOST && !/^\/(login|complete|accounts)\//.test(u.pathname)),
       { timeout: 30000 });
     if (tab.url().startsWith(KC)) {
       if (await tab.locator("#username").count()) {
         await tab.fill("#username", m.username); await tab.fill("#password", PASSWORD); await tab.click("#kc-login");
       }
-      await tab.waitForURL((u) => u.host === "chat.localhost" && !/^\/(login|complete|accounts)\//.test(u.pathname), { timeout: 30000 });
+      await tab.waitForURL((u) => u.host === CHAT_HOST && !/^\/(login|complete|accounts)\//.test(u.pathname), { timeout: 30000 });
     }
     await tab.waitForLoadState("load").catch(() => undefined);
     const cont = tab.getByRole("button", { name: "Continue" });
@@ -352,7 +357,7 @@ async function connectFeed(m, shotPrefix) {
     await page.waitForTimeout(1000);
     await page.waitForLoadState("load").catch(() => undefined);
     const u = new URL(page.url());
-    const feedHost = u.host === "social.localhost" || u.host === "localhost";  // LOCAL_DOMAIN redirects
+    const feedHost = u.host === SOCIAL_HOST || u.host === "localhost";  // LOCAL_DOMAIN redirects
     seen.push(`${u.host}${u.pathname}`);
     const authorize = page.getByRole("button", { name: /Authori[sz]e/ });
     if (feedHost && u.pathname === "/auth/sign_in") {
