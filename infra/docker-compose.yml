@@ -374,9 +374,9 @@ services:
       SECRETS_email_password: ${SMTP_PASSWORD}
       SECRETS_s3_secret_key: ${MINIO_APP_SECRET_KEY}
       SECRETS_s3_key: ${MINIO_APP_ACCESS_KEY}
-      DISABLE_HTTPS: "true"
-      SSL_CERTIFICATE_GENERATION: ""
-      TRUSTED_PROXY_IPS: "172.16.0.0/12"
+      # 12.x image: HTTP only is the default when CERTIFICATES is unset (Caddy terminates TLS); the legacy
+      # DISABLE_HTTPS / SSL_CERTIFICATE_GENERATION names make the 12.x entrypoint refuse to start (found on first
+      # bring-up 2026-12-06). The trusted proxy range is LOADBALANCER_IPS in zulip/zulip.env.
       # Zulip-side values used by zulip/settings.snippet.py
       AGORA_DOMAIN: ${DOMAIN}
       AGORA_PUBLIC_SCHEME: ${PUBLIC_SCHEME}

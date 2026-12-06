@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Prepare infra/.env for the private test server. Usage (on the server, from infra/): deploy/test-server/setup.sh <domain>
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+domain="${1:?domain, e.g. agora.example.com}"
+[[ -f .env ]] || ./scripts/gen-secrets.sh
+set_kv() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >>.env; fi; }
+set_kv DOMAIN "$domain"
+set_kv PUBLIC_SCHEME https
+set_kv ACME_EMAIL ""
+set_kv SMTP_HOST mailpit
+set_kv SMTP_PORT 1025
+set_kv SMTP_USER ""
+set_kv SMTP_PASSWORD ""
+set_kv SMTP_FROM "no-reply@$domain"
+set_kv ZULIP_ADMIN_EMAIL "admin@$domain"
+ip="$(curl -fsS -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip || true)"
+[[ -n "$ip" ]] && set_kv JITSI_JVB_ADVERTISE_IP "$ip"
+# Self-hosted embedding model (downloaded once on the server; no text leaves it) and the fakes accepted on purpose
+# for this private test: no AI key yet, no real money, no Docker sandbox, no publishing/ORCID accounts.
+set_kv AGORA_EMBEDDING_MODEL nomic-ai/nomic-embed-text-v1.5
+set_kv AGORA_ALLOW_FAKE_PROVIDERS llm,escrow_card,escrow_chain,payments_card,payments_crypto,neutralground,travelinganalysis,score,referee,publishing_zenodo,publishing_doi,publishing_orcid,ftlabs
+for f in env/api-transitional.env env/worker-transitional.env; do
+  for kv in AGORA_SEAL_ALLOW_SELF_ATTESTED=true AGORA_PUSH_DISABLED=true AGORA_INTEGRATIONS_LIVE=1 AGORA_WORKSPACES_ACCESS=public AGORA_KEY_SERVICE=local_file AGORA_KEY_DIR=/app/.cache/agora-keys; do
+    k="${kv%%=*}"; if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$kv|" "$f"; else echo "$kv" >>"$f"; fi
+  done
+done
+# Caddyfile for this server: drop the ACME e-mail (optional for Let's Encrypt), send the bare domain to the app.
+grep -v 'email {\$ACME_EMAIL}' caddy/Caddyfile >deploy/test-server/Caddyfile.test
+printf '\n{$DOMAIN} {\n\tredir https://app.{$DOMAIN}{uri}\n}\n' >>deploy/test-server/Caddyfile.test
+echo "test-server .env ready for $domain"

@@ -1,0 +1,46 @@
+# Private test server overlay (phase 3). Used with infra/docker-compose.yml:
+#   docker compose -f docker-compose.yml -f deploy/test-server/compose.override.yml --profile all up -d
+# - mailpit catches ALL engine and Keycloak mail; nothing leaves the server. UI only on the host's 127.0.0.1:8025
+#   (reach it over an SSH tunnel). Not for production.
+# - Caddy reads the generated Caddyfile.test (setup.sh): no ACME e-mail, plus the bare DOMAIN redirecting to app.DOMAIN.
+services:
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    profiles: [all, proxy]
+    environment: {MP_SMTP_AUTH_ACCEPT_ANY: "1", MP_SMTP_AUTH_ALLOW_INSECURE: "1", MP_MAX_MESSAGES: "5000"}
+    ports: ["127.0.0.1:8025:8025"]
+    networks: [app]
+  zulip:
+    environment:
+      SETTING_EMAIL_USE_TLS: "False"
+  # quay.io/minio/minio tags are no longer public (401 on the pinned tag, 2026-12-06): Bitnami's legacy build of the
+  # same server from Docker Hub, as in infra/live-local/workspaces.yml. Its entrypoint runs the server itself.
+  minio:
+    image: bitnamilegacy/minio:2025.5.24-debian-12-r5
+    command: !reset []
+    environment:
+      MINIO_SKIP_CLIENT: "yes"
+      MINIO_CONSOLE_PORT_NUMBER: "9001"
+    volumes: !override
+      - minio-data:/bitnami/minio/data
+  caddy:
+    volumes:
+      - ./deploy/test-server/Caddyfile.test:/etc/caddy/Caddyfile:ro
+  # API image with the embedding runtime and the infra/ catalogue (services/Dockerfile notes).
+  api: &agora-build
+    build:
+      context: ../services
+      dockerfile: Dockerfile
+      args: {EXTRAS: embeddings}
+      additional_contexts: {infra: .}
+    volumes: [embed-cache:/app/.cache]
+  worker: *agora-build
+  migrate:
+    build:
+      context: ../services
+      dockerfile: Dockerfile
+      args: {EXTRAS: embeddings}
+      additional_contexts: {infra: .}
+volumes:
+  embed-cache:

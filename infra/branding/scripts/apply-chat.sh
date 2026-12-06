@@ -9,7 +9,7 @@
 # edge/README section in ../README.md and edge/zulip-brand.conf.
 set -euo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
-url="${ZULIP_URL:-http://localhost:58100}"; host="${ZULIP_HOST:-chat.localhost}"
+url="${ZULIP_URL:-http://localhost:58100}"; host="${ZULIP_HOST-chat.localhost}"  # empty = no Host override (production URL)
 name="${AGORA_NAME:-Agora}"; desc="${AGORA_DESCRIPTION:-Agora}"
 if [ -z "${ZULIP_API_KEY:-}" ]; then
   ctr="${ZULIP_CONTAINER:-agora-live-local-zulip-1}"
@@ -20,7 +20,8 @@ u = UserProfile.objects.filter(realm=r, is_bot=False, role=100, is_active=True).
 print("CRED", u.delivery_email, u.api_key)' 2>/dev/null | grep '^CRED')"
   ZULIP_EMAIL="$(echo "$out" | cut -d' ' -f2)"; ZULIP_API_KEY="$(echo "$out" | cut -d' ' -f3)"
 fi
-api() { curl -sS -u "$ZULIP_EMAIL:$ZULIP_API_KEY" -H "Host: $host" "$@"; }
+hdr=(); [ -n "$host" ] && hdr=(-H "Host: $host")
+api() { curl -sS -u "$ZULIP_EMAIL:$ZULIP_API_KEY" "${hdr[@]}" "$@"; }
 cur="$(api "$url/api/v1/server_settings" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d["realm_name"])')"
 api -X PATCH "$url/api/v1/realm" --data-urlencode "name=$name" --data-urlencode "description=$desc" >/dev/null
 api -X POST "$url/api/v1/realm/icon" -F "file=@$here/assets/agora-icon-512.png" >/dev/null
