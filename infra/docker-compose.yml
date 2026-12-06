@@ -49,10 +49,14 @@ x-agora-base: &agora-base
   AGORA_ALLOW_FAKE_PROVIDERS: ${AGORA_ALLOW_FAKE_PROVIDERS:-}
 
 x-agora-bridges: &agora-bridges
-  AGORA_ZULIP_URL: http://zulip:80
+  # The engines answer only under their public names (the chat engine picks its organization by Host; the feed engine
+  # checks Host and redirects plain http to https), so the bridges use those names. Caddy carries them as network
+  # aliases (service caddy), so this traffic stays on the Docker network (found on first bring-up 2026-12-06: bot
+  # calls to http://zulip:80 got 400, feed token exchange failed).
+  AGORA_ZULIP_URL: ${PUBLIC_SCHEME}://chat.${DOMAIN}
   AGORA_ZULIP_BOT_EMAIL: ${ZULIP_BOT_EMAIL}
   AGORA_ZULIP_BOT_API_KEY: ${ZULIP_BOT_API_KEY}
-  AGORA_MASTODON_URL: http://mastodon-web:3000
+  AGORA_MASTODON_URL: ${PUBLIC_SCHEME}://social.${DOMAIN}
   AGORA_MASTODON_ADMIN_TOKEN: ${MASTODON_ADMIN_TOKEN}
   # Members' browsers open the feed engine here; Agora's OAuth app on it links their accounts (infra/mastodon/README.md).
   AGORA_MASTODON_PUBLIC_URL: ${PUBLIC_SCHEME}://social.${DOMAIN}
@@ -178,7 +182,8 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     command: ["python", "-m", "agora.worker", "--poll", "30"]
-    networks: [app, data]
+    # edge: reaches the engines under their public names through Caddy (see AGORA_ZULIP_URL).
+    networks: [edge, app, data]
 
   # ---- Split-out workers (profile split-workers, off by default). They hold the credentials the public API must
   # not hold, and each runs only its own job group (`--only @<group>`, agora/jobs.py JOB_GROUPS). When enabling the
@@ -379,6 +384,10 @@ services:
       # 12.x image: HTTP only is the default when CERTIFICATES is unset (Caddy terminates TLS); the legacy
       # DISABLE_HTTPS / SSL_CERTIFICATE_GENERATION names make the 12.x entrypoint refuse to start (found on first
       # bring-up 2026-12-06). The trusted proxy range is LOADBALANCER_IPS in zulip/zulip.env.
+      # The engine's outgoing proxy (Smokescreen) refuses private addresses. Keycloak (sign-in) and the API (outgoing
+      # webhooks) are reached under their public names, which resolve to Caddy on the Docker network, so that range is
+      # allowed (12.x name; the harness used PROXY_ALLOW_RANGES on 11.6).
+      CONFIG_http_proxy__allow_ranges: "172.16.0.0/12"
       # Zulip-side values used by zulip/settings.snippet.py
       AGORA_DOMAIN: ${DOMAIN}
       AGORA_PUBLIC_SCHEME: ${PUBLIC_SCHEME}
@@ -633,7 +642,9 @@ services:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
-    networks: [edge]
+    networks:
+      edge:
+        aliases: ["chat.${DOMAIN}", "social.${DOMAIN}", "id.${DOMAIN}", "api.${DOMAIN}", "media.${DOMAIN}"]
 
 # edge: Caddy, engine-edge and every service Caddy proxies. app: service-to-service traffic (bridges, OIDC, S3).
 # data: databases and cache, internal (no route out, nothing public). exec: sandboxed execution, internal.

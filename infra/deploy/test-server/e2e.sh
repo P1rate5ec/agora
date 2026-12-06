@@ -1,16 +1,25 @@
 #!/usr/bin/env bash
-# Test server only: run the live browser walks (web/e2e/*.live.mjs) on the server itself against the public URLs,
-# in the official Playwright image. Screenshots go to /opt/agora/e2e-shots. Usage: e2e.sh [mvp|screens|forms|escrow]
+# Test server only: run a live browser walk (web/e2e/<name>.live.mjs) on the server itself against the public URLs,
+# in the official Playwright image. Each run signs up two FRESH Keycloak members (e2e-<run>-ada/-bea, random password
+# kept only in this process), so every walk starts from a new account. Screenshots: /opt/agora/e2e-shots.
+# Usage: e2e.sh [mvp|screens|forms|escrow]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-domain="$(sed -n 's/^DOMAIN=//p' .env)"; which="${1:-mvp}"
-pw="$(sudo awk '$1=="weblive-ada"{print $2}' /opt/agora/test-accounts.txt)"
-pwb="$(sudo awk '$1=="weblive-bea"{print $2}' /opt/agora/test-accounts.txt)"
-[ "$pw" = "$pwb" ] || { echo "weblive-ada and weblive-bea need the same password for the e2e (AGORA_LIVE_WEB_PASSWORD)"; }
+domain="$(sudo sed -n 's/^DOMAIN=//p' .env)"; which="${1:-mvp}"; KC="https://id.$domain"
+run="$(date +%s | tail -c 6)"; pw="$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)"
+tok="$(curl -sf "$KC/realms/master/protocol/openid-connect/token" -d grant_type=password -d client_id=admin-cli \
+  --data-urlencode "username=$(sudo sed -n 's/^KC_ADMIN_USER=//p' .env)" \
+  --data-urlencode "password=$(sudo sed -n 's/^KC_ADMIN_PASSWORD=//p' .env)" | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')"
+for who in ada:Ada:Lovelace bea:Bea:Okafor; do
+  IFS=: read -r u first last <<<"$who"
+  curl -sf -o /dev/null -X POST -H "Authorization: Bearer $tok" -H "Content-Type: application/json" "$KC/admin/realms/agora/users" \
+    --data "{\"username\":\"e2e-$run-$u\",\"email\":\"e2e-$run-$u@$domain\",\"emailVerified\":true,\"enabled\":true,
+    \"firstName\":\"$first\",\"lastName\":\"$last\",\"credentials\":[{\"type\":\"password\",\"value\":\"$pw\",\"temporary\":false}]}"
+done
 PWV=1.57.0
 mkdir -p /opt/agora/e2e-shots
 sudo docker run --rm --ipc=host -v /opt/agora/web/e2e:/e2e:ro -v /opt/agora/e2e-shots:/shots \
   -e AGORA_LIVE_WEB_URL="https://app.$domain" -e AGORA_LIVE_API_URL="https://api.$domain" \
-  -e AGORA_LIVE_KEYCLOAK_URL="https://id.$domain" -e AGORA_LIVE_CHAT_HOST="chat.$domain" \
-  -e AGORA_LIVE_SOCIAL_HOST="social.$domain" -e AGORA_LIVE_WEB_PASSWORD="$pw" -e AGORA_LIVE_WEB_SHOTS=/shots \
-  mcr.microsoft.com/playwright:v$PWV-noble sh -c "mkdir -p /w && cd /w && npm i -s playwright@$PWV >/dev/null 2>&1 && cp /e2e/$which.live.mjs /w/ && node /w/$which.live.mjs"
+  -e AGORA_LIVE_KEYCLOAK_URL="$KC" -e AGORA_LIVE_CHAT_HOST="chat.$domain" -e AGORA_LIVE_SOCIAL_HOST="social.$domain" \
+  -e AGORA_LIVE_WEB_PASSWORD="$pw" -e AGORA_LIVE_ADA="e2e-$run-ada" -e AGORA_LIVE_BEA="e2e-$run-bea" -e AGORA_LIVE_WEB_SHOTS=/shots \
+  mcr.microsoft.com/playwright:v$PWV-noble sh -c "mkdir -p /w && cd /w && npm i -s playwright@$PWV >/dev/null 2>&1 && cp /e2e/*.mjs /w/ && node /w/$which.live.mjs"

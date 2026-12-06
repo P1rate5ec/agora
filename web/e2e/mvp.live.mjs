@@ -206,8 +206,9 @@ const BEA = { name: `Bea Okafor ${RUN}`, bio: "Applied mathematician working on 
   career: "faculty", questions: ["Which network measures predict resilience?"] };
 
 const browser = await chromium.launch();
-const ada = await member(browser, "weblive-ada");
-const bea = await member(browser, "weblive-bea");
+// Usernames are overridable so a deployment can use fresh members per run (infra/deploy/test-server/e2e.sh).
+const ada = await member(browser, env.AGORA_LIVE_ADA || "weblive-ada");
+const bea = await member(browser, env.AGORA_LIVE_BEA || "weblive-bea");
 const state = {};
 
 await step("ada: sign in through Keycloak (OIDC + PKCE) and confirm 18+", () => signIn(ada, "01-signin"));
@@ -241,7 +242,7 @@ await step("ada: accept the request on Requests", async () => {
   await card.waitFor({ timeout: 15000 });
   await shot(page, "04-requests-incoming");
   await card.getByRole("button", { name: "Accept" }).click();
-  await card.getByText(/Accepted\./).waitFor({ timeout: 20000 });
+  await card.getByText(/Accepted/i).first().waitFor({ timeout: 20000 });
   await shot(page, "05-request-accepted");
 });
 
@@ -266,7 +267,7 @@ async function openChat(m, href) {
   // the harness replays the engine's redirect to its login page as a meta refresh, so wait for it to land
   await tab.waitForURL((u) => /\/login\//.test(u.pathname), { timeout: 8000 }).catch(() => undefined);
   if (/\/login\//.test(tab.url())) {
-    await tab.locator("form[action='/accounts/login/social/oidc'] button").first().click();
+    await tab.locator("form[action^='/accounts/login/social/oidc'] button").first().click();
     await tab.waitForURL((u) => u.href.startsWith(KC) || (u.host === CHAT_HOST && !/^\/(login|complete|accounts)\//.test(u.pathname)),
       { timeout: 30000 });
     if (tab.url().startsWith(KC)) {
@@ -324,7 +325,7 @@ await step("ada: create a group with Bea from Chats & groups", async () => {
   check(href && /#narrow\/channel\/\d+/.test(href), `group chat link is not the channel: ${href}`);
   state.groupHref = href;
   await row.getByRole("link", { name: state.groupName, exact: true }).click();
-  await page.getByRole("heading", { name: "Members" }).waitFor();
+  await page.getByRole("heading", { name: "Members", exact: true }).waitFor();
   await page.getByRole("link", { name: BEA.name }).waitFor();
   await shot(page, "09-group");
 });

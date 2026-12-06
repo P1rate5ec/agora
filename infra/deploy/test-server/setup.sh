@@ -19,8 +19,19 @@ ip="$(curl -fsS -H 'Metadata-Flavor: Google' http://metadata.google.internal/com
 # Self-hosted embedding model (downloaded once on the server; no text leaves it) and the fakes accepted on purpose
 # for this private test: no AI key yet, no real money, no Docker sandbox, no publishing/ORCID accounts.
 set_kv AGORA_EMBEDDING_MODEL nomic-ai/nomic-embed-text-v1.5
-set_kv AGORA_ALLOW_FAKE_PROVIDERS llm,escrow_card,escrow_chain,payments_card,payments_crypto,neutralground,travelinganalysis,score,referee,publishing_zenodo,publishing_doi,publishing_orcid,ftlabs
+set_kv AGORA_ALLOW_FAKE_PROVIDERS llm,escrow_card,escrow_chain,payments_card,payments_crypto,neutralground,travelinganalysis,score,referee,publishing_zenodo,publishing_doi,publishing_orcid,ftlabs,lookthenpay,escrow_stablecoin,labrefs_orcid,coopmodel,outsidetesters
+# Every feature on for the private test (the founder, 2026-12-06), including the ones still behind flags. Workspace file
+# storage uses this server's MinIO.
+flags="BLINDVALIDATION CLEANTITLE COOPMODEL ESCROW_STABLECOIN FOLKLORE GRANTSHELF HUMANHAND IDEAMARKET IFWEVANISH IP_TITLES
+  JOURNALS LABREFS LOOKTHENPAY OUTSIDE_TESTERS OWN_SERVER OWN_SERVER_FEE RULEBOOKS SECONDOPINION_PAID SETTLEIT_PUBLISH
+  WORKSPACE_SPONSORS WORKSPACE_STORAGE"
+mkey="$(sed -n 's/^MINIO_APP_ACCESS_KEY=//p' .env)"; msec="$(sed -n 's/^MINIO_APP_SECRET_KEY=//p' .env)"
 for f in env/api-transitional.env env/worker-transitional.env; do
+  for fl in $flags; do kv="AGORA_FLAG_$fl=1"; k="${kv%%=*}"
+    if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$kv|" "$f"; else echo "$kv" >>"$f"; fi; done
+  for kv in AGORA_WORKSPACE_S3_ENDPOINT=http://minio:9000 "AGORA_WORKSPACE_S3_PUBLIC_ENDPOINT=https://media.$domain" \
+            "AGORA_WORKSPACE_S3_ACCESS_KEY=$mkey" "AGORA_WORKSPACE_S3_SECRET_KEY=$msec"; do
+    k="${kv%%=*}"; if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$kv|" "$f"; else echo "$kv" >>"$f"; fi; done
   for kv in AGORA_SEAL_ALLOW_SELF_ATTESTED=true AGORA_PUSH_DISABLED=true AGORA_INTEGRATIONS_LIVE=1 AGORA_WORKSPACES_ACCESS=public AGORA_KEY_SERVICE=local_file AGORA_KEY_DIR=/app/.cache/agora-keys; do
     k="${kv%%=*}"; if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$kv|" "$f"; else echo "$kv" >>"$f"; fi
   done
