@@ -1,5 +1,5 @@
 # Private test server overlay (phase 3). Used with infra/docker-compose.yml:
-#   docker compose -f docker-compose.yml -f deploy/test-server/compose.override.yml --profile all up -d
+#   docker compose -f docker-compose.yml -f deploy/test-server/compose.base.yml --profile all up -d
 # - mailpit catches ALL engine and Keycloak mail; nothing leaves the server. UI only on the host's 127.0.0.1:8025
 #   (reach it over an SSH tunnel). Not for production.
 # - Caddy reads the generated Caddyfile.test (setup.sh): no ACME e-mail, plus the bare DOMAIN redirecting to app.DOMAIN.

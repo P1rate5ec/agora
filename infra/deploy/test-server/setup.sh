@@ -19,7 +19,10 @@ ip="$(curl -fsS -H 'Metadata-Flavor: Google' http://metadata.google.internal/com
 # Self-hosted embedding model (downloaded once on the server; no text leaves it) and the fakes accepted on purpose
 # for this private test: no AI key yet, no real money, no Docker sandbox, no publishing/ORCID accounts.
 set_kv AGORA_EMBEDDING_MODEL nomic-ai/nomic-embed-text-v1.5
-set_kv AGORA_ALLOW_FAKE_PROVIDERS llm,escrow_card,escrow_chain,payments_card,payments_crypto,neutralground,travelinganalysis,score,referee,publishing_zenodo,publishing_doi,publishing_orcid,ftlabs,lookthenpay,escrow_stablecoin,labrefs_orcid,coopmodel,outsidetesters
+fakes="llm,escrow_card,escrow_chain,payments_card,payments_crypto,neutralground,travelinganalysis,score,referee,publishing_zenodo,publishing_doi,publishing_orcid,ftlabs,lookthenpay,escrow_stablecoin,labrefs_orcid,coopmodel,outsidetesters"
+# A real AI key (copied in from Secret Manager, never printed) means the model is real: drop "llm" from the list.
+[ -n "$(sed -n 's/^ANTHROPIC_API_KEY=//p' .env)" ] && fakes="${fakes/llm,/}"
+set_kv AGORA_ALLOW_FAKE_PROVIDERS "$fakes"
 # Every feature on for the private test (the founder, 2026-12-06), including the ones still behind flags. Workspace file
 # storage uses this server's MinIO.
 flags="BLINDVALIDATION CLEANTITLE COOPMODEL ESCROW_STABLECOIN FOLKLORE GRANTSHELF HUMANHAND IDEAMARKET IFWEVANISH IP_TITLES

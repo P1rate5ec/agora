@@ -1,0 +1,6 @@
+#!/bin/sh
+# docker compose for the test server: the base file plus every overlay in this folder (compose.*.yml), so lanes can add
+# services in their own overlay without editing each other's files. Install: cp to /opt/agora/dc.
+cd /opt/agora/infra || exit 1
+set -- $(for f in deploy/test-server/compose.*.yml; do printf -- '-f %s ' "$f"; done) "$@"
+exec sudo docker compose -f docker-compose.yml "$@"

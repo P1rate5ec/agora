@@ -3,7 +3,7 @@
 # then restart api and worker. Idempotent. Usage (from anywhere): infra/deploy/test-server/bootstrap.sh
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; cd "$HERE/../.."
-DC=(docker compose -f docker-compose.yml -f deploy/test-server/compose.override.yml)
+DC=("$HERE/dc")  # base file plus every overlay in this folder
 domain="$(sed -n 's/^DOMAIN=//p' .env)"
 set_kv() { if grep -q "^$1=" .env; then sed -i "s|^$1=.*|$1=$2|" .env; else echo "$1=$2" >>.env; fi; }
 apply() { while IFS='=' read -r k v; do [[ "$k" =~ ^[A-Z_]+$ ]] && set_kv "$k" "$v"; done; }
