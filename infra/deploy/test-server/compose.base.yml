@@ -27,6 +27,10 @@ services:
   caddy:
     volumes:
       - ./deploy/test-server/Caddyfile.test:/etc/caddy/Caddyfile:ro
+    # The VM's own public IP (setup.sh writes it as JITSI_JVB_ADVERTISE_IP): scripts on the VM reach id.<domain> through
+    # it (GCP hairpin), so the Caddyfile lets it reach the Keycloak admin console and master realm (pen test 2026-12-06).
+    environment:
+      AGORA_OPS_ALLOW_IP: ${JITSI_JVB_ADVERTISE_IP:-127.0.0.1}
   # API image with the embedding runtime and the infra/ catalogue (services/Dockerfile notes).
   api: &agora-build
     build:
