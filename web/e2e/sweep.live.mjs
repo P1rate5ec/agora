@@ -12,7 +12,8 @@ const [WEB, API, KC, PASSWORD, USER, ROUTES] = [env.AGORA_LIVE_WEB_URL, env.AGOR
   env.AGORA_LIVE_WEB_PASSWORD, env.AGORA_LIVE_ADA, env.AGORA_LIVE_ROUTES];
 if (!(WEB && API && KC && PASSWORD && USER && ROUTES)) { console.log("SKIP: needs a deployment (e2e.sh sweep)"); process.exit(0); }
 const { chromium } = require("playwright");
-const routes = JSON.parse(readFileSync(ROUTES, "utf8"));
+// The feed callback is a browser redirect to the feed engine (fetch cannot follow it cross-origin): not an API read.
+const routes = JSON.parse(readFileSync(ROUTES, "utf8")).filter((p) => p !== "/account/feed/callback");
 
 const browser = await chromium.launch({ args: ["--disable-dev-shm-usage"] });
 const page = await (await browser.newContext()).newPage();
