@@ -22,6 +22,13 @@ set_kv AGORA_EMBEDDING_MODEL nomic-ai/nomic-embed-text-v1.5
 fakes="llm,escrow_card,escrow_chain,payments_card,payments_crypto,neutralground,travelinganalysis,score,referee,publishing_zenodo,publishing_doi,publishing_orcid,ftlabs,lookthenpay,escrow_stablecoin,labrefs_orcid,coopmodel,outsidetesters"
 # A real AI key (copied in from Secret Manager, never printed) means the model is real: drop "llm" from the list.
 [ -n "$(sed -n 's/^ANTHROPIC_API_KEY=//p' .env)" ] && fakes="${fakes/llm,/}"
+# Money rails in TEST MODE (money.sh: regtest Bitcoin Core, stripe-mock, BTCPay) take their keys off the list once
+# they are configured in the API's env file.
+cfg() { sed -n "s/^$1=//p" env/api-transitional.env 2>/dev/null; }
+[ "$(cfg AGORA_ESCROW_CARD_PROVIDER)" = stripe ] && fakes="${fakes/escrow_card,/}"
+[ "$(cfg AGORA_ESCROW_CHAIN_PROVIDER)" = bitcoin_core ] && fakes="${fakes/escrow_chain,/}"
+[ "$(cfg AGORA_PAYMENTS_CARD_PROVIDER)" = stripe ] && fakes="${fakes/payments_card,/}"
+[ "$(cfg AGORA_PAYMENTS_CRYPTO_PROVIDER)" = btcpay ] && fakes="${fakes/payments_crypto,/}"
 set_kv AGORA_ALLOW_FAKE_PROVIDERS "$fakes"
 # Every feature on for the private test (the founder, 2026-12-06), including the ones still behind flags. Workspace file
 # storage uses this server's MinIO.

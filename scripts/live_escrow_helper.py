@@ -8,6 +8,12 @@ Never touches a real network, account or key. State (regtest private keys) lives
   sign <role> <psbt_in> <psbt_out>      -> signs with that role's key in a throwaway Bitcoin Core wallet
   mine [n]                              -> mines n blocks
   card-paid <api> <hold_ref> <account> <deal_id>  -> posts a signed payment_intent.succeeded webhook
+  stripe-checkout-paid <api> <checkout_id> <amount_minor> <currency>  -> payments: signed checkout.session.completed
+  btcpay-pay <checkout_url>             -> payments: pays a BTCPay invoice from the miner wallet, mines 6 blocks
+  serve <port>                          -> the same commands over HTTP (POST /run {"cmd", "args"}), plus a read-only
+                                           `sql` query, for the test server (infra/deploy/test-server/e2e.sh escrow)
+On the test server it runs in the API image, so the node URL, RPC login and webhook secret come from the API's own
+AGORA_ESCROW_* settings; the chain is still asserted to be regtest before any coin moves.
 """
 from __future__ import annotations
 
@@ -25,10 +31,12 @@ from pathlib import Path
 from embit import ec
 from embit.networks import NETWORKS
 
-RPC = os.environ.get("LIVE_ESCROW_BTC_RPC", "http://127.0.0.1:58201")
-AUTH = b64encode(b"agora:regtest-only-not-a-secret").decode()  # the throwaway regtest node's fixed test password
+RPC = os.environ.get("LIVE_ESCROW_BTC_RPC") or os.environ.get("AGORA_ESCROW_BTC_RPC_URL") or "http://127.0.0.1:58201"
+# the local harness node's fixed test password unless this runs next to a configured API (test server)
+AUTH = b64encode((os.environ.get("AGORA_ESCROW_BTC_RPC_USER", "agora") + ":" + os.environ.get(
+    "AGORA_ESCROW_BTC_RPC_PASSWORD", "regtest-only-not-a-secret")).encode()).decode()
 STATE = Path(os.environ.get("LIVE_ESCROW_STATE", "/tmp/agora-review2/btc"))
-WHSEC = "whsec_test_only_not_a_secret"
+WHSEC = os.environ.get("AGORA_ESCROW_STRIPE_WEBHOOK_SECRET") or "whsec_test_only_not_a_secret"
 NET = NETWORKS["regtest"]
 
 
@@ -110,10 +118,94 @@ def card_paid(api: str, hold_ref: str, account: str, deal_id: str) -> None:
         print(r.read().decode())
 
 
+def stripe_checkout_paid(api: str, checkout_id: str, amount: str, currency: str) -> None:
+    """Payments module: the card processor's checkout.session.completed for a wallet top-up (stripe-mock keeps no
+    state), signed with the payments webhook secret as Stripe would."""
+    secret = os.environ.get("AGORA_PAYMENTS_STRIPE_WEBHOOK_SECRET") or WHSEC
+    body = json.dumps({"id": f"evt_{secrets.token_hex(6)}", "type": "checkout.session.completed",
+                       "data": {"object": {"id": f"cs_test_{secrets.token_hex(8)}", "object": "checkout.session",
+                                           "client_reference_id": checkout_id, "payment_status": "paid",
+                                           "amount_total": int(amount), "currency": currency.lower(),
+                                           "metadata": {"agora_checkout_id": checkout_id}}}}).encode()
+    ts = int(time.time())
+    sig = f"t={ts},v1={hmac.new(secret.encode(), f'{ts}.'.encode() + body, hashlib.sha256).hexdigest()}"
+    req = urllib.request.Request(f"{api}/v1/payments/webhooks/stripe", body,
+                                 {"Stripe-Signature": sig, "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        print(r.read().decode())
+
+
+def btcpay_pay(checkout_url: str) -> None:
+    """Pay a BTCPay invoice (the checkout link's last part is its id) from the regtest miner wallet and mine 6 blocks;
+    BTCPay then posts its own signed InvoiceSettled webhook to Agora. Uses the API's own BTCPay settings."""
+    base, sid = os.environ["AGORA_PAYMENTS_BTCPAY_URL"].rstrip("/"), os.environ["AGORA_PAYMENTS_BTCPAY_STORE_ID"]
+    inv = checkout_url.rstrip("/").rsplit("/", 1)[-1]
+    req = urllib.request.Request(f"{base}/api/v1/stores/{sid}/invoices/{inv}/payment-methods",
+                                 headers={"Authorization": f"token {os.environ['AGORA_PAYMENTS_BTCPAY_API_KEY']}"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        btc = next(m for m in json.load(r) if m["paymentMethodId"] == "BTC-CHAIN")
+    miner()
+    txid = rpc("sendtoaddress", btc["destination"], btc["due"], wallet="miner")
+    rpc("generatetoaddress", 6, rpc("getnewaddress", wallet="miner"))
+    print(json.dumps({"txid": txid, "due": btc["due"]}))
+
+
+def mine(n: str = "1") -> None:
+    miner()
+    rpc("generatetoaddress", int(n), rpc("getnewaddress", wallet="miner"))
+
+
+COMMANDS = {"keygen": keygen, "fund": fund, "sign": sign, "card-paid": card_paid, "mine": mine,
+            "stripe-checkout-paid": stripe_checkout_paid, "btcpay-pay": btcpay_pay}
+
+
+def sql(query: str) -> None:
+    """One read-only query on the API's database (test server walk checks); rows as `a|b` lines like psql -tA."""
+    from sqlalchemy import create_engine, text
+
+    if not query.lstrip().lower().startswith("select"):
+        raise SystemExit("select only")
+    with create_engine(os.environ["AGORA_DATABASE_URL"]).connect() as c:
+        c.execute(text("SET TRANSACTION READ ONLY"))
+        print("\n".join("|".join("" if v is None else str(v) for v in row) for row in c.execute(text(query))))
+
+
+def serve(port: str) -> None:
+    import contextlib
+    import io
+    import tempfile
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):  # {"cmd", "args"}; sign takes the PSBT text and returns the signed PSBT text
+            req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+            cmd, args = req["cmd"], [str(a) for a in req.get("args", [])]
+            out, code = io.StringIO(), 200
+            try:
+                with contextlib.redirect_stdout(out):
+                    if cmd == "sign":
+                        d = Path(tempfile.mkdtemp())
+                        (d / "in").write_text(args[1])
+                        sign(args[0], str(d / "in"), str(d / "out"))
+                        out = io.StringIO((d / "out").read_text())
+                    elif cmd == "sql":
+                        sql(args[0])
+                    else:
+                        COMMANDS[cmd](*args)
+            except BaseException as e:  # noqa: BLE001 - report every failure (SystemExit too) to the walk
+                out, code = io.StringIO(f"{cmd}: {e}"), 500
+            body = out.getvalue().strip().encode()
+            self.send_response(code)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    ThreadingHTTPServer(("0.0.0.0", int(port)), Handler).serve_forever()
+
+
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:]
-    if cmd == "mine":
-        miner()
-        rpc("generatetoaddress", int(args[0]) if args else 1, rpc("getnewaddress", wallet="miner"))
-    else:
-        {"keygen": keygen, "fund": fund, "sign": sign, "card-paid": card_paid}[cmd](*args)
+    {**COMMANDS, "serve": serve, "sql": sql}[cmd](*args)

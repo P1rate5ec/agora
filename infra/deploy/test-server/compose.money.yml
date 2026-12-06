@@ -1,0 +1,113 @@
+# Private test server: money rails in TEST MODE (lane-money, 2026-12-06). NO real money, no accounts, no keys of anyone:
+# - bitcoind: Bitcoin Core in REGTEST. Coins are created on this server and are worthless; it has no peers.
+# - stripe-mock: Stripe's official API mock (no account, any sk_test_ key). Stateless: card webhooks are signed by the
+#   test walk with this server's own random webhook secret, as Stripe would.
+# - BTCPay Server + NBXplorer on the same regtest node, for the payments module's crypto checkout (watch-only store).
+# Everything sits on the internal `money` network (no route out, nothing published, no Caddy route). The RPC password
+# and BTCPay credentials are random per server (setup.sh, money-bootstrap.py), kept in infra/.env and env/*.env.
+# Profile `money` only (money.sh starts them; restart policy keeps them up), so `--profile all` before money.sh has
+# made the secrets starts nothing with blank credentials. The API image gains the `bitcoin` extra (embit, the PSBT library the real escrow chain provider needs).
+services:
+  bitcoind:
+    image: lncm/bitcoind:v27.0
+    restart: unless-stopped
+    profiles: [money]
+    command:
+      - -regtest=1
+      - -server=1
+      - -txindex=1
+      - -fallbackfee=0.0002
+      - -rpcbind=0.0.0.0
+      - -rpcallowip=0.0.0.0/0
+      - -rpcauth=${BTC_RPC_AUTH:-}
+      - -rpcport=18443
+      - -port=18444
+      - -listen=1
+      - -whitelist=0.0.0.0/0
+      - -printtoconsole=1
+    volumes: [btc-regtest:/data/.bitcoin]
+    healthcheck:
+      test: ["CMD-SHELL", "bitcoin-cli -regtest -rpcport=18443 -rpcuser=agora -rpcpassword=$$BTC_RPC_PASSWORD getblockchaininfo >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    environment: {BTC_RPC_PASSWORD: "${BTC_RPC_PASSWORD:-}"}
+    networks: [money]
+
+  stripe-mock:
+    image: stripe/stripe-mock:v0.197.0
+    restart: unless-stopped
+    profiles: [money]
+    networks: [money]
+
+  btcpay-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    profiles: [money]
+    environment:
+      POSTGRES_USER: btcpay
+      POSTGRES_PASSWORD: ${BTCPAY_DB_PASSWORD:-}
+    volumes: [btcpay-db:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U btcpay"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    networks: [money]
+
+  nbxplorer:
+    image: nicolasdorier/nbxplorer:2.6.23
+    restart: unless-stopped
+    profiles: [money]
+    environment:
+      NBXPLORER_NETWORK: regtest
+      NBXPLORER_CHAINS: btc
+      NBXPLORER_BIND: 0.0.0.0:32838
+      NBXPLORER_NOAUTH: "1"
+      NBXPLORER_BTCRPCURL: http://bitcoind:18443/
+      NBXPLORER_BTCRPCUSER: agora
+      NBXPLORER_BTCRPCPASSWORD: ${BTC_RPC_PASSWORD:-}
+      NBXPLORER_BTCNODEENDPOINT: bitcoind:18444
+      NBXPLORER_POSTGRES: User ID=btcpay;Password=${BTCPAY_DB_PASSWORD:-};Host=btcpay-db;Port=5432;Database=nbxplorer
+    volumes: [nbxplorer-data:/datadir]
+    depends_on:
+      bitcoind: {condition: service_healthy}
+      btcpay-db: {condition: service_healthy}
+    networks: [money]
+
+  btcpay:
+    image: btcpayserver/btcpayserver:2.4.7
+    restart: unless-stopped
+    profiles: [money]
+    environment:
+      BTCPAY_NETWORK: regtest
+      BTCPAY_CHAINS: btc
+      BTCPAY_BIND: 0.0.0.0:49392
+      BTCPAY_ROOTPATH: /
+      BTCPAY_POSTGRES: User ID=btcpay;Password=${BTCPAY_DB_PASSWORD:-};Host=btcpay-db;Port=5432;Database=btcpay
+      BTCPAY_BTCEXPLORERURL: http://nbxplorer:32838/
+      BTCPAY_DOCKERDEPLOYMENT: "false"
+      # Open registration lets money-bootstrap.py make the one admin; BTCPay is reachable only on the money network.
+      BTCPAY_DISABLE-REGISTRATION: "false"
+      # SSRF protection stays ON; the only private webhook target allowed is Agora's API on the money network.
+      BTCPAY_SSRFEXCEPTIONS: api
+    volumes: [btcpay-data:/datadir, btcpay-home:/root/.btcpayserver]
+    depends_on: [nbxplorer]
+    networks: [money]
+
+  api:
+    build: {args: {EXTRAS: "embeddings,bitcoin"}}
+    networks: [money]
+  worker:
+    build: {args: {EXTRAS: "embeddings,bitcoin"}}
+    networks: [money]
+
+networks:
+  money: {internal: true}
+
+volumes:
+  btc-regtest:
+  btcpay-db:
+  nbxplorer-data:
+  btcpay-data:
+  btcpay-home:

@@ -24,7 +24,16 @@ paths = app.openapi()["paths"]
 print(json.dumps(sorted(p[3:] for p, ops in paths.items() if "get" in ops and p.startswith("/v1/") and "{" not in p)))' | sudo tee /opt/agora/web/e2e/routes.json >/dev/null
 fi
 mkdir -p /opt/agora/e2e-shots
-sudo docker run --rm --ipc=host -v /opt/agora/web/e2e:/e2e:ro -v /opt/agora/e2e-shots:/shots \
+extra=()
+if [ "$which" = escrow ]; then  # people's own wallets and the card processor's webhook: scripts/live_escrow_helper.py as
+  # an HTTP service in the API image next to the API (regtest node, stripe-mock; compose.money.yml, money.sh)
+  sudo docker rm -f agora-e2e-helper >/dev/null 2>&1 || true
+  deploy/test-server/dc --profile all run -d --rm --no-deps --name agora-e2e-helper -e LIVE_ESCROW_STATE=/tmp/escrow-e2e \
+    -v /opt/agora/scripts/live_escrow_helper.py:/helper.py:ro api python /helper.py serve 8099 >/dev/null
+  trap 'sudo docker rm -f agora-e2e-helper >/dev/null 2>&1 || true' EXIT
+  extra=(--network agora_app -e LIVE_ESCROW_HELPER_URL=http://agora-e2e-helper:8099)
+fi
+sudo docker run --rm --ipc=host "${extra[@]}" -v /opt/agora/web/e2e:/e2e:ro -v /opt/agora/e2e-shots:/shots \
   -e AGORA_LIVE_WEB_URL="https://app.$domain" -e AGORA_LIVE_API_URL="https://api.$domain" \
   -e AGORA_LIVE_KEYCLOAK_URL="$KC" -e AGORA_LIVE_CHAT_HOST="chat.$domain" -e AGORA_LIVE_SOCIAL_HOST="social.$domain" \
   -e AGORA_LIVE_WEB_PASSWORD="$pw" -e AGORA_LIVE_ADA="e2e-$run-ada" -e AGORA_LIVE_BEA="e2e-$run-bea" -e AGORA_LIVE_CY="e2e-$run-cy" -e AGORA_LIVE_WEB_SHOTS=/shots -e AGORA_LIVE_ROUTES=/w/routes.json \
