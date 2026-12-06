@@ -101,3 +101,16 @@ rebase onto each release tag.
 - Secrets are env variables on one host; move to a secret manager for production.
 - Jitsi: JWT auth is on and guests are off. Links from Zulip's call button and from `requests`/`bots` code are not yet signed, so they will not open until the code follow-ups in docs/security/CREDENTIALS.md (Jitsi section) land; Over My Shoulder links are signed.
 - Legal: privacy jurisdiction/region, terms, 18+ gating, and data-protection review are human tasks.
+
+## Test server: secure analysis sandbox (Neutral Ground, Traveling Analysis, Score, Referee, Look Then Pay)
+Overlay `infra/deploy/test-server/compose.sandbox.yml`: `exec-docker` (its own Docker daemon, Docker-in-Docker, on the
+internal network `sandbox` only, no bridge network, no route out), `ng-executor` (the only Docker client: TLS client
+cert, Ed25519 public key only, no database credentials) and `exec-worker` (runs only the `@exec` jobs; the general
+worker gets `AGORA_WORKER_EXCLUDE=@exec`). api/worker/exec-worker send signed envelopes to `ng-executor` over the
+internal network `exec`. The host Docker socket is mounted nowhere.
+- Settings and keys: `sudo deploy/test-server/sandbox-setup.sh env` (setup.sh calls it), then recreate
+  `api worker exec-worker ng-executor`. Job image (digest-pinned, loaded from the host because exec-docker cannot
+  pull): `sudo deploy/test-server/sandbox-setup.sh image` after `./dc --profile all up -d exec-docker`.
+- Live proof: `/opt/agora/infra/deploy/test-server/sandbox-check.sh` (wiring checks, then two fresh members open a
+  Neutral Ground, run a job in a sandbox container that reports it had only `lo`, sign, read, wipe).
+- Changing the job image: update IMAGE/DIGEST in sandbox-setup.sh, rerun `env` and `image`, recreate the four services.

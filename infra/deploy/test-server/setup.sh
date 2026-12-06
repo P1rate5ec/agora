@@ -43,3 +43,6 @@ done
 grep -v 'email {\$ACME_EMAIL}' caddy/Caddyfile >deploy/test-server/Caddyfile.test
 printf '\n{$DOMAIN} {\n\tredir https://app.{$DOMAIN}{uri}\n}\n' >>deploy/test-server/Caddyfile.test
 echo "test-server .env ready for $domain"
+# Real secure analysis sandbox (compose.sandbox.yml): job keys, remote-executor settings, and the sandbox features off
+# the accepted-fakes list. Load the job image after exec-docker is up: deploy/test-server/sandbox-setup.sh image
+deploy/test-server/sandbox-setup.sh env

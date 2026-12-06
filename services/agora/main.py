@@ -114,4 +114,12 @@ def create_app() -> FastAPI:
     return app
 
 
-app = create_app()
+def __getattr__(name: str) -> FastAPI:
+    """`agora.main:app` is built on first access (PEP 562), not at import: the worker imports this module for
+    `load_modules` and applies its own start check (worker.start_problems), so importing must not run the API's
+    production refusal (found 2026-12-06: `--only @exec` workers could never start in production)."""
+    if name == "app":
+        built = create_app()
+        globals()["app"] = built
+        return built
+    raise AttributeError(name)
