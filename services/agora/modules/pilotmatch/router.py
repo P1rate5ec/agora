@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 
@@ -71,7 +71,7 @@ def get_optin(group_id: str, p: Principal = Depends(get_principal), db: Session 
 
 
 @router.post("/pilots", status_code=201)
-def create(body: PilotIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def create(body: PilotIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return svc.maker_view(db, svc.create_pilot(db, p.user_id, body.model_dump()))
 
 
@@ -120,7 +120,7 @@ def get_invite(invite_id: str, p: Principal = Depends(get_principal), db: Sessio
 
 
 @router.post("/invites/{invite_id}/accept")
-def accept(invite_id: str, body: AcceptIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def accept(invite_id: str, body: AcceptIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     inv = svc.accept(db, p.user_id, invite_id, body.accept_terms)
     return {"invite_id": inv.id, "status": inv.status, "agreement": inv.agreement, "escrow_deal_id": inv.escrow_deal_id}
 

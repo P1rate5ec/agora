@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 
 from . import conversations as conv
@@ -92,7 +92,7 @@ def set_open(aff_id: str, body: OpenIn, p: Principal = Depends(require_human), d
 
 
 @router.post("/inquiries", status_code=201)
-def open_inquiry(body: InquiryIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def open_inquiry(body: InquiryIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     inq = conv.open_inquiry(db, p.user_id, body.lab_id)
     return conv.inquiry_view(db, p.user_id, inq.id)
 
@@ -119,7 +119,7 @@ def inbox(p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
 
 
 @router.post("/invites/{invite_id}/respond")
-def respond(invite_id: str, body: RespondIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def respond(invite_id: str, body: RespondIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     return conv.respond_invite(db, p.user_id, invite_id, body.accept)
 
 
@@ -129,13 +129,13 @@ def get_thread(thread_id: str, p: Principal = Depends(get_principal), db: Sessio
 
 
 @router.post("/threads/{thread_id}/answers")
-def answers(thread_id: str, body: AnswersIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def answers(thread_id: str, body: AnswersIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     conv.submit_answers(db, p.user_id, thread_id, body.model_dump())
     return conv.thread_view(db, p.user_id, thread_id)
 
 
 @router.post("/threads/{thread_id}/messages", status_code=201)
-def post_message(thread_id: str, body: MessageIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def post_message(thread_id: str, body: MessageIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     return conv.post_message(db, p.user_id, thread_id, body.body)
 
 

@@ -6,11 +6,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
-from agora.modules.account.api import require_adult
+from agora.modules.account.api import require_member
 
 from . import ladder, service, views
 from .models import AuditEvent, Candidate, Escalation, Expert
@@ -73,7 +73,7 @@ def _visible(db: Session, escalation_id: str, user_id: str) -> tuple[Escalation,
 
 
 @router.post("/escalations", status_code=201)
-def escalate(body: EscalateIn, p: Principal = Depends(require_adult), db: Session = Depends(get_db)) -> dict:
+def escalate(body: EscalateIn, p: Principal = Depends(require_member), db: Session = Depends(get_db)) -> dict:
     """Humans escalate for themselves; an agent escalates on behalf of its owner (who stays answerable)."""
     requester, agent_id = p.user_id, None
     if p.is_agent:
@@ -118,7 +118,7 @@ def get_one(escalation_id: str, p: Principal = Depends(get_principal), db: Sessi
 
 
 @router.post("/escalations/{escalation_id}/claim")
-def claim(escalation_id: str, body: ClaimIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def claim(escalation_id: str, body: ClaimIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     _visible(db, escalation_id, p.user_id)
     esc = service.claim(db, escalation_id, p.user_id, body.agree_confidentiality)
     return views.responder_view(db, esc)
@@ -132,7 +132,7 @@ def decline(escalation_id: str, p: Principal = Depends(get_principal), db: Sessi
 
 
 @router.post("/escalations/{escalation_id}/answer")
-def answer(escalation_id: str, body: AnswerIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def answer(escalation_id: str, body: AnswerIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     _visible(db, escalation_id, p.user_id)
     esc = service.answer(db, escalation_id, p.user_id, body.text, body.confidence, body.references)
     return views.responder_view(db, esc)

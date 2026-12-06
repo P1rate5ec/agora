@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 
@@ -54,7 +54,7 @@ def resources():
 
 
 @router.put("/adviser")
-def volunteer(body: AdviserIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def volunteer(body: AdviserIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     return service.adviser_view(service.volunteer(db, p.user_id, body.topics, body.monthly_capacity, body.active))
 
 
@@ -67,7 +67,7 @@ def adviser_me(p: Principal = Depends(get_principal), db: Session = Depends(get_
 
 
 @router.post("/requests", status_code=201)
-def create_request(body: RequestIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def create_request(body: RequestIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     req = service.create_request(db, p.user_id, body.situation, body.topics, body.named_parties)
     return service.request_view(db, req)
 
@@ -94,7 +94,7 @@ def offers(p: Principal = Depends(get_principal), db: Session = Depends(get_db))
 
 
 @router.post("/offers/{offer_id}/respond")
-def respond(offer_id: str, body: RespondIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def respond(offer_id: str, body: RespondIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     return conv.respond_offer(db, p.user_id, offer_id, body.accept)
 
 
@@ -104,7 +104,7 @@ def get_conversation(conv_id: str, p: Principal = Depends(get_principal), db: Se
 
 
 @router.post("/conversations/{conv_id}/messages", status_code=201)
-def post_message(conv_id: str, body: MessageIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def post_message(conv_id: str, body: MessageIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     return conv.post_message(db, p.user_id, conv_id, body.body)
 
 

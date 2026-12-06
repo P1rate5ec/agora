@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 
 from . import opportunity as opp
@@ -49,7 +49,7 @@ class SettingsIn(BaseModel):
 
 
 @router.post("/requests", status_code=201)
-def create(body: CreateIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def create(body: CreateIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     req = svc.create_request(db, p.user_id, **body.model_dump())
     return svc.view(req, True)
 
@@ -85,7 +85,7 @@ def detail(request_id: str, p: Principal = Depends(get_principal), db: Session =
 
 
 @router.post("/requests/{request_id}/respond")
-def respond(request_id: str, body: RespondIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def respond(request_id: str, body: RespondIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     ping = svc.respond(db, request_id, p.user_id, body.response, body.note)
     return {"status": ping.status}
 
@@ -107,7 +107,7 @@ def connect(request_id: str, helper_id: str, p: Principal = Depends(require_huma
 
 
 @router.post("/requests/{request_id}/helpers/{helper_id}/invite")
-def invite(request_id: str, helper_id: str, body: InviteIn, p: Principal = Depends(require_adult_human),
+def invite(request_id: str, helper_id: str, body: InviteIn, p: Principal = Depends(require_member_human),
            db: Session = Depends(get_db)) -> dict:
     return svc.invite_to_group(db, request_id, p.user_id, helper_id, body.group_id)
 
@@ -153,7 +153,7 @@ def opp_invites(p: Principal = Depends(get_principal), db: Session = Depends(get
 
 
 @router.post("/team-invites/{invite_id}/answer")
-def opp_answer(invite_id: str, body: AnswerIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def opp_answer(invite_id: str, body: AnswerIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return opp.answer_invite(db, invite_id, p.user_id, body.accept)
 
 
@@ -163,7 +163,7 @@ def opp_matches(opp_id: str, p: Principal = Depends(get_principal), db: Session 
 
 
 @router.post("/opportunities/{opp_id}/team", status_code=201)
-def opp_team(opp_id: str, body: TeamIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def opp_team(opp_id: str, body: TeamIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return opp.form_team(db, opp_id, p.user_id, body.user_ids, body.name)
 
 

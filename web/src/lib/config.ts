@@ -12,6 +12,8 @@ export interface PublicConfig {
   oidcClientId: string;
   chatUrl: string;
   socialUrl: string;
+  /** Show "Sign in with ORCID" only once the ORCID sign-in is registered (NEXT_PUBLIC_ORCID_SIGNIN=1). */
+  orcidSignin: boolean;
 }
 
 declare global {
@@ -36,6 +38,7 @@ export function envConfig(env: Record<string, string | undefined> = {
   NEXT_PUBLIC_ZULIP_URL: process.env.NEXT_PUBLIC_ZULIP_URL,
   NEXT_PUBLIC_SOCIAL_URL: process.env.NEXT_PUBLIC_SOCIAL_URL,
   NEXT_PUBLIC_MASTODON_URL: process.env.NEXT_PUBLIC_MASTODON_URL,
+  NEXT_PUBLIC_ORCID_SIGNIN: process.env.NEXT_PUBLIC_ORCID_SIGNIN,
 }): PublicConfig {
   return {
     apiUrl: trim(env.NEXT_PUBLIC_API_URL || "http://localhost:8000"),
@@ -46,6 +49,7 @@ export function envConfig(env: Record<string, string | undefined> = {
     // infra/docker-compose.yml uses the ZULIP_/MASTODON_ names; both are accepted.
     chatUrl: trim(env.NEXT_PUBLIC_CHAT_URL || env.NEXT_PUBLIC_ZULIP_URL || "http://localhost:9991"),
     socialUrl: trim(env.NEXT_PUBLIC_SOCIAL_URL || env.NEXT_PUBLIC_MASTODON_URL || "http://localhost:3001"),
+    orcidSignin: flag(env.NEXT_PUBLIC_ORCID_SIGNIN),
   };
 }
 
@@ -63,4 +67,5 @@ export const config: PublicConfig = {
   get oidcClientId() { return current().oidcClientId; },
   get chatUrl() { return current().chatUrl; },
   get socialUrl() { return current().socialUrl; },
+  get orcidSignin() { return current().orcidSignin; },
 };

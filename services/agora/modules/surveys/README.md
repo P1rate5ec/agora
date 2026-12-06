@@ -32,7 +32,7 @@ claims need board + protocol id), `raw_export`, `retention_days`. The JSON expor
 (consent, ethics, questions, targeting, open/close dates) for REB/IRB files.
 
 ## Anti-spam and anti-bot
-Posting costs money (deterrent) and is limited to 3 live surveys per owner. Respondents: human, 18+ confirmed, active,
+Posting costs money (deterrent; 18+ because it is a payment) and is limited to 3 live surveys per owner. Respondents: human, passed the age check, active,
 account at least 7 days old (Agora-wide), one answer per survey, at least 2 s per question between opening and
 submitting, at most 20 answers a day, optional attention-check questions (failures are excluded from results).
 AI agents cannot create, publish, answer, react or comment. 3 reports pause a survey for moderator review.

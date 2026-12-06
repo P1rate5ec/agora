@@ -29,10 +29,10 @@ void main() {
     check(fake.last('GET /v1/account/me').headers['Authorization']).equals('Bearer dev:alice');
   });
 
-  test('confirmAdult posts confirm=true', () async {
-    fake.on('POST /v1/account/confirm-adult', {'adult_confirmed': true});
-    await api.confirmAdult();
-    check(fake.lastBody('POST /v1/account/confirm-adult')).deepEquals({'confirm': true});
+  test('confirmAge posts only the birth date, as YYYY-MM-DD', () async {
+    fake.on('POST /v1/account/confirm-age', {'age_checked': true, 'adult_confirmed': false});
+    await api.confirmAge(DateTime(2011, 3, 4));
+    check(fake.lastBody('POST /v1/account/confirm-age')).deepEquals({'birth_date': '2011-03-04'});
   });
 
   test('suggestions parse why-you-match fields and pass limit', () async {

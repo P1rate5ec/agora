@@ -8,12 +8,12 @@ from agora.core.auth import (
     Principal,
     get_principal,
     require_admin,
-    require_adult_human,
     require_human,
+    require_member_human,
     require_moderator,
 )
 from agora.core.db import get_db
-from agora.modules.account.api import require_adult
+from agora.modules.account.api import require_member
 from agora.modules.staffaudit import api as staffaudit
 
 from . import service as svc
@@ -47,7 +47,7 @@ class ReviewIn(BaseModel):
 
 
 @router.post("/items")
-def create_item(body: ItemIn, p: Principal = Depends(require_adult), db: Session = Depends(get_db)) -> dict:
+def create_item(body: ItemIn, p: Principal = Depends(require_member), db: Session = Depends(get_db)) -> dict:
     """Humans publish directly; an AI agent's listing is a draft its owner must approve."""
     return svc.item_dict(svc.create_item(db, p.user_id, **body.model_dump()))
 
@@ -78,7 +78,7 @@ def loop(loop_id: str, p: Principal = Depends(get_principal), db: Session = Depe
 
 
 @router.post("/loops/{loop_id}/respond")
-def respond(loop_id: str, body: AnswerIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def respond(loop_id: str, body: AnswerIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return svc.respond(db, loop_id, p.user_id, body.accept)
 
 

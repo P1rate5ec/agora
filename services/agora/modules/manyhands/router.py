@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 
@@ -126,12 +126,12 @@ def freeze(sid: str, p: Principal = Depends(require_human), db: Session = Depend
 
 
 @router.post("/studies/{sid}/recruit")
-def recruit(sid: str, body: RecruitIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def recruit(sid: str, body: RecruitIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return {"invited": svc.recruit(db, _mine(db, sid, p), body.query, body.limit)}
 
 
 @router.post("/studies/{sid}/join", status_code=201)
-def join(sid: str, body: JoinIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def join(sid: str, body: JoinIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     s = _visible(db, sid, p)
     lab = svc.join(db, s, p.user_id, body.group_id, body.terms_hash, body.signed_name)
     return {"lab_id": lab.id, "status": lab.status, "signed_at": lab.signed_at.isoformat()}

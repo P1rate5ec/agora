@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import hmac
+from datetime import UTC, date, datetime
 from typing import Any
 from urllib.parse import urlencode
 
@@ -89,20 +90,57 @@ def me(p: Principal = PRINCIPAL, db: Session = DB) -> dict[str, Any]:
     return out
 
 
-@router.post("/confirm-adult")
-def confirm_adult(body: ConfirmAdult, p: Principal = HUMAN, db: Session = DB) -> dict[str, Any]:
-    if not body.confirm:
-        raise BadRequest("Agora is for adults: you must confirm you are 18 or older")
+class ConfirmAge(BaseModel):
+    birth_date: date  # used once to work out the two flags below, then dropped: never stored or logged
+
+
+MIN_AGE, ADULT_AGE = 13, 18  # decided by the founder 2026-12-06 (under 13 needs parental consent; paid features 18+)
+
+
+def _age_on(birth: date, today: date) -> int:
+    return today.year - birth.year - ((today.month, today.day) < (birth.month, birth.day))
+
+
+def _mark_checked(db: Session, user: User, adult: bool) -> None:
+    changed = False
+    if not user.age_checked:
+        user.age_checked, changed = True, True
+    if adult and not user.adult_confirmed:
+        user.adult_confirmed, changed = True, True
+    if user.status == "pending":
+        user.status, changed = "active", True
+    if changed:
+        db.flush()
+        events.publish(db, "user.age_checked", {"user_id": user.id, "adult": user.adult_confirmed})
+
+
+@router.post("/confirm-age")
+def confirm_age(body: ConfirmAge, p: Principal = HUMAN, db: Session = DB) -> dict[str, Any]:
+    """One-time age check at sign-up. Only the outcome is kept (age_checked, adult_confirmed), never the date.
+    Under 13: refused with a neutral message and nothing is recorded."""
     user = db.get(User, p.user_id)
     if user is None:
         raise NotFound()
-    if not user.adult_confirmed:
-        user.adult_confirmed = True
-        if user.status == "pending":
-            user.status = "active"
-        db.flush()
-        events.publish(db, "user.adult_confirmed", {"user_id": user.id})
-    return {"adult_confirmed": True}
+    today = datetime.now(UTC).date()
+    if body.birth_date > today or body.birth_date.year < today.year - 120:
+        raise BadRequest("enter a real date of birth")
+    age = _age_on(body.birth_date, today)
+    if age < MIN_AGE:
+        raise HTTPException(status_code=403, detail="We can't create an Agora account for you right now.")
+    _mark_checked(db, user, adult=age >= ADULT_AGE)
+    return {"age_checked": True, "adult_confirmed": user.adult_confirmed}
+
+
+@router.post("/confirm-adult")
+def confirm_adult(body: ConfirmAdult, p: Principal = HUMAN, db: Session = DB) -> dict[str, Any]:
+    """Older clients: a self-declared "18 or older". Prefer /confirm-age."""
+    if not body.confirm:
+        raise BadRequest("confirm is required")
+    user = db.get(User, p.user_id)
+    if user is None:
+        raise NotFound()
+    _mark_checked(db, user, adult=True)
+    return {"adult_confirmed": True, "age_checked": True}
 
 
 @router.post("/export")

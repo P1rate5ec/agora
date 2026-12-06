@@ -42,10 +42,16 @@ const onboardingState = () => ({ steps: [], next_step: db.onboarded ? null : "ba
 
 const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/account\/me$/, () => db.me],
-  ["POST", /^\/account\/confirm-adult$/, (_m, body) => {
-    if (!(body as { confirm?: boolean }).confirm) throw new MockError(400, "Agora is for adults: you must confirm you are 18 or older");
-    db.me = { ...db.me, adult_confirmed: true };
-    return { adult_confirmed: true };
+  ["POST", /^\/account\/confirm-age$/, (_m, body) => {
+    const b = (body as { birth_date?: string }).birth_date;
+    const d = b ? new Date(`${b}T00:00:00Z`) : null;
+    if (!d || Number.isNaN(d.getTime()) || d > new Date()) throw new MockError(400, "enter a real date of birth");
+    const now = new Date();
+    const age = now.getUTCFullYear() - d.getUTCFullYear()
+      - (now.getUTCMonth() * 100 + now.getUTCDate() < d.getUTCMonth() * 100 + d.getUTCDate() ? 1 : 0);
+    if (age < 13) throw new MockError(403, "We can't create an Agora account for you right now.");
+    db.me = { ...db.me, age_checked: true, adult_confirmed: age >= 18 };
+    return { age_checked: true, adult_confirmed: age >= 18 };
   }],
   ["POST", /^\/account\/export$/, () => ({ user: db.me, profile: db.profiles[me()], requests: db.requests, exported_at: new Date().toISOString() })],
   ["DELETE", /^\/account\/me$/, () => ({ deleted: true })],
@@ -114,7 +120,7 @@ const routes: [string, RegExp, Handler][] = [
     return { removed: true };
   }],
   ["GET", /^\/moderation\/blocks$/, () => db.blocks.map((b) => ({ blocked_id: b, created_at: new Date().toISOString() }))],
-  ["GET", /^\/moderation\/policy$/, () => ({ minimum_age: 18, summary: ["Agora is for adults (18+)."], contact_email: "safety@agora.example" })],
+  ["GET", /^\/moderation\/policy$/, () => ({ minimum_age: 13, summary: ["Agora is for people doing research and study together."], contact_email: "safety@agora.example" })],
   ["POST", /^\/moderation\/reports$/, (_m, body) => ({ id: "rep_new", status: "open", created_at: new Date().toISOString(), resolution: null, ...(body as object) })],
   ["GET", /^\/moderation\/queue$/, () => db.reports.filter((r) => r.status === "open")],
   ["POST", /^\/moderation\/queue\/([^/]+)\/resolve$/, ([id], body) => {

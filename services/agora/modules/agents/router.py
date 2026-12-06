@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core_groups
-from agora.core.auth import Principal, get_principal, require_admin, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.modules.staffaudit import api as staffaudit
@@ -172,7 +172,7 @@ class DecideIn(BaseModel):
 
 
 @router.post("/approvals/{approval_id}/approve")
-def approve(approval_id: str, body: DecideIn | None = None, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def approve(approval_id: str, body: DecideIn | None = None, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     return _approval_out(personal.decide(db, p.user_id, approval_id, True, body.text if body else None))
 
 

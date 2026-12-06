@@ -19,6 +19,7 @@ export async function RuntimeConfig() {
     NEXT_PUBLIC_ZULIP_URL: env["NEXT_PUBLIC_ZULIP_URL"],
     NEXT_PUBLIC_SOCIAL_URL: env["NEXT_PUBLIC_SOCIAL_URL"],
     NEXT_PUBLIC_MASTODON_URL: env["NEXT_PUBLIC_MASTODON_URL"],
+    NEXT_PUBLIC_ORCID_SIGNIN: env["NEXT_PUBLIC_ORCID_SIGNIN"],
   });
   // Nonce from src/proxy.ts: without it the strict CSP blocks this inline script.
   const nonce = (await headers()).get("x-nonce") ?? undefined;

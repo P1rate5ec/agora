@@ -40,7 +40,7 @@ class _AgoraAppState extends State<AgoraApp> {
       home: AgoraGate(chats: widget.chats ?? const ZulipApp())));
 }
 
-/// Shows onboarding until the account is 18+-confirmed and the required
+/// Shows onboarding until the account has passed the age check and the required
 /// profile steps are done, then the shell.
 class AgoraGate extends StatefulWidget {
   const AgoraGate({super.key, required this.chats});
@@ -103,8 +103,8 @@ class _AgoraGateState extends State<AgoraGate> {
       final ob = await api.onboarding();
       if (!mounted) return;
       setState(() {
-        _needsAdult = !me.adultConfirmed;
-        _state = (!me.adultConfirmed || !ob.completed) ? _GateState.onboarding : _GateState.ready;
+        _needsAdult = !me.ageChecked;
+        _state = (!me.ageChecked || !ob.completed) ? _GateState.onboarding : _GateState.ready;
       });
       // Register for push once signed in (no-op without a token source).
       unawaited(services.push.start());

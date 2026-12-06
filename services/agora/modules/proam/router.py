@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_human, require_member_human, require_moderator
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.modules.staffaudit import api as staffaudit
@@ -90,7 +90,7 @@ def profile(uid: str, p: Principal = Depends(get_principal), db: Session = Depen
 
 
 @router.post("/requests", status_code=201)
-def create(body: RequestIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def create(body: RequestIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return svc.request_view(svc.create_request(db, p.user_id, body.model_dump()), owner=True)
 
 
@@ -142,7 +142,7 @@ def submissions(rid: str, p: Principal = Depends(get_principal), db: Session = D
 
 
 @router.post("/requests/{rid}/claim", status_code=201)
-def claim(rid: str, body: NoteIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def claim(rid: str, body: NoteIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     r = svc.visible_request(db, rid, p.user_id)
     c = svc.claim(db, r, p.user_id, body.note)
     return {"claim_id": c.id, "status": c.status}

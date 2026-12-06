@@ -85,17 +85,30 @@ describe("AppShell", () => {
   });
 });
 
-describe("Sign-in 18+ gate", () => {
-  it("requires the 18+ confirmation before continuing", async () => {
+describe("Sign-in age check", () => {
+  it("asks for a date of birth, never mentions an age, and continues", async () => {
     setSession(devSession("u_ada"));
-    mockDb().me = { ...mockDb().me, adult_confirmed: false };
+    mockDb().me = { ...mockDb().me, adult_confirmed: false, age_checked: false };
     const user = userEvent.setup();
-    render(<AuthProvider><SignInPage /></AuthProvider>);
-    await user.click(await screen.findByRole("button", { name: "Continue" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/18 or older/);
-    await user.click(screen.getByLabelText(/I confirm I am 18/));
+    const { container } = render(<AuthProvider><SignInPage /></AuthProvider>);
+    await screen.findByLabelText("Date of birth");
+    expect(container.textContent).not.toMatch(/18|adult/i);
+    await user.type(screen.getByLabelText("Date of birth"), "2010-03-04");
     await user.click(screen.getByRole("button", { name: "Continue" }));
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/home"));
-    expect(mockDb().me.adult_confirmed).toBe(true);
+    expect(mockDb().me.age_checked).toBe(true);
+    expect(mockDb().me.adult_confirmed).toBe(false);
+  });
+
+  it("refuses under 13 with a neutral message", async () => {
+    setSession(devSession("u_ada"));
+    mockDb().me = { ...mockDb().me, adult_confirmed: false, age_checked: false };
+    const user = userEvent.setup();
+    render(<AuthProvider><SignInPage /></AuthProvider>);
+    const y = new Date().getFullYear() - 8;
+    await user.type(await screen.findByLabelText("Date of birth"), `${y}-01-01`);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/can't create an Agora account/);
+    expect(mockDb().me.age_checked).toBe(false);
   });
 });

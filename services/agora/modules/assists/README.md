@@ -3,7 +3,7 @@
 A signed, specific thank-you for whoever unblocked you ("citations count goals, this counts assists"). No score, no leaderboard.
 
 ## Rules
-- Giver must be a verified human (active, 18+ confirmed, not an AI agent). No self-assists. Blocked pairs cannot assist.
+- Giver must be a verified human (active, passed the age check, not an AI agent). No self-assists. Blocked pairs cannot assist.
 - Text 40-1500 chars, must say what the help was and what it unblocked; passes `moderation.api.check_text`.
 - Optional `context_kind` (paper|project|missingpiece|secondopinion|other), `context_id`, `link` (URL or DOI).
 - Signed and sealed: canonical JSON (sorted keys) is sealed with `seal.api.seal_payload` owned by the giver; `sha256` and `seal_id` stored.

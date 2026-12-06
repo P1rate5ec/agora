@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 
@@ -33,7 +33,7 @@ class VisibleIn(BaseModel):
 
 
 @router.post("")
-def give(body: GiveIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def give(body: GiveIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return svc.give(db, p.user_id, body.receiver_id, body.text, body.context_kind, body.context_id, body.link)
 
 

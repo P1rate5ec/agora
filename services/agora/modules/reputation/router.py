@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_human, require_member_human, require_moderator
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 
@@ -91,7 +91,7 @@ def user_rank(user_id: str, p: Principal = Depends(get_principal), db: Session =
 
 
 @router.post("/awards")
-def give_award(body: AwardIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def give_award(body: AwardIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return awards.give(db, p.user_id, body.kind, body.receiver_id, giver_is_moderator=p.is_moderator,
                        group_id=body.group_id, target_kind=body.target_kind, target_id=body.target_id, note=body.note)
 

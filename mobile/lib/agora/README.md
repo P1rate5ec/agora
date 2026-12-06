@@ -11,7 +11,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 
 | Path | What |
 |---|---|
-| `app.dart` | `AgoraApp` (root, wired from `lib/main.dart`) and `AgoraGate` (18+ confirmation + onboarding until complete, then the shell) |
+| `app.dart` | `AgoraApp` (root, wired from `lib/main.dart`) and `AgoraGate` (one-time age check + onboarding until complete, then the shell) |
 | `shell.dart` | `AgoraShell`: bottom navigation Home / Discover / Chats / Notifications / Profile. Chats hosts Zulip's unmodified `ZulipApp`; tabs are kept alive in an `IndexedStack` |
 | `config.dart` | `AgoraConfig.fromEnvironment()` from `--dart-define`s |
 | `theme.dart` | `AgoraBrand`: name and placeholder palette (no store ids or icons changed) |

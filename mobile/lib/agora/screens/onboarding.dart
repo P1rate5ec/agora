@@ -9,7 +9,7 @@ const goalOptions = ['collaborator', 'co-author', 'mentor', 'mentee', 'study gro
 const careerStages = ['undergrad', 'masters', 'phd', 'postdoc', 'faculty', 'industry', 'independent', 'other'];
 // TODO(reconcile): pull goal/career-stage options from GET /v1/profile/taxonomy.
 
-/// Multi-step onboarding: 18+ confirmation, then the profile steps defined in
+/// Multi-step onboarding: a one-time date-of-birth check, then the profile steps defined in
 /// profile/service.py (basics, research, goals, open questions; links optional).
 class OnboardingFlow extends StatefulWidget {
   const OnboardingFlow({super.key, required this.onDone, this.needsAdultConfirm = true});
@@ -24,7 +24,7 @@ class OnboardingFlow extends StatefulWidget {
 class _OnboardingFlowState extends State<OnboardingFlow> {
   late int _index = widget.needsAdultConfirm ? 0 : 1;
   bool _busy = false;
-  bool _adult = false;
+  DateTime? _birth;
 
   final _name = TextEditingController();
   final _bio = TextEditingController();
@@ -62,7 +62,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     setState(() => _busy = true);
     try {
       if (_index == 0) {
-        await api.confirmAdult();
+        await api.confirmAge(_birth!);
       } else {
         final step = _stepNames[_index]!;
         await api.saveOnboardingStep(step, skip ? const ProfileUpdate() : _dataFor(step), skip: skip);
@@ -83,9 +83,16 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     0 => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Agora connects researchers for collaboration, co-authoring, mentoring and study groups.'),
       const SizedBox(height: 16),
-      CheckboxListTile(key: const Key('adult-confirm'), value: _adult,
-        onChanged: (v) => setState(() => _adult = v ?? false),
-        title: const Text('I am 18 or older')),
+      ListTile(key: const Key('birth-date'), contentPadding: EdgeInsets.zero,
+        leading: const Icon(Icons.cake_outlined),
+        title: Text(_birth == null ? 'Date of birth' : birthDateString(_birth!)),
+        subtitle: const Text('Asked once. We keep only the result, never the date.'),
+        onTap: () async {
+          final now = DateTime.now();
+          final d = await showDatePicker(context: context, firstDate: DateTime(now.year - 120),
+            lastDate: now, initialDate: _birth ?? DateTime(now.year - 20), helpText: 'Date of birth');
+          if (d != null) setState(() => _birth = d);
+        }),
     ]),
     1 => Column(children: [
       TextField(controller: _name, decoration: const InputDecoration(labelText: 'Display name')),
@@ -114,7 +121,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   @override
   Widget build(BuildContext context) {
-    final canContinue = !_busy && (_index != 0 || _adult);
+    final canContinue = !_busy && (_index != 0 || _birth != null);
     return Scaffold(
       appBar: AppBar(title: Text(_titles[_index])),
       body: ListView(padding: const EdgeInsets.all(16), children: [

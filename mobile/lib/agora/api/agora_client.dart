@@ -17,9 +17,9 @@ class AgoraClient {
   Future<AgoraAccount> me() async =>
     AgoraAccount.fromJson(obj(await http.get('$_v/account/me')));
 
-  /// Agora is 18+; the server refuses `confirm: false`.
-  Future<void> confirmAdult() =>
-    http.post('$_v/account/confirm-adult', body: {'confirm': true});
+  /// One-time sign-up age check. The server keeps only the outcome, never the date.
+  Future<void> confirmAge(DateTime birthDate) =>
+    http.post('$_v/account/confirm-age', body: {'birth_date': birthDateString(birthDate)});
 
   Future<Json> exportMyData() async => obj(await http.post('$_v/account/export'));
 

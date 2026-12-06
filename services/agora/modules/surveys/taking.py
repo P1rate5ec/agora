@@ -39,7 +39,7 @@ def eligible(db: Session, s: Survey, user_id: str) -> bool:
     if s.closes_at and _aware(s.closes_at) <= utcnow():
         return False
     user = db.get(User, user_id)
-    if user is None or user.is_agent or user.status != "active" or not user.adult_confirmed:
+    if user is None or user.is_agent or user.status != "active" or not (user.age_checked or user.adult_confirmed):
         return False
     if s.audience == "group":
         return cg.is_member(db, s.group_id, user_id)

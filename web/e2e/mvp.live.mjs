@@ -159,11 +159,11 @@ async function signIn(m, shotName) {
   const { page } = m;
   await page.goto(`${WEB}/signin`);
   if (shotName) await shot(page, shotName);
-  await page.getByRole("button", { name: /Google, Apple or email/ }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await keycloakLogin(page, m.username);
   await page.getByText("One quick check").waitFor({ timeout: 20000 });
   await page.waitForLoadState("networkidle");  // hydrated, so the checkbox drives React state
-  await page.getByLabel(/18 years or older/).check();
+  await page.getByLabel("Date of birth").fill("1990-04-12");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.waitForURL(/\/onboarding|\/home/, { timeout: 20000 });
 }
@@ -211,9 +211,9 @@ const ada = await member(browser, env.AGORA_LIVE_ADA || "weblive-ada");
 const bea = await member(browser, env.AGORA_LIVE_BEA || "weblive-bea");
 const state = {};
 
-await step("ada: sign in through Keycloak (OIDC + PKCE) and confirm 18+", () => signIn(ada, "01-signin"));
+await step("ada: sign in through Keycloak (OIDC + PKCE) and do the age check", () => signIn(ada, "01-signin"));
 await step("ada: onboarding (profile) saved through the API", () => onboard(ada, ADA, "02"));
-await step("bea: sign in through Keycloak and confirm 18+", () => signIn(bea));
+await step("bea: sign in through Keycloak and do the age check", () => signIn(bea));
 await step("bea: onboarding (profile)", () => onboard(bea, BEA));
 
 await step("bea: matching suggests Ada on Discover", async () => {

@@ -86,14 +86,14 @@ async function apiAs(page, method, path, body) {
 async function signIn(m, name) {
   const { page } = m;
   await page.goto(`${WEB}/signin`);
-  await page.getByRole("button", { name: /Google, Apple or email/ }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL((u) => u.href.startsWith(KC), { timeout: 20000 });
   await page.fill("#username", m.username);
   await page.fill("#password", PASSWORD);
   await page.click("#kc-login");
   await page.getByText("One quick check").waitFor({ timeout: 30000 });
   await page.waitForLoadState("networkidle");
-  await page.getByLabel(/18 years or older/).check();
+  await page.getByLabel("Date of birth").fill("1990-04-12");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.waitForURL(/\/onboarding|\/home|\/discover/, { timeout: 45000 });
   for (const [s, data] of [["basics", { display_name: name, bio: "Video call live check." }],
@@ -193,8 +193,8 @@ const browser = await chromium.launch({ args: ["--use-fake-device-for-media-stre
 const ada = await member(browser, env.AGORA_LIVE_ADA);
 const bea = await member(browser, env.AGORA_LIVE_BEA);
 
-await step("ada: sign in through Keycloak, 18+, profile", () => signIn(ada, `Ada ${RUN}`));
-await step("bea: sign in through Keycloak, 18+, profile", () => signIn(bea, `Bea ${RUN}`));
+await step("ada: sign in through Keycloak, age check, profile", () => signIn(ada, `Ada ${RUN}`));
+await step("bea: sign in through Keycloak, age check, profile", () => signIn(bea, `Bea ${RUN}`));
 await step("bea: send Ada a connect request", async () => {
   const r = await apiAs(bea.page, "POST", "/requests", { to_user_id: ada.id, note: "Shall we have a quick call?" });
   check(r.status === 201, `create request: ${r.status}`);

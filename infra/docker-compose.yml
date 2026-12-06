@@ -248,6 +248,7 @@ services:
       NEXT_PUBLIC_OIDC_ISSUER: ${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora
       NEXT_PUBLIC_ZULIP_URL: ${PUBLIC_SCHEME}://chat.${DOMAIN}
       NEXT_PUBLIC_MASTODON_URL: ${PUBLIC_SCHEME}://social.${DOMAIN}
+      NEXT_PUBLIC_ORCID_SIGNIN: ${ORCID_SIGNIN:-0}  # 1 once ORCID_CLIENT_ID is a real registered client
     networks: [edge]
 
   # ---------------------------------------------------------------- id

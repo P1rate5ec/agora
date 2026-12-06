@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, require_adult_human, require_human
+from agora.core.auth import Principal, require_human, require_member_human
 from agora.core.db import get_db
 
 from . import oauth, plans, service
@@ -127,7 +127,7 @@ def get_request(request_id: str, p: Principal = Depends(require_human), db: Sess
 
 
 @oauth_router.post("/oauth/requests/{request_id}/approve")
-def approve(request_id: str, body: ApproveIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> Any:
+def approve(request_id: str, body: ApproveIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> Any:
     try:
         return {"redirect_to": oauth.approve(db, p.user_id, request_id, body.scopes)}
     except OAuthError as e:

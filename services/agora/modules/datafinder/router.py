@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 
 from . import service as svc
@@ -64,7 +64,7 @@ def search(body: SearchIn, p: Principal = Depends(get_principal), db: Session = 
 
 
 @router.post("/hits/{hit_id}/request")
-def request(hit_id: str, body: RequestIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def request(hit_id: str, body: RequestIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return svc.request(db, hit_id, p.user_id, body.message)
 
 

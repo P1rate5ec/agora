@@ -79,18 +79,18 @@ function waitResp(page, pred, timeout = 30000) {
 async function signIn(m) {
   const { page } = m;
   await page.goto(`${WEB}/signin`);
-  await page.getByRole("button", { name: /Google, Apple or email/ }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL((u) => u.href.startsWith(KC), { timeout: 20000 });
   await page.fill("#username", m.username);
   await page.fill("#password", PASSWORD);
   await page.click("#kc-login");
-  const adult = page.getByLabel(/18 years or older/);
+  const adult = page.getByLabel("Date of birth");
   await Promise.race([adult.waitFor({ timeout: 30000 }),
     page.waitForURL(/\/onboarding|\/home|\/discover/, { timeout: 30000 })]).catch(() => {});
   await page.waitForLoadState("networkidle");
   await page.waitForTimeout(1500);  // the gate can flash while the account loads
-  if (await adult.isVisible()) {  // a rerun on the same database has already answered the 18+ question
-    await adult.check();
+  if (await adult.isVisible()) {  // a rerun on the same database has already answered the age question
+    await adult.fill("1990-04-12");
     await page.getByRole("button", { name: "Continue" }).click();
   }
   await page.waitForURL(/\/onboarding|\/home|\/discover/, { timeout: 20000 });

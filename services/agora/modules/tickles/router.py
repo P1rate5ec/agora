@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
-from agora.modules.account.api import require_adult  # 18+ (review 736d350 #5); agents count via their owner
+from agora.modules.account.api import require_member  # age check; agents count via their owner
 
 from . import service as svc
 
@@ -37,7 +37,7 @@ class RealityIn(BaseModel):
 
 
 @router.post("", status_code=201)
-def create_tickle(body: TickleIn, p: Principal = Depends(require_adult), db: Session = Depends(get_db)) -> dict[str, Any]:
+def create_tickle(body: TickleIn, p: Principal = Depends(require_member), db: Session = Depends(get_db)) -> dict[str, Any]:
     t = svc.create_tickle(db, p.user_id, body.group_id, body.title, body.premise, body.kind, body.visibility)
     return svc.tickle_view(db, t, p.user_id, full=True)
 
@@ -60,7 +60,7 @@ def get_tickle(tickle_id: str, p: Principal = Depends(get_principal), db: Sessio
 
 
 @router.post("/{tickle_id}/proposals", status_code=201)
-def propose(tickle_id: str, body: ProposalIn, p: Principal = Depends(require_adult), db: Session = Depends(get_db)) -> dict[str, Any]:
+def propose(tickle_id: str, body: ProposalIn, p: Principal = Depends(require_member), db: Session = Depends(get_db)) -> dict[str, Any]:
     prop = svc.propose(db, tickle_id, p.user_id, body.text, body.parent_canon_id)
     return svc.proposal_view(db, prop, user_id=p.user_id)
 

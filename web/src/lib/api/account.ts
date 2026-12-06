@@ -10,6 +10,7 @@ export interface AccountWire {
   orcid: string | null;
   status: string;
   adult_confirmed: boolean;
+  age_checked?: boolean;
   is_admin: boolean;
   is_agent: boolean;
   zulip_user_id: string | null;
@@ -22,7 +23,10 @@ export interface Me {
   display_name: string;
   email?: string | null;
   roles: string[];
+  /** Passed the one-time sign-up age check. */
   age_confirmed: boolean;
+  /** 18 or older: may use paid, payment, escrow and contract features. */
+  is_adult: boolean;
   onboarded: boolean;
   zulip_user_id?: string | null;
   orcid?: string | null;
@@ -37,7 +41,7 @@ async function me(): Promise<Me> {
   if (a.is_admin) roles.add("admin");
   return {
     user_id: a.user_id, display_name: a.display_name, email: a.email, roles: [...roles],
-    age_confirmed: a.adult_confirmed, onboarded: prof?.onboarding?.completed ?? false, zulip_user_id: a.zulip_user_id,
+    age_confirmed: a.age_checked ?? a.adult_confirmed, is_adult: a.adult_confirmed, onboarded: prof?.onboarding?.completed ?? false, zulip_user_id: a.zulip_user_id,
     orcid: a.orcid,
   };
 }
@@ -65,8 +69,9 @@ export const feedLink = {
 
 export const account = {
   me,
-  confirmAge: async () => {
-    await http.post<{ adult_confirmed: boolean }>("/account/confirm-adult", { confirm: true });
+  /** One-time age check: the server keeps only the outcome, never the date (YYYY-MM-DD). */
+  confirmAge: async (birthDate: string) => {
+    await http.post<{ age_checked: boolean; adult_confirmed: boolean }>("/account/confirm-age", { birth_date: birthDate });
     return me();
   },
   /** Full data export (privacy promise). Returns a JSON bundle. */

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String
+from sqlalchemy import Boolean, DateTime, Integer, String, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base, IdMixin, JSONType, TimestampMixin
@@ -27,7 +27,11 @@ class User(Base, IdMixin, TimestampMixin):
     # AI agents are users too (owned by a human) so that every module can treat them as members.
     is_agent: Mapped[bool] = mapped_column(Boolean, default=False)
     owner_user_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    # Age, from a one-time birth-date check at sign-up (the date itself is never stored; the founder 2026-12-06):
+    # age_checked = 13 or older (may join; under 13 needs parental consent by law), adult_confirmed = 18 or older
+    # (may use paid, payment, escrow, contract and payout features).
     adult_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+    age_checked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class EventLog(Base, IdMixin):

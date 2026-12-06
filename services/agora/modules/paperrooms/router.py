@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_admin, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
 from agora.core.db import get_db
 
 from . import clubs, extras, meeting, scheduler, service
@@ -44,7 +44,7 @@ def _too_many(exc: service.TooMany) -> HTTPException:
 
 
 @router.post("")
-def create_room(body: CreateRoom, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def create_room(body: CreateRoom, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     try:
         room, created = service.room_for_paper_obj(db, body.identifier, p.user_id, body.audience)
     except service.TooMany as exc:
@@ -63,7 +63,7 @@ def translate(body: TranslateIn, p: Principal = Depends(get_principal), db: Sess
 
 
 @router.post("/clubs")
-def create_club(body: ClubIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def create_club(body: ClubIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     club = clubs.create_club(db, p.user_id, **body.model_dump())
     return clubs.club_view(db, club)
 
@@ -116,7 +116,7 @@ def get_room(room_id: str, p: Principal = Depends(get_principal), db: Session = 
 
 
 @router.post("/{room_id}/join")
-def join(room_id: str, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def join(room_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     return service.room_view(db, service.join_room(db, room_id, p.user_id), p.user_id)
 
 

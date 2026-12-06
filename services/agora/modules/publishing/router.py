@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_admin, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 
@@ -124,7 +124,7 @@ def my_invitations(p: Principal = Depends(get_principal), db: Session = Depends(
 
 
 @router.post("/invitations/{inv_id}/respond")
-def respond(inv_id: str, body: RespondIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def respond(inv_id: str, body: RespondIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     return review.invitation_view(db, review.respond(db, inv_id, p.user_id, body.accept, body.anonymous), p.user_id)
 
 
@@ -211,7 +211,7 @@ def suggest(ms_id: str, limit: int = 10, p: Principal = Depends(require_human), 
 
 
 @router.post("/manuscripts/{ms_id}/invitations", status_code=201)
-def invite(ms_id: str, body: InviteIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def invite(ms_id: str, body: InviteIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     inv = review.invite(db, get_manuscript(db, ms_id), p.user_id, body.reviewer_id, body.due_days, body.why)
     return review.invitation_view(db, inv, p.user_id)
 

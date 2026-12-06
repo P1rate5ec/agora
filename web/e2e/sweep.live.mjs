@@ -18,11 +18,11 @@ const routes = JSON.parse(readFileSync(ROUTES, "utf8")).filter((p) => p !== "/ac
 const browser = await chromium.launch({ args: ["--disable-dev-shm-usage"] });
 const page = await (await browser.newContext()).newPage();
 await page.goto(`${WEB}/signin`);
-await page.getByRole("button", { name: /Google, Apple or email/ }).click();
+await page.getByRole("button", { name: "Sign in", exact: true }).click();
 await page.waitForURL((u) => u.href.startsWith(KC), { timeout: 20000 });
 await page.fill("#username", USER); await page.fill("#password", PASSWORD); await page.click("#kc-login");
 await page.getByText("One quick check").waitFor({ timeout: 30000 });
-await page.getByLabel(/18 years or older/).check();
+await page.getByLabel("Date of birth").fill("1990-04-12");
 await page.getByRole("button", { name: "Continue" }).click();
 await page.waitForURL(/\/onboarding|\/home|\/discover/, { timeout: 20000 });
 

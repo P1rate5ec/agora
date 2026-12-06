@@ -19,7 +19,7 @@ const ago = (h: number) => new Date(Date.UTC(2026, 11, 5, 10) - h * 3600_000).to
 export function makeFixtures() {
   const me: AccountWire = {
     user_id: "u_ada", display_name: "Ada Okafor", email: "ada@example.org", orcid: "0000-0002-1825-0097", status: "active",
-    adult_confirmed: true, is_admin: false, is_agent: false, zulip_user_id: "12", mastodon_account_id: "m_u_ada",
+    adult_confirmed: true, age_checked: true, is_admin: false, is_agent: false, zulip_user_id: "12", mastodon_account_id: "m_u_ada",
     provisioning: { zulip: "done", mastodon: "done" },
   };
   const profiles: Record<string, Profile> = {

@@ -24,7 +24,7 @@ function SignIn() {
   const params = useSearchParams();
   const router = useRouter();
   const [devUser, setDevUser] = useState("u_ada:moderator");
-  const [over18, setOver18] = useState(false);
+  const [birthDate, setBirthDate] = useState("");
   const [error, setError] = useState<string | null>(null);
   const ageStep = params.get("step") === "age" || !!session;
 
@@ -42,9 +42,9 @@ function SignIn() {
 
   async function confirmAge(e: React.FormEvent) {
     e.preventDefault();
-    if (!over18) return setError("You must be 18 or older to use Agora.");
+    if (!birthDate) return setError("Enter your date of birth.");
     try {
-      const me = await account.confirmAge();
+      const me = await account.confirmAge(birthDate);
       router.replace(me.onboarded ? takeReturnTo("/home") : "/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not confirm.");
@@ -55,7 +55,7 @@ function SignIn() {
     <div className="landing">
       <header className="landing-top">
         <span className="brand"><AgoraMark size={26} title="" className="mark" /><span className="word">Agora</span></span>
-        <span className="lbl hide-sm">Private · 18+</span>
+        <span className="lbl hide-sm">Private</span>
       </header>
       <main className="landing-hero">
         <div className="wm" lang="ja" aria-hidden="true">{GLYPHS.star.kanji}</div>
@@ -87,30 +87,34 @@ function SignIn() {
                 </form>
               ) : (
                 <div className="row">
-                  <button className="btn btn-primary btn-lg" type="button" onClick={() => oidc("orcid")}>Sign in with ORCID<span className="arrow" aria-hidden="true">→</span></button>
-                  <button className="btn btn-lg" type="button" onClick={() => oidc()}>Sign in with Google, Apple or email</button>
+                  <button className="btn btn-primary btn-lg" type="button" onClick={() => oidc()}>Sign in<span className="arrow" aria-hidden="true">→</span></button>
+                  {config.orcidSignin && (
+                    <button className="btn btn-lg" type="button" onClick={() => oidc("orcid")}>Sign in with ORCID</button>
+                  )}
                 </div>
               )}
             </>
           ) : (
             <form className="card stack" onSubmit={confirmAge}>
               <h2>One quick check</h2>
-              <label className="check">
-                <input type="checkbox" checked={over18} onChange={(e) => setOver18(e.target.checked)} />
-                <span>I confirm I am 18 years or older.</span>
-              </label>
+              <div className="field">
+                <label htmlFor="birth-date">Date of birth</label>
+                <input id="birth-date" type="date" value={birthDate} max={new Date().toISOString().slice(0, 10)}
+                  onChange={(e) => setBirthDate(e.target.value)} required />
+                <span className="hint">Asked once. We keep only the result, never the date.</span>
+              </div>
               <div className="row"><button className="btn btn-primary" type="submit">Continue</button></div>
             </form>
           )}
           {error && <p role="alert" className="alert alert-error">{error}</p>}
-          <p className="small muted">For adults only (18+). No ads, no selling data, no training AI on your content.</p>
+          <p className="small muted">No ads, no selling data, no training AI on your content.</p>
         </div>
       </main>
       <section aria-label="At a glance" className="cells">
-        <div><div className="v">18+</div><div className="lbl">Adults only</div></div>
+        <div><div className="v">Free</div><div className="lbl">To join</div></div>
         <div><div className="v">Opt-in</div><div className="lbl">AI use of your content</div></div>
         <div><div className="v">Per field</div><div className="lbl">Profile visibility</div></div>
-        <div><div className="v">ORCID</div><div className="lbl">Or Google, Apple, email</div></div>
+        <div><div className="v">Private</div><div className="lbl">By invitation</div></div>
       </section>
       <footer className="landing-foot">
         <span className="row"><AgoraMark size={18} title="" className="mark" /><span className="motto-sm" lang="ja">{MOTTO}</span><span className="small en">{MOTTO_EN}</span></span>

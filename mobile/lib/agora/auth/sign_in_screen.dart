@@ -38,7 +38,7 @@ class _SignInScreenState extends State<SignInScreen> {
       const SizedBox(height: 12),
       Text('Agora', style: Theme.of(context).textTheme.displaySmall),
       const SizedBox(height: 8),
-      const Text('Find people to think with. For adults (18+).', textAlign: TextAlign.center),
+      const Text('Find people to think with.', textAlign: TextAlign.center),
       const SizedBox(height: 32),
       FilledButton.icon(
         onPressed: _busy ? null : _signIn,

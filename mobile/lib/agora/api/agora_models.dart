@@ -15,6 +15,7 @@ class AgoraAccount {
     this.orcid,
     this.status = 'active',
     this.adultConfirmed = false,
+    this.ageChecked = false,
     this.isAgent = false,
     this.zulipUserId,
     this.mastodonAccountId,
@@ -28,6 +29,7 @@ class AgoraAccount {
     orcid: strOrNull(j['orcid']),
     status: str(j['status'], 'active'),
     adultConfirmed: boolean(j['adult_confirmed']),
+    ageChecked: boolean(j['age_checked']) || boolean(j['adult_confirmed']),
     isAgent: boolean(j['is_agent']),
     zulipUserId: strOrNull(j['zulip_user_id']),
     mastodonAccountId: strOrNull(j['mastodon_account_id']),
@@ -40,7 +42,10 @@ class AgoraAccount {
   final String? email;
   final String? orcid;
   final String status;
+  /// 18 or older: may use paid, payment, escrow and contract features.
   final bool adultConfirmed;
+  /// Passed the one-time sign-up age check.
+  final bool ageChecked;
   final bool isAgent;
   final String? zulipUserId;
   final String? mastodonAccountId;
@@ -313,3 +318,7 @@ class AgoraGroup {
 /// Report reasons accepted by `POST /v1/moderation/reports`.
 const reportReasons = ['spam', 'harassment', 'hate', 'sexual', 'violence',
   'self_harm', 'impersonation', 'scam', 'minor', 'other'];
+
+/// YYYY-MM-DD for a birth date (date only, no time zone).
+String birthDateString(DateTime d) =>
+  '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

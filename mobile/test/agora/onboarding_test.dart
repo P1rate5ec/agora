@@ -11,19 +11,22 @@ Widget host(AgoraServices s, Widget child) =>
   AgoraScope(services: s, child: MaterialApp(home: child));
 
 void main() {
-  testWidgets('onboarding requires 18+ confirmation, then saves steps', (tester) async {
+  testWidgets('onboarding asks for a date of birth once, then saves steps', (tester) async {
     final fake = FakeBackend()
-      ..on('POST /v1/account/confirm-adult', {'adult_confirmed': true})
+      ..on('POST /v1/account/confirm-age', {'age_checked': true, 'adult_confirmed': true})
       ..on('PUT /v1/profile/onboarding', {'steps': <Object>[], 'completed': false});
     var done = false;
     await tester.pumpWidget(host(fake.services(), OnboardingFlow(onDone: () => done = true)));
     final next = find.byKey(const Key('onboarding-next'));
     check(tester.widget<FilledButton>(next).onPressed).isNull();
-    await tester.tap(find.byKey(const Key('adult-confirm')));
-    await tester.pump();
+    expect(find.textContaining('18'), findsNothing);
+    await tester.tap(find.byKey(const Key('birth-date')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));  // the picker opens on a valid default date
+    await tester.pumpAndSettle();
     await tester.tap(next);
     await tester.pumpAndSettle();
-    check(fake.lastBody('POST /v1/account/confirm-adult')).deepEquals({'confirm': true});
+    check(fake.lastBody('POST /v1/account/confirm-age').keys.toList()).deepEquals(['birth_date']);
     expect(find.text('About you'), findsOneWidget);
 
     await tester.enterText(find.widgetWithText(TextField, 'Display name'), 'Alice');
@@ -49,7 +52,7 @@ void main() {
     await tester.pumpWidget(AgoraApp(services: fake.services(), chats: const Text('CHATS')));
     await tester.pumpAndSettle();
     expect(find.text('Discover'), findsOneWidget);
-    expect(find.text('I am 18 or older'), findsNothing);
+    expect(find.text('Date of birth'), findsNothing);
   });
 
   testWidgets('gate shows onboarding for unconfirmed adults', (tester) async {

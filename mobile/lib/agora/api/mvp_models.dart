@@ -105,7 +105,7 @@ class ModerationPolicy {
     this.contactEmail = '', this.reportResponse = ''});
 
   factory ModerationPolicy.fromJson(Json j) => ModerationPolicy(
-    minimumAge: j['minimum_age'] == null ? 18 : integer(j['minimum_age']),
+    minimumAge: j['minimum_age'] == null ? 13 : integer(j['minimum_age']),
     summary: strList(j['summary']), contactEmail: str(j['contact_email']),
     reportResponse: str(j['report_response']));
 

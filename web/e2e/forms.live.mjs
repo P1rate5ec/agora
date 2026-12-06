@@ -1,6 +1,6 @@
 // Live check of the registry screens fixed after the review of 736d350 (LIVE-06x): opens each screen in Chromium as a
 // signed-in Keycloak member against the REAL API (fresh database, feature flags on) and submits its main form once,
-// asserting a 2xx from the API; group-scoped lists that used to 422 must load. Also checks the 18+ gate (a member who
+// asserting a 2xx from the API; group-scoped lists that used to 422 must load. Also checks the age gate (a member who
 // has not confirmed gets 403 on group create) and group join requests. Run by scripts/live_forms.sh; skipped (exit 0)
 // without its env vars. The exit code is the number of failed steps.
 //   AGORA_LIVE_WEB_URL, AGORA_LIVE_API_URL, AGORA_LIVE_KEYCLOAK_URL, AGORA_LIVE_WEB_PASSWORD
@@ -52,11 +52,11 @@ async function apiAs(page, method, path, body) {
   }, { api: API, method, path, body });
 }
 
-/** Keycloak sign-in; `beforeAdult` runs while the 18+ question is on screen (the member has not confirmed yet). */
+/** Keycloak sign-in; `beforeAdult` runs while the age question is on screen (the member has not confirmed yet). */
 async function signIn(m, beforeAdult) {
   const { page } = m;
   await page.goto(`${WEB}/signin`);
-  await page.getByRole("button", { name: /Google, Apple or email/ }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await page.waitForURL((u) => u.href.startsWith(KC), { timeout: 20000 });
   await page.fill("#username", m.username);
   await page.fill("#password", PASSWORD);
@@ -64,7 +64,7 @@ async function signIn(m, beforeAdult) {
   await page.getByText("One quick check").waitFor({ timeout: 30000 });
   await page.waitForLoadState("networkidle");
   if (beforeAdult) await beforeAdult();
-  await page.getByLabel(/18 years or older/).check();
+  await page.getByLabel("Date of birth").fill("1990-04-12");
   await page.getByRole("button", { name: "Continue" }).click();
   await page.waitForURL(/\/onboarding|\/home|\/discover/, { timeout: 20000 });
   const steps = [
@@ -145,11 +145,13 @@ const cy = await member(browser, CY_U);
 const G = { ada: `Ada lab ${RUN}`, solo: `Ada solo ${RUN}`, bea: `Bea lab ${RUN}` };
 const st = {};
 
-await step("18+ gate: a member who has not confirmed cannot create a group (403), then confirms", () => signIn(ada, async () => {
+await step("age gate: a member who has not done the age check cannot create a group (403), then does it", () => signIn(ada, async () => {
   const r = await apiAs(ada.page, "POST", "/groups", { name: "too early" });
-  check(r.status === 403 && /18 or older/.test(r.body?.detail ?? ""), `POST /groups before 18+ -> ${r.status} ${JSON.stringify(r.body)}`);
+  check(r.status === 403 && /age check/.test(r.body?.detail ?? ""), `POST /groups before the age check -> ${r.status} ${JSON.stringify(r.body)}`);
+  const t = await ada.page.evaluate(() => document.body.innerText);
+  check(!/18|adult/i.test(t), "the sign-in page mentions an age");
 }));
-await step("bea and cy sign in and confirm 18+", async () => { await signIn(bea); await signIn(cy); });
+await step("bea and cy sign in and do the age check", async () => { await signIn(bea); await signIn(cy); });
 await step("setup: bea connects with ada; bea has a group ada is not in", async () => {
   const r = await apiAs(bea.page, "POST", "/requests", { to_user_id: ada.id, note: "Hello Ada, shall we work together on soils?" });
   check(r.status < 300, `request ${r.status} ${JSON.stringify(r.body)}`);

@@ -1,4 +1,4 @@
-"""Payments routes. Anything that pays uses require_human; every route checks membership/ownership."""
+"""Payments routes. Anything that pays uses require_adult_human (18+, the founder 2026-12-06); every route checks membership/ownership."""
 from __future__ import annotations
 
 from typing import Literal
@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_human
+from agora.core.auth import Principal, get_principal, require_adult_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, Forbidden
 
@@ -91,7 +91,7 @@ def wallet_ledger(wallet_id: str, limit: int = 100, db: Session = Depends(get_db
 
 @router.post("/wallets/{wallet_id}/checkout")
 def wallet_checkout(wallet_id: str, body: CheckoutIn, db: Session = Depends(get_db),
-                    p: Principal = Depends(require_human)) -> dict:
+                    p: Principal = Depends(require_adult_human)) -> dict:
     w = db.get(Wallet, wallet_id)
     if w is None or (w.owner_kind != "pool" and not _can_view(db, w, p)):
         raise Forbidden("no access to this wallet")
@@ -134,7 +134,7 @@ def list_plans(group_id: str, db: Session = Depends(get_db), p: Principal = Depe
 
 
 @router.post("/groups/{group_id}/plans", status_code=201)
-def create_plan(group_id: str, body: PlanIn, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
+def create_plan(group_id: str, body: PlanIn, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)):
     groups.require_group_admin(db, group_id, p.user_id)
     data = body.model_dump()
     splits.validate_plan(body.mode, body.monthly_amount_minor, body.payer_user_id, body.shares_bps,
@@ -146,7 +146,7 @@ def create_plan(group_id: str, body: PlanIn, db: Session = Depends(get_db), p: P
 
 
 @router.patch("/plans/{plan_id}")
-def patch_plan(plan_id: str, body: PlanPatch, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
+def patch_plan(plan_id: str, body: PlanPatch, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)):
     plan = splits.get_plan(db, plan_id)
     groups.require_group_admin(db, plan.group_id, p.user_id)
     changes = body.model_dump(exclude_unset=True)
@@ -157,7 +157,7 @@ def patch_plan(plan_id: str, body: PlanPatch, db: Session = Depends(get_db), p: 
 
 
 @router.delete("/plans/{plan_id}")
-def delete_plan(plan_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
+def delete_plan(plan_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)):
     plan = splits.get_plan(db, plan_id)
     groups.require_group_admin(db, plan.group_id, p.user_id)
     gov = _governed(db, plan.group_id, p, "update", {"plan_id": plan_id, "changes": {"active": False}})
@@ -176,7 +176,7 @@ def list_contributions(group_id: str, period: str | None = None, db: Session = D
 
 @router.post("/groups/{group_id}/contributions/open")
 def open_contributions(group_id: str, period: str | None = None, db: Session = Depends(get_db),
-                       p: Principal = Depends(require_human)) -> dict:
+                       p: Principal = Depends(require_adult_human)) -> dict:
     from sqlalchemy import select
 
     from agora.core.ids import utcnow
@@ -193,7 +193,7 @@ def open_contributions(group_id: str, period: str | None = None, db: Session = D
 
 @router.post("/contributions/{contribution_id}/checkout")
 def contribution_checkout(contribution_id: str, body: ContributionCheckoutIn, db: Session = Depends(get_db),
-                          p: Principal = Depends(require_human)) -> dict:
+                          p: Principal = Depends(require_adult_human)) -> dict:
     r = splits.get_contribution(db, contribution_id)
     # The member themselves, or any member of the group as a sponsor ("anyone may pay someone else's share").
     groups.require_member(db, r.group_id, p.user_id)
@@ -204,7 +204,7 @@ def contribution_checkout(contribution_id: str, body: ContributionCheckoutIn, db
 
 
 @router.post("/contributions/{contribution_id}/cover-from-pool")
-def cover_from_pool(contribution_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)) -> dict:
+def cover_from_pool(contribution_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)) -> dict:
     r = splits.get_contribution(db, contribution_id)
     groups.require_group_admin(db, r.group_id, p.user_id)
     pool_w = ledger.get_or_create(db, "pool", POOL_OWNER_ID, ledger.get_wallet(db, r.wallet_id).currency)

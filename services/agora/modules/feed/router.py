@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.core.models import User
@@ -46,7 +46,7 @@ def suggestions(limit: int = 5, db: Session = Depends(get_db), p: Principal = De
 
 
 @router.post("/follow/{user_id}")
-def follow(user_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)):
+def follow(user_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
     service.follow(db, _me(db, p), user_id, True)
     return {"following": True}
 
@@ -58,7 +58,7 @@ def unfollow(user_id: str, db: Session = Depends(get_db), p: Principal = Depends
 
 
 @router.post("/posts/{status_id}/discuss")
-def discuss(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)):
+def discuss(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
     return service.discuss(db, _me(db, p), status_id)
 
 
@@ -68,7 +68,7 @@ class PostIn(BaseModel):
 
 
 @router.post("/posts", status_code=201)
-def create_post(body: PostIn, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)):
+def create_post(body: PostIn, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
     return service.create_post(db, _me(db, p), body.text, body.visibility)
 
 
@@ -78,7 +78,7 @@ class SummaryIn(BaseModel):
 
 
 @router.post("/groups/{group_id}/share-summary")
-def share_summary(group_id: str, body: SummaryIn, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)):
+def share_summary(group_id: str, body: SummaryIn, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
     return service.share_summary(db, _me(db, p), group_id, body.text, body.visibility)
 
 

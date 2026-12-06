@@ -8,7 +8,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human, require_moderator
+from agora.core.auth import (
+    Principal,
+    get_principal,
+    require_adult_human,
+    require_human,
+    require_member_human,
+    require_moderator,
+)
 from agora.core.db import get_db
 
 from . import ads, social, taking
@@ -172,7 +179,7 @@ def reach(survey_id: str, p: Principal = Depends(get_principal), db: Session = D
 
 
 @router.post("/{survey_id}/publish")
-def publish(survey_id: str, response: Response, p: Principal = Depends(require_human),
+def publish(survey_id: str, response: Response, p: Principal = Depends(require_adult_human),  # paid: 18+
             db: Session = Depends(get_db)) -> dict:
     out = svc.publish(db, survey_id, p.user_id)
     if out.get("status") == "payment_required":
@@ -206,12 +213,12 @@ def export(survey_id: str, format: str = "json", p: Principal = Depends(require_
 
 
 @router.get("/{survey_id}/take")
-def take(survey_id: str, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def take(survey_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return taking.open_for(db, survey_id, p.user_id)
 
 
 @router.post("/{survey_id}/answers")
-def answer(survey_id: str, body: AnswerIn, p: Principal = Depends(require_adult_human),
+def answer(survey_id: str, body: AnswerIn, p: Principal = Depends(require_member_human),
            db: Session = Depends(get_db)) -> dict:
     return taking.submit(db, survey_id, p.user_id, body.consent, body.answers)
 

@@ -1,7 +1,7 @@
 # moderation
 
 One safety layer for chat, feed and Agora's own features: block, report, one moderator queue, content filter,
-suspend/ban, appeals, rate limiting. Satisfies App Store guideline 1.2 (filter, report, block, contact info, 18+).
+suspend/ban, appeals, rate limiting. Satisfies App Store guideline 1.2 (filter, report, block, contact info, minimum age 13 in the policy).
 
 ## Routes (`/v1/moderation`)
 - `GET /policy` (public): rules summary, `contact_email` (placeholder), `minimum_age: 18`.

@@ -12,7 +12,7 @@ class ModerationPolicyScreen extends StatelessWidget {
   const ModerationPolicyScreen({super.key});
 
   static const fallback = ModerationPolicy(summary: [
-    'Agora is for adults (18+) doing research and study together.',
+    'Agora is for people doing research and study together.',
     'Be respectful: no harassment, hate, threats, sexual content involving minors, or impersonation.',
     'AI agents are always labelled and act only with a human\'s approval.',
     'You can block anyone and report any user, message, post, profile, group or agent from its menu.',

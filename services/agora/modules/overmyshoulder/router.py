@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 
@@ -87,7 +87,7 @@ def on_call(body: OnCallIn, p: Principal = Depends(require_human), db: Session =
 
 
 @router.post("/requests", status_code=201)
-def create(body: RequestIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def create(body: RequestIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     req = service.create_request(db, p.user_id, body.instrument, body.problem, body.urgency, body.languages)
     return request_view(req, p.user_id)
 
@@ -125,7 +125,7 @@ def get_one(request_id: str, p: Principal = Depends(get_principal), db: Session 
 
 
 @router.post("/requests/{request_id}/accept")
-def accept(request_id: str, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def accept(request_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     req = service.accept(db, request_id, p.user_id)
     return {**request_view(req, p.user_id), "session": service.session_for(db, req.id, p.user_id)}
 

@@ -1,18 +1,35 @@
-"""18+ gate (DEF-001, review finding 8): every member action that contacts others or joins things refuses a member
-who has not confirmed 18+, with the same message, before anything else happens."""
+"""Age gates (the founder 2026-12-06): Agora is open from 13. Member actions need the one-time age check (13+); paid,
+payment, escrow, deal, contract and payout actions need 18+. Each gate refuses before anything else happens."""
 from __future__ import annotations
+
+from datetime import date
 
 import pytest
 from fastapi.routing import APIRoute
 
-from agora.core.auth import require_adult_human
-from agora.modules.account.api import ADULT_DETAIL, is_adult, require_adult
+from agora.core.auth import require_adult_human, require_member_human
+from agora.modules.account.api import (
+    ADULT_DETAIL,
+    AGE_CHECK_DETAIL,
+    is_adult,
+    is_member,
+    require_adult,
+    require_member,
+)
 from tests.conftest import auth
 
-FLAGS = ["IDEAMARKET", "LOOKTHENPAY", "BLINDVALIDATION", "GRANTSHELF", "LABREFS"]
+FLAGS = ["IDEAMARKET", "LOOKTHENPAY", "BLINDVALIDATION", "GRANTSHELF", "LABREFS", "IFWEVANISH"]
 
-# The routes the review named, and the categories of the brief: they must stay gated.
-MUST_GATE = {
+# Adult-only: money, deals, contracts.
+MUST_ADULT = {
+    ("POST", "/v1/escrow/deals"), ("POST", "/v1/escrow/deals/{deal_id}/fund"), ("POST", "/v1/ideamarket/ideas"),
+    ("POST", "/v1/lookthenpay/listings/{listing_id}/purchase"), ("POST", "/v1/settleit/disputes"),
+    ("POST", "/v1/handover/offers/{match_id}/accept"), ("POST", "/v1/payments/wallets/{wallet_id}/checkout"),
+    ("POST", "/v1/payments/contributions/{contribution_id}/checkout"), ("POST", "/v1/surveys/{survey_id}/publish"),
+    ("POST", "/v1/ifwevanish/deposits"),
+}
+# The routes the review named, and the categories of the brief: they need at least the age check.
+MUST_GATE = MUST_ADULT | {
     ("POST", "/v1/requests"), ("POST", "/v1/requests/{request_id}/accept"),
     ("POST", "/v1/groups"), ("POST", "/v1/groups/{group_id}/invites"), ("POST", "/v1/groups/invites/{invite_id}/accept"),
     ("POST", "/v1/groups/{group_id}/join-requests"),
@@ -34,7 +51,7 @@ MUST_GATE = {
 }
 
 
-def _gated_routes() -> list[tuple[str, str]]:
+def _gated_routes(gates: set) -> list[tuple[str, str]]:
     from agora.main import create_app, load_modules
 
     load_modules()
@@ -52,26 +69,59 @@ def _gated_routes() -> list[tuple[str, str]]:
             d = stack.pop()
             calls.add(d.call)
             stack.extend(d.dependencies)
-        if calls & {require_adult, require_adult_human}:
+        if calls & gates:
             out.extend((m, prefix + r.path) for m in r.methods)
     return sorted(out)
 
 
-GATED = _gated_routes()
+ADULT_GATES = {require_adult, require_adult_human}
+ADULT_ONLY = _gated_routes(ADULT_GATES)
+GATED = _gated_routes(ADULT_GATES | {require_member, require_member_human})
+MEMBER_ONLY = sorted(set(GATED) - set(ADULT_ONLY))
 
 
 def test_named_routes_are_gated():
     assert MUST_GATE <= set(GATED), sorted(MUST_GATE - set(GATED))
+    assert MUST_ADULT <= set(ADULT_ONLY), sorted(MUST_ADULT - set(ADULT_ONLY))
+
+
+def test_social_features_are_not_adult_only():
+    social = {("POST", "/v1/requests"), ("POST", "/v1/groups"), ("POST", "/v1/feed/posts"), ("POST", "/v1/tickles")}
+    assert not social & set(ADULT_ONLY), sorted(social & set(ADULT_ONLY))
 
 
 @pytest.mark.parametrize("method,path", GATED, ids=[f"{m} {p}" for m, p in GATED])
-def test_minor_or_unconfirmed_member_is_refused(method, path, client, make_user, monkeypatch):
+def test_unchecked_member_is_refused(method, path, client, make_user, monkeypatch):
     for f in FLAGS:
         monkeypatch.setenv(f"AGORA_FLAG_{f}", "1")
-    kid = make_user("Not confirmed", adult_confirmed=False)
+    kid = make_user("Not checked", adult_confirmed=False)
     url = path.replace("{", "").replace("}", "")  # any id: the gate runs before the route looks anything up
     r = client.request(method, url, json={}, headers=auth(kid))
+    assert r.status_code == 403 and r.json()["detail"] == AGE_CHECK_DETAIL, (r.status_code, r.text[:200])
+
+
+@pytest.mark.parametrize("method,path", ADULT_ONLY, ids=[f"{m} {p}" for m, p in ADULT_ONLY])
+def test_teen_is_refused_adult_features(method, path, client, db, make_user, monkeypatch):
+    for f in FLAGS:
+        monkeypatch.setenv(f"AGORA_FLAG_{f}", "1")
+    teen = make_user("Teen", adult_confirmed=False)
+    teen.age_checked = True
+    db.commit()
+    url = path.replace("{", "").replace("}", "")
+    r = client.request(method, url, json={}, headers=auth(teen))
     assert r.status_code == 403 and r.json()["detail"] == ADULT_DETAIL, (r.status_code, r.text[:200])
+
+
+@pytest.mark.parametrize("method,path", MEMBER_ONLY, ids=[f"{m} {p}" for m, p in MEMBER_ONLY])
+def test_teen_passes_member_gates(method, path, client, db, make_user, monkeypatch):
+    for f in FLAGS:
+        monkeypatch.setenv(f"AGORA_FLAG_{f}", "1")
+    teen = make_user("Teen", adult_confirmed=False)
+    teen.age_checked = True
+    db.commit()
+    url = path.replace("{", "").replace("}", "")
+    r = client.request(method, url, json={}, headers=auth(teen))
+    assert r.json().get("detail") not in (AGE_CHECK_DETAIL, ADULT_DETAIL), (r.status_code, r.text[:200])
 
 
 def test_confirmed_member_passes_the_gate(client, make_user):
@@ -87,8 +137,8 @@ def test_agents_count_as_adult_only_through_their_owner(db, make_user):
     minor_owner = make_user("Minor", adult_confirmed=False)
     agent = make_user("Agent", is_agent=True, owner_user_id=owner.id, adult_confirmed=False)
     orphan = make_user("Orphan agent", is_agent=True, owner_user_id=minor_owner.id, adult_confirmed=False)
-    assert is_adult(db, owner.id) and is_adult(db, agent.id)
-    assert not is_adult(db, minor_owner.id) and not is_adult(db, orphan.id)
+    assert is_adult(db, owner.id) and is_adult(db, agent.id) and is_member(db, agent.id)
+    assert not is_adult(db, minor_owner.id) and not is_adult(db, orphan.id) and not is_member(db, orphan.id)
 
 
 def test_agent_with_adult_owner_may_create_an_escalation_minor_owner_may_not(client, make_user):
@@ -97,4 +147,39 @@ def test_agent_with_adult_owner_may_create_an_escalation_minor_owner_may_not(cli
     agent2 = make_user("Agent 2", is_agent=True, owner_user_id=minor_owner.id, adult_confirmed=False)
     body = {"question": "Is this regression specified correctly?"}
     assert client.post("/v1/secondopinion/escalations", json=body, headers=auth(agent2)).status_code == 403
-    assert client.post("/v1/secondopinion/escalations", json=body, headers=auth(agent)).json().get("detail") != ADULT_DETAIL
+    assert client.post("/v1/secondopinion/escalations", json=body, headers=auth(agent)).json().get("detail") != AGE_CHECK_DETAIL
+
+
+def _birth(years_ago: int) -> str:
+    t = date.today()
+    return date(t.year - years_ago, t.month, min(t.day, 28)).isoformat()
+
+
+def test_confirm_age_teen_is_member_not_adult(client, db, make_user):
+    u = make_user("Teen", adult_confirmed=False, status="pending")
+    r = client.post("/v1/account/confirm-age", json={"birth_date": _birth(15)}, headers=auth(u))
+    assert r.status_code == 200 and r.json() == {"age_checked": True, "adult_confirmed": False}
+    me = client.get("/v1/account/me", headers=auth(u)).json()
+    assert me["age_checked"] and not me["adult_confirmed"] and me["status"] == "active"
+    assert "birth" not in str(me)  # the date is never stored or echoed
+
+
+def test_confirm_age_adult(client, make_user):
+    u = make_user("Grown", adult_confirmed=False)
+    r = client.post("/v1/account/confirm-age", json={"birth_date": _birth(30)}, headers=auth(u))
+    assert r.json() == {"age_checked": True, "adult_confirmed": True}
+
+
+def test_confirm_age_under_13_refused_and_nothing_recorded(client, db, make_user):
+    u = make_user("Child", adult_confirmed=False)
+    r = client.post("/v1/account/confirm-age", json={"birth_date": _birth(10)}, headers=auth(u))
+    assert r.status_code == 403 and "13" not in r.text and "age" not in r.json()["detail"].lower()
+    db.refresh(u)
+    assert not u.age_checked and not u.adult_confirmed
+
+
+def test_confirm_age_rejects_future_date(client, make_user):
+    u = make_user("Odd", adult_confirmed=False)
+    t = date.today()
+    r = client.post("/v1/account/confirm-age", json={"birth_date": date(t.year + 1, 1, 1).isoformat()}, headers=auth(u))
+    assert r.status_code == 400

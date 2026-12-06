@@ -30,7 +30,7 @@ redirect is this API's `/v1/account/feed/callback`; the `agora-web` Keycloak cli
 test members `weblive-ada` / `weblive-bea` (password `weblive-test-only-1`); the API from this checkout as container
 `agora-weblive-api` (image `agora-api:dev`, source mounted read-only) on `localhost:58510` with Keycloak tokens, the real
 engines and CORS; the web app built and started on `localhost:58500` with mock mode and dev auth off and OIDC to
-Keycloak. `e2e` runs `web/e2e/mvp.live.mjs` (Playwright, Chromium; skipped without its env vars): sign-in + 18+ check,
+Keycloak. `e2e` runs `web/e2e/mvp.live.mjs` (Playwright, Chromium; skipped without its env vars): sign-in + age check,
 onboarding, matching suggestion, connect request sent and accepted, the intro DM link and the group channel link opened
 in the chat app through SSO, group creation, "Connect your feed" (feed engine SSO + OAuth consent), a post from Home seen
 by the other member, notifications. It prints PASS/FAIL per step, exits with the number of failures, fails a step whose

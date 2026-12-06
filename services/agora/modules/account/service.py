@@ -159,7 +159,7 @@ def delete_account(db: Session, user_id: str) -> bool:
 def user_summary(user: User) -> dict[str, Any]:
     return {"user_id": user.id, "email": user.email, "display_name": user.display_name, "orcid": user.orcid, "status": user.status,
             "zulip_user_id": user.zulip_user_id, "mastodon_account_id": user.mastodon_account_id,
-            "adult_confirmed": user.adult_confirmed, "is_admin": user.is_admin, "is_agent": user.is_agent,
+            "adult_confirmed": user.adult_confirmed, "age_checked": user.age_checked or user.adult_confirmed, "is_admin": user.is_admin, "is_agent": user.is_agent,
             "owner_user_id": user.owner_user_id, "created_at": user.created_at}
 
 

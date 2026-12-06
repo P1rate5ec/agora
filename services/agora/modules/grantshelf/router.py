@@ -12,7 +12,7 @@ from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.core.ids import utcnow
-from agora.modules.account.api import AdultHuman
+from agora.modules.account.api import MemberHuman
 
 from . import service
 from .models import GrantAccess, GrantApplication, GrantDoc, GrantLoan
@@ -133,7 +133,7 @@ def search(p: Me, db: DB, funder: str = "", scheme: str = "", field: str = "", y
 
 
 @router.post("/applications/{app_id}/loans", status_code=201)
-def request_loan(app_id: str, body: RequestIn, p: AdultHuman, db: DB) -> dict:
+def request_loan(app_id: str, body: RequestIn, p: MemberHuman, db: DB) -> dict:
     a = db.get(GrantApplication, app_id)
     if a is None:
         raise NotFound("application not found")
@@ -194,7 +194,7 @@ def revoke(loan_id: str, p: Human, db: DB) -> dict:
 
 
 @router.post("/loans/{loan_id}/accept-terms")
-def accept_terms(loan_id: str, p: AdultHuman, db: DB) -> dict:
+def accept_terms(loan_id: str, p: MemberHuman, db: DB) -> dict:
     loan = _loan_for(db, loan_id, p, "borrower")
     if loan.status != "approved":
         raise HTTPException(status_code=409, detail="loan is not approved")

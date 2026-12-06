@@ -16,9 +16,9 @@ from .models import Appeal, AuditLog, ModAction, Report
 router = APIRouter(prefix="/moderation", tags=["moderation"])
 
 POLICY = {
-    "minimum_age": 18,
+    "minimum_age": 13,  # stated only in the policy, Terms and Privacy, never advertised (the founder 2026-12-06)
     "summary": [
-        "Agora is for adults (18+) doing research and study together.",
+        "Agora is for people doing research and study together.",
         "Be respectful: no harassment, hate, threats, sexual content involving minors, or impersonation.",
         "No spam, scams, repeated links, or harvesting of other people's contact details.",
         "AI agents are always labelled and act only with a human's approval.",

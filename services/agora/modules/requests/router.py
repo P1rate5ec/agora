@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, require_adult_human, require_human
+from agora.core.auth import Principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 
@@ -58,7 +58,7 @@ def _iv(iv: Interview) -> dict:
 
 
 @router.post("", status_code=201)
-def create(body: RequestIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def create(body: RequestIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return _req(service.create_request(db, p.user_id, body.to_user_id, body.note, body.proposed_time))
 
 
@@ -91,7 +91,7 @@ def delete_connection(user_id: str, p: Principal = Depends(require_human), db: S
 
 
 @router.post("/connections/{user_id}/follow")
-def follow(user_id: str, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def follow(user_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     service.follow(db, p.user_id, user_id)
     return {"following": True}
 
@@ -103,7 +103,7 @@ def rate(interview_id: str, body: RateIn, p: Principal = Depends(require_human),
 
 
 @router.post("/group-interviews", status_code=201)
-def start_group(body: GroupInterviewIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def start_group(body: GroupInterviewIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return _iv(service.start_group_interview(db, body.group_id, body.newcomer_id, p.user_id))
 
 
@@ -113,12 +113,12 @@ def group_ratings(interview_id: str, p: Principal = Depends(require_human), db: 
 
 
 @router.post("/group-interviews/{interview_id}/decide")
-def decide(interview_id: str, body: DecideIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def decide(interview_id: str, body: DecideIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return _iv(service.decide_group_interview(db, interview_id, p.user_id, body.admit))
 
 
 @router.post("/{request_id}/accept")
-def accept(request_id: str, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def accept(request_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     req, iv = service.accept(db, request_id, p.user_id)
     return {"request": _req(req), "interview": _iv(iv)}
 

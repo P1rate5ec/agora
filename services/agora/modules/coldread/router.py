@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_admin, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
 from agora.core.db import get_db
 
 from . import ai
@@ -41,12 +41,12 @@ class HelpfulIn(BaseModel):
 
 
 @router.post("/volunteer")
-def volunteer(body: VolunteerIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def volunteer(body: VolunteerIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return svc.volunteer(db, p.user_id, body.active)
 
 
 @router.post("/submissions")
-def submit(body: SubmitIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)) -> dict:
+def submit(body: SubmitIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return svc.submit(db, p.user_id, body.abstract, body.title, body.target, body.target_field)
 
 

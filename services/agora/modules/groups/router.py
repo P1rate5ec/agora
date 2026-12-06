@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.models import Group
 
@@ -60,7 +60,7 @@ def _require_post_opt_in(ai_policy: str, confirm_post: bool) -> None:
 
 
 @router.post("", status_code=201)
-def create(body: GroupIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def create(body: GroupIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     _require_post_opt_in(body.ai_policy, body.confirm_post)
     g = svc.create_group(db, p.user_id, body.name, body.description, body.kind, body.ai_policy, body.member_ids, body.max_members)
     return svc.describe(db, g, p.user_id)
@@ -83,7 +83,7 @@ def my_invites(p: Principal = Depends(get_principal), db: Session = Depends(get_
 
 
 @router.post("/invites/{invite_id}/accept")
-def accept_invite(invite_id: str, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def accept_invite(invite_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     inv = svc.accept_invite(db, invite_id, p.user_id)
     return {"status": inv.status, "group_id": inv.group_id}
 
@@ -113,7 +113,7 @@ def members(group_id: str, p: Principal = Depends(get_principal), db: Session = 
 
 
 @router.post("/{group_id}/invites", status_code=201)
-def invite(group_id: str, body: UserRef, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def invite(group_id: str, body: UserRef, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     core.require_member(db, group_id, p.user_id)
     inv = svc.invite(db, core.get_group(db, group_id), p.user_id, body.user_id)
     return {"id": inv.id, "status": inv.status}
@@ -126,7 +126,7 @@ def revoke_invite(group_id: str, invite_id: str, p: Principal = Depends(require_
 
 
 @router.post("/{group_id}/join-requests", status_code=201)
-def request_join(group_id: str, body: NoteIn, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def request_join(group_id: str, body: NoteIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     req = svc.request_join(db, group_id, p.user_id, body.note)
     return {"id": req.id, "status": req.status}
 
@@ -138,7 +138,7 @@ def join_requests(group_id: str, p: Principal = Depends(get_principal), db: Sess
 
 
 @router.post("/{group_id}/join-requests/{request_id}/approve")
-def approve(group_id: str, request_id: str, p: Principal = Depends(require_adult_human), db: Session = Depends(get_db)):
+def approve(group_id: str, request_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     _admin(db, group_id, p)
     return {"status": svc.decide_join(db, group_id, request_id, p.user_id, True).status}
 

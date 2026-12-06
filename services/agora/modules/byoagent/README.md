@@ -85,7 +85,7 @@ authorization server for the MCP resource (Keycloak still signs members in to th
   Loopback redirects (Claude Code, IDEs) match on any port; everything else is exact. The hosted Claude apps use
   `https://claude.ai/api/mcp/auth_callback`.
 - Flow: `GET /oauth/authorize` validates client, redirect, PKCE and `resource` (RFC 8707; must be this MCP URL), stores a
-  10-minute request and redirects to the web consent page `<web>/connect-ai/authorize?request=<id>`. The member (human, 18+)
+  10-minute request and redirects to the web consent page `<web>/connect-ai/authorize?request=<id>`. The member (human, passed the age check)
   sees the app name, the host it returns to (warning for apps on their own computer) and the permissions, and can untick any.
   `POST /oauth/requests/{id}/approve {scopes}` creates or reuses ONE agent identity per (member, app) (`byoagent_oauth_grants`)
   and returns the redirect with a one-time code (5 min) plus `state` and `iss`. `deny` returns `error=access_denied`.

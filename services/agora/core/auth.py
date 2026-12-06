@@ -169,9 +169,25 @@ def require_human(p: Principal = Depends(get_principal)) -> Principal:
     return p
 
 
-def require_adult_human(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> Principal:
-    """Human who has confirmed they are 18+ (Agora is adults-only). Use on social actions (connect requests, DMs)."""
+AGE_CHECK_DETAIL = "finish the age check first (POST /v1/account/confirm-age)"
+ADULT_ONLY_DETAIL = "this feature is for members 18 or older"
+
+
+def require_member_human(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> Principal:
+    """Human who passed the sign-up age check (13 or older). Use on member actions that contact other people or
+    join something (connect requests, groups, posts, DMs, help requests)."""
     user = db.get(User, p.user_id)
-    if user is None or not user.adult_confirmed:
-        raise HTTPException(status_code=403, detail="confirm you are 18 or older first (POST /v1/account/confirm-adult)")
+    if user is None or not (user.age_checked or user.adult_confirmed):
+        raise HTTPException(status_code=403, detail=AGE_CHECK_DETAIL)
+    return p
+
+
+def require_adult_human(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> Principal:
+    """Human who is 18 or older. Only for paid, payment, escrow, contract and payout actions (minors cannot easily
+    enter binding agreements; decided by the founder 2026-12-06). Everything else uses require_member_human."""
+    user = db.get(User, p.user_id)
+    if user is None or not (user.age_checked or user.adult_confirmed):
+        raise HTTPException(status_code=403, detail=AGE_CHECK_DETAIL)
+    if not user.adult_confirmed:
+        raise HTTPException(status_code=403, detail=ADULT_ONLY_DETAIL)
     return p

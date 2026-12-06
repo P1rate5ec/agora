@@ -72,7 +72,7 @@ def test_me_and_confirm_adult(client, make_user):
     r = client.get("/v1/account/me", headers=auth(u))
     assert r.status_code == 200 and r.json()["adult_confirmed"] is False
     assert client.post("/v1/account/confirm-adult", json={"confirm": False}, headers=auth(u)).status_code == 400
-    assert client.post("/v1/account/confirm-adult", json={"confirm": True}, headers=auth(u)).json() == {"adult_confirmed": True}
+    assert client.post("/v1/account/confirm-adult", json={"confirm": True}, headers=auth(u)).json() == {"adult_confirmed": True, "age_checked": True}
     me = client.get("/v1/account/me", headers=auth(u)).json()
     assert me["adult_confirmed"] and me["status"] == "active"
 

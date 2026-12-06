@@ -47,6 +47,16 @@ kctok="$(curl -sf "$KC/realms/master/protocol/openid-connect/token" -d grant_typ
 if [ -n "$kctok" ]; then
   kc_put() { curl -sf -o /dev/null -X PUT -H "Authorization: Bearer $kctok" -H "Content-Type: application/json" "$KC/admin/realms/$1" --data "$2"; }
   kc_put agora '{"registrationAllowed":false}' && echo "agora realm: self-registration off"
+  # Sign-in providers still on placeholder client ids (ORCID, Google, Apple not registered yet) only show broken buttons:
+  # turn them off until real client ids are set (docs/NEEDS_HUMAN.md). Found when the founder could not sign in, 2026-12-06.
+  for a in orcid google apple; do
+    rep="$(curl -sf -H "Authorization: Bearer $kctok" "$KC/admin/realms/agora/identity-provider/instances/$a" || true)"
+    if echo "$rep" | grep -q '"clientId":"PLACEHOLDER"'; then
+      echo "$rep" | python3 -c 'import sys,json;d=json.load(sys.stdin);d["enabled"]=False;print(json.dumps(d))' \
+        | curl -sf -o /dev/null -X PUT -H "Authorization: Bearer $kctok" -H "Content-Type: application/json" \
+          "$KC/admin/realms/agora/identity-provider/instances/$a" --data @- && echo "sign-in provider $a: off (placeholder)"
+    fi
+  done
   kc_put master '{"bruteForceProtected":true,"adminEventsEnabled":true,"adminEventsDetailsEnabled":false}' && echo "master realm: lockout and admin events on"
 else echo "WARN: no Keycloak admin token; realm settings skipped"; fi
 

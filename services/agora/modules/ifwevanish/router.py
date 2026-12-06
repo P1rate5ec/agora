@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human
+from agora.core.auth import Principal, get_principal, require_adult_human
 from agora.core.db import get_db
 
 from . import service
@@ -21,7 +21,7 @@ def _enabled() -> None:
 
 
 router = APIRouter(prefix="/ifwevanish", tags=["ifwevanish"], dependencies=[Depends(_enabled)])
-Human = Annotated[Principal, Depends(require_human)]
+Human = Annotated[Principal, Depends(require_adult_human)]  # deposits are legal arrangements: 18+
 Anyone = Annotated[Principal, Depends(get_principal)]
 DB = Annotated[Session, Depends(get_db)]
 
