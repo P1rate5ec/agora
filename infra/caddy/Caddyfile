@@ -103,7 +103,8 @@ social.{$DOMAIN} {
 
 meet.{$DOMAIN} {
 	import access_log
-	reverse_proxy jitsi-web:80
+	# Current docker-jitsi-meet web images listen on 8000 (unprivileged), not 80 (found on first bring-up 2026-12-06).
+	reverse_proxy jitsi-web:8000
 }
 
 media.{$DOMAIN} {
