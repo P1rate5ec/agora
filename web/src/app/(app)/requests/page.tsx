@@ -10,6 +10,8 @@ import { Async, Avatar, PageHeader, StatusTag, timeAgo } from "@/components/ui";
 export default function RequestsPage() {
   const [box, setBox] = useState<"incoming" | "outgoing">("incoming");
   const list = useApi(() => requests.list(box), [box]);
+  // Accepted requests leave the pending lists, so both sides find their intro call (and its link) here.
+  const calls = useApi(() => requests.interviews(), [box]);
 
   async function act(r: ConnectRequest, action: "accept" | "decline" | "withdraw") {
     const updated = await requests[action](r.id);
@@ -19,6 +21,16 @@ export default function RequestsPage() {
   return (
     <>
       <PageHeader title="Requests" subtitle="Only accepted requests open a chat. You can block or report from any profile." />
+      {(calls.data ?? []).filter((iv) => iv.kind === "pair" && iv.jitsi_url).length > 0 && (
+        <section aria-label="Intro calls" className="stack">
+          {(calls.data ?? []).filter((iv) => iv.kind === "pair" && iv.jitsi_url).map((iv) => (
+            <article key={iv.id} className="card stack">
+              <strong>{iv.other_display_name ?? "Intro call"}</strong>
+              <InterviewBox iv={iv} />
+            </article>
+          ))}
+        </section>
+      )}
       <div className="tabs" role="tablist" aria-label="Request box">
         {(["incoming", "outgoing"] as const).map((b) => (
           <button key={b} role="tab" aria-selected={box === b} onClick={() => setBox(b)}>{b === "incoming" ? "Incoming" : "Outgoing"}</button>
@@ -64,6 +76,12 @@ export default function RequestsPage() {
   );
 }
 
+/** The Agora call page (/meet/<kind>/<ref>) opens in this tab: the session lives in sessionStorage, which a
+ * noopener tab does not get, so a new tab would land on sign-in instead of the call. Other links: a new tab. */
+function callTarget(url: string): { target?: string; rel?: string } {
+  return /\/meet\/[^/?#]+\/[^/?#]+$/.test(url) ? {} : { target: "_blank", rel: "noreferrer" };
+}
+
 function InterviewBox({ iv }: { iv: Interview }) {
   const [rated, setRated] = useState<string | null>(null);
   async function rate(goodFit: boolean) {
@@ -78,7 +96,7 @@ function InterviewBox({ iv }: { iv: Interview }) {
     <div className="alert stack">
       <strong>Intro call</strong>
       {iv.conversation_id && <a href={dmUrl(iv.conversation_id)} target="_blank" rel="noreferrer">Open the intro chat</a>}
-      {iv.jitsi_url && <a href={iv.jitsi_url} target="_blank" rel="noreferrer">Join the video call</a>}
+      {iv.jitsi_url && <a href={iv.jitsi_url} {...callTarget(iv.jitsi_url)}>Join the video call</a>}
       <div className="row">
         <span className="small">After the call: good fit?</span>
         <button type="button" className="btn btn-sm" onClick={() => rate(true)} disabled={!!rated}>Yes</button>

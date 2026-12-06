@@ -30,6 +30,15 @@ describe("Requests screen", () => {
     await user.click(screen.getByRole("button", { name: "Yes" }));
     expect(await screen.findByText(/rating helps matching/)).toBeInTheDocument();
   });
+
+  it("keeps the call link for an accepted request after a reload (it is no longer in the pending lists)", async () => {
+    mockDb().requests.forEach((r) => { r.status = "accepted"; });
+    render(<RequestsPage />);
+    const link = await screen.findByRole("link", { name: /Join the video call/ });
+    expect(link).toHaveAttribute("href", "/meet/interview/iv1");
+    expect(link).not.toHaveAttribute("target");  // same tab: a noopener tab would not get the session
+    expect(screen.getByRole("region", { name: "Intro calls" })).toHaveTextContent("Ada Lovelace");
+  });
 });
 
 describe("Discover screen", () => {
