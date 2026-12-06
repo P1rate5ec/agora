@@ -132,6 +132,9 @@ const routes: [string, RegExp, Handler][] = [
       favourites: 0, url: null, author: { user_id: me(), display_name: db.profiles[me()]?.display_name ?? me() } }, ...db.timeline];
     return { status_id: id };
   }],
+  ["GET", /^\/requests\/interviews$/, () => (db.requests.some((r) => r.status === "accepted")
+    ? [{ id: "iv1", kind: "pair", conversation_id: "dm:12,31,99", jitsi_url: "/meet/interview/iv1", status: "open",
+      other_display_name: "Ada Lovelace" }] : [])],
   ["POST", /^\/requests\/interviews\/([^/]+)\/rate$/, () => ({ ok: true })],
   ["GET", /^\/feed\/for-you$/, () => ({ items: db.forYou, feed_linked: true })],
   ["GET", /^\/feed\/suggestions$/, () => db.feedSuggestions],

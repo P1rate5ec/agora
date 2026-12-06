@@ -2,7 +2,7 @@
 # Test server only: run a live browser walk (web/e2e/<name>.live.mjs) on the server itself against the public URLs,
 # in the official Playwright image. Each run signs up two FRESH Keycloak members (e2e-<run>-ada/-bea, random password
 # kept only in this process), so every walk starts from a new account. Screenshots: /opt/agora/e2e-shots.
-# Usage: e2e.sh [mvp|screens|forms|escrow]
+# Usage: e2e.sh [mvp|screens|forms|escrow|sweep|video]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 domain="$(sudo sed -n 's/^DOMAIN=//p' .env)"; which="${1:-mvp}"; KC="https://id.$domain"
@@ -23,6 +23,14 @@ from agora.main import app
 paths = app.openapi()["paths"]
 print(json.dumps(sorted(p[3:] for p, ops in paths.items() if "get" in ops and p.startswith("/v1/") and "{" not in p)))' | sudo tee /opt/agora/web/e2e/routes.json >/dev/null
 fi
+xr=""; xt=""
+if [ "$which" = video ]; then  # an EXPIRED room token (exp 10 min ago) signed with the real secret, for the refusal check
+  xr="agora-e2e-expired-$run"
+  xt="$(sudo docker exec -e XR="$xr" agora-api-1 python -c 'import os,time,jwt
+n=int(time.time()); print(jwt.encode({"aud":"jitsi","iss":os.environ.get("AGORA_JITSI_APP_ID") or "agora","sub":"meet.jitsi",
+"room":os.environ["XR"],"iat":n-1800,"nbf":n-1800,"exp":n-600,"context":{"user":{"id":"e2e-expired","name":"Expired"}}},
+os.environ["AGORA_JITSI_APP_SECRET"],algorithm="HS256"))')"
+fi
 mkdir -p /opt/agora/e2e-shots
 extra=()
 if [ "$which" = escrow ]; then  # people's own wallets and the card processor's webhook: scripts/live_escrow_helper.py as
@@ -37,4 +45,5 @@ sudo docker run --rm --ipc=host "${extra[@]}" -v /opt/agora/web/e2e:/e2e:ro -v /
   -e AGORA_LIVE_WEB_URL="https://app.$domain" -e AGORA_LIVE_API_URL="https://api.$domain" \
   -e AGORA_LIVE_KEYCLOAK_URL="$KC" -e AGORA_LIVE_CHAT_HOST="chat.$domain" -e AGORA_LIVE_SOCIAL_HOST="social.$domain" \
   -e AGORA_LIVE_WEB_PASSWORD="$pw" -e AGORA_LIVE_ADA="e2e-$run-ada" -e AGORA_LIVE_BEA="e2e-$run-bea" -e AGORA_LIVE_CY="e2e-$run-cy" -e AGORA_LIVE_WEB_SHOTS=/shots -e AGORA_LIVE_ROUTES=/w/routes.json \
+  -e AGORA_LIVE_JITSI_EXPIRED="$xt" -e AGORA_LIVE_JITSI_EXPIRED_ROOM="$xr" \
   mcr.microsoft.com/playwright:v$PWV-noble sh -c "mkdir -p /w && cd /w && npm i -s playwright@$PWV >/dev/null 2>&1 && cp /e2e/*.mjs /e2e/*.json /w/ 2>/dev/null; true && node /w/$which.live.mjs"

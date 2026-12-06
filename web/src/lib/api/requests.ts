@@ -21,6 +21,8 @@ export interface ConnectRequest {
 }
 export interface Interview {
   id: string; kind: string; conversation_id: string | null; jitsi_url: string | null; status: string;
+  /** From GET /requests/interviews (pair calls): who the call is with. */
+  other_display_name?: string | null;
 }
 export interface Connection extends UserRef {
   /** The intro chat opened when the request was accepted ("dm:<ids>"), null if none. */
@@ -64,6 +66,8 @@ export const requests = {
     return rows.map((r) => ({ user_id: r.user_id, display_name: r.display_name || r.user_id, conversation_id: r.conversation_id }));
   },
   disconnect: (userId: string) => http.del<void>(`/requests/connections/${encodeURIComponent(userId)}`),
+  /** My intro calls (both sides of an accepted request; the list endpoints only return pending requests). */
+  interviews: () => http.get<Interview[]>("/requests/interviews"),
   rateInterview: (interviewId: string, goodFit: boolean, note = "") =>
     http.post<Record<string, unknown>>(`/requests/interviews/${encodeURIComponent(interviewId)}/rate`, { good_fit: goodFit, note }),
 };

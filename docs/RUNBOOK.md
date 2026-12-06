@@ -99,7 +99,7 @@ rebase onto each release tag.
 - Keycloak webhook extension for `/v1/account/keycloak/events` is not selected or installed.
 - Zulip mobile push for the branded app needs our own Apple/Google keys; until then it will not work.
 - Secrets are env variables on one host; move to a secret manager for production.
-- Jitsi: JWT auth is on and guests are off. Links from Zulip's call button and from `requests`/`bots` code are not yet signed, so they will not open until the code follow-ups in docs/security/CREDENTIALS.md (Jitsi section) land; Over My Shoulder links are signed.
+- Jitsi: JWT auth is on and guests are off. Agora's call links (`requests` intro calls, `bots`, paper rooms, Over My Shoulder) go through `/meet/<kind>/<ref>`, which hands each member a fresh signed link; verified live 2026-12-06 with `infra/deploy/test-server/e2e.sh video` (two members, media through the videobridge on UDP 10000; unsigned, expired, wrong-room and forged tokens refused). Zulip's own call button still makes bare room URLs, which this Jitsi refuses. No TURN server is deployed: members on networks that block UDP 10000 cannot get media.
 - Legal: privacy jurisdiction/region, terms, 18+ gating, and data-protection review are human tasks.
 
 ## Test server: secure analysis sandbox (Neutral Ground, Traveling Analysis, Score, Referee, Look Then Pay)
