@@ -1,0 +1,32 @@
+{
+ "feature": "ledger",
+ "verifier": "independent-verifier",
+ "commit": "62fbaade3c1af1beb77290f44593339375e2a3e9",
+ "criteria": [
+  {
+   "id": "LED-1",
+   "text": "Non-members cannot read or add ledger contributions.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_led_1_non_member_cannot_read_or_write' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "LED-2",
+   "text": "Ledger entries are never edited or deleted; corrections are new entries.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_led_2_entries_never_edited' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "LED-3",
+   "text": "An AI agent cannot sign a collaboration agreement.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_led_3_agent_cannot_sign_agreement' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  }
+ ],
+ "summary": "3 PASS, 0 FAIL, 0 BLOCKED (in-process, fakes for externals)"
+}

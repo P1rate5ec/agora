@@ -1,0 +1,113 @@
+# Reverse proxy. One domain, one subdomain per backend. Caddy obtains certificates automatically
+# (internal CA for *.localhost). Docs: https://caddyserver.com/docs/caddyfile
+{
+	email {$ACME_EMAIL}
+}
+
+# Access logs (OPSEC P1-2, docs/security/STAFF_ACCESS.md): logs must not record who looked at whom. Client IP,
+# port and all headers are dropped; ids in the URI and the query string are replaced by ":id". The file rolls at 50 MiB
+# and rolled files older than 14 days (336h) are deleted; the live file can be older on a quiet server, so the host
+# also runs the daily cleanup in STAFF_ACCESS.md. Without this block Caddy writes no access log at all (its default).
+# [UNVERIFIED] not yet run through `caddy validate` (no caddy binary in the build sandbox).
+(access_log) {
+	log {
+		output file /data/logs/access.log {
+			roll_size 50MiB
+			roll_keep 14
+			roll_keep_for 336h
+		}
+		format filter {
+			wrap json
+			fields {
+				request>remote_ip delete
+				request>remote_port delete
+				request>client_ip delete
+				request>headers delete
+				request>tls delete
+				resp_headers delete
+				user_id delete
+				request>uri regexp `[?].*$|([A-Za-z]{1,16}_)?[0-9a-fA-F]{8}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{4}-?[0-9a-fA-F]{12}` ":id"
+			}
+		}
+	}
+}
+
+app.{$DOMAIN} {
+	import access_log
+	encode zstd gzip
+	reverse_proxy web:3000
+}
+
+api.{$DOMAIN} {
+	import access_log
+	encode zstd gzip
+	# "Connect your AI": members paste https://api.<domain>/mcp into Claude, ChatGPT or any MCP client.
+	# Set AGORA_MCP_PUBLIC_URL=https://api.{$DOMAIN}/mcp and AGORA_OAUTH_ISSUER=https://api.{$DOMAIN} on the api service.
+	handle /mcp {
+		rewrite * /v1/byoagent/mcp
+		reverse_proxy api:8000
+	}
+	handle /.well-known/oauth-protected-resource* {
+		rewrite * /v1/byoagent/oauth/protected-resource
+		reverse_proxy api:8000
+	}
+	handle /.well-known/oauth-authorization-server* {
+		rewrite * /v1/byoagent/oauth/metadata
+		reverse_proxy api:8000
+	}
+	handle /authorize {
+		rewrite * /v1/byoagent/oauth/authorize?{query}
+		reverse_proxy api:8000
+	}
+	handle /token {
+		rewrite * /v1/byoagent/oauth/token
+		reverse_proxy api:8000
+	}
+	handle /register {
+		rewrite * /v1/byoagent/oauth/register
+		reverse_proxy api:8000
+	}
+	handle /revoke {
+		rewrite * /v1/byoagent/oauth/revoke
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy api:8000
+	}
+}
+
+id.{$DOMAIN} {
+	import access_log
+	# Keycloak behind a proxy needs the forwarded headers (KC_PROXY_HEADERS=xforwarded).
+	reverse_proxy keycloak:8080
+}
+
+chat.{$DOMAIN} {
+	import access_log
+	request_body {
+		max_size 100MB
+	}
+	# docker-zulip serves plain HTTP when DISABLE_HTTPS=true. It is reached through the engine edge (nginx, see
+	# infra/engine-brand/edge/production.conf), which applies the "members only see Agora" rewrites Caddy cannot do.
+	reverse_proxy engine-edge:8081
+}
+
+social.{$DOMAIN} {
+	import access_log
+	encode zstd gzip
+	@streaming path /api/v1/streaming /api/v1/streaming/*
+	reverse_proxy @streaming mastodon-streaming:4000
+	# Web pages and API through the engine edge (infra/engine-brand/edge/production.conf), then mastodon-web:3000.
+	reverse_proxy engine-edge:8082
+}
+
+meet.{$DOMAIN} {
+	import access_log
+	reverse_proxy jitsi-web:80
+}
+
+media.{$DOMAIN} {
+	import access_log
+	# Public read of MinIO objects (Mastodon media, Zulip avatars). Buckets must allow anonymous download only where intended.
+	reverse_proxy minio:9000
+}

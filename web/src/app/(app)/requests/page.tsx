@@ -1,0 +1,90 @@
+"use client";
+import Link from "next/link";
+import { useState } from "react";
+import { requests } from "@/lib/api";
+import type { ConnectRequest, Interview } from "@/lib/api/requests";
+import { useApi } from "@/lib/useApi";
+import { dmUrl } from "@/lib/chatLinks";
+import { Async, Avatar, PageHeader, StatusTag, timeAgo } from "@/components/ui";
+
+export default function RequestsPage() {
+  const [box, setBox] = useState<"incoming" | "outgoing">("incoming");
+  const list = useApi(() => requests.list(box), [box]);
+
+  async function act(r: ConnectRequest, action: "accept" | "decline" | "withdraw") {
+    const updated = await requests[action](r.id);
+    list.setData((list.data ?? []).map((x) => (x.id === r.id ? updated : x)));
+  }
+
+  return (
+    <>
+      <PageHeader title="Requests" subtitle="Only accepted requests open a chat. You can block or report from any profile." />
+      <div className="tabs" role="tablist" aria-label="Request box">
+        {(["incoming", "outgoing"] as const).map((b) => (
+          <button key={b} role="tab" aria-selected={box === b} onClick={() => setBox(b)}>{b === "incoming" ? "Incoming" : "Outgoing"}</button>
+        ))}
+      </div>
+      <Async state={list} empty={(d) => d.length === 0}>
+        {(items) => items.map((r) => {
+          const other = box === "incoming" ? r.from_user : r.to_user;
+          return (
+            <article key={r.id} className="card stack">
+              <div className="spread">
+                <div className="row">
+                  <Avatar name={other.display_name} />
+                  <Link href={`/profile/${encodeURIComponent(other.user_id)}`}><strong>{other.display_name}</strong></Link>
+                </div>
+                <span className="row"><StatusTag status={r.status} /><span className="small muted">{timeAgo(r.created_at)}</span></span>
+              </div>
+              {r.note && <blockquote style={{ margin: 0 }} className="why">{r.note}</blockquote>}
+              {r.status === "pending" ? (
+                <div className="row">
+                  {box === "incoming" ? (
+                    <>
+                      <button className="btn btn-primary btn-sm" onClick={() => act(r, "accept")}>Accept</button>
+                      <button className="btn btn-sm" onClick={() => act(r, "decline")}>Decline</button>
+                    </>
+                  ) : (
+                    <button className="btn btn-sm" onClick={() => act(r, "withdraw")}>Withdraw</button>
+                  )}
+                </div>
+              ) : (
+                <div className="stack">
+                  <p className="small muted" role="status" style={{ margin: 0 }}>
+                    {r.status === "accepted" ? "A private chat with starter questions is open in Chats." : `This request was ${r.status}.`}
+                  </p>
+                  {r.interview && <InterviewBox iv={r.interview} />}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </Async>
+    </>
+  );
+}
+
+function InterviewBox({ iv }: { iv: Interview }) {
+  const [rated, setRated] = useState<string | null>(null);
+  async function rate(goodFit: boolean) {
+    try {
+      await requests.rateInterview(iv.id, goodFit);
+      setRated("Thanks, your rating helps matching.");
+    } catch (e) {
+      setRated(e instanceof Error ? e.message : "Could not save rating");
+    }
+  }
+  return (
+    <div className="alert stack">
+      <strong>Intro call</strong>
+      {iv.conversation_id && <a href={dmUrl(iv.conversation_id)} target="_blank" rel="noreferrer">Open the intro chat</a>}
+      {iv.jitsi_url && <a href={iv.jitsi_url} target="_blank" rel="noreferrer">Join the video call (Jitsi)</a>}
+      <div className="row">
+        <span className="small">After the call: good fit?</span>
+        <button type="button" className="btn btn-sm" onClick={() => rate(true)} disabled={!!rated}>Yes</button>
+        <button type="button" className="btn btn-sm" onClick={() => rate(false)} disabled={!!rated}>Not really</button>
+      </div>
+      {rated && <p role="status" className="small muted" style={{ margin: 0 }}>{rated}</p>}
+    </div>
+  );
+}

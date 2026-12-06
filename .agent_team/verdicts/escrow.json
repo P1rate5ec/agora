@@ -1,0 +1,56 @@
+{
+ "feature": "escrow",
+ "verifier": "independent-verifier",
+ "commit": "62fbaade3c1af1beb77290f44593339375e2a3e9",
+ "criteria": [
+  {
+   "id": "ESC-1",
+   "text": "Non-parties cannot see a deal, its audit, or find it in a list.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_esc_1_non_party_cannot_see_deal' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "ESC-2",
+   "text": "Agora alone (admin/moderator) can never sign, fund, approve or co-sign a release.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_esc_2_agora_staff_alone_cannot_release' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "ESC-3",
+   "text": "An AI agent cannot sign or fund a deal.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_esc_3_agent_cannot_sign_or_fund' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "ESC-4",
+   "text": "Only parties can open a dispute on a deal.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_esc_4_dispute_parties_only' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "ESC-5",
+   "text": "The crypto key route accepts public keys only (no private key fields).",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_esc_5_crypto_never_takes_private_key' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "ESC-B1",
+   "text": "Real 2-of-3 multisig spend on a Bitcoin testnet; Stripe Connect hold/release (never run).",
+   "result": "BLOCKED",
+   "command": "",
+   "exit_code": null,
+   "note": "needs a real external server/device; never run against one"
+  }
+ ],
+ "summary": "5 PASS, 0 FAIL, 1 BLOCKED (in-process, fakes for externals)"
+}

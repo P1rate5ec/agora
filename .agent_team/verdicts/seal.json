@@ -1,0 +1,32 @@
+{
+ "feature": "seal",
+ "verifier": "independent-verifier",
+ "commit": "62fbaade3c1af1beb77290f44593339375e2a3e9",
+ "criteria": [
+  {
+   "id": "SEAL-1",
+   "text": "A hash seal verifies the right content and rejects other content.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_seal_1_hash_seal_verifies' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "SEAL-2",
+   "text": "Another user cannot read a seal's details or payload.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_seal_2_other_user_cannot_read_seal_or_payload' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "SEAL-3",
+   "text": "'My seals' lists only the caller's seals.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_seal_3_mine_lists_only_own' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  }
+ ],
+ "summary": "3 PASS, 0 FAIL, 0 BLOCKED (in-process, fakes for externals)"
+}

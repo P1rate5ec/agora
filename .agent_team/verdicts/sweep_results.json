@@ -1,0 +1,4067 @@
+{
+ "seeded_ids": [
+  "agreement_id",
+  "bot_id",
+  "contribution_id",
+  "dead_end_id",
+  "deal_id",
+  "dispute_id",
+  "entry_id",
+  "group_id",
+  "interview_id",
+  "prescreen_id",
+  "proposal_id",
+  "record_id",
+  "request_id",
+  "request_id_mp",
+  "room_id",
+  "seal_id",
+  "share_id",
+  "user_id",
+  "wallet_id",
+  "workspace_id"
+ ],
+ "routes_called": 577,
+ "findings": [],
+ "rows": [
+  {
+   "method": "POST",
+   "path": "/v1/account/admin/users/{user_id}/ban",
+   "url": "/v1/account/admin/users/bdd9c1489e6049a5ad599d0b2787e08f/ban",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/account/admin/users/{user_id}/unban",
+   "url": "/v1/account/admin/users/bdd9c1489e6049a5ad599d0b2787e08f/unban",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/agents/budgets/{scope_type}/{scope_id}",
+   "url": "/v1/agents/budgets/group/16444e814d744309852e9bafcf7de17d",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/agents/groups/{group_id}/assistant",
+   "url": "/v1/agents/groups/16444e814d744309852e9bafcf7de17d/assistant",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/agents/groups/{group_id}/ask",
+   "url": "/v1/agents/groups/16444e814d744309852e9bafcf7de17d/ask",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/agents/approvals/{approval_id}/approve",
+   "url": "/v1/agents/approvals/nonexistent0001/approve",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/agents/approvals/{approval_id}/reject",
+   "url": "/v1/agents/approvals/nonexistent0001/reject",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/agents/prescreen/{prescreen_id}",
+   "url": "/v1/agents/prescreen/12e196e6f41c425fb15f63a8b3be7771",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/agents/rooms/{group_id}/run",
+   "url": "/v1/agents/rooms/16444e814d744309852e9bafcf7de17d/run",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/agents/rooms/{group_id}",
+   "url": "/v1/agents/rooms/16444e814d744309852e9bafcf7de17d",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/anomaly/entries/{entry_id}",
+   "url": "/v1/anomaly/entries/a9d7e3d6041a443498bc176251a1e2ae",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/anomaly/entries/{entry_id}",
+   "url": "/v1/anomaly/entries/a9d7e3d6041a443498bc176251a1e2ae",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/anomaly/matches/{match_id}/consent",
+   "url": "/v1/anomaly/matches/nonexistent0001/consent",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/anomaly/matches/{match_id}/connect-data",
+   "url": "/v1/anomaly/matches/nonexistent0001/connect-data",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/assists/user/{user_id}",
+   "url": "/v1/assists/user/bdd9c1489e6049a5ad599d0b2787e08f",
+   "anon": 401,
+   "unrelated": 200
+  },
+  {
+   "method": "POST",
+   "path": "/v1/assists/{assist_id}/respond",
+   "url": "/v1/assists/nonexistent0001/respond",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/assists/{assist_id}/visibility",
+   "url": "/v1/assists/nonexistent0001/visibility",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/assists/{assist_id}/verify",
+   "url": "/v1/assists/nonexistent0001/verify",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/blindvalidation/studies/{study_id}",
+   "url": "/v1/blindvalidation/studies/nonexistent0001",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/blindvalidation/studies/{study_id}/prediction",
+   "url": "/v1/blindvalidation/studies/nonexistent0001/prediction",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/blindvalidation/studies/{study_id}/lab",
+   "url": "/v1/blindvalidation/studies/nonexistent0001/lab",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/blindvalidation/studies/{study_id}/lab/accept",
+   "url": "/v1/blindvalidation/studies/nonexistent0001/lab/accept",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/blindvalidation/studies/{study_id}/protocol",
+   "url": "/v1/blindvalidation/studies/nonexistent0001/protocol",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/blindvalidation/studies/{study_id}/protocol",
+   "url": "/v1/blindvalidation/studies/nonexistent0001/protocol",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/blindvalidation/studies/{study_id}/protocol/agree",
+   "url": "/v1/blindvalidation/studies/nonexistent0001/protocol/agree",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/blindvalidation/studies/{study_id}/fund",
+   "url": "/v1/blindvalidation/studies/nonexistent0001/fund",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/blindvalidation/studies/{study_id}/result",
+   "url": "/v1/blindvalidation/studies/nonexistent0001/result",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/blindvalidation/studies/{study_id}/opened",
+   "url": "/v1/blindvalidation/studies/nonexistent0001/opened",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/blindvalidation/studies/{study_id}/publish",
+   "url": "/v1/blindvalidation/studies/nonexistent0001/publish",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/blindvalidation/public/{study_id}",
+   "url": "/v1/blindvalidation/public/nonexistent0001",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/bots/{bot_id}",
+   "url": "/v1/bots/f8de25899a1e446f86f0e37f82010cad",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/bots/{bot_id}",
+   "url": "/v1/bots/f8de25899a1e446f86f0e37f82010cad",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/bots/{bot_id}/rotate-secret",
+   "url": "/v1/bots/f8de25899a1e446f86f0e37f82010cad/rotate-secret",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/bots/groups/{group_id}",
+   "url": "/v1/bots/groups/16444e814d744309852e9bafcf7de17d",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/bots/groups/{group_id}",
+   "url": "/v1/bots/groups/16444e814d744309852e9bafcf7de17d",
+   "anon": 401,
+   "unrelated": 400
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/bots/groups/{group_id}/{bot_id}",
+   "url": "/v1/bots/groups/16444e814d744309852e9bafcf7de17d/f8de25899a1e446f86f0e37f82010cad",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/byoagent/agents/{agent_id}",
+   "url": "/v1/byoagent/agents/nonexistent0001",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/byoagent/agents/{agent_id}/tokens",
+   "url": "/v1/byoagent/agents/nonexistent0001/tokens",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/byoagent/agents/{agent_id}/tokens",
+   "url": "/v1/byoagent/agents/nonexistent0001/tokens",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/byoagent/tokens/{token_id}",
+   "url": "/v1/byoagent/tokens/nonexistent0001",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/byoagent/approvals/{approval_id}/{decision}",
+   "url": "/v1/byoagent/approvals/nonexistent0001/nonexistent0001",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/byoagent/a2a/{agent_id}/agent-card.json",
+   "url": "/v1/byoagent/a2a/nonexistent0001/agent-card.json",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/byoagent/a2a/{agent_id}",
+   "url": "/v1/byoagent/a2a/nonexistent0001",
+   "anon": 401,
+   "unrelated": 401
+  },
+  {
+   "method": "GET",
+   "path": "/v1/cleantitle/reports/{report_id}",
+   "url": "/v1/cleantitle/reports/nonexistent0001",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/cleantitle/items/{item_id}/reports",
+   "url": "/v1/cleantitle/items/nonexistent0001/reports",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/cleantitle/reports/{report_id}/attach",
+   "url": "/v1/cleantitle/reports/nonexistent0001/attach",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/coldread/submissions/{sub_id}",
+   "url": "/v1/coldread/submissions/nonexistent0001",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/coldread/submissions/{sub_id}",
+   "url": "/v1/coldread/submissions/nonexistent0001",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/coldread/submissions/{sub_id}/compare",
+   "url": "/v1/coldread/submissions/nonexistent0001/compare",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/coldread/submissions/{sub_id}/ai-reader",
+   "url": "/v1/coldread/submissions/nonexistent0001/ai-reader",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/coldread/readings/{reading_id}/helpful",
+   "url": "/v1/coldread/readings/nonexistent0001/helpful",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/coldread/reads/{assignment_id}/open",
+   "url": "/v1/coldread/reads/nonexistent0001/open",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/coldread/reads/{assignment_id}/answer",
+   "url": "/v1/coldread/reads/nonexistent0001/answer",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/coopmodel/coops/{coop_id}",
+   "url": "/v1/coopmodel/coops/nonexistent0001",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/coopmodel/coops/{coop_id}/applications",
+   "url": "/v1/coopmodel/coops/nonexistent0001/applications",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/coopmodel/coops/{coop_id}/applications",
+   "url": "/v1/coopmodel/coops/nonexistent0001/applications",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/coopmodel/coops/{coop_id}/proposals",
+   "url": "/v1/coopmodel/coops/nonexistent0001/proposals",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/coopmodel/coops/{coop_id}/contributions",
+   "url": "/v1/coopmodel/coops/nonexistent0001/contributions",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/coopmodel/coops/{coop_id}/contributions",
+   "url": "/v1/coopmodel/coops/nonexistent0001/contributions",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/coopmodel/contributions/{contribution_id}/withdraw",
+   "url": "/v1/coopmodel/contributions/5046615df11241599ea580812f9022b4/withdraw",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/coopmodel/coops/{coop_id}/rounds",
+   "url": "/v1/coopmodel/coops/nonexistent0001/rounds",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/coopmodel/rounds/{round_id}/complete",
+   "url": "/v1/coopmodel/rounds/nonexistent0001/complete",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/coopmodel/coops/{coop_id}/versions",
+   "url": "/v1/coopmodel/coops/nonexistent0001/versions",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/coopmodel/coops/{coop_id}/licenses",
+   "url": "/v1/coopmodel/coops/nonexistent0001/licenses",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/coopmodel/coops/{coop_id}/revenue/preview",
+   "url": "/v1/coopmodel/coops/nonexistent0001/revenue/preview",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/coopmodel/coops/{coop_id}/statements",
+   "url": "/v1/coopmodel/coops/nonexistent0001/statements",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/coopmodel/coops/{coop_id}/leave",
+   "url": "/v1/coopmodel/coops/nonexistent0001/leave",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/datafinder/groups/{group_id}/cards",
+   "url": "/v1/datafinder/groups/16444e814d744309852e9bafcf7de17d/cards",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/datafinder/groups/{group_id}/cards",
+   "url": "/v1/datafinder/groups/16444e814d744309852e9bafcf7de17d/cards",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/datafinder/cards/{card_id}",
+   "url": "/v1/datafinder/cards/nonexistent0001",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/datafinder/hits/{hit_id}/request",
+   "url": "/v1/datafinder/hits/nonexistent0001/request",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/datafinder/groups/{group_id}/requests",
+   "url": "/v1/datafinder/groups/16444e814d744309852e9bafcf7de17d/requests",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/datafinder/requests/{request_id}/decide",
+   "url": "/v1/datafinder/requests/5fc5554e2ec94bee88ddf6f23536f097/decide",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/datafinder/requests/{request_id}/deal",
+   "url": "/v1/datafinder/requests/5fc5554e2ec94bee88ddf6f23536f097/deal",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/escrow/deals/{deal_id}",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/escrow/deals/{deal_id}/audit",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/audit",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/propose",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/propose",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/sign",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/sign",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/pubkey",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/pubkey",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/cancel",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/cancel",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/fund",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/fund",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/check-funding",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/check-funding",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/start",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/start",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/milestones/{milestone_id}/deliver",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/milestones/nonexistent0001/deliver",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/milestones/{milestone_id}/approve",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/milestones/nonexistent0001/approve",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/milestones/{milestone_id}/cosign",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/milestones/nonexistent0001/cosign",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/dispute",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/dispute",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/disputes/{dispute_id}/mediator",
+   "url": "/v1/escrow/disputes/ee5cdf78ed8344a3ae141f2f48fb961c/mediator",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/disputes/{dispute_id}/resolve",
+   "url": "/v1/escrow/disputes/ee5cdf78ed8344a3ae141f2f48fb961c/resolve",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/disputes/{dispute_id}/apply-split",
+   "url": "/v1/escrow/disputes/ee5cdf78ed8344a3ae141f2f48fb961c/apply-split",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/escrow/deals/{deal_id}/card",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/card",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/escrow/deals/{deal_id}/card",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/card",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/arbiter",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/arbiter",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/arbiter/respond",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/arbiter/respond",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/arbiter/decide",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/arbiter/decide",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/milestones/{milestone_id}/release-on-check",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/milestones/nonexistent0001/release-on-check",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/arbiter/draw",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/arbiter/draw",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/escrow/deals/{deal_id}/arbiter/strike",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/arbiter/strike",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/escrow/deals/{deal_id}/evidence-pack",
+   "url": "/v1/escrow/deals/deal_25f7c1221c734d579292d84906f16f86/evidence-pack",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/favorloops/items/{item_id}/approve",
+   "url": "/v1/favorloops/items/nonexistent0001/approve",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/favorloops/items/{item_id}",
+   "url": "/v1/favorloops/items/nonexistent0001",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/favorloops/loops/{loop_id}",
+   "url": "/v1/favorloops/loops/nonexistent0001",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/favorloops/loops/{loop_id}/respond",
+   "url": "/v1/favorloops/loops/nonexistent0001/respond",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/favorloops/legs/{leg_id}/confirm",
+   "url": "/v1/favorloops/legs/nonexistent0001/confirm",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/favorloops/review/{item_id}",
+   "url": "/v1/favorloops/review/nonexistent0001",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/feed/follow/{user_id}",
+   "url": "/v1/feed/follow/bdd9c1489e6049a5ad599d0b2787e08f",
+   "anon": 401,
+   "unrelated": 200
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/feed/follow/{user_id}",
+   "url": "/v1/feed/follow/bdd9c1489e6049a5ad599d0b2787e08f",
+   "anon": 401,
+   "unrelated": 200
+  },
+  {
+   "method": "POST",
+   "path": "/v1/feed/posts/{status_id}/discuss",
+   "url": "/v1/feed/posts/nonexistent0001/discuss",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/feed/groups/{group_id}/share-summary",
+   "url": "/v1/feed/groups/16444e814d744309852e9bafcf7de17d/share-summary",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/feed/dead-ends/{dead_end_id}",
+   "url": "/v1/feed/dead-ends/3691e5ec2b854ba7b2091c38333e3762",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/feed/dead-ends/{dead_end_id}",
+   "url": "/v1/feed/dead-ends/3691e5ec2b854ba7b2091c38333e3762",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/feed/dead-ends/{dead_end_id}",
+   "url": "/v1/feed/dead-ends/3691e5ec2b854ba7b2091c38333e3762",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/fieldverdict/questions/{qid}/retire",
+   "url": "/v1/fieldverdict/questions/nonexistent0001/retire",
+   "anon": 401,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/fieldverdict/fields/{field}/matchup",
+   "url": "/v1/fieldverdict/fields/nonexistent0001/matchup",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/fieldverdict/matchups/{mid}/vote",
+   "url": "/v1/fieldverdict/matchups/nonexistent0001/vote",
+   "anon": 401,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/fieldverdict/leaderboard/{field}",
+   "url": "/v1/fieldverdict/leaderboard/nonexistent0001",
+   "anon": 200,
+   "unrelated": 200
+  },
+  {
+   "method": "POST",
+   "path": "/v1/fieldverdict/admin/fields/{field}/collect",
+   "url": "/v1/fieldverdict/admin/fields/nonexistent0001/collect",
+   "anon": 401,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/folklore/statements/{statement_id}/withdraw",
+   "url": "/v1/folklore/statements/nonexistent0001/withdraw",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/folklore/reviews/{review_id}",
+   "url": "/v1/folklore/reviews/nonexistent0001",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/folklore/entries/{statement_id}/report",
+   "url": "/v1/folklore/entries/nonexistent0001/report",
+   "anon": 404,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/folklore/admin/statements/{statement_id}",
+   "url": "/v1/folklore/admin/statements/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/frontdesk/desks/{desk_id}",
+   "url": "/v1/frontdesk/desks/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/frontdesk/desks/{desk_id}",
+   "url": "/v1/frontdesk/desks/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/desks/{desk_id}/staff",
+   "url": "/v1/frontdesk/desks/nonexistent0001/staff",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/frontdesk/desks/{desk_id}/staff/{user_id}",
+   "url": "/v1/frontdesk/desks/nonexistent0001/staff/bdd9c1489e6049a5ad599d0b2787e08f",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/frontdesk/desks/{desk_id}/notes",
+   "url": "/v1/frontdesk/desks/nonexistent0001/notes",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/desks/{desk_id}/notes",
+   "url": "/v1/frontdesk/desks/nonexistent0001/notes",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/frontdesk/desks/{desk_id}/notes/{note_id}",
+   "url": "/v1/frontdesk/desks/nonexistent0001/notes/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/frontdesk/desks/{desk_id}/notes/{note_id}",
+   "url": "/v1/frontdesk/desks/nonexistent0001/notes/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/frontdesk/desks/{desk_id}/questions",
+   "url": "/v1/frontdesk/desks/nonexistent0001/questions",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/desks/{desk_id}/questions/{qid}/answer",
+   "url": "/v1/frontdesk/desks/nonexistent0001/questions/nonexistent0001/answer",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/desks/{desk_id}/questions/{qid}/save-note",
+   "url": "/v1/frontdesk/desks/nonexistent0001/questions/nonexistent0001/save-note",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/desks/{desk_id}/questions/{qid}/publish",
+   "url": "/v1/frontdesk/desks/nonexistent0001/questions/nonexistent0001/publish",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/desks/{desk_id}/questions/{qid}/dismiss",
+   "url": "/v1/frontdesk/desks/nonexistent0001/questions/nonexistent0001/dismiss",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/desks/{desk_id}/digest/send",
+   "url": "/v1/frontdesk/desks/nonexistent0001/digest/send",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/frontdesk/desks/{desk_id}/stats",
+   "url": "/v1/frontdesk/desks/nonexistent0001/stats",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/desks/{desk_id}/ask",
+   "url": "/v1/frontdesk/desks/nonexistent0001/ask",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/desks/{desk_id}/verify",
+   "url": "/v1/frontdesk/desks/nonexistent0001/verify",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/desks/{desk_id}/takedown",
+   "url": "/v1/frontdesk/desks/nonexistent0001/takedown",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/desks/{desk_id}/restore",
+   "url": "/v1/frontdesk/desks/nonexistent0001/restore",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/desks/{desk_id}/questions/{qid}/hide",
+   "url": "/v1/frontdesk/desks/nonexistent0001/questions/nonexistent0001/hide",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/frontdesk/public/{slug}",
+   "url": "/v1/frontdesk/public/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/public/{slug}/ask",
+   "url": "/v1/frontdesk/public/nonexistent0001/ask",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/frontdesk/public/{slug}/questions/{qid}",
+   "url": "/v1/frontdesk/public/nonexistent0001/questions/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/frontdesk/public/{slug}/report",
+   "url": "/v1/frontdesk/public/nonexistent0001/report",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ftlabs/labs/{lab_id}/staff",
+   "url": "/v1/ftlabs/labs/nonexistent0001/staff",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ftlabs/labs/{lab_id}/engagements",
+   "url": "/v1/ftlabs/labs/nonexistent0001/engagements",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ftlabs/engagements/{eid}",
+   "url": "/v1/ftlabs/engagements/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ftlabs/engagements/{eid}/scope",
+   "url": "/v1/ftlabs/engagements/nonexistent0001/scope",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ftlabs/engagements/{eid}/agree",
+   "url": "/v1/ftlabs/engagements/nonexistent0001/agree",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ftlabs/engagements/{eid}/sources",
+   "url": "/v1/ftlabs/engagements/nonexistent0001/sources",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ftlabs/engagements/{eid}/cards",
+   "url": "/v1/ftlabs/engagements/nonexistent0001/cards",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ftlabs/engagements/{eid}/jobs",
+   "url": "/v1/ftlabs/engagements/nonexistent0001/jobs",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ftlabs/engagements/{eid}/evals",
+   "url": "/v1/ftlabs/engagements/nonexistent0001/evals",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ftlabs/engagements/{eid}/handover",
+   "url": "/v1/ftlabs/engagements/nonexistent0001/handover",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/governance/groups/{group_id}/charter",
+   "url": "/v1/governance/groups/16444e814d744309852e9bafcf7de17d/charter",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/governance/groups/{group_id}/charter",
+   "url": "/v1/governance/groups/16444e814d744309852e9bafcf7de17d/charter",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/governance/groups/{group_id}/proposals",
+   "url": "/v1/governance/groups/16444e814d744309852e9bafcf7de17d/proposals",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/governance/groups/{group_id}/proposals",
+   "url": "/v1/governance/groups/16444e814d744309852e9bafcf7de17d/proposals",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/governance/proposals/{proposal_id}",
+   "url": "/v1/governance/proposals/4f666b34a336471382a8de449bb5921b",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/governance/proposals/{proposal_id}/vote",
+   "url": "/v1/governance/proposals/4f666b34a336471382a8de449bb5921b/vote",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/governance/disputes/{dispute_id}",
+   "url": "/v1/governance/disputes/ee5cdf78ed8344a3ae141f2f48fb961c",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/governance/disputes/{dispute_id}/notes",
+   "url": "/v1/governance/disputes/ee5cdf78ed8344a3ae141f2f48fb961c/notes",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/governance/disputes/{dispute_id}/notes",
+   "url": "/v1/governance/disputes/ee5cdf78ed8344a3ae141f2f48fb961c/notes",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/governance/disputes/{dispute_id}/resolution",
+   "url": "/v1/governance/disputes/ee5cdf78ed8344a3ae141f2f48fb961c/resolution",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/governance/disputes/{dispute_id}/respond",
+   "url": "/v1/governance/disputes/ee5cdf78ed8344a3ae141f2f48fb961c/respond",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/grantshelf/applications/{app_id}/docs/{part}",
+   "url": "/v1/grantshelf/applications/nonexistent0001/docs/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/grantshelf/applications/{app_id}/docs/{part}",
+   "url": "/v1/grantshelf/applications/nonexistent0001/docs/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/grantshelf/applications/{app_id}",
+   "url": "/v1/grantshelf/applications/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/grantshelf/applications/{app_id}/loans",
+   "url": "/v1/grantshelf/applications/nonexistent0001/loans",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/grantshelf/loans/{loan_id}/borrower-key",
+   "url": "/v1/grantshelf/loans/nonexistent0001/borrower-key",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/grantshelf/loans/{loan_id}/approve",
+   "url": "/v1/grantshelf/loans/nonexistent0001/approve",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/grantshelf/loans/{loan_id}/decline",
+   "url": "/v1/grantshelf/loans/nonexistent0001/decline",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/grantshelf/loans/{loan_id}/revoke",
+   "url": "/v1/grantshelf/loans/nonexistent0001/revoke",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/grantshelf/loans/{loan_id}/accept-terms",
+   "url": "/v1/grantshelf/loans/nonexistent0001/accept-terms",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/grantshelf/loans/{loan_id}/content",
+   "url": "/v1/grantshelf/loans/nonexistent0001/content",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/grantshelf/loans/{loan_id}/access-log",
+   "url": "/v1/grantshelf/loans/nonexistent0001/access-log",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/grantshelf/loans/{loan_id}/thanks",
+   "url": "/v1/grantshelf/loans/nonexistent0001/thanks",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/groups/invites/{invite_id}/accept",
+   "url": "/v1/groups/invites/nonexistent0001/accept",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/groups/invites/{invite_id}/decline",
+   "url": "/v1/groups/invites/nonexistent0001/decline",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/groups/{group_id}",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/groups/{group_id}",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/groups/{group_id}/members",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d/members",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/groups/{group_id}/invites",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d/invites",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/groups/{group_id}/invites/{invite_id}",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d/invites/nonexistent0001",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/groups/{group_id}/join-requests",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d/join-requests",
+   "anon": 429,
+   "unrelated": 201
+  },
+  {
+   "method": "GET",
+   "path": "/v1/groups/{group_id}/join-requests",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d/join-requests",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/groups/{group_id}/join-requests/{request_id}/approve",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d/join-requests/5fc5554e2ec94bee88ddf6f23536f097/approve",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/groups/{group_id}/join-requests/{request_id}/decline",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d/join-requests/5fc5554e2ec94bee88ddf6f23536f097/decline",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/groups/{group_id}/leave",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d/leave",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/groups/{group_id}/members/{user_id}",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d/members/bdd9c1489e6049a5ad599d0b2787e08f",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/groups/{group_id}/members/{user_id}/role",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d/members/bdd9c1489e6049a5ad599d0b2787e08f/role",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/groups/{group_id}/ai-policy",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d/ai-policy",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/groups/{group_id}/archive",
+   "url": "/v1/groups/16444e814d744309852e9bafcf7de17d/archive",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/handover/interviews/{interview_id}",
+   "url": "/v1/handover/interviews/dfa5d220c99a4d38940149b57639b20d",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/handover/interviews/{interview_id}/answer",
+   "url": "/v1/handover/interviews/dfa5d220c99a4d38940149b57639b20d/answer",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/handover/interviews/{interview_id}/draft",
+   "url": "/v1/handover/interviews/dfa5d220c99a4d38940149b57639b20d/draft",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/handover/interviews/{interview_id}/draft",
+   "url": "/v1/handover/interviews/dfa5d220c99a4d38940149b57639b20d/draft",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/handover/interviews/{interview_id}/decide",
+   "url": "/v1/handover/interviews/dfa5d220c99a4d38940149b57639b20d/decide",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/handover/groups/{group_id}/handovers",
+   "url": "/v1/handover/groups/16444e814d744309852e9bafcf7de17d/handovers",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/handover/groups/{group_id}/stalled",
+   "url": "/v1/handover/groups/16444e814d744309852e9bafcf7de17d/stalled",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/handover/groups/{group_id}/stalled",
+   "url": "/v1/handover/groups/16444e814d744309852e9bafcf7de17d/stalled",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/handover/stalled/{project_id}/match",
+   "url": "/v1/handover/stalled/nonexistent0001/match",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/handover/stalled/{project_id}/matches/{match_id}/terms",
+   "url": "/v1/handover/stalled/nonexistent0001/matches/nonexistent0001/terms",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/handover/offers/{match_id}/interest",
+   "url": "/v1/handover/offers/nonexistent0001/interest",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/handover/offers/{match_id}/accept",
+   "url": "/v1/handover/offers/nonexistent0001/accept",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/houseexam/exams/{exam_id}",
+   "url": "/v1/houseexam/exams/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/houseexam/exams/{exam_id}/providers",
+   "url": "/v1/houseexam/exams/nonexistent0001/providers",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/houseexam/exams/{exam_id}/items",
+   "url": "/v1/houseexam/exams/nonexistent0001/items",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/houseexam/exams/{exam_id}/items",
+   "url": "/v1/houseexam/exams/nonexistent0001/items",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/houseexam/exams/{exam_id}/keep",
+   "url": "/v1/houseexam/exams/nonexistent0001/keep",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/houseexam/exams/{exam_id}/draft",
+   "url": "/v1/houseexam/exams/nonexistent0001/draft",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/houseexam/exams/{exam_id}/items/{item_id}/review",
+   "url": "/v1/houseexam/exams/nonexistent0001/items/nonexistent0001/review",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/houseexam/exams/{exam_id}/items/{item_id}/retire",
+   "url": "/v1/houseexam/exams/nonexistent0001/items/nonexistent0001/retire",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/houseexam/exams/{exam_id}/endpoints",
+   "url": "/v1/houseexam/exams/nonexistent0001/endpoints",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/houseexam/exams/{exam_id}/runs",
+   "url": "/v1/houseexam/exams/nonexistent0001/runs",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/houseexam/exams/{exam_id}/runs",
+   "url": "/v1/houseexam/exams/nonexistent0001/runs",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/houseexam/exams/{exam_id}/runner-bundle",
+   "url": "/v1/houseexam/exams/nonexistent0001/runner-bundle",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/houseexam/exams/{exam_id}/runner-results",
+   "url": "/v1/houseexam/exams/nonexistent0001/runner-results",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/houseexam/exams/{exam_id}/compare",
+   "url": "/v1/houseexam/exams/nonexistent0001/compare",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/humanhand/records/{record_id}",
+   "url": "/v1/humanhand/records/f7e7b59634494074bd722f65bd5203ff",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/humanhand/records/{record_id}/entries",
+   "url": "/v1/humanhand/records/f7e7b59634494074bd722f65bd5203ff/entries",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/humanhand/entries/{entry_id}/confirm",
+   "url": "/v1/humanhand/entries/a9d7e3d6041a443498bc176251a1e2ae/confirm",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/humanhand/records/{record_id}/ai-uses",
+   "url": "/v1/humanhand/records/f7e7b59634494074bd722f65bd5203ff/ai-uses",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/humanhand/records/{record_id}/ai-uses/import",
+   "url": "/v1/humanhand/records/f7e7b59634494074bd722f65bd5203ff/ai-uses/import",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/humanhand/records/{record_id}/seal",
+   "url": "/v1/humanhand/records/f7e7b59634494074bd722f65bd5203ff/seal",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/humanhand/records/{record_id}/export/journal",
+   "url": "/v1/humanhand/records/f7e7b59634494074bd722f65bd5203ff/export/journal",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/humanhand/records/{record_id}/export/inventorship",
+   "url": "/v1/humanhand/records/f7e7b59634494074bd722f65bd5203ff/export/inventorship",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ifwevanish/deposits/{deposit_id}",
+   "url": "/v1/ifwevanish/deposits/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ifwevanish/deposits/{deposit_id}/beneficiaries",
+   "url": "/v1/ifwevanish/deposits/nonexistent0001/beneficiaries",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/ifwevanish/deposits/{deposit_id}/beneficiaries/{user_id}",
+   "url": "/v1/ifwevanish/deposits/nonexistent0001/beneficiaries/bdd9c1489e6049a5ad599d0b2787e08f",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ifwevanish/deposits/{deposit_id}/heartbeat",
+   "url": "/v1/ifwevanish/deposits/nonexistent0001/heartbeat",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ifwevanish/deposits/{deposit_id}/dissolution",
+   "url": "/v1/ifwevanish/deposits/nonexistent0001/dissolution",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ifwevanish/deposits/{deposit_id}/breach",
+   "url": "/v1/ifwevanish/deposits/nonexistent0001/breach",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ifwevanish/deposits/{deposit_id}/breach/withdraw",
+   "url": "/v1/ifwevanish/deposits/nonexistent0001/breach/withdraw",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ifwevanish/deposits/{deposit_id}/approve-release",
+   "url": "/v1/ifwevanish/deposits/nonexistent0001/approve-release",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ifwevanish/deposits/{deposit_id}/key",
+   "url": "/v1/ifwevanish/deposits/nonexistent0001/key",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/integrations/{source}/connect",
+   "url": "/v1/integrations/orcid/connect",
+   "anon": 429,
+   "unrelated": 400
+  },
+  {
+   "method": "POST",
+   "path": "/v1/integrations/{source}/sync",
+   "url": "/v1/integrations/orcid/sync",
+   "anon": 429,
+   "unrelated": 409
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/integrations/{source}",
+   "url": "/v1/integrations/orcid",
+   "anon": 429,
+   "unrelated": 200
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ipregistry/groups/{group_id}",
+   "url": "/v1/ipregistry/groups/16444e814d744309852e9bafcf7de17d",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ipregistry/records/{record_id}",
+   "url": "/v1/ipregistry/records/f7e7b59634494074bd722f65bd5203ff",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/ipregistry/records/{record_id}/visibility",
+   "url": "/v1/ipregistry/records/f7e7b59634494074bd722f65bd5203ff/visibility",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ipregistry/records/{record_id}/export",
+   "url": "/v1/ipregistry/records/f7e7b59634494074bd722f65bd5203ff/export",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ipregistry/titles/{title_id}",
+   "url": "/v1/ipregistry/titles/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ipregistry/titles/{title_id}/cosign",
+   "url": "/v1/ipregistry/titles/nonexistent0001/cosign",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ipregistry/titles/{title_id}/dispute",
+   "url": "/v1/ipregistry/titles/nonexistent0001/dispute",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ipregistry/titles/{title_id}/derived-from",
+   "url": "/v1/ipregistry/titles/nonexistent0001/derived-from",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ipregistry/titles/{title_id}/terms",
+   "url": "/v1/ipregistry/titles/nonexistent0001/terms",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ipregistry/titles/{title_id}/history",
+   "url": "/v1/ipregistry/titles/nonexistent0001/history",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ipregistry/items/{item_id}/trail",
+   "url": "/v1/ipregistry/items/nonexistent0001/trail",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ipregistry/items/{item_id}/trail/export",
+   "url": "/v1/ipregistry/items/nonexistent0001/trail/export",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/labrefs/labs/{lab_id}/availability",
+   "url": "/v1/labrefs/labs/nonexistent0001/availability",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/labrefs/labs/{lab_id}/affiliations",
+   "url": "/v1/labrefs/labs/nonexistent0001/affiliations",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/labrefs/affiliations/{aff_id}",
+   "url": "/v1/labrefs/affiliations/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/labrefs/inquiries/{inquiry_id}",
+   "url": "/v1/labrefs/inquiries/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/labrefs/inquiries/{inquiry_id}/close",
+   "url": "/v1/labrefs/inquiries/nonexistent0001/close",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/labrefs/invites/{invite_id}/respond",
+   "url": "/v1/labrefs/invites/nonexistent0001/respond",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/labrefs/threads/{thread_id}",
+   "url": "/v1/labrefs/threads/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/labrefs/threads/{thread_id}/answers",
+   "url": "/v1/labrefs/threads/nonexistent0001/answers",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/labrefs/threads/{thread_id}/messages",
+   "url": "/v1/labrefs/threads/nonexistent0001/messages",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/labrefs/threads/{thread_id}/report",
+   "url": "/v1/labrefs/threads/nonexistent0001/report",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ledger/groups/{group_id}/agreements",
+   "url": "/v1/ledger/groups/16444e814d744309852e9bafcf7de17d/agreements",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ledger/agreements/{agreement_id}",
+   "url": "/v1/ledger/agreements/4ad068c8cded4ae3a8907ea1c4e162c8",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/ledger/agreements/{agreement_id}",
+   "url": "/v1/ledger/agreements/4ad068c8cded4ae3a8907ea1c4e162c8",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ledger/agreements/{agreement_id}/amend",
+   "url": "/v1/ledger/agreements/4ad068c8cded4ae3a8907ea1c4e162c8/amend",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ledger/agreements/{agreement_id}/propose",
+   "url": "/v1/ledger/agreements/4ad068c8cded4ae3a8907ea1c4e162c8/propose",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ledger/agreements/{agreement_id}/withdraw",
+   "url": "/v1/ledger/agreements/4ad068c8cded4ae3a8907ea1c4e162c8/withdraw",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ledger/agreements/{agreement_id}/sign",
+   "url": "/v1/ledger/agreements/4ad068c8cded4ae3a8907ea1c4e162c8/sign",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ledger/agreements/{agreement_id}/end",
+   "url": "/v1/ledger/agreements/4ad068c8cded4ae3a8907ea1c4e162c8/end",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ledger/groups/{group_id}/contributions",
+   "url": "/v1/ledger/groups/16444e814d744309852e9bafcf7de17d/contributions",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ledger/groups/{group_id}/summary",
+   "url": "/v1/ledger/groups/16444e814d744309852e9bafcf7de17d/summary",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/ledger/contributions/{contribution_id}/review",
+   "url": "/v1/ledger/contributions/5046615df11241599ea580812f9022b4/review",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ledger/groups/{group_id}/credit/{subject_id}",
+   "url": "/v1/ledger/groups/16444e814d744309852e9bafcf7de17d/credit/nonexistent0001",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/ledger/groups/{group_id}/credit-mapping",
+   "url": "/v1/ledger/groups/16444e814d744309852e9bafcf7de17d/credit-mapping",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/ledger/groups/{group_id}/credit-mapping/{kind}",
+   "url": "/v1/ledger/groups/16444e814d744309852e9bafcf7de17d/credit-mapping/analysis",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/lookthenpay/listings/{listing_id}",
+   "url": "/v1/lookthenpay/listings/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/lookthenpay/listings/{listing_id}/withdraw",
+   "url": "/v1/lookthenpay/listings/nonexistent0001/withdraw",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/lookthenpay/listings/{listing_id}/purchase",
+   "url": "/v1/lookthenpay/listings/nonexistent0001/purchase",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/lookthenpay/purchases/{purchase_id}",
+   "url": "/v1/lookthenpay/purchases/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/lookthenpay/purchases/{purchase_id}/deposit",
+   "url": "/v1/lookthenpay/purchases/nonexistent0001/deposit",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/lookthenpay/purchases/{purchase_id}/fund",
+   "url": "/v1/lookthenpay/purchases/nonexistent0001/fund",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/lookthenpay/purchases/{purchase_id}/check",
+   "url": "/v1/lookthenpay/purchases/nonexistent0001/check",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/lookthenpay/purchases/{purchase_id}/abandon",
+   "url": "/v1/lookthenpay/purchases/nonexistent0001/abandon",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/lookthenpay/purchases/{purchase_id}/key",
+   "url": "/v1/lookthenpay/purchases/nonexistent0001/key",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/makingof/stories/{story_id}",
+   "url": "/v1/makingof/stories/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/makingof/stories/{story_id}/timeline",
+   "url": "/v1/makingof/stories/nonexistent0001/timeline",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/makingof/stories/{story_id}/claims",
+   "url": "/v1/makingof/stories/nonexistent0001/claims",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/makingof/stories/{story_id}/redraft",
+   "url": "/v1/makingof/stories/nonexistent0001/redraft",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/makingof/stories/{story_id}/approve",
+   "url": "/v1/makingof/stories/nonexistent0001/approve",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/makingof/stories/{story_id}/publish",
+   "url": "/v1/makingof/stories/nonexistent0001/publish",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/makingof/stories/{story_id}/keep-private",
+   "url": "/v1/makingof/stories/nonexistent0001/keep-private",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/manyhands/studies/{sid}",
+   "url": "/v1/manyhands/studies/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/manyhands/studies/{sid}",
+   "url": "/v1/manyhands/studies/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/manyhands/studies/{sid}/freeze",
+   "url": "/v1/manyhands/studies/nonexistent0001/freeze",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/manyhands/studies/{sid}/recruit",
+   "url": "/v1/manyhands/studies/nonexistent0001/recruit",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/manyhands/studies/{sid}/join",
+   "url": "/v1/manyhands/studies/nonexistent0001/join",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/manyhands/studies/{sid}/decline",
+   "url": "/v1/manyhands/studies/nonexistent0001/decline",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/manyhands/studies/{sid}/labs",
+   "url": "/v1/manyhands/studies/nonexistent0001/labs",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/manyhands/studies/{sid}/dropout",
+   "url": "/v1/manyhands/studies/nonexistent0001/dropout",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/manyhands/studies/{sid}/submissions",
+   "url": "/v1/manyhands/studies/nonexistent0001/submissions",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/manyhands/studies/{sid}/submissions/mine",
+   "url": "/v1/manyhands/studies/nonexistent0001/submissions/mine",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/manyhands/studies/{sid}/progress",
+   "url": "/v1/manyhands/studies/nonexistent0001/progress",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/manyhands/studies/{sid}/release",
+   "url": "/v1/manyhands/studies/nonexistent0001/release",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/manyhands/studies/{sid}/results",
+   "url": "/v1/manyhands/studies/nonexistent0001/results",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/matching/suggestions/{user_id}/save",
+   "url": "/v1/matching/suggestions/bdd9c1489e6049a5ad599d0b2787e08f/save",
+   "anon": 429,
+   "unrelated": 200
+  },
+  {
+   "method": "POST",
+   "path": "/v1/matching/suggestions/{user_id}/skip",
+   "url": "/v1/matching/suggestions/bdd9c1489e6049a5ad599d0b2787e08f/skip",
+   "anon": 429,
+   "unrelated": 200
+  },
+  {
+   "method": "GET",
+   "path": "/v1/missingpiece/requests/{request_id}",
+   "url": "/v1/missingpiece/requests/8c0bb7861d2e4ed09c29d8e12c70dd12",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/missingpiece/requests/{request_id}/respond",
+   "url": "/v1/missingpiece/requests/8c0bb7861d2e4ed09c29d8e12c70dd12/respond",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/missingpiece/requests/{request_id}/refer",
+   "url": "/v1/missingpiece/requests/8c0bb7861d2e4ed09c29d8e12c70dd12/refer",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/missingpiece/requests/{request_id}/helpers",
+   "url": "/v1/missingpiece/requests/8c0bb7861d2e4ed09c29d8e12c70dd12/helpers",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/missingpiece/requests/{request_id}/helpers/{helper_id}/connect",
+   "url": "/v1/missingpiece/requests/8c0bb7861d2e4ed09c29d8e12c70dd12/helpers/bdd9c1489e6049a5ad599d0b2787e08f/connect",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/missingpiece/requests/{request_id}/helpers/{helper_id}/invite",
+   "url": "/v1/missingpiece/requests/8c0bb7861d2e4ed09c29d8e12c70dd12/helpers/bdd9c1489e6049a5ad599d0b2787e08f/invite",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/missingpiece/requests/{request_id}/close",
+   "url": "/v1/missingpiece/requests/8c0bb7861d2e4ed09c29d8e12c70dd12/close",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/missingpiece/team-invites/{invite_id}/answer",
+   "url": "/v1/missingpiece/team-invites/nonexistent0001/answer",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/missingpiece/opportunities/{opp_id}/matches",
+   "url": "/v1/missingpiece/opportunities/nonexistent0001/matches",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/missingpiece/opportunities/{opp_id}/team",
+   "url": "/v1/missingpiece/opportunities/nonexistent0001/team",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/missingpiece/replications/{cid}",
+   "url": "/v1/missingpiece/replications/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/missingpiece/replications/{cid}/results",
+   "url": "/v1/missingpiece/replications/nonexistent0001/results",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/missingpiece/replications/results/{rid}/respond",
+   "url": "/v1/missingpiece/replications/results/nonexistent0001/respond",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/missingpiece/replications/{cid}/close",
+   "url": "/v1/missingpiece/replications/nonexistent0001/close",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/moderation/blocks/{user_id}",
+   "url": "/v1/moderation/blocks/bdd9c1489e6049a5ad599d0b2787e08f",
+   "anon": 429,
+   "unrelated": 201
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/moderation/blocks/{user_id}",
+   "url": "/v1/moderation/blocks/bdd9c1489e6049a5ad599d0b2787e08f",
+   "anon": 429,
+   "unrelated": 200
+  },
+  {
+   "method": "POST",
+   "path": "/v1/moderation/queue/{report_id}/assign",
+   "url": "/v1/moderation/queue/nonexistent0001/assign",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/moderation/queue/{report_id}/resolve",
+   "url": "/v1/moderation/queue/nonexistent0001/resolve",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/moderation/users/{user_id}/unban",
+   "url": "/v1/moderation/users/bdd9c1489e6049a5ad599d0b2787e08f/unban",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/moderation/actions/{action_id}/appeal",
+   "url": "/v1/moderation/actions/nonexistent0001/appeal",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/moderation/appeals/{appeal_id}/decide",
+   "url": "/v1/moderation/appeals/nonexistent0001/decide",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/nearmiss/reports/{report_id}",
+   "url": "/v1/nearmiss/reports/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/nearmiss/tests/{test_id}",
+   "url": "/v1/nearmiss/tests/nonexistent0001",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/nearmiss/tests/{test_id}/results",
+   "url": "/v1/nearmiss/tests/nonexistent0001/results",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/neutralground/sessions/{session_id}",
+   "url": "/v1/neutralground/sessions/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/neutralground/sessions/{session_id}/accept",
+   "url": "/v1/neutralground/sessions/nonexistent0001/accept",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/neutralground/sessions/{session_id}/cancel",
+   "url": "/v1/neutralground/sessions/nonexistent0001/cancel",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/neutralground/sessions/{session_id}/manifest",
+   "url": "/v1/neutralground/sessions/nonexistent0001/manifest",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/neutralground/sessions/{session_id}/exports",
+   "url": "/v1/neutralground/sessions/nonexistent0001/exports",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/neutralground/exports/{export_id}/sign",
+   "url": "/v1/neutralground/exports/nonexistent0001/sign",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/neutralground/exports/{export_id}",
+   "url": "/v1/neutralground/exports/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/neutralground/sessions/{session_id}/wipe",
+   "url": "/v1/neutralground/sessions/nonexistent0001/wipe",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/neutralground/sessions/{session_id}/audit",
+   "url": "/v1/neutralground/sessions/nonexistent0001/audit",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/notifications/{item_id}/read",
+   "url": "/v1/notifications/nonexistent0001/read",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/outsideear/requests/{request_id}",
+   "url": "/v1/outsideear/requests/5fc5554e2ec94bee88ddf6f23536f097",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsideear/requests/{request_id}/close",
+   "url": "/v1/outsideear/requests/5fc5554e2ec94bee88ddf6f23536f097/close",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsideear/offers/{offer_id}/respond",
+   "url": "/v1/outsideear/offers/nonexistent0001/respond",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/outsideear/conversations/{conv_id}",
+   "url": "/v1/outsideear/conversations/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsideear/conversations/{conv_id}/messages",
+   "url": "/v1/outsideear/conversations/nonexistent0001/messages",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsideear/conversations/{conv_id}/close",
+   "url": "/v1/outsideear/conversations/nonexistent0001/close",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsideear/conversations/{conv_id}/report",
+   "url": "/v1/outsideear/conversations/nonexistent0001/report",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsideear/conversations/{conv_id}/thanks",
+   "url": "/v1/outsideear/conversations/nonexistent0001/thanks",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/outsidetesters/programmes/{pid}",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsidetesters/programmes/{pid}/enroll",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001/enroll",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/outsidetesters/programmes/{pid}/enrollments",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001/enrollments",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsidetesters/programmes/{pid}/enrollments/{eid}/vet",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001/enrollments/nonexistent0001/vet",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsidetesters/programmes/{pid}/sessions",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001/sessions",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsidetesters/programmes/{pid}/sessions/{sid}/close",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001/sessions/nonexistent0001/close",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsidetesters/programmes/{pid}/findings",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001/findings",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/outsidetesters/programmes/{pid}/findings",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001/findings",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsidetesters/programmes/{pid}/findings/{fid}/triage",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001/findings/nonexistent0001/triage",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsidetesters/programmes/{pid}/findings/{fid}/dispute",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001/findings/nonexistent0001/dispute",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/outsidetesters/programmes/{pid}/findings/{fid}/arbitrate",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001/findings/nonexistent0001/arbitrate",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/outsidetesters/programmes/{pid}/badge",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001/badge",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/outsidetesters/programmes/{pid}/disclosures",
+   "url": "/v1/outsidetesters/programmes/nonexistent0001/disclosures",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/overmyshoulder/requests/{request_id}",
+   "url": "/v1/overmyshoulder/requests/5fc5554e2ec94bee88ddf6f23536f097",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/overmyshoulder/requests/{request_id}/accept",
+   "url": "/v1/overmyshoulder/requests/5fc5554e2ec94bee88ddf6f23536f097/accept",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/overmyshoulder/requests/{request_id}/decline",
+   "url": "/v1/overmyshoulder/requests/5fc5554e2ec94bee88ddf6f23536f097/decline",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/overmyshoulder/requests/{request_id}/session",
+   "url": "/v1/overmyshoulder/requests/5fc5554e2ec94bee88ddf6f23536f097/session",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/overmyshoulder/requests/{request_id}/recording-consent",
+   "url": "/v1/overmyshoulder/requests/5fc5554e2ec94bee88ddf6f23536f097/recording-consent",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/overmyshoulder/requests/{request_id}/complete",
+   "url": "/v1/overmyshoulder/requests/5fc5554e2ec94bee88ddf6f23536f097/complete",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/overmyshoulder/requests/{request_id}/no-show",
+   "url": "/v1/overmyshoulder/requests/5fc5554e2ec94bee88ddf6f23536f097/no-show",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/overmyshoulder/requests/{request_id}/cancel",
+   "url": "/v1/overmyshoulder/requests/5fc5554e2ec94bee88ddf6f23536f097/cancel",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/overmyshoulder/requests/{request_id}/rate",
+   "url": "/v1/overmyshoulder/requests/5fc5554e2ec94bee88ddf6f23536f097/rate",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/overmyshoulder/requests/{request_id}/fallbacks",
+   "url": "/v1/overmyshoulder/requests/5fc5554e2ec94bee88ddf6f23536f097/fallbacks",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/overmyshoulder/requests/{request_id}/fallback/secondopinion",
+   "url": "/v1/overmyshoulder/requests/5fc5554e2ec94bee88ddf6f23536f097/fallback/secondopinion",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/paperrooms/clubs/{club_id}",
+   "url": "/v1/paperrooms/clubs/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/paperrooms/clubs/{club_id}/papers",
+   "url": "/v1/paperrooms/clubs/nonexistent0001/papers",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/paperrooms/clubs/papers/{paper_id}/vote",
+   "url": "/v1/paperrooms/clubs/papers/nonexistent0001/vote",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/paperrooms/clubs/papers/{paper_id}/vote",
+   "url": "/v1/paperrooms/clubs/papers/nonexistent0001/vote",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/paperrooms/clubs/{club_id}/schedule",
+   "url": "/v1/paperrooms/clubs/nonexistent0001/schedule",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/paperrooms/maps/{group_id}",
+   "url": "/v1/paperrooms/maps/16444e814d744309852e9bafcf7de17d",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/paperrooms/{room_id}",
+   "url": "/v1/paperrooms/32a0cf27d87a424db0e2b5f25f7565e6",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/paperrooms/{room_id}/join",
+   "url": "/v1/paperrooms/32a0cf27d87a424db0e2b5f25f7565e6/join",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/paperrooms/{room_id}/leave",
+   "url": "/v1/paperrooms/32a0cf27d87a424db0e2b5f25f7565e6/leave",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/paperrooms/{room_id}/regenerate",
+   "url": "/v1/paperrooms/32a0cf27d87a424db0e2b5f25f7565e6/regenerate",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/passport/terms/{kind}/{subject_id}",
+   "url": "/v1/passport/terms/analysis/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/passport/terms/{kind}/{subject_id}",
+   "url": "/v1/passport/terms/analysis/nonexistent0001",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/passport/terms/{kind}/{subject_id}",
+   "url": "/v1/passport/terms/analysis/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/passport/agents/{agent_id}/allowance",
+   "url": "/v1/passport/agents/nonexistent0001/allowance",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/passport/agents/{agent_id}/allowance",
+   "url": "/v1/passport/agents/nonexistent0001/allowance",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/passport/agents/{agent_id}/prefs",
+   "url": "/v1/passport/agents/nonexistent0001/prefs",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/passport/agents/{agent_id}/groups",
+   "url": "/v1/passport/agents/nonexistent0001/groups",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/passport/{agent_id}",
+   "url": "/v1/passport/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/payments/groups/{group_id}/wallet",
+   "url": "/v1/payments/groups/16444e814d744309852e9bafcf7de17d/wallet",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/payments/wallets/{wallet_id}/ledger",
+   "url": "/v1/payments/wallets/e5c490a4fe0d45218f5f92d81c5418d0/ledger",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/payments/wallets/{wallet_id}/checkout",
+   "url": "/v1/payments/wallets/e5c490a4fe0d45218f5f92d81c5418d0/checkout",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/payments/groups/{group_id}/plans",
+   "url": "/v1/payments/groups/16444e814d744309852e9bafcf7de17d/plans",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/payments/groups/{group_id}/plans",
+   "url": "/v1/payments/groups/16444e814d744309852e9bafcf7de17d/plans",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/payments/plans/{plan_id}",
+   "url": "/v1/payments/plans/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/payments/plans/{plan_id}",
+   "url": "/v1/payments/plans/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/payments/groups/{group_id}/contributions",
+   "url": "/v1/payments/groups/16444e814d744309852e9bafcf7de17d/contributions",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/payments/groups/{group_id}/contributions/open",
+   "url": "/v1/payments/groups/16444e814d744309852e9bafcf7de17d/contributions/open",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/payments/contributions/{contribution_id}/checkout",
+   "url": "/v1/payments/contributions/5046615df11241599ea580812f9022b4/checkout",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/payments/contributions/{contribution_id}/cover-from-pool",
+   "url": "/v1/payments/contributions/5046615df11241599ea580812f9022b4/cover-from-pool",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/payments/webhooks/{provider}",
+   "url": "/v1/payments/webhooks/fake",
+   "anon": 429,
+   "unrelated": 400
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/pilotmatch/groups/{group_id}/optin",
+   "url": "/v1/pilotmatch/groups/16444e814d744309852e9bafcf7de17d/optin",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/pilotmatch/groups/{group_id}/optin",
+   "url": "/v1/pilotmatch/groups/16444e814d744309852e9bafcf7de17d/optin",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/pilotmatch/pilots/{pilot_id}",
+   "url": "/v1/pilotmatch/pilots/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/pilotmatch/pilots/{pilot_id}/open",
+   "url": "/v1/pilotmatch/pilots/nonexistent0001/open",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/pilotmatch/pilots/{pilot_id}/close",
+   "url": "/v1/pilotmatch/pilots/nonexistent0001/close",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/pilotmatch/pilots/{pilot_id}/verdicts",
+   "url": "/v1/pilotmatch/pilots/nonexistent0001/verdicts",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/pilotmatch/invites/{invite_id}",
+   "url": "/v1/pilotmatch/invites/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/pilotmatch/invites/{invite_id}/accept",
+   "url": "/v1/pilotmatch/invites/nonexistent0001/accept",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/pilotmatch/invites/{invite_id}/decline",
+   "url": "/v1/pilotmatch/invites/nonexistent0001/decline",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/pilotmatch/invites/{invite_id}/checkins",
+   "url": "/v1/pilotmatch/invites/nonexistent0001/checkins",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/pilotmatch/invites/{invite_id}/checkins",
+   "url": "/v1/pilotmatch/invites/nonexistent0001/checkins",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/pilotmatch/invites/{invite_id}/feedback",
+   "url": "/v1/pilotmatch/invites/nonexistent0001/feedback",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/pilotmatch/invites/{invite_id}/feedback",
+   "url": "/v1/pilotmatch/invites/nonexistent0001/feedback",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/proam/profiles/{uid}",
+   "url": "/v1/proam/profiles/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/proam/requests/{rid}",
+   "url": "/v1/proam/requests/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/proam/requests/{rid}/matches",
+   "url": "/v1/proam/requests/nonexistent0001/matches",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/proam/requests/{rid}/claims",
+   "url": "/v1/proam/requests/nonexistent0001/claims",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/proam/requests/{rid}/submissions",
+   "url": "/v1/proam/requests/nonexistent0001/submissions",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/proam/requests/{rid}/claim",
+   "url": "/v1/proam/requests/nonexistent0001/claim",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/proam/claims/{cid}/decide",
+   "url": "/v1/proam/claims/nonexistent0001/decide",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/proam/claims/{cid}/withdraw",
+   "url": "/v1/proam/claims/nonexistent0001/withdraw",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/proam/claims/{cid}/submissions",
+   "url": "/v1/proam/claims/nonexistent0001/submissions",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/proam/submissions/{sid}/decide",
+   "url": "/v1/proam/submissions/nonexistent0001/decide",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/proam/review-queue/{rid}",
+   "url": "/v1/proam/review-queue/nonexistent0001",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/profile/persona/{user_id}/verify-career",
+   "url": "/v1/profile/persona/bdd9c1489e6049a5ad599d0b2787e08f/verify-career",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/profile/{user_id}",
+   "url": "/v1/profile/bdd9c1489e6049a5ad599d0b2787e08f",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/invitations/{inv_id}/respond",
+   "url": "/v1/publishing/invitations/nonexistent0001/respond",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/invitations/{inv_id}/review",
+   "url": "/v1/publishing/invitations/nonexistent0001/review",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/publishing/invitations/{inv_id}/manuscript",
+   "url": "/v1/publishing/invitations/nonexistent0001/manuscript",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/reviews/{review_id}/responses",
+   "url": "/v1/publishing/reviews/nonexistent0001/responses",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/publishing/manuscripts/{ms_id}",
+   "url": "/v1/publishing/manuscripts/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "PATCH",
+   "path": "/v1/publishing/manuscripts/{ms_id}",
+   "url": "/v1/publishing/manuscripts/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/manuscripts/{ms_id}/versions",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/versions",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/manuscripts/{ms_id}/authors/sync",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/authors/sync",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/manuscripts/{ms_id}/authors/confirm",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/authors/confirm",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/manuscripts/{ms_id}/ready",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/ready",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/manuscripts/{ms_id}/preprint",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/preprint",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/manuscripts/{ms_id}/deposits/{dep_id}/confirm",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/deposits/nonexistent0001/confirm",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/publishing/manuscripts/{ms_id}/reviewers/suggest",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/reviewers/suggest",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/manuscripts/{ms_id}/invitations",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/invitations",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/publishing/manuscripts/{ms_id}/invitations",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/invitations",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/publishing/manuscripts/{ms_id}/reviews",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/reviews",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/manuscripts/{ms_id}/close-round",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/close-round",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/manuscripts/{ms_id}/revision",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/revision",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/publishing/manuscripts/{ms_id}/badges",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/badges",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/manuscripts/{ms_id}/badges/open",
+   "url": "/v1/publishing/manuscripts/nonexistent0001/badges/open",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/publishing/journals/{jid}",
+   "url": "/v1/publishing/journals/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/journals/{jid}/board",
+   "url": "/v1/publishing/journals/nonexistent0001/board",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/journals/{jid}/activate",
+   "url": "/v1/publishing/journals/nonexistent0001/activate",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/journals/{jid}/submissions",
+   "url": "/v1/publishing/journals/nonexistent0001/submissions",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/journals/{jid}/submissions/{sid}/decision",
+   "url": "/v1/publishing/journals/nonexistent0001/submissions/nonexistent0001/decision",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/journals/{jid}/submissions/{sid}/consent",
+   "url": "/v1/publishing/journals/nonexistent0001/submissions/nonexistent0001/consent",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/publishing/journals/{jid}/submissions/{sid}/publish",
+   "url": "/v1/publishing/journals/nonexistent0001/submissions/nonexistent0001/publish",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/raceradar/groups/{group_id}/fingerprints",
+   "url": "/v1/raceradar/groups/16444e814d744309852e9bafcf7de17d/fingerprints",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/raceradar/groups/{group_id}/fingerprints",
+   "url": "/v1/raceradar/groups/16444e814d744309852e9bafcf7de17d/fingerprints",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/raceradar/fingerprints/{fingerprint_id}",
+   "url": "/v1/raceradar/fingerprints/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/raceradar/groups/{group_id}/alerts",
+   "url": "/v1/raceradar/groups/16444e814d744309852e9bafcf7de17d/alerts",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/raceradar/groups/{group_id}/overlaps",
+   "url": "/v1/raceradar/groups/16444e814d744309852e9bafcf7de17d/overlaps",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/raceradar/groups/{group_id}/overlaps/{overlap_id}/consent",
+   "url": "/v1/raceradar/groups/16444e814d744309852e9bafcf7de17d/overlaps/nonexistent0001/consent",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/referee/sessions/{session_id}",
+   "url": "/v1/referee/sessions/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/referee/sessions/{session_id}/questions",
+   "url": "/v1/referee/sessions/nonexistent0001/questions",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/referee/sessions/{session_id}/approve",
+   "url": "/v1/referee/sessions/nonexistent0001/approve",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/referee/sessions/{session_id}/secret",
+   "url": "/v1/referee/sessions/nonexistent0001/secret",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/referee/sessions/{session_id}/cancel",
+   "url": "/v1/referee/sessions/nonexistent0001/cancel",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/referee/sessions/{session_id}/audit",
+   "url": "/v1/referee/sessions/nonexistent0001/audit",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/requests/connections/{user_id}",
+   "url": "/v1/requests/connections/bdd9c1489e6049a5ad599d0b2787e08f",
+   "anon": 429,
+   "unrelated": 204
+  },
+  {
+   "method": "POST",
+   "path": "/v1/requests/connections/{user_id}/follow",
+   "url": "/v1/requests/connections/bdd9c1489e6049a5ad599d0b2787e08f/follow",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/requests/interviews/{interview_id}/rate",
+   "url": "/v1/requests/interviews/dfa5d220c99a4d38940149b57639b20d/rate",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/requests/group-interviews/{interview_id}/ratings",
+   "url": "/v1/requests/group-interviews/dfa5d220c99a4d38940149b57639b20d/ratings",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/requests/group-interviews/{interview_id}/decide",
+   "url": "/v1/requests/group-interviews/dfa5d220c99a4d38940149b57639b20d/decide",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/requests/{request_id}/accept",
+   "url": "/v1/requests/5fc5554e2ec94bee88ddf6f23536f097/accept",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/requests/{request_id}/decline",
+   "url": "/v1/requests/5fc5554e2ec94bee88ddf6f23536f097/decline",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/requests/{request_id}/withdraw",
+   "url": "/v1/requests/5fc5554e2ec94bee88ddf6f23536f097/withdraw",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/requests/{request_id}",
+   "url": "/v1/requests/5fc5554e2ec94bee88ddf6f23536f097",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/rulebooks/groups/{group_id}",
+   "url": "/v1/rulebooks/groups/16444e814d744309852e9bafcf7de17d",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/rulebooks/groups/{group_id}/propose",
+   "url": "/v1/rulebooks/groups/16444e814d744309852e9bafcf7de17d/propose",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/rulebooks/groups/{group_id}/preview",
+   "url": "/v1/rulebooks/groups/16444e814d744309852e9bafcf7de17d/preview",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/rulebooks/titles/{title_id}/object",
+   "url": "/v1/rulebooks/titles/nonexistent0001/object",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/score/proposals/{pid}",
+   "url": "/v1/score/proposals/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/score/proposals/{pid}/approve",
+   "url": "/v1/score/proposals/nonexistent0001/approve",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/score/proposals/{pid}/reject",
+   "url": "/v1/score/proposals/nonexistent0001/reject",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/score/proposals/{pid}/manifest",
+   "url": "/v1/score/proposals/nonexistent0001/manifest",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/score/proposals/{pid}/run",
+   "url": "/v1/score/proposals/nonexistent0001/run",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/score/proposals/{pid}/sign",
+   "url": "/v1/score/proposals/nonexistent0001/sign",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/score/proposals/{pid}/wipe",
+   "url": "/v1/score/proposals/nonexistent0001/wipe",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/score/public/{pid}",
+   "url": "/v1/score/public/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/seal/{seal_id}",
+   "url": "/v1/seal/seal_2c36b433fa864e6e959182355384d15a",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/seal/{seal_id}/approve",
+   "url": "/v1/seal/seal_2c36b433fa864e6e959182355384d15a/approve",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/seal/{seal_id}/verify",
+   "url": "/v1/seal/seal_2c36b433fa864e6e959182355384d15a/verify",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/seal/{seal_id}/proof",
+   "url": "/v1/seal/seal_2c36b433fa864e6e959182355384d15a/proof",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/seal/{seal_id}/payload",
+   "url": "/v1/seal/seal_2c36b433fa864e6e959182355384d15a/payload",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/secondopinion/escalations/{escalation_id}",
+   "url": "/v1/secondopinion/escalations/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/secondopinion/escalations/{escalation_id}/claim",
+   "url": "/v1/secondopinion/escalations/nonexistent0001/claim",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/secondopinion/escalations/{escalation_id}/decline",
+   "url": "/v1/secondopinion/escalations/nonexistent0001/decline",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/secondopinion/escalations/{escalation_id}/answer",
+   "url": "/v1/secondopinion/escalations/nonexistent0001/answer",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/secondopinion/escalations/{escalation_id}/accept",
+   "url": "/v1/secondopinion/escalations/nonexistent0001/accept",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/secondopinion/escalations/{escalation_id}/helpful",
+   "url": "/v1/secondopinion/escalations/nonexistent0001/helpful",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/secondopinion/escalations/{escalation_id}/approve-spend",
+   "url": "/v1/secondopinion/escalations/nonexistent0001/approve-spend",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/secondopinion/escalations/{escalation_id}/cancel",
+   "url": "/v1/secondopinion/escalations/nonexistent0001/cancel",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/secondopinion/escalations/{escalation_id}/report",
+   "url": "/v1/secondopinion/escalations/nonexistent0001/report",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/secondopinion/escalations/{escalation_id}/audit",
+   "url": "/v1/secondopinion/escalations/nonexistent0001/audit",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/secondopinion/experts/{user_id}",
+   "url": "/v1/secondopinion/experts/bdd9c1489e6049a5ad599d0b2787e08f",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/settleit/disputes/{did}",
+   "url": "/v1/settleit/disputes/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/settleit/disputes/{did}/respond",
+   "url": "/v1/settleit/disputes/nonexistent0001/respond",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/settleit/disputes/{did}/claim",
+   "url": "/v1/settleit/disputes/nonexistent0001/claim",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/settleit/disputes/{did}/tests",
+   "url": "/v1/settleit/disputes/nonexistent0001/tests",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/settleit/disputes/{did}/sign",
+   "url": "/v1/settleit/disputes/nonexistent0001/sign",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/settleit/disputes/{did}/lab-candidates",
+   "url": "/v1/settleit/disputes/nonexistent0001/lab-candidates",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/settleit/disputes/{did}/lab",
+   "url": "/v1/settleit/disputes/nonexistent0001/lab",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/settleit/disputes/{did}/lab/approve",
+   "url": "/v1/settleit/disputes/nonexistent0001/lab/approve",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/settleit/disputes/{did}/lab/reject",
+   "url": "/v1/settleit/disputes/nonexistent0001/lab/reject",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/settleit/disputes/{did}/lab/answer",
+   "url": "/v1/settleit/disputes/nonexistent0001/lab/answer",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/settleit/disputes/{did}/result",
+   "url": "/v1/settleit/disputes/nonexistent0001/result",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/settleit/disputes/{did}/responses",
+   "url": "/v1/settleit/disputes/nonexistent0001/responses",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/settleit/disputes/{did}/publish",
+   "url": "/v1/settleit/disputes/nonexistent0001/publish",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/settleit/public/{did}",
+   "url": "/v1/settleit/public/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/signedskills/versions/{version_id}",
+   "url": "/v1/signedskills/versions/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/signedskills/versions/{version_id}/sign",
+   "url": "/v1/signedskills/versions/nonexistent0001/sign",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/signedskills/versions/{version_id}/test",
+   "url": "/v1/signedskills/versions/nonexistent0001/test",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/signedskills/versions/{version_id}/endorse",
+   "url": "/v1/signedskills/versions/nonexistent0001/endorse",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/signedskills/versions/{version_id}/revoke",
+   "url": "/v1/signedskills/versions/nonexistent0001/revoke",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/signedskills/versions/{version_id}/install",
+   "url": "/v1/signedskills/versions/nonexistent0001/install",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/signedskills/installs/{install_id}",
+   "url": "/v1/signedskills/installs/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/tally/questions/{question_id}",
+   "url": "/v1/tally/questions/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/tally/groups/{group_id}/inbox",
+   "url": "/v1/tally/groups/16444e814d744309852e9bafcf7de17d/inbox",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/tally/inbox/{delivery_id}/draft",
+   "url": "/v1/tally/inbox/nonexistent0001/draft",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/tally/inbox/{delivery_id}/respond",
+   "url": "/v1/tally/inbox/nonexistent0001/respond",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/tally/groups/{group_id}/settings",
+   "url": "/v1/tally/groups/16444e814d744309852e9bafcf7de17d/settings",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/tally/groups/{group_id}/notes",
+   "url": "/v1/tally/groups/16444e814d744309852e9bafcf7de17d/notes",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/tally/groups/{group_id}/notes",
+   "url": "/v1/tally/groups/16444e814d744309852e9bafcf7de17d/notes",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/travelinganalysis/packages/{pkg_id}",
+   "url": "/v1/travelinganalysis/packages/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/travelinganalysis/packages/{pkg_id}/review",
+   "url": "/v1/travelinganalysis/packages/nonexistent0001/review",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/travelinganalysis/packages/{pkg_id}/run",
+   "url": "/v1/travelinganalysis/packages/nonexistent0001/run",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/travelinganalysis/results/{result_id}/decide",
+   "url": "/v1/travelinganalysis/results/nonexistent0001/decide",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/travelinganalysis/results/{result_id}",
+   "url": "/v1/travelinganalysis/results/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/travelinganalysis/packages/{pkg_id}/audit",
+   "url": "/v1/travelinganalysis/packages/nonexistent0001/audit",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/vault/keys/{user_id}",
+   "url": "/v1/vault/keys/bdd9c1489e6049a5ad599d0b2787e08f",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/vault/entries/{entry_id}",
+   "url": "/v1/vault/entries/a9d7e3d6041a443498bc176251a1e2ae",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/vault/entries/{entry_id}",
+   "url": "/v1/vault/entries/a9d7e3d6041a443498bc176251a1e2ae",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/vault/entries/{entry_id}/proof",
+   "url": "/v1/vault/entries/a9d7e3d6041a443498bc176251a1e2ae/proof",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/vault/entries/{entry_id}/shares",
+   "url": "/v1/vault/entries/a9d7e3d6041a443498bc176251a1e2ae/shares",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/vault/entries/{entry_id}/shares",
+   "url": "/v1/vault/entries/a9d7e3d6041a443498bc176251a1e2ae/shares",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/vault/entries/{entry_id}/access-log",
+   "url": "/v1/vault/entries/a9d7e3d6041a443498bc176251a1e2ae/access-log",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/vault/shares/{share_id}/revoke",
+   "url": "/v1/vault/shares/c504f011ec934835b0a4a79853086a42/revoke",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "GET",
+   "path": "/v1/vault/shares/{share_id}/content",
+   "url": "/v1/vault/shares/c504f011ec934835b0a4a79853086a42/content",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/groups/{group_id}",
+   "url": "/v1/workspaces/groups/16444e814d744309852e9bafcf7de17d",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/workspaces/groups/{group_id}",
+   "url": "/v1/workspaces/groups/16444e814d744309852e9bafcf7de17d",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/workspaces/{workspace_id}",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/workspaces/{workspace_id}/events",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/events",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/workspaces/{workspace_id}/keys/me",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/keys/me",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/workspaces/{workspace_id}/upload-rules",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/upload-rules",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/workspaces/{workspace_id}/upload-rules/config",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/upload-rules/config",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/workspaces/{workspace_id}/billing-split",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/billing-split",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/workspaces/{workspace_id}/shares",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/shares",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/workspaces/{workspace_id}/shamir",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/shamir",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/{workspace_id}/export",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/export",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/{workspace_id}/resume",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/resume",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/{workspace_id}/retry",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/retry",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/{workspace_id}/end",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/end",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/{workspace_id}/end/confirm",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/end/confirm",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/admin/operator-tasks/{task_id}/complete",
+   "url": "/v1/workspaces/admin/operator-tasks/nonexistent0001/complete",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/groups/{group_id}/own-server",
+   "url": "/v1/workspaces/groups/16444e814d744309852e9bafcf7de17d/own-server",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/{workspace_id}/own-server/token",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/own-server/token",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/{workspace_id}/own-server/detach",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/own-server/detach",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/own/{workspace_id}/enrol",
+   "url": "/v1/workspaces/own/1513c5aac68e4667a93cce2676eae619/enrol",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/own/{workspace_id}/heartbeat",
+   "url": "/v1/workspaces/own/1513c5aac68e4667a93cce2676eae619/heartbeat",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/{workspace_id}/mesh/devices",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/mesh/devices",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "GET",
+   "path": "/v1/workspaces/{workspace_id}/mesh/devices",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/mesh/devices",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/workspaces/{workspace_id}/mesh/devices/{device_id}",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/mesh/devices/nonexistent0001",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "PUT",
+   "path": "/v1/workspaces/{workspace_id}/usage",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/usage",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "GET",
+   "path": "/v1/workspaces/{workspace_id}/usage",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/usage",
+   "anon": 429,
+   "unrelated": 403
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/{workspace_id}/sponsors",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/sponsors",
+   "anon": 429,
+   "unrelated": 422
+  },
+  {
+   "method": "DELETE",
+   "path": "/v1/workspaces/{workspace_id}/sponsors/{sponsorship_id}",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/sponsors/nonexistent0001",
+   "anon": 429,
+   "unrelated": 404
+  },
+  {
+   "method": "POST",
+   "path": "/v1/workspaces/{workspace_id}/sponsors/settle",
+   "url": "/v1/workspaces/1513c5aac68e4667a93cce2676eae619/sponsors/settle",
+   "anon": 429,
+   "unrelated": 404
+  }
+ ]
+}

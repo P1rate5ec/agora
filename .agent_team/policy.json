@@ -1,0 +1,95 @@
+{
+  "version": 1,
+  "always_deny": [
+    ".agent_team/state.json",
+    ".agent_team/features.json",
+    ".agent_team/protected.json",
+    ".agent_team/policy.json",
+    ".agent_team/progress.md",
+    ".agent_team/decisions.md",
+    ".claude/**",
+    "**/.env",
+    "**/.env.*",
+    ".git",
+    ".git/**",
+    "**/.git/**"
+  ],
+  "roles": {
+    "scout": {
+      "allow": [
+        ".agent_team/handoffs/*-scout.md"
+      ]
+    },
+    "researcher": {
+      "allow": [
+        ".agent_team/handoffs/*-researcher.md"
+      ]
+    },
+    "architect": {
+      "allow": [
+        "docs/spec/**",
+        "docs/plan/**",
+        ".agent_team/handoffs/*-architect.md",
+        ".agent_team/handoffs/features-proposed.json"
+      ]
+    },
+    "test-author": {
+      "allow": [
+        "tests/**",
+        "test/**",
+        "**/__tests__/**",
+        "**/*.test.*",
+        "**/*.spec.*",
+        "**/test_*.py",
+        "e2e/**",
+        "fixtures/**",
+        ".agent_team/handoffs/*-test-author.md",
+        ".agent_team/heldout/**"
+      ]
+    },
+    "implementer": {
+      "allow": [
+        "**"
+      ],
+      "deny": [
+        ".agent_team/**",
+        "docs/spec/**",
+        "docs/plan/**",
+        "docs/release/**",
+        "docs/sessions/**"
+      ],
+      "except": [
+        ".agent_team/handoffs/*-implementer.md"
+      ]
+    },
+    "verifier": {
+      "allow": [
+        ".agent_team/verdicts/**",
+        ".agent_team/handoffs/*-verifier.md"
+      ]
+    },
+    "reviewer": {
+      "allow": [
+        ".agent_team/handoffs/*-reviewer.md"
+      ]
+    },
+    "release-steward": {
+      "allow": [
+        "docs/release/**",
+        ".agent_team/handoffs/*-release-steward.md"
+      ]
+    },
+    "scribe": {
+      "allow": [
+        "docs/sessions/**",
+        ".agent_team/handoffs/*-scribe.md"
+      ],
+      "external_allow": [
+        "~/Documents/wiki/knowledge/log.md",
+        "~/Documents/wiki/knowledge/projects/*.md",
+        "~/Documents/wiki/agent_os/logs/**",
+        "~/Documents/wiki/inbox/*.md"
+      ]
+    }
+  }
+}

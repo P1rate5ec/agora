@@ -1,0 +1,24 @@
+{
+ "feature": "collision",
+ "verifier": "independent-verifier",
+ "commit": "62fbaade3c1af1beb77290f44593339375e2a3e9",
+ "criteria": [
+  {
+   "id": "COL-1",
+   "text": "Collision of the Week is opt-in: nobody is matched without opting in.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_col_1_opt_in_required' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "COL-2",
+   "text": "A user can opt in and out.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_col_2_opt_in_and_out' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  }
+ ],
+ "summary": "2 PASS, 0 FAIL, 0 BLOCKED (in-process, fakes for externals)"
+}

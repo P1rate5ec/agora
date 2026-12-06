@@ -1,0 +1,544 @@
+{
+ "feature": "mvp",
+ "verifier": "independent-verifier",
+ "commit": "62fbaade3c1af1beb77290f44593339375e2a3e9",
+ "criteria": [
+  {
+   "id": "AC-001",
+   "text": "Every private route rejects an unauthenticated caller (401).",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_001_unauthenticated_is_rejected' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-002",
+   "text": "A signed-in user can read their own account.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_002_me_returns_own_account' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-003",
+   "text": "Agora is 18+: a user who has not confirmed adulthood cannot send connect requests.",
+   "result": "FAIL",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_003_adult_confirmation_required' -q -p no:warnings",
+   "exit_code": 1,
+   "note": "known defect DEF-001: xfail(strict) - DEF-001"
+  },
+  {
+   "id": "AC-004",
+   "text": "A user can export their own data at any time.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_004_export_own_data' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-005",
+   "text": "After deleting their account the user's token no longer works.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_005_delete_account_locks_out' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-006",
+   "text": "A banned user is locked out of every route.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_006_banned_user_locked_out' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-007",
+   "text": "Only an admin can ban.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_007_ban_requires_admin' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-008",
+   "text": "Onboarding is a multi-step flow whose progress is saved per step.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_008_onboarding_steps' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-009",
+   "text": "Profile stores fields, methods, topics, career stage, goals, open questions, availability.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_009_profile_fields_saved' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-010",
+   "text": "A field marked private is never shown to another user (per-field visibility).",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_010_private_field_hidden_from_others' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-011",
+   "text": "Profile is mirrored to Zulip fields for display (via the chat bridge).",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_011_profile_mirrored_to_zulip' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-012",
+   "text": "A user who is blocked cannot view the blocker's profile.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_012_blocked_user_cannot_see_profile' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-013",
+   "text": "Matching returns suggestion cards, each with a 'why you match' line.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_013_suggestions_returned_with_why' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-014",
+   "text": "A user is never suggested to themselves.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_014_suggestions_exclude_self' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-015",
+   "text": "Cross-field fits with similar work rank above unrelated same-field people.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_015_cross_field_ranked_first' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-016",
+   "text": "Blocked users (either direction) are never suggested.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_016_blocked_never_suggested' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-017",
+   "text": "Swipe skip removes the person from suggestions.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_017_skip_removes_suggestion' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-018",
+   "text": "Swipe save adds the person to the saved list.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_018_save_listed' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-019",
+   "text": "The 'why' line is generated from the data (names the shared method/topic), not invented.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_019_why_is_grounded' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-020",
+   "text": "A connect request carries a short note and optional proposed time and reaches the recipient.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_020_request_with_note_and_time' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-021",
+   "text": "No DM is opened before a request is accepted.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_021_no_dm_before_accept' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-022",
+   "text": "On accept the bridge opens a private DM with 3-5 starter questions and a Jitsi link.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_022_accept_opens_dm_with_prompts_and_jitsi' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-023",
+   "text": "Only the recipient can accept a request (not the sender, not a third party).",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_023_only_recipient_can_accept' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-024",
+   "text": "A declined request creates no connection.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_024_decline_no_connection' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-025",
+   "text": "A user cannot send a request to someone who blocked them.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_025_cannot_request_blocker' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-026",
+   "text": "No request to self; no duplicate pending request.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_026_no_self_or_duplicate_request' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-027",
+   "text": "An AI agent can never send or accept a connect request.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_027_agent_cannot_send_or_accept' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-028",
+   "text": "After the interview each side rates fit; a non-participant cannot rate.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_028_fit_rating_private_and_once' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-029",
+   "text": "Only the sender can withdraw a request.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_029_withdraw_by_sender_only' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-030",
+   "text": "Matched people can follow each other on Mastodon in one tap.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_030_matched_follow_one_tap' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-031",
+   "text": "The chronological home feed is served.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_031_home_timeline' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-032",
+   "text": "Follow and unfollow go through the social bridge.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_032_follow_unfollow' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-033",
+   "text": "A user cannot follow someone who blocked them.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_033_cannot_follow_blocker' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-034",
+   "text": "The feed shows suggested people (cross-discovery with matching).",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_034_feed_suggests_people' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-035",
+   "text": "Only group members can post a group's summary to the feed.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_035_group_summary_to_feed_requires_membership' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-036",
+   "text": "Creating a group creates a private Zulip channel via the bridge.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_036_group_create_private_channel' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-037",
+   "text": "Only connected people can be added to a group directly.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_037_only_connected_can_be_added' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-038",
+   "text": "A non-member cannot read a group or its members (IDOR).",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_038_nonmember_cannot_read_group' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-039",
+   "text": "A humans-only group cannot enable an AI assistant.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_039_humans_only_group_rejects_agent' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-040",
+   "text": "Only a group admin can change the group's AI policy.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_040_group_ai_policy_admin_only' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-041",
+   "text": "Core bots (matcher, arXiv watcher) are available.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_041_builtin_bots_in_directory' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-042",
+   "text": "A non-member cannot install a bot into someone else's group.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_042_install_bot_admin_only' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-043",
+   "text": "A group can enable the built-in AI assistant and ask it questions.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_043_assistant_answers_and_is_labeled' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-044",
+   "text": "A non-member cannot use a group's assistant.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_044_nonmember_cannot_ask_assistant' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-045",
+   "text": "User text is never placed in the LLM system prompt (weak: depends on FakeLLM exposing calls).",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_045_untrusted_text_not_in_system_prompt' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-046",
+   "text": "A report lands in the moderator queue.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_046_report_goes_to_queue' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-047",
+   "text": "Only staff can read the report queue.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_047_queue_staff_only' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-048",
+   "text": "A content filter rejects contact-harvesting spam in a request note and allows normal text.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_048_content_filter_rejects' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-049",
+   "text": "A moderator ban from the queue locks the user out.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_049_mod_ban_locks_out' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-050",
+   "text": "Block is propagated to Zulip (mute) or Mastodon (block).",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_050_block_mutes_in_zulip_and_mastodon' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-051",
+   "text": "A request notifies the recipient; nobody can mark another user's notification read.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_051_notifications_own_only' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-052",
+   "text": "No content is used for AI unless the user opts in (default off).",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_052_ai_off_by_default' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-053",
+   "text": "A blocked user cannot invite the blocker to a group; block removes the connection.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_053_blocked_cannot_invite_to_group' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-054",
+   "text": "The reported user never learns who reported them.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_054_reporter_stays_anonymous' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-055",
+   "text": "A data export never contains another user's private fields.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_055_export_has_no_other_users_private_data' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-057",
+   "text": "A blocked user's posts are hidden from the blocker's home feed.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_057_blocked_posts_hidden_from_home' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-058",
+   "text": "Authorization sweep: no route with a path id returns 5xx, 2xx to anonymous, or another user's data to an unrelated user.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_sweep_authz.py::test_authorization_sweep' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-059",
+   "text": "An agent never speaks as its human without approval; only the owner can approve.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_059_agent_draft_needs_owner_approval' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-060",
+   "text": "A removed member loses access to the group.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_060_removed_member_loses_access' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-061",
+   "text": "A ban deactivates the Zulip user and suspends the Mastodon account (via bridges).",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_061_ban_propagates_to_chat_and_feed' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-062",
+   "text": "An AI agent cannot join a humans-only group.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_062_agent_cannot_join_humans_only_group' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "AC-B01",
+   "text": "ORCID sign-in through Keycloak creates the user (needs a real Keycloak + ORCID).",
+   "result": "BLOCKED",
+   "command": "",
+   "exit_code": null,
+   "note": "needs a real external server/device; never run against one"
+  },
+  {
+   "id": "AC-B02",
+   "text": "Account service creates real Zulip and Mastodon accounts in the background (needs real servers).",
+   "result": "BLOCKED",
+   "command": "",
+   "exit_code": null,
+   "note": "needs a real external server/device; never run against one"
+  },
+  {
+   "id": "AC-B03",
+   "text": "OpenAlex paper import against the live OpenAlex API (only fakes exercised).",
+   "result": "BLOCKED",
+   "command": "",
+   "exit_code": null,
+   "note": "needs a real external server/device; never run against one"
+  },
+  {
+   "id": "AC-B04",
+   "text": "The Jitsi link opens a working self-hosted Jitsi room.",
+   "result": "BLOCKED",
+   "command": "",
+   "exit_code": null,
+   "note": "needs a real external server/device; never run against one"
+  },
+  {
+   "id": "AC-B05",
+   "text": "Own push notifications reach a real iOS/Android device.",
+   "result": "BLOCKED",
+   "command": "",
+   "exit_code": null,
+   "note": "needs a real external server/device; never run against one"
+  },
+  {
+   "id": "AC-B06",
+   "text": "Rebranded web and Flutter apps drive these flows end to end (not exercised by this verifier).",
+   "result": "BLOCKED",
+   "command": "",
+   "exit_code": null,
+   "note": "needs a real external server/device; never run against one"
+  }
+ ],
+ "summary": "60 PASS, 1 FAIL, 6 BLOCKED (in-process, fakes for externals)"
+}

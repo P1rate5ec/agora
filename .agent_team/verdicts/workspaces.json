@@ -1,0 +1,56 @@
+{
+ "feature": "workspaces",
+ "verifier": "independent-verifier",
+ "commit": "62fbaade3c1af1beb77290f44593339375e2a3e9",
+ "criteria": [
+  {
+   "id": "WS-1",
+   "text": "Non-members cannot see or export a group's workspace.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_ws_1_non_member_cannot_see_workspace' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "WS-2",
+   "text": "Ending a workspace needs explicit confirmation; a wrong confirmation does nothing.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_ws_2_end_needs_explicit_confirmation' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "WS-3",
+   "text": "Billing ticks never delete a workspace silently (unpaid -> grace -> paused).",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_ws_3_unpaid_is_paused_never_deleted' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "WS-4",
+   "text": "An AI agent cannot create (pay for) a workspace.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_ws_4_agent_cannot_create' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "WS-5",
+   "text": "A member can export at any time.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_ws_5_member_can_export' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "WS-B1",
+   "text": "A real Vultr server is created, snapshotted before halt, and wiped on end (never run against Vultr).",
+   "result": "BLOCKED",
+   "command": "",
+   "exit_code": null,
+   "note": "needs a real external server/device; never run against one"
+  }
+ ],
+ "summary": "5 PASS, 0 FAIL, 1 BLOCKED (in-process, fakes for externals)"
+}

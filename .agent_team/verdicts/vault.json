@@ -1,0 +1,48 @@
+{
+ "feature": "vault",
+ "verifier": "independent-verifier",
+ "commit": "62fbaade3c1af1beb77290f44593339375e2a3e9",
+ "criteria": [
+  {
+   "id": "VAULT-1",
+   "text": "The vault server only accepts ciphertext plus wrapped keys; plaintext or raw keys are refused.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_vault_1_no_plaintext_accepted' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "VAULT-2",
+   "text": "Another user cannot read an entry, its shares or access log.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_vault_2_other_user_cannot_read_entry' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "VAULT-3",
+   "text": "A share gives the recipient the ciphertext; revoking ends access.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_vault_3_share_then_revoke' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "VAULT-4",
+   "text": "Every access by a recipient is visible to the owner.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_vault_4_access_is_logged_for_owner' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "VAULT-5",
+   "text": "Nothing can be shared with a user who blocked the owner.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_vault_5_blocked_user_cannot_be_shared_with' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  }
+ ],
+ "summary": "5 PASS, 0 FAIL, 0 BLOCKED (in-process, fakes for externals)"
+}

@@ -1,0 +1,79 @@
+# Web client hardening (OPSEC P0-5, P0-2)
+
+Scope: the Next.js app in `web/`. Findings: SEC-014 (vault key in localStorage, no CSP), SEC-015 (no security
+headers), the AI-posting opt-in, and how group chat is labelled.
+
+## What is done
+
+### Content-Security-Policy with per-request nonces
+- `web/src/proxy.ts` (Next.js 16 "proxy", which used to be called middleware) makes a fresh 128-bit nonce for every page request and sends
+  the CSP built by `web/src/lib/security/headers.ts`. Next.js reads the nonce from the request's CSP header and puts
+  it on its framework scripts, chunks and stylesheet links. Our only inline script (`RuntimeConfig.tsx`, the
+  `window.__AGORA_CONFIG__` injection) reads it from the `x-nonce` request header.
+- Production policy:
+  - `script-src 'self' 'nonce-…' 'strict-dynamic'`: no `unsafe-inline`, no `unsafe-eval`, no host list.
+  - `style-src` / `style-src-elem 'self' 'nonce-…'`. `style-src-attr 'unsafe-inline'` stays because React `style={…}`
+    props become `style=""` attributes, which cannot carry a nonce. Style attributes cannot run script.
+  - `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`, `frame-src 'none'`, `form-action 'self'`.
+  - `connect-src 'self'` plus the origins of `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_OIDC_ISSUER` and
+    `NEXT_PUBLIC_SOCIAL_URL`, read at runtime (one image works for any domain). The chat app is only linked to, so it is not in the list.
+  - `img-src 'self' data: blob:`, `font-src 'self' data:`, `upgrade-insecure-requests` when every connect origin is https.
+- `next dev` adds `'unsafe-eval'` (React needs it in dev) and allows inline `<style>` elements (HMR adds them without a nonce).
+- Every page is rendered per request already (`RuntimeConfig` calls `connection()`), which nonces require.
+
+### Other headers (every response, `next.config.ts` + proxy)
+`Referrer-Policy: no-referrer`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`,
+`Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), midi=(), display-capture=()`
+(video calls open Jitsi in a new tab, so no Agora page needs the camera or microphone. If calls are ever embedded,
+allow them only on that route), and `Strict-Transport-Security: max-age=63072000; includeSubDomains` when
+`NODE_ENV=production`. Caddy may set the same headers too. If it does, keep the two copies the same.
+
+### Private keys out of localStorage
+- New `web/src/lib/keystore/keystore.ts`: an IndexedDB store (`agora-keys`) with one AES-256-GCM **device key**
+  created `extractable: false` and stored as a CryptoKey object. Secrets are sealed with it (AES-GCM, AAD = record
+  name, so records cannot be swapped). `putCryptoKey` refuses extractable private keys.
+- Vault (`web/src/lib/vault/crypto.ts`): the passphrase-wrapped identity (PBKDF2-SHA256 310k → AES-GCM) is now sealed
+  again with the device key in IndexedDB. A legacy `localStorage["agora.vault.identity.<user>"]` is copied over on
+  first load and deleted only after the sealed copy reads back. Unlocked X25519 private keys are held **non-extractable**
+  (`importIdentity` and `toNonExtractable`), so page script can use them but cannot export them.
+- Secure messages (`web/src/lib/securemsg/store.ts`): X-Wing/ML-DSA/Ed25519 seeds (`DeviceState`) and the armored
+  OpenPGP key are sealed with the device key. WebCrypto cannot hold these algorithms as CryptoKeys. The web client had no
+  stored securemsg keys before this change (no securemsg UI yet; checked with grep), so nothing needed migrating.
+
+### Group settings and chat labelling
+- `groups.setAiPolicy` sends `confirm_post: true` only for `"post"`. The settings and new-group forms show reading and
+  posting as two separate checkboxes. Posting can only be turned on after reading, and a warning shows when it is on.
+  New groups start humans-only. The mock API refuses `"post"` without `confirm_post`, with a 422 like the server.
+- Group chat is labelled "Private to the group — not end-to-end encrypted. Use Secure messages for sensitive work."
+  on the chats list and on each group page (`ChatPrivacyNote`). The label never names the chat engine.
+
+## Remaining limits (be honest)
+- **Script served by our own server can still steal keys.** CSP stops injected script, but the server sends the app's
+  JavaScript. A compromised server or build, or a malicious insider, can ship code that uses the device key, reads the
+  passphrase as it is typed, or calls the unlocked non-extractable key to decrypt. Non-extractable keys stop the raw key
+  from being copied out and used offline. They do not stop it being used while the bad code runs. The fix is P2-2:
+  signed or installable app builds, Subresource Integrity checked against a published manifest, and reproducible
+  builds that third parties can verify.
+- Code that is already running can add scripts (that is what `'strict-dynamic'` allows), so one compromised
+  first-party chunk or dependency defeats the CSP. See docs/security/SUPPLY_CHAIN.md.
+- The device-key layer protects copies of the browser profile and the stored records, not a live XSS. The vault
+  passphrase KDF is still PBKDF2. Argon2id is the B9/B10 audit item.
+- `style-src-attr 'unsafe-inline'` allows CSS injection in attributes (data leaks through CSS selectors need
+  `style` *elements*, which stay nonce-only).
+- Prefetch requests (`next-router-prefetch`) skip the proxy, as Next recommends. They return RSC data, not HTML.
+- The CSP was not checked under `next dev` or behind Caddy in this lane.
+
+## How to verify
+1. `cd web && npm run build && NEXT_PUBLIC_API_MOCK=1 NEXT_PUBLIC_DEV_AUTH=1 npx next start -p 3000`
+2. `curl -sI http://localhost:3000/signin`: expect `content-security-policy` with a `'nonce-…'` that changes on every
+   request, plus the headers above. `curl -s http://localhost:3000/signin | grep -o 'nonce="[^"]*"' | sort | uniq -c`:
+   every `<script>` (including `#agora-config`) carries that request's nonce.
+3. In the browser DevTools console on any page, inject markup, for example
+   `document.body.insertAdjacentHTML('beforeend','<img src=x onerror="alert(1)">')`. Expect a CSP violation
+   ("Executing inline event handler violates…") and no alert. `setTimeout("alert(1)")` must also be blocked
+   ('unsafe-eval'). The console should show no CSP violations during normal use.
+4. Application tab → IndexedDB → `agora-keys`: `device-key/v1` (a CryptoKey, `extractable: false`) and
+   `secret/vault/identity/<user>` (`{v, iv, ct}`). Local Storage must hold no `agora.vault.identity.*` key.
+5. Unit tests: `npm test` (`src/lib/security`, `src/lib/keystore`, `src/lib/vault/__tests__/storage.test.ts`,
+   `src/lib/securemsg/__tests__/store.test.ts`, `src/components/__tests__/group-ai-policy.test.tsx`).

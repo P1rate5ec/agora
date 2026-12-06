@@ -1,0 +1,35 @@
+{
+  "agent": "orchestrator",
+  "env": {
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0"
+  },
+  "worktree": {
+    "baseRef": "head"
+  },
+  "permissions": {
+    "ask": [
+      "Bash(git push:*)",
+      "Bash(gh pr merge:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh release:*)",
+      "Bash(npm publish:*)",
+      "Bash(docker push:*)",
+      "Bash(terraform apply:*)",
+      "Bash(kubectl apply:*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3.11 \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard_bash.py\"",
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}

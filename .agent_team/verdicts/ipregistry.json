@@ -1,0 +1,40 @@
+{
+ "feature": "ipregistry",
+ "verifier": "independent-verifier",
+ "commit": "62fbaade3c1af1beb77290f44593339375e2a3e9",
+ "criteria": [
+  {
+   "id": "IPR-1",
+   "text": "IP records are private by default and absent from the public list.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_ipr_1_private_by_default' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "IPR-2",
+   "text": "Records and exports state clearly that this is not a patent.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_ipr_2_says_not_a_patent' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "IPR-3",
+   "text": "Only the owner can export a record.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_ipr_3_export_owner_only' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "IPR-4",
+   "text": "Owner can make a record public; nobody else can change visibility.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_ipr_4_public_visible_after_switch' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  }
+ ],
+ "summary": "4 PASS, 0 FAIL, 0 BLOCKED (in-process, fakes for externals)"
+}

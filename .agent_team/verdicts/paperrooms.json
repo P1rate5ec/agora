@@ -1,0 +1,32 @@
+{
+ "feature": "paperrooms",
+ "verifier": "independent-verifier",
+ "commit": "62fbaade3c1af1beb77290f44593339375e2a3e9",
+ "criteria": [
+  {
+   "id": "PR-1",
+   "text": "Opening a Paper Room for a DOI creates a room backed by a group.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_pr_1_room_creates_group' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "PR-2",
+   "text": "A private room is invisible to strangers.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_pr_2_private_room_not_for_strangers' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "PR-3",
+   "text": "A group's paper map is members-only.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_pr_3_group_map_members_only' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  }
+ ],
+ "summary": "3 PASS, 0 FAIL, 0 BLOCKED (in-process, fakes for externals)"
+}

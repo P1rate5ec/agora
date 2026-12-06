@@ -1,0 +1,64 @@
+{
+ "feature": "payments",
+ "verifier": "independent-verifier",
+ "commit": "62fbaade3c1af1beb77290f44593339375e2a3e9",
+ "criteria": [
+  {
+   "id": "PAY-1",
+   "text": "Only members can see a group wallet and its ledger.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_pay_1_wallet_ledger_members_only' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "PAY-2",
+   "text": "An AI agent cannot pay.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_pay_2_agent_cannot_checkout' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "PAY-3",
+   "text": "Unsigned/badly signed provider webhooks are rejected.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_pay_3_unsigned_webhook_rejected' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "PAY-4",
+   "text": "The wallet says Agora does not hold the funds.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_pay_4_non_custodial_disclaimer' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "PAY-5",
+   "text": "A forged webhook cannot credit more than the checkout amount.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_pay_5_wallet_never_credited_above_checkout' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "PAY-B1",
+   "text": "Stripe/BTCPay checkout and signed webhooks against real sandbox accounts (never run).",
+   "result": "BLOCKED",
+   "command": "",
+   "exit_code": null,
+   "note": "needs a real external server/device; never run against one"
+  },
+  {
+   "id": "PAY-B2",
+   "text": "In production config the fake provider and its in-source secret are unusable (SEC-001; config-dependent).",
+   "result": "BLOCKED",
+   "command": "",
+   "exit_code": null,
+   "note": "needs a real external server/device; never run against one"
+  }
+ ],
+ "summary": "5 PASS, 0 FAIL, 2 BLOCKED (in-process, fakes for externals)"
+}

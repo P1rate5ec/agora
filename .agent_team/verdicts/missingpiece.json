@@ -1,0 +1,32 @@
+{
+ "feature": "missingpiece",
+ "verifier": "independent-verifier",
+ "commit": "62fbaade3c1af1beb77290f44593339375e2a3e9",
+ "criteria": [
+  {
+   "id": "MP-1",
+   "text": "Strangers cannot see helpers of, or close, someone's Missing Piece request.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_mp_1_request_detail_not_for_strangers' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "MP-2",
+   "text": "A blocked user never sees the blocker's requests on board or inbox.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_mp_2_blocked_user_hidden_from_board' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "MP-3",
+   "text": "An AI agent cannot invite a helper on its own.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_later.py::test_mp_3_agent_cannot_invite' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  }
+ ],
+ "summary": "3 PASS, 0 FAIL, 0 BLOCKED (in-process, fakes for externals)"
+}

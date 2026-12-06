@@ -1,0 +1,48 @@
+{
+ "feature": "governance",
+ "verifier": "independent-verifier",
+ "commit": "62fbaade3c1af1beb77290f44593339375e2a3e9",
+ "criteria": [
+  {
+   "id": "AC-056",
+   "text": "Running vote totals are hidden while a vote is open.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_mvp.py::test_ac_056_vote_totals_hidden_while_open' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "GOV-1",
+   "text": "Non-members cannot read or vote on a group's proposal.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_gov_1_non_member_cannot_vote_or_read' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "GOV-2",
+   "text": "An AI agent cannot vote.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_gov_2_agent_cannot_vote' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "GOV-3",
+   "text": "One member, one vote.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_gov_3_one_member_one_vote' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  },
+  {
+   "id": "GOV-4",
+   "text": "Non-parties cannot read a dispute or its notes.",
+   "result": "PASS",
+   "command": "cd services && .venv/bin/pytest 'tests/acceptance/test_money.py::test_gov_4_dispute_notes_parties_only' -q -p no:warnings",
+   "exit_code": 0,
+   "note": ""
+  }
+ ],
+ "summary": "5 PASS, 0 FAIL, 0 BLOCKED (in-process, fakes for externals)"
+}

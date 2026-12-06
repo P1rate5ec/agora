@@ -1,0 +1,16 @@
+{
+  "budget": {
+    "max_dispatches_without_accept": 10,
+    "max_review_rounds": 3,
+    "max_same_error": 3,
+    "max_total_tries": 60,
+    "max_tries_per_unit": 5
+  },
+  "gates": [],
+  "review_rounds": {},
+  "since_accept": 0,
+  "stage": "00_intake",
+  "total_tries": 0,
+  "units": {},
+  "version": 1
+}
