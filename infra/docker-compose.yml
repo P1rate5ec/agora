@@ -531,6 +531,9 @@ services:
     # Not pulled here (ghcr.io is blocked in the build sandbox). See docs/DEFECTS.md LIVE-006.
     image: ghcr.io/jitsi/web:stable-11509-2@sha256:8ecf685e42f060726b02e45b8f50568129162bff16d0cb9f3986afadeef2de8d
     profiles: [video, all]
+    # OPSEC (pen test 2026-12-06, M3): the image's nginx logs each visitor's IP with the room URL and offers no switch
+    # for it; its container output is not kept. Caddy's filtered access log still records requests without IPs.
+    logging: {driver: none}
     environment: &jitsi-env
       PUBLIC_URL: ${PUBLIC_SCHEME}://meet.${DOMAIN}
       XMPP_DOMAIN: meet.jitsi

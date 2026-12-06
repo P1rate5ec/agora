@@ -37,6 +37,19 @@ fi
 "${DC[@]}" exec -T -u zulip -e AGORA_DOMAIN="$domain" zulip /home/zulip/deployments/current/manage.py shell \
   <"$HERE/zulip-bootstrap.py" 2>/dev/null | grep -E '^[A-Z_]+=' | apply
 
+echo "== sign-in realm settings for a private test"
+# Invite-only while private (pen test M4): members are made with test-accounts.sh, nobody can self-register.
+# Master realm (staff only): brute-force lockout and admin event log on (pen test L2).
+KC="https://id.$domain"
+kctok="$(curl -sf "$KC/realms/master/protocol/openid-connect/token" -d grant_type=password -d client_id=admin-cli \
+  --data-urlencode "username=$(env_of KC_ADMIN_USER)" --data-urlencode "password=$(env_of KC_ADMIN_PASSWORD)" \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')" || kctok=""
+if [ -n "$kctok" ]; then
+  kc_put() { curl -sf -o /dev/null -X PUT -H "Authorization: Bearer $kctok" -H "Content-Type: application/json" "$KC/admin/realms/$1" --data "$2"; }
+  kc_put agora '{"registrationAllowed":false}' && echo "agora realm: self-registration off"
+  kc_put master '{"bruteForceProtected":true,"adminEventsEnabled":true,"adminEventsDetailsEnabled":false}' && echo "master realm: lockout and admin events on"
+else echo "WARN: no Keycloak admin token; realm settings skipped"; fi
+
 echo "== Agora branding on both engines"
 cred="$("${DC[@]}" exec -T -u zulip -e AGORA_DOMAIN="$domain" zulip /home/zulip/deployments/current/manage.py shell -c '
 import os
