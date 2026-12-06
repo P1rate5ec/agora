@@ -1,0 +1,123 @@
+# Secure analysis sandbox for the private test server (Neutral Ground and what rides on it: Traveling Analysis,
+# Score, Forgetful Referee, Look Then Pay). Loaded by deploy/test-server/dc with the other overlays.
+#
+#   api / worker / exec-worker --(Ed25519-signed envelopes, network "exec", internal)--> ng-executor
+#   ng-executor --(DOCKER_HOST over mutual TLS, network "sandbox", internal)--> exec-docker (its own dockerd)
+#   exec-docker runs each job as a fresh container: --network none, read-only root, non-root, caps dropped, limits.
+#
+# Isolation rules kept here:
+# - The host's /var/run/docker.sock is mounted NOWHERE. exec-docker is a separate Docker daemon (Docker-in-Docker)
+#   whose only client is ng-executor, which holds its TLS client certificate. Neither api nor any worker can reach it.
+# - exec-docker has no route out (networks "sandbox" internal, no default bridge: --bridge=none --iptables=false), so
+#   even a container started without --network none would have no network. It cannot pull: sandbox-setup.sh loads
+#   the digest-pinned job image into it from the host (docker save | docker load).
+# - ng-executor holds only the Ed25519 PUBLIC key (the API signs, the executor verifies), no database or app secrets,
+#   read-only root filesystem, all capabilities dropped. Staged inputs live in the ng-work volume shared with
+#   exec-docker at the same path (bind mounts are resolved by exec-docker).
+# - exec-docker itself must run privileged (a daemon needs it). That is the cost of not sharing the host daemon: an
+#   escape from a job container into exec-docker would be host root. gVisor/microVMs are the next step
+#   (docs/security/EXECUTION_ISOLATION.md).
+# Settings: deploy/test-server/sandbox-setup.sh. Live check: deploy/test-server/sandbox-check.sh.
+services:
+  exec-docker:
+    image: docker:29-dind@sha256:788c403e819858c41171119a6fa32ac79431d3ea5b50596a9712a5a7db5a1679
+    restart: unless-stopped
+    profiles: [all, split-workers, sandbox]
+    privileged: true
+    hostname: exec-docker
+    environment:
+      DOCKER_TLS_CERTDIR: /certs
+    # The work dir is created for the executor's user (uid 10001) before the daemon starts.
+    entrypoint: ["sh", "-c", "mkdir -p /ng-work && chown 10001:10001 /ng-work && chmod 0700 /ng-work && exec dockerd-entrypoint.sh \"$$@\"", "--"]
+    command: ["--bridge=none", "--iptables=false", "--ip6tables=false", "--log-level=warn"]
+    volumes:
+      - exec-docker-data:/var/lib/docker
+      - exec-docker-certs-ca:/certs/ca
+      - exec-docker-certs-client:/certs/client
+      - ng-work:/ng-work
+    mem_limit: 8g
+    cpus: 4
+    pids_limit: 4096
+    healthcheck:
+      test: ["CMD", "docker", "info", "--format", "{{.ServerVersion}}"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+    networks: [sandbox]
+
+  ng-executor:
+    build:
+      context: ../services
+      dockerfile_inline: |
+        FROM docker:29-cli@sha256:4e60c31615e83523afbb59773b25d055c0da9edcd5f80a4c6a6eebad49de1a25 AS cli
+        FROM python:3.12-slim AS build
+        ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+        WORKDIR /src
+        COPY pyproject.toml ./
+        COPY agora ./agora
+        RUN python -m venv /opt/venv && /opt/venv/bin/pip install .
+        FROM python:3.12-slim
+        ENV PATH=/opt/venv/bin:$$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 DOCKER_CONFIG=/tmp/.docker
+        RUN groupadd --system --gid 10001 agora && useradd --system --uid 10001 --gid agora --home /app --shell /usr/sbin/nologin agora \
+          && mkdir -p /app /ng-state && chown agora:agora /ng-state && chmod 0700 /ng-state
+        COPY --from=cli /usr/local/bin/docker /usr/local/bin/docker
+        COPY --from=build /opt/venv /opt/venv
+        WORKDIR /app
+        USER agora
+        CMD ["python", "-m", "agora.modules.neutralground.executor_worker"]
+    restart: unless-stopped
+    profiles: [all, split-workers, sandbox]
+    depends_on:
+      exec-docker: {condition: service_healthy}
+    env_file: [{path: ./env/ng-executor.env, required: false}]
+    environment:
+      AGORA_ENV: ${AGORA_ENV}
+      AGORA_ROLE: executor
+      AGORA_NEUTRALGROUND_PROVIDER: container
+      AGORA_NEUTRALGROUND_EXECUTOR: local
+      AGORA_NEUTRALGROUND_EXECUTOR_BIND: 0.0.0.0:8790
+      AGORA_NEUTRALGROUND_EXECUTOR_STATE_DIR: /ng-state
+      AGORA_NEUTRALGROUND_WORK_DIR: /ng-work
+      AGORA_NEUTRALGROUND_PULL_MISSING: "false"
+      DOCKER_HOST: tcp://exec-docker:2376
+      DOCKER_TLS_VERIFY: "1"
+      DOCKER_CERT_PATH: /certs/client
+    volumes:
+      - exec-docker-certs-client:/certs/client:ro
+      - ng-work:/ng-work
+      - ng-state:/ng-state
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks:
+      exec:
+        aliases: [ng-executor]
+      sandbox: {}
+
+  # Periodic Neutral Ground jobs (expiry wipes) only; it reaches the ground through ng-executor like the API.
+  exec-worker:
+    build:
+      context: ../services
+      dockerfile: Dockerfile
+    profiles: !override [all, split-workers, sandbox]
+    depends_on:
+      ng-executor: {condition: service_started}
+    environment:
+      DOCKER_HOST: ""
+    networks: !override [data, exec]
+
+  api:
+    networks: [exec]
+  worker:
+    networks: [exec]
+
+networks:
+  sandbox: {internal: true}
+
+volumes:
+  exec-docker-data:
+  exec-docker-certs-ca:
+  exec-docker-certs-client:
+  ng-work:
+  ng-state:
