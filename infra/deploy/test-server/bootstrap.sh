@@ -15,7 +15,10 @@ env_of() { sed -n "s/^$1=//p" .env; }
   for b in "$0" "$1" zulip-avatars; do mc mb --ignore-existing "local/$b" >/dev/null; done
   mc admin user add local "$2" "$3" >/dev/null
   mc admin policy attach local readwrite --user "$2" >/dev/null 2>&1 || true
-  mc anonymous set download "local/$0" >/dev/null' \
+  # Anonymous read of objects only (s3:GetObject), never listing: the canned "download" policy also grants
+  # s3:ListBucket, which let anyone enumerate every media URL (pen test 2026-12-06).
+  printf "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::%s/*\"]}]}" "$0" >/tmp/.mc/anon.json
+  mc anonymous set-json /tmp/.mc/anon.json "local/$0" >/dev/null' \
   "$(env_of MINIO_MASTODON_BUCKET)" "$(env_of MINIO_ZULIP_BUCKET)" "$(env_of MINIO_APP_ACCESS_KEY)" "$(env_of MINIO_APP_SECRET_KEY)"
 
 echo "== feed engine"
