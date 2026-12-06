@@ -27,6 +27,8 @@ function sample(f: Field): unknown {
     case "checkbox": return true;
     case "number": return f.initial !== undefined ? Number(f.initial) : 1;
     case "list": return ["example"];
+    case "multi": return f.options?.slice(0, 1) ?? [];
+    case "person": return "$user";
     case "date": return "2027-01-31";
     case "file-sha256": return "a".repeat(64);
     case "key-b64": return btoa("k".repeat(32));

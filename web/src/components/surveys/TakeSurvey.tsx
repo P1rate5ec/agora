@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { surveys, type AnswerValue, type PublicSurvey, type Question } from "@/lib/api/surveys";
 import { useApi } from "@/lib/useApi";
 import { EmptyState, timeAgo } from "@/components/ui";
+import { AskButton } from "@/components/Confirm";
 
 function Input({ q, value, onChange }: { q: Question; value: AnswerValue | undefined; onChange: (v: AnswerValue | undefined) => void }) {
   const id = `ans-${q.id}`;
@@ -161,10 +162,8 @@ export function TakeSurvey({ survey }: { survey: PublicSurvey }) {
         {err && <p role="alert" className="alert alert-error">{err}</p>}
         <div className="row">
           <button className="btn btn-primary" disabled={busy || (survey.audience === "agora" && !consent)}>{busy ? "Sending…" : "Send answers"}</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={async () => {
-            const reason = window.prompt("What is wrong with this survey?") ?? "";
-            if (reason) { await surveys.report(survey.id, reason); setErr(null); }
-          }}>Report</button>
+          <AskButton label="Report" className="btn-sm btn-ghost" required prompt="What is wrong with this survey?" submitLabel="Send report"
+            onSubmit={async (reason) => { await surveys.report(survey.id, reason); setErr(null); }} />
         </div>
       </form>
       <Discussion id={survey.id} />

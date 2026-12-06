@@ -3,11 +3,11 @@ import { moderation } from "@/lib/api";
 import type { Report, ResolveAction } from "@/lib/api/moderation";
 import { useApi } from "@/lib/useApi";
 import { Async, PageHeader, timeAgo } from "@/components/ui";
+import { ConfirmButton } from "@/components/Confirm";
 
 export default function ModerationPage() {
   const q = useApi(() => moderation.queue());
   async function resolve(r: Report, action: ResolveAction) {
-    if (action === "ban" && !window.confirm("Ban this account on Agora, chat and feed?")) return;
     await moderation.resolve(r.id, action);
     q.setData((q.data ?? []).filter((x) => x.id !== r.id));
   }
@@ -27,7 +27,7 @@ export default function ModerationPage() {
               <button className="btn btn-sm" onClick={() => resolve(r, "warn")}>Warn</button>
               <button className="btn btn-sm" onClick={() => resolve(r, "remove_content")}>Remove content</button>
               <button className="btn btn-sm" onClick={() => resolve(r, "suspend")}>Suspend</button>
-              <button className="btn btn-sm btn-danger" onClick={() => resolve(r, "ban")}>Ban</button>
+              <ConfirmButton label="Ban" yesLabel="Ban" question="Ban this account on Agora, chat and feed?" onConfirm={() => resolve(r, "ban")} />
             </div>
           </article>
         ))}

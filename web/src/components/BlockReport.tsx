@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { moderation, REPORT_REASONS, type ReportReason, type ReportTarget } from "@/lib/api/moderation";
+import { ConfirmButton } from "@/components/Confirm";
 
 /** Block and report controls. Shown on every profile (and reusable for posts). */
 export function BlockReport({ targetType = "user", targetId, userId, name }: {
@@ -14,7 +15,6 @@ export function BlockReport({ targetType = "user", targetId, userId, name }: {
 
   async function block() {
     if (!userId) return;
-    if (!window.confirm(`Block ${name}? They will not be able to see you or contact you.`)) return;
     await moderation.block(userId);
     setBlocked(true);
     setStatus(`${name} is blocked.`);
@@ -30,9 +30,8 @@ export function BlockReport({ targetType = "user", targetId, userId, name }: {
     <div className="stack">
       <div className="row">
         {userId && (
-          <button type="button" className="btn btn-sm btn-danger" onClick={block} disabled={blocked}>
-            {blocked ? "Blocked" : "Block"}
-          </button>
+          <ConfirmButton label={blocked ? "Blocked" : "Block"} disabled={blocked} yesLabel={`Block ${name}`}
+            question={`Block ${name}? They will not be able to see you or contact you.`} onConfirm={block} />
         )}
         <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen((o) => !o)}>Report</button>
       </div>

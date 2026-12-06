@@ -133,7 +133,7 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [{
       title: "My disagreements", list: "/settleit/disputes", titleKeys: ["topic"], metaKeys: ["status"],
       create: { label: "Start one", path: "/settleit/disputes", fields: [
-        { name: "other_user_id", label: "The other person (user id)", required: true, example: "$user" },
+        { name: "other_user_id", label: "The other person", type: "person", required: true, example: "$user" },
         { name: "topic", label: "What you disagree about", type: "textarea", required: true },
         { name: "source_kind", label: "Where it started", type: "select", options: ["none", "feed_thread", "group"] },
         { name: "source_ref", label: "Feed thread or group id (if any)" },
@@ -386,7 +386,7 @@ export const WAVE2_FEATURES: Feature[] = [
       { name: "finding_definition", label: "What counts as a finding", type: "textarea", required: true },
       { name: "scope", label: "Scope", type: "textarea", required: true },
       { name: "rules", label: "Rules", type: "textarea", required: true },
-      { name: "arbiter_id", label: "Named arbiter (user id, not in your group)", required: true, example: "$outsider" },
+      { name: "arbiter_id", label: "Named arbiter (not in your group)", type: "person", required: true, example: "$outsider" },
     ] } }],
   },
   {

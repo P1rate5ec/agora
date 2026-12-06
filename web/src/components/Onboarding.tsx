@@ -68,7 +68,10 @@ export function Onboarding({ onDone }: { onDone: () => void }) {
         if (consent.orcid || consent.openalex) await integrations.runImport(consent);
       }
       await profile.onboardingStep(step, skip ? {} : payload(), skip);
-      if (i === ONBOARDING_STEPS.length - 1) onDone();
+      if (i === ONBOARDING_STEPS.length - 1) {
+        await profile.finishOnboarding();
+        onDone();
+      }
       else setI(i + 1);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not save");

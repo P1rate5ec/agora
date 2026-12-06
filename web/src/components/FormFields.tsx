@@ -3,7 +3,7 @@
 // into input values: file hashes and encryption run in the browser (src/lib/browserCrypto.ts).
 import { useState } from "react";
 import type { Field } from "@/lib/features";
-import { groups } from "@/lib/api";
+import { account, groups, requests } from "@/lib/api";
 import { tools } from "@/lib/api/tools";
 import { useApi } from "@/lib/useApi";
 import { download, encryptFile, sha256Hex, x25519KeyPair } from "@/lib/browserCrypto";
@@ -45,6 +45,44 @@ function GroupInput({ f, id }: { f: Field; id: string }) {
       <option value="" disabled>{state.loading ? "Loading…" : state.data?.length ? "Choose a group" : "You are not in a group yet"}</option>
       {(state.data ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
     </select>
+  );
+}
+
+/** One of the member's connections by name, "Me" where it makes sense, or a pasted member id. Sends the user id. */
+function PersonInput({ f, id }: { f: Field; id: string }) {
+  const state = useApi(async () => {
+    const [list, me] = await Promise.all([requests.connections().catch(() => []), f.includeMe ? account.me().catch(() => null) : null]);
+    return { list, me };
+  }, [f.includeMe]);
+  const [other, setOther] = useState(false);
+  const people = state.data?.list ?? [];
+  if (other) {
+    return (
+      <div className="row">
+        <input id={id} name={f.name} required={f.required} placeholder="Their member id (on their profile page)" style={{ flex: 1 }} autoComplete="off" />
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOther(false)}>Pick from my connections</button>
+      </div>
+    );
+  }
+  return (
+    <select id={id} name={f.name} required={f.required} defaultValue=""
+      onChange={(e) => { if (e.target.value === "__other") { e.target.value = ""; setOther(true); } }}>
+      <option value="" disabled>{state.loading ? "Loading…" : people.length || state.data?.me ? "Choose a person" : "No connections yet"}</option>
+      {state.data?.me && <option value={state.data.me.user_id}>Me ({state.data.me.display_name || "you"})</option>}
+      {people.map((c) => <option key={c.user_id} value={c.user_id}>{c.display_name}</option>)}
+      <option value="__other">Someone else (paste their member id)…</option>
+    </select>
+  );
+}
+
+/** Tick any of the options; sent as a list. */
+function MultiInput({ f, id }: { f: Field; id: string }) {
+  return (
+    <div id={id} role="group" aria-label={f.label} className="choice-grid">
+      {(f.options ?? []).map((o) => (
+        <label key={o} className="check"><input type="checkbox" name={f.name} value={o} /> {o.replace(/_/g, " ")}</label>
+      ))}
+    </div>
   );
 }
 
@@ -94,6 +132,10 @@ export function FieldInput({ f, id }: { f: Field; id: string }) {
       return <AdminKeyInput f={f} id={id} />;
     case "installs":
       return <InstallsPicker name={f.name} id={id} />;
+    case "person":
+      return <PersonInput f={f} id={id} />;
+    case "multi":
+      return <MultiInput f={f} id={id} />;
     case "file-sha256":
       return <input id={id} name={f.name} type="file" required={f.required} />;
     default:
@@ -120,6 +162,12 @@ export async function collectValues(fields: Field[], form: HTMLFormElement): Pro
     const raw = fd.get(f.name);
     if (f.type === "checkbox") {
       values[f.name] = !!(form.elements.namedItem(f.name) as HTMLInputElement | null)?.checked;
+      continue;
+    }
+    if (f.type === "multi") {
+      const picked = fd.getAll(f.name).filter((v): v is string => typeof v === "string");
+      if (picked.length) values[f.name] = picked;
+      else if (f.required) throw new Error(`${f.label}: pick at least one`);
       continue;
     }
     if (f.type === "file-sha256") {

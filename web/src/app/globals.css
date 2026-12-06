@@ -193,6 +193,9 @@ fieldset { border: 1px solid var(--line-1); border-radius: var(--radius); paddin
 legend { padding: 0 var(--space-2); }
 .check { display: flex; gap: var(--space-2); align-items: flex-start; }
 .check input { margin-top: 4px; width: 18px; height: 18px; flex: none; }
+.choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-2) var(--space-4); }
+.inline-ask { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.inline-ask input { min-width: 220px; }
 input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--primary); }
 
 /* Agora mark: strokes on primary, dots on pink (overrides AgoraMark's fixed Dusk colours). */

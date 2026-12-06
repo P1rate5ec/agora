@@ -123,21 +123,23 @@ export function actionVisible(a: ItemAction, item: Item): boolean {
   return !a.showIf || a.showIf.values.includes((item[a.showIf.key] ?? null) as string | boolean | null);
 }
 
+/** An item action. Prompts and "are you sure" run inline (no browser pop-ups, which block the page and look foreign). */
 function ActionButton({ a, id, item, vars, onDone }: { a: ItemAction; id: string; item: Item; vars: Record<string, string | undefined>; onDone: () => void }) {
   const [err, setErr] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [answer, setAnswer] = useState("");
+  const [busy, setBusy] = useState(false);
   if (!actionVisible(a, item)) return null;
   async function run() {
     const v = { ...vars, id };
     let body = a.body ? (fillBody(a.body, v) as Record<string, unknown>) : undefined;
-    if (a.prompt) {
-      const answer = window.prompt(a.prompt.label);
-      if (answer === null) return;
-      body = { ...body, [a.prompt.key]: answer };
-    }
-    if (a.danger && !window.confirm(`${a.label}?`)) return;
+    if (a.prompt) body = { ...body, [a.prompt.key]: answer };
+    setBusy(true);
     try {
       const out = await tools.send(a.method ?? "POST", fillPath(a.path, v), body);
       setErr(null);
+      setAsking(false);
+      setAnswer("");
       if (a.openUrl) {
         const url = (out as Record<string, unknown> | undefined)?.[a.openUrl];
         if (typeof url === "string" && /^https:\/\//.test(url)) window.open(url, "_blank", "noopener,noreferrer");
@@ -146,11 +148,26 @@ function ActionButton({ a, id, item, vars, onDone }: { a: ItemAction; id: string
       onDone();
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Failed");
+    } finally {
+      setBusy(false);
     }
+  }
+  if (asking) {
+    return (
+      <form className="inline-ask" onSubmit={(e) => { e.preventDefault(); void run(); }} aria-label={a.label}>
+        {a.prompt ? (
+          <input aria-label={a.prompt.label} placeholder={a.prompt.label} value={answer} onChange={(e) => setAnswer(e.target.value)} autoFocus />
+        ) : <span className="small">{a.label}?</span>}
+        <button type="submit" className={`btn btn-sm${a.danger ? " btn-danger" : " btn-primary"}`} disabled={busy}>{busy ? "Working…" : a.danger ? `Yes, ${a.label.toLowerCase()}` : a.label}</button>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setAsking(false); setErr(null); }}>Cancel</button>
+        {err && <span role="alert" className="small alert-error">{err}</span>}
+      </form>
+    );
   }
   return (
     <>
-      <button type="button" className={`btn btn-sm${a.danger ? " btn-danger" : ""}`} onClick={run}>{a.label}</button>
+      <button type="button" className={`btn btn-sm${a.danger ? " btn-danger" : ""}`} disabled={busy}
+        onClick={() => (a.prompt || a.danger ? setAsking(true) : void run())}>{a.label}</button>
       {err && <span role="alert" className="small alert-error">{err}</span>}
     </>
   );

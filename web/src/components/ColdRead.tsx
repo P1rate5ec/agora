@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { tools, toItems } from "@/lib/api/tools";
 import { useApi } from "@/lib/useApi";
 import { StatusTag } from "@/components/ui";
+import { ConfirmButton } from "@/components/Confirm";
 
 interface Opened {
   assignment_id: string;
@@ -19,7 +20,6 @@ export function ColdReadInvitations() {
   const [opened, setOpened] = useState<Opened | null>(null);
   const [err, setErr] = useState<string | null>(null);
   async function open(id: string) {
-    if (!window.confirm("You will see an unpublished abstract once, for 60 seconds, in confidence. Continue?")) return;
     setErr(null);
     try {
       setOpened((await tools.send("POST", `/coldread/reads/${encodeURIComponent(id)}/open`, { ack_confidentiality: true })) as Opened);
@@ -38,7 +38,7 @@ export function ColdReadInvitations() {
         : inv.data.map((a) => (
           <div key={String(a.assignment_id)} className="spread">
             <span>Cold read <StatusTag status={String(a.status)} /></span>
-            {a.status === "invited" && <button className="btn btn-sm btn-primary" onClick={() => open(String(a.assignment_id))}>Open (60 seconds)</button>}
+            {a.status === "invited" && <ConfirmButton label="Open (60 seconds)" danger={false} className="btn-sm btn-primary" yesLabel="Open it" question="You will see an unpublished abstract once, for 60 seconds, in confidence. Continue?" onConfirm={() => open(String(a.assignment_id))} />}
             {a.status === "opened" && a.questions != null && (  // already read (e.g. before a reload): only the questions come back
               <button className="btn btn-sm btn-primary" onClick={() => setOpened({ assignment_id: String(a.assignment_id), title: "", text: "",
                 window_seconds: 0, questions: a.questions as Record<string, string> })}>Answer from memory</button>

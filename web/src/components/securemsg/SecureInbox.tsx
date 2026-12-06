@@ -7,6 +7,7 @@ import { useApi } from "@/lib/useApi";
 import { Async, EmptyState, timeAgo } from "@/components/ui";
 import { VerifyContact } from "./VerifyContact";
 import { MODE_LABELS } from "./DeviceSetup";
+import { ConfirmButton } from "@/components/Confirm";
 
 export const EXPIRY_CHOICES: [number, string][] = [[0, "Keep"], [3600, "1 hour"], [86400, "1 day"], [7 * 86400, "7 days"]];
 
@@ -91,11 +92,8 @@ function Devices({ device }: { device: SecureDevice }) {
               <li key={x.device_id} className="spread">
                 <span>{x.device_id === device.deviceId ? "This browser" : "Another device"} · {MODE_LABELS[x.suite] ?? x.suite}</span>
                 {x.device_id !== device.deviceId && (
-                  <button type="button" className="btn btn-sm btn-danger" onClick={async () => {
-                    if (!window.confirm("Revoke this device? It will stop receiving secure messages.")) return;
-                    await securemsg.revoke(x.device_id);
-                    list.reload();
-                  }}>Revoke</button>
+                  <ConfirmButton label="Revoke" yesLabel="Revoke" question="Revoke this device? It will stop receiving secure messages."
+                    onConfirm={async () => { await securemsg.revoke(x.device_id); list.reload(); }} />
                 )}
               </li>
             ))}
