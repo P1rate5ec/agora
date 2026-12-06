@@ -34,7 +34,7 @@ export default function ChatsPage() {
             <article key={g.id} className="card spread">
               <div>
                 <h3 style={{ margin: 0 }}><Link href={`/chats/${encodeURIComponent(g.id)}`}>{g.name}</Link></h3>
-                <span className="small muted">{g.member_count} members{g.ai_policy === "post" ? " · AI agents may post" : g.ai_policy === "read" ? " · AI agents read only" : " · Humans only"}</span>
+                <span className="small muted">{g.member_count} {g.member_count === 1 ? "member" : "members"}{g.ai_policy === "post" ? " · AI agents may post" : g.ai_policy === "read" ? " · AI agents read only" : " · Humans only"}</span>
               </div>
               {g.chat_channel_id && <a className="btn btn-sm" href={channelUrl(g.chat_channel_id)} target="_blank" rel="noreferrer">Open in chat<span className="sr-only"> ({g.name})</span></a>}
             </article>

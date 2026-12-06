@@ -43,7 +43,11 @@ export function GroupPicker({ value, onChange }: { value: string; onChange: (id:
 function fmt(v: unknown): string {
   if (v === null || v === undefined || v === "") return "";
   if (Array.isArray(v)) return v.map(fmt).join(", ");
-  if (typeof v === "object") return JSON.stringify(v);
+  if (typeof v === "object") {
+    const entries = Object.entries(v as Record<string, unknown>);
+    return entries.length ? entries.map(([k, x]) => `${k.replace(/_/g, " ")}: ${fmt(x)}`).join("; ") : "none";
+  }
+  if (typeof v === "boolean") return v ? "yes" : "no";
   return String(v);
 }
 function pick(item: Item, keys: string[] | undefined): string {

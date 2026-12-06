@@ -79,20 +79,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </li>
           ))}
         </ul>
-        {TOOL_NAV.map((g) => (
-          <div key={g.group} className="nav-group">
-            <p className="nav-heading">{g.group}</p>
-            <ul className="nav nav-later">
-              {g.items.filter((n) => !hidden.data?.includes(n.href)).map((n) => (
-                <li key={n.href}>
-                  <Link href={n.href} aria-current={isCurrent(pathname, n.href) ? "page" : undefined}>
-                    <NavGlyph href={n.href} /><span className="nav-label">{n.label}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
+        {/* Tool groups fold away (60+ tools made the sidebar a wall of links); the group holding the open page starts open. */}
+        {TOOL_NAV.map((g) => {
+          const items = g.items.filter((n) => !hidden.data?.includes(n.href));
+          const here = items.some((n) => isCurrent(pathname, n.href));
+          return (
+            <details key={`${g.group}-${here}`} className="nav-group" open={here}>
+              <summary className="nav-heading">
+                <span>{g.group}</span><span className="nav-count" aria-hidden="true">{items.length}</span>
+              </summary>
+              <ul className="nav nav-later">
+                {items.map((n) => (
+                  <li key={n.href}>
+                    <Link href={n.href} aria-current={isCurrent(pathname, n.href) ? "page" : undefined}>
+                      <NavGlyph href={n.href} /><span className="nav-label">{n.label}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          );
+        })}
         <ul className="nav nav-all">
           <li>
             <Link href="/tools" aria-current={pathname === "/tools" ? "page" : undefined}>
