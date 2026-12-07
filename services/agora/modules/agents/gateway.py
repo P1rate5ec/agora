@@ -16,6 +16,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 
 from fastapi import HTTPException
+from sqlalchemy import event as sa_event
 from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -82,6 +83,42 @@ def check_system_rate(db: Session, purpose: str) -> None:
         n = db.execute(select(func.count(Usage.id)).where(*cond, Usage.created_at >= now - window)).scalar_one()
         if n >= cap:
             raise RateLimited()
+
+
+# ---- releasing the caller's connection during the model call (third-pass audit N22) --------------------------------
+_WROTE = "agora_tx_wrote"  # Session.info flag: this transaction wrote or locked something
+
+
+@sa_event.listens_for(Session, "after_transaction_end")
+def _tx_end(session: Session, transaction) -> None:
+    if transaction.parent is None:  # the root transaction ended (commit or rollback): nothing written any more
+        session.info[_WROTE] = False
+
+
+@sa_event.listens_for(Session, "after_flush")
+def _tx_flushed(session: Session, flush_context) -> None:
+    session.info[_WROTE] = True
+
+
+@sa_event.listens_for(Session, "do_orm_execute")
+def _tx_execute(state) -> None:
+    stmt = state.statement
+    if not state.is_select or getattr(stmt, "_for_update_arg", None) is not None:
+        state.session.info[_WROTE] = True  # UPDATE/DELETE/INSERT/text() or SELECT ... FOR UPDATE: keep the connection
+
+
+def release_connection(db: Session | None) -> bool:
+    """End the caller's transaction before a slow model call when that is provably harmless: Postgres (not the shared
+    SQLite test connection), no pending or flushed writes, no row lock, no savepoint. The read-only transaction is
+    committed, which returns its pooled connection; the session opens a fresh one on its next use (expire_on_commit
+    is off, so loaded objects stay usable). Returns True when released. A transaction that wrote keeps its
+    connection (committing it here would commit half of the caller's work)."""
+    if db is None or db.get_bind().dialect.name == "sqlite" or not db.in_transaction():
+        return False
+    if db.in_nested_transaction() or db.new or db.dirty or db.deleted or db.info.get(_WROTE, False):
+        return False
+    db.commit()
+    return True
 
 
 # ---- budget ledger (audit H5) ------------------------------------------------------------------------------------
@@ -193,8 +230,9 @@ def complete(db: Session | None, *, purpose: str, system: str, messages: list[di
     The Usage and audit rows are written in that own transaction too, so they survive a rollback of the caller.
     `db=None` (callers handed no session: sealed referee runner, Field Verdict runner) uses fresh sessions for the
     kill switch, rate limit and budget, so those calls are budgeted too. The caller's own connection, when it has
-    one, stays checked out during the model call (its transaction may hold work we must not commit); no row lock
-    is held across the call, and the model call itself is bounded by AGORA_LLM_TIMEOUT_SECONDS.
+    one, is released before the model call when its transaction wrote nothing (`release_connection`, third-pass
+    N22); a transaction that wrote keeps it (we must not commit half of its work). No row lock is held across the
+    call, and the model call itself is bounded by AGORA_LLM_TIMEOUT_SECONDS.
     """
     from . import runtime as rt
 
@@ -209,6 +247,7 @@ def complete(db: Session | None, *, purpose: str, system: str, messages: list[di
             limits = _preflight(s, purpose, scopes, is_system, agent, owner_id)
     else:
         limits = _preflight(db, purpose, scopes, is_system, agent, owner_id)
+        release_connection(db)  # N22: no pooled connection is held for the ~minutes of the model call
     est_in = sum(len(m["content"]) for m in messages) // 4 + len(system) // 4
     est_tokens, est_usd = est_in + max_tokens, rt.estimate_cost(tier, est_in, max_tokens)
     counters = reserve(db, limits, est_tokens, est_usd)
