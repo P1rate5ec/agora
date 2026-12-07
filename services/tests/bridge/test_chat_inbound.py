@@ -113,7 +113,9 @@ def test_own_bot_and_duplicates_are_skipped(client, db, world):
     assert len(chat_events(db)) == 1 and len(persisted_chat_events(db)) == 1
 
 
-def test_mention_reaches_group_assistant(client, db, world, chat, fake_llm):
+def test_mention_reaches_group_assistant(client, db, world, chat, fake_llm, monkeypatch):
+    # Needs the agents module on (core.release): at launch it is off and the assistant does not answer (tests/release).
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
     a, _b, g = world
     assistant.set_assistant(db, g.id, a.id, True)
     agent = assistant.get_assistant(db, g.id)
@@ -131,7 +133,9 @@ def test_mention_reaches_group_assistant(client, db, world, chat, fake_llm):
     assert "42" in chat.called("send_channel_message")[-1][0][2]
 
 
-def test_command_reaches_bot(client, db, world, chat):
+def test_command_reaches_bot(client, db, world, chat, monkeypatch):
+    # Needs the bots module on (core.release): at launch it is off and bot commands are not handled (tests/release).
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
     a, _b, g = world
     bots.install(db, g.id, a.id, None, "skill_swap", {})
     db.commit()

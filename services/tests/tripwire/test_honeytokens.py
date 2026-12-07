@@ -9,6 +9,14 @@ from tests.conftest import auth
 
 
 @pytest.fixture(autouse=True)
+def _payments_on(monkeypatch):
+    """These tests present tokens on a payments route and expect its 401; at launch that module is off and the route
+    answers 404, while the hit is still recorded (tests/release/test_enforcement.py)."""
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
+    monkeypatch.setenv("AGORA_PAYMENTS_ACTIVATED", "1")
+
+
+@pytest.fixture(autouse=True)
 def _no_jwks(monkeypatch):
     def boom(token):
         raise ValueError("not a valid JWT")

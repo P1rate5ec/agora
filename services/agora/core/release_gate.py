@@ -96,7 +96,28 @@ class ReleaseGateMiddleware:
         if allowed:
             await self.app(scope, receive, send)
             return
+        if _bearer(scope):  # a decoy credential tried on a switched-off feature still trips the alarm
+            from starlette.concurrency import run_in_threadpool
+
+            await run_in_threadpool(_tripwire, scope)
         await _deny(scope, send)
+
+
+def _bearer(scope: dict[str, Any]) -> str:
+    raw = dict(scope.get("headers") or []).get(b"authorization", b"").decode("latin-1")
+    return raw.split(" ", 1)[1].strip() if raw.lower().startswith("bearer ") else ""
+
+
+def _tripwire(scope: dict[str, Any]) -> None:
+    """Run the honeytoken check (core.auth._tripwire: no-op unless the token is shaped like a decoy)."""
+    from starlette.requests import Request
+
+    from .auth import _tripwire as check
+
+    try:
+        check(_bearer(scope), Request(scope))
+    except Exception:
+        log.exception("tripwire check on a gated route failed")
 
 
 async def _deny(scope: dict[str, Any], send: Any) -> None:

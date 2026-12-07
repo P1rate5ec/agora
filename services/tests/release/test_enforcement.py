@@ -201,3 +201,29 @@ def test_governance_does_not_offer_escrow_funding_votes_while_escrow_is_off(laun
     launch.setenv("AGORA_PAYMENTS_ACTIVATED", "1")
     launch.setenv("AGORA_FEATURE_ESCROW", "labs")
     assert "escrow_fund" in gov.registered_actions()
+
+
+def test_a_decoy_token_on_an_off_route_still_trips_the_alarm(launch, client, db, make_user, monkeypatch):
+    """Regression found while gating: the gate answered 404 before auth, so a honeytoken presented on a switched-off
+    feature recorded no hit. The 404 stays; the tripwire check runs on the deny path."""
+    from sqlalchemy import select
+
+    from agora.core import auth as core_auth
+    from agora.modules.tripwire.models import TripwireHit
+
+    def boom(token):
+        raise ValueError("not a valid JWT")
+
+    monkeypatch.setattr(core_auth, "decode_token", boom)
+    admin = make_user("Admin", is_admin=True)
+    r = client.post("/v1/tripwire/honeytokens", json={"kind": "agent_token", "placement": "fake .env"},
+                    headers=auth(admin))
+    tok = r.json()["secret"]["token"]
+    resp = client.get("/v1/payments/me/wallet", headers={"Authorization": f"Bearer {tok}"})
+    assert (resp.status_code, resp.json()) == (404, {"detail": "Not Found"})
+    db.expire_all()
+    hits = db.execute(select(TripwireHit)).scalars().all()
+    assert len(hits) == 1 and hits[0].path == "/v1/payments/me/wallet"
+    assert client.get("/v1/securemsg/config", headers={"Authorization": "Bearer garbage"}).status_code == 404
+    db.expire_all()
+    assert len(db.execute(select(TripwireHit)).scalars().all()) == 1  # ordinary bad tokens record nothing
