@@ -3,8 +3,8 @@
 Settings (read here, not in core config): AGORA_KEYCLOAK_ADMIN_URL (server base, e.g. http://keycloak:8080),
 AGORA_KEYCLOAK_ADMIN_REALM (default "agora"), AGORA_KEYCLOAK_ADMIN_CLIENT_ID, AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET,
 and optional AGORA_KEYCLOAK_ADMIN_TOKEN_REALM: the realm the client lives in and gets its token from (default: the
-same realm). Set it to "master" to use a master-realm confidential client limited to the agora realm's management
-roles, if the realm's own service-account token is refused by the admin API.
+same realm; normally leave it empty). Keycloak 26 admin calls need the client's default scope kc-admin-api (admin API
+audience), or every call is 401; see infra/keycloak/CHANGES-security.md step 5.
 The client is a confidential client in the agora realm with a service account holding realm-management roles
 view-users + manage-users (see infra/keycloak/CHANGES-security.md). Unset URL = the fake (tests, dev).
 """
