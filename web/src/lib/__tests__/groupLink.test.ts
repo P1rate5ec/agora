@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupJoinLink, parseGroupRef } from "../groupLink";
+import { groupJoinLink, inviteLinkUrl, looksLikeInviteToken, parseGroupRef } from "../groupLink";
 
 const HEX = "0123456789abcdef0123456789abcdef";
 
@@ -20,5 +20,17 @@ describe("parseGroupRef (audit Kimi M10)", () => {
   });
   it("builds the share link", () => {
     expect(groupJoinLink("g 1", "https://agora.example")).toBe("https://agora.example/join/g%201");
+  });
+  it("recognises signed invite tokens in links and pasted alone (plan Phase 2 item 5)", () => {
+    const tok = `${HEX}.AbCdEfGhIjKlMnOpQrStUvWxYz012345`;
+    expect(looksLikeInviteToken(tok)).toBe(true);
+    expect(parseGroupRef(`https://agora.example/join/${tok}`)).toEqual({ kind: "token", token: tok });
+    expect(parseGroupRef(`/join/${tok}?utm=x`)).toEqual({ kind: "token", token: tok });
+    expect(parseGroupRef(` ${tok} `)).toEqual({ kind: "token", token: tok });
+    // ids, names and short dotted text are not tokens
+    expect(looksLikeInviteToken(HEX)).toBe(false);
+    expect(looksLikeInviteToken("Dr. Smith lab")).toBe(false);
+    expect(parseGroupRef("v2.0 group")).toEqual({ kind: "name", q: "v2.0 group" });
+    expect(inviteLinkUrl(`/join/${tok}`, "https://agora.example")).toBe(`https://agora.example/join/${tok}`);
   });
 });

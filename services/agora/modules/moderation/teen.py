@@ -3,11 +3,16 @@
 A shared group counts only when the younger member chose it and the adult did not manufacture it:
 - the group is a lasting group: not self-join (discuss), not an interview, AI room or paper room channel, not archived;
 - the adult did not create it;
-- the younger member's membership began with their own step (created it, accepted an invite, or their own join
-  request was approved; `groups.api.membership_origin(...)["chosen"]`), and not through an invite from that adult;
-- and either the younger member let the adult in (invited them, or approved their join request as a group admin),
-  or the adult was already a member when the younger member joined and the younger member has been in the group for
-  at least `MIN_SHARED` (default 72 hours; AGORA_TEEN_GROUP_MIN_HOURS).
+- the younger member's membership began with their own step (created it, accepted an invite, redeemed an invite
+  link, or their own join request was approved; `groups.api.membership_origin(...)["chosen"]`), and not through an
+  invite or an invite link from that adult;
+- and either the younger member let the adult in personally (a direct invite, or approving their join request as a
+  group admin; an invite LINK the younger member made does not count, since links can be forwarded), or the adult was
+  already a member when the younger member joined and the younger member has been in the group for at least
+  `MIN_SHARED` (default 72 hours; AGORA_TEEN_GROUP_MIN_HOURS).
+
+A younger member redeeming an invite link chose to join, so the membership is "chosen", but it counts only after all
+the other conditions above (an adult who arrived later, the link's creator, or the group's creator never qualify).
 
 Memberships with no recorded origin (made before this rule, or by modules that add members directly) never count.
 Being connected (an accepted connect request) still allows contact, as before.
@@ -58,7 +63,8 @@ def chosen_shared_group(db: Session, adult_id: str, minor_id: str) -> bool:
         if not mine or not mine["chosen"] or (mine["via"] == "invite" and mine["by_user_id"] == adult_id):
             continue
         theirs = origin_of(db, g.id, adult_id)
-        if theirs and theirs["via"] in ("invite", "join_request") and theirs["by_user_id"] == minor_id:
+        if (theirs and theirs["via"] in ("invite", "request") and theirs["by_user_id"] == minor_id
+                and not theirs.get("link", False)):
             return True  # the younger member let this adult in themselves
         adult_m = core.membership(db, g.id, adult_id)
         a_joined, m_joined = _aware(adult_m.joined_at if adult_m else None), _aware(mine["joined_at"])

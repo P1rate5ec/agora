@@ -1,8 +1,7 @@
-"""How memberships begin and end (third-pass audit N2 and N14).
+"""Consent and blocks around group membership (third-pass audit N2 and N14).
 
-- Origins: every join through this module records how it happened (`GroupMemberOrigin`). The rule for younger members
-  (moderation `teen_pair_allowed`) counts a shared group only when the younger member chose to be there.
-- Removals: an admin removal is remembered (`GroupRemoval`); only a group admin can bring the person back.
+How a membership began (provenance, `chosen`) and how it ended (left, removed, banned) live in ONE place:
+`groups_member_records`, see `states.py`. This file holds the rules that sit around it:
 - Blocks inside groups: someone a current member blocked cannot be invited or admitted; members who blocked each other
   do not see each other in the member list (the chat engine already mutes the blocked person for the blocker).
 - Younger members are never added to a group by someone else: they get an invite and join only if they accept.
@@ -15,13 +14,10 @@ from sqlalchemy.orm import Session
 
 from agora.core import events
 from agora.core import groups as core
-from agora.core.ids import utcnow
 from agora.core.models import Group, User
 from agora.core.notify import notify
 
-from .models import GroupInvite, GroupMemberOrigin, GroupRemoval
-
-VIA = ("created", "invite", "join_request", "direct", "system")
+from .models import GroupInvite
 
 
 def _mod():
@@ -36,53 +32,10 @@ def is_minor(db: Session, user_id: str) -> bool:
     return bool(_mod().is_minor(db, user_id))
 
 
-# ---------------------------------------------------------------- origins
-def record_origin(db: Session, group_id: str, user_id: str, via: str, by_user_id: str | None, chosen: bool) -> None:
-    if via not in VIA:
-        raise ValueError(f"unknown via {via}")
-    db.add(GroupMemberOrigin(group_id=group_id, user_id=user_id, via=via, by_user_id=by_user_id, chosen=chosen))
-    db.flush()
-
-
-def origin(db: Session, group_id: str, user_id: str) -> GroupMemberOrigin | None:
-    """The origin of the CURRENT membership: the latest origin row recorded at or after the active join."""
-    m = core.membership(db, group_id, user_id)
-    if m is None:
-        return None
-    row = db.execute(select(GroupMemberOrigin).where(
-        GroupMemberOrigin.group_id == group_id, GroupMemberOrigin.user_id == user_id)
-        .order_by(GroupMemberOrigin.created_at.desc()).limit(1)).scalar_one_or_none()
-    if row is None:
-        return None
-    joined, made = _aware(m.joined_at), _aware(row.created_at)
-    if joined is not None and made is not None and (joined - made).total_seconds() > 5:
-        return None  # the row belongs to an earlier membership (left and came back another way)
-    return row
-
-
 def _aware(dt):
     from datetime import UTC
 
     return dt.replace(tzinfo=UTC) if dt is not None and dt.tzinfo is None else dt
-
-
-# ---------------------------------------------------------------- removals
-def is_removed(db: Session, group_id: str, user_id: str) -> bool:
-    return db.execute(select(GroupRemoval.id).where(GroupRemoval.group_id == group_id, GroupRemoval.user_id == user_id,
-                                                    GroupRemoval.lifted_at.is_(None)).limit(1)).first() is not None
-
-
-def record_removal(db: Session, group_id: str, user_id: str, removed_by: str) -> None:
-    if not is_removed(db, group_id, user_id):
-        db.add(GroupRemoval(group_id=group_id, user_id=user_id, removed_by=removed_by))
-        db.flush()
-
-
-def lift_removal(db: Session, group_id: str, user_id: str, admin_id: str) -> None:
-    for row in db.execute(select(GroupRemoval).where(GroupRemoval.group_id == group_id, GroupRemoval.user_id == user_id,
-                                                     GroupRemoval.lifted_at.is_(None))).scalars():
-        row.lifted_at, row.lifted_by = utcnow(), admin_id
-    db.flush()
 
 
 # ---------------------------------------------------------------- blocks inside a group

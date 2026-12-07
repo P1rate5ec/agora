@@ -12,6 +12,7 @@ import { channelUrl, dmUrl } from "@/lib/chatLinks";
 import { config } from "@/lib/config";
 import { Glyph } from "@/components/Glyph";
 import { GroupInvitations, JoinGroupForm } from "@/components/GroupMembership";
+import { MyMembershipStates } from "@/components/groups/MembershipState";
 import { AiPolicyOptIns } from "@/components/AiPolicyOptIns";
 import { ChatPrivacyNote } from "@/components/ChatPrivacyNote";
 import { ChatList } from "@/components/ChatList";
@@ -30,12 +31,14 @@ function Chats() {
       <PageHeader title="Chats & groups" subtitle="Your recent conversations. They open in the Agora chat app."
         actions={<div className="row">
           <button type="button" className="btn btn-primary" onClick={() => setCreating((v) => !v)} aria-expanded={creating}>New group</button>
+          <Link className="btn" href="/groups/explore">Find a group</Link>
           <a className="btn" href={config.chatUrl} target="_blank" rel="noreferrer">Open chat app</a>
         </div>} />
       <ChatPrivacyNote />
       <ChatList focus={focus} />
       {creating && <NewGroupForm connections={dms.data ?? []} onCreated={() => { setCreating(false); invalidate(["groups"]); }} />}
       <GroupInvitations onJoined={() => invalidate(["groups"])} />
+      <MyMembershipStates />
       <section aria-labelledby="groups-h">
         <h2 id="groups-h" className="gh" style={{ marginTop: 24 }}><Glyph k="group" />Groups</h2>
         <Async state={gs} empty={(d) => d.length === 0}>
