@@ -64,3 +64,10 @@ Job `account.sweep_feed_orphans` (hourly): suspends local feed accounts without 
 Rollback: set `AGORA_FEED_ORPHAN_SWEEP=report` (or `off`); the role rows are state-based, so re-running is safe.
 Observability: dead `account.member_role` / `account.feed_privacy` rows in the side-effect dead letters; the sweep logs
 a warning with the orphan count (no ids or e-mails).
+
+## Independent review fixes (safety)
+- #2: a staff age-check reset also queues `remote.sync`, so the chat and feed accounts are switched off until the member checks again.
+- #3: `/admin/users/{id}/ban` and `/unban` are two-person (moderation `staff_actions.py`): first call answers `status: "awaiting_second"`, a different staff member's call applies it; staff audit actions `account.ban_proposed`, `account.ban`, `account.unban_proposed`, `account.unban`.
+- #1: `membership.apply_feed_privacy` also sets the younger member's feed notification policy (`TEEN_NOTIFICATION_POLICY`, Mastodon 4.3+ `PATCH /api/v2/notifications/policy`), re-applied by the daily `reconcile_feed_privacy`.
+- #9: the Keycloak webhook accepts each signed call once (`webhook.remember`, table `account_webhook_replays`); a replay within the window answers 409.
+- #10: an under-13 refusal also stores a keyed hash of the verified e-mail (same table), so deleting and signing up again with that e-mail meets the cooldown.
