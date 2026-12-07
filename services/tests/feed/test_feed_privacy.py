@@ -21,6 +21,7 @@ def _author(db, make_user, levels: dict[str, str]):
     u = make_user("Ann")
     profile.apply(db, u.id, ProfileIn(display_name="Dr Ann", fields=["Mycology"], career_stage="postdoc",
                                       visibility=levels))
+    db.commit()  # on Postgres the API request runs on its own connection
     return u
 
 
