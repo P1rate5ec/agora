@@ -147,4 +147,12 @@ void main() {
     check(fake.lastBody('POST /v1/missingpiece/requests/m1/respond')).deepEquals({'response': 'help', 'note': ''});
     expect(find.text('You answered: helping'), findsOneWidget);
   });
+
+  test('enabledModules: GET /v1/features drives the tools list; an error shows nothing extra', () async {
+    check(await c.enabledModules()).deepEquals({}); // no route: 404
+    fake.on('GET /v1/features', {'modules': {'profile': 'core', 'vault': 'labs'}, 'staff': false});
+    check(await c.enabledModules()).deepEquals({'profile': 'core', 'vault': 'labs'});
+    check(releaseLabel('labs')).equals('Labs');
+    check(releaseLabel('core')).isNull();
+  });
 }
