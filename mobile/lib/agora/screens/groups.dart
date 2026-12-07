@@ -110,7 +110,17 @@ class GroupDetailScreen extends StatelessWidget {
               leading: const AgoraGlyph('machine'),
               title: Text(b.name),
               subtitle: Text([b.label, if (b.commands.isNotEmpty) b.commands.join(', ')].join('\n')),
-              isThreeLine: b.commands.isNotEmpty),
+              isThreeLine: b.commands.isNotEmpty,
+              trailing: TextButton(
+                onPressed: () async {
+                  try {
+                    await api.openBotDm(b.id);
+                    if (context.mounted) showAgoraSnack(context, 'Conversation with ${b.name} is open in Chats.');
+                  } catch (e) {
+                    if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+                  }
+                },
+                child: Text('Message', semanticsLabel: 'Message ${b.name}'))),
             if (bots.isEmpty) const ListTile(title: Text('No bots installed. Admins add bots on the web.')),
             const Divider(),
             ListTile(leading: const AgoraGlyph('withdraw'), title: const Text('Leave group'),

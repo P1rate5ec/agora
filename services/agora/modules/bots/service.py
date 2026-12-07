@@ -19,6 +19,7 @@ from agora.core.models import User
 from . import crypto, webhook
 from .builtin import BUILTINS, BuiltinBot, by_command
 from .builtin.base import Ctx
+from .mentions import addressed_bot
 from .models import Bot, BotCall, BotInstall
 from .posting import post_as_bot
 
@@ -26,7 +27,6 @@ MAX_BOTS_PER_OWNER = 5
 MAX_INSTALLS_PER_GROUP = 10
 RESERVED_HANDLES = {b.handle for b in BUILTINS.values()} | {"all", "everyone", "channel", "here", "admin", "agora"}
 _CMD = re.compile(r"^/([a-z0-9_-]{1,32})(?:\s+(.*))?$", re.IGNORECASE | re.DOTALL)
-_MENTION = re.compile(r"^@([a-z0-9_-]{2,40})(?:\s+(.*))?$", re.IGNORECASE | re.DOTALL)
 
 
 def _slug(name: str) -> str:
@@ -236,10 +236,11 @@ def dispatch(db: Session, payload: dict[str, Any], now: datetime | None = None) 
     command: str | None = None
     args = text
     via_mention = False
-    if (m := _MENTION.match(text)):
-        target = next(((i, b) for i, b in installs if b.handle == m.group(1).lower()), None)
+    if text.startswith("@"):
+        hit_bot = addressed_bot(text, [b for _i, b in installs])
+        target = next(((i, b) for i, b in installs if hit_bot and b.id == hit_bot[0].id), None)
         via_mention = True
-        args = (m.group(2) or "").strip()
+        args = hit_bot[1] if hit_bot else ""
         command = args.split(None, 1)[0].lower().lstrip("/") if args and target and target[1].kind == "third_party" else None
     elif (m := _CMD.match(text)):
         command, args = m.group(1).lower(), (m.group(2) or "").strip()

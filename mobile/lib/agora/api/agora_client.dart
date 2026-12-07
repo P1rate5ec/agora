@@ -166,6 +166,11 @@ class AgoraClient {
   Future<List<GroupBot>> groupBots(String groupId) async =>
     [for (final b in objList(await http.get('$_v/bots/groups/$groupId'))) GroupBot.fromJson(b)];
 
+  /// `POST /bots/{id}/dm`: Agora opens (or returns) a DM of me + the bot + its bridge bot (members cannot start
+  /// DMs in the chat engine). Returns the conversation id (`dm:<ids>`); the DM then shows up in Chats.
+  Future<String> openBotDm(String botId) async =>
+    str(obj(await http.post('$_v/bots/${Uri.encodeComponent(botId)}/dm'))['conversation_id']);
+
   /// Group assistant (agents/router.py `POST /agents/groups/{id}/ask`).
   /// Answer goes only to the caller unless [post] is true.
   Future<AssistantAnswer> askGroupAssistant(String groupId, String text,

@@ -11,6 +11,7 @@ import { SecondOpinionButton } from "@/components/SecondOpinion";
 import { GroupAdminPanel } from "@/components/GroupMembership";
 import { AiPolicyOptIns } from "@/components/AiPolicyOptIns";
 import { ChatPrivacyNote } from "@/components/ChatPrivacyNote";
+import { BotDmButton } from "@/components/BotDmButton";
 
 export default function GroupPage() {
   const { groupId } = useParams<{ groupId: string }>();
@@ -53,7 +54,7 @@ export default function GroupPage() {
                   <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
                     {list.map((b) => (
                       <li key={b.id}>
-                        <div className="row"><strong>{b.name}</strong><span className="tag">{b.label}</span>{b.status !== "active" && <StatusTag status={b.status} />}</div>
+                        <div className="row"><strong>{b.name}</strong><span className="tag">{b.label}</span>{b.status !== "active" ? <StatusTag status={b.status} /> : <BotDmButton botId={b.id} botName={b.name} />}</div>
                         <span className="small muted">{b.description}</span>
                       </li>
                     ))}

@@ -201,6 +201,10 @@ const routes: [string, RegExp, Handler][] = [
     return g;
   }],
   ["GET", /^\/bots\/groups\/([^/]+)$/, ([id]) => db.bots[id!] ?? []],
+  ["POST", /^\/bots\/([^/]+)\/dm$/, ([id]) => {
+    const bot = Object.values(db.bots).flat().find((b) => b.id === id) ?? notFound();
+    return { conversation_id: "dm:1,2,3", bot, created: false };
+  }],
   ["GET", /^\/agents\/settings$/, () => db.ai],
   ["PUT", /^\/agents\/settings$/, (_m, body) => (db.ai = { ...db.ai, ...(body as object) })],
 ];
