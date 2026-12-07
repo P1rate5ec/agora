@@ -173,8 +173,11 @@ def test_c1_escrow_deal_b_reusing_deal_a_key_is_not_funded(db, make_user, monkey
 
     admin, seller = make_user(), make_user()
     group = create_group(db, "Lab", admin.id)
+    # Each deal has its own passed escrow_fund vote on its exact terms (Kimi C2, escrow/fundingvote.py; merged after
+    # this test was written), so only the reused idempotency key can stop deal B.
+    votes: dict[str, dict] = {}
     gov = types.ModuleType("agora.modules.governance.api")
-    gov.vote_result = lambda db, vid: {"passed": True, "group_id": group.id}
+    gov.vote_result = lambda db, vid: votes[vid]
     pkg = sys.modules.get("agora.modules.governance") or types.ModuleType("agora.modules.governance")
     monkeypatch.setitem(sys.modules, "agora.modules.governance", pkg)
     monkeypatch.setitem(sys.modules, "agora.modules.governance.api", gov)
@@ -187,9 +190,20 @@ def test_c1_escrow_deal_b_reusing_deal_a_key_is_not_funded(db, make_user, monkey
         service.sign(db, did, admin.id)
         service.sign(db, did, seller.id)
         deals.append(did)
+    from agora.modules.escrow import fundingvote
+
+    for i, did in enumerate(deals):
+        votes[f"v{i}"] = {"passed": True, "group_id": group.id, "action": fundingvote.ACTION,
+                          "payload": fundingvote.funding_terms(db, service.get_deal(db, did))}
     wallet = api.get_or_create_wallet(db, "group", group.id)["wallet_id"]
     api.credit_wallet(db, wallet, 500, "top up", "topup-1")
-    assert service.fund(db, deals[0], admin.id, vote_id="v", idem_key="x")["state"] == "funded"
-    with pytest.raises(Conflict):
-        service.fund(db, deals[1], admin.id, vote_id="v", idem_key="x")
+    assert service.fund(db, deals[0], admin.id, vote_id="v0", idem_key="x")["state"] == "funded"
+    # The reused key is NOT a replay of deal A's funding (before the fix: B recorded funded, no money moved): B is its
+    # own operation and needs its own 400, which the wallet does not hold.
+    with pytest.raises(Conflict, match="enough funds"):
+        service.fund(db, deals[1], admin.id, vote_id="v1", idem_key="x")
     assert service.get_deal(db, deals[1]).state != "funded" and api.wallet_balance(db, wallet) == 100
+    # With the money there, the same key funds B for real: its own ledger movement.
+    api.credit_wallet(db, wallet, 300, "top up", "topup-2")
+    assert service.fund(db, deals[1], admin.id, vote_id="v1", idem_key="x")["state"] == "funded"
+    assert api.wallet_balance(db, wallet) == 0
