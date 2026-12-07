@@ -17,11 +17,17 @@ import { searchMock } from "./search";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetSafety, safetyMock } from "./safety";
+import * as ob from "./onboarding";
 
-let db: Fixtures = makeFixtures();
+/** The fixture world; `?mock=new` (see ./onboarding) starts as a brand-new member and survives reloads. */
+function initDb(): Fixtures {
+  if (!ob.newMemberScenario()) return makeFixtures();
+  return ob.loadSaved<Fixtures>() ?? ob.asNewMember(makeFixtures());
+}
+let db: Fixtures = initDb();
 let savedMock: Fixtures["suggestions"] = [];
 export function resetMock(): void {
-  db = makeFixtures();
+  db = initDb();
   savedMock = [];
   resetGeneric();
   resetNotifyprefs();
@@ -51,7 +57,7 @@ class MockError extends Error {
 
 type Handler = (m: string[], body: unknown, query: Record<string, unknown>) => unknown;
 const me = () => db.me.user_id;
-const onboardingState = () => ({ steps: [], next_step: db.onboarded ? null : "basics", completed: db.onboarded, completeness: 0.8 });
+const onboardingState = () => ob.onboardingState(db);
 
 const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/account\/me$/, () => db.me],
@@ -76,6 +82,10 @@ const routes: [string, RegExp, Handler][] = [
     updateMe((body as { data?: object }).data ?? {});
     return onboardingState();
   }],
+  ["PUT", /^\/profile\/onboarding\/chapter\/([^/]+)$/, ([c], body) => ob.saveChapter(db, c!, body as { data?: Record<string, unknown> }, updateMe)],
+  ["POST", /^\/profile\/onboarding\/finish$/, () => { db.onboarding = { ...db.onboarding, finished: true, deferred: false }; return onboardingState(); }],
+  ["POST", /^\/profile\/onboarding\/later$/, () => { db.onboarding = { ...db.onboarding, deferred: true }; return onboardingState(); }],
+  ["POST", /^\/profile\/onboarding\/preview$/, (_m, body) => ob.preview(db, (body as { visibility?: Record<string, string> } | undefined)?.visibility)],
   ["GET", /^\/profile\/taxonomy$/, (_m, _b, q) => ({ kind: q.kind, items: ["Ecology", "Mathematics", "Cell biology", "Physics"] })],
   ["GET", /^\/profile\/([^/]+)$/, ([id]) => {
     if (db.blocks.includes(id!)) notFound();
@@ -90,6 +100,8 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/integrations\/([^/]+)\/connect$/, ([source]) => ({ source, status: "connected" })],
   ["POST", /^\/integrations\/([^/]+)\/sync$/, ([source]) => ({ source, count: source === "orcid" ? (db.works[me()]?.length ?? 0) : 0 })],
   ["GET", /^\/integrations\/works$/, () => db.works[me()] ?? []],
+  ["GET", /^\/integrations\/verified$/, () => ({ available: Boolean(db.me.orcid), orcid: db.me.orcid ?? null, sources: ["orcid", "openalex"] })],
+  ["POST", /^\/integrations\/verified-import$/, (_m, body) => ob.verifiedImport(db, (body as { sources?: string[] }).sources ?? ["orcid"])],
   ["GET", /^\/matching\/suggestions$/, () => ({ items: db.suggestions.filter((s) => !db.blocks.includes(s.user_id)) })],
   ["GET", /^\/matching\/saved$/, () => ({ items: savedMock })],
   ["POST", /^\/matching\/suggestions\/([^/]+)\/(save|skip)$/, ([id, kind]) => {
@@ -119,6 +131,8 @@ const routes: [string, RegExp, Handler][] = [
     const r = db.requests.find((x) => x.id === id) ?? notFound();
     r.status = action === "accept" ? "accepted" : action === "decline" ? "declined" : "withdrawn";
     if (action === "accept") {
+      const other = r.from_user_id === me() ? r.to_user_id : r.from_user_id;
+      if (!db.connections.includes(other)) db.connections = [...db.connections, other];
       return { request: r, interview: { id: "iv1", kind: "pair", conversation_id: "dm:12,31,99", jitsi_url: "https://meet.jit.si/agora-demo", status: "open" } };
     }
     return r;
@@ -181,6 +195,8 @@ const routes: [string, RegExp, Handler][] = [
       ai_policy: b.ai_policy ?? "humans_only", status: "open", member_count: 1 + (b.member_ids?.length ?? 0), max_members: 12,
       my_role: "admin", size_note: null, chat_channel_id: String(40 + db.groups.length) };
     db.groups = [...db.groups, g];
+    const ref = (uid: string) => ({ user_id: uid, display_name: db.profiles[uid]?.display_name ?? uid });
+    db.members = { ...db.members, [g.id]: [{ ...ref(me()), role: "admin" as const }, ...(b.member_ids ?? []).map((uid) => ({ ...ref(uid), role: "member" as const }))] };
     return g;
   }],
   ["GET", /^\/groups\/invites\/mine$/, () => []],
@@ -231,9 +247,12 @@ export async function mockHandle<T>(method: string, path: string, body?: unknown
     if (!match) continue;
     try {
       const out = h(match.slice(1).map(decodeURIComponent), body, query ?? {});
+      if (method !== "GET") ob.persist(db);
       return structuredClone(out) as T;
     } catch (e) {
       if (e instanceof MockError) throw new ApiError(e.status, e.message);
+      const status = (e as { status?: unknown }).status;
+      if (typeof status === "number") throw new ApiError(status, (e as Error).message);
       throw e;
     }
   }

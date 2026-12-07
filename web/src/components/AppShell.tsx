@@ -13,6 +13,7 @@ import { MOTTO, MOTTO_EN, sectionFor } from "./ui";
 import { Glyph } from "./Glyph";
 import { ROUTE_GLYPHS } from "@/lib/glyphs";
 import { useApi } from "@/lib/useApi";
+import { OnboardingReminder } from "./OnboardingReminder";
 import { isMock } from "@/lib/api/http";
 import { saveReturnTo } from "@/lib/auth/returnTo";
 import { isMessageKey, useT, type T } from "@/lib/i18n";
@@ -166,7 +167,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <SearchBox compact />
           {isMock() && <span className="tag">{t("shell.mockData")}</span>}
         </div>
-        <div className="content">{children}</div>
+        <div className="content"><OnboardingReminder show={Boolean(me.data?.onboarding_deferred)} />{children}</div>
         <LegalFooter />
       </main>
       <BottomNav pathname={pathname} unread={unread.data ?? 0} />
