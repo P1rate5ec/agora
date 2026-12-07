@@ -67,7 +67,18 @@ def load_modules(app: FastAPI | None = None) -> list[str]:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     init_db()
+    chat_safety_gate("api")
     yield
+
+
+def chat_safety_gate(role: str) -> None:
+    """Audit C3: apply and check the chat engine's realm safety settings; in production an open realm stops startup.
+    No-op with the in-memory chat fake or when the bridge module is absent."""
+    try:
+        from agora.modules.bridge import realm_policy
+    except ModuleNotFoundError:
+        return
+    realm_policy.startup_gate(role)
 
 
 def create_app() -> FastAPI:

@@ -179,6 +179,37 @@ class FakeChatBridge:
         out.sort(key=lambda m: m["timestamp"], reverse=True)
         return out[:limit]
 
+    # ---- realm safety settings (optional; `agora.modules.bridge.realm_policy` uses getattr). The fake starts like a
+    # fresh engine: every member may start DMs, invite people and create channels (i.e. OPEN until bootstrapped).
+    realm_groups: list[dict[str, Any]] = field(default_factory=lambda: [
+        {"id": i, "name": n, "members": [], "direct_subgroup_ids": []} for i, n in enumerate(
+            ("role:internet", "role:owners", "role:administrators", "role:moderators", "role:fullmembers",
+             "role:members", "role:everyone", "role:nobody"), start=1)])
+    realm: dict[str, Any] = field(default_factory=lambda: {
+        "direct_message_initiator_group": 6, "direct_message_permission_group": 7, "invite_required": False,
+        "can_invite_users_group": 6, "create_multiuse_invite_group": 3, "enable_spectator_access": False,
+        "can_create_web_public_channel_group": 2, "can_create_public_channel_group": 6,
+        "can_create_private_channel_group": 6, "can_add_subscribers_group": 6})
+    realm_bot_id: int = 900  # the bridge bot (a realm administrator, as the real setup requires)
+    realm_unreachable: bool = False
+
+    def realm_state(self, keys):
+        self._rec("realm_state", list(keys))
+        if self.realm_unreachable:
+            raise RuntimeError("chat engine unreachable")
+        groups = [dict(g) for g in self.realm_groups]
+        for g in groups:
+            if g["name"] == "role:administrators" and self.realm_bot_id not in g["members"]:
+                g["members"] = [*g["members"], self.realm_bot_id]
+        return {"settings": {k: self.realm.get(k) for k in keys}, "groups": groups, "bot_user_id": self.realm_bot_id}
+
+    def update_realm(self, changes):
+        self._rec("update_realm", dict(changes))
+        if self.realm_unreachable:
+            raise RuntimeError("chat engine unreachable")
+        for k, v in changes.items():
+            self.realm[k] = v["new"] if isinstance(v, dict) and "new" in v else v
+
 
 @dataclass
 class FakeSocialBridge:
