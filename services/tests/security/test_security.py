@@ -61,7 +61,8 @@ def test_overview_reports_credentials_and_checkup(client, kc, member):
 def test_fresh_member_has_open_checkup(client, kc, member):
     o = client.get("/v1/security/overview", headers=auth(member)).json()
     assert o["two_factor"] is False and o["recovery_codes"] is False
-    assert {i["key"] for i in o["checkup"] if not i["done"]} == {"two_factor", "recovery_codes", "passkey"}
+    # login_alerts is open until Agora actually receives Keycloak's sign-in events (third-pass N16; was always "on")
+    assert {i["key"] for i in o["checkup"] if not i["done"]} == {"two_factor", "recovery_codes", "passkey", "login_alerts"}
 
 
 def test_sessions_hide_ips_mark_current_and_end_own_only(client, kc, member, make_user):
@@ -80,7 +81,7 @@ def test_sessions_hide_ips_mark_current_and_end_own_only(client, kc, member, mak
     assert kc.sessions["sub-bob"]
     assert client.delete("/v1/security/sessions/s1", headers=auth(member)).json() == {"ended": True}
     assert [s["id"] for s in kc.sessions["sub-ada"]] == ["s2"]
-    assert client.post("/v1/security/sign-out-everywhere", headers=auth(member)).json() == {"ended": 1}
+    assert client.post("/v1/security/sign-out-everywhere", headers=auth(member)).json()["ended"] == 1  # N6: the answer also lists what else was revoked
     assert kc.sessions["sub-ada"] == [] and kc.sessions["sub-bob"]
 
 

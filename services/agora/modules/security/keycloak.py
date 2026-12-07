@@ -15,9 +15,14 @@ import os
 import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol
+from urllib.parse import urlencode
 
 import httpx
 
+# Event types the poller reads (LOGIN for new-sign-in alerts, credential changes, and REGISTER/DELETE_ACCOUNT so the
+# account module also learns of them when no webhook listener is installed).
+EVENT_TYPES = ("LOGIN", "REGISTER", "DELETE_ACCOUNT", "UPDATE_PASSWORD", "RESET_PASSWORD", "UPDATE_TOTP",
+               "REMOVE_TOTP", "UPDATE_CREDENTIAL", "REMOVE_CREDENTIAL")
 CREDENTIAL_TYPES = ("password", "otp", "webauthn", "webauthn-passwordless", "recovery-authn-codes")
 
 
@@ -31,6 +36,7 @@ class KeycloakAdminLike(Protocol):
     def logout_all(self, sub: str) -> None: ...
     def list_credentials(self, sub: str) -> list[dict[str, Any]]: ...
     def delete_user(self, sub: str) -> None: ...
+    def list_events(self, date_from: str, first: int, max_results: int) -> list[dict[str, Any]]: ...
 
 
 def _session(raw: dict[str, Any]) -> dict[str, Any]:
@@ -105,6 +111,13 @@ class KeycloakAdmin:
     def list_credentials(self, sub: str) -> list[dict[str, Any]]:
         return [_credential(c) for c in (self._call("GET", f"/users/{sub}/credentials") or [])]
 
+    def list_events(self, date_from: str, first: int, max_results: int) -> list[dict[str, Any]]:
+        """Stored user events of the realm (newest first), for sign-in alerts without an event-listener SPI (audit
+        N16). Needs realm-management view-events on the service account and eventsEnabled with the types below."""
+        q = urlencode([("dateFrom", date_from), ("first", first), ("max", max_results)]
+                      + [("type", t) for t in EVENT_TYPES])
+        return list(self._call("GET", f"/events?{q}") or [])
+
     def delete_user(self, sub: str) -> None:
         """Delete the sign-in identity (email, credentials, linked ORCID/Google/Apple) for account erasure.
         Idempotent: a user already gone (404) counts as deleted. Needs realm-management manage-users."""
@@ -118,6 +131,7 @@ class FakeKeycloakAdmin:
     credentials: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     seed: bool = True
     deleted: set[str] = field(default_factory=set)
+    events: list[dict[str, Any]] = field(default_factory=list)  # Keycloak event representations, any order
 
     def _ensure(self, sub: str) -> None:
         if sub in self.sessions or not self.seed:
@@ -144,6 +158,10 @@ class FakeKeycloakAdmin:
     def list_credentials(self, sub: str) -> list[dict[str, Any]]:
         self._ensure(sub)
         return [dict(c) for c in self.credentials[sub]]
+
+    def list_events(self, date_from: str, first: int, max_results: int) -> list[dict[str, Any]]:
+        rows = sorted(self.events, key=lambda e: e.get("time", 0), reverse=True)  # newest first, like Keycloak
+        return [dict(e) for e in rows[first:first + max_results]]
 
     def delete_user(self, sub: str) -> None:
         self.sessions.pop(sub, None)

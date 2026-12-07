@@ -164,6 +164,18 @@ describe("http client 401 handling (audit H7)", () => {
     expect(tf).toHaveBeenCalledTimes(1);
   });
 
+  it("a 401 reauth_required (export, instant delete, vault key) neither refreshes nor ends the session (audit N16)", async () => {
+    const tf = vi.fn();
+    setTokenFetch(tf);
+    setSession(oidc());
+    const api = vi.fn().mockImplementation(async () => apiJson(401, { detail: { code: "reauth_required", max_age: 300 } }));
+    vi.stubGlobal("fetch", api);
+    await expect(request("POST", "/account/export")).rejects.toMatchObject({ status: 401, detail: { code: "reauth_required" } });
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(tf).not.toHaveBeenCalled();
+    expect(isSessionExpired()).toBe(false);
+  });
+
   it("a 401 from another server (Mastodon) does not refresh or end the session", async () => {
     const tf = vi.fn();
     setTokenFetch(tf);

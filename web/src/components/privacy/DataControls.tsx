@@ -9,6 +9,7 @@ import { Async } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { Glyph } from "@/components/Glyph";
 import { useT } from "@/lib/i18n";
+import { isReauthRequired, startReauth } from "@/lib/vault/keyChange";
 
 function day(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
@@ -31,7 +32,15 @@ function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle
   const [typed, setTyped] = useState("");
   const t = useT();
   const word = t("settings.data.confirmWord");
-  const fail = (e: unknown) => setMsg(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+  const fail = (e: unknown) => {
+    // Export and instant delete need a sign-in from the last few minutes (audit N16): send the member to sign in again.
+    if (isReauthRequired(e)) {
+      setMsg("For your safety, please sign in again, then repeat this.");
+      void startReauth();
+      return;
+    }
+    setMsg(e instanceof Error ? e.message : "Something went wrong. Please try again.");
+  };
 
   async function download() {
     setMsg("Preparing your data…");
