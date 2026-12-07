@@ -244,4 +244,5 @@ def proposal_dict(db: Session, p: GovProposal, viewer_id: str | None = None) -> 
 def vote_result(db: Session, proposal_id: str) -> dict[str, Any]:
     p = get_proposal(db, proposal_id)
     return {"proposal_id": p.id, "status": p.status, "passed": p.status == "passed",
-            "tally": p.result if p.status != "open" else tally(db, p), "action": p.action, "group_id": p.group_id}
+            "tally": p.result if p.status != "open" else tally(db, p), "action": p.action, "group_id": p.group_id,
+            "payload": dict(p.payload or {})}  # escrow binds `escrow_fund` votes to these exact terms (Kimi C2)

@@ -1,38 +1,66 @@
-"""Card payouts and refunds: claimed once, paid after commit, retried with the same server-only key (audit C2).
+"""Milestone payouts and refunds: claimed once, sent after commit, final only when confirmed (audits C2, Kimi C3/C4).
 
 1. The caller locks the deal row (`lock_deal`) and claims the milestone with a conditional UPDATE
    (`state -> 'releasing' WHERE state IN from_states`). Only one of two concurrent requests wins the claim.
-2. The claim stores the planned provider calls (`payout.ops`, each with a deterministic key such as
-   `release:{milestone_id}`; client Idempotency-Keys never reach the provider) and enqueues a side effect.
-3. After the claim commits, the side-effect handler calls the provider and records the result in its own
-   transaction. A failure after the provider call rolls that back and the retry reuses the same keys, so the
-   provider pays at most once. `reconcile` (escrow tick) re-drives milestones stuck in 'releasing'.
+2. The claim writes one `EscrowPayout` row per money movement (deterministic server-only key such as
+   `release:{milestone_id}`; client Idempotency-Keys never reach a provider) and enqueues a side effect.
+3. After commit the handler executes each row on the deal's own rail:
+   - card: the partner payout/refund. The partner's answer is NOT settlement: a payout is `pending` until the
+     partner confirms it (`payout.paid` webhook or a status poll); a failure moves the milestone to
+     `payout_failed` (retryable). A paid payout that later fails is `reversed` and reopens the milestone.
+   - group_wallet: balanced transfers on the internal ledger out of the deal's escrow wallet (`walletrail`);
+     never the card partner. Paid at once.
+4. The milestone becomes released/refunded/split only when every row is `paid`. `reconcile` (escrow tick)
+   re-drives rows stuck in `requested` and polls rows `pending` at the partner.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+import logging
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from agora.core import sideeffects
-from agora.core.errors import NotFound
+from agora.core.errors import Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 
-from .models import EscrowDeal, EscrowMilestone
+from .models import EscrowDeal, EscrowMilestone, EscrowPayout
 from .providers import get_card_provider
 
+log = logging.getLogger("agora.escrow")
 KIND = "escrow.card_payout"
+POLL_KIND = "escrow.payout_poll"
 STUCK_AFTER = timedelta(minutes=10)
+POLL_AFTER = timedelta(hours=1)
+LIVE = ("requested", "pending", "paid", "failed", "reversed")  # "retried" rows were replaced by a new attempt
 
 
 class PaymentsPaused(RuntimeError):
     """The "payments" kill switch is on: the outbox retries the payout later."""
 
 
+def rail_of(deal: EscrowDeal) -> str:
+    """group_wallet (internal ledger) | card (payment partner) | crypto (2-of-3 PSBT)."""
+    if deal.provider == "group_wallet":
+        return "group_wallet"
+    return "card" if deal.rail == "card" else "crypto"
+
+
 def is_card(deal: EscrowDeal) -> bool:
-    return deal.rail == "card" or deal.provider == "group_wallet"
+    """Settled by a claimed payout (card partner or the internal group-wallet ledger), not by a PSBT."""
+    return rail_of(deal) in ("card", "group_wallet")
+
+
+def normalize(op_kind: str, status: str | None) -> str:
+    """Map a provider status to requested/pending/paid/failed. Unknown -> pending (never assume money moved)."""
+    s = (status or "").lower()
+    if s in ("paid", "succeeded", "refunded"):
+        return "paid"
+    if s in ("failed", "canceled", "cancelled"):
+        return "failed"
+    return "pending"
 
 
 def _locking(db: Session, q: Any) -> Any:
@@ -56,22 +84,33 @@ def op(kind: str, key: str, amount: int, ref_name: str, fee: int = 0) -> dict[st
     return {"op": kind, "key": key, "amount": int(amount), "fee": int(fee), "ref_name": ref_name}
 
 
+def _destination(deal: EscrowDeal, kind: str) -> str:
+    if rail_of(deal) == "group_wallet":
+        return f"group:{deal.buyer_group_id}" if kind == "refund" else f"user:{deal.seller_id}"
+    return deal.seller_account or ""
+
+
 def claim(db: Session, deal: EscrowDeal, ms: EscrowMilestone, from_states: tuple[str, ...], *, amounts: dict,
           outcome: str | None, final_state: str, ops: list[dict], event: str, actor: str | None,
           event_data: dict | None = None) -> bool:
-    """Move the milestone to 'releasing' iff it is still in `from_states`; enqueue the payout. False: lost the race."""
-    payout: dict[str, Any] = {**amounts, "pending": True, "final_state": final_state, "ops": ops,
-                              "event": {"action": event, "data": dict(event_data or {})}}
+    """Move the milestone to 'releasing' iff it is still in `from_states`; plan its payouts. False: lost the race."""
+    plan: dict[str, Any] = {**amounts, "pending": True, "status": "requested", "attempt": 1,
+                            "final_state": final_state, "event": {"action": event, "data": dict(event_data or {})}}
     if outcome:
-        payout["outcome"] = outcome
+        plan["outcome"] = outcome
     db.flush()
     res = db.execute(update(EscrowMilestone)
                      .where(EscrowMilestone.id == ms.id, EscrowMilestone.state.in_(from_states))
-                     .values(state="releasing", payout=payout, updated_at=utcnow())
+                     .values(state="releasing", payout=plan, updated_at=utcnow())
                      .execution_options(synchronize_session=False))
     db.refresh(ms)
     if res.rowcount != 1:
         return False
+    for o in ops:
+        db.add(EscrowPayout(deal_id=deal.id, milestone_id=ms.id, rail=rail_of(deal), op=o["op"],
+                            key=f"{o['key']}"[:160], amount_minor=o["amount"], fee_minor=o["fee"],
+                            currency=deal.currency, destination=_destination(deal, o["op"]), ref_name=o["ref_name"]))
+    db.flush()
     sideeffects.enqueue(db, KIND, {"milestone_id": ms.id, "actor": actor}, key=f"escrow:payout:{ms.id}")
     return True
 
@@ -80,12 +119,34 @@ def pending(ms: EscrowMilestone) -> bool:
     return ms.state == "releasing" and bool((ms.payout or {}).get("pending"))
 
 
+def rows_of(db: Session, milestone_id: str) -> list[EscrowPayout]:
+    return list(db.execute(select(EscrowPayout).where(EscrowPayout.milestone_id == milestone_id)
+                           .order_by(EscrowPayout.created_at, EscrowPayout.key)
+                           .execution_options(populate_existing=True)).scalars())
+
+
+def _execute(db: Session, deal: EscrowDeal, row: EscrowPayout) -> None:
+    if row.rail == "group_wallet":
+        from . import walletrail
+
+        row.provider_ref, row.provider_status, row.status = walletrail.execute(db, deal, row), "posted", "paid"
+        return
+    prov, hold = get_card_provider(), deal.hold_ref or ""
+    if row.op == "refund":
+        res = prov.refund(hold, row.amount_minor, row.key, seller_account=deal.seller_account)
+    else:
+        # no connected account only happens with the fake partner; the Stripe adapter refuses anything but acct_
+        res = prov.release(hold, deal.seller_account or f"seller:{deal.seller_id}", row.amount_minor, row.fee_minor, row.key,
+                           currency=deal.currency)
+    raw = res.get("payout_status") or res.get("status")
+    row.provider_ref, row.provider_status, row.checked_at = res.get("ref"), str(raw or "")[:32], utcnow()
+    row.status = normalize(row.op, raw) if res.get("ref") else "failed"
+
+
 @sideeffects.handler(KIND)
 def run_payout(db: Session, payload: dict[str, Any]) -> None:
-    """Outbox handler (after commit; retried). Idempotent: a recorded payout is never sent again."""
+    """Outbox handler (after commit; retried). Idempotent: a sent row is never sent again."""
     from .killswitch import payments_paused
-    from .service import record
-    from .settlement import _maybe_finish
 
     if payments_paused(db):
         raise PaymentsPaused("payments kill switch is on")
@@ -96,38 +157,171 @@ def run_payout(db: Session, payload: dict[str, Any]) -> None:
     ms = db.get(EscrowMilestone, row.id)
     if ms is None or not pending(ms):
         return
+    for p in rows_of(db, ms.id):
+        if p.status == "requested":
+            _execute(db, deal, p)
+    db.flush()
+    settle(db, deal, ms, payload.get("actor"))
+
+
+def settle(db: Session, deal: EscrowDeal, ms: EscrowMilestone, actor: str | None) -> None:
+    """Move the milestone on from what its payout rows say: all paid -> final state; any failed -> payout_failed."""
+    from .service import _notify, record
+    from .settlement import _maybe_finish
+
+    rows = [r for r in rows_of(db, ms.id) if r.status in LIVE]
     plan = dict(ms.payout or {})
-    prov, hold = get_card_provider(), deal.hold_ref or f"wallet:{deal.id}"
-    refs: dict[str, Any] = {}
-    for o in plan.get("ops") or []:
-        if o["op"] == "refund":
-            res = prov.refund(hold, o["amount"], o["key"], seller_account=deal.seller_account)
-        else:
-            res = prov.release(hold, deal.seller_account or f"seller:{deal.seller_id}", o["amount"], o["fee"],
-                               o["key"], currency=deal.currency)
-        refs[o["ref_name"]] = res.get("ref")
-    ev, final = plan.get("event") or {}, plan.get("final_state", "released")
-    for k in ("pending", "final_state", "ops", "event"):
-        plan.pop(k, None)
-    ms.payout, ms.state = {**plan, **refs}, final
-    actor = payload.get("actor")
-    record(db, deal, actor, ev.get("action", "milestone_released"), None, idem_key=f"payout:{ms.id}",
+    attempt = int(plan.get("attempt", 1))
+    bad = [r for r in rows if r.status in ("failed", "reversed")]
+    if bad:
+        if ms.state != "payout_failed":
+            ms.payout, ms.state = {**plan, "pending": False, "status": "failed"}, "payout_failed"
+            record(db, deal, actor, "payout_failed", None, idem_key=f"payout_failed:{ms.id}:{attempt}",
+                   milestone_id=ms.id, keys=[r.key for r in bad])
+            for uid in (deal.buyer_id, deal.seller_id):
+                _notify(db, uid, "escrow_payout_failed", "A payout did not go through", deal)
+        return
+    if not rows or any(r.status != "paid" for r in rows):
+        if ms.state == "releasing" and plan.get("status") != "pending" and any(r.status == "pending" for r in rows):
+            ms.payout = {**plan, "status": "pending"}  # the partner accepted it; waiting for its confirmation
+        return
+    if ms.state != "releasing":
+        return
+    refs = {r.ref_name: r.provider_ref for r in rows}
+    ev = plan.get("event") or {}
+    ms.payout = {**plan, **refs, "pending": False, "status": "paid"}
+    ms.state = plan.get("final_state", "released")
+    record(db, deal, actor, ev.get("action", "milestone_released"), None,
+           idem_key=f"payout:{ms.id}" if attempt == 1 else f"payout:{ms.id}:{attempt}",
            milestone_id=ms.id, **(ev.get("data") or {}))
     _maybe_finish(db, deal, actor)
 
 
-def reconcile(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
-    """Re-drive card milestones stuck in 'releasing' (their outbox row died or was lost). Same keys: no double pay."""
-    from datetime import UTC
+def apply_update(db: Session, row_id: str, status: str, *, event_id: str | None = None,
+                 amount_minor: int | None = None, currency: str | None = None,
+                 provider_status: str | None = None) -> dict[str, Any]:
+    """A partner's word on one payout/refund (webhook or poll). Duplicate and stale events change nothing:
+    failed/reversed/retried are terminal for a row; paid -> failed means the bank returned it (reversed)."""
+    from .service import record
 
+    first = db.get(EscrowPayout, row_id)
+    if first is None:
+        raise NotFound("unknown payout")
+    deal = lock_deal(db, first.deal_id)
+    row = db.execute(_locking(db, select(EscrowPayout).where(EscrowPayout.id == row_id))).scalar_one()
+    out = {"payout_id": row.id, "deal_id": deal.id, "status": row.status}
+    if event_id and event_id == row.last_event_id:
+        return {**out, "duplicate": True}
+    if (amount_minor is not None and int(amount_minor) != row.amount_minor) or \
+            (currency and currency.upper() != row.currency.upper()):
+        row.last_error = "partner amount/currency differs from the planned payout"
+        record(db, deal, None, "payout_mismatch", None, payout_id=row.id, amount_minor=amount_minor,
+               currency=currency)
+        return {**out, "held": True}
+    row.last_event_id, row.checked_at = event_id or row.last_event_id, utcnow()
+    if provider_status:
+        row.provider_status = provider_status[:32]
+    new = row.status
+    if row.status in ("requested", "pending") and status in ("pending", "paid", "failed"):
+        new = status
+    elif row.status == "paid" and status == "failed":
+        new = "reversed"
+    if new == row.status:
+        return out
+    row.status = new
+    db.flush()
+    ms = db.get(EscrowMilestone, row.milestone_id)
+    if ms is None:
+        return {**out, "status": new}
+    if new == "reversed" and ms.state != "releasing":
+        _reopen(db, deal, ms, row)
+    else:
+        settle(db, deal, ms, None)
+    return {**out, "status": new, "milestone_state": ms.state}
+
+
+def _reopen(db: Session, deal: EscrowDeal, ms: EscrowMilestone, row: EscrowPayout) -> None:
+    """A confirmed payout came back: the milestone is not settled any more; the deal waits for a retry."""
+    from .service import _notify, record
+
+    attempt = int((ms.payout or {}).get("attempt", 1))
+    ms.payout, ms.state = {**(ms.payout or {}), "pending": False, "status": "reversed"}, "payout_failed"
+    to = "settling" if deal.state in ("released", "closed") else None
+    record(db, deal, None, "payout_reversed", to, idem_key=f"payout_reversed:{row.id}", milestone_id=ms.id,
+           attempt=attempt)
+    for uid in (deal.buyer_id, deal.seller_id):
+        _notify(db, uid, "escrow_payout_failed", "A payout was returned by the bank", deal)
+
+
+def retry(db: Session, deal_id: str, milestone_id: str, user_id: str, is_moderator: bool = False) -> EscrowMilestone:
+    """Send the failed/returned movements of a `payout_failed` milestone again with new server keys. Money can
+    only go where it was planned (seller's account / buyer), so either party or a moderator may retry."""
+    from .killswitch import require_payments_open
+    from .service import get_milestone, record, role_of
+
+    require_payments_open(db)
+    deal = lock_deal(db, deal_id)
+    if not is_moderator and role_of(db, deal, user_id) is None:
+        raise NotFound("deal not found")
+    ms = get_milestone(db, deal, milestone_id)
+    if ms.state != "payout_failed":
+        if ms.state == "releasing":
+            return ms
+        raise Conflict(f"milestone is {ms.state}; only a failed payout can be retried")
+    if not is_moderator and role_of(db, deal, user_id) not in ("buyer", "seller"):
+        raise Forbidden("only the parties or a moderator can retry a payout")
+    attempt = int((ms.payout or {}).get("attempt", 1)) + 1
+    for r in rows_of(db, ms.id):
+        if r.status in ("failed", "reversed"):
+            r.status = "retried"
+            base = r.key.split(":retry", 1)[0]
+            db.add(EscrowPayout(deal_id=deal.id, milestone_id=ms.id, rail=r.rail, op=r.op, key=f"{base}:retry{attempt}",
+                                attempt=attempt, amount_minor=r.amount_minor, fee_minor=r.fee_minor,
+                                currency=r.currency, destination=r.destination, ref_name=r.ref_name))
+    ms.payout = {**(ms.payout or {}), "pending": True, "status": "requested", "attempt": attempt}
+    ms.state = "releasing"
+    db.flush()
+    record(db, deal, user_id, "payout_retry", None, idem_key=f"payout_retry:{ms.id}:{attempt}", milestone_id=ms.id)
+    sideeffects.enqueue(db, KIND, {"milestone_id": ms.id, "actor": user_id}, key=f"escrow:payout:{ms.id}")
+    return ms
+
+
+@sideeffects.handler(POLL_KIND)
+def poll_payout(db: Session, payload: dict[str, Any]) -> None:
+    """Ask the partner for a pending payout's/refund's current status (independent of webhook delivery)."""
+    row = db.get(EscrowPayout, payload["payout_id"])
+    if row is None or row.status not in ("pending", "paid") or not row.provider_ref:
+        return
+    deal = db.get(EscrowDeal, row.deal_id)
+    prov = get_card_provider()
+    fetch = getattr(prov, "payout_status" if row.op == "release" else "refund_status", None)
+    if deal is None or fetch is None:
+        return
+    res = fetch(row.provider_ref, deal.seller_account)
+    apply_update(db, row.id, normalize(row.op, res.get("status")), amount_minor=res.get("amount_minor"),
+                 currency=res.get("currency"), provider_status=res.get("status"))
+
+
+def _aware(dt: datetime) -> datetime:
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def reconcile(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
+    """Re-drive rows stuck in 'requested' (their outbox row died) and poll rows still 'pending' at the partner."""
     now = now or utcnow()
     out: list[dict[str, Any]] = []
-    rows = db.execute(select(EscrowMilestone, EscrowDeal).join(EscrowDeal, EscrowDeal.id == EscrowMilestone.deal_id)
-                      .where(EscrowMilestone.state == "releasing")).all()
-    for ms, deal in rows:
-        upd = ms.updated_at if ms.updated_at.tzinfo else ms.updated_at.replace(tzinfo=UTC)
-        if not is_card(deal) or not pending(ms) or now - upd < STUCK_AFTER:
-            continue
-        if sideeffects.enqueue(db, KIND, {"milestone_id": ms.id, "actor": None}, key=f"escrow:payout:{ms.id}"):
-            out.append({"deal_id": deal.id, "milestone_id": ms.id, "action": "payout_retry"})
+    rows = db.execute(select(EscrowPayout, EscrowMilestone).join(EscrowMilestone,
+                                                                 EscrowMilestone.id == EscrowPayout.milestone_id)
+                      .where(EscrowPayout.status.in_(("requested", "pending")))).all()
+    seen: set[str] = set()
+    for row, ms in rows:
+        if row.status == "requested":
+            if ms.id in seen or not pending(ms) or now - _aware(ms.updated_at) < STUCK_AFTER:
+                continue
+            seen.add(ms.id)
+            if sideeffects.enqueue(db, KIND, {"milestone_id": ms.id, "actor": None}, key=f"escrow:payout:{ms.id}"):
+                out.append({"deal_id": row.deal_id, "milestone_id": ms.id, "action": "payout_retry"})
+        elif now - _aware(row.checked_at or row.updated_at) >= POLL_AFTER and \
+                sideeffects.enqueue(db, POLL_KIND, {"payout_id": row.id}, key=f"escrow:poll:{row.id}"):
+            out.append({"deal_id": row.deal_id, "milestone_id": ms.id, "action": "payout_poll"})
     return out

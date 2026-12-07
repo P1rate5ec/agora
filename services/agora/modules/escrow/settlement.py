@@ -217,7 +217,7 @@ def _maybe_finish(db: Session, deal: EscrowDeal, actor: str | None) -> None:
         record(db, deal, actor, "settled", "released" if deal.outcome == "mixed" else "refunded")
         record(db, deal, actor, "closed", "closed", outcome=deal.outcome)
         return
-    if deal.state in ("released", "disputed"):
+    if deal.state in ("released", "disputed", "settling"):  # settling: a returned payout was paid again (C4)
         deal.outcome = deal.outcome or "resolved"
         record(db, deal, actor, "closed", "closed", outcome=deal.outcome)
 
@@ -346,8 +346,8 @@ def apply_resolution(db: Session, dispute_id: str, resolution: dict[str, Any], a
     for ms in milestones(db, deal.id):
         if ms.state in SETTLED or (ms.payout or {}).get("outcome", "").startswith("dispute"):
             continue
-        if card and ms.state == "releasing":
-            continue  # an approved payout is already in flight: it completes as a release
+        if card and ms.state in ("releasing", "payout_failed"):
+            continue  # an approved payout is in flight (or awaiting a retry): it completes as a release
         parts = money.split(ms.amount_minor, b, s, deal.fee_bps)
         key = f"resolve:{dispute_id}:{ms.id}"
         if card:

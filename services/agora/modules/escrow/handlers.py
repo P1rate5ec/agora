@@ -7,7 +7,21 @@ from sqlalchemy.orm import Session
 
 from agora.core.events import subscribe
 
-from . import payout  # noqa: F401 - registers the escrow.card_payout side-effect handler
+from . import payout, webhooks  # noqa: F401 - register the escrow.card_payout/payout_poll/funding_refund handlers
+
+
+def _register_funding_vote() -> None:
+    """`escrow_fund` group votes (Kimi C2): the only governance action that can authorise funding a deal."""
+    try:
+        from agora.modules.governance import api as governance
+    except ImportError:
+        return
+    from .fundingvote import ACTION, on_vote_passed
+
+    governance.register_action(ACTION, on_vote_passed)
+
+
+_register_funding_vote()
 
 
 @subscribe("governance.dispute_resolved")
