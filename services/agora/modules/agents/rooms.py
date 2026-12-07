@@ -60,7 +60,9 @@ def _transcript(db: Session, group_id: str) -> str:
     group = core_groups.get_group(db, group_id)
     if not group.zulip_channel_id:
         return ""
-    msgs = get_chat_bridge().get_messages(group.zulip_channel_id, topic=TOPIC, limit=60)
+    from .consent import ai_visible
+
+    msgs = ai_visible(db, group, get_chat_bridge().get_messages(group.zulip_channel_id, topic=TOPIC, limit=60))
     return "\n".join(f"{m.get('sender_name')}: {m.get('content')}" for m in msgs)
 
 
