@@ -234,6 +234,7 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
         raise _unauthorized("missing bearer token")
     token = authorization.split(" ", 1)[1].strip()
 
+    claims: dict = {}
     if token.startswith("dev:"):
         if not dev_auth_allowed(request):
             raise _unauthorized("dev tokens are disabled")
@@ -252,6 +253,9 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
         if user is None:
             user = first_seen_user(db, claims)
         roles = set(claims.get("realm_access", {}).get("roles", []))
+        if roles & STAFF_ROLES and not staff_step_up_ok(claims):  # audit N10: staff powers need two-step sign-in
+            roles -= STAFF_ROLES
+            log.info("staff roles withheld: token without a recent two-step sign-in")
 
     if user.status == "deleted" or (user.status == "banned" and not allow_banned):
         raise HTTPException(status_code=403, detail=f"account {user.status}")
@@ -261,10 +265,47 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
         roles.discard("admin")
         roles.discard("moderator")
         roles.add("banned")
-    if user.is_admin and user.status != "banned":
+    if user.is_admin and user.status != "banned" and (token.startswith("dev:") or staff_step_up_ok(claims)):
         roles.add("admin")
     _check_user_rate(request, user.id)
     return Principal(user_id=user.id, roles=roles, is_agent=user.is_agent)
+
+
+# ---- staff two-step sign-in (third-pass audit N10) ---------------------------------------------------------------
+# Staff roles (admin, moderator) from a real token count only when the token shows a second factor: an `amr` value
+# for one (OTP, security key, passkey) or an `acr` the realm gives for it, and a sign-in no older than the staff limit.
+# This holds whatever client and identity provider issued the token, so a Google, Apple or ORCID login, or a plain
+# password session in the member web app, gives member powers only; staff step up (sign in again with the second
+# factor) to use staff routes. Dev tokens are unchanged. Env overrides: AGORA_STAFF_MFA_AMR, AGORA_STAFF_MFA_ACR
+# (comma lists), AGORA_STAFF_MAX_AUTH_AGE (seconds).
+STAFF_ROLES = frozenset({"admin", "moderator"})
+_MFA_AMR_DEFAULT = "otp,totp,hwk,swk,mfa,webauthn,passkey"
+_MFA_ACR_DEFAULT = "mfa,2,3,urn:agora:loa:mfa"
+
+
+def _env_set(name: str, default: str) -> set[str]:
+    import os
+
+    return {x.strip() for x in os.environ.get(name, default).split(",") if x.strip()}
+
+
+def staff_step_up_ok(claims: dict) -> bool:
+    import os
+
+    amr = claims.get("amr") or []
+    amr = {amr} if isinstance(amr, str) else {str(x) for x in amr}
+    mfa = bool(amr & _env_set("AGORA_STAFF_MFA_AMR", _MFA_AMR_DEFAULT)) or \
+        str(claims.get("acr") or "") in _env_set("AGORA_STAFF_MFA_ACR", _MFA_ACR_DEFAULT)
+    if not mfa:
+        return False
+    try:
+        max_age = int(os.environ.get("AGORA_STAFF_MAX_AUTH_AGE", "43200"))
+    except ValueError:
+        max_age = 43200
+    auth_time = claims.get("auth_time")
+    if not isinstance(auth_time, int | float):
+        return False
+    return time.time() - float(auth_time) <= max_age
 
 
 def require_admin(p: Principal = Depends(get_principal)) -> Principal:
