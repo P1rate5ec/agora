@@ -30,7 +30,7 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
   const t = useT();
   const router = useRouter();
   const [s, setS] = useState<FeedStatus>(initial);
-  const [pending, setPending] = useState<Toggle | null>(null);
+  const [pending, setPending] = useState<Set<Toggle>>(new Set());
   const [err, setErr] = useState<string | null>(null);
   const [replying, setReplying] = useState(false);
   const [open, setOpen] = useState(detail || !initial.spoiler_text);
@@ -44,24 +44,24 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
   const canRepost = (s.visibility ?? "public") === "public" || s.visibility === "unlisted";
 
   async function toggle(kind: Toggle) {
-    if (pending) return;
+    if (pending.has(kind)) return;
     const f = FIELD[kind];
-    const before = s;
-    const on = !s[f.on];
-    // Optimistic: show the change now, put it back if the server says no.
+    const was = { on: !!s[f.on], count: f.count ? (s[f.count] ?? 0) : 0 };
+    const on = !was.on;
+    // Optimistic: show the change now, put this one action back if the server says no. Each action is separate, so
+    // liking and saving in quick succession both go through.
     setS((x) => ({ ...x, [f.on]: on, ...(f.count ? { [f.count]: Math.max(0, (x[f.count] ?? 0) + (on ? 1 : -1)) } : {}) }));
-    setPending(kind);
+    setPending((p) => new Set(p).add(kind));
     setErr(null);
     try {
       const call = kind === "like" ? feed.like : kind === "repost" ? feed.repost : feed.bookmark;
       const st: FeedState = await call(s.id, on);
-      setS((x) => ({ ...x, favourited: st.favourited, reblogged: st.reblogged, bookmarked: st.bookmarked,
-        favourites: st.favourites, reblogs: st.reblogs }));
+      setS((x) => ({ ...x, [f.on]: st[f.on], ...(f.count ? { [f.count]: st[f.count] } : {}) }));
     } catch (e) {
-      setS(before);
+      setS((x) => ({ ...x, [f.on]: was.on, ...(f.count ? { [f.count]: was.count } : {}) }));
       setErr(`${t(`post.failed.${kind}`)} ${e instanceof Error ? e.message : ""}`.trim());
     } finally {
-      setPending(null);
+      setPending((p) => { const n = new Set(p); n.delete(kind); return n; });
     }
   }
 
@@ -92,6 +92,10 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
       {(s.boosted_by || s.timeline_id) && (
         <p className="lbl post-boost"><Glyph k="again" />{t("post.repostedBy", { name: s.boosted_by?.display_name ?? t("post.someone") })}</p>
       )}
+      {s.in_reply_to_id && !detail && (
+        <p className="lbl post-boost"><Glyph k="answer" />
+          <Link href={`/home/post/${encodeURIComponent(s.in_reply_to_id)}`}>{t("post.inReply")}</Link></p>
+      )}
       <div className="post-head">
         <span className="who" id={`p-${s.id}-who`}>
           <Avatar name={name} />
@@ -119,14 +123,14 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
         <button type="button" className="act" aria-expanded={replying} onClick={() => setReplying((v) => !v)}>
           <Glyph k="answer" />{t("post.reply")} <span className="n">{s.replies ?? 0}</span>
         </button>
-        <button type="button" className="act" aria-pressed={!!s.favourited} disabled={pending === "like"} onClick={() => toggle("like")}>
+        <button type="button" className="act" aria-pressed={!!s.favourited} disabled={pending.has("like")} onClick={() => toggle("like")}>
           <Glyph k="star" />{s.favourited ? t("post.liked") : t("post.like")} <span className="n">{s.favourites ?? 0}</span>
         </button>
-        <button type="button" className="act" aria-pressed={!!s.reblogged} disabled={pending === "repost" || (!canRepost && !s.reblogged)}
+        <button type="button" className="act" aria-pressed={!!s.reblogged} disabled={pending.has("repost") || (!canRepost && !s.reblogged)}
           title={canRepost ? undefined : t("post.noRepost")} onClick={() => toggle("repost")}>
           <Glyph k="again" />{s.reblogged ? t("post.reposted") : t("post.repost")} <span className="n">{s.reblogs ?? 0}</span>
         </button>
-        <button type="button" className="act" aria-pressed={!!s.bookmarked} disabled={pending === "bookmark"} onClick={() => toggle("bookmark")}
+        <button type="button" className="act" aria-pressed={!!s.bookmarked} disabled={pending.has("bookmark")} onClick={() => toggle("bookmark")}
           title={t("post.bookmarkPrivate")}>
           <Glyph k="shelf" />{s.bookmarked ? t("post.saved") : t("post.save")}
         </button>
@@ -136,7 +140,7 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
         {!detail && <Link className="act" href={threadHref}>{t("post.thread")}</Link>}
         {s.mine && <ConfirmButton label={t("post.delete")} question={t("post.deleteAsk")} yesLabel={t("post.delete")} onConfirm={remove} className="btn-sm act" />}
       </div>
-      <p className="sr-only" aria-live="polite">{pending ? t("post.working") : ""}</p>
+      <p className="sr-only" aria-live="polite">{pending.size ? t("post.working") : ""}</p>
       {err && <p role="alert" className="alert alert-error small">{err}</p>}
       {replying && (
         <Composer replyTo={s.id} parentAudience={s.visibility} autoFocus onCancel={() => setReplying(false)}

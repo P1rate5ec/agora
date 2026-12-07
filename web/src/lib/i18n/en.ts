@@ -224,6 +224,7 @@ export const en = {
   "post.backHome": "Back to Home",
   "post.earlier": "Earlier in the conversation",
   "post.replies": "Replies",
+  "post.inReply": "A reply: see the conversation",
   "post.noReplies": "No replies yet.",
 
   // Notifications

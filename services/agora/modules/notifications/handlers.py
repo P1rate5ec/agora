@@ -56,7 +56,7 @@ def on_feed_notification(db: Session, p: dict[str, Any]) -> None:
         return
     typ = str(p.get("type") or "update")
     title = p.get("title") or {"follow": "New follower", "mention": "You were mentioned",
-                               "favourite": "Someone liked your post", "reblog": "Someone boosted your post"}.get(typ, "New activity")
+                               "favourite": "Someone liked your post", "reblog": "Someone reposted your post"}.get(typ, "New activity")
     ref = f"feed:{p['id']}" if p.get("id") else None
     service.deliver(db, uid, f"feed.{typ}", title, str(p.get("text") or p.get("body") or "")[:200],
                     {k: p[k] for k in ("status_id", "url", "id") if k in p}, source="feed", ref=ref)

@@ -226,6 +226,7 @@ export const fr: Record<MessageKey, string> = {
   "post.backHome": "Retour à l'accueil",
   "post.earlier": "Plus tôt dans la conversation",
   "post.replies": "Réponses",
+  "post.inReply": "Une réponse : voir la conversation",
   "post.noReplies": "Aucune réponse pour l'instant.",
 
   // Notifications
