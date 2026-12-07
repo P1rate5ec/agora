@@ -1,0 +1,172 @@
+"""Side-effect outbox: network calls (chat engine, feed engine, Keycloak, providers) run AFTER the database commit.
+
+Why: a route that calls the chat engine and then fails (even with a 404) rolls back the database while the engine
+keeps the change. Here the route only writes an intent row in its own transaction:
+
+    from agora.core import sideeffects
+    sideeffects.enqueue(db, "chat.add_members", {"stream": s, "user_ids": [...]}, key=f"group:{gid}:add:{uid}")
+
+and the handler registered for that kind performs the call later:
+
+    @sideeffects.handler("chat.add_members")
+    def _add(db, payload): get_chat_bridge().add_members(...)
+
+Delivery: right after the publisher commits, an after_commit hook runs that transaction's rows in a fresh session
+(so the request stays fast when the engine is up). Rows that fail stay `pending` with exponential backoff; the
+worker job `core.run_side_effects` retries them until MAX_ATTEMPTS, then marks them `dead` (visible to staff).
+A rolled-back transaction leaves no row, so it calls nothing. Delivery is AT LEAST ONCE: handlers must be
+idempotent (add-member, block and deactivate calls already are on both engines). `key` dedupes enqueues: a second
+enqueue with the same key while the first is not yet done is ignored.
+
+Tests: the after_commit hook runs too, so HTTP tests see the effect once the route commits. Service-level tests
+that never commit call `sideeffects.drain(db)` to run pending rows inline.
+"""
+from __future__ import annotations
+
+import logging
+from collections.abc import Callable
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import DateTime, Integer, String, select
+from sqlalchemy import event as sa_event
+from sqlalchemy.orm import Mapped, Session, mapped_column
+
+from .db import Base, IdMixin, JSONType
+from .ids import new_id, utcnow
+
+log = logging.getLogger("agora.sideeffects")
+SideEffectHandler = Callable[[Session, dict[str, Any]], Any]
+
+MAX_ATTEMPTS = 10
+_PENDING = "agora_sideeffects_pending"
+_handlers: dict[str, SideEffectHandler] = {}
+
+
+class SideEffect(Base, IdMixin):
+    __tablename__ = "core_side_effects"
+
+    kind: Mapped[str] = mapped_column(String(100), index=True)
+    key: Mapped[str] = mapped_column(String(200), index=True, default="")
+    payload: Mapped[dict] = mapped_column(JSONType, default=dict)
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)  # pending | done | dead
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    last_error: Mapped[str] = mapped_column(String(200), default="")
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+def handler(kind: str) -> Callable[[SideEffectHandler], SideEffectHandler]:
+    def deco(fn: SideEffectHandler) -> SideEffectHandler:
+        _handlers[kind] = fn
+        return fn
+    return deco
+
+
+def registered_kinds() -> list[str]:
+    return sorted(_handlers)
+
+
+def enqueue(db: Session, kind: str, payload: dict[str, Any] | None = None, *, key: str = "") -> str | None:
+    """Record an intent in the caller's transaction. Returns the row id, or None if `key` is already pending."""
+    if key:
+        dup = db.scalar(select(SideEffect.id).where(SideEffect.key == key, SideEffect.status == "pending"))
+        if dup:
+            return None
+    row = SideEffect(id=new_id(), kind=kind, key=key, payload=dict(payload or {}), status="pending", attempts=0,
+                     next_attempt_at=utcnow())
+    db.add(row)
+    db.info.setdefault(_PENDING, []).append(row.id)
+    return row.id
+
+
+def _aware(dt: datetime) -> datetime:
+    from datetime import UTC
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def _run_one(db: Session, row: SideEffect, now: datetime) -> str:
+    fn = _handlers.get(row.kind)
+    if fn is None:
+        row.attempts += 1
+        row.last_error = "no handler registered"
+        row.next_attempt_at = now + timedelta(minutes=5)
+        if row.attempts >= MAX_ATTEMPTS:
+            row.status = "dead"
+        return "missing"
+    try:
+        with db.begin_nested():
+            fn(db, dict(row.payload or {}))
+    except Exception as exc:  # noqa: BLE001 - recorded and retried, never raised to the caller
+        row.attempts += 1
+        row.last_error = type(exc).__name__[:200]
+        row.next_attempt_at = now + timedelta(seconds=min(3600, 15 * (2 ** row.attempts)))
+        if row.attempts >= MAX_ATTEMPTS:
+            row.status = "dead"
+        log.error("side effect %s failed (%s), attempt %s", row.kind, row.last_error, row.attempts)
+        return "dead" if row.status == "dead" else "retry"
+    row.status, row.done_at, row.last_error = "done", now, ""
+    return "done"
+
+
+def run_pending(db: Session, now: datetime | None = None, limit: int = 200,
+                ids: list[str] | None = None, due_before: datetime | None = None) -> dict[str, int]:
+    """Run due pending rows (worker job; flushes, the caller commits). Rows are locked with SKIP LOCKED on
+    Postgres so two workers never run the same row at once."""
+    now = now or utcnow()
+    q = select(SideEffect).where(SideEffect.status == "pending")
+    if ids is not None:
+        q = q.where(SideEffect.id.in_(ids))
+    else:
+        q = q.where(SideEffect.next_attempt_at <= (due_before or now))
+    q = q.order_by(SideEffect.created_at).limit(limit)
+    if db.get_bind().dialect.name == "postgresql":
+        q = q.with_for_update(skip_locked=True)
+    out: dict[str, int] = {"done": 0, "retry": 0, "dead": 0, "missing": 0}
+    for row in db.scalars(q).all():
+        out[_run_one(db, row, now)] += 1
+    db.flush()
+    return out
+
+
+def drain(db: Session) -> dict[str, int]:
+    """Run every pending row now, in the caller's session (tests and scripts)."""
+    db.flush()
+    db.info.pop(_PENDING, None)
+    return run_pending(db, due_before=utcnow() + timedelta(days=3650))
+
+
+def dead_letters(db: Session, limit: int = 100) -> list[dict[str, Any]]:
+    rows = db.scalars(select(SideEffect).where(SideEffect.status == "dead")
+                      .order_by(SideEffect.created_at.desc()).limit(limit)).all()
+    return [{"id": r.id, "kind": r.kind, "key": r.key, "attempts": r.attempts, "last_error": r.last_error,
+             "created_at": _aware(r.created_at).isoformat()} for r in rows]
+
+
+def _run_after_commit(session: Session, ids: list[str]) -> None:
+    try:
+        bind = session.get_bind()
+    except Exception:  # noqa: BLE001 - unbound session: the worker runs them later
+        return
+    with Session(bind=bind) as s:
+        try:
+            run_pending(s, ids=ids)
+            s.commit()
+        except Exception as exc:  # noqa: BLE001 - never break the caller after its commit
+            s.rollback()
+            log.error("side effects after commit failed (%s); the worker will retry", type(exc).__name__)
+
+
+@sa_event.listens_for(Session, "after_commit")
+def _on_commit(session: Session) -> None:
+    ids = session.info.pop(_PENDING, None)
+    if ids:
+        _run_after_commit(session, ids)
+
+
+@sa_event.listens_for(Session, "after_rollback")
+def _on_rollback(session: Session) -> None:
+    session.info.pop(_PENDING, None)
+
+

@@ -23,6 +23,7 @@ log = logging.getLogger("agora.jobs")
 MINUTE, HOUR, DAY = 60, 3600, 86400
 
 REGISTRY: dict[str, tuple[str, int]] = {
+    "core.run_side_effects": ("agora.core.sideeffects:run_pending", MINUTE),
     "account.retry_provisioning": ("agora.modules.account.service:retry_failed", 15 * MINUTE),
     "matching.weekly_collisions": ("agora.modules.matching.collision:run_weekly_collisions", DAY),  # weekly ISO cap inside
     "requests.due_ratings": ("agora.modules.requests.service:due_ratings", HOUR),

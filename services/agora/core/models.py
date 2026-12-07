@@ -98,3 +98,4 @@ class JobRun(Base):
     last_status: Mapped[str] = mapped_column(String(16), default="never")  # never | ok | error | missing
     last_error: Mapped[str] = mapped_column(String(500), default="")
     runs: Mapped[int] = mapped_column(default=0)
+from . import sideeffects as _sideeffects  # noqa: F401  (registers core_side_effects)
