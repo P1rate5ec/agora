@@ -35,7 +35,7 @@ class VaultScreen extends StatelessWidget {
           final (me, entries) = data;
           return ListView(children: [
             const ListTile(leading: AgoraGlyph('key'), title: Text(
-              'End-to-end encrypted. The timestamp proves the entry existed then; it is not a patent '
+              'Encrypted on your device; not independently reviewed yet. The timestamp proves the entry existed then; it is not a patent '
               'or legal advice.')),
             if (entries.isEmpty) const ListTile(title: Text('No entries yet.')),
             for (final (e, title) in entries) ListTile(
