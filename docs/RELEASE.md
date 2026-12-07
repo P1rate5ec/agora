@@ -147,3 +147,13 @@ move money, milestones in `releasing`, unsettled payouts, deals bound to a vote 
 incomplete erasures and open erasure steps, side-effect dead letters, pending or held money side effects, and dead
 event-outbox rows. Ids, states, amounts and times only. Nothing is replayed: reconcile by hand, then decide per row.
 Verified on SQLite only (tests/release/test_money_inventory.py); run it against a copy of production first.
+
+## Migration c4e8a1f2b9d3 (age flags): AGORA_AGE_RESET
+
+Migration `c4e8a1f2b9d3` clears the age flags of human accounts whose `adult_confirmed` flag has no `user.age_checked`
+proof event (the old bare "I am an adult" claim). Accounts that are checked but not adult are never touched. Events
+older than the event retention were purged before 2026-12-07 (since then `user.age_checked` is kept for good), so on
+an older database many real adults may lack a proof. If more than `AGORA_AGE_RESET_MAX` (default 20) accounts would
+be cleared, the migration refuses to run until an operator chooses: `AGORA_AGE_RESET=skip` (clear none, keep flags)
+or `AGORA_AGE_RESET=apply` (clear them; those members redo the one-time age check at next sign-in). Unset the
+variable after the migration has run.

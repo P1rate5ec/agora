@@ -147,6 +147,9 @@ register_persisted_fields("chat.message", ("message_id", "group_id", "source")) 
 register_persisted_fields("feed.status", ("event", "status_id", "visibility", "created_at"))
 register_persisted_fields("notify", ("user_id", "kind"))  # never title, body or data
 register_persisted_fields("group.created", ("group_id", "kind"), retain_days=None)  # makingof milestones
+# The only proof that an account's age flags came from the birth-date check (migration c4e8a1f2b9d3 reads it): kept
+# for good, so a later data fix never has to treat an older check as unproven (review finding 6).
+register_persisted_fields("user.age_checked", ("user_id", "adult"), retain_days=None)
 
 
 # ---- publish --------------------------------------------------------------------------------------------------
