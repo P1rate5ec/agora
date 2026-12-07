@@ -7,6 +7,7 @@ import { Async } from "@/components/ui";
 import { ProfileView } from "@/components/ProfileView";
 import { ProfileEditor } from "@/components/ProfileEditor";
 import { RankBadge } from "@/components/Reputation";
+import { WhenEnabled } from "@/components/WhenEnabled";
 
 export default function MyProfilePage() {
   const p = useApi(() => profile.me());
@@ -24,7 +25,7 @@ export default function MyProfilePage() {
         <ProfileView p={prof} works={works.data}
           posts={posts.data?.filter((s) => s.author?.user_id === prof.user_id)}
           actions={<button className="btn btn-sm" onClick={() => setEditing(true)}>Edit profile</button>} />
-        <RankBadge userId={prof.user_id} own />
+        <WhenEnabled module="reputation"><RankBadge userId={prof.user_id} own /></WhenEnabled>
         </>
       )}
     </Async>

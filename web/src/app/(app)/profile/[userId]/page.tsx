@@ -10,6 +10,7 @@ import { ProfileView } from "@/components/ProfileView";
 import { BlockReport } from "@/components/BlockReport";
 import { ProfileAssists } from "@/components/Wave2Cards";
 import { RankBadge } from "@/components/Reputation";
+import { WhenEnabled } from "@/components/WhenEnabled";
 
 export default function UserProfilePage() {
   const { userId } = useParams<{ userId: string }>();
@@ -36,7 +37,7 @@ export default function UserProfilePage() {
               <BlockReport targetId={prof.user_id} userId={prof.user_id} name={prof.display_name} />
             </div>
           )} />
-        <RankBadge userId={prof.user_id} own={me.data?.user_id === prof.user_id} />
+        <WhenEnabled module="reputation"><RankBadge userId={prof.user_id} own={me.data?.user_id === prof.user_id} /></WhenEnabled>
         <ProfileAssists userId={prof.user_id} />
         </>
       )}

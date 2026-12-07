@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth/AuthProvider";
-import { MAIN_NAV, TOOL_NAV } from "@/lib/nav";
+import { MAIN_NAV, visibleMainNav, visibleToolNav, type NavItem } from "@/lib/nav";
 import { featureBySlug, probePath } from "@/lib/features";
 import { tools } from "@/lib/api/tools";
 import { account, notifications } from "@/lib/api";
@@ -20,7 +20,11 @@ import { Shortcuts, OPEN_SHORTCUTS_EVENT } from "./a11y/Shortcuts";
 import { SearchBox } from "./search/SearchBox";
 import { LegalFooter } from "./help/LegalFooter";
 import { BottomNav, MobileBar } from "./MobileNav";
+import { NotAvailable } from "./NotAvailable";
+import { useFeatures } from "@/lib/useFeatures";
+import { channelOf, isEnabled, moduleForPath, releaseLabel, type FeatureSet } from "@/lib/release";
 
+const TIER_LABEL = { secondary: "shell.tier.secondary", account: "shell.tier.account", staff: "shell.tier.staff" } as const;
 const isCurrent = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 /** Main nav labels are translated by href ("nav./home"); items without a translation (and the tool groups) keep
  * their English label for now. */
@@ -48,17 +52,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const me = useApi(() => (session ? account.me() : Promise.resolve(undefined)), [session?.userId]);
   const unread = useApi(() => (session ? notifications.unreadCount().catch(() => 0) : Promise.resolve(0)), [session?.userId, pathname]);
 
-  // Flagged features answer 404 "feature not enabled" when off: hide their nav items.
+  // What this member may use (GET /v1/features): navigation and the route guard below are built from it.
+  const features = useFeatures();
+  const toolNav = visibleToolNav(features.data);
+
+  // Flagged features answer 404 "feature not enabled" when their AGORA_FLAG_* is off: hide their nav items too.
   const hidden = useApi(async () => {
-    if (!session) return [] as string[];
-    const flagged = TOOL_NAV.flatMap((g) => g.items).filter((n) => n.flagged);
+    if (!session || !features.data) return [] as string[];
+    const flagged = toolNav.flatMap((g) => g.items).filter((n) => n.flagged);
     const res = await Promise.all(flagged.map(async (n) => {
       const f = featureBySlug(n.href.slice(1));
       const list = f && probePath(f);
       return list && !(await tools.enabled(list)) ? n.href : null;
     }));
     return res.filter((x): x is string => x !== null);
-  }, [session?.userId]);
+  }, [session?.userId, features.data]);
 
   useEffect(() => {
     if (ready && !session) {
@@ -85,6 +93,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   if (!ready || !session) return <p className="centered muted">{t("shell.loading")}</p>;
   const isStaff = me.data?.roles.some((r) => r === "moderator" || r === "admin") ?? false;
   const section = sectionFor(pathname);
+  // Route guard: a non-core screen opened directly (bookmark, typed URL) shows "not available yet" unless the
+  // member may use its module. While the feature list loads, nothing of that screen is rendered (fail closed).
+  const pageModule = moduleForPath(pathname);
+  const routeAllowed = !pageModule || isEnabled(features.data, pageModule);
   const sectionHref = MAIN_NAV.find((n) => n.label === section?.label)?.href;
 
   return (
@@ -106,22 +118,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <span className="motto-sm muted" lang="ja">{MOTTO}</span>
         </div>
-        <ul className="nav">
-          {MAIN_NAV.filter((n) => !n.staffOnly || isStaff).map((n) => (
-            <li key={n.href}>
-              <Link href={n.href} aria-current={isCurrent(pathname, n.href) ? "page" : undefined}>
-                <NavGlyph href={n.href} />
-                <span className="nav-label">{navLabel(t, n.href, n.label)}</span>
-                {n.href === "/notifications" && (unread.data ?? 0) > 0 && (
-                  <span className="badge" aria-label={t("shell.unread", { n: unread.data ?? 0 })}>{unread.data}</span>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
-        {/* Tool groups fold away (60+ tools made the sidebar a wall of links); the group holding the open page starts open. */}
-        {TOOL_NAV.map((g) => {
+        {(["primary", "secondary", "account", "staff"] as const).map((tier) => {
+          const items = visibleMainNav(features.data, isStaff).filter((n) => (n.tier ?? "secondary") === tier);
+          if (!items.length) return null;
+          return (
+            <ul key={tier} className={`nav nav-${tier}`} aria-label={tier === "primary" ? undefined : t(TIER_LABEL[tier])}>
+              {items.map((n) => <NavLink key={n.href} n={n} pathname={pathname} features={features.data}
+                label={navLabel(t, n.href, n.label)} unread={n.href === "/notifications" ? unread.data ?? 0 : 0} />)}
+            </ul>
+          );
+        })}
+        {/* Tool groups fold away; only tools enabled for this member are listed, with their release state. */}
+        {toolNav.map((g) => {
           const items = g.items.filter((n) => !hidden.data?.includes(n.href));
+          if (!items.length) return null;
           const here = items.some((n) => isCurrent(pathname, n.href));
           return (
             <details key={`${g.group}-${here}`} className="nav-group" open={here}>
@@ -129,13 +139,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <span>{g.group}</span><span className="nav-count" aria-hidden="true">{items.length}</span>
               </summary>
               <ul className="nav nav-later">
-                {items.map((n) => (
-                  <li key={n.href}>
-                    <Link href={n.href} aria-current={isCurrent(pathname, n.href) ? "page" : undefined}>
-                      <NavGlyph href={n.href} /><span className="nav-label">{n.label}</span>
-                    </Link>
-                  </li>
-                ))}
+                {items.map((n) => <NavLink key={n.href} n={n} pathname={pathname} features={features.data} label={n.label} unread={0} />)}
               </ul>
             </details>
           );
@@ -166,7 +170,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <SearchBox compact />
           {isMock() && <span className="tag">{t("shell.mockData")}</span>}
         </div>
-        <div className="content">{children}</div>
+        <div className="content">
+          {routeAllowed ? children : pageModule && !features.data && !features.error
+            ? <p className="centered muted">{t("shell.loading")}</p> : <NotAvailable />}
+        </div>
         <LegalFooter />
       </main>
       <BottomNav pathname={pathname} unread={unread.data ?? 0} />
@@ -178,4 +185,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 function NavGlyph({ href }: { href: string }) {
   const k = ROUTE_GLYPHS[href];
   return k ? <Glyph k={k} size="sm" className="nav-g" /> : <span className="nav-g" aria-hidden="true" />;
+}
+
+/** One nav link with its kanji, unread badge and release-state label (Labs, Alpha, Beta). */
+function NavLink({ n, pathname, features, label, unread }: {
+  n: NavItem; pathname: string; features: FeatureSet | undefined; label: string; unread: number;
+}) {
+  const t = useT();
+  const stage = releaseLabel(channelOf(features, n.module));
+  return (
+    <li>
+      <Link href={n.href} aria-current={isCurrent(pathname, n.href) ? "page" : undefined}>
+        <NavGlyph href={n.href} />
+        <span className="nav-label">{label}</span>
+        {stage && <span className="tag tag-stage" data-stage={stage.toLowerCase()}>{stage}</span>}
+        {unread > 0 && <span className="badge" aria-label={t("shell.unread", { n: unread })}>{unread}</span>}
+      </Link>
+    </li>
+  );
 }

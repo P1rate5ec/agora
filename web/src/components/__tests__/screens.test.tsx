@@ -73,7 +73,8 @@ describe("AppShell", () => {
     expect(await screen.findByRole("link", { name: "Moderation" })).toHaveAttribute("href", "/moderation");
     expect(await screen.findByLabelText("2 unread")).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Idea Vault" })).toHaveAttribute("href", "/vault");
+    // Non-core tools are not linked at launch (GET /v1/features; release-nav.test.tsx covers enabled ones).
+    expect(screen.queryByRole("link", { name: /Idea Vault/ })).toBeNull();
   });
 
   it("mobile shell: five-item bottom nav, unread dot label, and a menu drawer that closes on Escape (Kimi M7)", async () => {

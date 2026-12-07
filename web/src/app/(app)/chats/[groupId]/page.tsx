@@ -12,6 +12,7 @@ import { GroupAdminPanel } from "@/components/GroupMembership";
 import { AiPolicyOptIns } from "@/components/AiPolicyOptIns";
 import { ChatPrivacyNote } from "@/components/ChatPrivacyNote";
 import { BotDmButton } from "@/components/BotDmButton";
+import { WhenEnabled } from "@/components/WhenEnabled";
 
 export default function GroupPage() {
   const { groupId } = useParams<{ groupId: string }>();
@@ -25,7 +26,7 @@ export default function GroupPage() {
         <>
           <PageHeader title={group.name} subtitle={group.description}
             actions={<div className="row">
-              <SecondOpinionButton contextKind="group" contextId={group.id} groupId={group.id} />
+              <WhenEnabled module="secondopinion"><SecondOpinionButton contextKind="group" contextId={group.id} groupId={group.id} /></WhenEnabled>
               {group.chat_channel_id && <a className="btn btn-primary" href={channelUrl(group.chat_channel_id)} target="_blank" rel="noreferrer">Open in chat</a>}
             </div>} />
           <ChatPrivacyNote />
@@ -47,7 +48,7 @@ export default function GroupPage() {
                 )}
               </Async>
             </section>
-            <section className="card" aria-labelledby="bots-h">
+            <WhenEnabled module="bots"><section className="card" aria-labelledby="bots-h">
               <h2 id="bots-h">Bots</h2>
               <Async state={bs} empty={(d) => d.length === 0}>
                 {(list) => (
@@ -61,7 +62,7 @@ export default function GroupPage() {
                   </ul>
                 )}
               </Async>
-            </section>
+            </section></WhenEnabled>
           </div>
           {group.my_role === "admin" && <GroupAdminPanel groupId={group.id} members={members.data ?? []} onChange={members.reload} />}
           <AiPolicyForm groupId={group.id} initial={group.ai_policy} canEdit={group.my_role === "admin"} />

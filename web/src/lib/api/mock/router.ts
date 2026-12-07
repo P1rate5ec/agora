@@ -17,6 +17,7 @@ import { searchMock } from "./search";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetSafety, safetyMock } from "./safety";
+import { mockFeatures, resetFeatures } from "./features";
 
 let db: Fixtures = makeFixtures();
 let savedMock: Fixtures["suggestions"] = [];
@@ -38,6 +39,7 @@ export function resetMock(): void {
   resetSecurity();
   resetSupport();
   resetSafety();
+  resetFeatures();
 }
 export function mockDb(): Fixtures {
   return db;
@@ -55,6 +57,7 @@ const onboardingState = () => ({ steps: [], next_step: db.onboarded ? null : "ba
 
 const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/account\/me$/, () => db.me],
+  ["GET", /^\/features$/, () => mockFeatures()],
   ["POST", /^\/account\/confirm-age$/, (_m, body) => {
     const b = (body as { birth_date?: string }).birth_date;
     const d = b ? new Date(`${b}T00:00:00Z`) : null;
