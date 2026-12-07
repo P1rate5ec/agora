@@ -183,7 +183,9 @@ job_migrations() {  # alembic upgrade head + alembic check on an EMPTY Postgres/
 }
 
 # ------------------------------------------------------------------ web, mobile, browser
-job_web() { (cd "$ROOT/web" && npm ci --no-audit --no-fund && npm run lint && npm test --if-present && npm run build); }
+# Node must match web/.nvmrc / package.json engines (audit Kimi H9); check-node fails fast with a clear message.
+job_web() { (cd "$ROOT/web" && node scripts/check-node.mjs && npm ci --no-audit --no-fund && npm run lint && npm run typecheck \
+  && npm test --if-present && npm run build); }
 
 find_flutter() {
   if [ -n "${FLUTTER:-}" ]; then echo "$FLUTTER"; return; fi
@@ -219,7 +221,7 @@ job_e2e_mock() {  # build the web app in mock mode, serve it, walk the main scre
   rm -f "$LOGS/chromium-path"
   nm="$(playwright_path)" || { echo "could not install Playwright/Chromium"; return 1; }
   [ -f "$LOGS/chromium-path" ] && export AGORA_SMOKE_CHROMIUM="$(cat "$LOGS/chromium-path")"
-  (cd "$ROOT/web" && { [ -d node_modules ] || npm ci --no-audit --no-fund; } \
+  (cd "$ROOT/web" && node scripts/check-node.mjs && { [ -d node_modules ] || npm ci --no-audit --no-fund; } \
     && NEXT_PUBLIC_API_MOCK=1 npx next build >"$LOGS/e2e-build.log" 2>&1) \
     || { tail -n 30 "$LOGS/e2e-build.log"; return 1; }
   (cd "$ROOT/web" && NEXT_PUBLIC_API_MOCK=1 exec npx next start -p "$port" >"$LOGS/e2e-web.log" 2>&1) & pid=$!
