@@ -6,9 +6,11 @@ import logging
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core import events, sideeffects
+from agora.core.auth import age_passed
 from agora.core.bridge import get_chat_bridge
 from agora.core.ids import utcnow
 from agora.core.models import Group, GroupMember, User
@@ -23,12 +25,31 @@ def _short(exc: Exception) -> str:
     return f"{type(exc).__name__}: {str(exc)[:200]}"
 
 
-def get_provisioning(db: Session, user_id: str) -> AccountProvisioning:
-    row = db.execute(select(AccountProvisioning).where(AccountProvisioning.user_id == user_id)).scalar_one_or_none()
-    if row is None:
-        row = AccountProvisioning(user_id=user_id)
-        db.add(row)
-        db.flush()
+AWAITING_AGE = "awaiting_age"  # no chat account before the sign-up age check (third-pass audit N5)
+
+
+def _find_provisioning(db: Session, user_id: str, lock: bool = False) -> AccountProvisioning | None:
+    stmt = select(AccountProvisioning).where(AccountProvisioning.user_id == user_id)
+    return db.execute(stmt.with_for_update() if lock else stmt).scalar_one_or_none()
+
+
+def get_provisioning(db: Session, user_id: str, lock: bool = False) -> AccountProvisioning:
+    """The member's provisioning row, created on first use. Safe under concurrency: a brand-new member's first
+    requests often arrive together (GET /account/me, the user.created handler, the REGISTER webhook); the loser of
+    the insert race reads the winner's row instead of failing with a unique-constraint error (500)."""
+    row = _find_provisioning(db, user_id, lock)
+    if row is not None:
+        return row
+    row = AccountProvisioning(user_id=user_id)
+    try:
+        with db.begin_nested():
+            db.add(row)
+            db.flush()
+    except IntegrityError:
+        existing = _find_provisioning(db, user_id, lock)
+        if existing is None:
+            raise
+        return existing
     return row
 
 
@@ -40,9 +61,14 @@ def provision_user(db: Session, user_id: str) -> AccountProvisioning | None:
     user = db.get(User, user_id)
     if user is None:
         return None
-    prov = get_provisioning(db, user_id)
+    prov = get_provisioning(db, user_id, lock=True)  # row lock: a retry and the after-commit run never both create
     if user.is_agent or user.status in ("banned", "deleted"):
         prov.zulip_status = prov.mastodon_status = "skipped"  # agents act through bots, not accounts
+        db.flush()
+        return prov
+    if not age_passed(user) and not user.zulip_user_id:
+        # The chat account is created only once the sign-up age check is passed (user.age_checked re-queues this).
+        prov.zulip_status, prov.zulip_error = AWAITING_AGE, ""
         db.flush()
         return prov
     prov.attempts += 1
@@ -137,6 +163,9 @@ def enqueue_provisioning(db: Session, user_id: str) -> None:
     side-effect outbox, so the auth dependency never waits on the chat engine. `retry_failed` (worker job
     account.retry_provisioning) still picks up anything left pending or failed."""
     get_provisioning(db, user_id)
+    user = db.get(User, user_id)
+    if user is not None and not user.is_agent and not age_passed(user):
+        return  # nothing to create yet: handlers.on_age_checked queues this once the age check is passed
     sideeffects.enqueue(db, PROVISION_KIND, {"user_id": user_id}, key=f"{PROVISION_KIND}:{user_id}")
 
 

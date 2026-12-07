@@ -42,8 +42,44 @@ def profile_text(db: Session, user_id: str) -> str:
         return ""
 
 
-def visible_profile(db: Session, user_id: str, viewer_id: str) -> dict | None:
-    """None means "unknown" (module missing): callers then fall back to the stored fingerprint labels."""
+def matchable_profile(db: Session, user_id: str) -> dict | None:
+    """Fields the member lets matching use (not private). Fails closed: missing module or error -> None (no labels)."""
+    api = _api("profile")
+    if api is None or not hasattr(api, "matchable_profile"):
+        return None
+    try:
+        return api.matchable_profile(db, user_id)
+    except Exception:
+        log.exception("profile.matchable_profile failed")
+        return None
+
+
+def hidden_from_matching(db: Session, user_id: str) -> bool:
+    """Member marked every research field private. Fails closed: an error means hidden."""
+    api = _api("profile")
+    if api is None or not hasattr(api, "hidden_from_matching"):
+        return False
+    try:
+        return bool(api.hidden_from_matching(db, user_id))
+    except Exception:
+        log.exception("profile.hidden_from_matching failed")
+        return True
+
+
+def public_profile_text(db: Session, user_id: str) -> str:
+    api = _api("profile")
+    if api is None or not hasattr(api, "public_profile_text"):
+        return ""
+    try:
+        return api.public_profile_text(db, user_id) or ""
+    except Exception:
+        log.exception("profile.public_profile_text failed")
+        return ""
+
+
+def visible_profile(db: Session, user_id: str, viewer_id: str | None) -> dict | None:
+    """The other's profile as `viewer_id` may see it (None viewer: a signed-out stranger). None means unknown (module
+    missing or failing); explanations then name nothing (fail closed, audit N4)."""
     api = _api("profile")
     if api is None or not hasattr(api, "visible_profile"):
         return None

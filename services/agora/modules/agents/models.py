@@ -150,3 +150,14 @@ class Room(Base, IdMixin, TimestampMixin):
     max_rounds: Mapped[int] = mapped_column(Integer, default=3)
     summary: Mapped[str] = mapped_column(Text, default="")
     status: Mapped[str] = mapped_column(String(16), default="open")  # open | done
+
+
+class GroupAiWindow(Base, IdMixin, TimestampMixin):
+    """Since when a group's ai_policy has let AI read it (audit N9). AI context uses only messages posted at or after
+    `ai_since`; None = humans-only now. One row per group, updated on `group.ai_policy_changed`."""
+
+    __tablename__ = "agents_group_ai_windows"
+
+    group_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    policy: Mapped[str] = mapped_column(String(16), default="humans_only")
+    ai_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

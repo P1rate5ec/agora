@@ -57,10 +57,16 @@ def screen(db: Session, payload: dict[str, Any]) -> bool:
         return False  # younger senders: the generic flag applies (no automatic removal of their speech)
     allowed, reasons = moderation.check_text(str(payload.get("text") or ""))
     hits = [] if allowed else severe(reasons)
-    if not hits:
-        return False
     minors = [u for u in _audience(db, payload, sender_id) if moderation.is_minor(db, u)]
     if not minors:
+        return False
+    if payload.get("is_dm") and hasattr(moderation, "may_reach"):
+        # A direct message to a younger member the sender may not reach (no connection or chosen shared group, or a
+        # block): hidden whatever it says (third-pass audit N2: one may-reach rule for every contact path).
+        unreachable = [u for u in minors if not moderation.may_reach(db, sender_id, u)]
+        if unreachable:
+            hits = [*hits, "teen_contact"]
+    if not hits:
         return False
     sideeffects.enqueue(db, HIDE_KIND, {"message_id": message_id}, key=f"chatfilter:hide:{message_id}")
     moderation.report(db, None, "chat_message", message_id, "minor",  # type: ignore[arg-type]  # None = automatic

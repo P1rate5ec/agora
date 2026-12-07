@@ -102,8 +102,9 @@ def renew(name: str, worker_id: str, now: datetime) -> bool:
 
 
 class Heartbeat:
-    """Background thread that renews a job's lock every HEARTBEAT_SECONDS until stopped. Times follow the pass's
-    clock (`now` at claim time plus the real time elapsed), so a fake clock in tests stays consistent."""
+    """Background thread that renews a job's lock every HEARTBEAT_SECONDS until stopped. Times follow the job's
+    clock (`now` at the job's real start, see `run_pass`, plus the real time elapsed since), so a fake clock in tests
+    stays consistent and a renewal is never dated before the moment it happens."""
 
     def __init__(self, name: str, worker_id: str, now: datetime, interval: float | None = None):
         self.name, self.worker_id, self.start_now = name, worker_id, now
@@ -212,7 +213,8 @@ def _thread_count(explicit: int | None) -> int:
 
 
 def run_job(job, now: datetime, worker_id: str) -> str:
-    """Claim and run one job in its own session with a lock heartbeat. Returns "ok" | "error" | "skipped"."""
+    """Claim and run one job in its own session with a lock heartbeat. Returns "ok" | "error" | "skipped".
+    `now` must be the job's own start time (not the pass's): the lease runs from it."""
     owner = new_owner(worker_id)
     if not claim(job.name, job.interval, now, owner):
         return "skipped"
@@ -236,28 +238,37 @@ def run_job(job, now: datetime, worker_id: str) -> str:
             status, error = "error", f"{type(exc).__name__}: {exc}"
         finally:
             db.close()
-    _finish(job.name, status, error, now, owner)
+    _finish(job.name, status, error, hb.clock(), owner)
     return status
 
 
 def run_pass(now: datetime | None = None, worker_id: str | None = None, jobs=None,
              selection: Selection | None = None, threads: int | None = None) -> dict[str, str]:
     """Run every due job once (only the selected ones), up to `threads` at a time (default AGORA_WORKER_THREADS).
-    Returns {job_name: "ok" | "error" | "skipped" | "missing"} in job order."""
+    Returns {job_name: "ok" | "error" | "skipped" | "missing" | "disabled"} in job order."""
     from agora.jobs import all_jobs
 
     now = now or utcnow()
+    t0 = time.monotonic()
     worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}"
     todo = jobs if jobs is not None else all_jobs()
     if selection is not None:
         todo = selection.apply(todo)
+    from agora.core import release
+
     out: dict[str, str] = {j.name: "missing" for j in todo if not j.available}
-    runnable = [j for j in todo if j.available]
+    # Third-pass N3: jobs of `off` modules are not claimed or run (status "disabled").
+    out.update({j.name: "disabled" for j in todo if j.available and not release.job_allowed(j)})
+    runnable = [j for j in todo if j.available and j.name not in out]
     n = min(_thread_count(threads), max(1, len(runnable)))
 
     def safe(job) -> str:
+        # The job's real start: the pass's clock plus the time it waited in the pool behind other jobs. Claiming
+        # with the pass's start would give a job queued longer than LOCK_SECONDS an already expired lease, and a
+        # second worker could run it at the same time (review: probe_lease).
+        job_now = now + timedelta(seconds=time.monotonic() - t0)
         try:
-            return run_job(job, now, worker_id)
+            return run_job(job, job_now, worker_id)
         except Exception:  # claim/finish failed (database down): report, never stop the pass
             log.exception("job %s could not be run", job.name)
             return "error"
@@ -344,7 +355,12 @@ def main(argv: list[str] | None = None) -> None:
     if args.list:
         print("\n".join(names))
         return
+    from agora.core import release
+
+    names = [j.name for j in selection.apply(all_jobs()) if release.job_allowed(j)]  # off modules' jobs never run
     problems = start_problems(get_settings(), names, only_mode=bool(selection.only))
+    if get_settings().is_production:
+        problems += release.problems()
     if problems:  # same refusal as the API (create_app): never run jobs on fakes or unsafe settings in production
         raise SystemExit("unsafe settings: " + "; ".join(problems))
     init_db()

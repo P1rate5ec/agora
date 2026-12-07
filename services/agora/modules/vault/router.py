@@ -9,16 +9,16 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human
+from agora.core.auth import Principal, get_principal, is_recent_auth, reauth_detail, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.core.ids import utcnow
 
 from . import keys, service
 from .models import VaultAccess, VaultEntry, VaultKey, VaultShare
-from .reauth import REAUTH_DETAIL, recent_auth
 
 router = APIRouter(prefix="/vault", tags=["vault"])
+REAUTH_ACTION = "replace your vault key"
 DB = Annotated[Session, Depends(get_db)]
 Me = Annotated[Principal, Depends(get_principal)]
 Human = Annotated[Principal, Depends(require_human)]
@@ -66,7 +66,10 @@ def _own_entry(db: Session, entry_id: str, p: Principal) -> VaultEntry:
 
 
 @router.put("/keys/me")
-def put_my_key(body: KeyIn, p: Human, db: DB, fresh: Annotated[bool, Depends(recent_auth)]) -> dict:
+def put_my_key(body: KeyIn, p: Human, db: DB) -> dict:
+    # Recent sign-in from the shared core check (core/auth.py: Principal.auth_time from the verified token's
+    # auth_time, iat as fallback; dev tokens fresh unless `at=`), same 5-minute window and answer as before.
+    fresh = is_recent_auth(p)
     try:
         k, replaced = keys.set_key(db, p.user_id, body.public_key, body.expected_fingerprint, fresh)
     except ValueError as exc:
@@ -77,7 +80,7 @@ def put_my_key(body: KeyIn, p: Human, db: DB, fresh: Annotated[bool, Depends(rec
             "code": "key_exists", "message": str(exc),
             "current_fingerprint": keys.fingerprint(cur.public_key) if cur else None}) from exc
     except keys.ReauthRequired as exc:
-        raise HTTPException(status_code=401, detail=REAUTH_DETAIL) from exc
+        raise HTTPException(status_code=401, detail=reauth_detail(REAUTH_ACTION)) from exc
     return {**keys.key_dict(k), "replaced": replaced}
 
 

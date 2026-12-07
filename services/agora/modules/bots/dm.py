@@ -149,9 +149,11 @@ def dispatch_dm(db: Session, payload: dict[str, Any], now: datetime | None = Non
 
 def _call_third_party_dm(db: Session, bot: Bot, row: BotDm, sender: User, payload: dict[str, Any], text: str,
                          now: datetime) -> bool:
-    from .service import _rate_ok
+    from .service import _rate_ok, agents_paused
 
     rate_key = f"dm:{row.id}"[:64]
+    if agents_paused(db):  # third-pass N15
+        return False
     if not bot.webhook_url or not bot.webhook_secret_enc or not _rate_ok(db, bot, rate_key, now):
         return False
     db.add(BotCall(bot_id=bot.id, group_id=rate_key, at=now))

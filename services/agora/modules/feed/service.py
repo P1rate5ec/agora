@@ -223,7 +223,8 @@ def suggestions(db: Session, viewer: User, limit: int = 5) -> dict[str, Any]:
         exclude = _blocked(db, viewer.id) | {viewer.id}
         exclude |= _muted(db, viewer.id)
         try:
-            hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit, viewer_id=viewer.id)
+            hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit, viewer_id=viewer.id,
+                                  basis="matching")  # own-profile query; why is visibility-filtered (N4)
         except TypeError:  # an older matching api without viewer_id
             hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit)
         for r in hits:
@@ -251,6 +252,10 @@ def follow(db: Session, viewer: User, target_id: str, on: bool = True) -> None:
     if target is None or not target.mastodon_account_id or target.id == viewer.id:
         raise NotFound("user not found")
     if _is_blocked(db, viewer.id, target.id):
+        raise Forbidden("not allowed")
+    if on and not _teen_ok(db, viewer.id, target.id):
+        # Third-pass N8: the teen rule (share a group or be connected) applies to follows as to every other contact
+        # path. Same neutral answer as a block. Unfollowing is always allowed.
         raise Forbidden("not allowed")
     bridge = get_social_bridge()
     if on:
@@ -292,11 +297,19 @@ def create_post(db: Session, viewer: User, text: str, visibility: str = "public"
     if visibility not in ("public", "unlisted", "private"):
         raise BadRequest("bad visibility")
     _check_post_text(text)
+    text = _safe_mentions(db, viewer, text)
     from agora.core.bridge import post_status_and_publish
 
     sid = post_status_and_publish(db, viewer.id, require_account(viewer), text, visibility)
     events.publish(db, "feed.posted", {"user_id": viewer.id, "status_id": sid})
     return {"status_id": sid}
+
+
+def _safe_mentions(db: Session, viewer: User, text: str) -> str:
+    """Review safety #1: no @mention reaches a younger member the author may not contact (mentions.py)."""
+    from .mentions import guard_mentions
+
+    return guard_mentions(db, viewer, text, lambda a, b: _teen_ok(db, a, b) and not _is_blocked(db, a, b))
 
 
 def _check_post_text(text: str) -> None:
@@ -325,6 +338,7 @@ def share_summary(db: Session, viewer: User, group_id: str, text: str, visibilit
             raise BadRequest("text not allowed: " + ", ".join(reasons))
     except ImportError:
         pass
+    text = _safe_mentions(db, viewer, text)
     from agora.core.bridge import post_status_and_publish
 
     sid = post_status_and_publish(db, viewer.id, require_account(viewer), text, visibility)

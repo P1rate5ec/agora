@@ -57,6 +57,10 @@ def connect(db: Session, user_id: str, source: str, consent: bool, account_id: s
     if conn is None:
         conn = IntegrationConnection(user_id=user_id, source=source)
         db.add(conn)
+    elif conn.account_id != account:
+        # Another account on the same source: works from the old one must not stay mixed in (and be shown as
+        # verified when the new account is the member's signed-in ORCID iD).
+        db.execute(delete(IntegrationWork).where(IntegrationWork.user_id == user_id, IntegrationWork.source == source))
     conn.account_id, conn.status, conn.consent_at, conn.last_error = account, "connected", utcnow(), ""
     db.flush()
     return conn
@@ -138,3 +142,40 @@ def list_works(db: Session, user_id: str, source: str | None = None) -> list[Int
     if source:
         q = q.where(IntegrationWork.source == source)
     return list(db.execute(q.order_by(IntegrationWork.year.desc().nullslast(), IntegrationWork.title)).scalars())
+
+
+VERIFIED_SOURCES = ("orcid", "openalex")
+
+
+def verified_orcid(db: Session, user_id: str) -> str | None:
+    """The ORCID iD the member signed in with (set from the ORCID identity provider's claim at first sign-in), or
+    None. An iD typed into a form is never 'verified': anyone can type anyone's iD."""
+    user = db.get(User, user_id)
+    return (user.orcid or None) if user else None
+
+
+def is_verified(db: Session, c: IntegrationConnection) -> bool:
+    orcid = verified_orcid(db, c.user_id)
+    return bool(orcid) and c.source in VERIFIED_SOURCES and c.account_id.strip() == orcid
+
+
+def import_verified(db: Session, user_id: str, sources: list[str]) -> dict[str, Any]:
+    """Onboarding's optional works import: connect (the request itself is the consent) and sync ORCID / OpenAlex
+    using ONLY the iD from the member's ORCID sign-in, so imported works are tied to an identity ORCID verified.
+    409 without an ORCID sign-in (the member can still connect a source by hand from Profile, unverified)."""
+    orcid = verified_orcid(db, user_id)
+    if not orcid:
+        raise IntegrationError(409, "sign in with ORCID to import verified works; you can add works by hand later")
+    wanted = [s for s in VERIFIED_SOURCES if s in set(sources)]
+    if not wanted:
+        raise IntegrationError(422, "choose orcid and/or openalex")
+    counts: dict[str, int] = {}
+    errors: dict[str, str] = {}
+    for source in wanted:
+        connect(db, user_id, source, True, orcid)
+        try:
+            counts[source] = sync(db, user_id, source)
+        except IntegrationError as exc:  # one source down must not lose the other's works
+            errors[source] = exc.detail
+    return {"orcid": orcid, "imported": counts, "errors": errors,
+            "works": [work_dict(w) | {"verified": True} for w in list_works(db, user_id) if w.source in counts]}

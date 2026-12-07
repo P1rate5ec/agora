@@ -45,3 +45,6 @@ Consumes `feed.status {status_id, account_id, text, created_at, visibility}` (in
 
 ## Stubbed / not done
 Community Notes are not built. Post editing and scheduled posts are not offered (the audit plan allows edit only with defined audit semantics). Likes and reposts notify the author through the bridge poller (no post text in them); replies arrive as mentions. Nothing publishes `feed.status` yet (needs the bridge's Mastodon webhook/stream); until then For You embeds candidate text on the fly. Engagement counts come from the live bridge status, not stored.
+
+## Mentions of younger members (review safety #1)
+`create_post` and `share_summary` pass the text through `mentions.guard_mentions`: a mention of a member the author may not reach (teen rule or a block) has its "@" replaced by the full-width "＠", so the feed engine does not notify or link it. Nothing tells the author which. Lookup failure: every mention is defused (fail closed). No younger member on the feed: no lookup.

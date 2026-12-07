@@ -1,24 +1,34 @@
 """HTTP hardening middleware: request ids + access log (no bodies), security headers, CORS from settings,
-and rate limits by client IP (all requests), for anonymous requests, and per member (see "rate limits" below).
+and rate limits by client IP (all requests), for anonymous requests, and per member (agora.core.ratelimit).
 
 Log hygiene (OPSEC P1-2): logs never say who looked at whom. `RedactingLogFilter` (installed on the app's and
 uvicorn's loggers and handlers) drops client IPs, query strings, and replaces id path segments with `{id}`."""
 from __future__ import annotations
 
 import logging
-import os
 import re
-import threading
 import time
 import uuid
-from collections import deque
-from dataclasses import dataclass
-from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .config import Settings
+from .ratelimit import (  # noqa: F401 - re-exported for existing imports
+    DEFAULT_IP_PER_MINUTE,
+    DEFAULT_USER_PER_MINUTE,
+    DEFAULT_WEBHOOK_PER_MINUTE,
+    WEBHOOK_PATHS,
+    WEBHOOK_REJECTED,
+    AnonRateLimiter,
+    RateLimits,
+    RedisRateLimiter,
+    allow_async,
+    blocked_async,
+    build_rate_limits,
+    check_user_rate,
+    has_plausible_credential,
+)
 
 log = logging.getLogger("agora.http")
 
@@ -99,143 +109,6 @@ def install_log_redaction() -> None:
                 h.addFilter(_REDACTOR)
 
 
-# ---- rate limits (audit H6) ------------------------------------------------------------------------------------
-# Three limits, each a one-minute window:
-#   ip    every request, by client IP (uvicorn runs with --proxy-headers, so behind Caddy this is the real client),
-#         AGORA_IP_RATE_LIMIT_PER_MINUTE (default 600)
-#   anon  requests that carry no plausible credential (no Authorization header, or one that is not a dev token or a
-#         structurally valid JWT), by client IP: settings.anon_rate_limit_per_minute (AGORA_ANON_RATE_LIMIT_PER_MINUTE,
-#         default 120). A junk Authorization header no longer skips it.
-#   user  per signed-in member, applied by the auth dependency after the token is verified,
-#         AGORA_USER_RATE_LIMIT_PER_MINUTE (default 600)
-# 0 disables a limit. With AGORA_REDIS_URL set the counters are shared across processes (fixed window in Redis);
-# AGORA_RATE_LIMIT_REDIS=0 keeps them in-process. If Redis fails, the in-process limiter answers.
-DEFAULT_IP_PER_MINUTE = 600
-DEFAULT_USER_PER_MINUTE = 600
-
-
-def _env_int(name: str, default: int) -> int:
-    try:
-        return int(os.environ.get(name, "") or default)
-    except ValueError:
-        return default
-
-
-class AnonRateLimiter:
-    """Sliding one-minute window per key, in process. Keys whose window is empty are evicted, and a full sweep runs
-    whenever the map grows past `max_keys`, so the map cannot grow without bound."""
-
-    def __init__(self, per_minute: int, max_keys: int = 50_000) -> None:
-        self.per_minute = per_minute
-        self.max_keys = max_keys
-        self._hits: dict[str, deque[float]] = {}
-        self._lock = threading.Lock()
-
-    def __len__(self) -> int:
-        return len(self._hits)
-
-    def _sweep(self, now: float) -> None:
-        for key in list(self._hits):
-            q = self._hits[key]
-            while q and q[0] <= now - 60:
-                q.popleft()
-            if not q:
-                del self._hits[key]
-
-    def allow(self, key: str, now: float | None = None) -> bool:
-        if self.per_minute <= 0:
-            return True
-        now = time.monotonic() if now is None else now
-        with self._lock:
-            q = self._hits.get(key)
-            if q is not None:
-                while q and q[0] <= now - 60:
-                    q.popleft()
-            if q is None or not q:
-                if len(self._hits) >= self.max_keys:
-                    self._sweep(now)
-                q = self._hits[key] = deque()
-            if len(q) >= self.per_minute:
-                return False
-            q.append(now)
-            return True
-
-
-class RedisRateLimiter:
-    """Fixed one-minute window shared by every process (INCR + EXPIRE). Falls back to `fallback` when Redis fails."""
-
-    def __init__(self, client: Any, scope: str, per_minute: int, fallback: AnonRateLimiter) -> None:
-        self.client, self.scope, self.per_minute, self.fallback = client, scope, per_minute, fallback
-
-    def allow(self, key: str, now: float | None = None) -> bool:
-        if self.per_minute <= 0:
-            return True
-        window = int((time.time() if now is None else now) // 60)
-        rkey = f"agora:rl:{self.scope}:{window}:{key}"
-        try:
-            pipe = self.client.pipeline()
-            pipe.incr(rkey)
-            pipe.expire(rkey, 120)
-            count = int(pipe.execute()[0])
-        except Exception as exc:  # noqa: BLE001 - Redis down: limit in process instead of failing open or closed
-            log.warning("rate limiter: redis unavailable (%s), using the in-process limiter", type(exc).__name__)
-            return self.fallback.allow(key)
-        return count <= self.per_minute
-
-
-@dataclass
-class RateLimits:
-    ip: Any
-    anon: Any
-    user: Any
-
-
-def _redis_client(settings: Settings) -> Any:
-    if not settings.redis_url or os.environ.get("AGORA_RATE_LIMIT_REDIS", "1").strip() in ("0", "false"):
-        return None
-    try:
-        import redis
-
-        return redis.Redis.from_url(settings.redis_url, socket_timeout=0.5, socket_connect_timeout=0.5)
-    except Exception as exc:  # noqa: BLE001 - missing package or bad URL: in-process limits
-        log.warning("rate limiter: no redis client (%s)", type(exc).__name__)
-        return None
-
-
-def build_rate_limits(settings: Settings, redis_client: Any = None) -> RateLimits:
-    per = {"ip": _env_int("AGORA_IP_RATE_LIMIT_PER_MINUTE", DEFAULT_IP_PER_MINUTE),
-           "anon": settings.anon_rate_limit_per_minute,
-           "user": _env_int("AGORA_USER_RATE_LIMIT_PER_MINUTE", DEFAULT_USER_PER_MINUTE)}
-    client = redis_client if redis_client is not None else _redis_client(settings)
-    built: dict[str, Any] = {}
-    for scope, n in per.items():
-        local = AnonRateLimiter(n)
-        built[scope] = RedisRateLimiter(client, scope, n, local) if client is not None else local
-    return RateLimits(**built)
-
-
-def has_plausible_credential(authorization: str | None) -> bool:
-    """True for "Bearer dev:..." or a bearer token that passes the JWT structure check. Anything else counts as
-    anonymous for the rate limit (whether it is VALID is decided later by the auth dependency)."""
-    if not authorization or not authorization.lower().startswith("bearer "):
-        return False
-    token = authorization.split(" ", 1)[1].strip()
-    if token.startswith("dev:"):
-        return True
-    from .auth import MalformedToken, precheck_jwt
-
-    try:
-        precheck_jwt(token)
-    except MalformedToken:
-        return False
-    return True
-
-
-def check_user_rate(request: Any, user_id: str) -> bool:
-    """Per-member limit, called by the auth dependency after the token is verified. True = allowed."""
-    limits = getattr(getattr(getattr(request, "app", None), "state", None), "rate_limits", None)
-    return limits is None or limits.user.allow(f"u:{user_id}")
-
 
 def _too_many(rid: str, path: str) -> JSONResponse:
     resp = JSONResponse(status_code=429, content={"detail": "too many requests"}, headers={"Retry-After": "60"})
@@ -255,14 +128,23 @@ def install_middleware(app: FastAPI, settings: Settings) -> None:
         if len(rid) > 64 or not rid.replace("-", "").isalnum():
             rid = uuid.uuid4().hex
         start = time.perf_counter()
+        hook_client: str | None = None
         if request.method != "OPTIONS":
             client = request.client.host if request.client else "unknown"
-            if not limits.ip.allow(f"ip:{client}"):
-                return _too_many(rid, request.url.path)
-            if not has_plausible_credential(request.headers.get("authorization")) and not limits.anon.allow(
-                    f"anon:{client}"):
-                return _too_many(rid, request.url.path)
+            if request.method == "POST" and limits.webhook is not None and WEBHOOK_PATHS.match(request.url.path):
+                if await blocked_async(limits.webhook_fail, f"whf:{client}") or not await allow_async(
+                        limits.webhook, f"wh:{client}"):
+                    return _too_many(rid, request.url.path)
+                hook_client = client
+            else:
+                if not await allow_async(limits.ip, f"ip:{client}"):
+                    return _too_many(rid, request.url.path)
+                if not has_plausible_credential(request.headers.get("authorization")) and not await allow_async(
+                        limits.anon, f"anon:{client}"):
+                    return _too_many(rid, request.url.path)
         response = await call_next(request)
+        if hook_client is not None and response.status_code in WEBHOOK_REJECTED:
+            await allow_async(limits.webhook_fail, f"whf:{hook_client}")  # unverified: counts like anonymous traffic
         _decorate(response, rid, request.url.path)
         # Path only, ids replaced: no query string (may carry tokens), no member ids, no client IP, never bodies.
         log.info("rid=%s %s %s %s %.1fms", rid, request.method, redact_path(request.url.path), response.status_code,

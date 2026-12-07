@@ -61,7 +61,8 @@ def test_overview_reports_credentials_and_checkup(client, kc, member):
 def test_fresh_member_has_open_checkup(client, kc, member):
     o = client.get("/v1/security/overview", headers=auth(member)).json()
     assert o["two_factor"] is False and o["recovery_codes"] is False
-    assert {i["key"] for i in o["checkup"] if not i["done"]} == {"two_factor", "recovery_codes", "passkey"}
+    # login_alerts is open until Agora actually receives Keycloak's sign-in events (third-pass N16; was always "on")
+    assert {i["key"] for i in o["checkup"] if not i["done"]} == {"two_factor", "recovery_codes", "passkey", "login_alerts"}
 
 
 def test_sessions_hide_ips_mark_current_and_end_own_only(client, kc, member, make_user):
@@ -80,7 +81,7 @@ def test_sessions_hide_ips_mark_current_and_end_own_only(client, kc, member, mak
     assert kc.sessions["sub-bob"]
     assert client.delete("/v1/security/sessions/s1", headers=auth(member)).json() == {"ended": True}
     assert [s["id"] for s in kc.sessions["sub-ada"]] == ["s2"]
-    assert client.post("/v1/security/sign-out-everywhere", headers=auth(member)).json() == {"ended": 1}
+    assert client.post("/v1/security/sign-out-everywhere", headers=auth(member)).json()["ended"] == 1  # N6: the answer also lists what else was revoked
     assert kc.sessions["sub-ada"] == [] and kc.sessions["sub-bob"]
 
 
@@ -245,3 +246,53 @@ def test_prune_job_and_user_deleted(db, member):
 def test_security_summary_api(db, kc, member):
     s = sec_api.security_summary(db, member.id)
     assert s["available"] is True and s["two_factor"] is False and "recovery_codes" in s["open_items"]
+
+
+def test_admin_client_sets_and_removes_a_realm_role_idempotently():
+    """Third-pass N1: the engine sign-in role. Role representations come from the user's available/assigned lists."""
+    assigned: list[dict] = []
+    seen: list[tuple[str, str]] = []
+    rep = {"id": "r1", "name": "agora-member"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 300})
+        seen.append((request.method, request.url.path))
+        p = request.url.path
+        if p.endswith("/users/ghost"):
+            return httpx.Response(404)
+        if p.endswith("/users/u1"):
+            return httpx.Response(200, json={"id": "u1"})
+        if p.endswith("/role-mappings/realm/available"):
+            return httpx.Response(200, json=[] if assigned else [rep, {"id": "x", "name": "other"}])
+        if p.endswith("/role-mappings/realm") and request.method == "GET":
+            return httpx.Response(200, json=list(assigned))
+        if request.method == "POST":
+            assigned[:] = json.loads(request.content)
+            return httpx.Response(204)
+        if request.method == "DELETE":
+            assert json.loads(request.content) == [rep]
+            assigned.clear()
+            return httpx.Response(204)
+        return httpx.Response(500)
+
+    k = keycloak.KeycloakAdmin("http://kc", "agora", "c", "s", transport=httpx.MockTransport(handler))
+    assert k.set_realm_role("u1", "agora-member", True) is True and assigned == [rep]
+    assert k.set_realm_role("u1", "agora-member", True) is False  # already there
+    assert k.has_realm_role("u1", "agora-member")
+    assert k.set_realm_role("u1", "agora-member", False) is True and assigned == []
+    assert k.set_realm_role("u1", "agora-member", False) is False
+    assert k.set_realm_role("ghost", "agora-member", True) is False  # deleted identity: nothing to do
+
+
+def test_admin_client_reports_a_missing_role_instead_of_silently_granting_nothing():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 300})
+        if request.url.path.endswith("/users/u1"):
+            return httpx.Response(200, json={"id": "u1"})
+        return httpx.Response(200, json=[])
+
+    k = keycloak.KeycloakAdmin("http://kc", "agora", "c", "s", transport=httpx.MockTransport(handler))
+    with pytest.raises(keycloak.KeycloakUnavailable):
+        k.set_realm_role("u1", "agora-member", True)

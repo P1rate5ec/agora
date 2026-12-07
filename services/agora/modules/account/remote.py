@@ -4,6 +4,7 @@ Nothing here calls an engine inside the caller's transaction. A lifecycle change
 engine (`account.remote_state`, payload {user_id, target}); after commit (and from the worker, with backoff) the
 handler reads the account's CURRENT status and converges that engine to it:
 - status banned / deactivated -> chat user deactivated, feed account suspended;
+- status banned / deactivated, or the age check not passed (third-pass N5) -> off, as above;
 - status active / pending -> chat user reactivated, feed account unsuspended (when the bridge supports it);
 - status deleted -> nothing (erasure.py owns chat scrub and feed deletion).
 Because the handler applies the current state, rows may run late, twice or out of order (ban, then unban, then a
@@ -21,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import sideeffects
+from agora.core.auth import age_passed
 from agora.core.bridge import get_chat_bridge, get_social_bridge
 from agora.core.ids import new_id
 from agora.core.models import User
@@ -39,6 +41,25 @@ def _engine_id(user: User, target: str) -> str | None:
     return user.zulip_user_id if target == "chat" else user.mastodon_account_id
 
 
+def _has_target(user: User, target: str) -> bool:
+    """Queue a row for this engine? The feed also when no account is linked but the member has an e-mail: the
+    engine makes the account at the first single sign-on, so one may exist that Agora never linked (third-pass N1).
+    The handler looks it up by exact e-mail at run time."""
+    if _engine_id(user, target):
+        return True
+    return target == "feed" and bool(user.email) and not user.is_agent
+
+
+def _feed_ids(user: User) -> list[str]:
+    """The linked feed account, or the unlinked accounts with exactly this member's e-mail (bridge lookup)."""
+    if user.mastodon_account_id:
+        return [user.mastodon_account_id]
+    finder = getattr(get_social_bridge(), "find_accounts", None)
+    if finder is None or not user.email:
+        return []
+    return [str(a["id"]) for a in finder(email=user.email)]
+
+
 def sync(db: Session, user: User) -> list[str]:
     """Queue convergence of every engine the account exists on to its current status. Returns the row ids.
 
@@ -46,7 +67,7 @@ def sync(db: Session, user: User) -> list[str]:
     so deduping on a pending row could lose the newest change."""
     out: list[str] = []
     for target in TARGETS:
-        if not _engine_id(user, target):
+        if not _has_target(user, target):
             continue
         rid = sideeffects.enqueue(db, KIND, {"user_id": user.id, "target": target},
                                   key=_key_prefix(user.id, target) + new_id())
@@ -60,10 +81,13 @@ def apply(db: Session, user_id: str, target: str) -> str:
     user = db.get(User, user_id)
     if user is None or user.status == "deleted" or user.is_agent:
         return "skipped"
+    # Not age-checked (never, cleared, or refused as under 13): no engine access either (third-pass audit N5).
+    off = user.status in OFF_STATUSES or not age_passed(user)
+    if target == "feed":
+        return _apply_feed(user, off)
     engine_id = _engine_id(user, target)
     if not engine_id:
         return "skipped"
-    off = user.status in OFF_STATUSES
     if target == "chat":
         chat = get_chat_bridge()
         if off:
@@ -74,17 +98,20 @@ def apply(db: Session, user_id: str, target: str) -> str:
             return "unsupported"
         fn(engine_id)
         return "reactivated"
-    if target == "feed":
-        social = get_social_bridge()
-        if off:
-            social.suspend_account(engine_id)
-            return "suspended"
-        fn = getattr(social, "unsuspend_account", None)
-        if fn is None:
-            return "unsupported"
-        fn(engine_id)
-        return "unsuspended"
     raise ValueError("unknown engine target")
+
+
+def _apply_feed(user: User, off: bool) -> str:
+    ids = _feed_ids(user)
+    if not ids:
+        return "skipped"
+    social = get_social_bridge()
+    fn = social.suspend_account if off else getattr(social, "unsuspend_account", None)
+    if fn is None:
+        return "unsupported"
+    for engine_id in ids:
+        fn(engine_id)
+    return "suspended" if off else "unsuspended"
 
 
 def _latest(db: Session, user_id: str, target: str) -> sideeffects.SideEffect | None:
@@ -102,10 +129,11 @@ def status(db: Session, user_id: str) -> dict[str, Any]:
     out: dict[str, Any] = {}
     ok = True
     for target in TARGETS:
-        if user is None or not _engine_id(user, target):
+        row = _latest(db, user_id, target) if user is not None else None
+        # No linked account, and no unfinished unlinked-feed lookup: nothing on that engine to wait for.
+        if (user is None or not _engine_id(user, target)) and (row is None or row.status == "done"):
             out[target] = {"state": "no_account"}
             continue
-        row = _latest(db, user_id, target)
         if row is None:
             out[target] = {"state": "in_sync"}
             continue
@@ -129,7 +157,7 @@ def reconcile(db: Session) -> dict[str, int]:
         seen.add((uid, target))
         latest = _latest(db, uid, target)
         user = db.get(User, uid)
-        if latest is None or latest.status != "dead" or user is None or not _engine_id(user, target):
+        if latest is None or latest.status != "dead" or user is None or not _has_target(user, target):
             continue
         sideeffects.enqueue(db, KIND, {"user_id": uid, "target": target}, key=_key_prefix(uid, target) + new_id())
         requeued += 1

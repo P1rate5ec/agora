@@ -5,9 +5,13 @@ import { useState, type FormEvent } from "react";
 import { groups, requests } from "@/lib/api";
 import { ApiError } from "@/lib/api/http";
 import { search, type SearchResult } from "@/lib/api/search";
-import { groupJoinLink, parseGroupRef } from "@/lib/groupLink";
-import type { GroupMember } from "@/lib/api/groups";
+import { parseGroupRef } from "@/lib/groupLink";
+import type { GroupCard, GroupMember, GroupVisibility } from "@/lib/api/groups";
 import { useApi } from "@/lib/useApi";
+import { InviteLinks, GroupVisibilityForm } from "@/components/groups/InviteLinks";
+import { GroupBans } from "@/components/groups/GroupBans";
+import { GroupPreviewCard, JoinByLink } from "@/components/groups/JoinPreview";
+import { MembershipBadge } from "@/components/groups/MembershipState";
 
 function errText(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
@@ -45,18 +49,27 @@ export function GroupInvitations({ onJoined }: { onJoined: () => void }) {
   );
 }
 
-/** Ask to join a group (audit Kimi M10): paste an invite link, type a group's name, or (old path) its id. A name is
- * looked up with the groups search; an admin approves every request. `initialRef` pre-fills it (the /join/<id> page). */
+/** Join a group (audit Kimi M10). A signed invite link (`/join/<token>`) opens a preview and joins at once. Otherwise
+ * paste a group link, type a group's name, or (old path) its id: a name is looked up with the groups search and an
+ * admin approves every request. `initialRef` pre-fills it (the /join/<ref> page). */
 export function JoinGroupForm({ initialRef = "", fromLink = false }: { initialRef?: string; fromLink?: boolean }) {
+  const initial = parseGroupRef(initialRef);
+  const [token, setToken] = useState<string | null>(fromLink && initial.kind === "token" ? initial.token : null);
+  if (token) return <JoinByLink token={token} />;
+  return <AskToJoinForm initialRef={initialRef} fromLink={fromLink} onToken={setToken} />;
+}
+
+function AskToJoinForm({ initialRef, fromLink, onToken }: { initialRef: string; fromLink: boolean; onToken: (t: string) => void }) {
   const [ref, setRef] = useState(initialRef);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<SearchResult[] | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string; href?: string } | null>(null);
   const linkId = fromLink ? parseGroupRef(initialRef) : null;
-  // Opening a link to a group I am already in: say so and link to it (members can read the group, others get 403/404).
-  const already = useApi(
-    () => (linkId?.kind === "id" ? groups.get(linkId.id).then((g) => g, () => null) : Promise.resolve(null)),
+  // Opening `/join/<group id>`: show the group's card and my state when I may see it (public groups, or groups I am
+  // in, invited to, asked to join, removed or banned from); otherwise the plain form (same as an unknown group).
+  const preview = useApi<GroupCard | null>(
+    () => (linkId?.kind === "id" ? groups.preview(linkId.id).catch(() => null) : Promise.resolve(null)),
     [linkId?.kind === "id" ? linkId.id : ""],
   );
 
@@ -65,6 +78,7 @@ export function JoinGroupForm({ initialRef = "", fromLink = false }: { initialRe
     try {
       await groups.requestJoin(groupId, note.trim());
       setMsg({ ok: true, text: "Request sent. A group admin will answer." });
+      if (preview.data) preview.reload();
       setRef("");
       setNote("");
       setFound(null);
@@ -81,6 +95,7 @@ export function JoinGroupForm({ initialRef = "", fromLink = false }: { initialRe
     setMsg(null);
     const parsed = parseGroupRef(ref);
     if (parsed.kind === "empty") return;
+    if (parsed.kind === "token") return onToken(parsed.token);
     if (parsed.kind === "id") return ask(parsed.id);
     setBusy(true);
     try {
@@ -97,18 +112,20 @@ export function JoinGroupForm({ initialRef = "", fromLink = false }: { initialRe
     }
   }
 
-  if (already.data) {
+  if (preview.data) {
     return (
-      <section className="card stack" aria-labelledby="join-h" style={{ marginTop: 24 }}>
-        <h2 id="join-h">You are already a member of {already.data.name}</h2>
-        <div className="row"><Link className="btn btn-primary" href={`/chats/${encodeURIComponent(already.data.id)}`}>Open the group</Link></div>
+      <section className="stack" aria-labelledby="join-h" style={{ marginTop: 24 }}>
+        <h2 id="join-h" className="sr-only">Join {preview.data.name}</h2>
+        <GroupPreviewCard card={preview.data} onAsk={ask} busy={busy} />
+        {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</p>}
       </section>
     );
   }
   return (
     <form className="card stack" onSubmit={submit} aria-labelledby="join-h" style={{ marginTop: 24 }}>
       <h2 id="join-h">Ask to join a group</h2>
-      <p className="small muted">Paste the invite link a member shared with you, or search by the group&apos;s name.</p>
+      <p className="small muted">Paste the invite link someone sent you, or search public groups by name.{" "}
+        <Link href="/groups/explore">Browse public groups</Link></p>
       <div className="field">
         <label htmlFor="join-id">Invite link or group name</label>
         <input id="join-id" required value={ref} placeholder="https://…/join/… or a group name" autoComplete="off"
@@ -120,7 +137,7 @@ export function JoinGroupForm({ initialRef = "", fromLink = false }: { initialRe
       </div>
       <div className="row">
         <button className="btn btn-sm btn-primary" type="submit" disabled={!ref.trim() || busy}>
-          {parseGroupRef(ref).kind === "name" ? "Find group" : "Ask to join"}
+          {parseGroupRef(ref).kind === "name" ? "Find group" : parseGroupRef(ref).kind === "token" ? "Open invite" : "Ask to join"}
         </button>
         {msg && <span role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</span>}
       </div>
@@ -128,7 +145,7 @@ export function JoinGroupForm({ initialRef = "", fromLink = false }: { initialRe
         <ul className="stack plain" aria-label="Groups found">
           {found.map((g) => (
             <li key={g.id} className="spread">
-              <span><strong>{g.title}</strong>{g.snippet ? <span className="small muted"> {g.snippet}</span> : null}</span>
+              <span><strong>{g.title}</strong>{g.state ? <> <MembershipBadge state={g.state} /></> : null}{g.snippet ? <span className="small muted"> {g.snippet}</span> : null}</span>
               {g.member
                 ? <Link className="btn btn-sm" href={`/chats/${encodeURIComponent(g.id)}`} aria-label={`Open ${g.title}`}>Open</Link>
                 : <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => ask(g.id)} aria-label={`Ask to join ${g.title}`}>Ask to join</button>}
@@ -141,7 +158,9 @@ export function JoinGroupForm({ initialRef = "", fromLink = false }: { initialRe
 }
 
 /** Admin tools on a group page: invite a connection, answer join requests. */
-export function GroupAdminPanel({ groupId, members, onChange }: { groupId: string; members: GroupMember[]; onChange: () => void }) {
+export function GroupAdminPanel({ groupId, members, onChange, visibility = "private" }: {
+  groupId: string; members: GroupMember[]; onChange: () => void; visibility?: GroupVisibility;
+}) {
   const conns = useApi(() => requests.connections(), []);
   const reqs = useApi(() => groups.joinRequests(groupId), [groupId]);
   const [pick, setPick] = useState("");
@@ -170,7 +189,9 @@ export function GroupAdminPanel({ groupId, members, onChange }: { groupId: strin
   return (
     <section className="card stack" style={{ marginTop: 16 }} aria-labelledby="admin-h">
       <h2 id="admin-h">Members: invite and approve</h2>
-      <InviteLink groupId={groupId} />
+      <InviteLinks groupId={groupId} />
+      <GroupVisibilityForm groupId={groupId} initial={visibility} />
+      <h3 style={{ margin: 0 }}>Invite a connection</h3>
       <form className="row" onSubmit={invite} aria-label="Invite a connection">
         <label htmlFor="invite-pick" className="sr-only">Connection to invite</label>
         <select id="invite-pick" value={pick} onChange={(e) => setPick(e.target.value)} required>
@@ -183,7 +204,8 @@ export function GroupAdminPanel({ groupId, members, onChange }: { groupId: strin
         <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }} aria-label="Join requests">
           {reqs.data!.map((r) => (
             <li key={r.id} className="spread">
-              <span><strong>{r.display_name}</strong> asks to join{r.note ? `: ${r.note}` : ""}</span>
+              <span><strong>{r.display_name}</strong> asks to join{r.note ? `: ${r.note}` : ""}
+                {r.was_removed && <span className="tag">Removed before</span>}</span>
               <div className="row">
                 <button type="button" className="btn btn-sm btn-primary" onClick={() => decide(r.id, true)}>Approve</button>
                 <button type="button" className="btn btn-sm" onClick={() => decide(r.id, false)}>Decline</button>
@@ -193,30 +215,7 @@ export function GroupAdminPanel({ groupId, members, onChange }: { groupId: strin
         </ul>
       )}
       {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</p>}
+      <GroupBans groupId={groupId} members={members} onChange={onChange} />
     </section>
-  );
-}
-
-/** The group's invite link with a copy button (audit Kimi M10: no raw id to pass around). */
-function InviteLink({ groupId }: { groupId: string }) {
-  const link = groupJoinLink(groupId);
-  const [copied, setCopied] = useState<boolean | null>(null);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
-  return (
-    <div className="stack">
-      <p className="small muted flush">Invite link to share (people who open it can ask to join; you approve them below):</p>
-      <div className="row">
-        <code className="small" style={{ overflowWrap: "anywhere" }}>{link}</code>
-        <button type="button" className="btn btn-sm" onClick={copy}>Copy link</button>
-        {copied !== null && <span role="status" className="small">{copied ? "Copied." : "Copy failed: select the link and copy it."}</span>}
-      </div>
-    </div>
   );
 }

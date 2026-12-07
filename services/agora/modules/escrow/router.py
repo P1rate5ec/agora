@@ -201,18 +201,18 @@ def sign(deal_id: str, p: AdultHuman, db: DB) -> dict:
 
 
 @router.post("/deals/{deal_id}/pubkey")
-def pubkey(deal_id: str, body: PubkeyIn, p: Human, db: DB) -> dict:
+def pubkey(deal_id: str, body: PubkeyIn, p: AdultHuman, db: DB) -> dict:
     service.set_pubkey(db, deal_id, p.user_id, body.pubkey, body.payout_address)
     return _view(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/seller-account")
-def seller_account(deal_id: str, body: SellerAccountIn, p: Human, db: DB) -> dict:
+def seller_account(deal_id: str, body: SellerAccountIn, p: AdultHuman, db: DB) -> dict:
     return service.onboard_seller(db, deal_id, p.user_id, body.country, body.return_url, body.refresh_url)
 
 
 @router.post("/deals/{deal_id}/cancel")
-def cancel(deal_id: str, p: Human, db: DB) -> dict:
+def cancel(deal_id: str, p: AdultHuman, db: DB) -> dict:
     service.cancel(db, deal_id, p.user_id)
     return _view(db, deal_id, p.user_id)
 
@@ -231,20 +231,20 @@ def check_funding(deal_id: str, p: Anyone, db: DB) -> dict:
 
 
 @router.post("/deals/{deal_id}/start")
-def start(deal_id: str, p: Human, db: DB) -> dict:
+def start(deal_id: str, p: AdultHuman, db: DB) -> dict:
     service.start(db, deal_id, p.user_id)
     return _view(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/milestones/{milestone_id}/deliver")
-def deliver(deal_id: str, milestone_id: str, body: DeliverIn, p: Human,
+def deliver(deal_id: str, milestone_id: str, body: DeliverIn, p: AdultHuman,
             db: DB) -> dict:
     service.deliver(db, deal_id, milestone_id, p.user_id, body.file_hashes, body.seal_id, body.note)
     return _view(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/milestones/{milestone_id}/approve")
-def approve(deal_id: str, milestone_id: str, p: Human, db: DB,
+def approve(deal_id: str, milestone_id: str, p: AdultHuman, db: DB,
             idempotency_key: Annotated[str | None, Header()] = None) -> dict:
     settlement.approve_release(db, deal_id, milestone_id, p.user_id, idempotency_key)
     _commit_payouts(db)
@@ -257,13 +257,13 @@ def psbt(deal_id: str, milestone_id: str, p: Human, db: DB) -> dict:
 
 
 @router.post("/deals/{deal_id}/milestones/{milestone_id}/cosign")
-def cosign(deal_id: str, milestone_id: str, p: Human, db: DB, body: CosignIn | None = None) -> dict:
+def cosign(deal_id: str, milestone_id: str, p: AdultHuman, db: DB, body: CosignIn | None = None) -> dict:
     settlement.cosign(db, deal_id, milestone_id, p.user_id, body.psbt if body else None)
     return _view(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/dispute")
-def dispute(deal_id: str, body: DisputeIn, p: Human, db: DB) -> dict:
+def dispute(deal_id: str, body: DisputeIn, p: AdultHuman, db: DB) -> dict:
     return settlement.open_dispute(db, deal_id, p.user_id, body.statement)
 
 
@@ -276,7 +276,7 @@ def mediator(dispute_id: str, body: MediatorIn, p: Moderator,
 
 
 @router.post("/disputes/{dispute_id}/resolve")
-def resolve(dispute_id: str, body: ResolutionIn, p: Human,
+def resolve(dispute_id: str, body: ResolutionIn, p: AdultHuman,
             db: DB) -> dict:
     out = settlement.resolve_local(db, dispute_id, p.user_id, p.is_moderator, body.buyer_bps, body.seller_bps)
     if p.is_moderator:
@@ -321,19 +321,19 @@ def deal_card(deal_id: str, p: Anyone, db: DB) -> dict:
 
 
 @router.patch("/deals/{deal_id}/card")
-def edit_card(deal_id: str, body: CardIn, p: Human, db: DB) -> dict:
+def edit_card(deal_id: str, body: CardIn, p: AdultHuman, db: DB) -> dict:
     dealcard.update_card(db, deal_id, p.user_id, body.model_dump(exclude_none=True))
     return dealcard.build_card(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/arbiter")
-def name_arbiter(deal_id: str, body: ArbiterIn, p: Human, db: DB) -> dict:
+def name_arbiter(deal_id: str, body: ArbiterIn, p: AdultHuman, db: DB) -> dict:
     dealcard.nominate_arbiter(db, deal_id, p.user_id, body.arbiter_id)
     return dealcard.build_card(db, deal_id, p.user_id)
 
 
 @router.post("/deals/{deal_id}/arbiter/respond")
-def arbiter_respond(deal_id: str, body: ArbiterRespondIn, p: Human, db: DB) -> dict:
+def arbiter_respond(deal_id: str, body: ArbiterRespondIn, p: AdultHuman, db: DB) -> dict:
     dealcard.respond_arbiter(db, deal_id, p.user_id, body.accept, body.pubkey)
     if not body.accept:  # a declined arbiter no longer sees the card
         return {"deal_id": deal_id, "your_role": None, "arbiter": {"user_id": p.user_id, "status": "declined"}}
@@ -341,7 +341,7 @@ def arbiter_respond(deal_id: str, body: ArbiterRespondIn, p: Human, db: DB) -> d
 
 
 @router.post("/deals/{deal_id}/arbiter/decide")
-def arbiter_decide(deal_id: str, body: ArbiterDecisionIn, p: Human, db: DB) -> dict:
+def arbiter_decide(deal_id: str, body: ArbiterDecisionIn, p: AdultHuman, db: DB) -> dict:
     out = dealcard.decide(db, deal_id, p.user_id, body.outcome, body.buyer_bps)
     _commit_payouts(db)
     return _settled(db, out)
@@ -360,12 +360,12 @@ class StrikeIn(BaseModel):
 
 
 @router.post("/deals/{deal_id}/arbiter/draw")
-def arbiter_draw(deal_id: str, p: Human, db: DB) -> dict:
+def arbiter_draw(deal_id: str, p: AdultHuman, db: DB) -> dict:
     return {"candidates": arbiterdraw.propose_candidates(db, deal_id, p.user_id)}
 
 
 @router.post("/deals/{deal_id}/arbiter/strike")
-def arbiter_strike(deal_id: str, body: StrikeIn, p: Human, db: DB) -> dict:
+def arbiter_strike(deal_id: str, body: StrikeIn, p: AdultHuman, db: DB) -> dict:
     return arbiterdraw.strike(db, deal_id, p.user_id, body.candidate_id)
 
 

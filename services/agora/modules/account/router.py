@@ -20,12 +20,14 @@ from agora.core.auth import (
     require_admin,
     require_human,
     require_moderator,
+    require_recent_auth,
 )
 from agora.core.config import get_settings
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
 from agora.modules.staffaudit import api as staffaudit
+from agora.modules.tripwire.api import exports_open
 
 from . import agegate, erasure, feedlink, lifecycle, remote, service, webhook
 from . import export as bundle
@@ -59,6 +61,7 @@ def keycloak_events(request: Request, raw: bytes = Depends(_raw_body), db: Sessi
     try:
         webhook.verify(raw, request.headers.get(webhook.TS_HEADER), request.headers.get(webhook.SIG_HEADER),
                        request.client.host if request.client else None)
+        webhook.remember(db, request.headers.get(webhook.TS_HEADER), request.headers.get(webhook.SIG_HEADER))
     except webhook.WebhookAuthError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
     try:
@@ -67,6 +70,12 @@ def keycloak_events(request: Request, raw: bytes = Depends(_raw_body), db: Sessi
         raise BadRequest("body must be JSON") from exc
     if not isinstance(body, dict):
         raise BadRequest("body must be a JSON object")
+    try:  # a verified call: the webhook feed of sign-in alerts works (audit N16)
+        from agora.modules.security import api as security
+
+        security.mark_webhook_ok(db)
+    except ImportError:
+        pass
     return handle_keycloak_event(db, body)
 
 
@@ -174,10 +183,11 @@ def confirm_adult(body: ConfirmAdult, p: Principal = HUMAN, db: Session = DB) ->
     return _age_call(agegate.confirm_adult_legacy, user)
 
 
-@router.post("/export", response_model=None)
+@router.post("/export", response_model=None, dependencies=[Depends(exports_open)])  # audit N15 kill switch
 def export(format: str = "json", p: Principal = HUMAN, db: Session = DB) -> dict[str, Any] | Response:
     """Everything Agora holds about the member, plus chat messages and feed posts where available, and a manifest.
     `?format=zip` returns the same as a zip (README.txt, manifest.json, account.json, modules/, chat/, feed/)."""
+    require_recent_auth(p, "download all your data")  # audit N16: a stolen short-lived token is not enough
     data = bundle.build(db, p.user_id)
     if format == "zip":
         return Response(bundle.to_zip(data), media_type="application/zip",
@@ -190,6 +200,7 @@ def delete_me(now: bool = False, p: Principal = HUMAN, db: Session = DB) -> dict
     """Schedules deletion 30 days out (account deactivated meanwhile; cancel with POST /me/cancel-deletion).
     `?now=true` deletes at once (the web asks the member to type DELETE first)."""
     if now:
+        require_recent_auth(p, "delete your account at once")  # audit N16 (the 30-day schedule stays reversible)
         er = erasure.start(db, p.user_id, source="member")
         if er is None:
             raise NotFound("account not found")
@@ -198,26 +209,41 @@ def delete_me(now: bool = False, p: Principal = HUMAN, db: Session = DB) -> dict
     return lifecycle.schedule_deletion(db, p.user_id)
 
 
+def _two_person(db: Session, p: Principal, user_id: str, action: str, reason: str) -> dict[str, Any]:
+    """Review (safety) #3: the direct routes follow the moderation two-person rule (moderation/staff_actions.py).
+    Fails closed (503) when the moderation module is unavailable."""
+    try:
+        from agora.modules.moderation.api import staff_action
+    except ImportError as exc:  # pragma: no cover - moderation is a core module
+        raise HTTPException(503, "moderation is unavailable") from exc
+    return staff_action(db, p.user_id, p.is_admin, user_id, action, reason)
+
+
 @router.post("/admin/users/{user_id}/ban")
 def ban_user(user_id: str, body: BanBody, p: Principal = MOD, db: Session = DB) -> dict[str, Any]:
+    """Two staff members: the first call proposes (status "awaiting_second", nothing changes yet), a call by a
+    different staff member applies the ban. Only an admin may ban an admin."""
     if user_id == p.user_id:
         raise BadRequest("cannot ban yourself")
-    target = db.get(User, user_id)
-    if target is not None and target.is_admin and not p.is_admin:
-        raise HTTPException(403, "only an admin can ban an admin")
-    if service.ban(db, user_id, body.reason, p.user_id) is None:
-        raise NotFound("user not found")
+    out = _two_person(db, p, user_id, "ban", body.reason)
+    if out["state"] == "proposed":
+        staffaudit.record(db, p, "account.ban_proposed", [user_id], ("user", user_id), body.reason)
+        return {"user_id": user_id, "status": "awaiting_second", "report_id": out["report_id"]}
     staffaudit.record(db, p, "account.ban", [user_id], ("user", user_id), body.reason)
     # Engines are updated after commit and retried; "engines" says whether they caught up (audit C6).
-    return {"user_id": user_id, "status": "banned", "engines": remote.status(db, user_id)}
+    return {"user_id": user_id, "status": "banned", "report_id": out["report_id"], "engines": remote.status(db, user_id)}
 
 
 @router.post("/admin/users/{user_id}/unban")
-def unban_user(user_id: str, p: Principal = MOD, db: Session = DB) -> dict[str, Any]:
-    if service.unban(db, user_id, p.user_id) is None:
-        raise NotFound("banned user not found")
-    staffaudit.record(db, p, "account.unban", [user_id], ("user", user_id))
-    return {"user_id": user_id, "status": "active", "engines": remote.status(db, user_id)}
+def unban_user(user_id: str, body: BanBody | None = None, p: Principal = MOD, db: Session = DB) -> dict[str, Any]:
+    """Two staff members, like a ban: first call proposes, a different staff member's call lifts it."""
+    reason = body.reason if body else ""
+    out = _two_person(db, p, user_id, "unban", reason)
+    if out["state"] == "proposed":
+        staffaudit.record(db, p, "account.unban_proposed", [user_id], ("user", user_id), reason)
+        return {"user_id": user_id, "status": "awaiting_second", "report_id": out["report_id"]}
+    staffaudit.record(db, p, "account.unban", [user_id], ("user", user_id), reason)
+    return {"user_id": user_id, "status": "active", "report_id": out["report_id"], "engines": remote.status(db, user_id)}
 
 
 @router.post("/admin/provisioning/retry")

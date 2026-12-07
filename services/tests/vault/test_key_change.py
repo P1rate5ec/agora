@@ -166,21 +166,23 @@ def test_recovery_owner_told_when_contact_changes_key(client, make_user, connect
     assert (owner.id, "security.vault_recovery_contact_key_changed") in {(n["user_id"], n["kind"]) for n in notes}
 
 
-def test_reauth_reads_auth_time_from_real_tokens(monkeypatch):
-    from agora.modules.vault import reauth
+def test_reauth_reads_auth_time_from_real_tokens():
+    """The vault now uses the shared core check (core/auth.py; its own reauth.py was removed at integration). Same
+    reading of real tokens: auth_time, iat only as a fallback, unreadable = not recent; same 5-minute window."""
+    from datetime import UTC, datetime
 
-    monkeypatch.setattr("agora.core.auth.decode_token", lambda t: {"auth_time": int(time.time()) - 60, "iat": 0})
-    assert reauth.is_recent("Bearer x.y.z")
-    monkeypatch.setattr("agora.core.auth.decode_token", lambda t: {"auth_time": int(time.time()) - 900})
-    assert not reauth.is_recent("Bearer x.y.z")
-    monkeypatch.setattr("agora.core.auth.decode_token", lambda t: {"iat": int(time.time())})
-    assert reauth.is_recent("Bearer x.y.z")  # fallback when auth_time is missing
+    from agora.core.auth import Principal, _claims_auth_time, is_recent_auth
 
-    def boom(t):
-        raise ValueError("bad")
+    def recent(claims: dict) -> bool:
+        return is_recent_auth(Principal(user_id="u", roles=set(), is_agent=False, auth_time=_claims_auth_time(claims)))
 
-    monkeypatch.setattr("agora.core.auth.decode_token", boom)
-    assert not reauth.is_recent("Bearer x.y.z") and not reauth.is_recent(None)
+    now = int(time.time())
+    assert recent({"auth_time": now - 60, "iat": 0})
+    assert not recent({"auth_time": now - 900})
+    assert recent({"iat": now})  # fallback when auth_time is missing
+    assert not recent({"auth_time": "garbage"}) and not recent({})
+    assert not is_recent_auth(Principal(user_id="u", roles=set(), is_agent=False, auth_time=None))
+    assert _claims_auth_time({"auth_time": now}) == datetime.fromtimestamp(now, UTC)
 
 
 def test_export_and_delete(client, make_user, connected, db):

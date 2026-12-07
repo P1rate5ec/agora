@@ -17,6 +17,7 @@ from agora.core.ids import utcnow
 
 from . import claim, mail, providers, webpush
 from .models import EmailOutbox, NotificationItem, NotificationPreference, PushDevice, PushOutbox
+from .pushprivacy import GENERIC_PUSH_TITLES, generic_title, prune_items, push_payload, relay_payload  # noqa: F401
 
 log = logging.getLogger("agora.notifications")
 PLATFORMS = ("ios", "android", "web")
@@ -174,9 +175,7 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
             return None
     urgent = immediate or mail.is_security(kind)
     if flags["push"] and (urgent or paused_until(prefs, now) is None):
-        message = {"title": title[:300], "kind": kind, "item_id": item.id if item else None}
-        if prefs.push_include_body and body:
-            message["body"] = body[:200]
+        message = push_payload(prefs, kind, title, body, item.id if item else None, own_test=immediate)
         db.add(PushOutbox(user_id=user_id, item_id=item.id if item else None, message=message,
                           next_attempt_at=now if urgent else (quiet_until(now, prefs) or now)))
         db.flush()
@@ -312,8 +311,9 @@ def process_outbox(db: Session, now: datetime | None = None, limit: int = 200,
     now = now or utcnow()
     stats = {"sent": 0, "retry": 0, "failed": 0, "no_devices": 0, "pruned": 0}
     where = [PushOutbox.user_id == user_id] if user_id else []
+    clock = claim.pass_clock(now)
     for row_id in claim.due_ids(db, PushOutbox, now, limit, *where):
-        _send_one(db, row_id, now, stats, durable)
+        _send_one(db, row_id, clock(), stats, durable)  # each row's lease runs from its own claim time
     db.flush()
     return stats
 

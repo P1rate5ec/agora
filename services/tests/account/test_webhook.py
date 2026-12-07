@@ -73,3 +73,28 @@ def test_ip_allow_list(monkeypatch):
 def test_non_object_body_is_a_400(client):
     raw = b"[1, 2]"
     assert post(client, raw=raw, headers=webhook.sign(raw)).status_code == 400
+
+
+def test_a_signed_call_cannot_be_replayed(client, db):
+    """Review safety #9: within the 5-minute window the same signed call used to be accepted again and again."""
+    from agora.modules.account.models import AccountWebhookReplay
+
+    h = webhook.sign(BODY)
+    assert post(client, headers=h).status_code == 200
+    r = post(client, headers=h)
+    assert r.status_code == 409  # before the fix: 200
+    fresh = webhook.sign(BODY, ts=int(h[webhook.TS_HEADER]) - 1)  # a different (new) signed call is fine
+    assert post(client, headers=fresh).status_code == 200
+    assert db.query(AccountWebhookReplay).count() == 2
+
+
+def test_old_replay_digests_are_purged(db):
+    from agora.modules.account.models import AccountWebhookReplay
+
+    t = time.time()
+    webhook.remember(db, "1", "sha256=aa", now=t - 3 * webhook.WINDOW_SECONDS)
+    webhook.remember(db, "2", "sha256=bb", now=t)
+    assert db.query(AccountWebhookReplay).count() == 1
+    with pytest.raises(webhook.WebhookAuthError) as e:
+        webhook.remember(db, "2", "SHA256=BB ", now=t)
+    assert e.value.status == 409

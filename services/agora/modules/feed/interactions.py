@@ -177,6 +177,8 @@ def compose(db: Session, viewer: User, text: str, visibility: str = "public", me
     if visibility not in AUDIENCES:
         raise BadRequest("bad audience")
     _check_text(text, spoiler_text)
+    # Review safety #1: an @mention never reaches a younger member the author may not contact (posts and replies alike).
+    text = service._safe_mentions(db, viewer, text)
     acct = _acct(viewer)
     if in_reply_to:
         parent = _visible_status(db, viewer, in_reply_to)

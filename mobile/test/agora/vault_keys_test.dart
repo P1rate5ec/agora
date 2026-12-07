@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/api/agora_client.dart';
 import 'package:zulip/agora/api/json_http.dart';
 import 'package:zulip/agora/api/mastodon.dart';
+import 'package:zulip/agora/auth/device_wipe.dart';
 import 'package:zulip/agora/auth/token_provider.dart';
 import 'package:zulip/agora/auth/token_store.dart';
 import 'package:zulip/agora/features/vault_key_change.dart';
@@ -121,6 +122,47 @@ void main() {
     check(find.text('This phone\'s vault key').evaluate()).isNotEmpty();
   });
 
+  testWidgets('vault screen: sign in again as a different member aborts the replace and signs out (review R6)',
+      (tester) async {
+    final fake = FakeBackend();
+    final tokens = _ReauthTokens();
+    final store = MemoryTokenStore()..values[deviceOwnerKey] = 'u1';
+    var puts = 0;
+    fake
+      ..on('GET /v1/vault/entries', <Object>[])
+      ..on('GET /v1/account/me', {'user_id': 'u2', 'age_checked': true})
+      ..on('DELETE /v1/notifications/devices', {'deleted': 0})
+      ..routes['PUT /v1/vault/keys/me'] = (req) {
+        puts++;
+        final body = jsonDecode(req.body) as Map;
+        if (body['expected_fingerprint'] != fpA) {
+          return jsonResp(409, {'detail': {'code': 'key_exists', 'message': 'exists', 'current_fingerprint': fpA}});
+        }
+        if (tokens.again == 0) return jsonResp(401, {'detail': {'code': 'reauth_required', 'max_age': 300}});
+        return {'replaced': true};
+      };
+    final s = AgoraServices(tokens: tokens, store: store, chat: fake.chat,
+      agora: AgoraClient(JsonHttp(baseUrl: Uri.parse('http://api.test'), tokens: tokens, client: fake.client)),
+      mastodon: MastodonClient(JsonHttp(baseUrl: Uri.parse('http://social.test'), tokens: tokens, client: fake.client)));
+    await tester.pumpWidget(AgoraScope(services: s, child: const MaterialApp(home: VaultScreen())));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Replace'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Replace key'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    final before = puts;
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in again'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+    await tester.pumpAndSettle();
+    check(tokens.again).equals(1);
+    check(puts).equals(before);  // no replace under the other member's token
+    check(tokens.signOuts).equals(1);
+    check(store.values[deviceOwnerKey]).equals('u1');
+    check(find.text(differentMemberText).evaluate()).isNotEmpty();
+  });
+
   testWidgets('vault screen: shows the existing key warning with its fingerprint, then this phone\'s key',
       (tester) async {
     final fake = FakeBackend();
@@ -157,6 +199,11 @@ class _ReauthTokens extends TokenProvider {
   @override
   Future<String?> accessToken() async => 'dev:alice';
 
+  int signOuts = 0;
+
   @override
   Future<void> signInAgain() async => again++;
+
+  @override
+  Future<void> signOut() async => signOuts++;
 }

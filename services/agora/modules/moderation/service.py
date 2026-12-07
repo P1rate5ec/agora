@@ -15,7 +15,19 @@ from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
-from . import safety
+from . import reports, safety
+
+# The engine side of blocks (outbox handler bodies, nightly reconcile) lives in engine_blocks.py; these names stay
+# importable from here (handlers.py, api.py, block/unblock below).
+from .engine_blocks import (  # noqa: F401
+    CHAT_BLOCK,
+    FEED_BLOCK,
+    _enqueue_engine_block,
+    apply_chat_block,
+    apply_feed_block,
+    engine_block_key,
+    reconcile_engine_blocks,
+)
 from .models import Appeal, AuditLog, Block, ModAction, RateEvent, Report
 
 log = logging.getLogger("agora.moderation")
@@ -42,6 +54,10 @@ def is_blocked(db: Session, a: str, b: str) -> bool:
 def blocked_ids(db: Session, user_id: str) -> set[str]:
     rows = db.execute(select(Block.blocker_id, Block.blocked_id).where(or_(Block.blocker_id == user_id, Block.blocked_id == user_id))).all()
     return {b if a == user_id else a for a, b in rows}
+
+
+def blocked_by(db: Session, user_id: str) -> set[str]:
+    return set(db.execute(select(Block.blocker_id).where(Block.blocked_id == user_id)).scalars())
 
 
 def blocks_by(db: Session, user_id: str) -> list[Block]:
@@ -78,108 +94,6 @@ def unblock(db: Session, blocker_id: str, blocked_id: str) -> bool:
     return True
 
 
-CHAT_BLOCK, FEED_BLOCK = "moderation.chat_block", "moderation.feed_block"
-
-
-def _enqueue_engine_block(db: Session, blocker_id: str, blocked_id: str) -> None:
-    """Queue the engine side of a block or unblock (outbox: runs after commit, retried by the worker).
-
-    The handlers (moderation/handlers.py) are state-based: they read whether the block exists when they run and set
-    the engines to match, so they are idempotent and a late retry can never re-apply a block that was lifted."""
-    for kind in (CHAT_BLOCK, FEED_BLOCK):
-        sideeffects.enqueue(db, kind, {"blocker_id": blocker_id, "blocked_id": blocked_id},
-                            key=engine_block_key(kind, blocker_id, blocked_id))
-
-
-def engine_block_key(kind: str, blocker_id: str, blocked_id: str) -> str:
-    return f"{kind}:{blocker_id}:{blocked_id}"
-
-
-def _block_row(db: Session, blocker_id: str, blocked_id: str) -> Block | None:
-    return db.execute(select(Block).where(Block.blocker_id == blocker_id, Block.blocked_id == blocked_id)).scalar_one_or_none()
-
-
-def apply_chat_block(db: Session, blocker_id: str, blocked_id: str) -> None:
-    """Outbox handler body. Zulip has no per-pair block, so the strongest engine control is the blocker's mute of the
-    other person (Agora also refuses DMs, requests and calls between them). Raises on engine failure (retried)."""
-    me, target = db.get(User, blocker_id), db.get(User, blocked_id)
-    if not (me and target and me.zulip_user_id and target.zulip_user_id):
-        return
-    if _block_row(db, blocker_id, blocked_id) is not None:
-        get_chat_bridge().set_muted(me.zulip_user_id, target.zulip_user_id, True)
-    elif not safety.is_muted(db, blocker_id, blocked_id):  # a personal mute keeps the chat mute
-        get_chat_bridge().set_muted(me.zulip_user_id, target.zulip_user_id, False)
-
-
-def apply_feed_block(db: Session, blocker_id: str, blocked_id: str) -> None:
-    """Outbox handler body: Mastodon block / unblock to match Agora. Raises on engine failure (retried)."""
-    me, target = db.get(User, blocker_id), db.get(User, blocked_id)
-    if not (me and target and me.mastodon_account_id and target.mastodon_account_id):
-        return
-    social = get_social_bridge()
-    if _block_row(db, blocker_id, blocked_id) is not None:
-        social.block(me.mastodon_account_id, target.mastodon_account_id)
-    elif hasattr(social, "unblock"):
-        social.unblock(me.mastodon_account_id, target.mastodon_account_id)
-
-
-def reconcile_engine_blocks(db: Session) -> dict[str, int]:
-    """Nightly: queue fixes where the chat or feed engine disagrees with Agora's blocks (reconcile module job).
-
-    Where the bridge can list a member's engine state (`list_muted` on chat, `list_blocks` on the feed) the job
-    compares and queues the missing ones, plus engine blocks Agora no longer has (the state-based handlers then lift
-    them). Where it cannot, it re-queues every block whose last engine call never completed (dead, or no done row
-    since the block was made), which covers failed and pre-outbox blocks. Network reads only; fixes go to the outbox."""
-    out = {"checks": 0, "queued": 0, "errors": 0}
-    blocks = list(db.execute(select(Block).order_by(Block.blocker_id)).scalars())
-    by_blocker: dict[str, list[Block]] = {}
-    for b in blocks:
-        by_blocker.setdefault(b.blocker_id, []).append(b)
-    chat, social = get_chat_bridge(), get_social_bridge()
-    specs = ((CHAT_BLOCK, getattr(chat, "list_muted", None), "zulip_user_id"),
-             (FEED_BLOCK, getattr(social, "list_blocks", None), "mastodon_account_id"))
-    for kind, lister, attr in specs:
-        for blocker_id, rows in by_blocker.items():
-            out["checks"] += len(rows)
-            me = db.get(User, blocker_id)
-            if me is None or not getattr(me, attr):
-                continue
-            try:
-                todo = (_diff_listed(db, me, rows, lister, attr) if lister is not None
-                        else [r.blocked_id for r in rows if not _engine_done(db, kind, r)])
-            except Exception:  # noqa: BLE001 - one member's engine read failing must not stop the run
-                log.warning("block reconcile read failed for one member (%s)", kind)
-                out["errors"] += 1
-                continue
-            for blocked_id in todo:
-                if sideeffects.enqueue(db, kind, {"blocker_id": blocker_id, "blocked_id": blocked_id},
-                                       key=engine_block_key(kind, blocker_id, blocked_id)):
-                    out["queued"] += 1
-    db.flush()
-    return out
-
-
-def _diff_listed(db: Session, me: User, rows: list[Block], lister: Any, attr: str) -> list[str]:
-    engine = {str(x) for x in (lister(getattr(me, attr)) or [])}
-    targets = {r.blocked_id: db.get(User, r.blocked_id) for r in rows}
-    missing = [uid for uid, u in targets.items() if u is not None and getattr(u, attr) and str(getattr(u, attr)) not in engine]
-    wanted = {str(getattr(u, attr)) for u in targets.values() if u is not None and getattr(u, attr)}
-    stray = engine - wanted
-    if attr == "zulip_user_id":  # chat: a personal mute legitimately mutes too
-        muted = {str(getattr(u, attr)) for u in (db.get(User, m) for m in safety.muted_ids(db, me.id)) if u is not None}
-        stray -= muted
-    extra = list(db.execute(select(User.id).where(getattr(User, attr).in_(stray))).scalars()) if stray else []
-    return missing + extra
-
-
-def _engine_done(db: Session, kind: str, row: Block) -> bool:
-    key = engine_block_key(kind, row.blocker_id, row.blocked_id)
-    q = select(sideeffects.SideEffect.id).where(sideeffects.SideEffect.key == key,
-                                                sideeffects.SideEffect.status.in_(("done", "pending")))
-    if row.created_at is not None:
-        q = q.where(sideeffects.SideEffect.created_at >= row.created_at)
-    return db.execute(q.limit(1)).first() is not None
-
 
 # ---------------------------------------------------------------- reports
 def create_report(
@@ -190,12 +104,17 @@ def create_report(
         raise BadRequest(f"target kind must be one of {', '.join(TARGET_KINDS)}")
     if reason not in REASONS:
         raise BadRequest(f"reason must be one of {', '.join(REASONS)}")
-    if kind in _USER_KINDS:
+    claimed = None
+    if reporter_id is not None:  # a member's report: the target comes from the reported object (audit N11)
+        claimed = target_user_id if target_user_id and target_user_id != target_id else None
+        target_user_id = reports.bind_target(db, kind, target_id)
+    elif kind in _USER_KINDS:
         target_user_id = target_user_id or target_id
     if reporter_id and target_user_id == reporter_id:
         raise BadRequest("you cannot report yourself")
     rep = Report(
         reporter_id=reporter_id, source=source, target_kind=kind, target_id=target_id, target_user_id=target_user_id,
+        claimed_user_id=claimed,
         reason=reason, details=details[:2000], evidence_ids=list(evidence_ids or [])[:10],
     )
     db.add(rep)
@@ -216,8 +135,10 @@ def auto_flag(db: Session, kind: str, target_id: str, user_id: str | None, reaso
 
 def queue(db: Session, status: str | None = "open", limit: int = 50, offset: int = 0) -> list[Report]:
     stmt = select(Report).order_by(Report.created_at).limit(min(limit, 200)).offset(offset)
-    if status == "pending":
+    if status == "pending":  # open, assigned and awaiting a second moderator
         stmt = stmt.where(Report.status != "resolved")
+    elif status == "open":  # needs action: new reports and bans waiting for a second moderator (audit N11)
+        stmt = stmt.where(Report.status.in_(("open", reports.AWAITING)))
     elif status:
         stmt = stmt.where(Report.status == status)
     return list(db.execute(stmt).scalars())
@@ -234,24 +155,27 @@ def assign(db: Session, report_id: str, moderator_id: str) -> Report:
     rep = _report(db, report_id)
     if rep.status == "resolved":
         raise Conflict("already resolved")
-    rep.status, rep.assigned_to = "assigned", moderator_id
+    rep.status, rep.assigned_to = ("assigned" if rep.status != reports.AWAITING else rep.status), moderator_id
     audit(db, moderator_id, "report.assign", "report", rep.id)
     return rep
 
 
-def resolve(db: Session, report_id: str, moderator_id: str, action: str, note: str = "") -> Report:
+def resolve(db: Session, report_id: str, moderator_id: str, action: str, note: str = "", actor_is_admin: bool = False,
+            target_user_id: str | None = None) -> Report:
+    """Rules in reports.py (audit N11): server-bound targets, no acting on your own report, two-person bans."""
     if action not in RESOLUTIONS:
         raise BadRequest(f"action must be one of {', '.join(RESOLUTIONS)}")
+    serialize(db, f"moderation.resolve:{report_id}")
     rep = _report(db, report_id)
-    if rep.status == "resolved":
-        raise Conflict("already resolved")
-    if action != "dismiss" and not rep.target_user_id:
-        raise BadRequest("this report has no target user to act on")
-    if action in ("suspend", "ban") and rep.target_user_id == moderator_id:
-        raise Forbidden("you cannot suspend or ban yourself")
+    db.refresh(rep)
+    return reports.resolve(db, rep, moderator_id, action, note, actor_is_admin, target_user_id)
+
+
+def apply_resolution(db: Session, rep: Report, moderator_id: str, action: str, note: str = "") -> Report:
     rep.status, rep.resolution, rep.resolution_note = "resolved", action, note[:2000]
     rep.resolved_by, rep.resolved_at = moderator_id, utcnow()
-    audit(db, moderator_id, f"report.resolve.{action}", "report", rep.id, {"target_user_id": rep.target_user_id})
+    audit(db, moderator_id, f"report.resolve.{action}", "report", rep.id,
+          {"target_user_id": rep.target_user_id, "proposed_by": rep.proposed_by})
     if action != "dismiss" and rep.target_user_id:
         act = ModAction(user_id=rep.target_user_id, kind=action, report_id=rep.id, reason=note[:2000], actor_id=moderator_id)
         db.add(act)
@@ -349,6 +273,9 @@ def decide_appeal(db: Session, appeal_id: str, moderator_id: str, overturn: bool
     act = db.get(ModAction, ap.action_id)
     if act and act.user_id == moderator_id:
         raise Forbidden("you cannot decide your own appeal")
+    proposer = db.get(Report, act.report_id).proposed_by if act and act.report_id and db.get(Report, act.report_id) else None
+    if act and moderator_id in (act.actor_id, proposer):
+        raise Forbidden("another moderator must decide an appeal against your own action")
     ap.status, ap.decided_by, ap.decision_note = ("overturned" if overturn else "upheld"), moderator_id, note[:2000]
     audit(db, moderator_id, f"appeal.{ap.status}", "appeal", ap.id)
     if overturn and act:

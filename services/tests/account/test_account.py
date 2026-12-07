@@ -18,6 +18,7 @@ def kc_post(client, body, **headers):
 
 
 def new_user(db, **kw):
+    kw.setdefault("age_checked", True)  # third-pass N5: the chat account is made only after the age check
     u = User(display_name=kw.pop("display_name", "Ann Lee"), email="ann@x.org", status="pending", **kw)
     db.add(u)
     db.flush()
@@ -68,7 +69,11 @@ def test_keycloak_events(client, db, chat):
     assert r.status_code == 200
     db.expire_all()
     u = db.execute(select(User).where(User.keycloak_sub == "kc-1")).scalar_one()
-    assert u.zulip_user_id and u.display_name == "kay"
+    # Third-pass N5: no chat account before the sign-up age check (was: provisioned at REGISTER).
+    assert u.zulip_user_id is None and u.display_name == "kay" and not chat.called("create_user")
+    assert client.post("/v1/account/confirm-age", json={"birth_date": "1990-01-01"}, headers=auth(u)).status_code == 200
+    db.expire_all()
+    assert db.get(User, u.id).zulip_user_id
     kc_post(client, body)
     assert len(chat.called("create_user")) == 1
     r = kc_post(client, {"type": "DELETE_ACCOUNT", "userId": "kc-1"})
@@ -160,15 +165,18 @@ def test_delete_me(client, db, make_user, chat, social):
 
 
 def test_ban_unban(client, db, make_user, chat, social):
-    mod, target = make_user(), make_user()
+    mod, mod2, target = make_user(), make_user(), make_user()
     assert client.post(f"/v1/account/admin/users/{target.id}/ban", json={}, headers=auth(mod)).status_code == 403
     r = client.post(f"/v1/account/admin/users/{target.id}/ban", json={"reason": "spam"}, headers=auth(mod, "moderator"))
+    assert r.status_code == 200 and r.json()["status"] == "awaiting_second"  # two-person (review safety #3)
+    r = client.post(f"/v1/account/admin/users/{target.id}/ban", json={"reason": "spam"}, headers=auth(mod2, "moderator"))
     assert r.status_code == 200
     db.expire_all()
     assert db.get(User, target.id).status == "banned"
     assert chat.called("deactivate_user") and social.called("suspend_account")
     assert client.get("/v1/account/me", headers=auth(target)).status_code == 403
     assert client.post(f"/v1/account/admin/users/{target.id}/unban", headers=auth(mod, "moderator")).status_code == 200
+    assert client.post(f"/v1/account/admin/users/{target.id}/unban", headers=auth(mod2, "moderator")).status_code == 200
     db.expire_all()
     assert db.get(User, target.id).status == "active"
 

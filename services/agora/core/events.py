@@ -147,6 +147,9 @@ register_persisted_fields("chat.message", ("message_id", "group_id", "source")) 
 register_persisted_fields("feed.status", ("event", "status_id", "visibility", "created_at"))
 register_persisted_fields("notify", ("user_id", "kind"))  # never title, body or data
 register_persisted_fields("group.created", ("group_id", "kind"), retain_days=None)  # makingof milestones
+# The only proof that an account's age flags came from the birth-date check (migration c4e8a1f2b9d3 reads it): kept
+# for good, so a later data fix never has to treat an older check as unproven (review finding 6).
+register_persisted_fields("user.age_checked", ("user_id", "adult"), retain_days=None)
 
 
 # ---- publish --------------------------------------------------------------------------------------------------
@@ -160,7 +163,11 @@ def publish(db: Session, event_type: str, payload: dict[str, Any] | None = None)
         row = EventOutbox(id=new_id(), event_id=event_id, type=event_type, payload=stored, status="pending", attempts=0)
         db.add(row)
         db.info.setdefault(_PENDING, []).append(row.id)
+    from . import release
+
     for handler in list(_handlers.get(event_type, [])) + list(_handlers.get("*", [])):
+        if not release.handler_allowed(event_type, handler):  # third-pass N3: an `off` module hears nothing
+            continue
         try:
             with db.begin_nested():  # audit H1: a failure rolls back this handler's work only
                 handler(db, {"type": event_type, **payload})
@@ -205,6 +212,10 @@ def retry_handler(db: Session, data: dict[str, Any]) -> str:
     event_type, wanted = str(data["event_type"]), str(data["handler"])
     for fn in list(_handlers.get(event_type, [])) + list(_handlers.get("*", [])):
         if handler_name(fn) == wanted:
+            from . import release, sideeffects
+
+            if not release.handler_allowed(event_type, fn):  # review finding 9: an `off` module hears nothing,
+                raise sideeffects.Held("module off")  # also on retry; held (not dropped) until it is back on
             fn(db, {"type": event_type, **dict(data.get("payload") or {})})
             return "done"
     log.warning("retry of %s for %s skipped: handler no longer registered", wanted, event_type)

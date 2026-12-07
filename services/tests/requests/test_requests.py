@@ -137,6 +137,10 @@ def test_group_interview(client, db, make_user):
     assert client.post(f"/v1/requests/interviews/{iid}/rate", json={"good_fit": True}, headers=auth(outsider)).status_code == 404
     assert client.get(f"/v1/requests/group-interviews/{iid}/ratings", headers=auth(admin)).json() == {"yes": 1, "no": 0}
     assert client.post(f"/v1/requests/group-interviews/{iid}/decide", json={"admit": True}, headers=auth(m)).status_code == 403
+    # third-pass audit N2: the newcomer is invited, not added; admission waits for their accept
+    assert client.post(f"/v1/requests/group-interviews/{iid}/decide", json={"admit": True}, headers=auth(admin)).status_code == 409
+    (inv,) = client.get("/v1/groups/invites/mine", headers=auth(new)).json()
+    assert client.post(f"/v1/groups/invites/{inv['id']}/accept", headers=auth(new)).status_code == 200
     d = client.post(f"/v1/requests/group-interviews/{iid}/decide", json={"admit": True}, headers=auth(admin))
     assert d.json()["decision"] == "admitted"
     db.expire_all()

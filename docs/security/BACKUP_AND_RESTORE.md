@@ -84,3 +84,14 @@ snapshots, `docker compose exec -T` behaviour with the project name, the rest-se
 (image tag is a placeholder, digest TODO), whether `pg_dump` under `pg_read_all_data` captures Keycloak's database
 without extra grants, MinIO consistency while archived with `tar`. Provision the backup host and bucket, generate the
 age keys with two custodians, and run the first drill: see NEEDS_HUMAN.
+
+## First run and self-test (third-pass audit N19, 2026-12-07)
+Reproduced on the build machine against a throw-away `agora-db` with the real schema: the first run failed three ways
+(`role "agora_backup" does not exist`, because roles.sql is never applied; restic "cannot read both password and data
+from stdin", because backup.env was sourced but not exported outside systemd; no repository yet). A fourth bug sat
+behind them: roles.sql made `agora_backup` NOINHERIT, so even with the role pg_dump got "permission denied for table
+alembic_version". And the restore drill could not run (`docker cp` into a read-only container; a readiness race).
+Fixed: `ensure_repo` (init on restic exit 10 only), `ensure_backup_role` (idempotent, as the bootstrap superuser over
+the container socket, password over stdin), exported env, `GRANT pg_read_all_data ... WITH INHERIT TRUE`, the drill
+streams the dump in and also restores the Keycloak dump. `infra/backup/selftest.sh` repeats all of it and passed;
+before the fix it failed at the first backup. Not run on a real server or a remote (rest-server, GCS) repository.

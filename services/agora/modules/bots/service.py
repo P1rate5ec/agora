@@ -198,6 +198,8 @@ def _call_third_party(db: Session, bot: Bot, group, sender: User, payload: dict[
                       args: str, now: datetime) -> None:
     if not bot.webhook_url or not bot.webhook_secret_enc or not _rate_ok(db, bot, group.id, now):
         return
+    if agents_paused(db):  # third-pass N15: third-party bot webhooks stop with the "agents" kill switch
+        return
     db.add(BotCall(bot_id=bot.id, group_id=group.id, at=now))
     body = {"version": 1, "bot": {"id": bot.id, "handle": bot.handle},
             "group": {"id": group.id, "name": group.name, "ai_policy": group.ai_policy},
@@ -217,6 +219,15 @@ def _run_builtin(db: Session, impl: BuiltinBot, bot: Bot, inst: BotInstall, grou
     reply = impl.handle_command(command, ctx)
     if reply:
         post_as_bot(db, bot, group_id, ctx.topic, reply)
+
+
+def agents_paused(db: Session) -> bool:
+    """Operator kill switch "agents" (tripwire): no message leaves for a third-party bot while it is on."""
+    try:
+        from agora.modules.tripwire import api as tw
+    except ImportError:
+        return False
+    return bool(tw.switch_on(db, "agents"))
 
 
 def dispatch(db: Session, payload: dict[str, Any], now: datetime | None = None) -> bool:

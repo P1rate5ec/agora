@@ -141,11 +141,12 @@ def process_email_outbox(db: Session, now: datetime | None = None, limit: int = 
                          durable: bool = False) -> dict[str, int]:
     now = now or utcnow()
     stats = {"sent": 0, "retry": 0, "failed": 0, "skipped": 0}
+    clock = claim.pass_clock(now)
     for row_id in claim.due_ids(db, EmailOutbox, now, limit):
         row = db.get(EmailOutbox, row_id)
         if row is None:
             continue
-        status = send_row(db, row, now, durable)
+        status = send_row(db, row, clock(), durable)  # each row's lease runs from its own claim time
         if status in ("claimed", "sending"):
             continue
         stats["retry" if status == "pending" else status] += 1

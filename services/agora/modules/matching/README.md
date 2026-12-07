@@ -74,3 +74,16 @@ Published: `matching.fingerprint_updated` {user_id}, `matching.collision_created
 - Career stage and availability are stored but not used as hard rules yet.
 - Cold start: people with no profile text and no works get no suggestions (empty list); no popularity backfill.
 - Mastodon follows/likes do not feed matching yet. pgvector path is untested (SQLite in tests).
+
+## Privacy (third-pass audit N4, 2026-12-07)
+- The fingerprint uses only fields the member lets matching use (`profile.api.matchable_profile`: every field not marked
+  private); no fallback to the raw profile. A member who marked every research field private (`hidden_from_matching`) gets
+  no vectors and no labels: never suggested, never found by meaning.
+- `public_vector`: embedding of what a signed-out stranger may see (`profile.api.public_profile_text`; no works).
+  `search_people(..., viewer_id=, basis=)`: with a viewer the default basis is "public" (typed queries can never confirm
+  a hidden field); "matching" (the full fingerprint) is for queries built from the asker's own profile (feed suggestions,
+  personal-agent suggestions). Without a viewer the default stays "matching" (system callers; `why` uses the public view).
+- `why`, `shared_methods`, `shared_topics`, `fields`, `cross_field`, Collision bridge lines (stored and shown) name only
+  what `profile.api.visible_profile(other, viewer)` shows; unknown visibility names nothing (fail closed).
+- Re-indexed on every `profile.updated` (visibility changes included). `index_version` + job `matching.reindex_stale`
+  (every 10 min, 200 rows) rebuild rows made before this change.

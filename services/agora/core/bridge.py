@@ -189,6 +189,30 @@ class FakeChatBridge:
         out.sort(key=lambda m: m["timestamp"], reverse=True)
         return out[:limit]
 
+    # ---- conversation overview (optional; `agora.modules.chat` uses getattr). Mirrors ZulipBridge.recent_conversations:
+    # members in `member_scoped` read with their own key (read flags from `read_by`), others through the bot (read None).
+    member_scoped: set[str] = field(default_factory=set)
+    read_by: dict[str, set[str]] = field(default_factory=dict)
+    conversations_unreachable: bool = False
+
+    def dm_members(self, conversation_id):
+        ch = self.channels.get(conversation_id)
+        return list(ch["members"]) if ch and ch.get("kind") == "dm" else None
+
+    def recent_conversations(self, zulip_user_id, channel_ids, per_conversation=50, dm_window=300):
+        self._rec("recent_conversations", zulip_user_id, list(channel_ids))
+        if self.conversations_unreachable:
+            raise RuntimeError("chat engine unreachable")
+        scoped, seen = zulip_user_id in self.member_scoped, self.read_by.get(zulip_user_id, set())
+        def msgs(cid):
+            return [{**m, "read": (m["id"] in seen) if scoped else None} for m in self.messages.get(cid, [])[-per_conversation:]]
+        out = [{"conversation_id": c, "kind": "channel", "name": self.channels[c].get("name", c), "messages": msgs(c)}
+               if c in self.channels else {"conversation_id": c, "kind": "channel", "messages": [], "error": "unavailable"}
+               for c in dict.fromkeys(channel_ids)]
+        out += [{"conversation_id": c, "kind": "dm", "member_ids": list(ch["members"]), "messages": msgs(c)}
+                for c, ch in self.channels.items() if ch.get("kind") == "dm" and zulip_user_id in ch["members"]]
+        return {"scope": "member" if scoped else "bridge", "conversations": out}
+
     # ---- realm safety settings (optional; `agora.modules.bridge.realm_policy` uses getattr). The fake starts like a
     # fresh engine: every member may start DMs, invite people and create channels (i.e. OPEN until bootstrapped).
     realm_groups: list[dict[str, Any]] = field(default_factory=lambda: [
@@ -229,6 +253,7 @@ class FakeSocialBridge:
     # Consent codes the fake engine accepts: code -> {"email", optional "account_id", "username"}.
     link_identities: dict[str, dict[str, Any]] = field(default_factory=dict)
     blocks: dict[str, set[str]] = field(default_factory=dict)
+    notification_policies: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def _rec(self, name: str, *a: Any, **k: Any) -> None:
         self.calls.append((name, a, k))
@@ -428,6 +453,12 @@ class FakeSocialBridge:
         s.update(media_ids=list(media_ids or []), spoiler_text=spoiler_text, sensitive=bool(sensitive or spoiler_text),
                  mentions=[parent["account_id"]] if parent else [])
         return sid
+
+    def set_notification_policy(self, account_id, policy):
+        """Optional (getattr): the member's feed notification policy (Mastodon 4.3+ /api/v2/notifications/policy)."""
+        self._rec("set_notification_policy", account_id, dict(policy))
+        self.notification_policies[account_id] = {**self.notification_policies.get(account_id, {}), **policy}
+        return dict(self.notification_policies[account_id])
 
 
 _chat: ChatBridge | None = None

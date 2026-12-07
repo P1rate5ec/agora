@@ -216,12 +216,13 @@ def _relay_secret_ok(authorization: str | None, x_secret: str | None) -> bool:
 
 @router.post("/relay/zulip")
 def relay_zulip(payload: dict[str, Any], authorization: str | None = Header(default=None),
-                x_agora_relay_secret: str | None = Header(default=None)):
+                x_agora_relay_secret: str | None = Header(default=None), db: Session = Depends(get_db)):
     """Receives what a self-hosted Zulip server forwards to its push bouncer and delivers it to the tokens it lists.
 
     Expected body (unverified against a live server): {apple_devices: [token], android_devices: [token],
     apns_payload: {...}, gcm_payload: {...}, gcm_options: {...}}. Zulip applies the user's content-privacy
-    setting before forwarding, so the payload is passed through unchanged.
+    setting before forwarding (content redacted in infra); Apple alert text (stream, topic, sender) is replaced by a
+    generic line unless the device's member turned previews on (`service.relay_payload`, audit N12).
     """
     if not _relay_secret_ok(authorization, x_agora_relay_secret):
         raise HTTPException(401, "bad relay secret")
@@ -233,7 +234,8 @@ def relay_zulip(payload: dict[str, Any], authorization: str | None = Header(defa
         for token in (payload.get(key) or [])[:100]:
             if not isinstance(raw, dict) or not isinstance(token, str):
                 continue
-            res = providers.provider_for(platform).send(str(token), providers.PushMessage(title="", raw=raw))
+            out = service.relay_payload(db, platform, str(token), raw)  # audit N12: lock-screen text generic by default
+            res = providers.provider_for(platform).send(str(token), providers.PushMessage(title="", raw=out))
             if res.status == providers.OK:
                 counts[label] += 1
             elif res.status == providers.UNREGISTERED:

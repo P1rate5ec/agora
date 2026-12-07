@@ -179,7 +179,13 @@ job_migrations() {  # alembic upgrade head + alembic check on an EMPTY Postgres/
   (cd "$SVC" && AGORA_DATABASE_URL="${PG_URL}/${PREFIX}_mig" "$PY/alembic" downgrade base >>"$LOGS/migrations.log" 2>&1 \
     && AGORA_DATABASE_URL="${PG_URL}/${PREFIX}_mig" "$PY/alembic" upgrade head >>"$LOGS/migrations.log" 2>&1) \
     || { echo "downgrade base / upgrade head failed on Postgres"; tail -n 30 "$LOGS/migrations.log"; return 1; }
-  echo "upgrade head, check, downgrade base, upgrade head: ok"
+  # Down to a mid-history merge (7e2c9a4b1d60) and back, then alembic check again: later migrations' downgrades and
+  # data steps run on a database that already holds every table.
+  (cd "$SVC" && AGORA_DATABASE_URL="${PG_URL}/${PREFIX}_mig" "$PY/alembic" downgrade 7e2c9a4b1d60 >>"$LOGS/migrations.log" 2>&1 \
+    && AGORA_DATABASE_URL="${PG_URL}/${PREFIX}_mig" "$PY/alembic" upgrade head >>"$LOGS/migrations.log" 2>&1 \
+    && AGORA_DATABASE_URL="${PG_URL}/${PREFIX}_mig" "$PY/alembic" check >>"$LOGS/migrations.log" 2>&1) \
+    || { echo "downgrade 7e2c9a4b1d60 / upgrade head / check failed on Postgres"; tail -n 30 "$LOGS/migrations.log"; return 1; }
+  echo "upgrade head, check, downgrade base, upgrade head, downgrade 7e2c9a4b1d60, upgrade head, check: ok"
 }
 
 # ------------------------------------------------------------------ web, mobile, browser
@@ -216,7 +222,7 @@ playwright_path() {  # Playwright $PW_VERSION + Chromium in a cache folder outsi
   echo "$dir/node_modules"
 }
 
-job_e2e_mock() {  # build the web app in mock mode, serve it, walk the main screens in Chromium
+job_e2e_mock() {  # build the web app in mock mode, serve it, walk the main screens and the core journey in Chromium
   local port="${CI_E2E_PORT:-3917}" nm pid rc
   rm -f "$LOGS/chromium-path"
   nm="$(playwright_path)" || { echo "could not install Playwright/Chromium"; return 1; }
@@ -228,6 +234,9 @@ job_e2e_mock() {  # build the web app in mock mode, serve it, walk the main scre
   for _ in $(seq 1 60); do curl -sf -o /dev/null "http://localhost:$port/signin" && break; sleep 1; done
   NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$port" AGORA_SMOKE_SHOTS="$LOGS/e2e-shots" \
     node "$ROOT/web/e2e/smoke.mock.mjs"; rc=$?
+  # Core journey (sign-up -> onboarding -> discover -> request -> connection -> group/feed/chat), phone and desktop.
+  NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$port" AGORA_SMOKE_SHOTS="$LOGS/e2e-shots" \
+    node "$ROOT/web/e2e/journey.mock.mjs" || rc=$((rc + 1))
   kill "$pid" 2>/dev/null; pkill -f "next start -p $port" 2>/dev/null; fuser -k "$port/tcp" >/dev/null 2>&1
   return $rc
 }

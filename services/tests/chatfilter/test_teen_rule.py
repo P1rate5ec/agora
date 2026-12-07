@@ -71,8 +71,16 @@ def test_teen_sender_is_not_auto_removed(db, chat, people):
     assert chat.called("delete_message") == []
 
 
+def _connect(db, teen, adult):
+    from agora.modules.requests import service as rq
+
+    rq.accept(db, rq.create_request(db, teen.id, adult.id).id, adult.id)  # a younger member may ask an adult
+    db.commit()
+
+
 def test_spam_only_to_a_teen_is_flagged_not_hidden(db, chat, people):
     adult, _, teen, _ = people
+    _connect(db, teen, adult)
     m = dm(adult, teen, content=" ".join(["https://a.example/x"] * 5))
     inbound.ingest_chat_message(db, m, "poll")
     sideeffects.drain(db)
@@ -81,6 +89,7 @@ def test_spam_only_to_a_teen_is_flagged_not_hidden(db, chat, people):
 
 def test_harmless_message_to_a_teen_passes(db, chat, people):
     adult, _, teen, _ = people
+    _connect(db, teen, adult)
     m = dm(adult, teen, content="Here is the paper we talked about, see section 3.")
     inbound.ingest_chat_message(db, m, "poll")
     sideeffects.drain(db)
@@ -110,3 +119,14 @@ def test_webhook_route_reaches_the_teen_rule(client, db, chat, people, monkeypat
     r = client.post("/v1/bridge/zulip/events", json={"token": "tok", "bot_email": "hook@z", "message": m})
     assert r.status_code == 200 and r.json()["published"] is True
     assert chat.called("delete_message") == [((str(m["id"]),), {})]  # ran after the route committed
+
+
+def test_dm_to_a_teen_from_an_adult_who_may_not_reach_them_is_hidden(db, chat, people):
+    """Third-pass audit N2: one may-reach rule for every contact path, chat DMs included."""
+    adult, _, teen, _ = people
+    m = dm(adult, teen, content="Here is the paper we talked about, see section 3.")
+    inbound.ingest_chat_message(db, m, "poll")
+    sideeffects.drain(db)
+    assert chat.called("delete_message") == [((str(m["id"]),), {})]
+    (rep,) = _reports(db, m["id"], "minor")
+    assert "teen_contact" in rep.details and "section 3" not in rep.details

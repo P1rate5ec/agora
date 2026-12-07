@@ -95,3 +95,13 @@ class AccountErasureStep(Base, IdMixin, TimestampMixin):
     error: Mapped[str] = mapped_column(String(200), default="")  # exception class only, never content
     side_effect_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class AccountWebhookReplay(Base, IdMixin):
+    """Keycloak webhook calls already accepted (review safety #9): a digest of the signed timestamp and signature,
+    kept for the freshness window, so the same signed call cannot be replayed. No body, no user data."""
+
+    __tablename__ = "account_webhook_replays"
+
+    digest: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

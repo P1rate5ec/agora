@@ -183,6 +183,8 @@ class FeaturesClient {
   final JsonHttp http;
   static const _v = '/v1';
 
+  // Which features are on (GET /v1/features) lives in launch_features.dart (LaunchFeatures), the one client.
+
   // Over My Shoulder
   Future<HelpRequest> requestHelp({required String instrument, required String problem,
       String urgency = 'normal'}) async =>

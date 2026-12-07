@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getSession, getSessionState, isSessionExpired, resetSessionStoreForTests, setSession, type Session } from "../session";
 import { REFRESH_MARGIN_MS, freshSession, refreshSession, setTokenFetch, startAutoRefresh } from "../tokens";
+import { takeReturnTo } from "../returnTo";
 import { request, setMockMode, ApiError } from "@/lib/api/http";
 
 function oidc(over: Partial<Session> = {}): Session {
@@ -94,7 +95,7 @@ describe("token refresh (audit H7)", () => {
     expect(await refreshSession()).toBeNull();
     expect(isSessionExpired()).toBe(true);
     expect(getSession()).toBeNull();
-    expect(window.sessionStorage.getItem("agora.returnTo")).toBe("/groups/g1?tab=notes");
+    expect(takeReturnTo("/x")).toBe("/groups/g1?tab=notes");
     // The context keeps the ended session (without tokens) so AppShell does not tear the page down.
     const st = getSessionState();
     expect(st.expired).toBe(true);
@@ -146,7 +147,7 @@ describe("http client 401 handling (audit H7)", () => {
     vi.stubGlobal("fetch", api);
     await expect(request("GET", "/groups/g1")).rejects.toBeInstanceOf(ApiError);
     expect(isSessionExpired()).toBe(true);
-    expect(window.sessionStorage.getItem("agora.returnTo")).toBe("/groups/g1?tab=notes");
+    expect(takeReturnTo("/x")).toBe("/groups/g1?tab=notes");
     await expect(request("GET", "/groups/g1")).rejects.toMatchObject({ status: 401 });
     expect(api).toHaveBeenCalledTimes(1);
     expect(tf).toHaveBeenCalledTimes(1);
@@ -162,6 +163,18 @@ describe("http client 401 handling (audit H7)", () => {
     const out = await Promise.all([request("GET", "/a"), request("GET", "/b"), request("GET", "/c")]);
     expect(out).toEqual([{ ok: 1 }, { ok: 1 }, { ok: 1 }]);
     expect(tf).toHaveBeenCalledTimes(1);
+  });
+
+  it("a 401 reauth_required (export, instant delete, vault key) neither refreshes nor ends the session (audit N16)", async () => {
+    const tf = vi.fn();
+    setTokenFetch(tf);
+    setSession(oidc());
+    const api = vi.fn().mockImplementation(async () => apiJson(401, { detail: { code: "reauth_required", max_age: 300 } }));
+    vi.stubGlobal("fetch", api);
+    await expect(request("POST", "/account/export")).rejects.toMatchObject({ status: 401, detail: { code: "reauth_required" } });
+    expect(api).toHaveBeenCalledTimes(1);
+    expect(tf).not.toHaveBeenCalled();
+    expect(isSessionExpired()).toBe(false);
   });
 
   it("a 401 from another server (Mastodon) does not refresh or end the session", async () => {

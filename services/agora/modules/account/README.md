@@ -3,7 +3,7 @@
 One account everywhere: provisions the chat (Zulip) account and links the feed (Mastodon) account for each Agora user, stores the ids on `User`, and owns export, deletion and ban/unban. When a chat account is created late (after a failed first try), it is added to the channels of the groups the member already belongs to.
 
 ## Tables
-`account_provisioning` (per user: `zulip_status` pending|ok|failed|skipped, `mastodon_status` not_linked|ok|skipped, short error strings, `deprovision_error`, `attempts`).
+`account_provisioning` (per user: `zulip_status` pending|awaiting_age|ok|failed|skipped, `mastodon_status` not_linked|ok|skipped, short error strings, `deprovision_error`, `attempts`).
 `account_privacy` (privacy checkup toggles), `account_lifecycle` (prior_status, deactivated_at, deletion_scheduled_at).
 `account_feed_links` (pending feed links: single-use OAuth `state` bound to a user, sealed PKCE verifier, 10 min expiry; deleted when used or when the user is deleted).
 `account_erasures` (one per deleted user: `source` member|scheduled|keycloak|staff, `status` in_progress|complete, `completed_at`) and `account_erasure_steps` (per step: `kind` module|network, `status` pending|done|failed|skipped, `attempts`, `error` = exception class only, `side_effect_id`).
@@ -39,8 +39,35 @@ Settings: `AGORA_MASTODON_OAUTH_CLIENT_ID/SECRET` (required in production when `
 `provision_user(db, user_id)`, `ban_user(db, user_id, reason="", by=None) -> bool`, `unban_user(db, user_id, by=None) -> bool`, `delete_account(db, user_id) -> bool` (immediate; starts the erasure), `erasure_status(db, user_id) -> dict | None`, `export_user_data(db, user_id) -> dict`, `privacy_prefs(db, user_id) -> dict`, `perform_due_deletions(db, now=None) -> dict`. Jobs (`PERIODIC_JOBS`): `account.perform_due_deletions` (hourly), `account.retry_erasures` (15 min), `account.purge_age_refusals` (hourly), `account.reconcile_engines` (15 min); `engine_status(db, user_id) -> dict`; `account.retry_provisioning` (agora/jobs.py, 15 min).
 
 ## Events
+Third-pass N5: core.auth lets a human without a passed age check reach only `UNCHECKED_ROUTES` (`GET /me`, `/confirm-age`, `/confirm-adult`, `/export`, `DELETE /me`, `/deactivate`, `/reactivate`, `/me/cancel-deletion`); everything else is 403. The chat account is created only after the check (`zulip_status` `awaiting_age` until then; `user.age_checked` queues provisioning and resyncs engines); an under-13 refusal switches off any engine account an older flow made. `get_provisioning` is race-safe (savepoint + re-read). Third-pass N16: `POST /export` and `DELETE /me?now=true` need a sign-in within 5 minutes (401 `{code: "reauth_required"}`), `POST /export` also stops with the `exports` kill switch (503). `api.handle_keycloak_event(db, body)` is used by the security module's event poll.
 Consumes: `user.created` (queues provisioning on the side-effect outbox, kind `account.provision`, so the first sign-in never waits on the chat engine (audit H2); failures are recorded on the provisioning row, never raised, retried by `account.retry_provisioning` or `POST /admin/provisioning/retry`), `user.banned` (deactivate Zulip + suspend Mastodon, from ANY publisher, so moderation can just publish it), `user.unbanned` (reactivate). Ban, suspend, deactivate, unban and reactivate never call an engine inside the transaction (Kimi C6): `remote.py` queues one `account.remote_state` side-effect row per engine; after commit (and from the worker, with backoff) it applies the account's CURRENT status (banned/deactivated -> chat deactivated + feed suspended; active/pending -> reactivated/unsuspended; deleted -> nothing, erasure owns it), so late, repeated or out-of-order rows converge. Failures raise and are retried; job `account.reconcile_engines` (15 min) re-queues an engine whose latest row is dead. `remote.status` / `api.engine_status` report `in_sync` only when the latest row is done; ban/unban/deactivate/reactivate responses carry it as `engines`. Staff: `GET /admin/users/{id}/engines` (moderator), `POST /admin/users/{id}/engines/resync` (admin, audited). Failed subscribers of `user.banned/unbanned/deactivated/reactivated` are re-run from the outbox (core events `RETRY_KIND`), `user.deleted` (account's own rows only; the erasure runner calls every module's `user.deleted` handler itself, one savepoint each, so `user.deleted` is not published on the event stream).
 Publishes: `user.deactivated {user_id}`, `user.reactivated {user_id}`, `account.deletion_scheduled {user_id, at}`, `account.privacy_changed {user_id, ...flags}`, `account.feed_linked {user_id, account_id}`, `user.banned {user_id, reason, by}`, `user.unbanned {user_id, by}`, `account.erased {user_id, erasure_id}` (erasure complete), `user.created` (from Keycloak REGISTER), `user.age_checked {user_id, adult}`, `account.age_check_reset {user_id}`. Side-effect kinds: `account.provision`, `account.erasure_step`, `account.remote_state`. Erasure receipts carry `phase`: `deleting`, `deleting_with_errors` (a step failed or is retrying) or `complete`; completion is a conditional update, so `account.erased` is published once. Export (`collect_export`) skips only modules with no `api.py`; an `api.py` that fails to import (e.g. a missing nested dependency) is listed in `errors` and the export and its manifest say `complete: false` (Kimi M6).
 
 ## Notes
 Agents (`is_agent`) are never given Zulip/Mastodon accounts (they use bots) and cannot start a feed link. The Mastodon username is the member's Keycloak username (Mastodon derives it at first SSO sign-in). Unban uses `reactivate_user`/`unsuspend_account` if the bridge has them (real bridges do, fakes do not; core protocol lacks them).
+
+## Engine gate (`membership.py`, third-pass N1, N8)
+Agora is the only front door to the chat and feed engines. The Keycloak realm role `agora-member` is required by the
+engines' sign-in (`infra/keycloak/README.md` "Engine gate"); side-effect kind `account.member_role` converges it to
+the account's current state: granted when human + `active` + age check passed, removed otherwise (ban also signs out
+every Keycloak session); triggered by `user.age_checked`, `account.age_check_reset`, `user.banned/unbanned/deactivated/
+reactivated`. Needs the security module's admin client `set_realm_role` (manage-users). Job `account.reconcile_member_roles`
+(hourly) backfills users without a row (first run after deploy) and re-queues dead rows.
+Feed accounts the member never linked: ban/unban/deactivate (`remote.py`) and erasure (`feed.delete` with target
+`lookup`; the e-mail travels sealed in the outbox payload) find them by EXACT e-mail through the optional bridge
+method `find_accounts(email=...)`.
+Younger members (13-17): side-effect kind `account.feed_privacy` (on `account.feed_linked`, `user.age_checked`, and the
+daily job `account.reconcile_feed_privacy`) sets their linked feed account `locked` + not `discoverable` and removes
+followers that fail `moderation.api.teen_pair_allowed` (optional bridge `followers` / `remove_from_followers`).
+Job `account.sweep_feed_orphans` (hourly): suspends local feed accounts without an eligible member
+(`AGORA_FEED_ORPHAN_SWEEP` suspend|report|off, default suspend; `AGORA_FEED_SWEEP_KEEP` usernames; staff skipped).
+Rollback: set `AGORA_FEED_ORPHAN_SWEEP=report` (or `off`); the role rows are state-based, so re-running is safe.
+Observability: dead `account.member_role` / `account.feed_privacy` rows in the side-effect dead letters; the sweep logs
+a warning with the orphan count (no ids or e-mails).
+
+## Independent review fixes (safety)
+- #2: a staff age-check reset also queues `remote.sync`, so the chat and feed accounts are switched off until the member checks again.
+- #3: `/admin/users/{id}/ban` and `/unban` are two-person (moderation `staff_actions.py`): first call answers `status: "awaiting_second"`, a different staff member's call applies it; staff audit actions `account.ban_proposed`, `account.ban`, `account.unban_proposed`, `account.unban`.
+- #1: `membership.apply_feed_privacy` also sets the younger member's feed notification policy (`TEEN_NOTIFICATION_POLICY`, Mastodon 4.3+ `PATCH /api/v2/notifications/policy`), re-applied by the daily `reconcile_feed_privacy`.
+- #9: the Keycloak webhook accepts each signed call once (`webhook.remember`, table `account_webhook_replays`); a replay within the window answers 409.
+- #10: an under-13 refusal also stores a keyed hash of the verified e-mail (same table), so deleting and signing up again with that e-mail meets the cooldown.
