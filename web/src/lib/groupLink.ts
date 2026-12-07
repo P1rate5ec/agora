@@ -58,3 +58,14 @@ export function groupJoinLink(groupId: string, origin = typeof window !== "undef
 export function inviteLinkUrl(path: string, origin = typeof window !== "undefined" ? window.location.origin : ""): string {
   return `${origin}${path}`;
 }
+
+/** The link's group reference, decoded; a malformed escape (`%E0%A4%A`) is kept as typed instead of crashing the
+ * page (review R8): the server then answers "not found" like for any unknown link. */
+export function decodeRef(raw: string | undefined): string {
+  if (!raw) return "";
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}

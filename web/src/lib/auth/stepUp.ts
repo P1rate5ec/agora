@@ -7,6 +7,7 @@
  * on every sign-in, infra/keycloak/agora-realm.json agoraStaffMfaNote). */
 import { ApiError } from "@/lib/api/http";
 import { buildAuthorizeUrl } from "./oidc";
+import { saveReturnTo } from "./returnTo";
 import { getSession, sessionRoles } from "./session";
 
 const STAFF = ["admin", "moderator"];
@@ -22,8 +23,9 @@ export function needsStaffStepUp(e: unknown): boolean {
 }
 
 /** Send the person to Keycloak to sign in again (max_age=0 and prompt=login force a fresh sign-in, with the second
- * factor for staff). */
+ * factor for staff). The current page is saved first, so sign-in brings them back to it (review R4). */
 export async function startFreshSignIn(): Promise<void> {
+  saveReturnTo(window.location.pathname + window.location.search + window.location.hash);
   const target = new URL(await buildAuthorizeUrl());
   target.searchParams.set("max_age", "0");
   target.searchParams.set("prompt", "login");

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getSession, getSessionState, isSessionExpired, resetSessionStoreForTests, setSession, type Session } from "../session";
 import { REFRESH_MARGIN_MS, freshSession, refreshSession, setTokenFetch, startAutoRefresh } from "../tokens";
+import { takeReturnTo } from "../returnTo";
 import { request, setMockMode, ApiError } from "@/lib/api/http";
 
 function oidc(over: Partial<Session> = {}): Session {
@@ -94,7 +95,7 @@ describe("token refresh (audit H7)", () => {
     expect(await refreshSession()).toBeNull();
     expect(isSessionExpired()).toBe(true);
     expect(getSession()).toBeNull();
-    expect(window.sessionStorage.getItem("agora.returnTo")).toBe("/groups/g1?tab=notes");
+    expect(takeReturnTo("/x")).toBe("/groups/g1?tab=notes");
     // The context keeps the ended session (without tokens) so AppShell does not tear the page down.
     const st = getSessionState();
     expect(st.expired).toBe(true);
@@ -146,7 +147,7 @@ describe("http client 401 handling (audit H7)", () => {
     vi.stubGlobal("fetch", api);
     await expect(request("GET", "/groups/g1")).rejects.toBeInstanceOf(ApiError);
     expect(isSessionExpired()).toBe(true);
-    expect(window.sessionStorage.getItem("agora.returnTo")).toBe("/groups/g1?tab=notes");
+    expect(takeReturnTo("/x")).toBe("/groups/g1?tab=notes");
     await expect(request("GET", "/groups/g1")).rejects.toMatchObject({ status: 401 });
     expect(api).toHaveBeenCalledTimes(1);
     expect(tf).toHaveBeenCalledTimes(1);

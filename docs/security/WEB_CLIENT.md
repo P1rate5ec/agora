@@ -48,6 +48,24 @@ allow them only on that route), and `Strict-Transport-Security: max-age=63072000
 - Group chat is labelled "Private to the group — not end-to-end encrypted. Use Secure messages for sensitive work."
   on the chats list and on each group page (`ChatPrivacyNote`). The label never names the chat engine.
 
+### Sessions across tabs, return paths and the vault key on sign-out (independent review R2-R10)
+- Refresh tokens are single-use. A duplicated tab copies sessionStorage, so two tabs can hold the same one.
+  `web/src/lib/auth/crossTab.ts`: refreshes run one at a time across tabs under a Web Lock (`agora.auth.refresh`). The
+  tab that refreshed publishes `{prev, session}` on the same-origin BroadcastChannel `agora.auth`, and tabs still
+  holding `prev` adopt the new tokens. A refused refresh first waits up to 1.5 s for tokens another tab published for
+  the same token. It ends the session only if that session is still the current one. Without Web Locks, the channel
+  is the only coordination.
+- `useFeatures` keys on the member of the session state, which keeps the user id while a session is ended. So an
+  expiry does not refetch into a 401 that would switch modules off under the "session ended" prompt, and the last
+  feature set is kept.
+- A fresh sign-in (vault key change, export, staff step-up) saves the current page first, and the export asks before
+  leaving the page. The saved return path is read once and expires after 30 minutes, because it can hold a
+  `/join/<invite token>`. Every page, `/join/*` included, is sent with `Referrer-Policy: no-referrer`.
+- Vault key: the passphrase-wrapped key stays in this browser's IndexedDB across sign-out (per account; it only opens
+  with that account's passphrase), as on the phone (mobile/lib/agora/README.md). The member can remove it with
+  "Remove from this browser", which shows a warning about backups. Deleting the account now removes it.
+  "Register this browser's key" over a different registered key needs the same acknowledgement tick as creating one.
+
 ## Remaining limits (be honest)
 - **Script served by our own server can still steal keys.** CSP stops injected script, but the server sends the app's
   JavaScript. A compromised server or build, or a malicious insider, can ship code that uses the device key, reads the

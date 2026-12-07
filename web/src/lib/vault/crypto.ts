@@ -11,7 +11,7 @@
  * encrypted_meta (under K), so the seal the server keeps cannot be tested against guessed content. To prove content
  * to someone, reveal the plaintext and that entry's salt (verifyCommitment). The old unkeyed SHA-256 is "sha256".
  */
-import { getSecretJson, migrateFromLocalStorage, putSecretJson } from "@/lib/keystore/keystore";
+import { deleteSecret, getSecretJson, migrateFromLocalStorage, putSecretJson } from "@/lib/keystore/keystore";
 
 export const ALG = "x25519-hkdf-sha256-aes256gcm";
 const enc = new TextEncoder();
@@ -251,6 +251,12 @@ const secretName = (userId: string) => `vault/identity/${userId}`;
 
 export async function saveWrappedIdentity(userId: string, w: WrappedIdentity): Promise<void> {
   await putSecretJson(secretName(userId), w);
+  try { localStorage.removeItem(`${LEGACY_STORE}.${userId}`); } catch { /* storage blocked */ }
+}
+/** Remove this browser's copy of the member's key (review R2: only on the member's explicit request or on account
+ * deletion; a normal sign-out keeps it, as on the phone). The registered public key on the server is untouched. */
+export async function forgetWrappedIdentity(userId: string): Promise<void> {
+  await deleteSecret(secretName(userId));
   try { localStorage.removeItem(`${LEGACY_STORE}.${userId}`); } catch { /* storage blocked */ }
 }
 export async function loadWrappedIdentity(userId: string): Promise<WrappedIdentity | null> {
