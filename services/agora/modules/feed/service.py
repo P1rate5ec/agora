@@ -223,7 +223,8 @@ def suggestions(db: Session, viewer: User, limit: int = 5) -> dict[str, Any]:
         exclude = _blocked(db, viewer.id) | {viewer.id}
         exclude |= _muted(db, viewer.id)
         try:
-            hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit, viewer_id=viewer.id)
+            hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit, viewer_id=viewer.id,
+                                  basis="matching")  # own-profile query; why is visibility-filtered (N4)
         except TypeError:  # an older matching api without viewer_id
             hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit)
         for r in hits:

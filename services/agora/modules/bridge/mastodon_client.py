@@ -137,8 +137,10 @@ class MastodonBridge:
         if "bio" in fields:
             allowed["note"] = fields["bio"]
         # Profile metadata (max 4 on stock Mastodon): [{"name", "value"}] -> fields_attributes[i][name|value]
+        # A blank {"name": "", "value": ""} entry is sent too: the engine drops blank pairs and replaces its list with
+        # what is sent, which is how a field made private is cleared (audit N13).
         for i, f in enumerate((fields.get("fields") or [])[:4]):
-            if isinstance(f, dict) and f.get("name"):
+            if isinstance(f, dict) and "name" in f:
                 allowed[f"fields_attributes[{i}][name]"] = str(f["name"])[:255]
                 allowed[f"fields_attributes[{i}][value]"] = str(f.get("value", ""))[:255]
         if allowed:

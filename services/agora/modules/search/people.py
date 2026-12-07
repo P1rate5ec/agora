@@ -45,12 +45,14 @@ def _profile_candidates(db: Session, q: str) -> set[str]:
     return set(db.execute(stmt).scalars().all())
 
 
-def _semantic(db: Session, q: str, exclude: set[str], limit: int) -> dict[str, float]:
+def _semantic(db: Session, viewer_id: str, q: str, exclude: set[str], limit: int) -> dict[str, float]:
+    """Meaning-based candidates from PUBLIC fields only (viewer_id given -> matching's public vector, audit N4)."""
     mod = lazy("matching.api")
     if mod is None:
         return {}
     try:
-        return {h["user_id"]: float(h.get("score", 0)) for h in mod.search_people(db, q, exclude_user_ids=exclude, limit=limit)}
+        hits = mod.search_people(db, q, exclude_user_ids=exclude, limit=limit, viewer_id=viewer_id, basis="public")
+        return {h["user_id"]: float(h.get("score", 0)) for h in hits}
     except Exception:  # noqa: BLE001
         log.warning("search: meaning-based people search failed")
         return {}
@@ -82,7 +84,7 @@ def search_people(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[
     pat = like_pattern(q).lower()
     by_name = set(db.execute(select(User.id).where(func.lower(User.display_name).like(pat, escape="\\"))
                              .limit(CANDIDATES)).scalars().all())
-    sem = _semantic(db, q, hidden | {viewer_id}, limit)
+    sem = _semantic(db, viewer_id, q, hidden | {viewer_id}, limit)
     ids = (by_name | _profile_candidates(db, q) | set(sem)) - hidden - {viewer_id}
     out = []
     for uid, user in _active_humans(db, ids).items():
