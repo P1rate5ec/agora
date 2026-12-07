@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -30,19 +31,23 @@ def are_connected(db: Session, a: str, b: str) -> bool:
     return bool(fn(db, a, b))
 
 
+def _moderation_unavailable() -> HTTPException:
+    return HTTPException(status_code=503, detail="safety checks are unavailable; try again later")
+
+
 def is_blocked(db: Session, a: str, b: str) -> bool:
     try:
         from agora.modules.moderation.api import is_blocked as fn
-    except ImportError:
-        return False
+    except ImportError as exc:  # fail closed (audit M13): never treat "cannot check" as "not blocked"
+        raise _moderation_unavailable() from exc
     return bool(fn(db, a, b))
 
 
 def _check_text_ok(*texts: str) -> None:
     try:
         from agora.modules.moderation.api import check_text
-    except ImportError:
-        return
+    except ImportError as exc:
+        raise _moderation_unavailable() from exc
     for t in texts:
         ok, reasons = check_text(t)
         if not ok:
@@ -60,7 +65,15 @@ def active_group(db: Session, group_id: str) -> Group:
     return g
 
 
+def _lock_group(db: Session, group_id: str) -> None:
+    """Postgres: lock the group row until commit, so two joins cannot both count the same free seat (audit M3).
+    The count that follows runs after the lock, so under READ COMMITTED it sees the other join once it commits."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(select(Group.id).where(Group.id == group_id).with_for_update())
+
+
 def _check_capacity(db: Session, group: Group, extra: int = 1) -> None:
+    _lock_group(db, group.id)
     if len(core.member_ids(db, group.id)) + extra > max_members(group):
         raise Conflict(f"group is full (limit {max_members(group)})")
 
