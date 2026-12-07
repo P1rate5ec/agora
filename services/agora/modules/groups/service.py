@@ -1,6 +1,7 @@
 """Group logic on top of agora.core.groups (which owns membership rows and chat-channel syncing)."""
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from fastapi import HTTPException
@@ -14,11 +15,14 @@ from agora.core.ids import utcnow
 from agora.core.models import Group, GroupMember, User
 from agora.core.notify import notify
 
+from . import membership as ms
 from .models import GroupInvite, GroupJoinRequest
 
 DEFAULT_MAX_MEMBERS = 12
 GUIDELINE_MIN = 5
 HARD_MAX_MEMBERS = 50  # a configurable cap can be raised per group, but never above this
+JOIN_RETRY_AFTER = timedelta(days=7)  # a declined join request can be repeated only after this (audit N14)
+NOT_POSSIBLE = "this person can't be added to this group"
 AI_POLICIES = ("humans_only", "read", "post")
 ROLES = ("admin", "member")
 
@@ -109,7 +113,15 @@ def create_group(db: Session, creator_id: str, name: str, description: str = "",
             raise Forbidden("you can only add people you are connected with; invite them or let them request to join")
         if u.is_agent and ai_policy == "humans_only":
             raise Forbidden("this group is humans-only")
-    g = core.create_group(db, name, creator_id, others, description, kind, ai_policy, {"max_members": cap})
+    # Younger members are never added by someone else: they get an invite and join if they accept (audit N2).
+    invitees = [uid for uid in others if ms.is_minor(db, uid)]
+    added = [uid for uid in others if uid not in invitees]
+    g = core.create_group(db, name, creator_id, added, description, kind, ai_policy, {"max_members": cap})
+    ms.record_origin(db, g.id, creator_id, "created", creator_id, True)
+    for uid in added:
+        ms.record_origin(db, g.id, uid, "direct", creator_id, False)
+    for uid in invitees:
+        ms.offer_invite(db, g, uid, creator_id)
     return g
 
 
@@ -130,13 +142,15 @@ def describe(db: Session, group: Group, viewer_id: str | None = None) -> dict[st
     return out
 
 
-def list_members(db: Session, group_id: str) -> list[dict[str, Any]]:
+def list_members(db: Session, group_id: str, viewer_id: str | None = None) -> list[dict[str, Any]]:
+    """With a viewer: members who blocked the viewer, or whom the viewer blocked, are left out (audit N14)."""
+    hidden = ms.hidden_for(db, viewer_id) if viewer_id else set()
     rows = db.execute(
         select(GroupMember, User).join(User, User.id == GroupMember.user_id)
         .where(GroupMember.group_id == group_id, GroupMember.left_at.is_(None)).order_by(GroupMember.joined_at)
     ).all()
     return [{"user_id": u.id, "display_name": u.display_name, "role": m.role, "is_agent": u.is_agent,
-             "joined_at": m.joined_at.isoformat() if m.joined_at else None} for m, u in rows]
+             "joined_at": m.joined_at.isoformat() if m.joined_at else None} for m, u in rows if u.id not in hidden]
 
 
 def update_group(db: Session, group: Group, name: str | None, description: str | None, cap: int | None) -> Group:
@@ -177,6 +191,11 @@ def invite(db: Session, group: Group, inviter_id: str, user_id: str) -> GroupInv
         raise Forbidden("you can only invite people you are connected with; they can request to join instead")
     if u.is_agent and group.ai_policy == "humans_only":
         raise Forbidden("this group is humans-only")
+    inviter_is_admin = _active_role(db, group.id, inviter_id) == "admin"
+    if ms.is_removed(db, group.id, user_id) and not inviter_is_admin:
+        raise Forbidden("only a group admin can invite back someone who was removed")
+    if ms.blocked_by_a_member(db, group.id, user_id):
+        raise Forbidden(NOT_POSSIBLE)
     _check_capacity(db, group)
     existing = db.execute(select(GroupInvite).where(GroupInvite.group_id == group.id, GroupInvite.user_id == user_id,
                                                     GroupInvite.status == "pending")).scalar_one_or_none()
@@ -207,8 +226,15 @@ def _invite_for(db: Session, invite_id: str, actor_id: str) -> GroupInvite:
 def accept_invite(db: Session, invite_id: str, actor_id: str) -> GroupInvite:
     inv = _invite_for(db, invite_id, actor_id)
     group = active_group(db, inv.group_id)
+    if ms.is_removed(db, group.id, inv.user_id):
+        if _active_role(db, group.id, inv.invited_by) != "admin":
+            raise Forbidden("only a group admin can invite back someone who was removed")
+        ms.lift_removal(db, group.id, inv.user_id, inv.invited_by)
+    if ms.blocked_by_a_member(db, group.id, inv.user_id):
+        raise Forbidden(NOT_POSSIBLE)
     _check_capacity(db, group)
     core.add_member(db, group.id, inv.user_id)
+    ms.record_origin(db, group.id, inv.user_id, "invite", inv.invited_by, True)
     inv.status, inv.decided_at = "accepted", utcnow()
     return inv
 
@@ -239,12 +265,19 @@ def request_join(db: Session, group_id: str, user_id: str, note: str = "") -> Gr
     for admin_id in _admin_ids(db, group_id):
         if is_blocked(db, user_id, admin_id):
             raise NotFound("group not found")
+    if ms.blocked_by_a_member(db, group_id, user_id):
+        raise NotFound("group not found")  # same answer as a hidden group: the block is not revealed
     _check_text_ok(note)
     existing = db.execute(select(GroupJoinRequest).where(
         GroupJoinRequest.group_id == group_id, GroupJoinRequest.user_id == user_id,
         GroupJoinRequest.status == "pending")).scalar_one_or_none()
     if existing:
         return existing
+    last_no = db.execute(select(GroupJoinRequest.created_at).where(
+        GroupJoinRequest.group_id == group_id, GroupJoinRequest.user_id == user_id,
+        GroupJoinRequest.status == "declined").order_by(GroupJoinRequest.created_at.desc()).limit(1)).scalar()
+    if last_no is not None and ms._aware(last_no) > utcnow() - JOIN_RETRY_AFTER:
+        raise Conflict("your last request to join was declined; you can ask again later")
     req = GroupJoinRequest(group_id=group_id, user_id=user_id, note=note[:500])
     db.add(req)
     db.flush()
@@ -275,8 +308,12 @@ def decide_join(db: Session, group_id: str, request_id: str, admin_id: str, appr
     group = active_group(db, group_id)
     if approve:
         _check_pair(db, admin_id, req.user_id)
+        if ms.blocked_by_a_member(db, group_id, req.user_id):
+            raise Forbidden(NOT_POSSIBLE)
         _check_capacity(db, group)
         core.add_member(db, group_id, req.user_id)  # admin approval replaces the connection requirement
+        ms.lift_removal(db, group_id, req.user_id, admin_id)  # an admin letting a removed member back in
+        ms.record_origin(db, group_id, req.user_id, "join_request", admin_id, True)
         notify(db, req.user_id, "group_join_approved", f"You joined {group.name}", "", {"group_id": group_id})
     req.status, req.decided_by = ("approved" if approve else "declined"), admin_id
     return req
@@ -313,6 +350,7 @@ def remove(db: Session, group: Group, admin_id: str, user_id: str) -> None:
     if _active_role(db, group.id, user_id) is None:
         raise NotFound("member not found")
     core.remove_member(db, group.id, user_id)
+    ms.record_removal(db, group.id, user_id, admin_id)  # remembered: only an admin can bring them back (audit N14)
 
 
 def change_role(db: Session, group: Group, user_id: str, role: str, actor_id: str | None = None) -> GroupMember:

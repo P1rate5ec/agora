@@ -109,7 +109,7 @@ def update(group_id: str, body: GroupPatch, p: Principal = Depends(require_human
 @router.get("/{group_id}/members")
 def members(group_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     core.require_member(db, group_id, p.user_id)
-    return svc.list_members(db, group_id)
+    return svc.list_members(db, group_id, viewer_id=p.user_id)
 
 
 @router.post("/{group_id}/invites", status_code=201)

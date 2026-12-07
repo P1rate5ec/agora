@@ -385,10 +385,12 @@ def test_ac_048_content_filter_rejects(client, make_user):
 
 
 def test_ac_049_mod_ban_locks_out(client, make_user):
-    a, b, mod = make_user(), make_user(), make_user()
+    a, b, mod, mod2 = make_user(), make_user(), make_user(), make_user()
     rep = ok(client.post("/v1/moderation/reports", json={"kind": "user", "target_id": b.id, "reason": "harassment",
                                                          "target_user_id": b.id}, headers=auth(a)))
     ok(client.post(f"/v1/moderation/queue/{rep['id']}/resolve", json={"action": "ban"}, headers=auth(mod, "moderator")))
+    assert client.get("/v1/account/me", headers=auth(b)).status_code == 200  # proposed only: bans take two (N11)
+    ok(client.post(f"/v1/moderation/queue/{rep['id']}/resolve", json={"action": "ban"}, headers=auth(mod2, "moderator")))
     assert client.get("/v1/account/me", headers=auth(b)).status_code in (401, 403)
 
 

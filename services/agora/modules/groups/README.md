@@ -26,3 +26,16 @@ group's own channel (LIVE-052).
 ## Events
 Publishes `group.updated`, `group.ai_policy_changed`, `group.invited`, `group.join_requested`, `group.role_changed`, `group.archived`
 (plus core's `group.created`, `group.member_joined`, `group.member_left`). Notifies via `notify` (`group_invite`, `group_join_request`, `group_join_approved`). Consumes nothing.
+
+## Safety rules (third-pass audit N2, N14; `membership.py`)
+- Every join through this module records its origin (`groups_member_origins`: created | invite | join_request | direct |
+  system, by whom, and whether the member chose it). `api.membership_origin` feeds the rule for younger members
+  (`moderation/teen.py`); memberships without an origin never count for it.
+- Younger members (13-17) named in `member_ids` at creation get an invite instead of being added.
+- Admin removals are remembered (`groups_removals`): only an admin's invite, or an admin approving the person's join
+  request, brings them back. Leaving is not a removal.
+- Someone a current member blocked cannot be invited, cannot ask to join (404) and cannot be approved. Members who
+  blocked each other (either way) are left out of each other's member list.
+- A declined join request can be repeated after 7 days.
+- More `api.py`: `membership_origin`, `offer_invite` (pending invite without the connection rule, for AI rooms and
+  interviews), `record_origin`, `is_removed`, `blocked_by_a_member`, `has_pending_join_request`.

@@ -35,3 +35,15 @@ Conservative tripwire: short seed wordlist (extend via `AGORA_MODERATION_WORDLIS
   `/v1/moderation/me/actions` and `/v1/moderation/actions/*/appeal` (or use the contact email in the interim). Warn/remove appeals work.
 - Bridges have no unblock-on-Mastodon or reactivate-on-Zulip call; unblock/unban only unmute on Zulip and reset Agora state.
 - `remove_content` only publishes an event; the chat/feed bridges have no delete method yet.
+
+## Third-pass audit fixes (N2, N11)
+- `teen.py`: when an adult and a younger member "share a group" (only a lasting group the younger member chose, not
+  created by the adult, the adult already there when the younger member joined and 72 h passed, or the younger member
+  let the adult in). `api.may_reach(db, a, b)` (no block + that rule) is the one check for invites, interviews,
+  AI rooms, paper rooms, secure messages and chat DMs. `api.blocked_by(db, user_id)`: who blocked this user.
+- `reports.py`: a member's report is bound to its target by the server (user/profile/agent: that account; feed_status:
+  the post's author from the feed engine; chat_message/group/other: none until a moderator sets `target_user_id` on
+  resolve). The reporter's `target_user_id` is kept as `claimed_user_id`, never acted on. Staff cannot act (except
+  dismiss) on a report they filed or that is about them. Suspend/ban: one staff member proposes (status
+  `awaiting_second`, still listed in the default `open` queue), a different one confirms; only admins can
+  confirm against an admin. The proposer and the confirmer cannot decide the appeal.

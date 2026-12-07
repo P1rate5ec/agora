@@ -38,7 +38,7 @@
   "attributes": {
     "agoraEventWebhookNote": "Install an event-listener SPI that POSTs events to https://api.<DOMAIN>/v1/account/keycloak/events signed with AGORA_KEYCLOAK_WEBHOOK_SECRET (X-Agora-Timestamp + X-Agora-Signature HMAC, see infra/keycloak/README.md); then add its provider id to eventsListeners. See infra/keycloak/README.md.",
     "clientScopesNote": "Built-in client scopes (basic, profile, email, roles, web-origins, acr) are created by Keycloak. Defining clientScopes here replaces them all, which dropped sub/email/roles from tokens; Agora's own claims (orcid, agora-api audience) are protocol mappers on the clients instead.",
-    "agoraStaffMfaNote": "Staff (admin, moderator) browser logins need a WebAuthn passkey or TOTP via flow agora-browser. Staff accounts must register one first (set required actions CONFIGURE_TOTP / webauthn-register at creation). Logins through an external IdP skip this flow; see docs/security/ASVS_L2_MAPPING.md. Untested against a running Keycloak.",
+    "agoraStaffMfaNote": "Staff (admin, moderator) need a WebAuthn passkey or TOTP on every login: password logins via flow agora-browser, Google/Apple/ORCID logins via postBrokerLoginFlowAlias agora-staff-post-broker (third-pass audit N10). The factor executions carry authenticator reference values (amr-otp, amr-hwk) and clients that call the API have an amr mapper; the API keeps staff roles only when amr shows a second factor and auth_time is under 12 h (core/auth.py staff_step_up_ok). Untested against a running Keycloak.",
     "agoraSecurityNote": "Members may turn on two-step sign-in (authenticator app, security key) and recovery codes; it stays optional. Passkeys sign in from the username form (passwordless policy). Staff flows unchanged. See infra/keycloak/CHANGES-security.md."
   },
   "smtpServer": {
@@ -129,6 +129,16 @@
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
         }
       ]
     },
@@ -178,6 +188,16 @@
             "included.client.audience": "agora-api",
             "id.token.claim": "false",
             "access.token.claim": "true"
+          }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
           }
         }
       ]
@@ -282,6 +302,16 @@
             "id.token.claim": "false",
             "access.token.claim": "true"
           }
+        },
+        {
+          "name": "amr",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-amr-mapper",
+          "config": {
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
         }
       ]
     },
@@ -326,7 +356,8 @@
         "pkceEnabled": "true",
         "pkceMethod": "S256",
         "syncMode": "IMPORT"
-      }
+      },
+      "postBrokerLoginFlowAlias": "agora-staff-post-broker"
     },
     {
       "alias": "google",
@@ -340,7 +371,8 @@
         "clientSecret": "${GOOGLE_CLIENT_SECRET}",
         "defaultScope": "openid profile email",
         "syncMode": "IMPORT"
-      }
+      },
+      "postBrokerLoginFlowAlias": "agora-staff-post-broker"
     },
     {
       "alias": "apple",
@@ -361,7 +393,8 @@
         "clientId": "${APPLE_CLIENT_ID}",
         "clientSecret": "${APPLE_CLIENT_SECRET}",
         "syncMode": "IMPORT"
-      }
+      },
+      "postBrokerLoginFlowAlias": "agora-staff-post-broker"
     }
   ],
   "identityProviderMappers": [
@@ -537,14 +570,16 @@
           "requirement": "ALTERNATIVE",
           "userSetupAllowed": false,
           "autheticatorFlow": false,
-          "priority": 10
+          "priority": 10,
+          "authenticatorConfig": "amr-hwk"
         },
         {
           "authenticator": "auth-otp-form",
           "requirement": "ALTERNATIVE",
           "userSetupAllowed": false,
           "autheticatorFlow": false,
-          "priority": 20
+          "priority": 20,
+          "authenticatorConfig": "amr-otp"
         }
       ]
     },
@@ -584,14 +619,16 @@
           "requirement": "ALTERNATIVE",
           "userSetupAllowed": false,
           "autheticatorFlow": false,
-          "priority": 10
+          "priority": 10,
+          "authenticatorConfig": "amr-hwk"
         },
         {
           "authenticator": "auth-otp-form",
           "requirement": "ALTERNATIVE",
           "userSetupAllowed": false,
           "autheticatorFlow": false,
-          "priority": 20
+          "priority": 20,
+          "authenticatorConfig": "amr-otp"
         }
       ]
     },
@@ -647,6 +684,127 @@
           "priority": 60
         }
       ]
+    },
+    {
+      "alias": "agora-staff-post-broker",
+      "description": "After any Google, Apple or ORCID login: staff (admin, moderator) must also present a passkey or TOTP (third-pass audit N10). Members pass through.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "flowAlias": "agora-post-broker-mfa-admin",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 10
+        },
+        {
+          "flowAlias": "agora-post-broker-mfa-moderator",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-post-broker-mfa-admin",
+      "description": "Post-broker: only for users with realm role admin",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-role-admin",
+          "priority": 10
+        },
+        {
+          "flowAlias": "agora-post-broker-factor-admin",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-post-broker-factor-admin",
+      "description": "Passkey (WebAuthn) or TOTP; WebAuthn preferred",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "webauthn-authenticator",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10,
+          "authenticatorConfig": "amr-hwk"
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20,
+          "authenticatorConfig": "amr-otp"
+        }
+      ]
+    },
+    {
+      "alias": "agora-post-broker-mfa-moderator",
+      "description": "Post-broker: only for users with realm role moderator",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-role-moderator",
+          "priority": 10
+        },
+        {
+          "flowAlias": "agora-post-broker-factor-moderator",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-post-broker-factor-moderator",
+      "description": "Passkey (WebAuthn) or TOTP; WebAuthn preferred",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "webauthn-authenticator",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10,
+          "authenticatorConfig": "amr-hwk"
+        },
+        {
+          "authenticator": "auth-otp-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20,
+          "authenticatorConfig": "amr-otp"
+        }
+      ]
     }
   ],
   "authenticatorConfig": [
@@ -676,6 +834,20 @@
       "config": {
         "condUserRole": "moderator",
         "negate": "true"
+      }
+    },
+    {
+      "alias": "amr-otp",
+      "config": {
+        "default.reference.value": "otp",
+        "default.reference.maxAge": "43200"
+      }
+    },
+    {
+      "alias": "amr-hwk",
+      "config": {
+        "default.reference.value": "hwk",
+        "default.reference.maxAge": "43200"
       }
     }
   ],
