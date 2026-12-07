@@ -405,3 +405,53 @@ details.nav-group .nav { border-top: 0; padding-left: var(--space-2); }
   .landing .btn-lg { width: 100%; }
   .kv > div { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* ---- Accessibility preferences (components/a11y/prefs.ts; set on <html> before first paint by the root layout) ---- */
+/* Text size: four steps. CSS zoom scales the px-based type and spacing together; viewport heights are divided back. */
+:root[data-text-size="large"] { --a11y-zoom: 1.125; }
+:root[data-text-size="larger"] { --a11y-zoom: 1.25; }
+:root[data-text-size="largest"] { --a11y-zoom: 1.5; }
+:root[data-text-size] body { zoom: var(--a11y-zoom); }
+:root[data-text-size] .sidebar { height: calc(100vh / var(--a11y-zoom)); }
+:root[data-text-size] .shell, :root[data-text-size] .centered { min-height: calc(100vh / var(--a11y-zoom)); }
+
+/* Motion: follows the device unless the member chose "reduce" or "allow". */
+:root[data-motion="reduce"] *, :root[data-motion="reduce"] *::before, :root[data-motion="reduce"] *::after {
+  animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="allow"]) *, :root:not([data-motion="allow"]) *::before, :root:not([data-motion="allow"]) *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Higher contrast: ink goes to near white / near black per theme, muted text and hairlines get much closer to ink
+   (tokens.json text already passes AA 4.5:1; this pushes text toward AAA and borders well past 3:1). */
+html:root[data-contrast="more"] {
+  --text: #ffffff; --primary: #d4bcff;
+  --muted: color-mix(in srgb, var(--text) 85%, var(--bg));
+  --border-strong: var(--text);
+  --line-1: color-mix(in srgb, var(--text) 50%, transparent);
+  --line-2: color-mix(in srgb, var(--text) 68%, transparent);
+  --line-3: color-mix(in srgb, var(--text) 85%, transparent);
+}
+html:root[data-contrast="more"][data-theme="light"] { --text: #0b0713; --primary: #4a2690; }
+html:root[data-contrast="more"][data-theme="sumi"] { --text: #f4efe8; --primary: #f4efe8; }
+@media (prefers-color-scheme: light) {
+  html:root[data-contrast="more"]:not([data-theme]) { --text: #0b0713; --primary: #4a2690; }
+}
+html:root[data-contrast="more"] :focus-visible { outline-width: 3px; }
+
+/* Underline links (buttons styled as links keep their button look). */
+:root[data-underline-links="on"] a:not(.btn) { text-decoration-line: underline; text-decoration-color: currentColor; text-decoration-thickness: 1px; }
+
+/* Show focus outlines always, not only for keyboard focus. */
+:root[data-focus-always="on"] :focus:not([tabindex="-1"]) { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Keyboard shortcuts dialog (components/a11y/Shortcuts.tsx). */
+.a11y-backdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: var(--space-4);
+  background: color-mix(in srgb, var(--bg) 78%, transparent); }
+.a11y-dialog { background: var(--bg); border-color: var(--line-3); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; }
+.a11y-dialog:hover { border-color: var(--line-3); }
+kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12px/1.4 var(--mono); letter-spacing: 0; text-transform: none;
+  color: var(--text); border: 1px solid var(--line-3); border-radius: var(--radius); padding: 1px 6px; }

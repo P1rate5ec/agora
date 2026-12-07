@@ -10,8 +10,8 @@ from agora.core.auth import Principal, get_principal, get_principal_allow_banned
 from agora.core.db import get_db
 from agora.modules.staffaudit import api as staffaudit
 
-from . import service
-from .models import Appeal, AuditLog, ModAction, Report
+from . import safety_routes, service
+from .models import Appeal, AuditLog, Report
 
 router = APIRouter(prefix="/moderation", tags=["moderation"])
 
@@ -62,10 +62,6 @@ def _rep(r: Report, staff: bool = True) -> dict:
     return out
 
 
-def _act(a: ModAction) -> dict:
-    return {"id": a.id, "kind": a.kind, "reason": a.reason, "active": a.active, "created_at": a.created_at}
-
-
 def _appeal(a: Appeal) -> dict:
     return {"id": a.id, "action_id": a.action_id, "user_id": a.user_id, "text": a.text, "status": a.status, "decision_note": a.decision_note}
 
@@ -90,7 +86,9 @@ def unblock(user_id: str, p: Principal = Depends(get_principal), db: Session = D
 
 @router.get("/blocks")
 def list_blocks(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
-    return [{"blocked_id": b.blocked_id, "created_at": b.created_at} for b in service.blocks_by(db, p.user_id)]
+    rows = service.blocks_by(db, p.user_id)
+    names = safety_routes._names(db, [b.blocked_id for b in rows])
+    return [{"blocked_id": b.blocked_id, "display_name": names.get(b.blocked_id, "Member"), "created_at": b.created_at} for b in rows]
 
 
 @router.post("/reports", status_code=201)
@@ -137,7 +135,8 @@ def unban(user_id: str, p: Principal = Depends(require_moderator), db: Session =
 
 @router.get("/me/actions")
 def my_actions(p: Principal = Depends(get_principal_allow_banned), db: Session = Depends(get_db)) -> list[dict]:
-    return [_act(a) for a in service.actions_for(db, p.user_id)]
+    # keeps the original keys; adds reason_category, content {kind, target_id} | None, appeal {id, status, decision_note} | None
+    return [safety_routes.action_detail(db, a) for a in service.actions_for(db, p.user_id)]
 
 
 @router.post("/actions/{action_id}/appeal", status_code=201)
@@ -154,3 +153,6 @@ def appeals(p: Principal = Depends(require_moderator), db: Session = Depends(get
 def decide(appeal_id: str, body: DecideIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "moderation.appeal_decide",
                               _appeal(service.decide_appeal(db, appeal_id, p.user_id, body.overturn, body.note)), ("appeal", appeal_id))
+
+
+router.include_router(safety_routes.router)  # mutes, restricts, muted words, contact prefs, my reports

@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from . import safety as _safety
 from . import service
 from .filter import check_text as _check_text
 
@@ -37,3 +38,52 @@ def report(db: Session, reporter_id: str, kind: str, target_id: str, reason: str
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     """This module's data about the user (GDPR export)."""
     return service.export_user_data(db, user_id)
+
+
+# ---- personal safety controls (see safety.py). None of these remove anyone's speech.
+def muted_ids(db: Session, user_id: str) -> set[str]:
+    """Ids the member muted: hide their posts and messages from this member only."""
+    return _safety.muted_ids(db, user_id)
+
+
+def restricted_ids(db: Session, user_id: str) -> set[str]:
+    """Ids the member restricted: their connect requests go silently to the filtered folder."""
+    return _safety.restricted_ids(db, user_id)
+
+
+def muted_words(db: Session, user_id: str) -> list[str]:
+    """The member's active muted words/phrases (lower-cased; expired ones left out)."""
+    return _safety.muted_words(db, user_id)
+
+
+def text_is_muted(words: list[str], text: str) -> bool:
+    """True if `text` contains one of `words` as a whole word or phrase (case-insensitive)."""
+    return _safety.text_is_muted(words, text)
+
+
+def contact_prefs(db: Session, user_id: str) -> dict[str, Any]:
+    """{allow: everyone|fields|groups|nobody, outside: filter|refuse, limited: bool}."""
+    return _safety.contact_prefs(db, user_id)
+
+
+def can_request(db: Session, sender: str, target: str) -> tuple[bool, str]:
+    """(False, blocked|teen_protection|not_accepting) refuse; (True, filtered) silent filtered folder; (True, ok)."""
+    return _safety.can_request(db, sender, target)
+
+
+TEEN_MESSAGE = _safety.TEEN_MESSAGE
+
+
+def is_minor(db: Session, user_id: str) -> bool:
+    """Passed the 13+ check but not 18+ (account.api.is_member and not is_adult). The one place this rule lives."""
+    return _safety.is_minor(db, user_id)
+
+
+def share_group(db: Session, a: str, b: str) -> bool:
+    """Both are members of a group that is not self-join (discuss groups do not count)."""
+    return _safety.share_group(db, a, b)
+
+
+def teen_pair_allowed(db: Session, a: str, b: str) -> bool:
+    """False when exactly one is a younger member and they neither share a group nor are connected."""
+    return _safety.teen_pair_allowed(db, a, b)

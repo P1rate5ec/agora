@@ -38,5 +38,7 @@ def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
     if user is not None:
         service.deactivate_everywhere(db, user, delete=True)
     from .feedlink import forget_user
+    from .lifecycle import forget
 
     forget_user(db, payload["user_id"])
+    forget(db, payload["user_id"])

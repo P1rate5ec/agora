@@ -2,7 +2,10 @@
 import { makeFixtures, type Fixtures } from "./fixtures";
 import type { Group } from "../groups";
 import { genericMock, resetGeneric } from "./generic";
+import { notifyprefsMock, resetNotifyprefs } from "./notifyprefs";
+import { privacyMock, resetPrivacy } from "./privacy";
 import { resetVault, vaultMock } from "./vault";
+import { resetVaultBackup, vaultBackupMock } from "./vaultbackup";
 import { escrowMock, resetEscrow } from "./escrow";
 import { resetWave3, wave3Mock } from "./wave3";
 import { feedlinkMock, resetFeedlink } from "./feedlink";
@@ -10,6 +13,10 @@ import { businessMock, resetBusiness } from "./business";
 import { resetSurveys, surveysMock } from "./surveys";
 import { resetSecuremsg, securemsgMock } from "./securemsg";
 import { reputationMock, resetReputation } from "./reputation";
+import { searchMock } from "./search";
+import { resetSecurity, securityMock } from "./security";
+import { resetSupport, supportMock } from "./support";
+import { resetSafety, safetyMock } from "./safety";
 
 let db: Fixtures = makeFixtures();
 let savedMock: Fixtures["suggestions"] = [];
@@ -17,7 +24,10 @@ export function resetMock(): void {
   db = makeFixtures();
   savedMock = [];
   resetGeneric();
+  resetNotifyprefs();
+  resetPrivacy();
   resetVault();
+  resetVaultBackup();
   resetEscrow();
   resetWave3();
   resetFeedlink();
@@ -25,6 +35,9 @@ export function resetMock(): void {
   resetSurveys();
   resetSecuremsg();
   resetReputation();
+  resetSecurity();
+  resetSupport();
+  resetSafety();
 }
 export function mockDb(): Fixtures {
   return db;
@@ -54,7 +67,6 @@ const routes: [string, RegExp, Handler][] = [
     return { age_checked: true, adult_confirmed: age >= 18 };
   }],
   ["POST", /^\/account\/export$/, () => ({ user: db.me, profile: db.profiles[me()], requests: db.requests, exported_at: new Date().toISOString() })],
-  ["DELETE", /^\/account\/me$/, () => ({ deleted: true })],
   ["GET", /^\/profile\/persona$/, () => notFound()],
   ["PUT", /^\/profile\/persona$/, (_m, body) => ({ ...(body as object), enabled: true })],
   ["GET", /^\/profile\/me$/, () => ({ ...db.profiles[me()], onboarding: onboardingState() })],
@@ -91,7 +103,7 @@ const routes: [string, RegExp, Handler][] = [
     db.collision = { ...db.collision, opted_in: which === "opt-in" };
     return { opted_in: db.collision.opted_in };
   }],
-  ["GET", /^\/requests\/(incoming|outgoing)$/, ([box]) =>
+  ["GET", /^\/requests\/(incoming|outgoing)$/, ([box], _b, q) => q.folder === "filtered" ? (safetyMock("GET", "/requests/incoming", null, me(), q) as { out: unknown }).out :
     db.requests.filter((r) => (box === "outgoing" ? r.from_user_id === me() : r.to_user_id === me()))],
   ["POST", /^\/requests$/, (_m, body) => {
     const b = body as { to_user_id: string; note: string };
@@ -221,7 +233,7 @@ export async function mockHandle<T>(method: string, path: string, body?: unknown
       throw e;
     }
   }
-  for (const special of [vaultMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock]) {
+  for (const special of [notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, supportMock, securityMock, safetyMock, searchMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

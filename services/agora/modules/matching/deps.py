@@ -100,3 +100,19 @@ def are_connected(db: Session, a: str, b: str) -> bool:
     if api is None or not hasattr(api, "are_connected"):
         return False
     return bool(api.are_connected(db, a, b))
+
+
+def is_minor(db: Session, user_id: str) -> bool:
+    """Younger member (moderation.api.is_minor, built on account.api). Missing module: False."""
+    api = _api("moderation")
+    if api is None or not hasattr(api, "is_minor"):
+        return False
+    return bool(api.is_minor(db, user_id))
+
+
+def teen_pair_allowed(db: Session, a: str, b: str) -> bool:
+    """False when exactly one of a, b is a younger member and they share no group (and are not connected)."""
+    api = _api("moderation")
+    if api is None or not hasattr(api, "teen_pair_allowed"):
+        return True
+    return bool(api.teen_pair_allowed(db, a, b))

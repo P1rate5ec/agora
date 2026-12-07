@@ -192,15 +192,6 @@ class FCMProvider(PushProvider):
         return SendResult(PERMANENT, status or str(resp.status))
 
 
-class WebPushProvider(PushProvider):
-    """Placeholder: Web Push (VAPID) is not implemented. Treated as a permanent, non-pruning failure."""
-
-    name = "webpush"
-
-    def send(self, token: str, msg: PushMessage) -> SendResult:
-        return SendResult(PERMANENT, "web push not implemented")
-
-
 _providers: dict[str, PushProvider] | None = None
 
 
@@ -211,8 +202,11 @@ def set_providers(providers: dict[str, PushProvider] | None) -> None:
 
 
 def _from_env() -> dict[str, PushProvider]:
+    from . import webpush
+
     fake = FakeProvider()
-    out: dict[str, PushProvider] = {"ios": fake, "android": fake, "web": WebPushProvider()}
+    web = webpush.from_env(httpx_transport)
+    out: dict[str, PushProvider] = {"ios": fake, "android": fake, "web": web if web.key is not None else fake}
     key_path, key_id, team = (os.environ.get(k, "") for k in
                               ("AGORA_APNS_KEY_PATH", "AGORA_APNS_KEY_ID", "AGORA_APNS_TEAM_ID"))
     if key_path and key_id and team and os.path.exists(key_path):
@@ -235,3 +229,11 @@ def get_providers() -> dict[str, PushProvider]:
 
 def provider_for(platform: str) -> PushProvider:
     return get_providers().get(platform, get_providers()["web"])
+
+
+def __getattr__(name: str):  # `providers.WebPushProvider` (lives in webpush.py, which imports this module)
+    if name == "WebPushProvider":
+        from .webpush import WebPushProvider
+
+        return WebPushProvider
+    raise AttributeError(name)

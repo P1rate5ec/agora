@@ -71,6 +71,15 @@ x-agora-bridges: &agora-bridges
   AGORA_ZULIP_WEBHOOK_TOKEN: ${AGORA_ZULIP_WEBHOOK_TOKEN:-}
   AGORA_ZULIP_WEBHOOK_BOT_EMAIL: ${AGORA_ZULIP_WEBHOOK_BOT_EMAIL:-}
   AGORA_MASTODON_WEBHOOK_SECRET: ${AGORA_MASTODON_WEBHOOK_SECRET:-}
+  # Notifications: security notices and daily digests by e-mail (same SMTP server as the engines), browser push.
+  AGORA_SMTP_HOST: ${SMTP_HOST:-}
+  AGORA_SMTP_PORT: ${SMTP_PORT:-587}
+  AGORA_SMTP_USER: ${SMTP_USER:-}
+  AGORA_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  AGORA_SMTP_FROM: ${AGORA_SMTP_FROM:-Agora <${SMTP_FROM:-no-reply@localhost}>}
+  AGORA_WEBPUSH_VAPID_PUBLIC_KEY: ${AGORA_WEBPUSH_VAPID_PUBLIC_KEY:-}
+  AGORA_WEBPUSH_VAPID_PRIVATE_KEY: ${AGORA_WEBPUSH_VAPID_PRIVATE_KEY:-}
+  AGORA_WEBPUSH_SUBJECT: ${AGORA_WEBPUSH_SUBJECT:-}
 
 # Loaded by services that still need the secret groups (optional files: absent = empty).
 x-env-api-transitional: &env-api-transitional

@@ -4,7 +4,8 @@ Connect requests, connections, intro interviews (pair and group) and private fit
 
 ## Routes
 - `POST /` {to_user_id, note, proposed_time?}: refused if self, agent target, blocked either way (moderation.api, lazy), already connected, duplicate pending (either direction), note rejected by `check_text`, or daily cap (429).
-- `GET /incoming`, `GET /outgoing`: pending requests.
+- `GET /incoming?folder=inbox|filtered` (default inbox; items carry `folder`), `GET /outgoing`: pending requests. The sender never learns the folder.
+- `POST /` also runs `moderation.api.can_request` (lazily, `gate.py`) after the duplicate checks: refusals are 403 with a neutral message ("This member only accepts requests from people they share a group with." for both the younger-member rule and a `groups` preference, so it never hints at age); filtered requests are stored with `folder="filtered"` and send no notification. New column `folder` (migration 31726e50a1c8).
 - `POST /{id}/accept|decline` (recipient only), `POST /{id}/withdraw` (sender only). Others get 404.
 - On accept: Connection row, Zulip DM via `open_dm` with 3-5 starter questions (from `profile.api.get_profile`, generic fallback) and Jitsi link `{jitsi_base_url}/agora-<token>`, Interview row, `request.accepted`, notifications.
 - `POST /interviews/{id}/rate` {good_fit, note?}: private upsert; response never reveals the other side. Participants only (404 otherwise).

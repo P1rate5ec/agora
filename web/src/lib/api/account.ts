@@ -16,6 +16,10 @@ export interface AccountWire {
   zulip_user_id: string | null;
   mastodon_account_id: string | null;
   provisioning?: { zulip: string; mastodon: string };
+  /** Set while the account is deactivated (also during a scheduled deletion). */
+  deactivated_at?: string | null;
+  /** When a requested deletion happens (30 days after the request); null when none is scheduled. */
+  deletion_scheduled_at?: string | null;
 }
 
 export interface Me {

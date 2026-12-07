@@ -245,7 +245,7 @@ def _export_and_delete(world, a: str, b: str) -> None:
     # 13. account deletion erases it everywhere
     ua = db.get(User, a)
     zid, mid = ua.zulip_user_id, ua.mastodon_account_id
-    r = client.delete("/v1/account/me", headers=auth(a))
+    r = client.delete("/v1/account/me?now=true", headers=auth(a))  # immediate erasure (default has a 30-day grace)
     assert r.status_code in (200, 204), r.text
     assert client.get("/v1/account/me", headers=auth(a)).status_code in (401, 403)
     assert (zid,) in [args for args, _ in chat.called("deactivate_user")]

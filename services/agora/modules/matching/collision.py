@@ -126,7 +126,8 @@ def run_weekly_collisions(db: Session, now: datetime) -> list[Collision]:
             feats = ranking.features(fp, other, sim)
             if not _distant(feats) or pair_key(uid, other.user_id) in used_pairs:
                 continue
-            if not ranking.pair_allowed(fp, other) or deps.is_blocked(db, uid, other.user_id):
+            if (not ranking.pair_allowed(fp, other) or deps.is_blocked(db, uid, other.user_id)
+                    or not deps.teen_pair_allowed(db, uid, other.user_id)):
                 continue
             if deps.are_connected(db, uid, other.user_id) or deps.has_pending(db, uid, other.user_id):
                 continue

@@ -14,6 +14,7 @@ export interface NavItem {
 
 export const MAIN_NAV: NavItem[] = [
   { href: "/home", label: "Home", status: "live" },
+  { href: "/search", label: "Search", status: "live" },
   { href: "/discover", label: "Discover", status: "live" },
   { href: "/requests", label: "Requests", status: "live" },
   { href: "/chats", label: "Chats & groups", status: "live" },
@@ -25,7 +26,10 @@ export const MAIN_NAV: NavItem[] = [
   { href: "/reputation", label: "Reputation", status: "live", description: "Your rank, Radiants and awards" },
   { href: "/connect-ai", label: "Connect your AI", status: "live" },
   { href: "/settings", label: "Settings", status: "live" },
+  { href: "/account-status", label: "Account status", status: "live" },
+  { href: "/help", label: "Help", status: "live" },
   { href: "/moderation", label: "Moderation", status: "live", staffOnly: true },
+  { href: "/support-queue", label: "Support queue", status: "live", staffOnly: true },
 ];
 
 /** Tools nav, grouped (Discover, Groups, Research tools, Trust and deals, AI, Publishing, Settings). Built from

@@ -14,7 +14,7 @@
   "editUsernameAllowed": false,
   "passwordPolicy": "length(12) and notUsername",
   "eventsEnabled": true,
-  "eventsExpiration": 2592000,
+  "eventsExpiration": 604800,
   "adminEventsEnabled": true,
   "adminEventsDetailsEnabled": false,
   "enabledEventTypes": [
@@ -25,7 +25,12 @@
     "VERIFY_EMAIL",
     "DELETE_ACCOUNT",
     "UPDATE_PROFILE",
-    "IDENTITY_PROVIDER_LINK_ACCOUNT"
+    "IDENTITY_PROVIDER_LINK_ACCOUNT",
+    "UPDATE_TOTP",
+    "REMOVE_TOTP",
+    "UPDATE_CREDENTIAL",
+    "REMOVE_CREDENTIAL",
+    "UPDATE_PASSWORD"
   ],
   "eventsListeners": [
     "jboss-logging"
@@ -33,7 +38,8 @@
   "attributes": {
     "agoraEventWebhookNote": "Install an event-listener SPI that POSTs events to https://api.<DOMAIN>/v1/account/keycloak/events with header X-Agora-Webhook-Secret; then add its provider id to eventsListeners. See infra/keycloak/README.md.",
     "clientScopesNote": "Built-in client scopes (basic, profile, email, roles, web-origins, acr) are created by Keycloak. Defining clientScopes here replaces them all, which dropped sub/email/roles from tokens; Agora's own claims (orcid, agora-api audience) are protocol mappers on the clients instead.",
-    "agoraStaffMfaNote": "Staff (admin, moderator) browser logins need a WebAuthn passkey or TOTP via flow agora-browser. Staff accounts must register one first (set required actions CONFIGURE_TOTP / webauthn-register at creation). Logins through an external IdP skip this flow; see docs/security/ASVS_L2_MAPPING.md. Untested against a running Keycloak."
+    "agoraStaffMfaNote": "Staff (admin, moderator) browser logins need a WebAuthn passkey or TOTP via flow agora-browser. Staff accounts must register one first (set required actions CONFIGURE_TOTP / webauthn-register at creation). Logins through an external IdP skip this flow; see docs/security/ASVS_L2_MAPPING.md. Untested against a running Keycloak.",
+    "agoraSecurityNote": "Members may turn on two-step sign-in (authenticator app, security key) and recovery codes; it stays optional. Passkeys sign in from the username form (passwordless policy). Staff flows unchanged. See infra/keycloak/CHANGES-security.md."
   },
   "smtpServer": {
     "host": "${SMTP_HOST}",
@@ -278,6 +284,22 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "agora-security",
+      "name": "Agora API: account security (service account)",
+      "enabled": true,
+      "publicClient": false,
+      "protocol": "openid-connect",
+      "secret": "${KC_AGORA_SECURITY_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "defaultClientScopes": [
+        "basic",
+        "roles"
+      ]
     }
   ],
   "identityProviders": [
@@ -363,7 +385,19 @@
       }
     }
   ],
-  "users": [],
+  "users": [
+    {
+      "username": "service-account-agora-security",
+      "enabled": true,
+      "serviceAccountClientId": "agora-security",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "manage-users"
+        ]
+      }
+    }
+  ],
   "browserFlow": "agora-browser",
   "accessTokenLifespan": 300,
   "accessCodeLifespan": 60,
@@ -382,6 +416,18 @@
   "webAuthnPolicyAttestationConveyancePreference": "none",
   "webAuthnPolicyCreateTimeout": 120,
   "webAuthnPolicyAvoidSameAuthenticatorRegister": true,
+  "webAuthnPolicyPasswordlessRpEntityName": "Agora",
+  "webAuthnPolicyPasswordlessSignatureAlgorithms": [
+    "ES256",
+    "RS256"
+  ],
+  "webAuthnPolicyPasswordlessUserVerificationRequirement": "required",
+  "webAuthnPolicyPasswordlessRequireResidentKey": "Yes",
+  "webAuthnPolicyPasswordlessAuthenticatorAttachment": "not specified",
+  "webAuthnPolicyPasswordlessAttestationConveyancePreference": "none",
+  "webAuthnPolicyPasswordlessCreateTimeout": 120,
+  "webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister": true,
+  "webAuthnPolicyPasswordlessPasskeysEnabled": true,
   "otpPolicyType": "totp",
   "otpPolicyAlgorithm": "HmacSHA256",
   "otpPolicyDigits": 6,
@@ -550,7 +596,7 @@
     },
     {
       "alias": "agora-member-otp",
-      "description": "OTP only if the member configured it; staff are handled by agora-staff-mfa-* (no double prompt)",
+      "description": "Member two-step sign-in, only if the member configured a factor (authenticator app, security key or recovery codes); staff are handled by agora-staff-mfa-* (no double prompt)",
       "providerId": "basic-flow",
       "topLevel": false,
       "builtIn": false,
@@ -580,10 +626,24 @@
         },
         {
           "authenticator": "auth-otp-form",
-          "requirement": "REQUIRED",
+          "requirement": "ALTERNATIVE",
           "userSetupAllowed": false,
           "autheticatorFlow": false,
           "priority": 40
+        },
+        {
+          "authenticator": "webauthn-authenticator",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 50
+        },
+        {
+          "authenticator": "auth-recovery-authn-code-form",
+          "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 60
         }
       ]
     }
@@ -634,6 +694,30 @@
       "enabled": true,
       "defaultAction": false,
       "priority": 60
+    },
+    {
+      "alias": "webauthn-register-passwordless",
+      "name": "Webauthn Register Passwordless",
+      "providerId": "webauthn-register-passwordless",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 80
+    },
+    {
+      "alias": "CONFIGURE_RECOVERY_AUTHN_CODES",
+      "name": "Recovery Authentication Codes",
+      "providerId": "CONFIGURE_RECOVERY_AUTHN_CODES",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 90
+    },
+    {
+      "alias": "UPDATE_PASSWORD",
+      "name": "Update Password",
+      "providerId": "UPDATE_PASSWORD",
+      "enabled": true,
+      "defaultAction": false,
+      "priority": 30
     }
   ]
 }

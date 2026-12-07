@@ -20,6 +20,8 @@ class ConnectRequest(Base, IdMixin, TimestampMixin):
     responded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     decline_note: Mapped[str] = mapped_column(String(300), default="")
     decline_note_shared: Mapped[bool] = mapped_column(Boolean, default=False)
+    # inbox | filtered (contact preferences or a restrict; the sender is never told)
+    folder: Mapped[str] = mapped_column(String(16), default="inbox", server_default="inbox", index=True)
 
 
 class Connection(Base, IdMixin, TimestampMixin):

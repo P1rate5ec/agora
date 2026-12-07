@@ -3,6 +3,9 @@ import "./globals.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { headers } from "next/headers";
 import { RuntimeConfig } from "./RuntimeConfig";
+import { I18nProvider } from "@/lib/i18n/I18nProvider";
+import { LANG_BOOT_SCRIPT } from "@/lib/i18n/lang";
+import { A11Y_BOOT_SCRIPT } from "@/components/a11y/prefs";
 
 export const metadata: Metadata = {
   title: { default: "Agora", template: "%s · Agora" },
@@ -25,11 +28,14 @@ export const viewport: Viewport = {
 /** Applies the stored theme (ThemeToggle, key "agora.theme") before first paint, so the page never flashes Dusk. */
 const THEME_SCRIPT = `try{var t=localStorage.getItem("agora.theme");if(t==="dusk")t="dark";if(t==="dark"||t==="light"||t==="sumi")document.documentElement.setAttribute("data-theme",t)}catch(e){}`;
 
+/** Stored theme, interface language (<html lang>) and accessibility preferences (<html data-*>), all before paint. */
+const BOOT_SCRIPT = [THEME_SCRIPT, LANG_BOOT_SCRIPT, A11Y_BOOT_SCRIPT].join(";");
+
 /** The theme script needs the per-request CSP nonce (src/proxy.ts); without it the browser blocks it and the stored
  * theme only applies after hydration (a visible flash). */
 async function ThemeScript() {
   const nonce = (await headers()).get("x-nonce") ?? undefined;
-  return <script id="agora-theme" nonce={nonce} dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />;
+  return <script id="agora-theme" nonce={nonce} dangerouslySetInnerHTML={{ __html: BOOT_SCRIPT }} />;
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -40,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <RuntimeConfig />
       </head>
       <body>
-        <AuthProvider>{children}</AuthProvider>
+        <I18nProvider><AuthProvider>{children}</AuthProvider></I18nProvider>
       </body>
     </html>
   );

@@ -39,6 +39,11 @@ class ChatBridge(Protocol):
         """Post as a specific human. `conversation_id` is a DM id or a channel id (then `topic` is used).
         Real Zulip needs that user's own API key; without it the bridge bot posts with the author named."""
         ...
+    # Optional (search module). Callers use getattr and treat a missing method as "not available".
+    def search_messages(self, zulip_user_id: str, query: str, limit: int = 20) -> list[dict[str, Any]]:
+        """Messages THIS user can see that match `query`, newest first. Each: get_messages keys plus
+        "conversation_id" (channel id or DM id). Must never search as anyone else; [] when not possible."""
+        ...
 
 
 class SocialBridge(Protocol):
@@ -72,6 +77,11 @@ class SocialBridge(Protocol):
     def unblock(self, account_id: str, target_account_id: str) -> None: ...
     def delete_status(self, status_id: str, account_id: str | None = None) -> None:
         """Remove a status (moderation). With `account_id` the author's token is used, else the admin API."""
+        ...
+    # Optional (search module). Callers use getattr.
+    def search_statuses(self, query: str, limit: int = 20, account_id: str | None = None) -> list[dict[str, Any]]:
+        """Statuses matching `query` (as `account_id` when its token is known). Each: home_timeline keys plus
+        "visibility". Callers still keep only public statuses or the viewer's own."""
         ...
 
 
@@ -156,6 +166,18 @@ class FakeChatBridge:
     def send_as_user(self, zulip_user_id, conversation_id, content, topic=None):
         self._rec("send_as_user", zulip_user_id, conversation_id, content, topic=topic)
         return self._append(conversation_id, topic, content, zulip_user_id)
+
+    def search_messages(self, zulip_user_id, query, limit=20):
+        """Only conversations the user is a member of (or wrote in); case-insensitive substring match."""
+        q = (query or "").lower()
+        out = []
+        for cid, msgs in self.messages.items():
+            members = self.channels.get(cid, {}).get("members", [])
+            for m in msgs:
+                if (zulip_user_id in members or m["sender_id"] == zulip_user_id) and q and q in (m["content"] or "").lower():
+                    out.append({**m, "conversation_id": cid})
+        out.sort(key=lambda m: m["timestamp"], reverse=True)
+        return out[:limit]
 
 
 @dataclass
@@ -248,6 +270,22 @@ class FakeSocialBridge:
     def delete_status(self, status_id, account_id=None):
         self._rec("delete_status", status_id, account_id)
         self.statuses[:] = [s for s in self.statuses if s["id"] != status_id]
+
+    def search_statuses(self, query, limit=20, account_id=None):
+        q = (query or "").lower()
+        hits = [s for s in reversed(self.statuses) if q and q in s["text"].lower()
+                and (s.get("visibility", "public") == "public" or s["account_id"] == account_id)]
+        return hits[:limit]
+
+    # Optional safety calls (not in the SocialBridge protocol; callers use getattr).
+    def mute(self, account_id, target_account_id):
+        self._rec("mute", account_id, target_account_id)
+
+    def unmute(self, account_id, target_account_id):
+        self._rec("unmute", account_id, target_account_id)
+
+    def set_filters(self, account_id, words):
+        self._rec("set_filters", account_id, list(words))
 
 
 _chat: ChatBridge | None = None

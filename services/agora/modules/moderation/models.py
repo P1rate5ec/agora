@@ -80,3 +80,43 @@ class RateEvent(Base, IdMixin):
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     action: Mapped[str] = mapped_column(String(64), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+# ---------------------------------------------------------------- personal safety controls (no one's speech is removed)
+class Mute(Base, IdMixin, TimestampMixin):
+    """Hide someone's posts and messages from me. They are not told."""
+
+    __tablename__ = "moderation_mutes"
+    __table_args__ = (UniqueConstraint("muter_id", "muted_id", name="uq_moderation_mute"),)
+
+    muter_id: Mapped[str] = mapped_column(String(64), index=True)
+    muted_id: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class Restrict(Base, IdMixin, TimestampMixin):
+    """Soft block: their connect requests land silently in my filtered folder. They are not told."""
+
+    __tablename__ = "moderation_restricts"
+    __table_args__ = (UniqueConstraint("restricter_id", "restricted_id", name="uq_moderation_restrict"),)
+
+    restricter_id: Mapped[str] = mapped_column(String(64), index=True)
+    restricted_id: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class MutedWord(Base, IdMixin, TimestampMixin):
+    __tablename__ = "moderation_muted_words"
+    __table_args__ = (UniqueConstraint("user_id", "phrase", name="uq_moderation_muted_word"),)
+
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    phrase: Mapped[str] = mapped_column(String(100))  # stored lower-cased
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # None = forever
+
+
+class ContactPrefs(Base, IdMixin, TimestampMixin):
+    """Who may send me connect requests. No row = the default (everyone, or shared groups for younger members)."""
+
+    __tablename__ = "moderation_contact_prefs"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    allow: Mapped[str] = mapped_column(String(16), default="everyone")  # everyone | fields | groups | nobody
+    outside: Mapped[str] = mapped_column(String(16), default="filter")  # filter | refuse

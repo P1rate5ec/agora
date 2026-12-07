@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import service
+from . import mail, service
 from .models import NotificationItem, NotificationPreference, PushDevice
 
 
@@ -24,15 +24,27 @@ def export_user_data(db: Session, user_id: str) -> dict:
                            "created_at": i.created_at.isoformat()} for i in items],
         "preferences": None if prefs is None else {
             "kinds": prefs.kinds, "quiet_start": prefs.quiet_start, "quiet_end": prefs.quiet_end,
-            "timezone": prefs.timezone, "push_include_body": prefs.push_include_body},
+            "timezone": prefs.timezone, "push_include_body": prefs.push_include_body,
+            "paused_until": prefs.paused_until.isoformat() if prefs.paused_until else None,
+            "email_include_body": prefs.email_include_body, "email_opt_out": prefs.email_opt_out},
         "devices": [{"platform": d.platform, "app_version": d.app_version, "token_suffix": d.token[-6:],
                      "registered_at": d.created_at.isoformat()} for d in devices],
     }
 
 
 def process_outbox(db: Session) -> dict[str, int]:
-    """Job function: send due pushes (call every few seconds from a worker/cron)."""
-    return service.process_outbox(db)
+    """Job function (every minute): send due pushes and due e-mails (security notices, digests, retries)."""
+    stats = service.process_outbox(db)
+    stats.update({f"email_{k}": v for k, v in mail.process_email_outbox(db).items()})
+    return stats
+
+
+def send_digests(db: Session, now=None) -> dict[str, int]:
+    """Job function (hourly): queue each member's daily e-mail digest (sent by process_outbox)."""
+    return mail.send_digests(db, now=now)
+
+
+PERIODIC_JOBS = [("notifications.email_digest", send_digests, 3600)]
 
 
 def recent(db: Session, user_id: str, limit: int = 20, unread_only: bool = False) -> list[dict]:

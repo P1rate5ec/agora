@@ -13,6 +13,7 @@ from agora.core.ids import new_id, utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
+from . import gate
 from .models import Connection, ConnectRequest, FitRating, Interview
 
 
@@ -123,6 +124,7 @@ def create_request(db: Session, from_id: str, to_id: str, note: str = "", propos
         raise Conflict("already connected")
     if has_pending(db, from_id, to_id):
         raise Conflict("a request is already pending between you")
+    folder = gate.folder_for(db, from_id, to_id)  # contact prefs, restricts, younger-member rule (moderation.api)
     since = utcnow() - timedelta(hours=24)
     sent = db.execute(select(func.count()).select_from(ConnectRequest).where(
         ConnectRequest.from_user_id == from_id, ConnectRequest.created_at >= since)).scalar_one()
@@ -139,11 +141,12 @@ def create_request(db: Session, from_id: str, to_id: str, note: str = "", propos
                 raise BadRequest("note not allowed")
         except ImportError:
             pass
-    req = ConnectRequest(from_user_id=from_id, to_user_id=to_id, note=note, proposed_time=proposed_time)
+    req = ConnectRequest(from_user_id=from_id, to_user_id=to_id, note=note, proposed_time=proposed_time, folder=folder)
     db.add(req)
     db.flush()
-    notify(db, to_id, "connect_request", "New connect request", f"{_name(db, from_id)} would like to connect.",
-           {"request_id": req.id, "from_user_id": from_id})
+    if folder == gate.INBOX:  # filtered requests wait quietly; the sender is not told which folder it went to
+        notify(db, to_id, "connect_request", "New connect request", f"{_name(db, from_id)} would like to connect.",
+               {"request_id": req.id, "from_user_id": from_id})
     events.publish(db, "request.created", {"request_id": req.id, "from_user_id": from_id, "to_user_id": to_id})
     return req
 
@@ -155,10 +158,12 @@ def get_request(db: Session, request_id: str) -> ConnectRequest:
     return req
 
 
-def list_requests(db: Session, user_id: str, incoming: bool) -> list[ConnectRequest]:
+def list_requests(db: Session, user_id: str, incoming: bool, folder: str | None = None) -> list[ConnectRequest]:
     col = ConnectRequest.to_user_id if incoming else ConnectRequest.from_user_id
-    return list(db.execute(select(ConnectRequest).where(col == user_id, ConnectRequest.status == "pending")
-                           .order_by(ConnectRequest.created_at.desc())).scalars().all())
+    stmt = select(ConnectRequest).where(col == user_id, ConnectRequest.status == "pending")
+    if incoming:  # the recipient sees inbox and filtered separately; the sender's outgoing list never shows the folder
+        stmt = stmt.where(ConnectRequest.folder == (folder or gate.INBOX))
+    return list(db.execute(stmt.order_by(ConnectRequest.created_at.desc())).scalars().all())
 
 
 def withdraw(db: Session, request_id: str, user_id: str) -> ConnectRequest:

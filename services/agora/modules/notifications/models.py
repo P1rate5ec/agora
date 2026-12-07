@@ -1,9 +1,10 @@
-"""Tables: notifications_items, notifications_preferences, notifications_devices, notifications_outbox."""
+"""Tables: notifications_items, notifications_preferences, notifications_devices, notifications_outbox,
+notifications_email_outbox."""
 from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -34,6 +35,11 @@ class NotificationPreference(Base, IdMixin, TimestampMixin):
     quiet_end: Mapped[str | None] = mapped_column(String(5), nullable=True)  # "07:00"
     timezone: Mapped[str] = mapped_column(String(64), default="UTC")
     push_include_body: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Pause all (push, e-mail digest) until this time; PAUSED_FOREVER = until turned back on. security.* is never paused.
+    paused_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    email_include_body: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    email_opt_out: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # one-click unsubscribe
+    digest_last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class PushDevice(Base, IdMixin, TimestampMixin):
@@ -55,6 +61,21 @@ class PushOutbox(Base, IdMixin, TimestampMixin):
     message: Mapped[dict] = mapped_column(JSONType, default=dict)  # minimal push payload
     remaining: Mapped[list | None] = mapped_column(JSONType, nullable=True)  # device ids still to try
     status: Mapped[str] = mapped_column(String(12), default="pending", index=True)  # pending|sent|failed|no_devices
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    last_error: Mapped[str] = mapped_column(String(300), default="")
+
+
+class EmailOutbox(Base, IdMixin, TimestampMixin):
+    """Queued e-mail (security notices, digests). The address is looked up when sending, never stored here."""
+
+    __tablename__ = "notifications_email_outbox"
+
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    kind: Mapped[str] = mapped_column(String(64))  # the notification kind, or "digest"
+    subject: Mapped[str] = mapped_column(String(300))
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(12), default="pending", index=True)  # pending|sent|failed|skipped
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     last_error: Mapped[str] = mapped_column(String(300), default="")

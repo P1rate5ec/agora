@@ -35,6 +35,10 @@ request_sent +1, request_accepted +2, fit_good +3, skip -1, fit_bad -3. For each
 Defaults are used until 20 outcomes exist; retrained every 10 outcomes (`ranking.maybe_retrain`), stored in
 `matching_weights` (key "global"). Pure function: `ranking.learn_weights(list[(kind, features)])`.
 
+Younger members (`moderation.api.teen_pair_allowed`): suggestions and Collision of the Week skip adult/younger-member pairs
+that share no group. `search_people(..., viewer_id=)` hides younger members from adults without a shared group; with no
+`viewer_id` younger members are left out (protective default for older callers).
+
 ## Routes (under `/v1/matching`)
 - `GET /suggestions?limit=10` -> `{items: [{user_id, display_name, score, why, headline (visible career stage + fields), fields, cross_field, shared_methods, shared_topics}]}`
   (AI agents get an empty list)
@@ -54,7 +58,7 @@ Scheduling is not wired here: a worker/cron should call it weekly (e.g. Monday 0
 - `refresh_fingerprint(db, user_id) -> None`
 - `fingerprint_vector(db, user_id) -> list[float] | None`
 - `similarity(db, a, b) -> float` (cosine, 0.0 if either missing)
-- `search_people(db, text, exclude_user_ids=(), limit=20) -> list[{user_id, score, why}]` (active humans only;
+- `search_people(db, text, exclude_user_ids=(), limit=20, viewer_id=None) -> list[{user_id, score, why}]` (active humans only;
   callers must still apply their own block checks for the asker)
 - `fields_of(db, user_id) -> set[str]` (lower-cased labels)
 - `export_user_data(db, user_id) -> dict`, `delete_user_data(db, user_id)`

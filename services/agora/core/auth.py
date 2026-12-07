@@ -114,6 +114,18 @@ def _tripwire(token: str, request: Request | None) -> None:
         s.close()
 
 
+# A deactivated member (or one whose deletion is scheduled) may sign in only to see their account and come back.
+DEACTIVATED_ROUTES = {("GET", "/v1/account/me"), ("POST", "/v1/account/reactivate"),
+                      ("POST", "/v1/account/me/cancel-deletion")}
+
+
+def _deactivated_may(request: Request | None) -> bool:
+    if request is None:
+        return False
+    path = request.url.path.rstrip("/")  # endswith: tolerate a proxy root path in front of /v1
+    return any(request.method == m and path.endswith(p) for m, p in DEACTIVATED_ROUTES)
+
+
 def _principal(authorization: str | None, db: Session, allow_banned: bool, request: Request | None = None) -> Principal:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise _unauthorized("missing bearer token")
@@ -141,6 +153,8 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
 
     if user.status == "deleted" or (user.status == "banned" and not allow_banned):
         raise HTTPException(status_code=403, detail=f"account {user.status}")
+    if user.status == "deactivated" and not _deactivated_may(request):
+        raise HTTPException(status_code=403, detail="account deactivated")
     if user.status == "banned":
         roles.discard("admin")
         roles.discard("moderator")

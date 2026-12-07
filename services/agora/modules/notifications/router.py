@@ -3,18 +3,22 @@ from __future__ import annotations
 
 import base64
 import hmac
+import json
 import os
 from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal
 from agora.core.db import get_db
+from agora.core.ids import utcnow
+from agora.core.models import User
 
-from . import providers, service
+from . import mail, providers, service, webpush
 from .models import NotificationItem
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -22,6 +26,8 @@ CURRENT = Depends(get_principal)
 DB = Depends(get_db)
 LIMIT = Query(30, ge=1, le=100)
 TOKEN_Q = Query(min_length=1)
+ENDPOINT_Q = Query(min_length=8, max_length=2048)
+UNSUB_Q = Query(min_length=3, max_length=300)
 
 
 def _item(i: NotificationItem) -> dict:
@@ -31,8 +37,12 @@ def _item(i: NotificationItem) -> dict:
 
 
 def _prefs(p) -> dict:
+    until = service.paused_until(p, utcnow())
+    forever = bool(until and until >= service.PAUSED_FOREVER)
     return {"kinds": p.kinds or {}, "defaults": service.DEFAULT_FLAGS, "quiet_start": p.quiet_start,
-            "quiet_end": p.quiet_end, "timezone": p.timezone, "push_include_body": p.push_include_body}
+            "quiet_end": p.quiet_end, "timezone": p.timezone, "push_include_body": p.push_include_body,
+            "paused_until": None if until is None or forever else until.isoformat(), "paused_indefinitely": forever,
+            "email_include_body": bool(p.email_include_body), "email_opt_out": bool(p.email_opt_out)}
 
 
 @router.get("")
@@ -60,6 +70,8 @@ class PrefsIn(BaseModel):
     clear_quiet: bool = False
     timezone: str | None = None
     push_include_body: bool | None = None
+    email_include_body: bool | None = None
+    email_opt_out: bool | None = None
 
 
 @router.get("/preferences")
@@ -71,7 +83,95 @@ def get_preferences(p: Principal = CURRENT, db: Session = DB):
 def put_preferences(body: PrefsIn, p: Principal = CURRENT, db: Session = DB):
     return _prefs(service.update_prefs(db, p.user_id, kinds=body.kinds, quiet_start=body.quiet_start,
                                        quiet_end=body.quiet_end, timezone_name=body.timezone,
-                                       push_include_body=body.push_include_body, clear_quiet=body.clear_quiet))
+                                       push_include_body=body.push_include_body, clear_quiet=body.clear_quiet,
+                                       email_include_body=body.email_include_body, email_opt_out=body.email_opt_out))
+
+
+class PauseIn(BaseModel):
+    duration: str = Field(description="1h | 8h | 24h | forever | off")
+
+
+@router.post("/pause")
+def pause(body: PauseIn, p: Principal = CURRENT, db: Session = DB):
+    """Pause all notifications (push and e-mail digest; in-app items still collect). Security notices still arrive."""
+    return _prefs(service.set_pause(db, p.user_id, body.duration))
+
+
+@router.delete("/pause")
+def resume(p: Principal = CURRENT, db: Session = DB):
+    return _prefs(service.set_pause(db, p.user_id, None))
+
+
+@router.get("/controls")
+def controls(p: Principal = CURRENT, db: Session = DB):
+    """Everything the notification controls card shows: pause, quiet hours, e-mail in use, browser push."""
+    prefs = service.get_prefs(db, p.user_id)
+    user = db.get(User, p.user_id)
+    digest_kinds = sorted(k for k, f in (prefs.kinds or {}).items() if isinstance(f, dict) and f.get("email_digest"))
+    web = [d for d in service.devices_of(db, p.user_id) if d.platform == "web"]
+    return {**_prefs(prefs),
+            "email": {"address": user.email if user else None, "digest_kinds": digest_kinds,
+                      "digest_on": bool(digest_kinds) and not prefs.email_opt_out, "opted_out": bool(prefs.email_opt_out)},
+            "webpush": {"configured": bool(webpush.configured_public_key()), "subscriptions": len(web)}}
+
+
+@router.post("/test")
+def test_notification(p: Principal = CURRENT, db: Session = DB):
+    return service.send_test(db, p.user_id)
+
+
+# ---- browser (web) push --------------------------------------------------------------------------
+
+@router.get("/webpush/public-key")
+def webpush_public_key():
+    key = webpush.configured_public_key()
+    return {"public_key": key or None, "configured": bool(key)}
+
+
+class WebPushKeys(BaseModel):
+    p256dh: str = Field(max_length=200)
+    auth: str = Field(max_length=100)
+
+
+class WebPushIn(BaseModel):
+    endpoint: str = Field(min_length=8, max_length=2048)
+    keys: WebPushKeys
+    app_version: str = ""
+
+
+@router.post("/webpush/subscriptions", status_code=201)
+def webpush_subscribe(body: WebPushIn, p: Principal = CURRENT, db: Session = DB):
+    token = json.dumps({"endpoint": body.endpoint, "keys": body.keys.model_dump()})
+    d = service.register_device(db, p.user_id, "web", token, body.app_version or "web")
+    return {"id": d.id, "platform": "web"}
+
+
+@router.delete("/webpush/subscriptions")
+def webpush_unsubscribe(endpoint: str = ENDPOINT_Q, p: Principal = CURRENT, db: Session = DB):
+    return {"removed": service.remove_web_subscription(db, p.user_id, endpoint)}
+
+
+# ---- one-click e-mail unsubscribe (no sign-in: the signed token names the member) ----------------
+
+def _unsubscribe(token: str, db: Session) -> PlainTextResponse:
+    user_id = mail.user_from_token(token)
+    if user_id is None or db.get(User, user_id) is None:
+        return PlainTextResponse("This unsubscribe link is not valid. You can change e-mail settings in Agora under "
+                                 "Settings > Notifications.", status_code=400)
+    service.unsubscribe(db, user_id)
+    return PlainTextResponse("You are unsubscribed from Agora e-mail digests. Security notices about your own account "
+                             "are still sent. You can turn digests back on in Settings > Notifications.")
+
+
+@router.get("/unsubscribe", response_class=PlainTextResponse)
+def unsubscribe_get(token: str = UNSUB_Q, db: Session = DB):
+    return _unsubscribe(token, db)
+
+
+@router.post("/unsubscribe", response_class=PlainTextResponse)
+def unsubscribe_post(token: str = UNSUB_Q, db: Session = DB):
+    """RFC 8058 one-click (mail clients POST "List-Unsubscribe=One-Click")."""
+    return _unsubscribe(token, db)
 
 
 class DeviceIn(BaseModel):

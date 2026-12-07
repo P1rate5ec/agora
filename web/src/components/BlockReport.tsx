@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { moderation, REPORT_REASONS, type ReportReason, type ReportTarget } from "@/lib/api/moderation";
+import { safety } from "@/lib/api/safety";
 import { ConfirmButton } from "@/components/Confirm";
 
 /** Block and report controls. Shown on every profile (and reusable for posts). */
@@ -12,6 +13,22 @@ export function BlockReport({ targetType = "user", targetId, userId, name }: {
   const [details, setDetails] = useState("");
   const [status, setStatus] = useState<string | null>(null);
   const [blocked, setBlocked] = useState(false);
+  const [muted, setMuted] = useState(false);
+  const [restricted, setRestricted] = useState(false);
+
+  async function toggleMute() {
+    if (!userId) return;
+    if (muted) await safety.unmute(userId); else await safety.mute(userId);
+    setMuted(!muted);
+    setStatus(muted ? `${name} is unmuted.` : `${name} is muted. Their posts and messages are hidden from you; they aren't told.`);
+  }
+  async function toggleRestrict() {
+    if (!userId) return;
+    if (restricted) await safety.unrestrict(userId); else await safety.restrict(userId);
+    setRestricted(!restricted);
+    setStatus(restricted ? `${name} is no longer restricted.`
+      : `${name} is restricted. Their connect requests go quietly to your filtered requests; they aren't told.`);
+  }
 
   async function block() {
     if (!userId) return;
@@ -32,6 +49,14 @@ export function BlockReport({ targetType = "user", targetId, userId, name }: {
         {userId && (
           <ConfirmButton label={blocked ? "Blocked" : "Block"} disabled={blocked} yesLabel={`Block ${name}`}
             question={`Block ${name}? They will not be able to see you or contact you.`} onConfirm={block} />
+        )}
+        {userId && (
+          <button type="button" className="btn btn-sm" aria-pressed={muted} onClick={() => void toggleMute()}>{muted ? "Unmute" : "Mute"}</button>
+        )}
+        {userId && (
+          <button type="button" className="btn btn-sm" aria-pressed={restricted} onClick={() => void toggleRestrict()}>
+            {restricted ? "Unrestrict" : "Restrict"}
+          </button>
         )}
         <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen((o) => !o)}>Report</button>
       </div>

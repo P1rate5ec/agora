@@ -15,11 +15,22 @@ import { ROUTE_GLYPHS } from "@/lib/glyphs";
 import { useApi } from "@/lib/useApi";
 import { isMock } from "@/lib/api/http";
 import { saveReturnTo } from "@/lib/auth/returnTo";
+import { isMessageKey, useT, type T } from "@/lib/i18n";
+import { Shortcuts, OPEN_SHORTCUTS_EVENT } from "./a11y/Shortcuts";
+import { SearchBox } from "./search/SearchBox";
+import { LegalFooter } from "./help/LegalFooter";
 
 const isCurrent = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
+/** Main nav labels are translated by href ("nav./home"); items without a translation (and the tool groups) keep
+ * their English label for now. */
+const navLabel = (t: T, href: string, fallback: string) => {
+  const key = `nav.${href}`;
+  return isMessageKey(key) ? t(key) : fallback;
+};
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { session, ready, signOut } = useAuth();
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname() ?? "";
   const me = useApi(() => (session ? account.me() : Promise.resolve(undefined)), [session?.userId]);
@@ -51,14 +62,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     else if (!m.onboarded) router.replace("/onboarding");
   }, [me.data, router]);
 
-  if (!ready || !session) return <p className="centered muted">Loading…</p>;
+  if (!ready || !session) return <p className="centered muted">{t("shell.loading")}</p>;
   const isStaff = me.data?.roles.some((r) => r === "moderator" || r === "admin") ?? false;
   const section = sectionFor(pathname);
+  const sectionHref = MAIN_NAV.find((n) => n.label === section?.label)?.href;
 
   return (
     <div className="shell">
-      <a href="#main" className="skip-link">Skip to content</a>
-      <nav className="sidebar" aria-label="Main">
+      <a href="#main" className="skip-link">{t("shell.skip")}</a>
+      <Shortcuts />
+      <nav className="sidebar" aria-label={t("shell.mainNav")}>
         <div className="side-head">
           <Link href="/home" className="brand">
             <AgoraMark size={28} title="" className="mark" />
@@ -71,9 +84,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <li key={n.href}>
               <Link href={n.href} aria-current={isCurrent(pathname, n.href) ? "page" : undefined}>
                 <NavGlyph href={n.href} />
-                <span className="nav-label">{n.label}</span>
+                <span className="nav-label">{navLabel(t, n.href, n.label)}</span>
                 {n.href === "/notifications" && (unread.data ?? 0) > 0 && (
-                  <span className="badge" aria-label={`${unread.data} unread`}>{unread.data}</span>
+                  <span className="badge" aria-label={t("shell.unread", { n: unread.data ?? 0 })}>{unread.data}</span>
                 )}
               </Link>
             </li>
@@ -103,27 +116,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <ul className="nav nav-all">
           <li>
             <Link href="/tools" aria-current={pathname === "/tools" ? "page" : undefined}>
-              <NavGlyph href="/tools" /><span className="nav-label">All tools</span><span className="arrow" aria-hidden="true">→</span>
+              <NavGlyph href="/tools" /><span className="nav-label">{t("shell.allTools")}</span><span className="arrow" aria-hidden="true">→</span>
             </Link>
           </li>
         </ul>
         <div className="side-foot">
           <span className="motto-sm" lang="ja">{MOTTO}</span>
           <span className="small en">{MOTTO_EN}</span>
-          <span className="small muted signed-in">Signed in as {me.data?.display_name ?? session.userId}</span>
+          <span className="small muted signed-in">{t("shell.signedInAs", { name: me.data?.display_name ?? session.userId })}</span>
           <ThemeToggle />
-          <button type="button" className="btn btn-sm" onClick={signOut}>Sign out</button>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT))}>{t("shell.shortcuts")}</button>
+          <button type="button" className="btn btn-sm" onClick={signOut}>{t("shell.signOut")}</button>
         </div>
       </nav>
       <main id="main" className="main" tabIndex={-1}>
         <div className="topbar">
           <div className="crumbs lbl">
             <span>Agora</span>
-            {section && <><span aria-hidden="true">/</span><span className="lbl-ink">{section.label}</span></>}
+            {section && <><span aria-hidden="true">/</span><span className="lbl-ink">{sectionHref ? navLabel(t, sectionHref, section.label) : section.label}</span></>}
           </div>
-          {isMock() && <span className="tag">Mock data</span>}
+          <SearchBox compact />
+          {isMock() && <span className="tag">{t("shell.mockData")}</span>}
         </div>
         <div className="content">{children}</div>
+        <LegalFooter />
       </main>
     </div>
   );

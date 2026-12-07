@@ -279,6 +279,28 @@ class ZulipBridge:
                  "content": m.get("content", ""), "timestamp": m.get("timestamp"), "topic": m.get("subject") or None}
                 for m in body.get("messages", [])]
 
+    def search_messages(self, zulip_user_id: str, query: str, limit: int = 20) -> list[dict[str, Any]]:
+        """Full-text search of the member's OWN messages (GET /messages with a `search` narrow). Zulip scopes results
+        to the authenticated user, so this needs that member's own key (`user_keys`); without one it returns []
+        rather than searching as the bridge bot, whose view is not the member's."""
+        key = getattr(self, "user_keys", {}).get(zulip_user_id)
+        if not key or not (query or "").strip():
+            return []
+        body = self._call("GET", "/messages", client=self._make_client(key), params={
+            "anchor": "newest", "num_before": max(1, min(limit, 100)), "num_after": 0, "apply_markdown": "false",
+            "narrow": json.dumps([{"operator": "search", "operand": query.strip()}])})
+        out = []
+        for m in reversed(body.get("messages", [])):
+            if m.get("type") == "stream":
+                conv = str(m.get("stream_id", ""))
+            else:
+                ids = sorted(int(r["id"]) for r in (m.get("display_recipient") or []) if isinstance(r, dict) and "id" in r)
+                conv = "dm:" + ",".join(str(i) for i in ids)
+            out.append({"id": str(m["id"]), "sender_id": str(m["sender_id"]), "sender_name": m.get("sender_full_name", ""),
+                        "content": m.get("content", ""), "timestamp": m.get("timestamp"), "topic": m.get("subject") or None,
+                        "conversation_id": conv})
+        return out[:limit]
+
     def set_muted(self, zulip_user_id: str, muted_zulip_user_id: str, muted: bool) -> None:
         """Zulip mutes are per-user and there is no admin API to set them for someone else.
 

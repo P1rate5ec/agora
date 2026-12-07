@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_adult_human, require_member_human
 from agora.core.db import get_db
 
-from . import service
+from . import lifecycle, service
 from .service import export_user_data  # noqa: F401  (the account module exports its own data too)
 
 
@@ -26,7 +26,21 @@ def unban_user(db: Session, user_id: str, by: str | None = None) -> bool:
 
 
 def delete_account(db: Session, user_id: str) -> bool:
+    """Immediate deletion (no grace period)."""
     return service.delete_account(db, user_id)
+
+
+def privacy_prefs(db: Session, user_id: str) -> dict[str, bool]:
+    """{discoverable_by_email, search_engine_indexing, show_online_status, read_receipts} (defaults when unset)."""
+    return lifecycle.privacy_prefs(db, user_id)
+
+
+def perform_due_deletions(db: Session, now=None) -> dict[str, int]:
+    """Job: delete accounts whose 30-day grace period has ended."""
+    return lifecycle.perform_due_deletions(db, now=now)
+
+
+PERIODIC_JOBS = [("account.perform_due_deletions", perform_due_deletions, 3600)]
 
 
 # --- Age gates (the founder 2026-12-06: open from age 13, paid/money/contract features 18+, no age advertised) ---------

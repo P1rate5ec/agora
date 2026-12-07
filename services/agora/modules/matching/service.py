@@ -84,6 +84,8 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
             continue
         if deps.is_blocked(db, user_id, other.user_id) or deps.has_pending(db, user_id, other.user_id):
             continue
+        if not deps.teen_pair_allowed(db, user_id, other.user_id):  # adults and younger members meet through groups
+            continue
         feats = ranking.features(viewer, other, sim)
         scored.append((ranking.score(feats, w), other, user, feats))
     scored.sort(key=lambda t: (-t[0], t[1].user_id))
@@ -155,7 +157,17 @@ def saved_list(db: Session, user_id: str) -> list[dict]:
     return out
 
 
-def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20) -> list[dict]:
+def _search_allowed(db: Session, viewer_id: str | None, other_id: str) -> bool:
+    """Younger members are found only by other younger members and by adults who share a group with them. With no
+    viewer given (older callers), younger members are left out: the protective default."""
+    if not deps.is_minor(db, other_id):
+        return True
+    if viewer_id is None:
+        return False
+    return deps.teen_pair_allowed(db, viewer_id, other_id)
+
+
+def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, viewer_id: str | None = None) -> list[dict]:
     """Free-text people search over fingerprints (used by Missing Piece and others)."""
     text = (text or "").strip()
     if not text:
@@ -169,7 +181,7 @@ def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20) 
     users = _active_humans(db, [fp.user_id for fp, _ in pool])
     out = []
     for fp, sim in pool:
-        if fp.user_id not in users or sim <= 0:
+        if fp.user_id not in users or sim <= 0 or not _search_allowed(db, viewer_id, fp.user_id):
             continue
         hits = [m for m in (fp.methods or []) + (fp.topics or []) if qtoks & set(tokenize(m))]
         if not hits:

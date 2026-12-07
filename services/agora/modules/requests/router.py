@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
@@ -63,8 +64,9 @@ def create(body: RequestIn, p: Principal = Depends(require_member_human), db: Se
 
 
 @router.get("/incoming")
-def incoming(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> list[dict]:
-    return [_req(r, p.user_id) for r in service.list_requests(db, p.user_id, True)]
+def incoming(folder: Literal["inbox", "filtered"] = "inbox", p: Principal = Depends(require_human),
+             db: Session = Depends(get_db)) -> list[dict]:
+    return [_req(r, p.user_id) | {"folder": r.folder} for r in service.list_requests(db, p.user_id, True, folder)]
 
 
 @router.get("/outgoing")

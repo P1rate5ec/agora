@@ -36,6 +36,33 @@ def _is_blocked(db: Session, a: str, b: str) -> bool:
         return False
 
 
+def _muted(db: Session, user_id: str) -> set[str]:
+    try:
+        from agora.modules.moderation.api import muted_ids
+
+        return set(muted_ids(db, user_id))
+    except Exception:  # noqa: BLE001 - module missing: nothing muted
+        return set()
+
+
+def _muted_words(db: Session, user_id: str) -> tuple[list[str], Any]:
+    try:
+        from agora.modules.moderation.api import muted_words, text_is_muted
+
+        return list(muted_words(db, user_id)), text_is_muted
+    except Exception:  # noqa: BLE001
+        return [], None
+
+
+def _teen_ok(db: Session, a: str, b: str) -> bool:
+    try:
+        from agora.modules.moderation.api import teen_pair_allowed
+
+        return bool(teen_pair_allowed(db, a, b))
+    except Exception:  # noqa: BLE001
+        return True
+
+
 def _display(db: Session, user: User) -> dict[str, Any]:
     out: dict[str, Any] = {"user_id": user.id, "display_name": user.display_name}
     try:
@@ -61,8 +88,10 @@ def require_account(user: User | None) -> str:
 
 
 def enrich(db: Session, statuses: list[dict[str, Any]], viewer_id: str) -> list[dict[str, Any]]:
-    """Add the Agora author and the discuss group (if any) to Mastodon statuses; drop blocked authors."""
-    blocked = _blocked(db, viewer_id)
+    """Add the Agora author and the discuss group (if any) to Mastodon statuses; drop blocked and muted authors and
+    posts with the viewer's muted words (only for this viewer: nothing is removed for anyone else)."""
+    blocked = _blocked(db, viewer_id) | _muted(db, viewer_id)
+    words, matches = _muted_words(db, viewer_id)
     accounts = {s.get("account_id") for s in statuses}
     users = {u.mastodon_account_id: u for u in db.execute(
         select(User).where(User.mastodon_account_id.in_(accounts))).scalars().all()} if accounts else {}
@@ -72,6 +101,8 @@ def enrich(db: Session, statuses: list[dict[str, Any]], viewer_id: str) -> list[
     for s in statuses:
         u = users.get(s.get("account_id"))
         if u is not None and (u.id in blocked or u.status in ("banned", "deleted")):
+            continue
+        if words and matches is not None and matches(words, str(s.get("text") or "")):
             continue
         item = dict(s)
         item["author"] = _display(db, u) if u else None
@@ -153,9 +184,14 @@ def suggestions(db: Session, viewer: User, limit: int = 5) -> dict[str, Any]:
 
         text = profile_text(db, viewer.id) or ""
         exclude = _blocked(db, viewer.id) | {viewer.id}
-        for r in search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit):
+        exclude |= _muted(db, viewer.id)
+        try:
+            hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit, viewer_id=viewer.id)
+        except TypeError:  # an older matching api without viewer_id
+            hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit)
+        for r in hits:
             u = db.get(User, r["user_id"])
-            if u is None or u.status != "active":
+            if u is None or u.status != "active" or not _teen_ok(db, viewer.id, u.id):
                 continue
             people.append({**_display(db, u), "score": r.get("score"), "why": r.get("why")})
     except Exception:  # noqa: BLE001

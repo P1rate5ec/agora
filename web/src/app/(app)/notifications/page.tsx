@@ -6,10 +6,12 @@ import { useApi } from "@/lib/useApi";
 import { useState } from "react";
 import { Async, PageHeader, timeAgo } from "@/components/ui";
 import { Glyph } from "@/components/Glyph";
+import { useT } from "@/lib/i18n";
 
-const SOURCE_LABEL = { agora: "Agora", chat: "Chat", feed: "Feed" } as const;
+const SOURCE_LABEL = { agora: "notif.source.agora", chat: "notif.source.chat", feed: "notif.source.feed" } as const;
 
 export default function NotificationsPage() {
+  const t = useT();
   const [next, setNext] = useState<string | null>(null);
   const list = useApi(async () => {
     const page = await notifications.page();
@@ -31,8 +33,8 @@ export default function NotificationsPage() {
   }
   return (
     <>
-      <PageHeader title="Notifications" subtitle="Agora, chat and feed in one list."
-        actions={<button className="btn btn-sm" onClick={readAll}>Mark all read</button>} />
+      <PageHeader title={t("notif.title")} subtitle={t("notif.subtitle")}
+        actions={<button className="btn btn-sm" onClick={readAll}>{t("notif.markAll")}</button>} />
       <Async state={list} empty={(d) => d.length === 0}>
         {(items) => (
           <ul className="stack plain">
@@ -40,20 +42,20 @@ export default function NotificationsPage() {
               <li key={n.id} className={`card${n.read ? "" : " unread"}`}>
                 <div className="spread">
                   <div className="row">
-                    <span className="tag">{SOURCE_LABEL[n.source]}</span>
+                    <span className="tag">{t(SOURCE_LABEL[n.source])}</span>
                     <strong>{notificationLink(n) ? <Link href={notificationLink(n)!}>{n.title}</Link> : n.title}</strong>
-                    {!n.read && <span className="tag tag-status tag-new"><Glyph k="new" size="sm" />new<span className="sr-only"> (unread)</span></span>}
+                    {!n.read && <span className="tag tag-status tag-new"><Glyph k="new" size="sm" />{t("notif.new")}<span className="sr-only">{t("notif.unread")}</span></span>}
                   </div>
                   <span className="small muted">{timeAgo(n.created_at)}</span>
                 </div>
                 <p className="small note-body">{n.body}</p>
-                {!n.read && <button className="btn btn-sm btn-ghost" onClick={() => read(n.id)}>Mark read<span className="sr-only">: {n.title}</span></button>}
+                {!n.read && <button className="btn btn-sm btn-ghost" onClick={() => read(n.id)}>{t("notif.markRead")}<span className="sr-only">: {n.title}</span></button>}
               </li>
             ))}
           </ul>
         )}
       </Async>
-      {next && <div className="row" style={{ marginTop: 12 }}><button className="btn btn-sm" onClick={() => void older()}>Load older</button></div>}
+      {next && <div className="row" style={{ marginTop: 12 }}><button className="btn btn-sm" onClick={() => void older()}>{t("notif.older")}</button></div>}
     </>
   );
 }

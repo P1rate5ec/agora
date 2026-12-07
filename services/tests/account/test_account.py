@@ -99,8 +99,8 @@ def test_delete_me(client, db, make_user, chat, social):
     u = make_user()
     seen = []
     events.subscribe("user.deleted")(lambda db_, p: seen.append(p["user_id"]))
-    r = client.delete("/v1/account/me", headers=auth(u))
-    assert r.json() == {"deleted": True}
+    r = client.delete("/v1/account/me?now=true", headers=auth(u))  # immediate; plain DELETE schedules (test_lifecycle)
+    assert r.json() == {"deleted": True, "scheduled": False}
     db.expire_all()
     row = db.get(User, u.id)
     assert row.status == "deleted" and row.email is None and row.display_name == "Deleted user"

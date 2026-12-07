@@ -28,6 +28,8 @@ LEVELS = ("public", "followers", "matches", "private")
 # researcher needs to be findable: languages, timezone) stay public by default. Matching uses the owner's own data.
 DEFAULT_VISIBILITY = {f: "public" for f in CONTENT_FIELDS} | {
     f: "matches" for f in ("bio", "fields", "methods", "topics", "goals", "open_questions", "availability", "links")}
+# Younger members (moderation.api.is_minor): nothing is public by default; connections see what adults' matches see.
+MINOR_DEFAULT_VISIBILITY = {f: "matches" for f in CONTENT_FIELDS}
 # step -> (fields in the step, fields required for the step to count as complete)
 STEPS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "basics": (("display_name", "bio", "languages", "timezone"), ("display_name", "bio")),
@@ -69,8 +71,23 @@ def ensure_row(db: Session, user_id: str) -> Profile:
     return row
 
 
+def _is_minor(db: Session | None, user_id: str) -> bool:
+    if db is None:
+        return False
+    try:
+        from agora.modules.moderation import api as mod
+
+        return bool(mod.is_minor(db, user_id))
+    except Exception:  # noqa: BLE001 - moderation module missing
+        return False
+
+
+def defaults_for(row: Profile) -> dict[str, str]:
+    return MINOR_DEFAULT_VISIBILITY if _is_minor(Session.object_session(row), row.user_id) else DEFAULT_VISIBILITY
+
+
 def level_of(row: Profile, field: str) -> str:
-    lvl = (row.visibility or {}).get(field) or DEFAULT_VISIBILITY.get(field, "private")
+    lvl = (row.visibility or {}).get(field) or defaults_for(row).get(field, "private")
     return lvl if lvl in LEVELS else "private"
 
 
@@ -225,13 +242,17 @@ def visible(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, Any]
         u = db.get(User, owner_id)
         if u is None or u.status != "active" or _blocked(db, owner_id, viewer_id):
             return None
+        if not viewer_id and _is_minor(db, owner_id):
+            return None
         return {"user_id": owner_id, "display_name": u.display_name}
     if viewer_id == owner_id:
         return full_view(row)
     if _blocked(db, owner_id, viewer_id):
         return None
+    if not viewer_id and _is_minor(db, owner_id):
+        return None  # younger members' profiles are never shown to signed-out viewers
     user = db.get(User, owner_id)
-    if user is not None and user.status in ("banned", "deleted"):
+    if user is not None and user.status in ("banned", "deleted", "deactivated"):
         return None
     follows = connected = False
     if viewer_id and any(level_of(row, f) in ("followers", "matches") for f in CONTENT_FIELDS):

@@ -9,7 +9,9 @@ Endpoints: `POST /users` (random password; users log in via OIDC; on 400 falls b
 `POST /bots`, `POST /messages` (type `direct`/`stream`), `POST|DELETE /users/me/subscriptions`, `GET /get_stream_id`, `GET /streams/{id}`, `GET /messages`, `GET /users/me`.
 Extras beyond the protocol: `reactivate_user`, `register_bot_key`. `as_bot` posts as the bot only if its key is known (from `create_bot` in this process or `register_bot_key`); otherwise it posts as the bridge bot prefixed `**[<as_bot>]**` so AI output is always labelled.
 - Verified on 11.6: all endpoints above; `POST /bots` returns no `email` (read from `GET /users/{id}`); `PATCH /bots/{id}` `bot_owner_id` works with the admin key; deactivate/reactivate return 400 when already in that state.
+- Optional social calls `mute`, `unmute`, `set_filters(account_id, [{phrase, expires_in}])` (one engine filter per muted phrase, titled `Agora muted: ...`; UNVERIFIED live). Callers use getattr.
 - `set_muted` is a logged no-op: Zulip has no admin API to mute for another user. Blocks are enforced in Agora (`moderation.api.is_blocked`).
+- `search_messages(zulip_user_id, query, limit)` (search module): `GET /messages` with a `search` narrow, sent with that member's own key from `user_keys`; returns `[]` when no key is known (never searches as the bridge bot). UNVERIFIED against a live engine.
 
 ## Mastodon (`MastodonBridge(base_url, admin_token, token_store, app_token=None, transport=None)`)
 Tokens: admin token (`admin:read admin:write`, plus read) for suspend/approve/delete, reads and the e-mail check when linking; **per-user token** for everything done as a user (post, follow, block, update profile, home timeline).
@@ -17,6 +19,7 @@ Per-user tokens come from Mastodon's OAuth consent (LIVE-002): `authorize_url(st
 `create_account` (`POST /api/v1/accounts`) is deprecated and no longer called: the real stack closes API sign-up (OMNIAUTH_ONLY=true).
 Endpoints: `POST /api/v1/accounts`, `GET /accounts/verify_credentials|lookup|{id}/following`, `PATCH /accounts/update_credentials`, `POST /accounts/{id}/follow|unfollow|block`, `POST /statuses` (Idempotency-Key), `GET /timelines/home|public`, `GET /statuses/{id}`, `POST /admin/accounts/{id}/approve|action|unsuspend`, `DELETE /admin/accounts/{id}`.
 `delete_account` suspends first (Mastodon only deletes suspended accounts). Extra: `unsuspend_account`.
+`search_statuses(query, limit, account_id=None)` (search module): `GET /api/v2/search?type=statuses`, member token when stored else admin token; results carry `visibility`. Without the engine's full-text index it only finds statuses the searching account wrote or interacted with. UNVERIFIED against a live engine.
 - UNVERIFIED: app-token scope needed to register accounts; registration of an unconfirmed email (Mastodon has no admin "confirm email" API, only `tootctl accounts create --confirmed`, so the instance should run with email confirmation off or `approval` mode; see NEEDS_HUMAN); `admin/.../approve` and `unsuspend` response codes; `local=true` public timeline.
 
 ## Inbound: engines -> Agora (`inbound.py`, `feed_poll.py`, `jobs.py`, `handlers.py`)

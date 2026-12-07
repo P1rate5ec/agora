@@ -6,7 +6,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -26,7 +26,9 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
 from agora.modules.staffaudit import api as staffaudit
 
-from . import feedlink, service
+from . import export as bundle
+from . import feedlink, lifecycle, service
+from .privacy_routes import register as register_privacy_routes
 
 router = APIRouter(prefix="/account", tags=["account"])
 DB = Depends(get_db)
@@ -76,7 +78,36 @@ def keycloak_events(body: dict[str, Any], db: Session = DB, x_agora_secret: str 
     if etype in ("DELETE_ACCOUNT", "DELETE"):
         deleted = bool(user and service.delete_account(db, user.id))
         return {"ok": True, "deleted": deleted}
+    if user is not None:  # other user events (LOGIN, credential changes): the security module's login alerts
+        events.publish(db, "account.keycloak_event", _coarse_event(body, etype, user.id))
     return {"ok": True, "ignored": etype}
+
+
+def _coarse_event(body: dict[str, Any], etype: str, user_id: str) -> dict[str, Any]:
+    """Least-data form of a Keycloak event: never the raw IP or the full user agent (security module README)."""
+    import hashlib
+    import ipaddress
+    import re
+
+    details = body.get("details") or {}
+    ua = str(details.get("user_agent") or details.get("userAgent") or body.get("userAgent") or "")[:512]
+    browser = next((n for n, rx in (("Edge", r"Edg/"), ("Opera", r"OPR/"), ("Firefox", r"Firefox/"),
+                                    ("Chrome", r"Chrome/|CriOS/"), ("Safari", r"Safari/")) if re.search(rx, ua)), "")
+    os_name = next((n for n, rx in (("Android", r"Android"), ("iOS", r"iPhone|iPad"), ("Windows", r"Windows"),
+                                    ("macOS", r"Mac OS X|Macintosh"), ("Linux", r"Linux")) if re.search(rx, ua)), "")
+    prefix_hash = ""
+    try:
+        addr = ipaddress.ip_address(str(body.get("ipAddress") or details.get("ip_address") or ""))
+        net = ipaddress.ip_network(f"{addr}/{24 if addr.version == 4 else 48}", strict=False)
+        s = get_settings()
+        key = hashlib.sha256(("agora-account-ip:" + (s.secrets_key or s.internal_webhook_secret)).encode()).digest()
+        prefix_hash = hmac.new(key, str(net).encode(), hashlib.sha256).hexdigest()[:32]
+    except ValueError:
+        pass
+    ctype = str(details.get("credential_type") or "")[:40]
+    return {"user_id": user_id, "type": etype, "time": body.get("time") if isinstance(body.get("time"), int) else None,
+            "client_id": str(body.get("clientId") or "")[:64], "browser": browser, "os": os_name,
+            "ip_prefix_hash": prefix_hash, "credential_type": ctype}
 
 
 @router.get("/me")
@@ -87,6 +118,7 @@ def me(p: Principal = PRINCIPAL, db: Session = DB) -> dict[str, Any]:
     prov = service.get_provisioning(db, user.id)
     out = service.user_summary(user)
     out["provisioning"] = {"zulip": prov.zulip_status, "mastodon": prov.mastodon_status}
+    out.update(lifecycle.state(db, user.id))  # deactivated_at, deletion_scheduled_at
     return out
 
 
@@ -143,14 +175,24 @@ def confirm_adult(body: ConfirmAdult, p: Principal = HUMAN, db: Session = DB) ->
     return {"adult_confirmed": True, "age_checked": True}
 
 
-@router.post("/export")
-def export(p: Principal = HUMAN, db: Session = DB) -> dict[str, Any]:
-    return service.collect_export(db, p.user_id)
+@router.post("/export", response_model=None)
+def export(format: str = "json", p: Principal = HUMAN, db: Session = DB) -> dict[str, Any] | Response:
+    """Everything Agora holds about the member, plus chat messages and feed posts where available, and a manifest.
+    `?format=zip` returns the same as a zip (README.txt, manifest.json, account.json, modules/, chat/, feed/)."""
+    data = bundle.build(db, p.user_id)
+    if format == "zip":
+        return Response(bundle.to_zip(data), media_type="application/zip",
+                        headers={"Content-Disposition": 'attachment; filename="agora-export.zip"'})
+    return data
 
 
 @router.delete("/me")
-def delete_me(p: Principal = HUMAN, db: Session = DB) -> dict[str, Any]:
-    return {"deleted": service.delete_account(db, p.user_id)}
+def delete_me(now: bool = False, p: Principal = HUMAN, db: Session = DB) -> dict[str, Any]:
+    """Schedules deletion 30 days out (account deactivated meanwhile; cancel with POST /me/cancel-deletion).
+    `?now=true` deletes at once (the web asks the member to type DELETE first)."""
+    if now:
+        return {"deleted": service.delete_account(db, p.user_id), "scheduled": False}
+    return lifecycle.schedule_deletion(db, p.user_id)
 
 
 @router.post("/admin/users/{user_id}/ban")
@@ -210,3 +252,6 @@ def feed_link_callback(state: str = "", code: str | None = None, error: str | No
     if done:
         return RedirectResponse(f"{done}?feed=linked", status_code=303)
     return JSONResponse(out)
+
+
+register_privacy_routes(router)  # /privacy, /deactivate, /reactivate, /me/cancel-deletion

@@ -25,9 +25,11 @@ def similarity(db: Session, a: str, b: str) -> float:
     return cosine(va, vb) if va and vb else 0.0
 
 
-def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20) -> list[dict]:
-    """[{user_id, score, why}] best first; only active human users with a fingerprint."""
-    return _service.search_people(db, text, exclude_user_ids=exclude_user_ids, limit=limit)
+def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, viewer_id: str | None = None) -> list[dict]:
+    """[{user_id, score, why}] best first; only active human users with a fingerprint. Pass `viewer_id` (the asker):
+    younger members are then shown only to other younger members and to adults who share a group with them; without
+    it younger members are left out."""
+    return _service.search_people(db, text, exclude_user_ids=exclude_user_ids, limit=limit, viewer_id=viewer_id)
 
 
 def fields_of(db: Session, user_id: str) -> set[str]:

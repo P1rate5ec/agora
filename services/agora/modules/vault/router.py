@@ -166,3 +166,8 @@ def share_content(share_id: str, p: Me, db: DB) -> dict | JSONResponse:
         return JSONResponse(status_code=410, content={"detail": str(exc)})
     except LookupError as exc:
         raise NotFound(str(exc)) from exc
+
+
+from .recovery_router import router as _recovery_router
+
+router.include_router(_recovery_router)

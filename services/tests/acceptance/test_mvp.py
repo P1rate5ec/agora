@@ -38,9 +38,14 @@ def test_ac_004_export_own_data(client, make_user):
 
 
 def test_ac_005_delete_account_locks_out(client, make_user):
+    # Default deletion has a 30-day grace period: the account is deactivated at once (only /me, reactivate and
+    # cancel-deletion answer). ?now=true erases immediately and locks the member out entirely.
     u = make_user("Leaver")
     assert client.delete("/v1/account/me", headers=auth(u)).status_code in (200, 202, 204)
-    assert client.get("/v1/account/me", headers=auth(u)).status_code in (401, 403)
+    assert client.get("/v1/profile/me", headers=auth(u)).status_code in (401, 403)
+    v = make_user("Leaver now")
+    assert client.delete("/v1/account/me?now=true", headers=auth(v)).status_code in (200, 202, 204)
+    assert client.get("/v1/account/me", headers=auth(v)).status_code in (401, 403)
 
 
 def test_ac_006_banned_user_locked_out(client, make_user):

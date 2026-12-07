@@ -178,8 +178,32 @@ class MastodonBridge:
     def unblock(self, account_id: str, target_account_id: str) -> None:
         self._call("POST", f"/api/v1/accounts/{target_account_id}/unblock", self._user_token(account_id))
 
+    # Optional safety calls (callers use getattr). UNVERIFIED against a live engine: endpoints per Mastodon docs 4.x.
+    def mute(self, account_id: str, target_account_id: str) -> None:
+        self._call("POST", f"/api/v1/accounts/{target_account_id}/mute", self._user_token(account_id))
+
+    def unmute(self, account_id: str, target_account_id: str) -> None:
+        self._call("POST", f"/api/v1/accounts/{target_account_id}/unmute", self._user_token(account_id))
+
+    FILTER_PREFIX = "Agora muted: "
+
+    def set_filters(self, account_id: str, words: list[dict[str, Any]]) -> None:
+        """Replace the Agora-managed filters with one filter per muted phrase ({"phrase", "expires_in": seconds|None}).
+        Filters the member made themselves in the engine are left alone (matched by title prefix)."""
+        tok = self._user_token(account_id)
+        for f in self._call("GET", "/api/v2/filters", tok) or []:
+            if str(f.get("title", "")).startswith(self.FILTER_PREFIX):
+                self._call("DELETE", f"/api/v2/filters/{f['id']}", tok, ok_codes=(404,))
+        for w in words:
+            data: dict[str, Any] = {"title": (self.FILTER_PREFIX + w["phrase"])[:100], "filter_action": "hide",
+                                    "context[]": ["home", "public", "thread", "notifications"],
+                                    "keywords_attributes[][keyword]": w["phrase"], "keywords_attributes[][whole_word]": "true"}
+            if w.get("expires_in"):
+                data["expires_in"] = int(w["expires_in"])
+            self._call("POST", "/api/v2/filters", tok, data=data)
+
     def delete_status(self, status_id: str, account_id: str | None = None) -> None:
-        tok = self.tokens.get(account_id) if account_id else None
+        tok =self.tokens.get(account_id) if account_id else None
         if tok:  # the author's own token: the only status delete the engine offers (verified live, LIVE-0xx)
             self._call("DELETE", f"/api/v1/statuses/{status_id}", tok, ok_codes=(404,))
         else:  # UNVERIFIED: Mastodon only lets the author delete; admins act via reports. Kept best-effort.
@@ -206,6 +230,15 @@ class MastodonBridge:
     def get_status(self, status_id: str) -> dict[str, Any] | None:
         out = self._call("GET", f"/api/v1/statuses/{status_id}", self.admin_token, ok_codes=(404,))
         return normalize_status(out) if out.get("id") else None
+
+    def search_statuses(self, query: str, limit: int = 20, account_id: str | None = None) -> list[dict[str, Any]]:
+        """GET /api/v2/search?type=statuses, as the member when their token is stored, else as the bridge admin.
+        Without the engine's full-text index, search only covers statuses the searching account wrote or interacted
+        with. Each result carries "visibility" so callers can keep public statuses only."""
+        token = (self.tokens.get(account_id) if account_id else None) or self.admin_token
+        out = self._call("GET", "/api/v2/search", token, params={
+            "q": query, "type": "statuses", "limit": max(1, min(limit, 40)), "resolve": "false"})
+        return [{**normalize_status(s), "visibility": s.get("visibility", "public")} for s in (out or {}).get("statuses", [])]
 
     def notifications(self, account_id: str, since_id: str | None = None, types: tuple[str, ...] = ("follow", "mention"),
                       limit: int = 30) -> list[dict[str, Any]]:

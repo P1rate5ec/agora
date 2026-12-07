@@ -20,6 +20,11 @@ export interface NotificationPrefs {
   quiet_end: string | null;
   timezone: string | null;
   push_include_body: boolean;
+  /** Pause all: ISO end time, or null (see paused_indefinitely). Security notices are never paused. */
+  paused_until?: string | null;
+  paused_indefinitely?: boolean;
+  email_include_body?: boolean;
+  email_opt_out?: boolean;
 }
 
 const e = encodeURIComponent;

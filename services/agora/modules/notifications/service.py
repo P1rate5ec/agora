@@ -1,6 +1,7 @@
 """Notification storage, preferences, quiet hours, devices, and the push outbox."""
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -10,13 +11,15 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 
-from . import providers
-from .models import NotificationItem, NotificationPreference, PushDevice, PushOutbox
+from . import mail, providers, webpush
+from .models import EmailOutbox, NotificationItem, NotificationPreference, PushDevice, PushOutbox
 
 PLATFORMS = ("ios", "android", "web")
 DEFAULT_FLAGS = {"in_app": True, "push": True, "email_digest": False}
 MAX_ATTEMPTS = 6
 BACKOFF_BASE_SECONDS = 30
+PAUSE_CHOICES = {"1h": timedelta(hours=1), "8h": timedelta(hours=8), "24h": timedelta(hours=24), "forever": None}
+PAUSED_FOREVER = datetime(9999, 1, 1, tzinfo=UTC)  # "until I turn them back on"
 
 
 # ---- preferences -----------------------------------------------------------------------------
@@ -42,7 +45,8 @@ def _valid_hhmm(v: str | None) -> bool:
 
 def update_prefs(db: Session, user_id: str, *, kinds: dict | None = None, quiet_start: str | None = None,
                  quiet_end: str | None = None, timezone_name: str | None = None,
-                 push_include_body: bool | None = None, clear_quiet: bool = False) -> NotificationPreference:
+                 push_include_body: bool | None = None, clear_quiet: bool = False,
+                 email_include_body: bool | None = None, email_opt_out: bool | None = None) -> NotificationPreference:
     row = get_prefs(db, user_id)
     if kinds is not None:
         clean = {}
@@ -66,8 +70,36 @@ def update_prefs(db: Session, user_id: str, *, kinds: dict | None = None, quiet_
         row.timezone = timezone_name
     if push_include_body is not None:
         row.push_include_body = push_include_body
+    if email_include_body is not None:
+        row.email_include_body = email_include_body
+    if email_opt_out is not None:
+        row.email_opt_out = email_opt_out
     db.flush()
     return row
+
+
+def set_pause(db: Session, user_id: str, duration: str | None, now: datetime | None = None) -> NotificationPreference:
+    """Pause all (except security.*) for 1h, 8h, 24h or "forever" (until turned back on); None/"off" resumes."""
+    row = get_prefs(db, user_id)
+    if duration in (None, "off"):
+        row.paused_until = None
+    elif duration in PAUSE_CHOICES:
+        span = PAUSE_CHOICES[duration]
+        row.paused_until = PAUSED_FOREVER if span is None else (now or utcnow()) + span
+    else:
+        raise BadRequest("pause must be 1h, 8h, 24h, forever or off")
+    db.flush()
+    return row
+
+
+def paused_until(prefs: NotificationPreference | None, now: datetime) -> datetime | None:
+    until = mail.aware(prefs.paused_until) if prefs else None
+    return until if until and until > now else None
+
+
+def unsubscribe(db: Session, user_id: str) -> NotificationPreference:
+    """One-click e-mail unsubscribe: no more digests. Security notices about the account are still sent."""
+    return update_prefs(db, user_id, email_opt_out=True)
 
 
 def flags_for(prefs: NotificationPreference | None, kind: str) -> dict[str, bool]:
@@ -106,8 +138,12 @@ def quiet_until(now: datetime, prefs: NotificationPreference | None) -> datetime
 # ---- items -----------------------------------------------------------------------------------
 
 def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", data: dict | None = None,
-            source: str = "agora", ref: str | None = None, now: datetime | None = None) -> NotificationItem | None:
-    """Store (if in-app is on) and enqueue push (if push is on). Returns the stored item, if any."""
+            source: str = "agora", ref: str | None = None, now: datetime | None = None,
+            immediate: bool = False) -> NotificationItem | None:
+    """Store (if in-app is on) and enqueue push (if push is on). Returns the stored item, if any.
+
+    Pause skips push; quiet hours defer it. `security.*` kinds ignore both and are also e-mailed at once.
+    `immediate` (the member's own test notification) ignores both too."""
     now = now or utcnow()
     if ref and db.execute(select(NotificationItem.id).where(
             NotificationItem.user_id == user_id, NotificationItem.ref == ref)).first():
@@ -120,13 +156,16 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
                                 data=data or {}, source=source, ref=ref, created_at=now)
         db.add(item)
         db.flush()
-    if flags["push"]:
+    urgent = immediate or mail.is_security(kind)
+    if flags["push"] and (urgent or paused_until(prefs, now) is None):
         message = {"title": title[:300], "kind": kind, "item_id": item.id if item else None}
         if prefs.push_include_body and body:
             message["body"] = body[:200]
         db.add(PushOutbox(user_id=user_id, item_id=item.id if item else None, message=message,
-                          next_attempt_at=quiet_until(now, prefs) or now))
+                          next_attempt_at=now if urgent else (quiet_until(now, prefs) or now)))
         db.flush()
+    if mail.is_security(kind):
+        mail.queue_security(db, user_id, kind, title, body, now)
     return item
 
 
@@ -170,6 +209,14 @@ def register_device(db: Session, user_id: str, platform: str, token: str, app_ve
     token = token.strip()
     if not token:
         raise BadRequest("token required")
+    if platform == "web":  # a browser subscription: only known push services (we POST to the endpoint)
+        try:
+            token = webpush.normalize_subscription(json.loads(token))
+        except (ValueError, TypeError, AttributeError) as exc:
+            raise BadRequest(str(exc) if isinstance(exc, webpush.SubscriptionError) else "bad web push subscription") from exc
+        sub_endpoint = json.loads(token)["endpoint"]
+        db.execute(delete(PushDevice).where(PushDevice.token.startswith(webpush.endpoint_prefix(sub_endpoint), autoescape=True),
+                                            PushDevice.token != token))
     dev = db.execute(select(PushDevice).where(PushDevice.token == token)).scalar_one_or_none()
     if dev is None:
         dev = PushDevice(user_id=user_id, platform=platform, token=token, app_version=app_version[:32])
@@ -179,6 +226,13 @@ def register_device(db: Session, user_id: str, platform: str, token: str, app_ve
         dev.last_seen_at = utcnow()
     db.flush()
     return dev
+
+
+def remove_web_subscription(db: Session, user_id: str, endpoint: str) -> bool:
+    res = db.execute(delete(PushDevice).where(
+        PushDevice.user_id == user_id, PushDevice.platform == "web",
+        PushDevice.token.startswith(webpush.endpoint_prefix(endpoint), autoescape=True)))
+    return bool(res.rowcount)
 
 
 def remove_device(db: Session, user_id: str, token: str) -> bool:
@@ -200,12 +254,15 @@ def to_push_message(message: dict) -> providers.PushMessage:
     return providers.PushMessage(title=message.get("title", ""), body=message.get("body", ""), data=data)
 
 
-def process_outbox(db: Session, now: datetime | None = None, limit: int = 200) -> dict[str, int]:
+def process_outbox(db: Session, now: datetime | None = None, limit: int = 200,
+                   user_id: str | None = None) -> dict[str, int]:
     """Send due pushes. Retries transient failures with exponential backoff; prunes dead tokens."""
     now = now or utcnow()
     stats = {"sent": 0, "retry": 0, "failed": 0, "no_devices": 0, "pruned": 0}
-    due = db.execute(select(PushOutbox).where(PushOutbox.status == "pending", PushOutbox.next_attempt_at <= now)
-                     .order_by(PushOutbox.next_attempt_at).limit(limit)).scalars().all()
+    q = select(PushOutbox).where(PushOutbox.status == "pending", PushOutbox.next_attempt_at <= now)
+    if user_id:
+        q = q.where(PushOutbox.user_id == user_id)
+    due = db.execute(q.order_by(PushOutbox.next_attempt_at).limit(limit)).scalars().all()
     for row in due:
         devs = {d.id: d for d in devices_of(db, row.user_id)}
         todo = [d for d in (row.remaining if row.remaining is not None else list(devs)) if d in devs]
@@ -244,5 +301,13 @@ def process_outbox(db: Session, now: datetime | None = None, limit: int = 200) -
 
 
 def purge_user(db: Session, user_id: str) -> None:
-    for model in (NotificationItem, NotificationPreference, PushDevice, PushOutbox):
+    for model in (NotificationItem, NotificationPreference, PushDevice, PushOutbox, EmailOutbox):
         db.execute(delete(model).where(model.user_id == user_id))
+
+
+def send_test(db: Session, user_id: str) -> dict[str, int]:
+    """The member's own test: stored in-app and pushed at once to their devices (ignores pause and quiet hours)."""
+    deliver(db, user_id, "system.test", "Test notification from Agora",
+            "If you can see this, notifications reach this device.", immediate=True)
+    stats = process_outbox(db, user_id=user_id)
+    return {"devices": len(devices_of(db, user_id)), "sent": stats["sent"]}

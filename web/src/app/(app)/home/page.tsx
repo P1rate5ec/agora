@@ -9,10 +9,12 @@ import { Async, PageHeader } from "@/components/ui";
 import { StatusCard } from "@/components/StatusCard";
 import { FeedLinkCard } from "@/components/FeedLink";
 import { Glyph } from "@/components/Glyph";
+import { useT } from "@/lib/i18n";
 
 type Tab = "following" | "foryou";
 
 export default function HomePage() {
+  const t = useT();
   const [tab, setTab] = useState<Tab>("following");
   const timeline = useApi(() => feed.homeTimeline());
   const forYou = useApi(() => feed.forYouTimeline());
@@ -24,24 +26,24 @@ export default function HomePage() {
 
   return (
     <>
-      <PageHeader title="Home" subtitle="Posts from people you follow, plus picks from Agora." />
+      <PageHeader title={t("home.title")} subtitle={t("home.subtitle")} />
       {unlinked ? <FeedLinkCard /> : <Composer onPosted={() => { timeline.reload(); setTab("following"); }} />}
       <BlindSpotCard />
-      <div className="tabs" role="tablist" aria-label="Feed">
-        <button role="tab" id="tab-following" aria-controls="panel" aria-selected={tab === "following"} onClick={() => setTab("following")}>Following</button>
-        <button role="tab" id="tab-foryou" aria-controls="panel" aria-selected={tab === "foryou"} onClick={() => setTab("foryou")}>For you</button>
+      <div className="tabs" role="tablist" aria-label={t("home.feedTabs")}>
+        <button role="tab" id="tab-following" aria-controls="panel" aria-selected={tab === "following"} onClick={() => setTab("following")}>{t("home.following")}</button>
+        <button role="tab" id="tab-foryou" aria-controls="panel" aria-selected={tab === "foryou"} onClick={() => setTab("foryou")}>{t("home.forYou")}</button>
       </div>
       <div className="stack">
         <section id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-          {current.data?.feed_linked === false ? <p className="muted">Your timeline shows up here once your feed is connected.</p>
+          {current.data?.feed_linked === false ? <p className="muted">{t("home.notLinked")}</p>
             : (
               <Async state={current} empty={(d) => d.items.length === 0}>
                 {(d) => d.items.map((s) => <StatusCard key={s.id} s={s} />)}
               </Async>
             )}
         </section>
-        <aside aria-label="Suggestions" className="card">
-          <h2 className="gh"><Glyph k="bond" />Suggested for you</h2>
+        <aside aria-label={t("home.suggestions")} className="card">
+          <h2 className="gh"><Glyph k="bond" />{t("home.suggested")}</h2>
           <Async state={sugg} empty={(d) => d.people.length + d.groups.length === 0}>
             {(d) => (
               <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
@@ -49,7 +51,7 @@ export default function HomePage() {
                   <li key={s.user_id} className="spread">
                     <span><Link href={`/profile/${encodeURIComponent(s.user_id)}`}>{s.display_name}</Link>
                       {s.why && <><br /><span className="small muted">{s.why}</span></>}</span>
-                    <span className="tag">person</span>
+                    <span className="tag">{t("home.person")}</span>
                   </li>
                 ))}
                 {d.groups.map((g) => <SuggestedGroup key={g.group_id} g={g} />)}
@@ -64,6 +66,7 @@ export default function HomePage() {
 
 /** Suggested groups are ones the member is not in yet: join first, then open the chat (a direct link was a 403). */
 function SuggestedGroup({ g }: { g: { group_id: string; name: string; status_id?: string | null } }) {
+  const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -76,10 +79,10 @@ function SuggestedGroup({ g }: { g: { group_id: string; name: string; status_id?
         router.push(`/chats/${encodeURIComponent(r.group_id ?? g.group_id)}`);
       } else {
         await groupsApi.requestJoin(g.group_id);
-        setErr("Request sent. You can open the chat once an admin lets you in.");
+        setErr(t("home.requestSent"));
       }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not join");
+      setErr(e instanceof Error ? e.message : t("home.joinFailed"));
     } finally {
       setBusy(false);
     }
@@ -89,8 +92,8 @@ function SuggestedGroup({ g }: { g: { group_id: string; name: string; status_id?
       <span className="spread">
         <span>{g.name}</span>
         <span className="row">
-          <span className="tag">group</span>
-          <button type="button" className="btn btn-sm" onClick={join} disabled={busy} aria-label={`Join ${g.name}`}>Join</button>
+          <span className="tag">{t("home.group")}</span>
+          <button type="button" className="btn btn-sm" onClick={join} disabled={busy} aria-label={t("home.joinNamed", { name: g.name })}>{t("home.join")}</button>
         </span>
       </span>
       {err && <span className="small muted" role="status">{err}</span>}
@@ -99,6 +102,7 @@ function SuggestedGroup({ g }: { g: { group_id: string; name: string; status_id?
 }
 
 function Composer({ onPosted }: { onPosted: () => void }) {
+  const t = useT();
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -109,23 +113,23 @@ function Composer({ onPosted }: { onPosted: () => void }) {
     try {
       await feed.post(text.trim());
       setText("");
-      setMsg({ ok: true, text: "Posted to your feed." });
+      setMsg({ ok: true, text: t("home.posted") });
       onPosted();
     } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : "Could not post" });
+      setMsg({ ok: false, text: err instanceof Error ? err.message : t("home.postFailed") });
     } finally {
       setBusy(false);
     }
   }
   return (
     <form className="card stack" onSubmit={submit} aria-labelledby="compose-h">
-      <h2 id="compose-h" className="gh flush"><Glyph k="write" />Write a post</h2>
-      <label htmlFor="compose-text" className="sr-only">Your post</label>
+      <h2 id="compose-h" className="gh flush"><Glyph k="write" />{t("home.compose")}</h2>
+      <label htmlFor="compose-text" className="sr-only">{t("home.yourPost")}</label>
       <textarea id="compose-text" maxLength={500} value={text} onChange={(e) => setText(e.target.value)}
-        placeholder="Share a paper, a question or a result" />
+        placeholder={t("home.placeholder")} />
       <div className="spread">
-        <span className="small muted">{500 - text.length} characters left · posts go to your feed, connected in <Link href="/settings">Settings</Link></span>
-        <button className="btn btn-primary btn-sm" type="submit" disabled={busy || !text.trim()}>{busy ? "Posting…" : "Post"}</button>
+        <span className="small muted">{t("home.charsLeft", { n: 500 - text.length })} <Link href="/settings">{t("home.settingsLink")}</Link></span>
+        <button className="btn btn-primary btn-sm" type="submit" disabled={busy || !text.trim()}>{busy ? t("home.posting") : t("home.post")}</button>
       </div>
       {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "small muted" : "alert alert-error"}>{msg.text}</p>}
     </form>

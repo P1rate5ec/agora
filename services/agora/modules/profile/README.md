@@ -10,7 +10,8 @@ progress, and an optional verified pen-name persona.
 - `GET /taxonomy?kind=fields|methods|topics|career_stages|goals&q=`: seeded in `data/taxonomy.json` (free text is still allowed).
 - `GET/PUT /persona`, `POST /persona/{user_id}/verify-career` (moderator): pen name + badges.
 
-Defaults: everything public except `open_questions` and `availability` (matches). Agent may share a field if `agent_shareable[field]` is true; default = the field is public.
+Younger members (`moderation.api.is_minor`): every field defaults to `matches` (connections), and `visible_profile` returns None to signed-out viewers; explicit choices are kept.
+Defaults (adults; see `DEFAULT_VISIBILITY`, older line kept): everything public except `open_questions` and `availability` (matches). Agent may share a field if `agent_shareable[field]` is true; default = the field is public.
 
 ## api.py
 - `get_profile(db, user_id) -> dict | None` raw profile, internal use

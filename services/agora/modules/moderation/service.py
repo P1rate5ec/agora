@@ -15,6 +15,7 @@ from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
+from . import safety
 from .models import Appeal, AuditLog, Block, ModAction, RateEvent, Report
 
 log = logging.getLogger("agora.moderation")
@@ -73,16 +74,16 @@ def unblock(db: Session, blocker_id: str, blocked_id: str) -> bool:
     db.flush()
     me, target = db.get(User, blocker_id), db.get(User, blocked_id)
     if me and target:
-        _bridge_block(me, target, False)
+        _bridge_block(me, target, False, keep_chat=safety.is_muted(db, blocker_id, blocked_id))  # a mute keeps the chat mute
     audit(db, blocker_id, "unblock", "user", blocked_id)
     events.publish(db, "moderation.unblocked", {"blocker_id": blocker_id, "blocked_id": blocked_id})
     return True
 
 
-def _bridge_block(me: User, target: User, on: bool) -> None:
+def _bridge_block(me: User, target: User, on: bool, keep_chat: bool = False) -> None:
     """Apply the block on Zulip (mute) and Mastodon (block). Bridge failures never undo the block in Agora."""
     try:
-        if me.zulip_user_id and target.zulip_user_id:
+        if me.zulip_user_id and target.zulip_user_id and not keep_chat:
             get_chat_bridge().set_muted(me.zulip_user_id, target.zulip_user_id, on)
     except Exception:
         log.exception("zulip mute failed")
@@ -304,6 +305,7 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
         "reports_filed": [d(r, "id", "target_kind", "target_id", "reason", "details", "status", "created_at") for r in reports],
         "actions_against_me": [d(a, "id", "kind", "reason", "active", "created_at") for a in actions_for(db, user_id)],
         "appeals": [d(a, "id", "action_id", "text", "status", "created_at") for a in appeals],
+        "safety": safety.export_user_data(db, user_id),
     }
 
 
@@ -316,3 +318,4 @@ def erase_user(db: Session, user_id: str) -> None:
         r.reporter_id, r.details = None, ""
     for a in db.execute(select(Appeal).where(Appeal.user_id == user_id)).scalars():
         a.text = ""
+    safety.erase_user(db, user_id)
