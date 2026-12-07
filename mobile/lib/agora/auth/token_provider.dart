@@ -28,6 +28,12 @@ abstract class TokenProvider extends ChangeNotifier {
   /// Interactive sign-in (browser). No-op for providers that cannot.
   Future<void> signIn() async {}
 
+  /// Sign in again, typing credentials even when the identity provider still
+  /// has a session (`prompt=login`, `max_age=0`), so the new token carries a
+  /// fresh `auth_time`. Needed before sensitive changes such as replacing a
+  /// vault key (server: vault/reauth.py). Default: same as [signIn].
+  Future<void> signInAgain() => signIn();
+
   Future<void> signOut() async {}
 }
 
@@ -162,6 +168,14 @@ class KeycloakTokenProvider extends TokenProvider {
     if (b == null) throw StateError('no OIDC browser configured');
     await _set(await b.authorize(
       issuer: issuer, clientId: clientId, redirectUri: redirectUri, scopes: scopes));
+  }
+
+  @override
+  Future<void> signInAgain() async {
+    final b = browser;
+    if (b == null) throw StateError('no OIDC browser configured');
+    await _set(await b.authorize(issuer: issuer, clientId: clientId,
+      redirectUri: redirectUri, scopes: scopes, freshLogin: true));
   }
 
   @override

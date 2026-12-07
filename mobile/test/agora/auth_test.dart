@@ -18,6 +18,7 @@ import 'fake_http.dart';
 
 class FakeBrowser implements OidcBrowser {
   int authorizeCalls = 0;
+  bool? lastFreshLogin;
   int endCalls = 0;
   String? endedIdToken;
   List<String>? scopes;
@@ -26,8 +27,9 @@ class FakeBrowser implements OidcBrowser {
 
   @override
   Future<OidcTokens> authorize({required String issuer, required String clientId,
-      required String redirectUri, required List<String> scopes}) async {
+      required String redirectUri, required List<String> scopes, bool freshLogin = false}) async {
     authorizeCalls++;
+    lastFreshLogin = freshLogin;
     this.scopes = scopes;
     return result;
   }
@@ -82,6 +84,16 @@ void main() {
     final again = provider();
     check(await again.restore()).isTrue();
     check(await again.accessToken()).equals('a1');
+  });
+
+  test('signInAgain forces the login form (fresh auth_time for vault key changes)', () async {
+    final kc = provider();
+    await kc.signIn();
+    check(browser.lastFreshLogin).equals(false);
+    await kc.signInAgain();
+    check(browser.lastFreshLogin).equals(true);
+    check(browser.authorizeCalls).equals(2);
+    check(await kc.accessToken()).equals('a1');
   });
 
   test('refresh keeps the old refresh token when Keycloak omits one, and persists', () async {
