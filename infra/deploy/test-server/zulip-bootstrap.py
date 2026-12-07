@@ -1,5 +1,7 @@
-# Test server only (manage.py shell): bridge bot (realm admin, may create users) and a human realm admin for the
-# endpoints Zulip refuses to bots. Idempotent. Prints KEY=value lines for bootstrap.sh.
+# Test server only (manage.py shell): bridge bot (realm admin, may create users) and a human organization OWNER, the
+# provisioner (AGORA_ZULIP_ADMIN_*), for the endpoints Zulip refuses to bots and for the realm safety settings
+# (invite_required, who may invite/create channels: Zulip lets only owners change some of them; bridge/realm_policy.py).
+# Idempotent: creates the provisioner as owner, or promotes an existing admin. Prints KEY=value lines for bootstrap.sh.
 import os
 
 from zerver.actions.create_user import do_create_user
@@ -23,7 +25,9 @@ admin_email = f"chat-provisioner@{domain}"
 admin = UserProfile.objects.filter(realm=realm, delivery_email=admin_email).first()
 if admin is None:
     admin = do_create_user(admin_email, None, realm, "Agora Provisioner",
-                           role=UserProfile.ROLE_REALM_ADMINISTRATOR, acting_user=owner)
+                           role=UserProfile.ROLE_REALM_OWNER, acting_user=owner)
+if admin.role != UserProfile.ROLE_REALM_OWNER:
+    do_change_user_role(admin, UserProfile.ROLE_REALM_OWNER, acting_user=owner, notify=False)
 print(f"ZULIP_BOT_EMAIL={bot.delivery_email}")
 print(f"ZULIP_BOT_API_KEY={bot.api_key}")
 print(f"AGORA_ZULIP_ADMIN_EMAIL={admin.delivery_email}")

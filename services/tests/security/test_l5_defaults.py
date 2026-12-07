@@ -29,6 +29,7 @@ def _prod_app(monkeypatch, key_dir: str | None = None):
     monkeypatch.setenv("AGORA_OIDC_ISSUER", "https://id.agora.example/realms/agora")
     monkeypatch.setenv("AGORA_PUSH_DISABLED", "true")
     monkeypatch.setenv("AGORA_SEAL_ALLOW_SELF_ATTESTED", "true")
+    monkeypatch.setenv("AGORA_JITSI_BASE_URL", "https://meet.agora.example")  # the public default is refused
     monkeypatch.setenv("AGORA_FEATURES_ENABLED", "launch")  # production refuses "all" (core.release, docs/RELEASE.md)
     monkeypatch.setenv("AGORA_ALLOW_FAKE_PROVIDERS", ",".join(__import__("agora.core.config", fromlist=["FAKE_KEYS"]).FAKE_KEYS))
     get_settings.cache_clear()

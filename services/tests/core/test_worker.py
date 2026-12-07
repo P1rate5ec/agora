@@ -155,7 +155,7 @@ def test_start_check_is_feature_aware(monkeypatch):
                      "payments_btcpay_store_id": "s",
                      # process-wide production checks (public URLs, push, seals) are not feature-scoped
                      "public_base_url": "https://api.agora.example", "oidc_issuer": "https://id.agora.example/realms/agora",
-                     "push_disabled": True, "seal_allow_self_attested": True})
+                     "push_disabled": True, "seal_allow_self_attested": True, "jitsi_base_url": "https://meet.agora.example"})
     assert worker.start_problems(ok, ["payments.run_daily"], only_mode=True) == []
 
 

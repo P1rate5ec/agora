@@ -54,6 +54,12 @@ x-agora-base: &agora-base
   AGORA_RELEASE_COHORT_ALPHA: ${AGORA_RELEASE_COHORT_ALPHA:-}
   AGORA_RELEASE_COHORT_BETA: ${AGORA_RELEASE_COHORT_BETA:-}
   AGORA_RELEASE_SHA: ${AGORA_RELEASE_SHA:-}
+  # Another manifest file inside the image (empty = the bundled services/agora/release_manifest.json). Per-module
+  # overrides (AGORA_FEATURE_<MODULE>, AGORA_FEATURE_COHORT_<MODULE>) have dynamic names: put them in BOTH
+  # env/api.env and env/worker.env (docs/RELEASE.md).
+  AGORA_RELEASE_MANIFEST: ${AGORA_RELEASE_MANIFEST:-}
+  # Break-glass kill switches (tripwire/switches.py), comma-separated; work even when the database is down.
+  AGORA_KILL_SWITCHES: ${AGORA_KILL_SWITCHES:-}
 
 x-agora-bridges: &agora-bridges
   # The engines answer only under their public names (the chat engine picks its organization by Host; the feed engine
@@ -94,6 +100,18 @@ x-agora-bridges: &agora-bridges
   AGORA_KEYCLOAK_ADMIN_CLIENT_ID: ${AGORA_KEYCLOAK_ADMIN_CLIENT_ID:-agora-security}
   AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET: ${AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET:-}
   AGORA_KEYCLOAK_ADMIN_TOKEN_REALM: ${AGORA_KEYCLOAK_ADMIN_TOKEN_REALM:-}
+  # Keycloak events webhook (account/webhook.py, audit M14): its own HMAC key. Defaults to the key the Keycloak event
+  # listener signs with (KC_EVENT_WEBHOOK_SECRET), so the two always match. Optional source allow-list (IPs/CIDRs).
+  # (Found on the test server 2026-12-07: set only in infra/.env, it never reached the api.)
+  AGORA_KEYCLOAK_WEBHOOK_SECRET: ${AGORA_KEYCLOAK_WEBHOOK_SECRET:-${KC_EVENT_WEBHOOK_SECRET:-}}
+  AGORA_KEYCLOAK_WEBHOOK_ALLOWED_IPS: ${AGORA_KEYCLOAK_WEBHOOK_ALLOWED_IPS:-}
+  # Chat organization safety settings (bridge/realm_policy.py): apply them at start (1, default) or only check (0);
+  # strict (default) refuses to start in production while the organization is open, warn only logs (first bootstrap).
+  # Applying needs AGORA_ZULIP_ADMIN_* to be an organization OWNER (infra/zulip/README.md).
+  AGORA_ZULIP_REALM_APPLY: ${AGORA_ZULIP_REALM_APPLY:-1}
+  AGORA_CHAT_SAFETY_ENFORCE: ${AGORA_CHAT_SAFETY_ENFORCE:-strict}
+  # The chat web app as members' browsers reach it (chat/links.py deep links).
+  AGORA_CHAT_PUBLIC_URL: ${AGORA_CHAT_PUBLIC_URL:-${PUBLIC_SCHEME}://chat.${DOMAIN}}
 
 # Loaded by services that still need the secret groups (optional files: absent = empty).
 x-env-api-transitional: &env-api-transitional
@@ -204,6 +222,8 @@ services:
       # split workers, then empty env/worker-transitional.env (docs/security/CREDENTIALS.md).
       AGORA_WORKER_JOBS: ${AGORA_WORKER_JOBS:-}
       AGORA_WORKER_EXCLUDE: ${AGORA_WORKER_EXCLUDE:-}
+      # Jobs run on a small thread pool (agora/worker.py); empty = 4.
+      AGORA_WORKER_THREADS: ${AGORA_WORKER_THREADS:-}
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     command: ["python", "-m", "agora.worker", "--poll", "30"]
