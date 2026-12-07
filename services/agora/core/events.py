@@ -212,6 +212,10 @@ def retry_handler(db: Session, data: dict[str, Any]) -> str:
     event_type, wanted = str(data["event_type"]), str(data["handler"])
     for fn in list(_handlers.get(event_type, [])) + list(_handlers.get("*", [])):
         if handler_name(fn) == wanted:
+            from . import release, sideeffects
+
+            if not release.handler_allowed(event_type, fn):  # review finding 9: an `off` module hears nothing,
+                raise sideeffects.Held("module off")  # also on retry; held (not dropped) until it is back on
             fn(db, {"type": event_type, **dict(data.get("payload") or {})})
             return "done"
     log.warning("retry of %s for %s skipped: handler no longer registered", wanted, event_type)

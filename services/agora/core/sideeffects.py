@@ -105,6 +105,17 @@ def _aware(dt: datetime) -> datetime:
 HOLD_SECONDS = 600
 
 
+class Held(Exception):
+    """Raised by a handler that must not run now (its module is `off`): the row is held like an off module's own
+    rows (no attempt counted, retried after HOLD_SECONDS), never dead-lettered."""
+
+
+def _hold(row: SideEffect, now: datetime) -> str:
+    row.last_error = "held: module off"
+    row.next_attempt_at = now + timedelta(seconds=HOLD_SECONDS)
+    return "held"
+
+
 def _run_one(db: Session, row: SideEffect, now: datetime) -> str:
     fn = _handlers.get(row.kind)
     from . import release
@@ -113,9 +124,7 @@ def _run_one(db: Session, row: SideEffect, now: datetime) -> str:
         # Third-pass N3 / Kimi Phase 0: an `off` module's outbound calls (an escrow payout, a server order) are HELD,
         # not run and not dead-lettered: no attempt is counted, and they resume if the module is switched back on.
         # money_inventory lists held money rows for manual reconciliation.
-        row.last_error = "held: module off"
-        row.next_attempt_at = now + timedelta(seconds=HOLD_SECONDS)
-        return "held"
+        return _hold(row, now)
     if fn is None:
         row.attempts += 1
         row.last_error = "no handler registered"
@@ -126,6 +135,8 @@ def _run_one(db: Session, row: SideEffect, now: datetime) -> str:
     try:
         with db.begin_nested():
             fn(db, dict(row.payload or {}))
+    except Held:
+        return _hold(row, now)
     except Exception as exc:  # noqa: BLE001 - recorded and retried, never raised to the caller
         row.attempts += 1
         row.last_error = type(exc).__name__[:200]
