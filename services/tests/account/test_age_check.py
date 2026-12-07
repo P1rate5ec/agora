@@ -70,9 +70,10 @@ def test_under_13_refusal_blocks_an_immediate_retry_and_stores_no_date(client, d
     db.refresh(kid)
     assert not kid.age_checked and not kid.adult_confirmed
     rows = db.scalars(select(AccountAgeRefusal)).all()
-    assert len(rows) == 1
-    stored = f"{rows[0].subject_hash}{rows[0].expires_at}"
-    assert "kc-kid" not in stored and kid.id not in stored and str(date.today().year - 10) not in rows[0].subject_hash
+    assert len(rows) == 2  # keyed hashes of the subject and of the e-mail (review safety #10)
+    stored = "".join(f"{r.subject_hash}{r.expires_at}" for r in rows)
+    assert "kc-kid" not in stored and kid.id not in stored and kid.email not in stored
+    assert all(str(date.today().year - 10) not in r.subject_hash for r in rows)
 
 
 def test_refusal_expires_after_the_cooldown(db, make_user):
@@ -135,3 +136,24 @@ def test_staff_reset_switches_the_chat_and_feed_accounts_off_until_checked_again
     assert {r.payload["target"] for r in rows} == {"chat", "feed"}
     sideeffects.drain(db)
     assert "z-77" in str(chat.calls) and "m-77" in str(social.calls)
+
+
+def test_under_13_cooldown_survives_delete_and_sign_up_again_with_the_same_email(db, make_user):
+    """Review safety #10: the refusal marker was keyed only by the sign-in subject, so a new account (new subject)
+    with the same e-mail could retry at once. Now a keyed hash of the e-mail is kept too (never the e-mail)."""
+    import pytest
+
+    first = make_user("Kid", email="Kid+one@Example.org", keycloak_sub="kc-1", adult_confirmed=False, status="pending")
+    with pytest.raises(agegate.AgeCheckError):
+        agegate.confirm_age(db, first, date.today().replace(year=date.today().year - 10, day=1))
+    markers = db.scalars(select(AccountAgeRefusal)).all()
+    assert len(markers) == 2 and all("kid" not in m.subject_hash for m in markers)
+    again = make_user("Kid again", email="kid@example.org", keycloak_sub="kc-2", adult_confirmed=False, status="pending")
+    with pytest.raises(agegate.AgeCheckError) as e:
+        agegate.confirm_age(db, again, date(date.today().year - 20, 1, 1))
+    assert e.value.status == 403  # before the fix: accepted as an adult
+    other = make_user("Other", email="other@example.org", keycloak_sub="kc-3", adult_confirmed=False, status="pending")
+    assert agegate.confirm_age(db, other, date(date.today().year - 20, 1, 1))["adult_confirmed"] is True
+    agegate.staff_reset(db, again)  # clears the e-mail marker; the first account's own subject marker stays
+    assert len(db.scalars(select(AccountAgeRefusal)).all()) == 1
+    assert agegate.confirm_age(db, again, date(date.today().year - 20, 1, 1))["adult_confirmed"] is True
