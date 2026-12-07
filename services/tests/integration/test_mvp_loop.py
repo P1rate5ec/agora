@@ -69,9 +69,14 @@ def test_mvp_loop(world):
     client = world["client"]
     assert get_settings().dev_auth
 
-    # 1. sign-up -> chat account provisioned; the feed account is linked after the member's first SSO sign-in there
+    # 1. sign-up -> age check -> chat account provisioned (third-pass N5: nothing on an engine before the age check);
+    # the feed account is linked after the member's first SSO sign-in there
     a = signup(client, "kc-a", "ada@example.org", "ada")
     b = signup(client, "kc-b", "bo@example.org", "bo")
+    assert client.get("/v1/account/me", headers=auth(a)).json()["provisioning"]["zulip"] == "pending"
+    assert client.get("/v1/groups", headers=auth(a)).status_code == 403  # one front door: the age check comes first
+    for uid in (a, b):
+        assert client.post("/v1/account/confirm-age", headers=auth(uid), json={"birth_date": "1990-01-01"}).status_code == 200
     assert client.get("/v1/account/me", headers=auth(a)).json()["provisioning"] == {"zulip": "ok", "mastodon": "not_linked"}
     link_feed(client, world["social"], a, "ada@example.org")
     link_feed(client, world["social"], b, "bo@example.org")

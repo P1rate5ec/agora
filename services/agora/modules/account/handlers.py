@@ -17,6 +17,16 @@ def on_user_created(db: Session, payload: dict[str, Any]) -> None:
     service.enqueue_provisioning(db, payload["user_id"])
 
 
+@subscribe("user.age_checked")
+def on_age_checked(db: Session, payload: dict[str, Any]) -> None:
+    """Third-pass audit N5: the chat account is provisioned only now, and an engine account left over from before
+    (an older sign-up flow) is brought back in line with the account's status."""
+    service.enqueue_provisioning(db, payload["user_id"])
+    user = db.get(User, payload["user_id"])
+    if user is not None and (user.zulip_user_id or user.mastodon_account_id):
+        remote.sync(db, user)
+
+
 @sideeffects.handler(service.PROVISION_KIND)
 def _provision(db: Session, payload: dict[str, Any]) -> None:
     service.provision_user(db, payload["user_id"])  # never raises; failures stay on the row for retry_failed

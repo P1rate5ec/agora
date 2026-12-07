@@ -18,6 +18,7 @@ def kc_post(client, body, **headers):
 
 
 def new_user(db, **kw):
+    kw.setdefault("age_checked", True)  # third-pass N5: the chat account is made only after the age check
     u = User(display_name=kw.pop("display_name", "Ann Lee"), email="ann@x.org", status="pending", **kw)
     db.add(u)
     db.flush()
@@ -68,7 +69,11 @@ def test_keycloak_events(client, db, chat):
     assert r.status_code == 200
     db.expire_all()
     u = db.execute(select(User).where(User.keycloak_sub == "kc-1")).scalar_one()
-    assert u.zulip_user_id and u.display_name == "kay"
+    # Third-pass N5: no chat account before the sign-up age check (was: provisioned at REGISTER).
+    assert u.zulip_user_id is None and u.display_name == "kay" and not chat.called("create_user")
+    assert client.post("/v1/account/confirm-age", json={"birth_date": "1990-01-01"}, headers=auth(u)).status_code == 200
+    db.expire_all()
+    assert db.get(User, u.id).zulip_user_id
     kc_post(client, body)
     assert len(chat.called("create_user")) == 1
     r = kc_post(client, {"type": "DELETE_ACCOUNT", "userId": "kc-1"})

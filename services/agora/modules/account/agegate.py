@@ -105,6 +105,10 @@ def confirm_age(db: Session, user: User, birth_date: date, now: datetime | None 
     if age < MIN_AGE:
         db.add(AccountAgeRefusal(subject_hash=_subject_hash(user), expires_at=now + cooldown()))
         db.flush()
+        if user.zulip_user_id or user.mastodon_account_id:  # made by an older flow: switch it off (audit N5)
+            from . import remote
+
+            remote.sync(db, user)
         raise AgeCheckError(403, REFUSED_DETAIL)
     # The first real check decides both flags; an older self-declared "adult" flag is replaced by the derived one.
     # Conditional update: of two concurrent first checks exactly one writes (write-once also under races).

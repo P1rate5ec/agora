@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core import events
-from agora.core.auth import Principal
+from agora.core.auth import Principal, age_passed
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
@@ -160,6 +160,8 @@ def authenticate(db: Session, token: str) -> AgentPrincipal | None:
         return None
     owner, user = db.get(User, agent.owner_id), db.get(User, agent.user_id)
     if owner is None or owner.status in ("banned", "deleted") or user is None or user.status != "active":
+        return None
+    if not age_passed(owner):  # third-pass N5: an owner without a passed age check gets no agent access either
         return None
     scopes = frozenset(row.scopes or [])
     if row.oauth_grant_id:  # issued through "Connect your AI": only valid under the member's CURRENT consent
