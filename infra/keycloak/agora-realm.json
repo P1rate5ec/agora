@@ -36,7 +36,7 @@
     "jboss-logging"
   ],
   "attributes": {
-    "agoraEventWebhookNote": "Install an event-listener SPI that POSTs events to https://api.<DOMAIN>/v1/account/keycloak/events with header X-Agora-Webhook-Secret; then add its provider id to eventsListeners. See infra/keycloak/README.md.",
+    "agoraEventWebhookNote": "Install an event-listener SPI that POSTs events to https://api.<DOMAIN>/v1/account/keycloak/events signed with AGORA_KEYCLOAK_WEBHOOK_SECRET (X-Agora-Timestamp + X-Agora-Signature HMAC, see infra/keycloak/README.md); then add its provider id to eventsListeners. See infra/keycloak/README.md.",
     "clientScopesNote": "Built-in client scopes (basic, profile, email, roles, web-origins, acr) are created by Keycloak. Defining clientScopes here replaces them all, which dropped sub/email/roles from tokens; Agora's own claims (orcid, agora-api audience) are protocol mappers on the clients instead.",
     "agoraStaffMfaNote": "Staff (admin, moderator) browser logins need a WebAuthn passkey or TOTP via flow agora-browser. Staff accounts must register one first (set required actions CONFIGURE_TOTP / webauthn-register at creation). Logins through an external IdP skip this flow; see docs/security/ASVS_L2_MAPPING.md. Untested against a running Keycloak.",
     "agoraSecurityNote": "Members may turn on two-step sign-in (authenticator app, security key) and recovery codes; it stays optional. Passkeys sign in from the username form (passwordless policy). Staff flows unchanged. See infra/keycloak/CHANGES-security.md."

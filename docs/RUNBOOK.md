@@ -100,7 +100,7 @@ rebase onto each release tag.
 - Zulip mobile push for the branded app needs our own Apple/Google keys; until then it will not work.
 - Secrets are env variables on one host; move to a secret manager for production.
 - Jitsi: JWT auth is on and guests are off. Agora's call links (`requests` intro calls, `bots`, paper rooms, Over My Shoulder) go through `/meet/<kind>/<ref>`, which hands each member a fresh signed link; verified live 2026-12-06 with `infra/deploy/test-server/e2e.sh video` (two members, media through the videobridge on UDP 10000; unsigned, expired, wrong-room and forged tokens refused). Zulip's own call button still makes bare room URLs, which this Jitsi refuses. No TURN server is deployed: members on networks that block UDP 10000 cannot get media.
-- Legal: privacy jurisdiction/region, terms, 18+ gating, and data-protection review are human tasks.
+- Legal: privacy jurisdiction/region, terms, age gating (see CLAUDE.md, privacy defaults), and data-protection review are human tasks.
 
 ## Test server: secure analysis sandbox (Neutral Ground, Traveling Analysis, Score, Referee, Look Then Pay)
 Overlay `infra/deploy/test-server/compose.sandbox.yml`: `exec-docker` (its own Docker daemon, Docker-in-Docker, on the
