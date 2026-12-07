@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import hmac
-from datetime import UTC, date, datetime
+import json
+from datetime import date
 from typing import Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -26,8 +27,9 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
 from agora.modules.staffaudit import api as staffaudit
 
+from . import agegate, erasure, feedlink, lifecycle, service, webhook
 from . import export as bundle
-from . import feedlink, lifecycle, service
+from .admin_routes import register as register_admin_routes
 from .privacy_routes import register as register_privacy_routes
 
 router = APIRouter(prefix="/account", tags=["account"])
@@ -46,17 +48,29 @@ class BanBody(BaseModel):
     reason: str = ""
 
 
-def _check_secret(x_agora_secret: str | None, authorization: str | None) -> None:
-    given = x_agora_secret or (authorization or "").removeprefix("Bearer ").strip()
-    if not given or not hmac.compare_digest(given, get_settings().internal_webhook_secret):
-        raise HTTPException(401, "bad secret")
+async def _raw_body(request: Request) -> bytes:
+    return await request.body()
 
 
 @router.post("/keycloak/events")
-def keycloak_events(body: dict[str, Any], db: Session = DB, x_agora_secret: str | None = Header(default=None),
-                    authorization: str | None = Header(default=None)) -> dict[str, Any]:
-    """Keycloak event listener webhook. Handles user events (REGISTER, DELETE_ACCOUNT) and admin events (USER DELETE)."""
-    _check_secret(x_agora_secret, authorization)
+def keycloak_events(request: Request, raw: bytes = Depends(_raw_body), db: Session = DB) -> dict[str, Any]:
+    """Keycloak event listener webhook (audit M14): HMAC-signed with AGORA_KEYCLOAK_WEBHOOK_SECRET (webhook.py).
+    Handles user events (REGISTER, DELETE_ACCOUNT) and admin events (USER DELETE)."""
+    try:
+        webhook.verify(raw, request.headers.get(webhook.TS_HEADER), request.headers.get(webhook.SIG_HEADER),
+                       request.client.host if request.client else None)
+    except webhook.WebhookAuthError as exc:
+        raise HTTPException(exc.status, exc.detail) from exc
+    try:
+        body = json.loads(raw or b"{}")
+    except ValueError as exc:
+        raise BadRequest("body must be JSON") from exc
+    if not isinstance(body, dict):
+        raise BadRequest("body must be a JSON object")
+    return handle_keycloak_event(db, body)
+
+
+def handle_keycloak_event(db: Session, body: dict[str, Any]) -> dict[str, Any]:
     etype = str(body.get("type", "")).upper()
     details = body.get("details") or {}
     sub = body.get("userId")
@@ -73,11 +87,14 @@ def keycloak_events(body: dict[str, Any], db: Session = DB, x_agora_secret: str 
             user = first_seen_user(db, {"sub": sub, "email": details.get("email"),
                                         "preferred_username": details.get("username") or details.get("first_name") or ""})
         else:
-            service.provision_user(db, user.id)  # idempotent
+            service.enqueue_provisioning(db, user.id)  # idempotent, after commit
         return {"ok": True, "user_id": user.id}
     if etype in ("DELETE_ACCOUNT", "DELETE"):
-        deleted = bool(user and service.delete_account(db, user.id))
-        return {"ok": True, "deleted": deleted}
+        er = erasure.start(db, user.id, source="keycloak") if user is not None else None
+        out: dict[str, Any] = {"ok": True, "started": er is not None}
+        if er is not None:
+            out.update(erasure_id=er.id, erasure_status=er.status)
+        return out
     if user is not None:  # other user events (LOGIN, credential changes): the security module's login alerts
         events.publish(db, "account.keycloak_event", _coarse_event(body, etype, user.id))
     return {"ok": True, "ignored": etype}
@@ -126,53 +143,35 @@ class ConfirmAge(BaseModel):
     birth_date: date  # used once to work out the two flags below, then dropped: never stored or logged
 
 
-MIN_AGE, ADULT_AGE = 13, 18  # decided by the founder 2026-12-06 (under 13 needs parental consent; paid features 18+)
+def _age_call(fn: Any, *args: Any) -> dict[str, Any] | JSONResponse:
+    """Refusals are ANSWERED, not raised, so the under-13 marker written before the refusal is committed."""
+    try:
+        return fn(*args)
+    except agegate.AgeCheckError as exc:
+        return JSONResponse({"detail": exc.detail}, status_code=exc.status)
 
 
-def _age_on(birth: date, today: date) -> int:
-    return today.year - birth.year - ((today.month, today.day) < (birth.month, birth.day))
-
-
-def _mark_checked(db: Session, user: User, adult: bool) -> None:
-    changed = False
-    if not user.age_checked:
-        user.age_checked, changed = True, True
-    if adult and not user.adult_confirmed:
-        user.adult_confirmed, changed = True, True
-    if user.status == "pending":
-        user.status, changed = "active", True
-    if changed:
-        db.flush()
-        events.publish(db, "user.age_checked", {"user_id": user.id, "adult": user.adult_confirmed})
-
-
-@router.post("/confirm-age")
-def confirm_age(body: ConfirmAge, p: Principal = HUMAN, db: Session = DB) -> dict[str, Any]:
-    """One-time age check at sign-up. Only the outcome is kept (age_checked, adult_confirmed), never the date.
-    Under 13: refused with a neutral message and nothing is recorded."""
+@router.post("/confirm-age", response_model=None)
+def confirm_age(body: ConfirmAge, p: Principal = HUMAN, db: Session = DB) -> dict[str, Any] | JSONResponse:
+    """One-time age check at sign-up (agegate.py). Only the outcome is kept (age_checked, adult_confirmed), never
+    the date. Write-once: the same outcome again is answered as before; a different one is 409. Under 13: refused
+    with a neutral message, and a hashed marker blocks an immediate retry."""
     user = db.get(User, p.user_id)
     if user is None:
         raise NotFound()
-    today = datetime.now(UTC).date()
-    if body.birth_date > today or body.birth_date.year < today.year - 120:
-        raise BadRequest("enter a real date of birth")
-    age = _age_on(body.birth_date, today)
-    if age < MIN_AGE:
-        raise HTTPException(status_code=403, detail="We can't create an Agora account for you right now.")
-    _mark_checked(db, user, adult=age >= ADULT_AGE)
-    return {"age_checked": True, "adult_confirmed": user.adult_confirmed}
+    return _age_call(agegate.confirm_age, db, user, body.birth_date)
 
 
-@router.post("/confirm-adult")
-def confirm_adult(body: ConfirmAdult, p: Principal = HUMAN, db: Session = DB) -> dict[str, Any]:
-    """Older clients: a self-declared "18 or older". Prefer /confirm-age."""
+@router.post("/confirm-adult", response_model=None)
+def confirm_adult(body: ConfirmAdult, p: Principal = HUMAN, db: Session = DB) -> dict[str, Any] | JSONResponse:
+    """Older clients. Reports the status derived from the birth-date check; never upgrades on a bare claim
+    (409 when the age check is not done yet; use /confirm-age)."""
     if not body.confirm:
         raise BadRequest("confirm is required")
     user = db.get(User, p.user_id)
     if user is None:
         raise NotFound()
-    _mark_checked(db, user, adult=True)
-    return {"adult_confirmed": True, "age_checked": True}
+    return _age_call(agegate.confirm_adult_legacy, user)
 
 
 @router.post("/export", response_model=None)
@@ -191,7 +190,11 @@ def delete_me(now: bool = False, p: Principal = HUMAN, db: Session = DB) -> dict
     """Schedules deletion 30 days out (account deactivated meanwhile; cancel with POST /me/cancel-deletion).
     `?now=true` deletes at once (the web asks the member to type DELETE first)."""
     if now:
-        return {"deleted": service.delete_account(db, p.user_id), "scheduled": False}
+        er = erasure.start(db, p.user_id, source="member")
+        if er is None:
+            raise NotFound("account not found")
+        # "deleted" turns true only when every step is done; follow the receipt at GET /account/erasures/{id}.
+        return {**erasure.describe(db, er), "scheduled": False}
     return lifecycle.schedule_deletion(db, p.user_id)
 
 
@@ -255,3 +258,4 @@ def feed_link_callback(state: str = "", code: str | None = None, error: str | No
 
 
 register_privacy_routes(router)  # /privacy, /deactivate, /reactivate, /me/cancel-deletion
+register_admin_routes(router)  # /erasures/{id}, /admin/erasures, /admin/users/{id}/age-check/reset

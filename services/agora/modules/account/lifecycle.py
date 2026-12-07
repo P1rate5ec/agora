@@ -170,7 +170,7 @@ def perform_due_deletions(db: Session, now: datetime | None = None) -> dict[str,
     done = 0
     for row in rows:
         user = db.get(User, row.user_id)
-        if user is not None and user.status != "deleted" and service.delete_account(db, row.user_id):
+        if user is not None and user.status != "deleted" and service.delete_account(db, row.user_id, source="scheduled"):
             done += 1
         else:
             row.deletion_scheduled_at = None

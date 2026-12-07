@@ -27,7 +27,7 @@ def test_ac_003_adult_confirmation_required(client, make_user):
     u = make_user("Kid", adult_confirmed=False)
     r = client.post("/v1/requests", json={"to_user_id": make_user().id}, headers=auth(u))
     assert r.status_code in (401, 403), r.text
-    ok(client.post("/v1/account/confirm-adult", json={"confirm": True}, headers=auth(u)))
+    ok(client.post("/v1/account/confirm-age", json={"birth_date": "1990-01-01"}, headers=auth(u)))
 
 
 def test_ac_004_export_own_data(client, make_user):

@@ -2,14 +2,15 @@
 (Zulip/Mastodon fake bridges, fake LLM, hashing embedder, fake ORCID/OpenAlex client)."""
 from __future__ import annotations
 
+import json
+
 import pytest
 from sqlalchemy import select
 
 from agora.core.config import get_settings
 from agora.core.models import User
+from agora.modules.account import webhook
 from tests.conftest import auth
-
-SECRET = {"X-Agora-Secret": "dev-secret-change-me"}
 
 WORKS_A = [{"external_id": "W1", "doi": "10.1/a1", "title": "Graph neural networks for protein folding",
             "abstract": "We apply graph neural networks and message passing to protein structure prediction.",
@@ -20,8 +21,9 @@ WORKS_B = [{"external_id": "W2", "doi": "10.1/b1", "title": "Message passing gra
 
 
 def signup(client, sub: str, email: str, name: str) -> str:
-    r = client.post("/v1/account/keycloak/events", headers=SECRET,
-                    json={"type": "REGISTER", "userId": sub, "details": {"email": email, "username": name}})
+    raw = json.dumps({"type": "REGISTER", "userId": sub, "details": {"email": email, "username": name}}).encode()
+    r = client.post("/v1/account/keycloak/events", content=raw,
+                    headers={"Content-Type": "application/json", **webhook.sign(raw)})
     assert r.status_code == 200, r.text
     return r.json()["user_id"]
 
@@ -40,7 +42,7 @@ def link_feed(client, social, uid: str, email: str) -> None:
 
 def onboard(client, uid: str, name: str, fields: list[str], methods: list[str], topics: list[str]) -> None:
     h = auth(uid)
-    assert client.post("/v1/account/confirm-adult", headers=h, json={"confirm": True}).status_code == 200
+    assert client.post("/v1/account/confirm-age", headers=h, json={"birth_date": "1990-01-01"}).status_code == 200
     steps = [
         ("basics", {"display_name": name, "bio": f"{name} studies graph neural networks", "languages": ["English"]}),
         ("research", {"fields": fields, "methods": methods, "topics": topics}),
@@ -251,6 +253,9 @@ def _export_and_delete(world, a: str, b: str) -> None:
     assert (zid,) in [args for args, _ in chat.called("deactivate_user")]
     assert (mid,) in [args for args, _ in social.called("delete_account")]
     db.expire_all()
+    from agora.modules.account import api as account_api
+
+    assert account_api.erasure_status(db, a)["deleted"] is True  # every step, incl. chat/feed/Keycloak, is done
     leftovers = rows_referencing(db, a)
     assert not leftovers, f"rows still referencing the deleted user: {leftovers}"
 
@@ -258,6 +263,8 @@ def _export_and_delete(world, a: str, b: str) -> None:
 # Tables that may keep the id by design (audit trails, tombstones, the core user row itself).
 KEEP = {"users", "event_log", "moderation_audit", "moderation_reports", "moderation_actions", "agents_audit",
         "account_provisioning", "core_job_runs",
+        # The erasure completion record (audit H4): ids and step statuses only, it proves the deletion finished.
+        "account_erasures",
         # Staff access audit is append-only by design and survives member deletion (ids only, no content):
         # see agora/modules/staffaudit/models.py and docs/security/STAFF_ACCESS.md.
         "staffaudit_access", "staffaudit_subjects"}

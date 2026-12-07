@@ -26,7 +26,7 @@ def unban_user(db: Session, user_id: str, by: str | None = None) -> bool:
 
 
 def delete_account(db: Session, user_id: str) -> bool:
-    """Immediate deletion (no grace period)."""
+    """Immediate deletion (no grace period): starts the tracked erasure (see erasure_status)."""
     return service.delete_account(db, user_id)
 
 
@@ -40,7 +40,31 @@ def perform_due_deletions(db: Session, now=None) -> dict[str, int]:
     return lifecycle.perform_due_deletions(db, now=now)
 
 
-PERIODIC_JOBS = [("account.perform_due_deletions", perform_due_deletions, 3600)]
+def retry_erasures(db: Session, now=None) -> dict[str, int]:
+    """Job: push unfinished account erasures forward (failed module steps, dead outbox steps)."""
+    from . import erasure
+
+    return erasure.retry_all(db)
+
+
+def purge_age_refusals(db: Session, now=None) -> dict[str, int]:
+    """Job: delete expired under-13 refusal markers (agegate.py)."""
+    from . import agegate
+
+    return agegate.purge_refusals(db, now)
+
+
+def erasure_status(db: Session, user_id: str) -> dict | None:
+    """The tracked erasure of `user_id` ({erasure_id, status, deleted, steps...}), or None if none was started."""
+    from . import erasure
+
+    er = erasure.for_user(db, user_id)
+    return erasure.describe(db, er, staff=True) if er is not None else None
+
+
+PERIODIC_JOBS = [("account.perform_due_deletions", perform_due_deletions, 3600),
+                 ("account.retry_erasures", retry_erasures, 900),
+                 ("account.purge_age_refusals", purge_age_refusals, 3600)]
 
 
 # --- Age gates (the founder 2026-12-06: open from age 13, paid/money/contract features 18+, no age advertised) ---------

@@ -1,0 +1,239 @@
+"""Tracked account erasure (audit H4). Callers own the transaction (flush only).
+
+`start(db, user_id, source)` marks the account deleted (it can no longer sign in), records an `account_erasures` row
+and one `account_erasure_steps` row per step, then:
+- runs every module's `user.deleted` handler in ITS OWN savepoint: a failing module rolls back only its own work and
+  is recorded as `failed` (exception class only), never aborting the rest or silently passing;
+- scrubs the Agora user row (email, name, ORCID);
+- enqueues the network steps on the side-effect outbox, so they run after commit and are retried:
+  `chat.scrub` (rename, tombstone email, optional message deletion, deactivate), `feed.delete` (delete the feed
+  account) and `keycloak.delete` (delete the sign-in identity through the admin API).
+The erasure is `complete` only when every step is `done` (or `skipped`: a handler that no longer exists). The worker
+job `account.retry_erasures` re-runs failed module steps and re-enqueues network steps whose outbox row died.
+Message deletion in chat is off by default; AGORA_ERASURE_DELETE_CHAT_MESSAGES=1 turns it on (policy decision).
+"""
+from __future__ import annotations
+
+import logging
+import os
+from datetime import UTC, datetime
+from typing import Any
+
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from agora.core import events, sideeffects
+from agora.core.ids import utcnow
+from agora.core.models import User
+
+from .models import AccountErasure, AccountErasureStep
+
+log = logging.getLogger("agora.account.erasure")
+NETWORK_KIND = "account.erasure_step"
+NETWORK_STEPS = ("chat.scrub", "feed.delete", "keycloak.delete")
+FINISHED = ("done", "skipped")
+
+
+def _handler_names() -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    for fn in events.handlers_for("user.deleted"):
+        base = f"{getattr(fn, '__module__', '?')}:{getattr(fn, '__qualname__', repr(fn))}"[:190]
+        name, n = base, 1
+        while name in out:
+            n += 1
+            name = f"{base}#{n}"
+        out[name] = fn
+    return out
+
+
+def _aware(dt: datetime | None) -> datetime | None:
+    return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def get(db: Session, erasure_id: str) -> AccountErasure | None:
+    return db.get(AccountErasure, erasure_id)
+
+
+def for_user(db: Session, user_id: str) -> AccountErasure | None:
+    return db.scalar(select(AccountErasure).where(AccountErasure.user_id == user_id))
+
+
+def _steps(db: Session, erasure_id: str) -> list[AccountErasureStep]:
+    return list(db.scalars(select(AccountErasureStep).where(AccountErasureStep.erasure_id == erasure_id)
+                           .order_by(AccountErasureStep.kind, AccountErasureStep.step)))
+
+
+def start(db: Session, user_id: str, source: str = "member") -> AccountErasure | None:
+    """Begin erasing `user_id`. Returns None if the user does not exist or was already deleted."""
+    user = db.get(User, user_id)
+    if user is None or user.status == "deleted":
+        return None
+    # Conditional update: of two concurrent deletions exactly one starts the erasure.
+    res = db.execute(update(User).where(User.id == user_id, User.status != "deleted").values(status="deleted")
+                     .execution_options(synchronize_session=False))
+    if res.rowcount != 1:  # type: ignore[attr-defined]
+        return None
+    db.refresh(user)
+    er = AccountErasure(user_id=user_id, source=source, status="in_progress")
+    db.add(er)
+    db.flush()
+    handlers = _handler_names()
+    for name in handlers:
+        db.add(AccountErasureStep(erasure_id=er.id, step=name, kind="module"))
+    for step in NETWORK_STEPS:
+        db.add(AccountErasureStep(erasure_id=er.id, step=step, kind="network"))
+    db.flush()
+    for row in _steps(db, er.id):
+        if row.kind == "module":
+            _run_module_step(db, row, handlers.get(row.step), user_id)
+    user.email, user.display_name, user.orcid = None, "Deleted user", None
+    db.flush()
+    for row in _steps(db, er.id):
+        if row.kind == "network":
+            _start_network_step(db, er, row, user)
+    _maybe_complete(db, er)
+    return er
+
+
+def _run_module_step(db: Session, row: AccountErasureStep, fn: Any, user_id: str) -> None:
+    if fn is None:
+        row.status, row.error = "skipped", "handler not registered"
+        return
+    row.attempts += 1
+    try:
+        with db.begin_nested():
+            fn(db, {"type": "user.deleted", "user_id": user_id})
+    except Exception as exc:  # noqa: BLE001 - recorded on the step and retried by the job
+        row.status, row.error = "failed", type(exc).__name__[:200]
+        log.error("erasure step %s failed (%s)", row.step, row.error)
+        return
+    row.status, row.error, row.done_at = "done", "", utcnow()
+
+
+def _target(user: User | None, step: str) -> str | None:
+    """The engine id a network step acts on. These ids stay on the scrubbed user row (they are not personal data
+    by themselves and keep inbound engine events attributable to "Deleted user")."""
+    if user is None:
+        return None
+    return {"chat.scrub": user.zulip_user_id, "feed.delete": user.mastodon_account_id,
+            "keycloak.delete": user.keycloak_sub}.get(step)
+
+
+def _start_network_step(db: Session, er: AccountErasure, row: AccountErasureStep, user: User | None) -> None:
+    needed = _target(user, row.step)
+    if not needed:
+        row.status, row.done_at, row.error = "done", utcnow(), "nothing to delete"
+        return
+    if row.step == "keycloak.delete" and er.source == "keycloak":
+        row.status, row.done_at, row.error = "done", utcnow(), "deleted in Keycloak first"
+        return
+    payload = {"erasure_id": er.id, "step": row.step, "target": needed}
+    row.attempts += 1
+    row.side_effect_id = sideeffects.enqueue(db, NETWORK_KIND, payload, key=f"erasure:{er.id}:{row.step}")
+
+
+def _maybe_complete(db: Session, er: AccountErasure) -> None:
+    if er.status == "complete":
+        return
+    if all(s.status in FINISHED for s in _steps(db, er.id)):
+        er.status, er.completed_at = "complete", utcnow()
+        db.flush()
+        events.publish(db, "account.erased", {"user_id": er.user_id, "erasure_id": er.id})
+    else:
+        db.flush()
+
+
+def mark_network_done(db: Session, erasure_id: str, step: str, note: str = "") -> None:
+    row = db.scalar(select(AccountErasureStep).where(AccountErasureStep.erasure_id == erasure_id,
+                                                     AccountErasureStep.step == step))
+    er = db.get(AccountErasure, erasure_id)
+    if row is None or er is None:
+        return
+    row.status, row.done_at, row.error = "done", utcnow(), note[:200]
+    db.flush()
+    _maybe_complete(db, er)
+
+
+def run_network_step(db: Session, payload: dict[str, Any]) -> None:
+    """Outbox handler body: perform one network step (idempotent), then record it. Raises to be retried."""
+    step, target = str(payload["step"]), str(payload["target"])
+    note = ""
+    if step == "chat.scrub":
+        from agora.core.bridge import get_chat_bridge
+
+        chat = get_chat_bridge()
+        scrub = getattr(chat, "scrub_user", None)
+        if scrub is not None:
+            from agora.modules.bridge.zulip_client import tombstone_email
+
+            res = scrub(target, tombstone=tombstone_email(target), delete_messages=delete_chat_messages())
+            note = "" if res.get("email_changed") else "email not changed"
+        else:  # bridges without scrub support: rename and deactivate
+            chat.update_profile(target, {"full_name": "Deleted user"})
+            chat.deactivate_user(target)
+    elif step == "feed.delete":
+        from agora.core.bridge import get_social_bridge
+
+        get_social_bridge().delete_account(target)
+    elif step == "keycloak.delete":
+        from agora.modules.security import keycloak
+
+        keycloak.get_admin().delete_user(target)
+    else:
+        raise ValueError("unknown erasure step")
+    mark_network_done(db, str(payload["erasure_id"]), step, note)
+
+
+def delete_chat_messages() -> bool:
+    return os.environ.get("AGORA_ERASURE_DELETE_CHAT_MESSAGES", "").strip().lower() in ("1", "true", "yes")
+
+
+def retry(db: Session, er: AccountErasure) -> None:
+    """Re-run failed module steps; re-enqueue network steps whose outbox row is dead or gone."""
+    if er.status == "complete":
+        return
+    handlers = _handler_names()
+    for row in _steps(db, er.id):
+        if row.kind == "module" and row.status == "failed":
+            _run_module_step(db, row, handlers.get(row.step), er.user_id)
+        elif row.kind == "network" and row.status == "pending":
+            se = db.get(sideeffects.SideEffect, row.side_effect_id) if row.side_effect_id else None
+            if se is None or se.status == "dead":
+                _start_network_step(db, er, row, db.get(User, er.user_id))
+            elif se.status == "done":  # the call succeeded but recording it did not
+                row.status, row.done_at = "done", utcnow()
+    db.flush()
+    _maybe_complete(db, er)
+
+
+def retry_all(db: Session) -> dict[str, int]:
+    """Job (15 min): push every unfinished erasure forward."""
+    rows = list(db.scalars(select(AccountErasure).where(AccountErasure.status == "in_progress")))
+    for er in rows:
+        retry(db, er)
+    return {"in_progress": sum(1 for er in rows if er.status != "complete"),
+            "completed": sum(1 for er in rows if er.status == "complete")}
+
+
+def describe(db: Session, er: AccountErasure, *, staff: bool = False) -> dict[str, Any]:
+    """Status for the member's receipt (no personal data) or for staff (adds the user id and error classes)."""
+    steps = []
+    for s in _steps(db, er.id):
+        item: dict[str, Any] = {"step": s.step if staff or s.kind == "network" else s.step.split(":")[0],
+                                "kind": s.kind, "status": s.status}
+        if staff:
+            item.update(attempts=s.attempts, error=s.error)
+            if s.side_effect_id:
+                se = db.get(sideeffects.SideEffect, s.side_effect_id)
+                if se is not None:
+                    item.update(outbox_status=se.status, outbox_attempts=se.attempts, outbox_error=se.last_error)
+        steps.append(item)
+    done_at = _aware(er.completed_at)
+    out: dict[str, Any] = {"erasure_id": er.id, "status": er.status, "deleted": er.status == "complete",
+                           "requested_at": (_aware(er.created_at) or utcnow()).isoformat(),
+                           "completed_at": done_at.isoformat() if done_at else None,
+                           "steps_total": len(steps), "steps_done": sum(1 for s in steps if s["status"] in FINISHED),
+                           "steps": steps}
+    if staff:
+        out.update(user_id=er.user_id, source=er.source)
+    return out

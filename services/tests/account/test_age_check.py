@@ -1,0 +1,117 @@
+"""Audit C1: the age check is write-once, adult status comes only from it, and an under-13 refusal cannot be retried
+right away. Staff can reset a genuine typo (audited); a reset grants nothing."""
+from __future__ import annotations
+
+from datetime import date, timedelta
+
+from sqlalchemy import select
+
+from agora.core.ids import utcnow
+from agora.modules.account import agegate
+from agora.modules.account.api import is_adult
+from agora.modules.account.models import AccountAgeRefusal
+from agora.modules.staffaudit.models import StaffAccess
+from tests.conftest import auth
+
+AGE = "/v1/account/confirm-age"
+ADULT = "/v1/account/confirm-adult"
+
+
+def _birth(years_ago: int) -> str:
+    t = date.today()
+    return date(t.year - years_ago, t.month, min(t.day, 28)).isoformat()
+
+
+def test_teen_cannot_upgrade_with_confirm_adult(client, db, make_user):
+    """The audit's proof of concept: a 14-year-old called /confirm-adult and became an adult."""
+    teen = make_user("Teen", adult_confirmed=False, status="pending")
+    assert client.post(AGE, json={"birth_date": _birth(14)}, headers=auth(teen)).json() == \
+        {"age_checked": True, "adult_confirmed": False}
+    r = client.post(ADULT, json={"confirm": True}, headers=auth(teen))
+    assert r.status_code == 200 and r.json() == {"age_checked": True, "adult_confirmed": False}
+    db.refresh(teen)
+    assert teen.age_checked and not teen.adult_confirmed
+    assert not is_adult(db, teen.id)
+
+
+def test_age_check_is_write_once(client, db, make_user):
+    teen = make_user("Teen", adult_confirmed=False)
+    assert client.post(AGE, json={"birth_date": _birth(15)}, headers=auth(teen)).status_code == 200
+    # the same outcome again is answered the same; a different (older) date is refused
+    assert client.post(AGE, json={"birth_date": _birth(16)}, headers=auth(teen)).json()["adult_confirmed"] is False
+    r = client.post(AGE, json={"birth_date": _birth(30)}, headers=auth(teen))
+    assert r.status_code == 409
+    assert client.post(AGE, json={"birth_date": _birth(9)}, headers=auth(teen)).status_code == 409
+    db.refresh(teen)
+    assert teen.age_checked and not teen.adult_confirmed
+
+
+def test_adult_cannot_be_downgraded_by_a_second_call(client, db, make_user):
+    grown = make_user("Grown", adult_confirmed=False)
+    client.post(AGE, json={"birth_date": _birth(30)}, headers=auth(grown))
+    assert client.post(AGE, json={"birth_date": _birth(15)}, headers=auth(grown)).status_code == 409
+    db.refresh(grown)
+    assert grown.adult_confirmed
+
+
+def test_legacy_self_declared_flag_is_replaced_by_the_check(client, db, make_user):
+    legacy = make_user("Legacy", adult_confirmed=True, age_checked=False)  # old bare /confirm-adult
+    assert client.post(AGE, json={"birth_date": _birth(15)}, headers=auth(legacy)).json()["adult_confirmed"] is False
+    db.refresh(legacy)
+    assert legacy.age_checked and not legacy.adult_confirmed
+
+
+def test_under_13_refusal_blocks_an_immediate_retry_and_stores_no_date(client, db, make_user):
+    kid = make_user("Kid", adult_confirmed=False, keycloak_sub="kc-kid")
+    r = client.post(AGE, json={"birth_date": _birth(10)}, headers=auth(kid))
+    assert r.status_code == 403 and r.json()["detail"] == agegate.REFUSED_DETAIL
+    r = client.post(AGE, json={"birth_date": _birth(30)}, headers=auth(kid))
+    assert r.status_code == 403 and r.json()["detail"] == agegate.REFUSED_DETAIL  # same neutral answer
+    db.refresh(kid)
+    assert not kid.age_checked and not kid.adult_confirmed
+    rows = db.scalars(select(AccountAgeRefusal)).all()
+    assert len(rows) == 1
+    stored = f"{rows[0].subject_hash}{rows[0].expires_at}"
+    assert "kc-kid" not in stored and kid.id not in stored and str(date.today().year - 10) not in rows[0].subject_hash
+
+
+def test_refusal_expires_after_the_cooldown(db, make_user):
+    kid = make_user("Kid", adult_confirmed=False, keycloak_sub="kc-kid2")
+    now = utcnow()
+    try:
+        agegate.confirm_age(db, kid, date(now.year - 10, 1, 1), now=now)
+    except agegate.AgeCheckError as exc:
+        assert exc.status == 403
+    later = now + agegate.cooldown() + timedelta(minutes=1)
+    assert agegate.confirm_age(db, kid, date(now.year - 20, 1, 1), now=later)["adult_confirmed"] is True
+    assert agegate.purge_refusals(db, later)["purged"] == 0  # the expired marker was already dropped
+
+
+def test_purge_job_removes_expired_markers(db):
+    db.add(AccountAgeRefusal(subject_hash="a" * 64, expires_at=utcnow() - timedelta(hours=1)))
+    db.add(AccountAgeRefusal(subject_hash="b" * 64, expires_at=utcnow() + timedelta(hours=1)))
+    db.flush()
+    assert agegate.purge_refusals(db)["purged"] == 1
+    from agora.jobs import all_jobs
+
+    assert {"account.purge_age_refusals", "account.retry_erasures"} <= {j.name for j in all_jobs() if j.available}
+
+
+def test_staff_reset_for_a_typo_is_audited_and_grants_nothing(client, db, make_user):
+    mod = make_user("Mod")
+    typo = make_user("Typo", adult_confirmed=False, keycloak_sub="kc-typo")
+    assert client.post(AGE, json={"birth_date": _birth(5)}, headers=auth(typo)).status_code == 403  # meant 1995
+    url = f"/v1/account/admin/users/{typo.id}/age-check/reset"
+    assert client.post(url, json={"reason": "support ticket 12"}, headers=auth(typo)).status_code == 403
+    assert client.post(url, json={"reason": "support ticket 12"}, headers=auth(mod)).status_code == 403
+    r = client.post(url, json={"reason": "support ticket 12"}, headers=auth(mod, "moderator"))
+    assert r.status_code == 200 and r.json()["age_checked"] is False and r.json()["adult_confirmed"] is False
+    assert db.scalars(select(StaffAccess).where(StaffAccess.action == "account.age_check_reset")).first() is not None
+    assert client.post(AGE, json={"birth_date": _birth(31)}, headers=auth(typo)).json()["adult_confirmed"] is True
+
+
+def test_staff_cannot_reset_their_own_check(client, make_user):
+    mod = make_user("Mod")
+    r = client.post(f"/v1/account/admin/users/{mod.id}/age-check/reset", json={"reason": "mine"},
+                    headers=auth(mod, "moderator"))
+    assert r.status_code == 403
