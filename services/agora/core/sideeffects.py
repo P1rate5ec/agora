@@ -28,7 +28,8 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import DateTime, Integer, String, select, update
+from sqlalchemy import DateTime, Index, Integer, String, select, text, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy import event as sa_event
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -56,6 +57,11 @@ class SideEffect(Base, IdMixin):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     done_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    # One PENDING row per non-empty key (review finding 10): the dedupe in `enqueue` is race-safe, not just a SELECT.
+    __table_args__ = (Index("uq_core_side_effects_pending_key", "key", unique=True,
+                            postgresql_where=text("status = 'pending' AND key <> ''"),
+                            sqlite_where=text("status = 'pending' AND key <> ''")),)
+
 
 def handler(kind: str) -> Callable[[SideEffectHandler], SideEffectHandler]:
     def deco(fn: SideEffectHandler) -> SideEffectHandler:
@@ -69,14 +75,24 @@ def registered_kinds() -> list[str]:
 
 
 def enqueue(db: Session, kind: str, payload: dict[str, Any] | None = None, *, key: str = "") -> str | None:
-    """Record an intent in the caller's transaction. Returns the row id, or None if `key` is already pending."""
+    """Record an intent in the caller's transaction. Returns the row id, or None if `key` is already pending.
+    A keyed insert runs in a SAVEPOINT: if a concurrent transaction committed the same pending key first, the
+    partial unique index `uq_core_side_effects_pending_key` rejects ours and only the savepoint is rolled back."""
     if key:
         dup = db.scalar(select(SideEffect.id).where(SideEffect.key == key, SideEffect.status == "pending"))
         if dup:
             return None
     row = SideEffect(id=new_id(), kind=kind, key=key, payload=dict(payload or {}), status="pending", attempts=0,
                      next_attempt_at=utcnow())
-    db.add(row)
+    if key:
+        try:
+            with db.begin_nested():
+                db.add(row)
+                db.flush()
+        except IntegrityError:
+            return None  # the same intent is already pending (inserted concurrently)
+    else:
+        db.add(row)
     db.info.setdefault(_PENDING, []).append(row.id)
     return row.id
 

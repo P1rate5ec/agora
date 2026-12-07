@@ -125,3 +125,57 @@ def test_failing_handler_does_not_poison_the_publisher_on_postgres():
         events._handlers["t.pg"].remove(dup)
     with session_factory()() as check:
         assert check.scalar(select(func.count(Group.id)).where(Group.name == "after handler")) == 1
+
+
+def test_parallel_enqueue_same_key_makes_one_pending_row(db):
+    """Review finding 10: both transactions pass the dedupe SELECT before either inserts (a barrier after the
+    SELECT forces the race); the partial unique index keeps exactly one pending row and neither caller fails."""
+    import threading
+
+    from sqlalchemy import func, select
+
+    from agora.core import db as core_db
+    from agora.core import sideeffects
+    from agora.core.sideeffects import SideEffect
+
+    key = "race:" + sideeffects.new_id()
+    barrier = threading.Barrier(2)
+    results: list = [None, None]
+    errors: list = []
+
+    def run(i: int) -> None:
+        s = core_db.session_factory()()
+        real = s.scalar
+
+        def scalar_then_wait(*a, **k):
+            out = real(*a, **k)
+            barrier.wait(10)
+            return out
+
+        s.scalar = scalar_then_wait  # type: ignore[method-assign]
+        try:
+            results[i] = sideeffects.enqueue(s, "test.noop", {"i": i}, key=key)
+            s.info.pop("agora_sideeffects_pending", None)  # no after-commit run: no handler for this kind
+            s.commit()
+        except Exception as exc:  # noqa: BLE001
+            errors.append(exc)
+            s.rollback()
+        finally:
+            s.close()
+
+    threads = [threading.Thread(target=run, args=(i,)) for i in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(30)
+    assert errors == []
+    assert sorted(r is None for r in results) == [False, True]
+    s = core_db.session_factory()()
+    try:
+        n = s.scalar(select(func.count()).select_from(SideEffect).where(SideEffect.key == key,
+                                                                         SideEffect.status == "pending"))
+        assert n == 1
+        s.query(SideEffect).filter(SideEffect.key == key).delete()
+        s.commit()
+    finally:
+        s.close()
