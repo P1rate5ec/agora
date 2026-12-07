@@ -22,7 +22,7 @@ suspend/ban, appeals, rate limiting. Satisfies App Store guideline 1.2 (filter, 
 
 ## Events
 Publishes: `moderation.blocked`/`moderation.unblocked` {blocker_id, blocked_id}, `user.banned` {user_id, kind: suspend|ban, action_id, by},
-`user.unbanned` {user_id, by}, `moderation.content_removed` {kind, target_id, user_id} (the bridge deletes the chat message or feed status in the engine; failures publish `bridge.removal_failed`), `moderation.report_created`, `notify` (warnings, decisions).
+`user.unbanned` {user_id, by}, `moderation.content_removed` {kind, target_id, user_id} (the bridge queues the engine deletion in the side-effect outbox, retried until it succeeds), `moderation.report_created`, `notify` (warnings, decisions).
 Consumes: `chat.message` {message_id, user_id, text}, `feed.status` {status_id, user_id, text} (failing text opens one auto report; only reason codes are stored, never the text), `user.deleted` {user_id} (drops blocks, mutes, restricts, muted words, contact prefs and rate events, detaches reporter from reports).
 
 ## Filter (`filter.py`, `wordlist.txt`)
