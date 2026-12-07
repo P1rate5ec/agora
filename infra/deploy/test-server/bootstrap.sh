@@ -57,6 +57,23 @@ if [ -n "$kctok" ]; then
           "$KC/admin/realms/agora/identity-provider/instances/$a" --data @- && echo "sign-in provider $a: off (placeholder)"
     fi
   done
+  # Third-pass audit A9 on a realm imported before the fix: outside e-mails are not trusted for account linking, and
+  # the web client has no localhost redirect. Idempotent (rewrites the same values).
+  for a in google apple; do
+    rep="$(curl -sf -H "Authorization: Bearer $kctok" "$KC/admin/realms/agora/identity-provider/instances/$a" || true)"
+    [ -n "$rep" ] && echo "$rep" | python3 -c 'import sys,json;d=json.load(sys.stdin);d["trustEmail"]=False;print(json.dumps(d))' \
+      | curl -sf -o /dev/null -X PUT -H "Authorization: Bearer $kctok" -H "Content-Type: application/json" \
+        "$KC/admin/realms/agora/identity-provider/instances/$a" --data @- && echo "sign-in provider $a: e-mail not trusted for linking"
+  done
+  web="$(curl -sf -H "Authorization: Bearer $kctok" "$KC/admin/realms/agora/clients?clientId=agora-web" || true)"
+  wid="$(echo "${web:-[]}" | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["id"] if d else "")')"
+  if [ -n "$wid" ]; then
+    echo "$web" | python3 -c 'import sys,json;c=json.load(sys.stdin)[0]
+c["redirectUris"]=[u for u in c.get("redirectUris",[]) if "localhost" not in u]
+c["webOrigins"]=[u for u in c.get("webOrigins",[]) if "localhost" not in u];print(json.dumps(c))' \
+      | curl -sf -o /dev/null -X PUT -H "Authorization: Bearer $kctok" -H "Content-Type: application/json" \
+        "$KC/admin/realms/agora/clients/$wid" --data @- && echo "agora-web: localhost redirects removed"
+  fi
   kc_put master '{"bruteForceProtected":true,"adminEventsEnabled":true,"adminEventsDetailsEnabled":false}' && echo "master realm: lockout and admin events on"
 else echo "WARN: no Keycloak admin token; realm settings skipped"; fi
 

@@ -114,15 +114,18 @@ id.{$DOMAIN} {
 	import access_log
 	import sec_headers
 	# The Keycloak admin console and REST API (/admin) and the master realm (where the admin signs in) are for
-	# operators only: allowed from the Docker networks (172.16.0.0/12; containers reach Caddy through its network
-	# aliases), loopback, and the VM's own public IP (scripts on the VM such as deploy/test-server/test-accounts.sh and
-	# e2e.sh resolve id.<domain> to the public IP, and GCP hairpins that traffic back with the VM's public IP as source;
-	# measured 2026-12-06). The public IP comes from AGORA_OPS_ALLOW_IP (set by the test-server compose overlay); with
-	# none set only the private ranges are allowed. Remote operators use an SSH/IAP tunnel. Everyone else gets 404.
+	# operators only: allowed from loopback and the VM's own public IP (scripts on the VM such as
+	# deploy/test-server/test-accounts.sh and e2e.sh resolve id.<domain> to the public IP, and GCP hairpins that traffic
+	# back with the VM's public IP as source; measured 2026-12-06). The public IP comes from AGORA_OPS_ALLOW_IP (set by
+	# the test-server compose overlay). Remote operators use an SSH/IAP tunnel. Everyone else gets 404.
+	# NOT the Docker ranges (third-pass audit D8): a client connecting over IPv6 (once the domain has an AAAA record) is
+	# handed to this IPv4-only container by Docker's userland proxy with the edge network's GATEWAY as source address,
+	# which sits inside 172.16.0.0/12, so allowing that range let anyone on the internet in over IPv6. No container needs
+	# /admin through Caddy: the API's admin client and the bootstrap scripts use http://keycloak:8080 or the public IP.
 	# remote_ip, not client_ip: no trusted_proxies, so X-Forwarded-For cannot widen this.
 	@kc_ops_only {
 		path /admin /admin/* /realms/master /realms/master/*
-		not remote_ip 172.16.0.0/12 127.0.0.0/8 ::1 {$AGORA_OPS_ALLOW_IP:127.0.0.1}
+		not remote_ip 127.0.0.0/8 ::1 {$AGORA_OPS_ALLOW_IP:127.0.0.1}
 	}
 	respond @kc_ops_only 404
 	# Keycloak's own "/" redirects to the admin console; members have no business there, so send them to the app.
