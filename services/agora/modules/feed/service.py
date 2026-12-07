@@ -252,6 +252,10 @@ def follow(db: Session, viewer: User, target_id: str, on: bool = True) -> None:
         raise NotFound("user not found")
     if _is_blocked(db, viewer.id, target.id):
         raise Forbidden("not allowed")
+    if on and not _teen_ok(db, viewer.id, target.id):
+        # Third-pass N8: the teen rule (share a group or be connected) applies to follows as to every other contact
+        # path. Same neutral answer as a block. Unfollowing is always allowed.
+        raise Forbidden("not allowed")
     bridge = get_social_bridge()
     if on:
         bridge.follow(acct, target.mastodon_account_id)
