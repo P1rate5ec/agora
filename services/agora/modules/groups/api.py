@@ -6,6 +6,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core
+from agora.core.models import Group
 
 from . import service
 
@@ -20,3 +21,32 @@ def members_with_names(db: Session, group_id: str) -> list[dict[str, Any]]:
 
 def max_members(db: Session, group_id: str) -> int:
     return service.max_members(core.get_group(db, group_id))
+
+
+def membership_state(db: Session, group_id: str, user_id: str) -> str:
+    """banned | member | invited | pending | removed | none (the person's own state towards the group)."""
+    from . import states
+
+    return states.state_of(db, group_id, user_id)
+
+
+def membership_provenance(db: Session, group_id: str, user_id: str) -> dict[str, Any] | None:
+    """How the current membership started: {via, by_user_id, link, vetted} or None when not a member. For the teen
+    rule (third-pass N2): count only `vetted` memberships as "sharing a group"."""
+    from . import states
+
+    return states.provenance(db, group_id, user_id)
+
+
+def is_public(db: Session, group_id: str) -> bool:
+    """Listed in the public directory (and so findable in search by non-members)."""
+    from . import discovery
+
+    return discovery.listable(core.get_group(db, group_id), set())
+
+
+def is_listed(group: Group, hidden_creators: set[str]) -> bool:
+    """Public, open, listable kind, and not created by someone in `hidden_creators` (the viewer's blocks)."""
+    from . import discovery
+
+    return discovery.listable(group, hidden_creators)

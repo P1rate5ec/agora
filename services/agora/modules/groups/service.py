@@ -14,6 +14,7 @@ from agora.core.ids import utcnow
 from agora.core.models import Group, GroupMember, User
 from agora.core.notify import notify
 
+from . import discovery, states
 from .models import GroupInvite, GroupJoinRequest
 
 DEFAULT_MAX_MEMBERS = 12
@@ -110,6 +111,9 @@ def create_group(db: Session, creator_id: str, name: str, description: str = "",
         if u.is_agent and ai_policy == "humans_only":
             raise Forbidden("this group is humans-only")
     g = core.create_group(db, name, creator_id, others, description, kind, ai_policy, {"max_members": cap})
+    states.record_join(db, g.id, creator_id, "created")
+    for uid in others:
+        states.record_join(db, g.id, uid, "added", by_user_id=creator_id)
     return g
 
 
@@ -121,12 +125,14 @@ def describe(db: Session, group: Group, viewer_id: str | None = None) -> dict[st
         "max_members": max_members(group), "created_by": group.created_by,
         # the group's chat channel (engine id; null without chat). Clients build their "Open in chat" link from it.
         "chat_channel_id": group.zulip_channel_id,
+        "visibility": discovery.visibility_of(group),
         "size_note": None if GUIDELINE_MIN <= len(ids) <= DEFAULT_MAX_MEMBERS
         else f"Study groups work best with {GUIDELINE_MIN} to {DEFAULT_MAX_MEMBERS} people",
     }
     if viewer_id:
         m = core.membership(db, group.id, viewer_id)
         out["my_role"] = m.role if m else None
+        out["my_state"] = "member" if m else states.state_of(db, group.id, viewer_id)
     return out
 
 
@@ -139,8 +145,11 @@ def list_members(db: Session, group_id: str) -> list[dict[str, Any]]:
              "joined_at": m.joined_at.isoformat() if m.joined_at else None} for m, u in rows]
 
 
-def update_group(db: Session, group: Group, name: str | None, description: str | None, cap: int | None) -> Group:
+def update_group(db: Session, group: Group, name: str | None, description: str | None, cap: int | None,
+                 visibility: str | None = None) -> Group:
     _check_text_ok(*(t for t in (name, description) if t))
+    if visibility is not None:
+        discovery.set_visibility(group, visibility)
     if name:
         group.name = name
     if description is not None:
@@ -171,6 +180,9 @@ def invite(db: Session, group: Group, inviter_id: str, user_id: str) -> GroupInv
     u = _user(db, user_id)
     if core.is_member(db, group.id, user_id):
         raise Conflict("already a member")
+    states.refuse_if_banned(db, group.id, user_id)
+    if states.was_removed(db, group.id, user_id) and _active_role(db, group.id, inviter_id) != "admin":
+        raise Forbidden("this person was removed from the group: only a group admin can invite them back")
     _check_pair(db, inviter_id, user_id)
     own_agent = u.is_agent and u.owner_user_id == inviter_id  # W3-DEF-31: an agent cannot "connect"; its owner vouches
     if not own_agent and not are_connected(db, inviter_id, user_id):
@@ -207,8 +219,10 @@ def _invite_for(db: Session, invite_id: str, actor_id: str) -> GroupInvite:
 def accept_invite(db: Session, invite_id: str, actor_id: str) -> GroupInvite:
     inv = _invite_for(db, invite_id, actor_id)
     group = active_group(db, inv.group_id)
+    states.refuse_if_banned(db, group.id, inv.user_id)
     _check_capacity(db, group)
     core.add_member(db, group.id, inv.user_id)
+    states.record_join(db, group.id, inv.user_id, "invite", by_user_id=inv.invited_by)
     inv.status, inv.decided_at = "accepted", utcnow()
     return inv
 
@@ -236,6 +250,8 @@ def request_join(db: Session, group_id: str, user_id: str, note: str = "") -> Gr
         raise Forbidden("AI agents cannot request to join; a human must invite them")
     if core.is_member(db, group_id, user_id):
         raise Conflict("already a member")
+    if states.is_banned(db, group_id, user_id):
+        raise NotFound("group not found")
     for admin_id in _admin_ids(db, group_id):
         if is_blocked(db, user_id, admin_id):
             raise NotFound("group not found")
@@ -263,7 +279,8 @@ def list_join_requests(db: Session, group_id: str) -> list[dict[str, Any]]:
     rows = db.execute(select(GroupJoinRequest, User).join(User, User.id == GroupJoinRequest.user_id).where(
         GroupJoinRequest.group_id == group_id, GroupJoinRequest.status == "pending")).all()
     return [{"id": r.id, "user_id": u.id, "display_name": u.display_name, "note": r.note,
-             "created_at": r.created_at.isoformat()} for r, u in rows]
+             "created_at": r.created_at.isoformat(), "was_removed": states.was_removed(db, group_id, u.id)}
+            for r, u in rows]
 
 
 def decide_join(db: Session, group_id: str, request_id: str, admin_id: str, approve: bool) -> GroupJoinRequest:
@@ -275,8 +292,10 @@ def decide_join(db: Session, group_id: str, request_id: str, admin_id: str, appr
     group = active_group(db, group_id)
     if approve:
         _check_pair(db, admin_id, req.user_id)
+        states.refuse_if_banned(db, group_id, req.user_id)
         _check_capacity(db, group)
         core.add_member(db, group_id, req.user_id)  # admin approval replaces the connection requirement
+        states.record_join(db, group_id, req.user_id, "request", by_user_id=admin_id)
         notify(db, req.user_id, "group_join_approved", f"You joined {group.name}", "", {"group_id": group_id})
     req.status, req.decided_by = ("approved" if approve else "declined"), admin_id
     return req
@@ -303,6 +322,7 @@ def leave(db: Session, group: Group, user_id: str) -> None:
     if role == "admin" and _admin_ids(db, group.id) == [user_id] and len(core.member_ids(db, group.id)) > 1:
         raise Conflict("you are the only admin: promote another member or archive the group first")
     core.remove_member(db, group.id, user_id)
+    states.record_exit(db, group.id, user_id, "left")
 
 
 def remove(db: Session, group: Group, admin_id: str, user_id: str) -> None:
@@ -313,6 +333,7 @@ def remove(db: Session, group: Group, admin_id: str, user_id: str) -> None:
     if _active_role(db, group.id, user_id) is None:
         raise NotFound("member not found")
     core.remove_member(db, group.id, user_id)
+    states.record_exit(db, group.id, user_id, "removed", acted_by=admin_id)
 
 
 def change_role(db: Session, group: Group, user_id: str, role: str, actor_id: str | None = None) -> GroupMember:
