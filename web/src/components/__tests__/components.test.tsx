@@ -91,7 +91,7 @@ describe("Onboarding (three parts, server-saved, Kimi V1 phase 2 #9)", () => {
     expect(mockDb().profiles.u_ada!.visibility.bio).toBe("public");
     // Verified import: Ada signed in with ORCID.
     await user.click(await screen.findByRole("button", { name: "Import verified works" }));
-    expect(await screen.findByText("Imported 2 works.")).toBeInTheDocument();
+    expect(await screen.findByText("Works imported: 2.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Finish" }));
     await vi.waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(mockDb().profiles.u_ada!.visibility.bio).toBe("private");

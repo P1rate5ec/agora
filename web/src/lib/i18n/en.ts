@@ -145,7 +145,7 @@ export const en = {
   "ob.import.verified": "You signed in with ORCID ({orcid}). Import the works linked to that iD; they are marked as verified.",
   "ob.import.button": "Import verified works",
   "ob.import.busy": "Importing…",
-  "ob.import.done": "Imported {n} works.",
+  "ob.import.done": "Works imported: {n}.",
   "ob.import.noOrcid": "Verified import needs an ORCID sign-in. You can skip this and add works later from your profile.",
   "ob.import.openalex": "Also look up topics in OpenAlex",
   "ob.import.partial": "Some sources did not answer: {sources}. You can try again later from your profile.",

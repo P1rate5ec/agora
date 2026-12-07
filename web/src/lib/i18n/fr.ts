@@ -147,7 +147,7 @@ export const fr: Record<MessageKey, string> = {
   "ob.import.verified": "Vous vous êtes connecté avec ORCID ({orcid}). Importez les travaux liés à cet identifiant; ils sont marqués comme vérifiés.",
   "ob.import.button": "Importer les travaux vérifiés",
   "ob.import.busy": "Importation…",
-  "ob.import.done": "{n} travaux importés.",
+  "ob.import.done": "Travaux importés : {n}.",
   "ob.import.noOrcid": "L'importation vérifiée demande une connexion avec ORCID. Vous pouvez passer cette étape et ajouter vos travaux plus tard depuis votre profil.",
   "ob.import.openalex": "Chercher aussi mes sujets dans OpenAlex",
   "ob.import.partial": "Certaines sources n'ont pas répondu : {sources}. Vous pourrez réessayer plus tard depuis votre profil.",
