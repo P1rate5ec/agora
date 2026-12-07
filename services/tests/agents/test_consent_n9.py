@@ -54,19 +54,27 @@ def test_switching_a_humans_only_group_to_ai_is_forward_only_and_per_sender(clie
     assert consent.ai_visible(db, db.get(type(g), g.id), chat.get_messages(g.zulip_channel_id)) == []
 
 
-def test_members_who_join_an_ai_group_are_included_and_unknown_senders_are_not(db, make_user, chat):
+def test_joining_an_ai_group_is_not_consent_only_the_opt_in_is(db, make_user, chat):
+    """Review safety #5: members who joined after the group allowed AI used to count as consenting (a 13-17 member
+    included). Now only an explicit ai_opt_in (or being an agent) lets AI see a member's messages."""
     owner, later = make_user("Owner"), make_user("Later")
+    kid = make_user("Kid", age_checked=True, adult_confirmed=False)
     g = core_groups.create_group(db, "AI lab", owner.id, ai_policy="read")
     db.commit()
     core_groups.add_member(db, g.id, later.id)
+    core_groups.add_member(db, g.id, kid.id)
     db.commit()
     post(chat, g.zulip_channel_id, None, owner, "from-owner")
     post(chat, g.zulip_channel_id, None, later, "from-later")
+    post(chat, g.zulip_channel_id, None, kid, "from-kid")
     chat.send_channel_message(g.zulip_channel_id, None, "from-bridge-bot")  # no Agora author: left out
     chat.messages[g.zulip_channel_id].append({"id": "x", "sender_id": owner.zulip_user_id, "content": "no-ts",
                                               "timestamp": None, "topic": None})
     kept = [m["content"] for m in consent.ai_visible(db, g, chat.get_messages(g.zulip_channel_id))]
-    assert kept == ["from-owner", "from-later"]
+    assert kept == []  # before the fix: ["from-owner", "from-later", "from-kid"]
+    _opt_in(db, owner, kid)
+    kept = [m["content"] for m in consent.ai_visible(db, g, chat.get_messages(g.zulip_channel_id))]
+    assert kept == ["from-owner", "from-kid"]
 
 
 def test_private_question_never_reaches_another_members_answer(client, db, make_user, fake_llm):

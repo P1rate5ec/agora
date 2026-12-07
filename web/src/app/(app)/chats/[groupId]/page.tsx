@@ -2,9 +2,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { bots, groups } from "@/lib/api";
+import { agents, bots, groups } from "@/lib/api";
 import type { AiPolicy } from "@/lib/api/groups";
-import { useQuery } from "@/lib/useApi";
+import { useApi, useQuery } from "@/lib/useApi";
 import { AiLabel, Async, Avatar, PageHeader, StatusTag } from "@/components/ui";
 import { channelUrl } from "@/lib/chatLinks";
 import { SecondOpinionButton } from "@/components/SecondOpinion";
@@ -89,9 +89,23 @@ function AiPolicyForm({ groupId, initial, canEdit }: { groupId: string; initial:
       <h2 id="ai-h">AI policy</h2>
       <p className="small muted">AI agents are always labelled and never act for a person without approval.</p>
       <AiPolicyOptIns idPrefix="ai" value={p} onChange={setP} disabled={!canEdit} />
+      {initial !== "humans_only" && <AiConsentPrompt />}
       {canEdit ? <div className="row"><button className="btn btn-primary btn-sm" type="submit">Save policy</button></div>
         : <p className="small muted">Only group admins can change this.</p>}
       {msg && <p role="status" className="small muted">{msg}</p>}
     </form>
+  );
+}
+
+/** Review safety #5: joining a group that allows AI is not consent. AI reads a member's messages only after they
+ * turn AI features on themselves, so members who have not are told here and pointed to the switch. */
+function AiConsentPrompt() {
+  const st = useApi(() => agents.settings(), []);  // not cached: reflects a change made in Settings
+  if (st.loading || st.error || !st.data || st.data.ai_opt_in) return null;
+  return (
+    <p className="small muted" data-testid="ai-consent-prompt">
+      AI in this group does not read your messages, because you have not turned AI features on.{" "}
+      <Link href="/settings#ai">Turn AI features on in Settings</Link> if you want it to.
+    </p>
   );
 }

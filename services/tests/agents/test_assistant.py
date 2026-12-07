@@ -7,6 +7,12 @@ from tests.agents.chat_helpers import post
 from tests.conftest import auth
 
 
+def _opt_in(db, user):
+    """Review safety #5: only members who turned AI on are read by AI (creating an AI group is not consent)."""
+    rt.get_settings_row(db, user.id).ai_opt_in = True
+    db.commit()
+
+
 def _group(db, owner, members=(), policy="post"):
     g = groups.create_group(db, "Bio group", owner.id, [m.id for m in members], ai_policy=policy)
     db.commit()
@@ -47,6 +53,7 @@ def test_mention_posts_labelled_reply(db, make_user, chat, fake_llm):
     from agora.modules.agents import assistant
 
     assistant.set_assistant(db, g.id, a.id, True)
+    _opt_in(db, a)
     post(chat, g.zulip_channel_id, "t1", a, "We read Smith 2020 today")
     fake_llm.responses.append("Summary: Smith 2020")
     events.publish(db, "chat.message", {"message_id": "m1", "user_id": a.id, "group_id": g.id, "topic": "t1",
@@ -91,6 +98,7 @@ def test_summarize_api_and_budget_hard_stop(db, make_user, chat, fake_llm):
     from agora.modules.agents import assistant
 
     assistant.set_assistant(db, g.id, a.id, True)
+    _opt_in(db, a)
     post(chat, g.zulip_channel_id, "t", a, "hello world")
     assert agents_api.group_assistant_summarize(db, g.id, "t")
     rt.set_budget(db, "group", g.id, daily_tokens=10)

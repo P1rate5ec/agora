@@ -5,9 +5,10 @@ chat message only when BOTH hold:
 1. it was posted while the group's ai_policy allowed AI: at or after `ai_since` (the latest switch away from
    humans_only, or the group's creation when it allowed AI from the start). Messages written under the humans-only
    promise stay out, even after an admin switches the policy.
-2. its sender agreed: an AI agent, a member who turned AI features on (AgentSettings.ai_opt_in), or a member who
-   joined while the group already allowed AI (they joined knowing it). Unknown senders (the bridge bot, deleted
-   accounts) are left out.
+2. its sender agreed: an AI agent, or a member who turned AI features on (AgentSettings.ai_opt_in). Joining a group
+   that allows AI is NOT consent (independent review, safety #5: "no content used for AI unless opted in", and 13-17
+   members must opt in explicitly); the group page prompts members who have not opted in. Unknown senders (the
+   bridge bot, deleted accounts) are left out.
 A message without a usable timestamp is left out (fail closed).
 
 Policy changes are recorded in agents_group_ai_windows and every human member is notified (no message text).
@@ -17,7 +18,7 @@ Observability: an `ai_context_filtered` log line with kept/dropped counts (group
 from __future__ import annotations
 
 import logging
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -25,14 +26,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core.ids import utcnow
-from agora.core.models import Group, GroupMember, User
+from agora.core.models import Group, User
 from agora.core.notify import notify
 
 from .models import AgentSettings, GroupAiWindow
 
 log = logging.getLogger("agora.agents")
-# Groups that allowed AI from creation: the creator and initial members are added in the same request as the group.
-JOIN_SLACK = timedelta(seconds=5)
 
 
 def _aware(dt: datetime | None) -> datetime | None:
@@ -101,16 +100,6 @@ def record_policy_change(db: Session, group_id: str, policy: str) -> None:
         notify(db, uid, "group.ai_policy", "A group changed its AI setting", text, {"group_id": group_id, "ai_policy": policy})
 
 
-def _members(db: Session, group_id: str) -> dict[str, datetime]:
-    rows = db.execute(select(GroupMember.user_id, GroupMember.joined_at).where(GroupMember.group_id == group_id)).all()
-    out: dict[str, datetime] = {}
-    for uid, joined in rows:
-        j = _aware(joined)
-        if j is not None and (uid not in out or j > out[uid]):
-            out[uid] = j
-    return out
-
-
 def _ts(m: dict[str, Any]) -> float | None:
     ts = m.get("timestamp")
     if isinstance(ts, int | float) and not isinstance(ts, bool):
@@ -131,15 +120,13 @@ def ai_visible(db: Session, group: Group, msgs: list[dict[str, Any]]) -> list[di
     humans = [u.id for u in users.values() if not u.is_agent]
     opted = set(db.execute(select(AgentSettings.user_id).where(AgentSettings.user_id.in_(humans),
                                                               AgentSettings.ai_opt_in.is_(True))).scalars()) if humans else set()
-    joined = _members(db, group.id)
-    slack = JOIN_SLACK if window(db, group.id) is None else timedelta(0)  # no slack after a recorded switch
     out = []
     for m in msgs:
         ts = _ts(m)
         u = users.get(str(m.get("sender_id")))
         if ts is None or ts < since.timestamp() or u is None or u.status == "deleted":
             continue
-        if u.is_agent or u.id in opted or (u.id in joined and joined[u.id] >= since - slack):
+        if u.is_agent or u.id in opted:
             out.append(m)
     if len(out) != len(msgs):
         log.info("ai_context_filtered group=%s kept=%d dropped=%d", group.id, len(out), len(msgs) - len(out))
