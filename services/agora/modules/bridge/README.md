@@ -47,6 +47,7 @@ name with a short tag (bot names are unique per organization, LIVE-041); `Mastod
 ## Routes (mounted under /v1)
 - `POST /bridge/zulip/events`: chat engine outgoing webhook. `token` in the body must be one of `AGORA_ZULIP_WEBHOOK_TOKEN`. The webhook bot's own messages are ignored.
 - `POST /bridge/mastodon/events`: Mastodon admin webhook; header `X-Hub-Signature: sha256=<HMAC-SHA256(secret, body)>` with `AGORA_MASTODON_WEBHOOK_SECRET`. Only `status.created`/`status.updated` are translated. (Not configured in infra yet; feed indexing also happens at post time.)
+- `GET /bridge/chat-safety`, `POST /bridge/chat-safety/apply` (admin only): see "Realm safety settings".
 
 ## Events published
 - `chat.message` (the only schema; Agora ids): `{message_id, user_id|None, sender_zulip_id, group_id|None, channel_id|None,
@@ -56,5 +57,33 @@ name with a short tag (bot names are unique per organization, LIVE-041); `Mastod
 - `feed.notification`: `{id, user_id, type: follow|mention, from_user_id|None, from_account_id, from_acct, status_id|None, url, text, created_at}`
 - `bridge.removal_failed`: `{kind, target_id, error}`
 Content is untrusted user text: never put it in an LLM system prompt.
+- `bridge.chat_safety`: `{status: ok|reapplied|open|unreachable, previous}` (worker job, see below)
 Consumes `moderation.content_removed`. No `api.py`. Tables: `bridge_mastodon_tokens`, `bridge_chat_seen`, `bridge_cursors`.
-Member-to-member DMs never reach Agora (no Agora bot is in them; LIVE-044).
+With the realm safety settings below, members cannot start DMs in the engine: every DM is opened by the bridge bot
+(intro DMs, outreach, agents' private replies), so every DM includes it (a member can no longer open a new DM with
+the outgoing-webhook bot; @-mentioning it in a group channel still works) and the poller hands it to moderation,
+the teen rule (`chatfilter` module), agents, bots and notifications (LIVE-044 is closed by the restriction).
+
+## Realm safety settings (`realm_policy.py`, audit C3)
+Applied by Agora, checked at start and every 5 minutes. Target values (group settings set to `role:administrators`):
+`direct_message_initiator_group`, `direct_message_permission_group`, `can_invite_users_group`,
+`create_multiuse_invite_group`, `can_create_web_public_channel_group`, `can_create_public_channel_group`,
+`can_create_private_channel_group`, `can_add_subscribers_group`; `invite_required=true`, `enable_spectator_access=false`.
+A value is safe when it is the administrators, owners or nobody system group, or an anonymous group made only of those
+groups and of administrators/the bridge bot. Read: `ZulipBridge.realm_state(keys)` (`POST /register` with
+`fetch_event_types=["realm","realm_user_groups"]`, queue deleted at once). Write: `ZulipBridge.update_realm(changes)`
+(`PATCH /realm` with the `AGORA_ZULIP_ADMIN_*` key; `invite_required` needs an organization OWNER; group values sent as
+`{"new": <id>}`, retried as bare ids for older servers). The fake (`FakeChatBridge.realm`) starts open like a fresh engine.
+- Start (API lifespan and worker, `main.chat_safety_gate`): skipped for the in-memory fake; applies open settings
+  (`AGORA_ZULIP_REALM_APPLY=0` = check only), then in production REFUSES TO START while any stays open
+  (`AGORA_CHAT_SAFETY_ENFORCE=warn` downgrades to an error log, for the very first bootstrap only). An unreachable
+  engine is logged, not fatal; the job keeps checking. A bridge bot that is not a realm administrator is logged
+  (intro DMs would be refused).
+- Job `bridge.chat_realm_policy` (300 s): re-check, re-apply, notify every active human admin (`notify` kind
+  `chat_safety`) on drift (`reapplied`), and once per change to `open` or `unreachable`. Last state: `bridge_cursors`
+  row `chat_realm_policy`.
+- Staff routes (admin only): `GET /bridge/chat-safety` (live check + last worker state; `ok: false` = unhealthy),
+  `POST /bridge/chat-safety/apply`. CLI: `python -m agora.modules.bridge.realm_policy [--apply]` (exit 1 unless ok).
+- UNVERIFIED against a real engine: the exact register keys (`realm_<setting>`, `realm_user_groups` with system
+  groups and `members`), `PATCH /realm` accepting `{"new": id}` for every setting listed (12.x), and that a member may
+  reply in a DM the bridge bot started while `direct_message_initiator_group` is administrators-only.

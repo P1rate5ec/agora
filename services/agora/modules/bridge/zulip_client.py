@@ -370,3 +370,26 @@ class ZulipBridge:
         user's own client key is not available this is a logged no-op.
         """
         log.info("set_muted not applied on Zulip (no admin endpoint); enforced by Agora")
+
+    # ---- realm safety settings (chat safety lane; read by realm_policy.py). Kept separate from user calls.
+    def realm_state(self, keys: list[str]) -> dict[str, Any]:
+        """Current realm settings `keys` (without the `realm_` prefix), the user groups (system groups included) and
+        the bridge bot's id. Read with `POST /register` + `fetch_event_types` (the documented way to read realm
+        settings); the event queue it opens is deleted at once."""
+        body = self._call("POST", "/register", data={"fetch_event_types": ["realm", "realm_user_groups"],
+                                                     "event_types": ["realm"]})
+        if body.get("queue_id"):
+            try:
+                self._call("DELETE", "/events", params={"queue_id": body["queue_id"]}, ok_codes=(400, 404))
+            except BridgeError:
+                log.info("could not delete the settings-read event queue (it expires on its own)")
+        groups = [{"id": int(g["id"]), "name": str(g.get("name", "")), "members": [int(m) for m in g.get("members", [])],
+                   "direct_subgroup_ids": [int(s) for s in g.get("direct_subgroup_ids", g.get("subgroups", []))]}
+                  for g in body.get("realm_user_groups", []) if "id" in g]
+        return {"settings": {k: body.get(f"realm_{k}") for k in keys}, "groups": groups, "bot_user_id": int(self._my_id())}
+
+    def update_realm(self, changes: dict[str, Any]) -> None:
+        """`PATCH /realm` as the human realm admin (`admin_auth`; `invite_required` needs an organization owner).
+        Group settings are sent as given (`{"new": <group id>}` on current servers)."""
+        if changes:
+            self._call("PATCH", "/realm", data=changes, client=self._admin_client)

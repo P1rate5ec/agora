@@ -313,6 +313,12 @@ def main(argv: list[str] | None = None) -> None:
     if problems:  # same refusal as the API (create_app): never run jobs on fakes or unsafe settings in production
         raise SystemExit("unsafe settings: " + "; ".join(problems))
     init_db()
+    from agora.main import chat_safety_gate
+
+    try:
+        chat_safety_gate("worker")  # audit C3: refuses to run in production while the chat realm is open
+    except RuntimeError as exc:
+        raise SystemExit(str(exc)) from exc
     log.info("worker runs %d jobs: %s", len(names), ", ".join(names))
     if args.once:
         print(run_pass(selection=selection))

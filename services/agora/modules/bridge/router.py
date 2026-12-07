@@ -11,6 +11,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import events
+from agora.core.auth import Principal, require_admin
 from agora.core.db import get_db
 from agora.core.models import User
 
@@ -69,3 +70,22 @@ async def mastodon_events(request: Request, db: Session = DB) -> dict[str, Any]:
         "user_id": _user_id_by(db, User.mastodon_account_id, st["account_id"]), "text": st["text"], "url": st["url"],
         "visibility": obj.get("visibility", "public"), "in_reply_to_id": obj.get("in_reply_to_id"), "created_at": st["created_at"]})
     return {"ok": True, "published": True}
+
+
+@router.get("/chat-safety")
+def chat_safety_status(db: Session = DB, _: Principal = Depends(require_admin)) -> dict[str, Any]:
+    """Staff: live check of the chat engine's realm safety settings (DM permission, join policy, channel creation)
+    plus the last state the worker recorded. `ok` false means unhealthy."""
+    from . import realm_policy
+
+    res = realm_policy.check()
+    last = inbound.cursor(db, realm_policy.STATE_CURSOR).value or None
+    return {**res.as_dict(), "last_worker_state": last}
+
+
+@router.post("/chat-safety/apply")
+def chat_safety_apply(_: Principal = Depends(require_admin)) -> dict[str, Any]:
+    """Staff: apply the realm safety settings now (idempotent) and return the new state."""
+    from . import realm_policy
+
+    return realm_policy.ensure().as_dict()
