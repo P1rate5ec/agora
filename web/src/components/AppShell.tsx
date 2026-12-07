@@ -13,6 +13,7 @@ import { MOTTO, MOTTO_EN, sectionFor } from "./ui";
 import { Glyph } from "./Glyph";
 import { ROUTE_GLYPHS } from "@/lib/glyphs";
 import { useApi } from "@/lib/useApi";
+import { useChatUnread } from "@/lib/useChatUnread";
 import { isMock } from "@/lib/api/http";
 import { saveReturnTo } from "@/lib/auth/returnTo";
 import { isMessageKey, useT, type T } from "@/lib/i18n";
@@ -51,6 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [setDrawer]);
   const me = useApi(() => (session ? account.me() : Promise.resolve(undefined)), [session?.userId]);
   const unread = useApi(() => (session ? notifications.unreadCount().catch(() => 0) : Promise.resolve(0)), [session?.userId, pathname]);
+  const chatUnread = useChatUnread(session?.userId, pathname);
 
   // What this member may use (GET /v1/features): navigation and the route guard below are built from it.
   const features = useFeatures();
@@ -124,7 +126,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           return (
             <ul key={tier} className={`nav nav-${tier}`} aria-label={tier === "primary" ? undefined : t(TIER_LABEL[tier])}>
               {items.map((n) => <NavLink key={n.href} n={n} pathname={pathname} features={features.data}
-                label={navLabel(t, n.href, n.label)} unread={n.href === "/notifications" ? unread.data ?? 0 : 0} />)}
+                label={navLabel(t, n.href, n.label)} unread={n.href === "/notifications" ? unread.data ?? 0 : n.href === "/chats" ? chatUnread : 0} />)}
             </ul>
           );
         })}
@@ -176,7 +178,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <LegalFooter />
       </main>
-      <BottomNav pathname={pathname} unread={unread.data ?? 0} />
+      <BottomNav pathname={pathname} unread={unread.data ?? 0} chatUnread={chatUnread} />
     </div>
   );
 }

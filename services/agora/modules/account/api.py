@@ -97,6 +97,51 @@ def sweep_feed_orphans(db: Session, now=None) -> dict:
     return membership.sweep_feed_orphans(db)
 
 
+RETRY_COOLDOWN_SECONDS = 30
+
+
+def chat_provisioning(db: Session, user_id: str) -> dict:
+    """The member's chat account, for the Chats screen: {"status": ready|pending|failed|unavailable, "attempts",
+    "last_attempt_at"}. Read only; never returns the stored error text (it can name engine details)."""
+    from sqlalchemy import select
+
+    from agora.core.models import User
+
+    from .models import AccountProvisioning
+
+    user = db.get(User, user_id)
+    row = db.execute(select(AccountProvisioning).where(AccountProvisioning.user_id == user_id)).scalar_one_or_none()
+    at = row.last_attempt_at.isoformat() if row is not None and row.last_attempt_at else None
+    base = {"attempts": row.attempts if row is not None else 0, "last_attempt_at": at}
+    if user is None or user.is_agent or user.status in ("banned", "deleted"):
+        return {"status": "unavailable", **base}
+    if user.zulip_user_id:
+        return {"status": "ready", **base}
+    return {"status": "failed" if row is not None and row.zulip_status == "failed" else "pending", **base}
+
+
+def retry_chat_provisioning(db: Session, user_id: str) -> dict:
+    """Member-triggered retry: queue the chat-account creation on the outbox (runs after commit; deduplicated while
+    one is pending). Refused for 30 s after the last attempt. {"queued": bool, "retry_after": seconds}."""
+    from datetime import UTC
+
+    from agora.core.ids import utcnow
+
+    cur = chat_provisioning(db, user_id)
+    if cur["status"] not in ("pending", "failed"):
+        return {"queued": False, "retry_after": 0}
+    if cur["last_attempt_at"]:
+        from datetime import datetime
+
+        last = datetime.fromisoformat(cur["last_attempt_at"])
+        last = last if last.tzinfo else last.replace(tzinfo=UTC)
+        wait = RETRY_COOLDOWN_SECONDS - int((utcnow() - last).total_seconds())
+        if wait > 0:
+            return {"queued": False, "retry_after": wait}
+    service.enqueue_provisioning(db, user_id)
+    return {"queued": True, "retry_after": 0}
+
+
 PERIODIC_JOBS = [("account.perform_due_deletions", perform_due_deletions, 3600),
                  ("account.retry_erasures", retry_erasures, 900),
                  ("account.purge_age_refusals", purge_age_refusals, 3600),

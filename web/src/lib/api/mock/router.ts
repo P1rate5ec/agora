@@ -18,6 +18,7 @@ import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetSafety, safetyMock } from "./safety";
 import { mockFeatures, resetFeatures } from "./features";
+import { chatMock, resetChat } from "./chat";
 
 let db: Fixtures = makeFixtures();
 let savedMock: Fixtures["suggestions"] = [];
@@ -40,6 +41,7 @@ export function resetMock(): void {
   resetSupport();
   resetSafety();
   resetFeatures();
+  resetChat();
 }
 export function mockDb(): Fixtures {
   return db;
@@ -240,7 +242,7 @@ export async function mockHandle<T>(method: string, path: string, body?: unknown
       throw e;
     }
   }
-  for (const special of [notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, supportMock, securityMock, safetyMock, searchMock]) {
+  for (const special of [notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, supportMock, securityMock, safetyMock, searchMock, chatMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

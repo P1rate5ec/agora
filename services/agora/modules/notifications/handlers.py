@@ -41,7 +41,8 @@ def on_chat_message(db: Session, p: dict[str, Any]) -> None:
         ref = f"chat:{p['message_id']}" if p.get("message_id") else None
         # Audit N12: a reference, never the text: the app shows the message from the chat engine after unlock.
         service.deliver(db, rid, "chat.message", f"New message from {name}" if name else "New message",
-                        "", {k: p[k] for k in ("message_id", "group_id", "stream", "topic") if k in p} | {"sender_id": sender},
+                        "", {k: p[k] for k in ("message_id", "group_id", "stream", "topic") if k in p}
+                        | {k: p[k] for k in ("conversation_id", "channel_id") if p.get(k)} | {"sender_id": sender},
                         source="chat", ref=ref)
 
 

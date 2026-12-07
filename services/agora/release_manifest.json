@@ -12,6 +12,7 @@
   "bridge": {"channel": "core", "disposition": "Core infrastructure after fixes", "providers": ["chat", "feed"]},
   "business": {"channel": "off", "disposition": "Secondary after core"},
   "byoagent": {"channel": "off", "disposition": "AI/security labs"},
+  "chat": {"channel": "core", "disposition": "Core: Chats screen (previews, unread, deep links; Kimi Phase 2 item 4)"},
   "chatfilter": {"channel": "core", "disposition": "Core safety (teen chat filter; added after the Kimi matrix)"},
   "cleantitle": {"channel": "off", "disposition": "Legal/IP labs"},
   "coldread": {"channel": "off", "disposition": "Later differentiator experiment"},
