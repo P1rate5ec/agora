@@ -49,8 +49,10 @@ group's own channel (LIVE-052).
 `group_info(db, group_id, viewer_id=None) -> dict`, `members_with_names(db, group_id) -> list[dict]`, `max_members(db, group_id) -> int`,
 `membership_state(db, group_id, user_id) -> str`, `membership_provenance(db, group_id, user_id) -> {via, by_user_id, link, vetted} | None`
 (for the teen rule: count only `vetted` memberships; link joins and memberships made straight through core are not vetted),
-`is_public(db, group_id) -> bool`, `is_listed(group, hidden_creators) -> bool`.
+`is_public(db, group_id) -> bool`, `is_listed(group, hidden_creators) -> bool`, `export_user_data(db, user_id) -> dict`
+(the person's own states and provenance). On `user.deleted` the module also drops the person's records, invites and join
+requests, forgets them as inviter/actor, and revokes and anonymises their invite links.
 
 ## Events
 Publishes `group.invite_link_created`, `group.joined_via_link`, `group.member_banned`, `group.member_unbanned`, `group.updated`, `group.ai_policy_changed`, `group.invited`, `group.join_requested`, `group.role_changed`, `group.archived`
-(plus core's `group.created`, `group.member_joined`, `group.member_left`). Notifies via `notify` (`group_invite`, `group_join_request`, `group_join_approved`, `group_link_joined` to the link creator). Consumes nothing.
+(plus core's `group.created`, `group.member_joined`, `group.member_left`). Notifies via `notify` (`group_invite`, `group_join_request`, `group_join_approved`, `group_link_joined` to the link creator). Consumes `user.deleted`.

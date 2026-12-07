@@ -184,3 +184,35 @@ def blocked_with_a_member(db: Session, group_id: str, user_id: str) -> bool:
     ids = db.execute(select(GroupMember.user_id).where(GroupMember.group_id == group_id,
                                                        GroupMember.left_at.is_(None))).scalars().all()
     return any(is_blocked(db, user_id, other) for other in ids if other != user_id)
+
+
+# ---------------------------------------------------------------- account deletion and export
+def erase_user(db: Session, user_id: str) -> None:
+    """Account deletion: drop the person's own rows in this module's tables and forget them as inviter or actor.
+    (Their membership rows are handled by core.groups.erase_user.)"""
+    from sqlalchemy import delete
+    from sqlalchemy import update as sa_update
+
+    from .models import GroupInviteLink
+
+    db.execute(delete(GroupMemberRecord).where(GroupMemberRecord.user_id == user_id))
+    db.execute(sa_update(GroupMemberRecord).where(GroupMemberRecord.by_user_id == user_id).values(by_user_id=None))
+    db.execute(sa_update(GroupMemberRecord).where(GroupMemberRecord.acted_by == user_id).values(acted_by=None))
+    db.execute(delete(GroupInvite).where(GroupInvite.user_id == user_id))
+    db.execute(sa_update(GroupInvite).where(GroupInvite.invited_by == user_id).values(invited_by=""))
+    db.execute(delete(GroupJoinRequest).where(GroupJoinRequest.user_id == user_id))
+    db.execute(sa_update(GroupJoinRequest).where(GroupJoinRequest.decided_by == user_id).values(decided_by=None))
+    # their links stop working at once and no longer name them
+    db.execute(sa_update(GroupInviteLink).where(GroupInviteLink.created_by == user_id, GroupInviteLink.revoked_at.is_(None))
+               .values(revoked_at=utcnow()))
+    db.execute(sa_update(GroupInviteLink).where(GroupInviteLink.created_by == user_id).values(created_by=""))
+    db.execute(sa_update(GroupInviteLink).where(GroupInviteLink.revoked_by == user_id).values(revoked_by=None))
+    db.flush()
+
+
+def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
+    """The person's own group states and how they joined (no other members' data)."""
+    rows = db.execute(select(GroupMemberRecord).where(GroupMemberRecord.user_id == user_id)).scalars().all()
+    return {"memberships": my_states(db, user_id),
+            "records": [{"group_id": r.group_id, "state": r.state, "via": r.via,
+                         "joined_by_link": r.link_id is not None} for r in rows]}

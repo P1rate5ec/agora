@@ -158,3 +158,24 @@ def test_explore_fails_closed_without_block_checks(client, make_user, monkeypatc
 
     monkeypatch.setattr(mod_api, "blocked_ids", broken)
     assert client.get("/v1/groups/explore", headers=auth(viewer)).status_code == 503
+
+
+def test_account_deletion_erases_group_records_and_links(client, db, make_user, connected):
+    """Found by tests/integration/test_mvp_loop.py: the new tables must not keep a deleted member's id."""
+    from sqlalchemy import select
+
+    from agora.modules.groups import handlers, links
+    from agora.modules.groups.models import GroupInviteLink, GroupMemberRecord
+
+    admin, ann = make_user(), make_user()
+    connected.add(frozenset((admin.id, ann.id)))
+    gid = client.post("/v1/groups", json={"name": "x", "member_ids": [ann.id]}, headers=auth(admin)).json()["id"]
+    co = client.post(f"/v1/groups/{gid}/links", json={"max_uses": 5}, headers=auth(admin)).json()
+    exported = groups_api.export_user_data(db, ann.id)
+    assert exported["memberships"] == [{"group_id": gid, "group_name": "x", "state": "member"}]
+    handlers.on_user_deleted(db, {"user_id": admin.id})
+    db.commit()
+    assert db.execute(select(GroupMemberRecord).where(GroupMemberRecord.user_id == admin.id)).first() is None
+    assert db.execute(select(GroupMemberRecord).where(GroupMemberRecord.by_user_id == admin.id)).first() is None
+    link = db.get(GroupInviteLink, co["id"])
+    assert link.created_by == "" and links.link_status(link) == "revoked"

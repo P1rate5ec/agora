@@ -50,3 +50,10 @@ def is_listed(group: Group, hidden_creators: set[str]) -> bool:
     from . import discovery
 
     return discovery.listable(group, hidden_creators)
+
+
+def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
+    """For the account export: the person's own membership states and provenance."""
+    from . import states
+
+    return states.export_user_data(db, user_id)
