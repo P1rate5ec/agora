@@ -13,6 +13,7 @@ import { MOTTO, MOTTO_EN, sectionFor } from "./ui";
 import { Glyph } from "./Glyph";
 import { ROUTE_GLYPHS } from "@/lib/glyphs";
 import { useApi } from "@/lib/useApi";
+import { useChatUnread } from "@/lib/useChatUnread";
 import { isMock } from "@/lib/api/http";
 import { saveReturnTo } from "@/lib/auth/returnTo";
 import { isMessageKey, useT, type T } from "@/lib/i18n";
@@ -47,6 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }, [setDrawer]);
   const me = useApi(() => (session ? account.me() : Promise.resolve(undefined)), [session?.userId]);
   const unread = useApi(() => (session ? notifications.unreadCount().catch(() => 0) : Promise.resolve(0)), [session?.userId, pathname]);
+  const chatUnread = useChatUnread(session?.userId, pathname);
 
   // Flagged features answer 404 "feature not enabled" when off: hide their nav items.
   const hidden = useApi(async () => {
@@ -112,6 +114,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <Link href={n.href} aria-current={isCurrent(pathname, n.href) ? "page" : undefined}>
                 <NavGlyph href={n.href} />
                 <span className="nav-label">{navLabel(t, n.href, n.label)}</span>
+                {n.href === "/chats" && chatUnread > 0 && (
+                  <span className="badge" aria-label={t("shell.unread", { n: chatUnread })}>{chatUnread}</span>
+                )}
                 {n.href === "/notifications" && (unread.data ?? 0) > 0 && (
                   <span className="badge" aria-label={t("shell.unread", { n: unread.data ?? 0 })}>{unread.data}</span>
                 )}
@@ -169,7 +174,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="content">{children}</div>
         <LegalFooter />
       </main>
-      <BottomNav pathname={pathname} unread={unread.data ?? 0} />
+      <BottomNav pathname={pathname} unread={unread.data ?? 0} chatUnread={chatUnread} />
     </div>
   );
 }

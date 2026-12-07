@@ -178,7 +178,8 @@ describe("settings and shell", () => {
     render(<AuthProvider><AppShell><p>contenu</p></AppShell></AuthProvider>);
     await screen.findByText("contenu");
     expect(screen.getByRole("link", { name: "Paramètres" })).toHaveAttribute("href", "/settings");
-    expect(screen.getByRole("link", { name: "Clavardage et groupes" })).toBeInTheDocument();
+    // The Chats item may carry its unread badge ("… 3 non lues"), part of its accessible name.
+    expect(screen.getByRole("link", { name: /^Clavardage et groupes/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Se déconnecter" })).toBeInTheDocument();
   });
 });

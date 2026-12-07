@@ -43,7 +43,7 @@ export function MobileBar({ title, open, onMenu, menuRef }: {
   );
 }
 
-export function BottomNav({ pathname, unread }: { pathname: string; unread: number }) {
+export function BottomNav({ pathname, unread, chatUnread = 0 }: { pathname: string; unread: number; chatUnread?: number }) {
   const t = useT();
   return (
     <nav className="bottom-nav" aria-label={t("shell.primaryNav")}>
@@ -51,11 +51,12 @@ export function BottomNav({ pathname, unread }: { pathname: string; unread: numb
         {BOTTOM_NAV.map((n) => {
           const k = ROUTE_GLYPHS[n.href];
           const label = isMessageKey(n.label) ? t(n.label) : n.href;
-          const showDot = n.href === "/notifications" && unread > 0;
+          const count = n.href === "/notifications" ? unread : n.href === "/chats" ? chatUnread : 0;
+          const showDot = count > 0;
           return (
             <li key={n.href}>
               <Link href={n.href} aria-current={isCurrent(pathname, n.href) ? "page" : undefined}
-                aria-label={showDot ? `${label}, ${t("shell.unread", { n: unread })}` : undefined}>
+                aria-label={showDot ? `${label}, ${t("shell.unread", { n: count })}` : undefined}>
                 <span className="tab-icon">
                   {k ? <Glyph k={k} size="md" /> : null}
                   {showDot && <span className="tab-dot" aria-hidden="true" />}
