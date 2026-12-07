@@ -42,6 +42,7 @@ class EscrowDeal(IdMixin, TimestampMixin, Base):
     # disputes / compliance
     dispute_id: Mapped[str | None] = mapped_column(String(64), index=True)
     group_vote_id: Mapped[str | None] = mapped_column(String(64))
+    arbiter_id: Mapped[str | None] = mapped_column(String(64), index=True)  # last nominated arbiter (meta has status)
     kyc_cleared: Mapped[bool] = mapped_column(Boolean, default=False)
     outcome: Mapped[str | None] = mapped_column(String(24))
     meta: Mapped[dict] = mapped_column(JSONType, default=dict)

@@ -40,6 +40,8 @@ Card terms can be edited only in `draft` (`PATCH .../card`). Both sides then sig
   the buyer (refund on the original charge / multisig output) or the seller (connected account / output). This is
   enforced in `dealcard.outcome_to_bps` and `settlement.apply_resolution`, and tested in
   `tests/escrow/test_dealcard_arbiter.py`.
+- The arbiter's own deal list reads the indexed `escrow_deals.arbiter_id` column (set on nomination; status still
+  comes from `meta.arbiter`), not the event log (audit M4).
 - With an accepted arbiter, disputes go to the arbiter. With no arbiter, the **governance dispute ladder** is the
   fallback (unchanged). A structured `{buyer_bps, seller_bps}` resolution is accepted either way.
 - Draw (`arbiterdraw.py`): `POST /deals/{id}/arbiter/draw` proposes three arm's-length experts
@@ -69,7 +71,8 @@ must create the deal.
 
 ```
 draft -> proposed -> accepted (buyer+seller sign, require_human) -> funded -> in_progress
-in_progress: each milestone pending -> delivered (seller) -> released (buyer approves; crypto: releasing until buyer+seller sign)
+in_progress: each milestone pending -> delivered (seller) -> releasing -> released
+  (card: releasing while the partner payout runs after commit; crypto: releasing until two keys sign)
 all milestones released -> released -> closed
 funded|in_progress -> disputed (either party) -> resolution split per milestone (refunded | split) -> closed
 draft|proposed|accepted -> cancelled (either party; never after funding)
@@ -78,6 +81,17 @@ draft|proposed|accepted -> cancelled (either party; never after funding)
 Every transition checks the actor (only the buyer funds/approves, only the seller delivers/starts, outsiders get
 404) and is idempotent (repeat calls are no-ops; `Idempotency-Key` header on fund/approve). Every transition writes
 an `escrow_events` audit row and publishes `escrow.<action>`.
+
+Card payouts (`payout.py`, audit C2): approve, release-on-check, time-outs, refunds and dispute splits lock the deal
+row and claim the milestone with a conditional UPDATE (`-> releasing`), storing the planned partner calls with
+server-only keys (`release:{mid}`, `check_release:{mid}`, `timeout_release:{mid}`, `timeout_refund:{mid}`,
+`resolve:{dispute}:{mid}:r|t`). The side-effect outbox (`escrow.card_payout`) calls the partner after commit and
+records the result (`milestone_released|milestone_refunded|milestone_settled`, then `released`/`closed`). Failures
+retry with the same keys; `tick` re-drives payouts stuck in `releasing` for 10 minutes. The client `Idempotency-Key`
+only dedupes the approval (`release_approved` event); it never reaches the partner. The money routes commit before
+answering, so the reply shows `released` when the partner answered at once. Service callers that never commit see
+`releasing` (tests call `sideeffects.drain(db)`). A resolution applies once per dispute (`resolution:{id}` event);
+a local dispute resolves only while `open` and its deal is `disputed`.
 
 Milestone acceptance conditions: `hash_match` (params.sha256 must be among the delivered SHA-256 hashes),
 `seal_unsealed` (params.seal_id; checked lazily with `seal.api.get_seal` / `is_released`; buyer can
@@ -122,7 +136,7 @@ sum exactly.
 ## Events
 
 Publishes `escrow.created|proposed|signed|accepted|pubkey_set|funding_started|funded|started|delivered|
-milestone_released|release_signed|milestone_settled|disputed|mediator_assigned|resolution_applied|
+release_approved|milestone_released|milestone_refunded|release_signed|milestone_settled|disputed|mediator_assigned|resolution_applied|
 resolution_needs_split|released|closed|cancelled` with `{deal_id, state, actor_id, buyer_id, seller_id}`; plus
 `notify` to the counterparty on proposed/funded/delivered/disputed.
 
@@ -138,7 +152,8 @@ the split with `/disputes/{id}/apply-split`.
   (fails closed if governance is missing).
 - `payments.api.get_or_create_wallet` + `charge_wallet(db, wallet_id, amount_minor, memo, idempotency_key)` for group buyers.
 - `seal.api.get_seal / is_released / verify_payload` for sealed-result milestones.
-- `moderation.api.is_blocked` refuses deals between blocked users.
+- `moderation.api.is_blocked` refuses deals between blocked users. Fails closed: without the moderation module,
+  creating a deal answers 503 (audit M13).
 
 ## Crypto (`bitcoin.py`, `chain.py`, `psbt.py`)
 
