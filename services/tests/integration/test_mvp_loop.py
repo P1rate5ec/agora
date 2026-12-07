@@ -180,8 +180,9 @@ def _mastodon_webhook(client, status: dict) -> None:
     import hashlib
     import hmac
     import json as _json
+    from datetime import UTC, datetime
 
-    body = _json.dumps({"event": "status.created", "object": {
+    body = _json.dumps({"event": "status.created", "created_at": datetime.now(UTC).isoformat(), "object": {
         "id": status["id"], "account": {"id": status["account_id"]}, "content": status["text"], "url": status["url"],
         "created_at": status["created_at"], "visibility": "public"}}).encode()
     sig = "sha256=" + hmac.new(get_settings().internal_webhook_secret.encode(), body, hashlib.sha256).hexdigest()

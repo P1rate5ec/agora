@@ -5,7 +5,7 @@ import logging
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, or_, select, text
 from sqlalchemy.orm import Session
 
 from agora.core import events, sideeffects
@@ -206,6 +206,7 @@ def create_report(
 
 def auto_flag(db: Session, kind: str, target_id: str, user_id: str | None, reasons: list[str]) -> Report | None:
     """Queue content that failed the filter (one open item per target). Stores reason codes, never the text."""
+    serialize(db, f"moderation.auto_flag:{kind}:{target_id}")
     dup = db.execute(select(Report.id).where(Report.target_kind == kind, Report.target_id == target_id, Report.source == "auto")).first()
     if dup:
         return None
@@ -368,8 +369,17 @@ def audit_log(db: Session, limit: int = 100, offset: int = 0) -> list[AuditLog]:
 
 
 # ---------------------------------------------------------------- rate limiting
+def serialize(db: Session, key: str) -> None:
+    """Serialize a check-then-insert on `key` until the caller's transaction ends (audit M2). Postgres: a
+    transaction-scoped advisory lock, shared by every app process on the database. SQLite serializes writers."""
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": key})
+
+
 def allow_action(db: Session, user_id: str, action: str, limit: int, per_seconds: int) -> bool:
-    """Sliding window: allow (and record) if fewer than `limit` of `action` happened in the last `per_seconds`."""
+    """Sliding window: allow (and record) if fewer than `limit` of `action` happened in the last `per_seconds`.
+    The count and the insert run under a per-(user, action) lock, so parallel requests cannot exceed `limit`."""
+    serialize(db, f"moderation.rate:{user_id}:{action}")
     now = utcnow()
     cutoff = now - timedelta(seconds=per_seconds)
     db.execute(delete(RateEvent).where(RateEvent.created_at < now - timedelta(days=1), RateEvent.action == action))

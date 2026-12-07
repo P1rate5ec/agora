@@ -34,8 +34,8 @@ def export_user_data(db: Session, user_id: str) -> dict:
 
 def process_outbox(db: Session) -> dict[str, int]:
     """Job function (every minute): send due pushes and due e-mails (security notices, digests, retries)."""
-    stats = service.process_outbox(db)
-    stats.update({f"email_{k}": v for k, v in mail.process_email_outbox(db).items()})
+    stats = service.process_outbox(db, durable=True)  # commits per row inside the worker (claims, then results)
+    stats.update({f"email_{k}": v for k, v in mail.process_email_outbox(db, durable=True).items()})
     return stats
 
 
