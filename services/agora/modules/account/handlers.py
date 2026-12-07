@@ -95,7 +95,12 @@ def on_age_checked_membership(db: Session, payload: dict[str, Any]) -> None:
 
 @subscribe("account.age_check_reset")
 def on_age_check_reset(db: Session, payload: dict[str, Any]) -> None:
-    membership.sync_role(db, payload["user_id"])  # revoked until the member checks again
+    """Revoked until the member checks again: the sign-in role AND the running chat and feed accounts (remote.apply
+    switches an account that is not age-checked off; the next user.age_checked switches it back on)."""
+    membership.sync_role(db, payload["user_id"])
+    user = db.get(User, payload["user_id"])
+    if user is not None:
+        remote.sync(db, user)
 
 
 @subscribe("account.feed_linked")

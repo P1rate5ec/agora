@@ -115,3 +115,23 @@ def test_staff_cannot_reset_their_own_check(client, make_user):
     r = client.post(f"/v1/account/admin/users/{mod.id}/age-check/reset", json={"reason": "mine"},
                     headers=auth(mod, "moderator"))
     assert r.status_code == 403
+
+
+def test_staff_reset_switches_the_chat_and_feed_accounts_off_until_checked_again(client, db, make_user, chat, social):
+    """Review (safety) #2: the reset used to revoke only the sign-in role, so the linked chat and feed accounts kept
+    running for a member who is no longer age-checked."""
+    from agora.core import sideeffects
+
+    mod = make_user("Mod")
+    u = make_user("Member", age_checked=True, adult_confirmed=True)
+    u.zulip_user_id, u.mastodon_account_id = "z-77", "m-77"
+    db.flush()
+    r = client.post(f"/v1/account/admin/users/{u.id}/age-check/reset", json={"reason": "typo fix"},
+                    headers=auth(mod, "moderator"))
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    rows = db.execute(select(sideeffects.SideEffect).where(sideeffects.SideEffect.kind == "account.remote_state")
+                      ).scalars().all()
+    assert {r.payload["target"] for r in rows} == {"chat", "feed"}
+    sideeffects.drain(db)
+    assert "z-77" in str(chat.calls) and "m-77" in str(social.calls)
