@@ -12,6 +12,7 @@ import logging
 import threading
 import time
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from urllib.parse import urlsplit
 
@@ -34,6 +35,9 @@ class Principal:
     user_id: str
     roles: set[str] = field(default_factory=set)
     is_agent: bool = False
+    # When the person last typed their credentials (token `auth_time`, else `iat`); None when unknown. Used by
+    # `require_recent_auth` for export, immediate deletion and key replacement (third-pass audit N16).
+    auth_time: datetime | None = None
 
     @property
     def is_admin(self) -> bool:
@@ -211,11 +215,31 @@ DEACTIVATED_ROUTES = {("GET", "/v1/account/me"), ("POST", "/v1/account/reactivat
                       ("POST", "/v1/account/me/cancel-deletion")}
 
 
-def _deactivated_may(request: Request | None) -> bool:
+# Third-pass audit N5 (one front door): a human who has not passed the sign-up age check (never checked, an old bare
+# "adult" claim cleared by migration c4e8a1f2b9d3, or refused as under 13) reaches ONLY these routes: see and finish
+# the age check, and take their data or account away. Every other route answers 403 AGE_CHECK_DETAIL, whatever
+# dependency the route itself declares (get_principal, require_human, ...). Agents (is_agent) are exempt: they act
+# for an owner who had to pass the check to create them.
+UNCHECKED_ROUTES = {("GET", "/v1/account/me"), ("POST", "/v1/account/confirm-age"),
+                    ("POST", "/v1/account/confirm-adult"), ("POST", "/v1/account/export"),
+                    ("DELETE", "/v1/account/me"), ("POST", "/v1/account/me/cancel-deletion"),
+                    ("POST", "/v1/account/deactivate"), ("POST", "/v1/account/reactivate")}
+
+
+def _route_in(request: Request | None, routes: set[tuple[str, str]]) -> bool:
     if request is None:
         return False
     path = request.url.path.rstrip("/")  # endswith: tolerate a proxy root path in front of /v1
-    return any(request.method == m and path.endswith(p) for m, p in DEACTIVATED_ROUTES)
+    return any(request.method == m and path.endswith(p) for m, p in routes)
+
+
+def _deactivated_may(request: Request | None) -> bool:
+    return _route_in(request, DEACTIVATED_ROUTES)
+
+
+def _unchecked_may(request: Request | None) -> bool:
+    """Without a request (direct calls in tests or jobs) there is no route to gate: allowed, as before."""
+    return request is None or _route_in(request, UNCHECKED_ROUTES)
 
 
 def _check_user_rate(request: Request | None, user_id: str) -> None:
@@ -234,6 +258,7 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
         raise _unauthorized("missing bearer token")
     token = authorization.split(" ", 1)[1].strip()
 
+    auth_time: datetime | None
     if token.startswith("dev:"):
         if not dev_auth_allowed(request):
             raise _unauthorized("dev tokens are disabled")
@@ -242,6 +267,7 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
         if user is None:
             raise _unauthorized("unknown dev user")
         roles = set(parts[2].split(",")) if len(parts) > 2 and parts[2] else set()
+        auth_time = _dev_auth_time(parts[3:])
     else:
         try:
             claims = decode_token(token)
@@ -252,6 +278,7 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
         if user is None:
             user = first_seen_user(db, claims)
         roles = set(claims.get("realm_access", {}).get("roles", []))
+        auth_time = _claims_auth_time(claims)
 
     if user.status == "deleted" or (user.status == "banned" and not allow_banned):
         raise HTTPException(status_code=403, detail=f"account {user.status}")
@@ -263,8 +290,32 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
         roles.add("banned")
     if user.is_admin and user.status != "banned":
         roles.add("admin")
+    if not user.is_agent and not age_passed(user) and not _unchecked_may(request):
+        raise HTTPException(status_code=403, detail=AGE_CHECK_DETAIL)
     _check_user_rate(request, user.id)
-    return Principal(user_id=user.id, roles=roles, is_agent=user.is_agent)
+    return Principal(user_id=user.id, roles=roles, is_agent=user.is_agent, auth_time=auth_time)
+
+
+def _dev_auth_time(extra: list[str]) -> datetime | None:
+    """Dev tokens are "fresh" unless they carry `at=<unix time>` (tests act as a stale session that way):
+    dev:<user>:<roles>:at=<epoch>."""
+    for part in extra:
+        if part.startswith("at="):
+            try:
+                return datetime.fromtimestamp(int(part[3:]), UTC)
+            except ValueError:
+                return None
+    return datetime.now(UTC)
+
+
+def _claims_auth_time(claims: dict) -> datetime | None:
+    """Keycloak puts `auth_time` (when the person last typed their credentials) in access tokens through the
+    built-in `basic` scope; `iat` is only a fallback (a refreshed token gets a new `iat` without a sign-in)."""
+    ts = claims.get("auth_time") or claims.get("iat")
+    try:
+        return datetime.fromtimestamp(int(ts), UTC) if ts else None
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def require_admin(p: Principal = Depends(get_principal)) -> Principal:
@@ -286,6 +337,12 @@ def require_human(p: Principal = Depends(get_principal)) -> Principal:
     return p
 
 
+def age_passed(user: User) -> bool:
+    """Passed the sign-up age check. `adult_confirmed` only ever comes from the birth-date check (agegate.py; the old
+    bare "I am an adult" flags were cleared by migration c4e8a1f2b9d3, third-pass audit N5), so it implies the check."""
+    return bool(user.age_checked or user.adult_confirmed)
+
+
 AGE_CHECK_DETAIL = "finish the age check first (POST /v1/account/confirm-age)"
 ADULT_ONLY_DETAIL = "this feature is for members 18 or older"
 
@@ -294,7 +351,7 @@ def require_member_human(p: Principal = Depends(require_human), db: Session = De
     """Human who passed the sign-up age check (13 or older). Use on member actions that contact other people or
     join something (connect requests, groups, posts, DMs, help requests)."""
     user = db.get(User, p.user_id)
-    if user is None or not (user.age_checked or user.adult_confirmed):
+    if user is None or not age_passed(user):
         raise HTTPException(status_code=403, detail=AGE_CHECK_DETAIL)
     return p
 
@@ -303,8 +360,30 @@ def require_adult_human(p: Principal = Depends(require_human), db: Session = Dep
     """Human who is 18 or older. Only for paid, payment, escrow, contract and payout actions (minors cannot easily
     enter binding agreements; decided by the founder 2026-12-06). Everything else uses require_member_human."""
     user = db.get(User, p.user_id)
-    if user is None or not (user.age_checked or user.adult_confirmed):
+    if user is None or not age_passed(user):
         raise HTTPException(status_code=403, detail=AGE_CHECK_DETAIL)
     if not user.adult_confirmed:
         raise HTTPException(status_code=403, detail=ADULT_ONLY_DETAIL)
     return p
+
+
+# ---- recent sign-in (third-pass audit N16) -----------------------------------------------------------------------
+RECENT_AUTH = timedelta(minutes=5)
+CLOCK_SKEW = timedelta(seconds=30)
+
+
+def reauth_detail(action: str, window: timedelta = RECENT_AUTH) -> dict:
+    return {"code": "reauth_required", "max_age": int(window.total_seconds()),
+            "message": f"For your safety, sign in again (within the last {int(window.total_seconds() // 60)} minutes) "
+                       f"to {action}."}
+
+
+def is_recent_auth(p: Principal, window: timedelta = RECENT_AUTH) -> bool:
+    return p.auth_time is not None and datetime.now(UTC) - p.auth_time <= window + CLOCK_SKEW
+
+
+def require_recent_auth(p: Principal, action: str, window: timedelta = RECENT_AUTH) -> None:
+    """Raise 401 {"code": "reauth_required", ...} unless the caller typed their credentials within `window`
+    (same answer as the vault key replacement, so clients handle both alike: sign in again with max_age=0)."""
+    if not is_recent_auth(p, window):
+        raise HTTPException(status_code=401, detail=reauth_detail(action, window))

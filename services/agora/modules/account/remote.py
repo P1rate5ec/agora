@@ -4,6 +4,7 @@ Nothing here calls an engine inside the caller's transaction. A lifecycle change
 engine (`account.remote_state`, payload {user_id, target}); after commit (and from the worker, with backoff) the
 handler reads the account's CURRENT status and converges that engine to it:
 - status banned / deactivated -> chat user deactivated, feed account suspended;
+- status banned / deactivated, or the age check not passed (third-pass N5) -> off, as above;
 - status active / pending -> chat user reactivated, feed account unsuspended (when the bridge supports it);
 - status deleted -> nothing (erasure.py owns chat scrub and feed deletion).
 Because the handler applies the current state, rows may run late, twice or out of order (ban, then unban, then a
@@ -21,6 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import sideeffects
+from agora.core.auth import age_passed
 from agora.core.bridge import get_chat_bridge, get_social_bridge
 from agora.core.ids import new_id
 from agora.core.models import User
@@ -63,7 +65,8 @@ def apply(db: Session, user_id: str, target: str) -> str:
     engine_id = _engine_id(user, target)
     if not engine_id:
         return "skipped"
-    off = user.status in OFF_STATUSES
+    # Not age-checked (never, cleared, or refused as under 13): no engine access either (third-pass audit N5).
+    off = user.status in OFF_STATUSES or not age_passed(user)
     if target == "chat":
         chat = get_chat_bridge()
         if off:

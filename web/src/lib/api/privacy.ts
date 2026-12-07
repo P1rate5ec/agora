@@ -37,7 +37,11 @@ export const privacy = {
     }
     // Network failures and an ended session raise ApiError from authedFetch.
     const res = await authedFetch("POST", "/account/export", { query: { format: "zip" } });
-    if (!res.ok) throw new ApiError(res.status, "Your data could not be prepared just now. Please try again.");
+    if (!res.ok) {
+      const detail = await res.json().then((b) => b?.detail, () => undefined);
+      if (detail?.code === "reauth_required") throw new ApiError(res.status, detail.message, detail);
+      throw new ApiError(res.status, "Your data could not be prepared just now. Please try again.");
+    }
     return { blob: await res.blob(), filename: "agora-export.zip" };
   },
 };

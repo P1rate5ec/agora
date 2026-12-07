@@ -20,12 +20,14 @@ from agora.core.auth import (
     require_admin,
     require_human,
     require_moderator,
+    require_recent_auth,
 )
 from agora.core.config import get_settings
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
 from agora.modules.staffaudit import api as staffaudit
+from agora.modules.tripwire.api import exports_open
 
 from . import agegate, erasure, feedlink, lifecycle, remote, service, webhook
 from . import export as bundle
@@ -67,6 +69,12 @@ def keycloak_events(request: Request, raw: bytes = Depends(_raw_body), db: Sessi
         raise BadRequest("body must be JSON") from exc
     if not isinstance(body, dict):
         raise BadRequest("body must be a JSON object")
+    try:  # a verified call: the webhook feed of sign-in alerts works (audit N16)
+        from agora.modules.security import api as security
+
+        security.mark_webhook_ok(db)
+    except ImportError:
+        pass
     return handle_keycloak_event(db, body)
 
 
@@ -174,10 +182,11 @@ def confirm_adult(body: ConfirmAdult, p: Principal = HUMAN, db: Session = DB) ->
     return _age_call(agegate.confirm_adult_legacy, user)
 
 
-@router.post("/export", response_model=None)
+@router.post("/export", response_model=None, dependencies=[Depends(exports_open)])  # audit N15 kill switch
 def export(format: str = "json", p: Principal = HUMAN, db: Session = DB) -> dict[str, Any] | Response:
     """Everything Agora holds about the member, plus chat messages and feed posts where available, and a manifest.
     `?format=zip` returns the same as a zip (README.txt, manifest.json, account.json, modules/, chat/, feed/)."""
+    require_recent_auth(p, "download all your data")  # audit N16: a stolen short-lived token is not enough
     data = bundle.build(db, p.user_id)
     if format == "zip":
         return Response(bundle.to_zip(data), media_type="application/zip",
@@ -190,6 +199,7 @@ def delete_me(now: bool = False, p: Principal = HUMAN, db: Session = DB) -> dict
     """Schedules deletion 30 days out (account deactivated meanwhile; cancel with POST /me/cancel-deletion).
     `?now=true` deletes at once (the web asks the member to type DELETE first)."""
     if now:
+        require_recent_auth(p, "delete your account at once")  # audit N16 (the 30-day schedule stays reversible)
         er = erasure.start(db, p.user_id, source="member")
         if er is None:
             raise NotFound("account not found")

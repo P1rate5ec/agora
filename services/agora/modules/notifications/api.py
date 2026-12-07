@@ -65,3 +65,14 @@ def _agent_ids(data: object) -> dict[str, str]:
     if not isinstance(data, dict):
         return {}
     return {k: data[k] for k in AGENT_IDS if isinstance(data.get(k), str)}
+
+
+def forget_push_devices(db: Session, user_id: str) -> int:
+    """"Sign out everywhere" (third-pass audit N6): drop every push registration of the member, so a lost phone or a
+    shared browser stops getting their notifications. Each app registers again at its next sign-in."""
+    from sqlalchemy import delete
+
+    n = db.execute(delete(PushDevice).where(PushDevice.user_id == user_id)
+                   .execution_options(synchronize_session=False)).rowcount or 0
+    db.flush()
+    return int(n)

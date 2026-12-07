@@ -130,3 +130,11 @@ MemberHuman = Annotated[Principal, Depends(require_member_human)]
 Member = Annotated[Principal, Depends(require_member)]
 AdultHuman = Annotated[Principal, Depends(require_adult_human)]
 Adult = Annotated[Principal, Depends(require_adult)]
+
+
+def handle_keycloak_event(db: Session, body: dict) -> dict:
+    """Handle one Keycloak user event (the webhook body / an admin-API event representation): REGISTER, DELETE_ACCOUNT,
+    and LOGIN / credential events relayed as account.keycloak_event. The security module's event poller calls this."""
+    from .router import handle_keycloak_event as handle
+
+    return handle(db, body)

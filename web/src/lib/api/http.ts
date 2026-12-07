@@ -95,6 +95,15 @@ async function send(method: string, path: string, opts: RequestOpts, session: Se
   }
 }
 
+async function isReauthResponse(res: Response): Promise<boolean> {
+  try {
+    const body = await res.clone().json();
+    return body?.detail?.code === "reauth_required";
+  } catch {
+    return false;
+  }
+}
+
 /** Fetch with the member's token (audit H7): refresh before expiry, and on a 401 refresh once and retry once. If the
  * retry is refused too, or Keycloak refuses the refresh, the session ends and the sign-in prompt shows. A 401 from
  * another server (`baseUrl`, e.g. Mastodon) says nothing about the Agora session, so it is passed through as is. */
@@ -103,6 +112,9 @@ export async function authedFetch(method: string, path: string, opts: RequestOpt
   const session = await freshSession();
   let res = await send(method, path, opts, session);
   if (res.status !== 401 || session?.kind !== "oidc" || opts.baseUrl) return res;
+  // "Sign in again first" for a sensitive action (vault key, export, instant delete): the session is fine, so do not
+  // refresh-and-retry or end it; the caller sends the member to sign in again (audit N16).
+  if (await isReauthResponse(res)) return res;
   const next = await refreshSession();
   if (!next) {
     // Keycloak refused (session already ended by refreshSession) or could not be reached: report the 401.

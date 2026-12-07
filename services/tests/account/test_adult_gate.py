@@ -129,7 +129,9 @@ def test_teen_passes_member_gates(method, path, client, db, make_user, monkeypat
     db.commit()
     url = path.replace("{", "").replace("}", "")
     r = client.request(method, url, json={}, headers=auth(teen))
-    assert r.json().get("detail") not in (AGE_CHECK_DETAIL, ADULT_DETAIL), (r.status_code, r.text[:200])
+    body = r.json()  # list routes (e.g. GET /v1/byoagent/agents, member tier since third-pass N5) answer a list
+    detail = body.get("detail") if isinstance(body, dict) else None
+    assert detail not in (AGE_CHECK_DETAIL, ADULT_DETAIL), (r.status_code, r.text[:200])
 
 
 def test_confirmed_member_passes_the_gate(client, make_user):
