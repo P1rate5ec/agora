@@ -121,3 +121,13 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
 
 def delete_user_data(db: Session, user_id: str) -> None:
     service.delete_all(db, user_id)
+
+
+def verified_orcid(db: Session, user_id: str) -> str | None:
+    """The ORCID iD from the member's ORCID sign-in, or None."""
+    return service.verified_orcid(db, user_id)
+
+
+def import_verified_works(db: Session, user_id: str, sources: tuple[str, ...] = service.VERIFIED_SOURCES) -> dict[str, Any]:
+    """Connect + sync ORCID/OpenAlex with the signed-in ORCID iD only. Raises service.IntegrationError (409) without one."""
+    return service.import_verified(db, user_id, list(sources))

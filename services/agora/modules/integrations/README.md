@@ -21,6 +21,11 @@ fetched before the user explicitly consents (`connect`), and `DELETE` removes th
 - `POST /integrations/{source}/sync` `{secret?, dois?}` -> `{source, count}`; upserts on (user, source, external_id)
 - `GET /integrations/works?source=` my works
 - `DELETE /integrations/{source}` disconnect and delete imported data
+- `GET /integrations/verified` -> `{available, orcid, sources}`: did the member sign in with ORCID
+- `POST /integrations/verified-import` `{sources: ["orcid","openalex"]}` (onboarding's optional import): connects and
+  syncs with ONLY the ORCID iD from the member's ORCID sign-in (409 without one), returns `{orcid, imported, errors, works}`;
+  one source failing keeps the other's works. Connections and works carry `verified` (account = signed-in ORCID iD).
+  Connecting a source to a different account deletes that source's works from the old account first.
 connect/sync/delete are `require_human` (AI agents cannot do them).
 
 ## api.py
@@ -28,6 +33,7 @@ connect/sync/delete are `require_human` (AI agents cannot do them).
 - `coauthor_keys(db, user_id) -> set[str]`
 - `resolve_paper(identifier) -> dict | None` DOI / arXiv id / URL -> `{title, abstract, authors, year, doi, arxiv_id, url}` (Crossref, then OpenAlex for the abstract; arXiv API for arXiv ids). None if unknown or the source fails.
 - `new_arxiv_papers(query, since=None) -> list[dict]` category (`cs.LG stat.ML`) or keyword query, newer than `since` (datetime); same shape plus `published`. `[]` on failure.
+- `verified_orcid(db, user_id) -> str | None`, `import_verified_works(db, user_id, sources=("orcid","openalex")) -> dict`
 - `cited_by_users(db, doi) -> list[user_id]` users who authored or cite the DOI (via stored works / referenced works)
 - `export_user_data(db, user_id) -> dict`, `delete_user_data(db, user_id)`
 

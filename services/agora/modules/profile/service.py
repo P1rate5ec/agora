@@ -274,9 +274,16 @@ def visible(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, Any]
     follows = connected = False
     if viewer_id and any(level_of(row, f) in ("followers", "matches") for f in CONTENT_FIELDS):
         follows, connected = _viewer_relation(db, owner_id, viewer_id)
-    out: dict[str, Any] = {"user_id": owner_id}
+    return filtered(row, user, follows=follows, connected=connected)
+
+
+def filtered(row: Profile, user: User | None, *, follows: bool, connected: bool,
+             levels: dict[str, str] | None = None) -> dict[str, Any]:
+    """The fields a viewer with this relation sees. `levels` overrides the saved visibility (onboarding preview of
+    choices not saved yet); the row itself is never changed."""
+    out: dict[str, Any] = {"user_id": row.user_id}
     for f in CONTENT_FIELDS:
-        lvl = level_of(row, f)
+        lvl = (levels or {}).get(f) or level_of(row, f)
         ok = lvl == "public" or (lvl == "followers" and (follows or connected)) or (lvl == "matches" and connected)
         if ok:
             out[f] = getattr(row, f)
