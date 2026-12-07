@@ -72,7 +72,7 @@ def _principal_for(scope: dict[str, Any]) -> Any | None:
     try:
         gen = dep()
         db = next(gen)
-    except Exception:  # noqa: BLE001 - no database: fail closed
+    except Exception:
         log.exception("release gate: could not open a session")
         return None
     principal: Any = None
@@ -86,7 +86,7 @@ def _principal_for(scope: dict[str, Any]) -> Any | None:
         next(gen)  # commit (a first-seen user row) and close
     except StopIteration:
         pass
-    except Exception:  # noqa: BLE001 - the commit failed: deny (404), never a 500 from the gate
+    except Exception:
         log.exception("release gate: session commit failed")
         principal = None
     return principal
