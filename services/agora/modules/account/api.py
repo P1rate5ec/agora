@@ -62,9 +62,24 @@ def erasure_status(db: Session, user_id: str) -> dict | None:
     return erasure.describe(db, er, staff=True) if er is not None else None
 
 
+def reconcile_engines(db: Session, now=None) -> dict[str, int]:
+    """Job: re-queue engine ban/deactivate/reactivate calls that gave up (remote.py), until the engines converge."""
+    from . import remote
+
+    return remote.reconcile(db)
+
+
+def engine_status(db: Session, user_id: str) -> dict:
+    """Whether the chat and feed engines match the account's status yet ({"chat", "feed", "in_sync"})."""
+    from . import remote
+
+    return remote.status(db, user_id)
+
+
 PERIODIC_JOBS = [("account.perform_due_deletions", perform_due_deletions, 3600),
                  ("account.retry_erasures", retry_erasures, 900),
-                 ("account.purge_age_refusals", purge_age_refusals, 3600)]
+                 ("account.purge_age_refusals", purge_age_refusals, 3600),
+                 ("account.reconcile_engines", reconcile_engines, 900)]
 
 
 # --- Age gates (the founder 2026-12-06: open from age 13, paid/money/contract features 18+, no age advertised) ---------

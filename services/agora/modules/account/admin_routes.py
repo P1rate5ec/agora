@@ -14,7 +14,7 @@ from agora.core.errors import NotFound
 from agora.core.models import User
 from agora.modules.staffaudit import api as staffaudit
 
-from . import agegate, erasure
+from . import agegate, erasure, remote
 from .models import AccountErasure
 
 DB = Depends(get_db)
@@ -52,6 +52,23 @@ def retry_erasure(erasure_id: str, p: Principal = ADMIN, db: Session = DB) -> di
     return erasure.describe(db, er, staff=True)
 
 
+def engine_status(user_id: str, _: Principal = MOD, db: Session = DB) -> dict[str, Any]:
+    """Whether the chat and feed engines match the account's status (ban, suspend, deactivate, reactivate)."""
+    if db.get(User, user_id) is None:
+        raise NotFound("user not found")
+    return remote.status(db, user_id)
+
+
+def resync_engines(user_id: str, p: Principal = ADMIN, db: Session = DB) -> dict[str, Any]:
+    """Manual replay: queue fresh convergence of both engines to the account's current status."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise NotFound("user not found")
+    remote.sync(db, user)
+    staffaudit.record(db, p, "account.engine_resync", [user_id], ("user", user_id))
+    return remote.status(db, user_id)
+
+
 def reset_age_check(user_id: str, body: ResetBody, p: Principal = MOD, db: Session = DB) -> dict[str, Any]:
     """Staff correction for a genuine typo at the age check (the member contacted support). Clears both flags and any
     refusal marker; the member then enters their date once more. Grants nothing by itself; audited."""
@@ -69,4 +86,6 @@ def register(router: APIRouter) -> None:
     router.add_api_route("/erasures/{erasure_id}", erasure_receipt, methods=["GET"])
     router.add_api_route("/admin/erasures", list_erasures, methods=["GET"])
     router.add_api_route("/admin/erasures/{erasure_id}/retry", retry_erasure, methods=["POST"])
+    router.add_api_route("/admin/users/{user_id}/engines", engine_status, methods=["GET"])
+    router.add_api_route("/admin/users/{user_id}/engines/resync", resync_engines, methods=["POST"])
     router.add_api_route("/admin/users/{user_id}/age-check/reset", reset_age_check, methods=["POST"])
