@@ -6,9 +6,16 @@ group such as `@payments`, see `jobs.JOB_GROUPS`), comma separated or repeated. 
 fake providers of features whose jobs this worker does not run (`start_problems`), so a split worker needs only
 its own credentials.
 
-Every job runs in its own session and transaction. A failing job is logged and recorded; it never stops the
-others. A row per job in `core_job_runs` is the lock: a worker claims a due job with one conditional UPDATE
-(`locked_until < now`), so two workers never run the same job at once, and a crashed worker's lock expires.
+Every job runs in its own session. A failing job is logged and recorded; it never stops the others. A row per job
+in `core_job_runs` is the lock: a worker claims a due job with one conditional UPDATE (`locked_until < now`), so two
+workers never run the same job at once, and a crashed worker's lock expires after LOCK_SECONDS. While a job runs, a
+heartbeat thread extends its lock every HEARTBEAT_SECONDS (and every `jobs.commit_point` renews it too), so a long
+job never loses its lock to a second worker; the lock is released when the job ends.
+
+Jobs run concurrently on a small thread pool (AGORA_WORKER_THREADS, default 4), each with its own sessions, so one
+slow job does not starve the others. On an in-memory SQLite database (tests) the pool defaults to one thread, since
+that engine shares a single connection. Long jobs commit per item with `jobs.each_item` / `jobs.commit_point`
+(the job session is marked so those helpers commit only inside the worker).
 """
 from __future__ import annotations
 
@@ -16,10 +23,13 @@ import argparse
 import logging
 import os
 import socket
+import threading
 import time
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from typing import Self
 
 from sqlalchemy import or_, update
 from sqlalchemy.exc import IntegrityError
@@ -30,7 +40,9 @@ from agora.core.ids import utcnow
 from agora.core.models import JobRun
 
 log = logging.getLogger("agora.worker")
-LOCK_SECONDS = 15 * 60
+LOCK_SECONDS = 5 * 60  # lease; renewed by the heartbeat while the job runs
+HEARTBEAT_SECONDS = 60.0
+DEFAULT_THREADS = 4
 
 
 def _aware(dt: datetime | None) -> datetime | None:
@@ -69,12 +81,66 @@ def claim(name: str, interval: int, now: datetime, worker_id: str) -> bool:
         db.close()
 
 
-def _finish(name: str, status: str, error: str, now: datetime) -> None:
+def renew(name: str, worker_id: str, now: datetime) -> bool:
+    """Extend `worker_id`'s lock on `name` to now + LOCK_SECONDS. False if the lock is no longer ours."""
+    db = session_factory()()
+    try:
+        res = db.execute(update(JobRun).where(JobRun.name == name, JobRun.locked_by == worker_id,
+                                              JobRun.locked_until.is_not(None))
+                         .values(locked_until=now + timedelta(seconds=LOCK_SECONDS)))
+        db.commit()
+        return res.rowcount == 1
+    finally:
+        db.close()
+
+
+class Heartbeat:
+    """Background thread that renews a job's lock every HEARTBEAT_SECONDS until stopped. Times follow the pass's
+    clock (`now` at claim time plus the real time elapsed), so a fake clock in tests stays consistent."""
+
+    def __init__(self, name: str, worker_id: str, now: datetime, interval: float | None = None):
+        self.name, self.worker_id, self.start_now = name, worker_id, now
+        self.interval = HEARTBEAT_SECONDS if interval is None else interval
+        self._t0 = time.monotonic()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._loop, name=f"agora-lock-{name}", daemon=True)
+        self.beats = 0
+        self.lost = False
+
+    def clock(self) -> datetime:
+        return self.start_now + timedelta(seconds=time.monotonic() - self._t0)
+
+    def renew_now(self) -> bool:
+        ok = renew(self.name, self.worker_id, self.clock())
+        self.beats += 1
+        if not ok and not self.lost:
+            self.lost = True
+            log.error("job %s lost its lock (another worker may run it now)", self.name)
+        return ok
+
+    def _loop(self) -> None:
+        while not self._stop.wait(self.interval):
+            try:
+                self.renew_now()
+            except Exception:  # try again at the next beat; the lease covers several beats
+                log.exception("lock heartbeat failed for job %s", self.name)
+
+    def __enter__(self) -> Self:
+        self._thread.start()
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        self._stop.set()
+        self._thread.join(timeout=5)
+
+
+def _finish(name: str, status: str, error: str, now: datetime, worker_id: str | None = None) -> None:
     db = session_factory()()
     try:
         row = db.get(JobRun, name)
         if row is not None:
-            row.locked_by, row.locked_until = None, None
+            if worker_id is None or row.locked_by == worker_id:  # never release a lock another worker took over
+                row.locked_by, row.locked_until = None, None
             row.last_status, row.last_error, row.last_finished_at = status, error[:500], now
             row.runs = (row.runs or 0) + 1
             db.commit()
@@ -101,39 +167,74 @@ class Selection:
         return select_jobs(jobs, list(self.only), list(self.exclude))
 
 
+def _thread_count(explicit: int | None) -> int:
+    if explicit is not None:
+        return max(1, explicit)
+    try:
+        n = int(os.environ.get("AGORA_WORKER_THREADS", "") or DEFAULT_THREADS)
+    except ValueError:
+        n = DEFAULT_THREADS
+    from sqlalchemy.pool import StaticPool
+
+    bind = session_factory().kw.get("bind")
+    if bind is not None and isinstance(getattr(bind, "pool", None), StaticPool):
+        return 1  # in-memory SQLite: one shared connection, not safe across threads
+    return max(1, n)
+
+
+def run_job(job, now: datetime, worker_id: str) -> str:
+    """Claim and run one job in its own session with a lock heartbeat. Returns "ok" | "error" | "skipped"."""
+    if not claim(job.name, job.interval, now, worker_id):
+        return "skipped"
+    from agora.jobs import JobContext
+
+    with Heartbeat(job.name, worker_id, now) as hb:
+        db: Session = session_factory()()
+        try:
+            result = job.run(db, now, JobContext(job.name, renew=hb.renew_now))
+            db.commit()
+            log.info("job %s ok (%s)", job.name, _brief(result))
+            status, error = "ok", ""
+        except Exception as exc:
+            db.rollback()
+            log.exception("job %s failed", job.name)
+            status, error = "error", f"{type(exc).__name__}: {exc}"
+        finally:
+            db.close()
+    _finish(job.name, status, error, now, worker_id)
+    return status
+
+
 def run_pass(now: datetime | None = None, worker_id: str | None = None, jobs=None,
-             selection: Selection | None = None) -> dict[str, str]:
-    """Run every due job once (only the selected ones). Returns {job_name: "ok" | "error" | "skipped" | "missing"}."""
+             selection: Selection | None = None, threads: int | None = None) -> dict[str, str]:
+    """Run every due job once (only the selected ones), up to `threads` at a time (default AGORA_WORKER_THREADS).
+    Returns {job_name: "ok" | "error" | "skipped" | "missing"} in job order."""
     from agora.jobs import all_jobs
 
     now = now or utcnow()
     worker_id = worker_id or f"{socket.gethostname()}:{os.getpid()}"
-    out: dict[str, str] = {}
     todo = jobs if jobs is not None else all_jobs()
     if selection is not None:
         todo = selection.apply(todo)
-    for job in todo:
-        if not job.available:
-            out[job.name] = "missing"
-            continue
-        if not claim(job.name, job.interval, now, worker_id):
-            out[job.name] = "skipped"
-            continue
-        db: Session = session_factory()()
+    out: dict[str, str] = {j.name: "missing" for j in todo if not j.available}
+    runnable = [j for j in todo if j.available]
+    n = min(_thread_count(threads), max(1, len(runnable)))
+
+    def safe(job) -> str:
         try:
-            result = job.run(db, now)
-            db.commit()
-            out[job.name] = "ok"
-            log.info("job %s ok (%s)", job.name, _brief(result))
-            _finish(job.name, "ok", "", now)
-        except Exception as exc:
-            db.rollback()
-            out[job.name] = "error"
-            log.exception("job %s failed", job.name)
-            _finish(job.name, "error", f"{type(exc).__name__}: {exc}", now)
-        finally:
-            db.close()
-    return out
+            return run_job(job, now, worker_id)
+        except Exception:  # claim/finish failed (database down): report, never stop the pass
+            log.exception("job %s could not be run", job.name)
+            return "error"
+
+    if n == 1:
+        for job in runnable:
+            out[job.name] = safe(job)
+    else:
+        with ThreadPoolExecutor(max_workers=n, thread_name_prefix="agora-job") as pool:
+            for job, status in zip(runnable, pool.map(safe, runnable), strict=True):
+                out[job.name] = status
+    return {j.name: out[j.name] for j in todo}
 
 
 def _brief(result: object) -> str:
