@@ -19,6 +19,9 @@ from .models import VaultAccess, VaultEntry, VaultKey, VaultShare
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 MAX_CIPHERTEXT_B64 = 14_000_000  # ~10 MB of ciphertext
 MAX_SHARE_DAYS = 90
+COMMIT_V2 = "hmac-sha256-salted/v2"  # keyed, salted commitment: no dictionary test without the secret salt
+COMMIT_LEGACY = "sha256"  # unkeyed SHA-256 of the plaintext: still accepted from older clients, flagged legacy
+COMMIT_ALGS = (COMMIT_V2, COMMIT_LEGACY)
 
 
 def aware(dt: datetime | None) -> datetime | None:
@@ -70,23 +73,31 @@ def _check_b64(s: str, field: str) -> None:
 
 
 def create_entry(db: Session, owner_id: str, ciphertext: str, nonce: str, owner_wrapped_key: dict, sha256: str,
-                 kind: str = "idea", encrypted_meta: dict | None = None) -> VaultEntry:
+                 kind: str = "idea", encrypted_meta: dict | None = None,
+                 commit_alg: str = COMMIT_LEGACY) -> VaultEntry:
+    """`sha256` is the client's content commitment (see commit_alg). The server cannot check it either way."""
     sha256 = sha256.lower()
     if not HEX64.match(sha256):
         raise ValueError("sha256 must be 64 hex characters")
+    if commit_alg not in COMMIT_ALGS:
+        raise ValueError(f"commit_alg must be one of {', '.join(COMMIT_ALGS)}")
+    if commit_alg == COMMIT_V2 and not (isinstance(encrypted_meta, dict) and encrypted_meta.get("ct")):
+        raise ValueError("a salted commitment needs encrypted_meta (the salt is kept inside it)")
     if len(ciphertext) > MAX_CIPHERTEXT_B64:
         raise ValueError("entry too large")
     _check_b64(ciphertext, "ciphertext")
     _check_b64(nonce, "nonce")
     _check_envelope(owner_wrapped_key)
     entry = VaultEntry(owner_id=owner_id, kind=kind[:32], ciphertext=ciphertext, nonce=nonce,
-                       owner_wrapped_key=owner_wrapped_key, encrypted_meta=encrypted_meta, sha256=sha256)
+                       owner_wrapped_key=owner_wrapped_key, encrypted_meta=encrypted_meta, sha256=sha256,
+                       commit_alg=commit_alg)
     db.add(entry)
     db.flush()
     try:
         from agora.modules.seal import api as seal_api
 
-        entry.seal_id = seal_api.seal_hash(db, owner_id, sha256, "vault_entry", {"vault_entry_id": entry.id})["seal_id"]
+        entry.seal_id = seal_api.seal_hash(db, owner_id, sha256, "vault_entry",
+                                          {"vault_entry_id": entry.id, "commit_alg": commit_alg})["seal_id"]
     except ImportError:
         entry.seal_id = None
     db.flush()
@@ -95,7 +106,7 @@ def create_entry(db: Session, owner_id: str, ciphertext: str, nonce: str, owner_
 
 
 def entry_dict(db: Session, e: VaultEntry, include_content: bool = True) -> dict:
-    d = {"id": e.id, "kind": e.kind, "sha256": e.sha256, "seal_id": e.seal_id, "created_at": e.created_at.isoformat(),
+    d = {"id": e.id, "kind": e.kind, "sha256": e.sha256, **commit_info(e), "seal_id": e.seal_id, "created_at": e.created_at.isoformat(),
          "encrypted_meta": e.encrypted_meta, "timestamp": None}
     if e.seal_id:
         try:
@@ -110,10 +121,19 @@ def entry_dict(db: Session, e: VaultEntry, include_content: bool = True) -> dict
     return d
 
 
+def commit_info(e: VaultEntry) -> dict:
+    alg = e.commit_alg or COMMIT_LEGACY
+    return {"commit_alg": alg, "commitment_legacy": alg != COMMIT_V2}
+
+
 def delete_entry(db: Session, e: VaultEntry) -> None:
     for s in db.execute(select(VaultShare).where(VaultShare.entry_id == e.id)).scalars():
         db.delete(s)
-    db.delete(e)  # the seal (hash + timestamp) stays as evidence; it reveals nothing about content
+    # The seal (commitment + timestamp) stays as evidence. For a v2 entry the commitment is keyed with a salt that
+    # existed only inside this entry's encrypted_meta, so once the entry is gone nobody can test guesses against it.
+    # A legacy ("sha256") seal keeps its unkeyed hash: the append-only chain and external timestamps commit to it,
+    # so it cannot be erased without destroying the evidence (docs/NEEDS_HUMAN.md, Kimi H3).
+    db.delete(e)
     db.flush()
 
 
@@ -177,7 +197,7 @@ def open_share(db: Session, share: VaultShare, user_id: str) -> dict:
         raise LookupError("entry gone")
     log_access(db, entry.id, share.id, user_id, "view")
     return {"share_id": share.id, "entry_id": entry.id, "kind": entry.kind, "sha256": entry.sha256,
-            "seal_id": entry.seal_id, "ciphertext": entry.ciphertext, "nonce": entry.nonce,
+            **commit_info(entry), "seal_id": entry.seal_id, "ciphertext": entry.ciphertext, "nonce": entry.nonce,
             "encrypted_meta": entry.encrypted_meta, "wrapped_key": share.wrapped_key, "view_only": True,
             "watermark_id": share.watermark_id, "expires_at": aware(share.expires_at).isoformat(),  # type: ignore[union-attr]
             "recipient_fingerprint": share.recipient_fingerprint,
