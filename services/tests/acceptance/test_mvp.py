@@ -155,10 +155,17 @@ def test_ac_018_save_listed(client, make_user):
 
 def test_ac_019_why_is_grounded(client, make_user):
     me, phys, _ = _three(client, make_user)
-    body = ok(client.get("/v1/matching/suggestions", headers=auth(me)))
-    items = body if isinstance(body, list) else body.get("items") or body.get("suggestions")
-    why = next(it["why"] for it in items if it["user_id"] == phys.id)
-    assert "cryo" in str(why).lower() or "protein" in str(why).lower(), why
+
+    def why_for_phys() -> str:
+        body = ok(client.get("/v1/matching/suggestions", headers=auth(me)))
+        items = body if isinstance(body, list) else body.get("items") or body.get("suggestions")
+        return str(next(it["why"] for it in items if it["user_id"] == phys.id)).lower()
+
+    # Third-pass N4: research fields default to "matches" (connections only), so a stranger's why names none of them.
+    assert "cryo" not in why_for_phys() and "protein" not in why_for_phys()
+    ok(client.patch("/v1/profile/me", json={"visibility": {"methods": "public", "topics": "public"}}, headers=auth(phys)))
+    why = why_for_phys()
+    assert "cryo" in why or "protein" in why, why
 
 
 # ---- Requests & interviews ------------------------------------------------------------------
