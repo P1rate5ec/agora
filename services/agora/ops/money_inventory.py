@@ -7,7 +7,8 @@ Sections (each independent; a missing table is reported under "errors", not fata
 - ledger: unbalanced transactions, transactions without entries, idempotency keys whose stored operation differs
   from the record that used the key (paid checkouts, group-wallet escrow payouts): the C1 signature.
 - checkouts: pending ones (outcome unknown at the provider), paid ones without their ledger credit.
-- escrow: deals in a state where money may be held or moving, milestones in "releasing", payouts not settled.
+- escrow: deals in a state where money may be held or moving, milestones in "releasing", payouts not settled,
+  payouts escalated to staff (re-driven too often), legacy group-wallet deals quarantined by the backfill.
 - governance: deals bound to a funding vote that is not a passed `escrow_fund` vote.
 - lifecycle: erasures in progress, failed or pending erasure steps.
 - side_effects: dead letters, and pending money side effects (escrow.*, payments.*) including held ones.
@@ -27,7 +28,7 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 SETTLED_DEAL_STATES = {"draft", "proposed", "accepted", "cancelled", "released", "closed", "refunded"}
-OPEN_PAYOUT_STATES = ("requested", "pending", "failed", "reversed")
+OPEN_PAYOUT_STATES = ("requested", "sending", "pending", "failed", "reversed")
 MONEY_KINDS = ("escrow.", "payments.", "lookthenpay.")
 
 
@@ -107,7 +108,15 @@ def _escrow(db: Session) -> dict[str, Any]:
                 "amount_minor": p.amount_minor, "fee_minor": p.fee_minor, "currency": p.currency,
                 "attempt": p.attempt, "updated_at": _t(p.updated_at)}
                for p in db.scalars(select(EscrowPayout).where(EscrowPayout.status.in_(OPEN_PAYOUT_STATES)))]
-    return {"deals_holding_or_moving_money": deals, "milestones_releasing": releasing, "payouts_unsettled": payouts}
+    escalated = [{"id": m.id, "deal_id": m.deal_id, "state": m.state, "redrives": (m.payout or {}).get("redrives", 0),
+                  "escalated_at": (m.payout or {}).get("escalated_at")}
+                 for m in db.scalars(select(EscrowMilestone).where(EscrowMilestone.state == "releasing"))
+                 if (m.payout or {}).get("escalated")]
+    quarantined = [{"id": d.id, "reasons": ((d.meta or {}).get("legacy_funding") or {}).get("reasons", [])}
+                   for d in db.scalars(select(EscrowDeal).where(EscrowDeal.provider == "group_wallet"))
+                   if ((d.meta or {}).get("legacy_funding") or {}).get("status") == "quarantined"]
+    return {"deals_holding_or_moving_money": deals, "milestones_releasing": releasing, "payouts_unsettled": payouts,
+            "payouts_escalated_to_staff": escalated, "legacy_funding_quarantined": quarantined}
 
 
 def _governance(db: Session) -> dict[str, Any]:

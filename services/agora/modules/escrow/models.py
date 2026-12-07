@@ -97,7 +97,7 @@ class EscrowPayout(IdMixin, TimestampMixin, Base):
     """One money movement of a milestone settlement (Kimi C3/C4): a partner payout/refund (card) or an internal
     ledger transfer (group wallet). A partner call is only `pending` until the partner confirms it.
 
-    status: requested (claimed, not sent) -> pending (partner accepted, unconfirmed) -> paid | failed;
+    status: requested (claimed, not sent) -> sending (committed just before the partner call) -> pending (partner accepted, unconfirmed) -> paid | failed;
             paid -> reversed (a confirmed payout that the bank later returned). Ledger transfers are paid at once."""
 
     __tablename__ = "escrow_payouts"
@@ -119,3 +119,5 @@ class EscrowPayout(IdMixin, TimestampMixin, Base):
     last_event_id: Mapped[str | None] = mapped_column(String(128))
     last_error: Mapped[str | None] = mapped_column(String(200))
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # set when the row goes `sending` (committed before the partner call; see payoutsend.py)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

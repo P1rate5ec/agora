@@ -93,7 +93,10 @@ def wallet_ledger(wallet_id: str, limit: int = 100, db: Session = Depends(get_db
 def wallet_checkout(wallet_id: str, body: CheckoutIn, db: Session = Depends(get_db),
                     p: Principal = Depends(require_adult_human)) -> dict:
     w = db.get(Wallet, wallet_id)
-    if w is None or (w.owner_kind != "pool" and not _can_view(db, w, p)):
+    # card top-ups go to the user's own/group wallets or the pay-it-forward pool only: never into a deal's escrow
+    # wallet or the escrow fee pool (money there must come from a ledger transfer)
+    if w is None or (w.owner_kind == "pool" and w.owner_id != POOL_OWNER_ID) or \
+            (w.owner_kind != "pool" and not _can_view(db, w, p)):
         raise Forbidden("no access to this wallet")
     return {**co.create_checkout(db, w.id, p.user_id, body.amount_minor, body.method), "notice": NOT_CUSTODY}
 

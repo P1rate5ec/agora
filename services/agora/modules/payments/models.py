@@ -113,6 +113,9 @@ class Checkout(Base, IdMixin, TimestampMixin):
     provider_ref: Mapped[str] = mapped_column(String(200), default="", index=True)
     url: Mapped[str] = mapped_column(String(1000), default="")
     status: Mapped[str] = mapped_column(String(16), default="pending")  # pending | paid | expired | refunded
+    # cumulative amount the provider has refunded so far (debited from the wallet); status stays "paid" until it
+    # reaches amount_minor
+    refunded_minor: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     contribution_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 

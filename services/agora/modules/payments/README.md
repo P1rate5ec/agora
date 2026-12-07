@@ -75,6 +75,11 @@ worker job `payments.process_webhook_inbox` (every minute); after 3 days (Stripe
 `dead`, listed for staff. Underpayment/overpayment, wrong currency and refunds larger than the top-up are `held`
 at once for staff review (nothing posted, answered 200 `held_for_review`). Duplicate, late and out-of-order
 events apply once: a late "paid" after a refund does nothing; "paid" after "expired" still credits.
+Refund events carry the CUMULATIVE refunded amount (Stripe `amount_refunded`): `payments_checkouts.refunded_minor`
+keeps what was debited so far, each event debits only the increase (key/operation `refund:{checkout}:{cumulative}`),
+duplicates and late smaller totals debit nothing, the checkout stays `paid` until fully refunded, and a total above
+the top-up is held for staff. Card top-ups (`POST /wallets/{id}/checkout`) go to the caller's own/group wallets or the
+pay-it-forward pool only, never into deal escrow wallets or `escrow_fees`.
 
 Checkout/pay routes use `require_human`. Plan changes go to a governance vote when the group's charter
 money rule (`governance.api.charter_rules(db, group_id)["money"]`) mentions a vote/agreement/consent: the route

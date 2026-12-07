@@ -20,6 +20,13 @@ enqueue with the same key while the first is not yet done is ignored.
 
 Tests: the after_commit hook runs too, so HTTP tests see the effect once the route commits. Service-level tests
 that never commit call `sideeffects.drain(db)` to run pending rows inline.
+
+Isolated kinds (`@handler(kind, isolated=True)`, money side effects): each row runs in its OWN session and
+transaction, never inside the worker's batch, and the handler may call `checkpoint(db)` to commit its progress
+(e.g. a payout marked `sending` before the provider call), so a crash or a rolled-back batch can never undo what a
+provider already did. While it runs the row is leased (`next_attempt_at` pushed LEASE_SECONDS ahead), so other
+workers leave it alone after a checkpoint released its row lock. `drain` runs isolated rows inline (checkpoint
+only flushes there).
 """
 from __future__ import annotations
 
@@ -42,6 +49,9 @@ SideEffectHandler = Callable[[Session, dict[str, Any]], Any]
 MAX_ATTEMPTS = 10
 _PENDING = "agora_sideeffects_pending"
 _handlers: dict[str, SideEffectHandler] = {}
+_isolated: set[str] = set()
+ISOLATED_SESSION = "agora_sideeffects_isolated"
+LEASE_SECONDS = 300
 
 
 class SideEffect(Base, IdMixin):
@@ -63,11 +73,20 @@ class SideEffect(Base, IdMixin):
                             sqlite_where=text("status = 'pending' AND key <> ''")),)
 
 
-def handler(kind: str) -> Callable[[SideEffectHandler], SideEffectHandler]:
+def handler(kind: str, *, isolated: bool = False) -> Callable[[SideEffectHandler], SideEffectHandler]:
     def deco(fn: SideEffectHandler) -> SideEffectHandler:
         _handlers[kind] = fn
+        (_isolated.add if isolated else _isolated.discard)(kind)
         return fn
     return deco
+
+
+def checkpoint(db: Session) -> None:
+    """Inside an isolated handler: commit the work so far (the row lease stays). Anywhere else: flush."""
+    if db.info.get(ISOLATED_SESSION):
+        db.commit()
+    else:
+        db.flush()
 
 
 def registered_kinds() -> list[str]:
@@ -156,15 +175,58 @@ def held_kinds() -> list[str]:
     return sorted(k for k, fn in _handlers.items() if not release.callable_running(fn))
 
 
+def _run_isolated(bind: Any, row_id: str, now: datetime, due: datetime) -> str | None:
+    """One isolated row in its own session/transaction (see module docstring). None: taken or not due."""
+    with Session(bind=bind) as s:
+        q = select(SideEffect).where(SideEffect.id == row_id, SideEffect.status == "pending",
+                                     SideEffect.next_attempt_at <= due)
+        if s.get_bind().dialect.name == "postgresql":
+            q = q.with_for_update(skip_locked=True)
+        row = s.scalars(q).first()
+        if row is None:
+            return None
+        fn = _handlers.get(row.kind)
+        from . import release
+
+        if fn is None or not release.callable_running(fn):
+            res = _run_one(s, row, now)  # held / missing: same bookkeeping as a batch row, nothing runs
+            s.commit()
+            return res
+        row.next_attempt_at = now + timedelta(seconds=LEASE_SECONDS)  # the lease; persisted by a checkpoint
+        s.info[ISOLATED_SESSION] = True
+        try:
+            fn(s, dict(row.payload or {}))
+            s.flush()
+        except Exception as exc:  # noqa: BLE001 - recorded and retried, never raised to the caller
+            s.rollback()  # only the work after the last checkpoint is undone
+            s.info.pop(_PENDING, None)
+            row = s.get(SideEffect, row_id, populate_existing=True)
+            if row is None or row.status != "pending":
+                return None
+            row.attempts += 1
+            row.last_error = type(exc).__name__[:200]
+            row.next_attempt_at = now + timedelta(seconds=min(3600, 15 * (2 ** row.attempts)))
+            if row.attempts >= MAX_ATTEMPTS:
+                row.status = "dead"
+            log.error("side effect %s failed (%s), attempt %s", row.kind, row.last_error, row.attempts)
+            s.commit()
+            return "dead" if row.status == "dead" else "retry"
+        row.status, row.done_at, row.last_error = "done", now, ""
+        s.commit()
+        return "done"
+
+
 def run_pending(db: Session, now: datetime | None = None, limit: int = 200,
-                ids: list[str] | None = None, due_before: datetime | None = None) -> dict[str, int]:
+                ids: list[str] | None = None, due_before: datetime | None = None,
+                isolate: bool = True) -> dict[str, int]:
     """Run due pending rows (worker job; flushes, the caller commits). Rows are locked with SKIP LOCKED on
     Postgres so two workers never run the same row at once.
 
     Held kinds (an `off` module's handlers) are left out of the batch in SQL and pushed back with one UPDATE that
     does not count toward `limit`, so a backlog of held rows can never fill the batch and starve core retries
     (review finding 3). The batch is ordered by `next_attempt_at` (then age), so a row that just failed waits its
-    backoff behind rows that are due longer."""
+    backoff behind rows that are due longer. Rows of isolated kinds each run in their own
+    committed transaction (`isolate=False`: inline in `db`, as `drain` does)."""
     now = now or utcnow()
     out: dict[str, int] = {"done": 0, "retry": 0, "dead": 0, "missing": 0}
     q = select(SideEffect).where(SideEffect.status == "pending")
@@ -184,6 +246,12 @@ def run_pending(db: Session, now: datetime | None = None, limit: int = 200,
             if n:
                 out["held"] = int(n)
     q = q.order_by(SideEffect.next_attempt_at, SideEffect.created_at).limit(limit)
+    if isolate and _isolated:
+        for rid in db.scalars(q.with_only_columns(SideEffect.id).where(SideEffect.kind.in_(sorted(_isolated)))).all():
+            res = _run_isolated(db.get_bind(), rid, now, due_before or now)  # a leased row is not due
+            if res is not None:
+                out[res] = out.get(res, 0) + 1
+        q = q.where(SideEffect.kind.not_in(sorted(_isolated)))
     if db.get_bind().dialect.name == "postgresql":
         q = q.with_for_update(skip_locked=True)
     for row in db.scalars(q).all():
@@ -197,7 +265,7 @@ def drain(db: Session) -> dict[str, int]:
     """Run every pending row now, in the caller's session (tests and scripts)."""
     db.flush()
     db.info.pop(_PENDING, None)
-    return run_pending(db, due_before=utcnow() + timedelta(days=3650))
+    return run_pending(db, due_before=utcnow() + timedelta(days=3650), isolate=False)
 
 
 DEFAULT_RETENTION_DAYS = 30

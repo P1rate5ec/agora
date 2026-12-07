@@ -96,12 +96,18 @@ def apply_event(db: Session, ev: WebhookInbox) -> str | None:
         if c.status == "paid":
             if ev.currency and ev.currency.upper() != c.currency.upper():
                 return "currency_mismatch"  # held for staff review: never debit in another currency
-            amt = int(ev.amount_minor) if ev.amount_minor else c.amount_minor
-            if amt > c.amount_minor:
-                return "amount_mismatch"  # a refund larger than the top-up: held for staff review
-            ledger.refund_debit(db, c.wallet_id, amt, "refund of top-up", f"refund:{c.id}", source=c.provider,
-                                operation=f"checkout:{c.id}")
-            c.status = "refunded"
+            # Stripe's charge.refunded carries amount_refunded: the CUMULATIVE refunded amount. Debit only what is
+            # new since the last applied refund; duplicates and out-of-order smaller totals debit nothing.
+            cumulative = int(ev.amount_minor) if ev.amount_minor else c.amount_minor
+            if cumulative > c.amount_minor:
+                return "amount_mismatch"  # more refunded than the top-up: held for staff review
+            delta = cumulative - int(c.refunded_minor or 0)
+            if delta > 0:
+                ledger.refund_debit(db, c.wallet_id, delta, "refund of top-up", f"refund:{c.id}:{cumulative}",
+                                    source=c.provider, operation=f"refund:{c.id}:{cumulative}")
+                c.refunded_minor = cumulative
+            if int(c.refunded_minor or 0) >= c.amount_minor:
+                c.status = "refunded"
     db.flush()
     return c.status
 
