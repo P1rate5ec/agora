@@ -10,7 +10,12 @@ Every job runs in its own session. A failing job is logged and recorded; it neve
 in `core_job_runs` is the lock: a worker claims a due job with one conditional UPDATE (`locked_until < now`), so two
 workers never run the same job at once, and a crashed worker's lock expires after LOCK_SECONDS. While a job runs, a
 heartbeat thread extends its lock every HEARTBEAT_SECONDS (and every `jobs.commit_point` renews it too), so a long
-job never loses its lock to a second worker; the lock is released when the job ends.
+job never loses its lock to a second worker; the lock is released when the job ends. Each claim gets its own owner
+token (`new_owner`: worker id + run id, a fencing token). Before the job's final commit the worker re-checks, in the
+job's transaction and under a row lock, that the token still owns the lock, and `_finish` is a conditional UPDATE on
+the token: a stale run (lease expired, job re-claimed) can neither commit its last transaction, release the new
+lock nor overwrite the new run's status (Kimi H2). Per-item `commit_point` commits are guarded by the heartbeat
+only, so jobs must stay idempotent.
 
 Jobs run concurrently on a small thread pool (AGORA_WORKER_THREADS, default 4), each with its own sessions, so one
 slow job does not starve the others. On an in-memory SQLite database (tests) the pool defaults to one thread, since
@@ -25,24 +30,26 @@ import os
 import socket
 import threading
 import time
+from collections import Counter
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Self
 
-from sqlalchemy import or_, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core.db import session_factory
-from agora.core.ids import utcnow
+from agora.core.ids import new_id, utcnow
 from agora.core.models import JobRun
 
 log = logging.getLogger("agora.worker")
 LOCK_SECONDS = 5 * 60  # lease; renewed by the heartbeat while the job runs
 HEARTBEAT_SECONDS = 60.0
 DEFAULT_THREADS = 4
+stale_finishes: Counter[str] = Counter()  # job name -> stale finishes / commits rejected since start
 
 
 def _aware(dt: datetime | None) -> datetime | None:
@@ -134,18 +141,40 @@ class Heartbeat:
         self._thread.join(timeout=5)
 
 
-def _finish(name: str, status: str, error: str, now: datetime, worker_id: str | None = None) -> None:
+def _finish(name: str, status: str, error: str, now: datetime, worker_id: str | None = None) -> bool:
+    """Record the run and release the lock: one conditional UPDATE that matches the claim's owner token (Kimi H2),
+    so a stale finisher (its lease expired and another worker claimed the job) changes nothing: it neither releases
+    the new owner's lock nor overwrites its status. Returns False for a rejected stale finish."""
     db = session_factory()()
     try:
-        row = db.get(JobRun, name)
-        if row is not None:
-            if worker_id is None or row.locked_by == worker_id:  # never release a lock another worker took over
-                row.locked_by, row.locked_until = None, None
-            row.last_status, row.last_error, row.last_finished_at = status, error[:500], now
-            row.runs = (row.runs or 0) + 1
-            db.commit()
+        q = update(JobRun).where(JobRun.name == name)
+        if worker_id is not None:
+            q = q.where(JobRun.locked_by == worker_id)
+        res = db.execute(q.values(locked_by=None, locked_until=None, last_status=status, last_error=error[:500],
+                                  last_finished_at=now, runs=func.coalesce(JobRun.runs, 0) + 1))
+        db.commit()
+        if res.rowcount != 1:
+            stale_finishes[name] += 1
+            log.error("job %s: stale finish rejected (the lock belongs to another run now)", name)
+            return False
+        return True
     finally:
         db.close()
+
+
+def _still_owner(db: Session, name: str, owner: str) -> bool:
+    """Fence for the job's own commit: lock our JobRun row in the job's transaction (FOR UPDATE on Postgres, so a
+    competing claim waits for this commit) and check the claim is still ours."""
+    q = select(JobRun.locked_by).where(JobRun.name == name)
+    if db.get_bind().dialect.name == "postgresql":
+        q = q.with_for_update()
+    return db.execute(q).scalar_one_or_none() == owner
+
+
+def new_owner(worker_id: str) -> str:
+    """A per-claim owner token (fencing token): the worker id plus a random run id, unique even when two
+    containers share a hostname and pid."""
+    return f"{worker_id[:110]}#{new_id()[:16]}"
 
 
 @dataclass(frozen=True)
@@ -184,14 +213,20 @@ def _thread_count(explicit: int | None) -> int:
 
 def run_job(job, now: datetime, worker_id: str) -> str:
     """Claim and run one job in its own session with a lock heartbeat. Returns "ok" | "error" | "skipped"."""
-    if not claim(job.name, job.interval, now, worker_id):
+    owner = new_owner(worker_id)
+    if not claim(job.name, job.interval, now, owner):
         return "skipped"
     from agora.jobs import JobContext
 
-    with Heartbeat(job.name, worker_id, now) as hb:
+    with Heartbeat(job.name, owner, now) as hb:
         db: Session = session_factory()()
         try:
             result = job.run(db, now, JobContext(job.name, renew=hb.renew_now))
+            if not _still_owner(db, job.name, owner):  # lease lost: never commit over the new owner's run
+                db.rollback()
+                stale_finishes[job.name] += 1
+                log.error("job %s lost its lock before commit; its last transaction was rolled back", job.name)
+                return "error"
             db.commit()
             log.info("job %s ok (%s)", job.name, _brief(result))
             status, error = "ok", ""
@@ -201,7 +236,7 @@ def run_job(job, now: datetime, worker_id: str) -> str:
             status, error = "error", f"{type(exc).__name__}: {exc}"
         finally:
             db.close()
-    _finish(job.name, status, error, now, worker_id)
+    _finish(job.name, status, error, now, owner)
     return status
 
 

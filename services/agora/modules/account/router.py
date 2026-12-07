@@ -27,7 +27,7 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
 from agora.modules.staffaudit import api as staffaudit
 
-from . import agegate, erasure, feedlink, lifecycle, service, webhook
+from . import agegate, erasure, feedlink, lifecycle, remote, service, webhook
 from . import export as bundle
 from .admin_routes import register as register_admin_routes
 from .privacy_routes import register as register_privacy_routes
@@ -208,7 +208,8 @@ def ban_user(user_id: str, body: BanBody, p: Principal = MOD, db: Session = DB) 
     if service.ban(db, user_id, body.reason, p.user_id) is None:
         raise NotFound("user not found")
     staffaudit.record(db, p, "account.ban", [user_id], ("user", user_id), body.reason)
-    return {"user_id": user_id, "status": "banned"}
+    # Engines are updated after commit and retried; "engines" says whether they caught up (audit C6).
+    return {"user_id": user_id, "status": "banned", "engines": remote.status(db, user_id)}
 
 
 @router.post("/admin/users/{user_id}/unban")
@@ -216,7 +217,7 @@ def unban_user(user_id: str, p: Principal = MOD, db: Session = DB) -> dict[str, 
     if service.unban(db, user_id, p.user_id) is None:
         raise NotFound("banned user not found")
     staffaudit.record(db, p, "account.unban", [user_id], ("user", user_id))
-    return {"user_id": user_id, "status": "active"}
+    return {"user_id": user_id, "status": "active", "engines": remote.status(db, user_id)}
 
 
 @router.post("/admin/provisioning/retry")

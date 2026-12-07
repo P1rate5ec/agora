@@ -135,12 +135,16 @@ def _start_network_step(db: Session, er: AccountErasure, row: AccountErasureStep
 def _maybe_complete(db: Session, er: AccountErasure) -> None:
     if er.status == "complete":
         return
-    if all(s.status in FINISHED for s in _steps(db, er.id)):
-        er.status, er.completed_at = "complete", utcnow()
-        db.flush()
+    db.flush()
+    if not all(s.status in FINISHED for s in _steps(db, er.id)):
+        return
+    # Conditional: the outbox runner and the retry job may finish the last step at the same time; exactly one of
+    # them completes the erasure and publishes account.erased.
+    res = db.execute(update(AccountErasure).where(AccountErasure.id == er.id, AccountErasure.status != "complete")
+                     .values(status="complete", completed_at=utcnow()).execution_options(synchronize_session=False))
+    db.refresh(er)
+    if res.rowcount == 1:  # type: ignore[attr-defined]
         events.publish(db, "account.erased", {"user_id": er.user_id, "erasure_id": er.id})
-    else:
-        db.flush()
 
 
 def mark_network_done(db: Session, erasure_id: str, step: str, note: str = "") -> None:
@@ -215,6 +219,11 @@ def retry_all(db: Session) -> dict[str, int]:
             "completed": sum(1 for er in rows if er.status == "complete")}
 
 
+def _network_retrying(db: Session, row: AccountErasureStep) -> bool:
+    se = db.get(sideeffects.SideEffect, row.side_effect_id) if row.side_effect_id else None
+    return se is not None and (se.attempts > 0 or se.status == "dead")
+
+
 def describe(db: Session, er: AccountErasure, *, staff: bool = False) -> dict[str, Any]:
     """Status for the member's receipt (no personal data) or for staff (adds the user id and error classes)."""
     steps = []
@@ -229,7 +238,12 @@ def describe(db: Session, er: AccountErasure, *, staff: bool = False) -> dict[st
                     item.update(outbox_status=se.status, outbox_attempts=se.attempts, outbox_error=se.last_error)
         steps.append(item)
     done_at = _aware(er.completed_at)
-    out: dict[str, Any] = {"erasure_id": er.id, "status": er.status, "deleted": er.status == "complete",
+    failing = any(s["status"] == "failed" for s in steps) or any(
+        _network_retrying(db, s) for s in _steps(db, er.id) if s.kind == "network" and s.status == "pending")
+    # "deleting" -> "deleting_with_errors" (a step failed and is being retried) -> "complete": "deleted" is true
+    # only once every step finished (Kimi C6).
+    phase = "complete" if er.status == "complete" else ("deleting_with_errors" if failing else "deleting")
+    out: dict[str, Any] = {"erasure_id": er.id, "status": er.status, "phase": phase, "deleted": er.status == "complete",
                            "requested_at": (_aware(er.created_at) or utcnow()).isoformat(),
                            "completed_at": done_at.isoformat() if done_at else None,
                            "steps_total": len(steps), "steps_done": sum(1 for s in steps if s["status"] in FINISHED),
