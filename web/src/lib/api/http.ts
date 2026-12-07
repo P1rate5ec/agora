@@ -3,7 +3,8 @@
  * by the in-memory mock router instead of the network, so every screen renders without a backend.
  */
 import { config } from "@/lib/config";
-import { authHeader, getSession } from "@/lib/auth/session";
+import { authHeader, isSessionExpired, type Session } from "@/lib/auth/session";
+import { endSession, freshSession, refreshSession } from "@/lib/auth/tokens";
 import { mockHandle } from "./mock/router";
 
 export class ApiError extends Error {
@@ -42,13 +43,11 @@ export function buildUrl(path: string, query?: Query, baseUrl?: string): string 
   return `${base}${path}${s ? `?${s}` : ""}`;
 }
 
-export async function request<T>(method: string, path: string, opts: RequestOpts = {}): Promise<T> {
-  if (isMock()) return mockHandle<T>(method, path, opts.body, opts.query);
-  const headers: Record<string, string> = { Accept: "application/json", ...authHeader(getSession()) };
+async function send(method: string, path: string, opts: RequestOpts, session: Session | null): Promise<Response> {
+  const headers: Record<string, string> = { Accept: "application/json", ...authHeader(session) };
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
-  let res: Response;
   try {
-    res = await fetch(buildUrl(path, opts.query, opts.baseUrl), {
+    return await fetch(buildUrl(path, opts.query, opts.baseUrl), {
       method,
       headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
@@ -57,6 +56,29 @@ export async function request<T>(method: string, path: string, opts: RequestOpts
     // The browser's own "Failed to fetch" tells a member nothing.
     throw new ApiError(0, "Could not reach Agora. Check your connection and try again.");
   }
+}
+
+/** Fetch with the member's token (audit H7): refresh before expiry, and on a 401 refresh once and retry once. If the
+ * retry is refused too, or Keycloak refuses the refresh, the session ends and the sign-in prompt shows. A 401 from
+ * another server (`baseUrl`, e.g. Mastodon) says nothing about the Agora session, so it is passed through as is. */
+export async function authedFetch(method: string, path: string, opts: RequestOpts = {}): Promise<Response> {
+  if (isSessionExpired()) throw new ApiError(401, errorMessage(401, undefined));
+  const session = await freshSession();
+  let res = await send(method, path, opts, session);
+  if (res.status !== 401 || session?.kind !== "oidc" || opts.baseUrl) return res;
+  const next = await refreshSession();
+  if (!next) {
+    // Keycloak refused (session already ended by refreshSession) or could not be reached: report the 401.
+    return res;
+  }
+  res = await send(method, path, opts, next);
+  if (res.status === 401) endSession();
+  return res;
+}
+
+export async function request<T>(method: string, path: string, opts: RequestOpts = {}): Promise<T> {
+  if (isMock()) return mockHandle<T>(method, path, opts.body, opts.query);
+  const res = await authedFetch(method, path, opts);
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   const data: unknown = text ? safeJson(text) : undefined;
