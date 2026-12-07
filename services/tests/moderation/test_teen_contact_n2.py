@@ -114,7 +114,8 @@ def test_interview_after_teen_asks_to_join_still_works_and_does_not_unlock_reque
 
 
 # ---------------------------------------------------------------- (b) AI study rooms
-def test_poc_b_ai_room_refuses_blocked_or_unreachable_teen_owner(client, db, make_user):
+def test_poc_b_ai_room_refuses_blocked_or_unreachable_teen_owner(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")  # AI rooms / secure messages are off at launch
     adult, kid = make_user("Adult"), teen(make_user)
     for u in (adult, kid):
         rt.get_settings_row(db, u.id).ai_opt_in = True
@@ -132,7 +133,8 @@ def test_poc_b_ai_room_refuses_blocked_or_unreachable_teen_owner(client, db, mak
     assert all(g.kind != "ai_room" for g in core.groups_of(db, kid.id))
 
 
-def test_ai_room_between_connected_adults_invites_owner_instead_of_adding(client, db, make_user):
+def test_ai_room_between_connected_adults_invites_owner_instead_of_adding(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")  # AI rooms / secure messages are off at launch
     a, b = make_user("A"), make_user("B")
     connect(client, a, b)
     for u in (a, b):
@@ -152,7 +154,8 @@ def test_ai_room_between_connected_adults_invites_owner_instead_of_adding(client
 
 
 # ---------------------------------------------------------------- (d) secure messages
-def test_poc_d_discuss_group_no_longer_opens_secure_messages_to_a_teen(client, db, make_user, social):
+def test_poc_d_discuss_group_no_longer_opens_secure_messages_to_a_teen(client, db, make_user, social, monkeypatch):
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")  # AI rooms / secure messages are off at launch
     kid, adult = teen(make_user), make_user("Stranger")
     sid = client.post("/v1/feed/posts", json={"text": "my science fair project"}, headers=auth(kid)).json()["status_id"]
     assert client.post(f"/v1/feed/posts/{sid}/discuss", headers=auth(kid)).status_code == 200
@@ -168,7 +171,8 @@ def test_poc_d_discuss_group_no_longer_opens_secure_messages_to_a_teen(client, d
     assert r.status_code != 200  # before the fix: 200, an end-to-end message Agora cannot moderate
 
 
-def test_secure_messages_between_connected_teen_and_adult_still_work(client, db, make_user):
+def test_secure_messages_between_connected_teen_and_adult_still_work(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")  # AI rooms / secure messages are off at launch
     kid, adult = teen(make_user), make_user("Mentor")
     connect(client, kid, adult)
     assert client.post("/v1/securemsg/devices", json={"suite": "openpgp", "openpgp_key": KEY}, headers=auth(kid)).status_code == 200

@@ -34,7 +34,8 @@ def member(make_user):
 
 
 # ---- N6 ----------------------------------------------------------------------------------------------------------
-def test_sign_out_everywhere_revokes_every_credential(client, db, kc, member):
+def test_sign_out_everywhere_revokes_every_credential(client, db, kc, member, monkeypatch):
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")  # revokes byoagent tokens: needs that (non-core) module on
     kc.sessions["sub-ada"] = [{"id": "s1", "start": 1, "last_access": 2, "clients": ["agora-web"]}]
     _a, t = mk(client, member)
     assert rpc(client, t["token"], "tools/list").status_code == 200
@@ -55,7 +56,8 @@ def test_sign_out_everywhere_revokes_every_credential(client, db, kc, member):
     assert out["chat"] == "not_supported" and out["feed"] == "not_supported"
 
 
-def test_sign_out_everywhere_survives_a_keycloak_outage(client, db, kc, member):
+def test_sign_out_everywhere_survives_a_keycloak_outage(client, db, kc, member, monkeypatch):
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")  # revokes byoagent tokens: needs that (non-core) module on
     def down(*_a, **_k):
         raise keycloak.KeycloakUnavailable("down")
 

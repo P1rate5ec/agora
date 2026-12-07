@@ -6,7 +6,9 @@ from agora.core.config import get_settings
 
 KIMI_CORE = {"account", "bridge", "feed", "governance", "groups", "integrations", "matching", "meet", "moderation",
              "notifications", "profile", "requests", "search", "security", "staffaudit", "support", "tripwire"}
-INFRA_CORE = {"chatfilter", "reconcile"}  # added after the Kimi matrix: chat teen filter, engine reconciliation
+# added after the Kimi matrix: chat teen filter, engine reconciliation, and the Chats screen (chat lane, Kimi Phase 2
+# item 4; the founder's launch core "group + feed + chat")
+INFRA_CORE = {"chat", "chatfilter", "reconcile"}
 MONEY = {"payments", "escrow", "lookthenpay"}
 
 

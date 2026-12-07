@@ -3,8 +3,8 @@ rule never counts as a follower for followers-only profile fields. Ported from t
 (third-pass/poc/B/test_follow.py), which showed the follow succeeding and the field leaking."""
 from __future__ import annotations
 
-from agora.core.models import Group, GroupMember
 from tests.conftest import auth
+from tests.moderation.teen_helpers import chosen_group
 
 
 def _kid_with_followers_only_topics(client, make_user):
@@ -29,11 +29,9 @@ def test_follow_allowed_when_the_teen_rule_allows_it(client, db, make_user, soci
     kid = _kid_with_followers_only_topics(client, make_user)
     teen = make_user("Peer", age_checked=True, adult_confirmed=False)
     assert client.post(f"/v1/feed/follow/{kid.id}", headers=auth(teen)).status_code == 200  # two younger members
-    g = Group(name="Class", created_by=adult.id, kind="study")
-    db.add(g)
-    db.flush()
-    db.add_all([GroupMember(group_id=g.id, user_id=adult.id, role="admin"), GroupMember(group_id=g.id, user_id=kid.id)])
-    db.commit()
+    # A shared group counts only when the younger member chose it (third-pass N2, moderation/teen.py; merged with this
+    # lane at integration): a third person's group the teen joined by their own request, the adult already there.
+    chosen_group(db, make_user, adult, kid)
     assert client.post(f"/v1/feed/follow/{kid.id}", headers=auth(adult)).status_code == 200  # shared group
     assert client.get(f"/v1/profile/{kid.id}", headers=auth(adult)).json()["topics"] == ["my school project"]
 

@@ -3,7 +3,7 @@
 import type { Channel, FeatureSet } from "../features";
 import { getSession, sessionRoles } from "@/lib/auth/session";
 
-export const LAUNCH_CORE = ["account", "bridge", "chatfilter", "feed", "governance", "groups", "integrations", "matching",
+export const LAUNCH_CORE = ["account", "bridge", "chat", "chatfilter", "feed", "governance", "groups", "integrations", "matching",
   "meet", "moderation", "notifications", "profile", "reconcile", "requests", "search", "security", "staffaudit",
   "support", "tripwire"] as const;
 

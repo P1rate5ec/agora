@@ -23,6 +23,13 @@ from tests.conftest import auth
 EXPORT_EXEMPT: set[tuple[str, str]] = set()
 
 
+@pytest.fixture(autouse=True)
+def _every_module_running(monkeypatch):
+    """Switch coverage includes paths of modules that are off at launch (bots, MCP, exports): they must be covered
+    before a wave turns them on, so run them with every module on (also under AGORA_FEATURES_ENABLED=launch)."""
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
+
+
 def test_every_export_route_depends_on_the_exports_switch():
     rs = route_tiers.routes()
     exports = [r for r in rs if "export" in r.path]

@@ -7,6 +7,7 @@ import jwt
 import pytest
 
 from agora.core import meetings
+from agora.core.auth import AGE_CHECK_DETAIL
 from agora.core.config import get_settings
 from agora.core.models import User
 from tests.conftest import auth
@@ -55,7 +56,10 @@ def test_chat_call_rejects_malformed_ids(client, db, make_user, signing, ref):
 
 def test_chat_call_needs_age_checked_active_member(client, db, make_user, signing):
     u = make_user("NoAgeCheck", age_checked=False, adult_confirmed=False)
-    assert client.get(f"/v1/meet/chat/{CALL_ID}", headers=auth(u)).status_code == 404
+    # Refused by the central age gate in core/auth.py get_principal (identity lane) before the route runs: 403 with
+    # the age-check detail (integration: this lane asserted its own 404 from chat_calls.resolve, which still backs it).
+    r = client.get(f"/v1/meet/chat/{CALL_ID}", headers=auth(u))
+    assert r.status_code == 403 and r.json()["detail"] == AGE_CHECK_DETAIL
     s = make_user("Suspended", age_checked=True, status="suspended")
     assert client.get(f"/v1/meet/chat/{CALL_ID}", headers=auth(s)).status_code == 404
 

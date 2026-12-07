@@ -29,8 +29,10 @@ CORE_READS = [("GET", "/v1/profile/me"), ("GET", "/v1/matching/suggestions"), ("
 
 
 @pytest.mark.parametrize("method,path", CORE_READS)
-def test_unchecked_human_cannot_read_core(method, path, client, make_user):
+def test_unchecked_human_cannot_read_core(method, path, client, make_user, monkeypatch):
     # Before: 200 for an account that never passed (or failed) the age check (PoC B/test_poc.py, lane id A6).
+    if path.startswith("/v1/byoagent/"):
+        monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")  # off at launch (404 then); the age gate must hold when on
     kid = make_user("Kid", adult_confirmed=False)
     r = client.request(method, path, headers=auth(kid))
     assert r.status_code == 403 and r.json()["detail"] == AGE_CHECK_DETAIL, (path, r.status_code, r.text[:200])
@@ -59,7 +61,8 @@ def test_agents_are_not_age_gated(client, make_user):
 
 
 # ---- N5 (d): Connect-your-AI approval used require_human ---------------------------------------------------------
-def test_byoagent_approval_needs_the_age_check(client, make_user, db):
+def test_byoagent_approval_needs_the_age_check(client, make_user, db, monkeypatch):
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")  # byoagent is off at launch; this checks it once it is on
     # Before: an unchecked account approved an MCP draft and a real connect request was sent (PoC F/test_f1_agegate).
     owner, target = make_user("Owner"), make_user("Target")
     _a, t = mk(client, owner, scopes=["connect.draft"])

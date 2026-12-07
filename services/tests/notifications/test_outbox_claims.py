@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
+from agora.core.ids import utcnow
 from agora.modules.notifications import claim, emailer, mail, providers, service
 from agora.modules.notifications.models import EmailOutbox, NotificationItem, PushOutbox
 from tests.conftest import auth
@@ -31,14 +32,17 @@ def outbox():
 # ---- H8 ----------------------------------------------------------------------------------------
 
 def test_claimed_push_row_is_not_sent_by_a_second_sender(db, make_user, fake):
+    # Real "now": send_test processes the outbox at the wall clock, so a lease taken at the fixed NOW expired once the
+    # clock passed NOW + LEASE (a time bomb found by the integration run on 2026-12-07).
+    now = utcnow()
     u = make_user()
     service.register_device(db, u.id, "ios", "t1")
-    service.deliver(db, u.id, "x", "hello", now=NOW)
+    service.deliver(db, u.id, "x", "hello", now=now)
     row = db.execute(select(PushOutbox)).scalar_one()
-    held = claim.claim(db, PushOutbox, row.id, NOW)  # sender A holds it (e.g. mid-send)
+    held = claim.claim(db, PushOutbox, row.id, now)  # sender A holds it (e.g. mid-send)
     assert held is not None and held.status == "sending"
-    assert claim.claim(db, PushOutbox, row.id, NOW) is None  # nobody else can take it
-    assert service.process_outbox(db, now=NOW)["sent"] == 0  # the worker skips it
+    assert claim.claim(db, PushOutbox, row.id, now) is None  # nobody else can take it
+    assert service.process_outbox(db, now=now)["sent"] == 0  # the worker skips it
     assert service.send_test(db, u.id)["sent"] == 1  # the member's test send only sends its own new row
     assert [m.title for _t, m in fake.sent] == ["Test notification from Agora"]
 

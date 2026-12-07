@@ -3,11 +3,12 @@ import 'package:flutter/foundation.dart';
 import '../api/json_http.dart';
 
 /// Modules that are on at launch (the founder, 2026-12-07: profile -> discovery/matching -> connect
-/// request -> connection -> group + feed + chat). Mirrors the server's core list.
+/// request -> connection -> group + feed + chat). Mirrors the server's core list
+/// (services/agora/core/release.py CORE_FALLBACK).
 const coreFeatures = <String>{
-  'account', 'bridge', 'feed', 'governance', 'groups', 'integrations', 'matching', 'meet',
+  'account', 'bridge', 'chat', 'chatfilter', 'feed', 'governance', 'groups', 'integrations', 'matching', 'meet',
   'moderation', 'notifications', 'profile', 'requests', 'search', 'security', 'staffaudit',
-  'support', 'tripwire',
+  'reconcile', 'support', 'tripwire',
 };
 
 /// Non-core modules the phone has screens for (names = server module names, as in
