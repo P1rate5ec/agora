@@ -43,7 +43,11 @@ def register_action(action: str, handler: Handler) -> None:
 
 
 def registered_actions() -> list[str]:
-    return sorted(_handlers)
+    """Actions a proposal may use now: an action registered by a module that is switched off (core.release; e.g.
+    escrow's `escrow_fund` while payments are not activated) is not offered and not accepted (third-pass N3)."""
+    from agora.core import release
+
+    return sorted(a for a, h in _handlers.items() if release.callable_running(h))
 
 
 def _aware(dt: datetime) -> datetime:
@@ -128,7 +132,7 @@ register_action("custom", _h_custom)
 # ---- votes
 def propose(db: Session, group_id: str, proposer_id: str, action: str, payload: dict[str, Any], title: str) -> GovProposal:
     groups.require_member(db, group_id, proposer_id)
-    if action not in _handlers:
+    if action not in registered_actions():
         raise BadRequest(f"unknown action; registered: {', '.join(registered_actions())}")
     if action == "change_charter":
         pl = payload or {}

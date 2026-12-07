@@ -326,8 +326,14 @@ def fake_provider_problems(s: Settings) -> list[str]:
     allowed = {k.strip() for k in s.allow_fake_providers.split(",") if k.strip()}
     unknown = sorted(allowed - set(FAKE_KEYS))
     out = [f"AGORA_ALLOW_FAKE_PROVIDERS has unknown keys {unknown}; known: {', '.join(FAKE_KEYS)}"] if unknown else []
+    try:  # a fake used only by `off` modules can never be reached (core.release): no refusal for it
+        from .release import idle_provider_keys
+
+        idle = idle_provider_keys()
+    except Exception:  # noqa: BLE001 - no usable manifest: release.problems() refuses startup on its own
+        idle = set()
     for key, fix in selected_fakes(s).items():
-        if key not in allowed:
+        if key not in allowed and key not in idle:
             out.append(f"{key} would use a fake provider in production: {fix}, "
                        f"or add '{key}' to AGORA_ALLOW_FAKE_PROVIDERS to accept the fake knowingly")
     return out + _misconfigured(s)

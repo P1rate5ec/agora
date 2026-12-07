@@ -86,8 +86,20 @@ def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
+HOLD_SECONDS = 600
+
+
 def _run_one(db: Session, row: SideEffect, now: datetime) -> str:
     fn = _handlers.get(row.kind)
+    from . import release
+
+    if fn is not None and not release.callable_running(fn):
+        # Third-pass N3 / Kimi Phase 0: an `off` module's outbound calls (an escrow payout, a server order) are HELD,
+        # not run and not dead-lettered: no attempt is counted, and they resume if the module is switched back on.
+        # money_inventory lists held money rows for manual reconciliation.
+        row.last_error = "held: module off"
+        row.next_attempt_at = now + timedelta(seconds=HOLD_SECONDS)
+        return "held"
     if fn is None:
         row.attempts += 1
         row.last_error = "no handler registered"
@@ -125,7 +137,8 @@ def run_pending(db: Session, now: datetime | None = None, limit: int = 200,
         q = q.with_for_update(skip_locked=True)
     out: dict[str, int] = {"done": 0, "retry": 0, "dead": 0, "missing": 0}
     for row in db.scalars(q).all():
-        out[_run_one(db, row, now)] += 1
+        res = _run_one(db, row, now)
+        out[res] = out.get(res, 0) + 1
     db.flush()
     return out
 

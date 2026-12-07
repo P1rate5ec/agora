@@ -243,7 +243,7 @@ def run_job(job, now: datetime, worker_id: str) -> str:
 def run_pass(now: datetime | None = None, worker_id: str | None = None, jobs=None,
              selection: Selection | None = None, threads: int | None = None) -> dict[str, str]:
     """Run every due job once (only the selected ones), up to `threads` at a time (default AGORA_WORKER_THREADS).
-    Returns {job_name: "ok" | "error" | "skipped" | "missing"} in job order."""
+    Returns {job_name: "ok" | "error" | "skipped" | "missing" | "disabled"} in job order."""
     from agora.jobs import all_jobs
 
     now = now or utcnow()
@@ -251,8 +251,12 @@ def run_pass(now: datetime | None = None, worker_id: str | None = None, jobs=Non
     todo = jobs if jobs is not None else all_jobs()
     if selection is not None:
         todo = selection.apply(todo)
+    from agora.core import release
+
     out: dict[str, str] = {j.name: "missing" for j in todo if not j.available}
-    runnable = [j for j in todo if j.available]
+    # Third-pass N3: jobs of `off` modules are not claimed or run (status "disabled").
+    out.update({j.name: "disabled" for j in todo if j.available and not release.job_allowed(j)})
+    runnable = [j for j in todo if j.available and j.name not in out]
     n = min(_thread_count(threads), max(1, len(runnable)))
 
     def safe(job) -> str:
@@ -344,7 +348,12 @@ def main(argv: list[str] | None = None) -> None:
     if args.list:
         print("\n".join(names))
         return
+    from agora.core import release
+
+    names = [j.name for j in selection.apply(all_jobs()) if release.job_allowed(j)]  # off modules' jobs never run
     problems = start_problems(get_settings(), names, only_mode=bool(selection.only))
+    if get_settings().is_production:
+        problems += release.problems()
     if problems:  # same refusal as the API (create_app): never run jobs on fakes or unsafe settings in production
         raise SystemExit("unsafe settings: " + "; ".join(problems))
     init_db()

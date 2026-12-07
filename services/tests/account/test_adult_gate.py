@@ -18,6 +18,14 @@ from agora.modules.account.api import (
 )
 from tests.conftest import auth
 
+
+@pytest.fixture(autouse=True)
+def _every_module_on(monkeypatch):
+    """The adult/member gates are checked on every module's routes, so every module must be switched on (core.release;
+    under the launch manifest the switched-off modules answer 404 before any gate, which tests/release covers)."""
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
+    monkeypatch.setenv("AGORA_PAYMENTS_ACTIVATED", "1")
+
 FLAGS = ["IDEAMARKET", "LOOKTHENPAY", "BLINDVALIDATION", "GRANTSHELF", "LABREFS", "IFWEVANISH"]
 
 # Adult-only: money, deals, contracts.

@@ -134,8 +134,11 @@ def test_main_refuses_empty_selection_and_lists(monkeypatch, capsys):
     assert "neutralground.expire_due" in listed and all(n.startswith("neutralground.") for n in listed)
 
 
-def test_start_check_is_feature_aware():
+def test_start_check_is_feature_aware(monkeypatch):
     from agora.core.config import Settings
+
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")  # every module running (core.release): all fakes matter
+    monkeypatch.setenv("AGORA_PAYMENTS_ACTIVATED", "1")
 
     base = {"env": "production", "dev_auth": False, "secrets_key": "k", "internal_webhook_secret": "real", "key_dir": "/k",
             "database_url": "postgresql://x/y"}

@@ -47,6 +47,13 @@ x-agora-base: &agora-base
   AGORA_EMBEDDING_CACHE_DIR: /app/.cache/embeddings
   # In production the API and worker refuse to start while a feature is on its fake, unless listed here.
   AGORA_ALLOW_FAKE_PROVIDERS: ${AGORA_ALLOW_FAKE_PROVIDERS:-}
+  # Release channels (services/agora/core/release.py, docs/RELEASE.md). Empty = the launch manifest: core only.
+  AGORA_FEATURES_ENABLED: ${AGORA_FEATURES_ENABLED:-}
+  AGORA_PAYMENTS_ACTIVATED: ${AGORA_PAYMENTS_ACTIVATED:-}
+  AGORA_RELEASE_COHORT_LABS: ${AGORA_RELEASE_COHORT_LABS:-}
+  AGORA_RELEASE_COHORT_ALPHA: ${AGORA_RELEASE_COHORT_ALPHA:-}
+  AGORA_RELEASE_COHORT_BETA: ${AGORA_RELEASE_COHORT_BETA:-}
+  AGORA_RELEASE_SHA: ${AGORA_RELEASE_SHA:-}
 
 x-agora-bridges: &agora-bridges
   # The engines answer only under their public names (the chat engine picks its organization by Host; the feed engine

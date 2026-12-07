@@ -160,7 +160,11 @@ def publish(db: Session, event_type: str, payload: dict[str, Any] | None = None)
         row = EventOutbox(id=new_id(), event_id=event_id, type=event_type, payload=stored, status="pending", attempts=0)
         db.add(row)
         db.info.setdefault(_PENDING, []).append(row.id)
+    from . import release
+
     for handler in list(_handlers.get(event_type, [])) + list(_handlers.get("*", [])):
+        if not release.handler_allowed(event_type, handler):  # third-pass N3: an `off` module hears nothing
+            continue
         try:
             with db.begin_nested():  # audit H1: a failure rolls back this handler's work only
                 handler(db, {"type": event_type, **payload})

@@ -5,6 +5,14 @@ import pytest
 
 from agora.core.config import FAKE_KEYS, Settings, get_settings, selected_fakes
 
+
+@pytest.fixture(autouse=True)
+def _every_module_running(monkeypatch):
+    """These checks are about every provider: run them with every module on (core.release). Under the launch manifest
+    the fakes of switched-off modules are deliberately not refused (tests/release/test_registry.py)."""
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
+    monkeypatch.setenv("AGORA_PAYMENTS_ACTIVATED", "1")
+
 SAFE = {"dev_auth": False, "secrets_key": "k", "internal_webhook_secret": "real-secret", "database_url": "postgresql+psycopg://x/y"}
 
 # Every feature switched to its real provider (placeholder credentials; nothing is contacted).
