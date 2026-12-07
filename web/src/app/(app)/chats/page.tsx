@@ -4,7 +4,8 @@ import { useState } from "react";
 import { groups, requests } from "@/lib/api";
 import type { AiPolicy } from "@/lib/api/groups";
 import type { Connection } from "@/lib/api/requests";
-import { useApi } from "@/lib/useApi";
+import { useQuery } from "@/lib/useApi";
+import { invalidate } from "@/lib/queryCache";
 import { Async, Avatar, PageHeader } from "@/components/ui";
 import { channelUrl, dmUrl } from "@/lib/chatLinks";
 import { config } from "@/lib/config";
@@ -14,8 +15,8 @@ import { AiPolicyOptIns } from "@/components/AiPolicyOptIns";
 import { ChatPrivacyNote } from "@/components/ChatPrivacyNote";
 
 export default function ChatsPage() {
-  const gs = useApi(() => groups.mine());
-  const dms = useApi(() => requests.connections());
+  const gs = useQuery(["groups", "mine"], () => groups.mine());
+  const dms = useQuery(["connections"], () => requests.connections());
   const [creating, setCreating] = useState(false);
   return (
     <>
@@ -24,8 +25,8 @@ export default function ChatsPage() {
           <button type="button" className="btn btn-primary" onClick={() => setCreating((v) => !v)} aria-expanded={creating}>New group</button>
           <a className="btn" href={config.chatUrl} target="_blank" rel="noreferrer">Open chat</a>
         </div>} />
-      {creating && <NewGroupForm connections={dms.data ?? []} onCreated={() => { setCreating(false); gs.reload(); }} />}
-      <GroupInvitations onJoined={gs.reload} />
+      {creating && <NewGroupForm connections={dms.data ?? []} onCreated={() => { setCreating(false); invalidate(["groups"]); }} />}
+      <GroupInvitations onJoined={() => invalidate(["groups"])} />
       <section aria-labelledby="groups-h">
         <h2 id="groups-h" className="gh"><Glyph k="group" />Groups</h2>
         <ChatPrivacyNote />
