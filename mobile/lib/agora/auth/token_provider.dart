@@ -119,7 +119,7 @@ class KeycloakTokenProvider extends TokenProvider {
   Future<bool>? _refreshing;
 
   static const scopes = ['openid', 'profile', 'email'];
-  static const _storeKey = 'agora.oidc.tokens';
+  static const storeKey = 'agora.oidc.tokens';
 
   Uri get tokenEndpoint => Uri.parse('$issuer/protocol/openid-connect/token');
 
@@ -141,22 +141,22 @@ class KeycloakTokenProvider extends TokenProvider {
   Future<void> _set(OidcTokens? t) async {
     tokens = t;
     if (t == null) {
-      await store.delete(_storeKey);
+      await store.delete(storeKey);
     } else {
-      await store.write(_storeKey, jsonEncode(t.toJson()));
+      await store.write(storeKey, jsonEncode(t.toJson()));
     }
     notifyListeners();
   }
 
   @override
   Future<bool> restore() async {
-    final raw = await store.read(_storeKey);
+    final raw = await store.read(storeKey);
     if (raw == null) return false;
     try {
       tokens = OidcTokens.fromJson(
         (jsonDecode(raw) as Map).cast<String, Object?>(), _clock());
     } on Object {
-      await store.delete(_storeKey);
+      await store.delete(storeKey);
       return false;
     }
     return (await accessToken()) != null;
