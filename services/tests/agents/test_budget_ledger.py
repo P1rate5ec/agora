@@ -58,7 +58,7 @@ def test_failed_scope_leaves_no_partial_reservation(db, fake_llm):
 
 def test_counter_seeded_from_existing_usage(db, fake_llm):
     db.add(Usage(owner_id="u1", purpose="old", model="fake", input_tokens=900, output_tokens=0, cost_usd=0.0))
-    db.flush()
+    db.commit()  # on Postgres the ledger runs in its own transaction and sees committed usage only
     rt.set_budget(db, "owner", "u1", daily_tokens=1500)
     with pytest.raises(rt.BudgetExceeded):
         _call(db, max_tokens=700)  # 900 already used + 700 reserved > 1500
