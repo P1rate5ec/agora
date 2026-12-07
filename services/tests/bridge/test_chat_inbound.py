@@ -122,6 +122,7 @@ def test_mention_reaches_group_assistant(client, db, world, chat, fake_llm, monk
     agent = assistant.get_assistant(db, g.id)
     bot_z = rt.agent_user(db, agent).zulip_user_id
     agent_name = rt.agent_user(db, agent).display_name
+    rt.get_settings_row(db, a.id).ai_opt_in = True  # review safety #5: AI reads only senders who opted in
     db.commit()
     chat_post(chat, g.zulip_channel_id, "t1", a, "We read Smith 2020 today")  # a member's message (N9 consent)
     fake_llm.responses.append("Summary: Smith 2020")
