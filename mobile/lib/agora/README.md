@@ -108,3 +108,7 @@ another (or unknown) member before showing anything.
 ## Launch features
 `features/launch_features.dart` reads `GET /v1/features`; non-core tools (Tools screen, group assistant, Second
 Opinion, bots, assists) show only when enabled. Missing endpoint or any error: core only.
+It is the ONE feature-switch client (the gating lane's `FeaturesClient.enabledModules` was folded into it): it parses the
+server's `{"modules": {name: channel}, "staff": bool}` answer and exposes `isOn`/`anyOn`, `channels`, `labelOf`
+(Labs / Alpha / Beta chip on Tools tiles; none for core and ga) and `staff`. `AgoraScope.of(context).launchFeatures`
+is a `ChangeNotifier`: wrap UI in a `ListenableBuilder`.

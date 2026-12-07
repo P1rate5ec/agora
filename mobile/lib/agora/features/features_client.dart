@@ -183,16 +183,7 @@ class FeaturesClient {
   final JsonHttp http;
   static const _v = '/v1';
 
-  /// GET /v1/features: the modules this member may use, with their release channel (core, ga, beta, alpha, labs).
-  /// The server answers 404 for everything else, so the hub only lists these. On any error: nothing extra.
-  Future<Map<String, String>> enabledModules() async {
-    try {
-      final m = obj(await http.get('$_v/features'))['modules'];
-      return m is Map ? {for (final e in m.entries) e.key.toString(): e.value.toString()} : {};
-    } catch (_) {
-      return {};
-    }
-  }
+  // Which features are on (GET /v1/features) lives in launch_features.dart (LaunchFeatures), the one client.
 
   // Over My Shoulder
   Future<HelpRequest> requestHelp({required String instrument, required String problem,

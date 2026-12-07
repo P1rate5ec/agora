@@ -31,7 +31,13 @@ abstract final class Feature {
     workspaces, payments, escrow};
 }
 
-/// Which features this member may see, from `GET /v1/features`.
+/// Release-state label for a module's channel (Kimi V1 plan Phase 2 item 10): none for core and ga.
+String? releaseLabel(String? channel) => switch (channel) {
+  'labs' => 'Labs', 'alpha' => 'Alpha', 'beta' => 'Beta', _ => null };
+
+/// THE feature-switch client: which features this member may see, and each one's release channel, from
+/// `GET /v1/features` (services/agora/core/release_routes.py: `{"modules": {name: channel}, "staff": bool}`;
+/// channel is core | ga | beta | alpha | labs; modules the caller may not use are absent).
 ///
 /// Fail safe: until the answer arrives, when the endpoint is missing (older server), or on
 /// any error, only [coreFeatures] are on. Hiding here is presentation only; the server
@@ -40,58 +46,86 @@ class LaunchFeatures extends ChangeNotifier {
   LaunchFeatures(this.http);
 
   final JsonHttp http;
+  Map<String, String?> _channels = const {};
   Set<String> _enabled = coreFeatures;
+  bool _staff = false;
 
   Set<String> get enabled => _enabled;
+
+  /// {module: channel} as the server sent it (channel null when an older answer shape carried none).
+  Map<String, String?> get channels => _channels;
+
+  /// The caller is staff (sees every non-off module); from the same answer.
+  bool get staff => _staff;
 
   bool isOn(String feature) => _enabled.contains(feature);
 
   bool anyOn(Iterable<String> features) => features.any(_enabled.contains);
 
+  /// The module's release channel, `core` for the launch core when the server did not say.
+  String? channelOf(String feature) =>
+    _channels[feature] ?? (coreFeatures.contains(feature) ? 'core' : null);
+
+  /// "Labs", "Alpha" or "Beta" for a tool still in testing; null for core, ga, or a feature that is off.
+  String? labelOf(String feature) => isOn(feature) ? releaseLabel(channelOf(feature)) : null;
+
   Future<void> refresh() async {
-    Set<String> next;
+    Map<String, String?> next;
+    var staff = false;
     try {
-      next = {...coreFeatures, ...parseEnabledFeatures(await http.get('/v1/features'))};
+      final body = await http.get('/v1/features');
+      next = parseFeatureChannels(body);
+      staff = body is Map && body['staff'] == true;
     } on Object catch (e) {
       debugPrint('Agora features: core only ($e)');
-      next = coreFeatures;
+      next = const {};
     }
-    _set(next);
+    _set(next, staff);
   }
 
   /// Sign-out: forget the previous member's features.
-  void reset() => _set(coreFeatures);
+  void reset() => _set(const {}, false);
 
-  void _set(Set<String> next) {
-    if (setEquals(next, _enabled)) return;
-    _enabled = next;
+  void _set(Map<String, String?> channels, bool staff) {
+    final enabled = {...coreFeatures, ...channels.keys};
+    if (setEquals(enabled, _enabled) && mapEquals(channels, _channels) && staff == _staff) return;
+    _channels = Map.unmodifiable(channels);
+    _enabled = enabled;
+    _staff = staff;
     notifyListeners();
   }
 }
 
-/// Accepts the shapes a features endpoint plausibly returns: a list of names; a list of
-/// `{name|key|module|slug, enabled}` objects; `{features|enabled|modules: <list or map>}`;
-/// or a map of name -> bool. Anything else yields an empty set (core only).
-Set<String> parseEnabledFeatures(Object? body) {
-  Set<String> fromList(List<Object?> l) => {
+/// The enabled module names in a features answer (see [parseFeatureChannels]).
+Set<String> parseEnabledFeatures(Object? body) => parseFeatureChannels(body).keys.toSet();
+
+/// {module: channel} from a features answer. The server's shape is `{"modules": {name: channel}}`; also accepted
+/// (older or test servers): a list of names; a list of `{name|key|module|slug, enabled, channel}` objects;
+/// `{features|enabled|modules: <list or map>}`; or a bare map of name -> bool. In nested maps a string value is a
+/// channel (the module is on), `true` or `{enabled: true}` means on with no channel. Anything else yields nothing (core only).
+Map<String, String?> parseFeatureChannels(Object? body) {
+  String? channelIn(Object? v) => v is Map && v['channel'] is String ? v['channel'] as String : null;
+  Map<String, String?> fromList(List<Object?> l) => {
     for (final e in l)
-      if (e is String) e
+      if (e is String) e: null
       else if (e is Map && e['enabled'] != false)
-        if ((e['name'] ?? e['key'] ?? e['module'] ?? e['slug']) case final String n) n,
+        if ((e['name'] ?? e['key'] ?? e['module'] ?? e['slug']) case final String n) n: channelIn(e),
   };
-  Set<String> fromMap(Map<Object?, Object?> m) => {
+  Map<String, String?> fromMap(Map<Object?, Object?> m, {bool channels = true}) => {
     for (final e in m.entries)
-      if (e.key is String && (e.value == true || (e.value is Map && (e.value as Map)['enabled'] == true)))
-        e.key as String,
+      if (e.key is String)
+        if (e.value case final String channel when channels && channel != 'off') e.key as String: channel
+        else if (e.value == true || (e.value is Map && (e.value as Map)['enabled'] == true))
+          e.key as String: channelIn(e.value),
   };
   if (body is List) return fromList(body);
   if (body is Map) {
-    for (final k in const ['features', 'enabled', 'modules']) {
+    for (final k in const ['modules', 'features', 'enabled']) {
       final v = body[k];
       if (v is List) return fromList(v);
       if (v is Map) return fromMap(v);
     }
-    return fromMap(body);
+    return fromMap(body, channels: false); // a bare top-level map: only `name: true` (never e.g. `detail: "..."`)
   }
   return {};
 }

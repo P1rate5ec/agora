@@ -19,6 +19,11 @@ void main() {
     check(parseEnabledFeatures({'vault': true, 'bots': false})).deepEquals({'vault'});
     check(parseEnabledFeatures({'features': [{'name': 'vault', 'enabled': true},
       {'module': 'bots', 'enabled': false}, {'key': 'assists'}]})).deepEquals({'vault', 'assists'});
+    // the real server shape (services/agora/core/release_routes.py): {modules: {name: channel}, staff}
+    check(parseEnabledFeatures({'modules': {'profile': 'core', 'vault': 'labs', 'bots': 'beta'}, 'staff': false}))
+      .deepEquals({'profile', 'vault', 'bots'});
+    check(parseFeatureChannels({'modules': {'vault': 'labs', 'escrow': 'off'}})).deepEquals({'vault': 'labs'});
+    check(parseEnabledFeatures({'detail': 'Not Found'})).isEmpty(); // a bare map's strings are never modules
     check(parseEnabledFeatures('nonsense')).isEmpty();
     check(parseEnabledFeatures(null)).isEmpty();
   });
@@ -41,6 +46,22 @@ void main() {
     check(f.enabled).deepEquals({...coreFeatures, 'vault'});
     f.reset();
     check(f.enabled).deepEquals(coreFeatures);
+  });
+
+  test('real server answer: tools on with their channel, staff flag, reset forgets both', () async {
+    final fake = FakeBackend()
+      ..on('GET /v1/features', {'modules': {'profile': 'core', 'vault': 'labs', 'coldread': 'ga'}, 'staff': true});
+    final f = fake.services().launchFeatures;
+    await f.refresh();
+    check(f.enabled).deepEquals({...coreFeatures, 'vault', 'coldread'});
+    check(f.anyOn(Feature.tools)).isTrue();
+    check(f.labelOf(Feature.vault)).equals('Labs');
+    check(f.labelOf(Feature.coldRead)).isNull();
+    check(f.labelOf(Feature.escrow)).isNull(); // off: no label
+    check(f.staff).isTrue();
+    f.reset();
+    check(f.channels).isEmpty();
+    check(f.staff).isFalse();
   });
 
   Future<AgoraServices> shellWith(WidgetTester tester, FakeBackend fake) async {
@@ -73,5 +94,15 @@ void main() {
     expect(find.text('Over My Shoulder'), findsNothing);
     expect(find.text('Cold Read'), findsNothing);
     expect(find.text('Workspaces and payments'), findsNothing);
+  });
+
+  testWidgets('real answer shape: Tools lists the tool with its release label', (tester) async {
+    await shellWith(tester, FakeBackend()..on('GET /v1/features',
+      {'modules': {'profile': 'core', 'vault': 'labs', 'coldread': 'ga'}, 'staff': false}));
+    await tester.tap(find.byTooltip('Tools'));
+    await tester.pumpAndSettle();
+    expect(find.text('Idea Vault'), findsOneWidget);
+    expect(find.text('Cold Read'), findsOneWidget);
+    expect(find.widgetWithText(Chip, 'Labs'), findsOneWidget); // vault only; ga has no label
   });
 }
