@@ -49,10 +49,15 @@ def _age(db, gid, kid_id, adult_id, hours):
 
 
 def test_teen_link_join_counts_only_after_the_other_conditions(client, db, make_user):
+    """Review safety #4: the adult must not have been let in by a gatekeeper (here an ordinary member invited them)
+    and must predate the teen by 14 days; the host who made the link is a gatekeeper and never counts."""
     host, adult, kid = make_user("Host", age_checked=True), make_user("Adult"), teen(make_user)
+    member = make_user("Member", age_checked=True)
     gid = client.post("/v1/groups", json={"name": "Lab"}, headers=auth(host)).json()["id"]
+    core.add_member(db, gid, member.id)
+    states.record_join(db, gid, member.id, "added", by_user_id=host.id)
     core.add_member(db, gid, adult.id)
-    states.record_join(db, gid, adult.id, "added", by_user_id=host.id)
+    states.record_join(db, gid, adult.id, "invite", by_user_id=member.id)
     db.commit()
     tok = _link(client, host, gid)
     assert client.post(f"/v1/groups/links/{tok}/accept", headers=auth(kid)).status_code == 200
@@ -61,7 +66,11 @@ def test_teen_link_join_counts_only_after_the_other_conditions(client, db, make_
     assert gapi.membership_provenance(db, gid, kid.id)["vetted"] is False
     assert not mod.teen_pair_allowed(db, adult.id, kid.id)  # just joined: the minimum time has not passed
     _age(db, gid, kid.id, adult.id, hours=80)
-    assert mod.teen_pair_allowed(db, adult.id, kid.id)  # the teen's own choice, adult already there, long enough
+    assert not mod.teen_pair_allowed(db, adult.id, kid.id)  # adult only an hour before the teen: not enough
+    core.membership(db, gid, adult.id).joined_at -= timedelta(days=15)
+    db.commit()
+    assert mod.teen_pair_allowed(db, adult.id, kid.id)  # the teen's own choice, adult there long before, long enough
+    assert not mod.teen_pair_allowed(db, host.id, kid.id)  # the link's maker (a gatekeeper) never counts
 
 
 def test_link_made_by_the_adult_never_counts(client, db, make_user):
