@@ -298,7 +298,8 @@
       "serviceAccountsEnabled": true,
       "defaultClientScopes": [
         "basic",
-        "roles"
+        "roles",
+        "kc-admin-api"
       ]
     }
   ],
