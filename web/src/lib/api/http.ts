@@ -120,7 +120,43 @@ function safeJson(text: string): unknown {
   }
 }
 
+/** Multipart upload with progress (fetch cannot report upload progress). Same token handling as `request`: refresh
+ * before expiry, and one refresh + retry on a 401. */
+export async function upload<T>(path: string, form: FormData, onProgress?: (fraction: number) => void): Promise<T> {
+  if (isMock()) {
+    onProgress?.(1);
+    return mockHandle<T>("POST", path, Object.fromEntries(form.entries()));
+  }
+  if (isSessionExpired()) throw new ApiError(401, errorMessage(401, undefined));
+  const once = (session: Session | null) => new Promise<{ status: number; text: string }>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", buildUrl(path));
+    xhr.setRequestHeader("Accept", "application/json");
+    for (const [k, v] of Object.entries(authHeader(session))) xhr.setRequestHeader(k, v);
+    xhr.upload.onprogress = (e) => { if (e.lengthComputable) onProgress?.(e.loaded / e.total); };
+    xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
+    xhr.onerror = () => reject(new ApiError(0, "Could not reach Agora. Check your connection and try again."));
+    xhr.send(form);
+  });
+  const session = await freshSession();
+  let res = await once(session);
+  if (res.status === 401 && session?.kind === "oidc") {
+    const next = await refreshSession();
+    if (next) {
+      res = await once(next);
+      if (res.status === 401) endSession();
+    }
+  }
+  const data: unknown = res.text ? safeJson(res.text) : undefined;
+  if (res.status < 200 || res.status >= 300) {
+    const detail = (data as { detail?: unknown } | undefined)?.detail;
+    throw new ApiError(res.status, errorMessage(res.status, detail), detail ?? data);
+  }
+  return data as T;
+}
+
 export const http = {
+  upload,
   get: <T>(path: string, query?: Query, baseUrl?: string) => request<T>("GET", path, { query, baseUrl }),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, { body }),
   put: <T>(path: string, body?: unknown) => request<T>("PUT", path, { body }),

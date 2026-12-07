@@ -9,6 +9,7 @@ import { resetVaultBackup, vaultBackupMock } from "./vaultbackup";
 import { escrowMock, resetEscrow } from "./escrow";
 import { resetWave3, wave3Mock } from "./wave3";
 import { feedlinkMock, resetFeedlink } from "./feedlink";
+import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
 import { resetSurveys, surveysMock } from "./surveys";
 import { resetSecuremsg, securemsgMock } from "./securemsg";
@@ -24,6 +25,7 @@ export function resetMock(): void {
   db = makeFixtures();
   savedMock = [];
   resetGeneric();
+  resetFeedSocial();
   resetNotifyprefs();
   resetPrivacy();
   resetVault();
@@ -144,11 +146,11 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/feed\/home$/, () => ({ items: db.timeline.filter((s) => !s.author || !db.blocks.includes(s.author.user_id)), feed_linked: true })],
   ["POST", /^\/feed\/posts\/([^/]+)\/discuss$/, () => ({ group_id: "g_bayes" })],
   ["POST", /^\/feed\/posts$/, (_m, body) => {
-    const text = (body as { text: string }).text;
-    const id = `s_new${db.timeline.length + 1}`;
-    db.timeline = [{ id, account_id: `m_${me()}`, text, created_at: new Date().toISOString(), replies: 0, reblogs: 0,
-      favourites: 0, url: null, author: { user_id: me(), display_name: db.profiles[me()]?.display_name ?? me() } }, ...db.timeline];
-    return { status_id: id };
+    try {
+      return mockCompose(db.timeline, body, me(), { user_id: me(), display_name: db.profiles[me()]?.display_name ?? me() });
+    } catch (e) {
+      throw new MockError((e as { status?: number }).status ?? 500, (e as Error).message);
+    }
   }],
   ["GET", /^\/requests\/interviews$/, () => (db.requests.some((r) => r.status === "accepted")
     ? [{ id: "iv1", kind: "pair", conversation_id: "dm:12,31,99", jitsi_url: "/meet/interview/iv1", status: "open",
@@ -236,6 +238,11 @@ export async function mockHandle<T>(method: string, path: string, body?: unknown
       if (e instanceof MockError) throw new ApiError(e.status, e.message);
       throw e;
     }
+  }
+  const fs = feedSocialMock(db, method, path, body, me(), { user_id: me(), display_name: db.profiles[me()]?.display_name ?? me() });
+  if (fs.hit) {
+    if (fs.status) throw new ApiError(fs.status, fs.error ?? "Error");
+    return structuredClone(fs.out) as T;
   }
   for (const special of [notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, supportMock, securityMock, safetyMock, searchMock]) {
     const r = special(method, path, body, me(), query ?? {});
