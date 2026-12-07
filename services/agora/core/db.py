@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Iterator, Sequence
 from datetime import datetime
 from typing import Any
 
 import numpy as np
 from sqlalchemy import DateTime, Float, String, create_engine, select
+from sqlalchemy import event as sa_event
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -135,14 +137,50 @@ _engine: Engine | None = None
 _SessionLocal: sessionmaker[Session] | None = None
 
 
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, "") or default)
+    except ValueError:
+        return default
+
+
+def pool_options() -> dict[str, Any]:
+    """Explicit pool sizing (audit H5). One uvicorn process serves every request from one pool, so size it for the
+    expected concurrency: AGORA_DB_POOL_SIZE (default 10), AGORA_DB_MAX_OVERFLOW (default 20),
+    AGORA_DB_POOL_TIMEOUT seconds to wait for a free connection before failing (default 10, so an exhausted pool
+    answers with an error instead of hanging), AGORA_DB_POOL_RECYCLE seconds (default 1800)."""
+    return {"pool_size": max(1, _env_int("AGORA_DB_POOL_SIZE", 10)),
+            "max_overflow": max(0, _env_int("AGORA_DB_MAX_OVERFLOW", 20)),
+            "pool_timeout": max(1, _env_int("AGORA_DB_POOL_TIMEOUT", 10)),
+            "pool_recycle": max(60, _env_int("AGORA_DB_POOL_RECYCLE", 1800))}
+
+
+def _sqlite_savepoints(engine: Engine) -> None:
+    """SQLAlchemy's documented pysqlite recipe: the stdlib driver's own transaction handling breaks SAVEPOINT (a
+    savepoint opened before any write starts a transaction the driver does not know about, and its RELEASE commits
+    it). Let SQLAlchemy emit BEGIN itself. With StaticPool (tests) sessions share one connection, so BEGIN is
+    skipped when that connection is already inside a transaction."""
+
+    @sa_event.listens_for(engine, "connect")
+    def _connect(dbapi_connection: Any, _record: Any) -> None:
+        dbapi_connection.isolation_level = None
+
+    @sa_event.listens_for(engine, "begin")
+    def _begin(conn: Any) -> None:
+        if not conn.connection.dbapi_connection.in_transaction:
+            conn.exec_driver_sql("BEGIN")
+
+
 def make_engine(url: str) -> Engine:
     if url.startswith("sqlite"):
         kwargs: dict[str, Any] = {"connect_args": {"check_same_thread": False}}
         if ":memory:" in url or url.endswith("://"):
             kwargs["poolclass"] = StaticPool
-        return create_engine(url, **kwargs)
+        sqlite_engine = create_engine(url, **kwargs)
+        _sqlite_savepoints(sqlite_engine)
+        return sqlite_engine
     global PGVECTOR
-    engine = create_engine(url, pool_pre_ping=True)
+    engine = create_engine(url, pool_pre_ping=True, **pool_options())
     if engine.dialect.name == "postgresql":
         PGVECTOR = _probe_pgvector(engine)
     return engine
@@ -182,7 +220,22 @@ def get_db() -> Iterator[Session]:
         db.close()
 
 
-def init_db() -> None:
-    """Create all tables. Migrations (Alembic) replace this before production."""
+def create_all_enabled() -> bool:
+    """create_all runs only for tests (AGORA_ENV=test) or when AGORA_DB_CREATE_ALL=1 is set explicitly (local dev).
+    Everywhere else the schema comes from Alembic (`alembic upgrade head`, the compose `migrate` service), so a
+    model change without a migration fails loudly instead of being papered over (audit M6; CI runs `alembic check`
+    in tests/core/test_migrations.py)."""
+    flag = os.environ.get("AGORA_DB_CREATE_ALL", "").strip().lower()
+    if flag in ("0", "false", "no"):
+        return False
+    return flag in ("1", "true", "yes") or get_settings().env == "test"
+
+
+def init_db() -> bool:
+    """Create missing tables when `create_all_enabled()`; returns whether it ran. Always opens the engine (so the
+    pgvector probe runs at startup)."""
     engine = get_engine()  # make_engine already probed/created the pgvector extension on Postgres
+    if not create_all_enabled():
+        return False
     Base.metadata.create_all(engine)
+    return True

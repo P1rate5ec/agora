@@ -160,13 +160,18 @@ def _run_after_commit(session: Session, ids: list[str]) -> None:
 
 @sa_event.listens_for(Session, "after_commit")
 def _on_commit(session: Session) -> None:
+    if session.in_nested_transaction():  # `after_commit` also fires when a SAVEPOINT is released: not a real commit
+        return
     ids = session.info.pop(_PENDING, None)
     if ids:
         _run_after_commit(session, ids)
 
 
-@sa_event.listens_for(Session, "after_rollback")
-def _on_rollback(session: Session) -> None:
-    session.info.pop(_PENDING, None)
+@sa_event.listens_for(Session, "after_soft_rollback")
+def _on_rollback(session: Session, previous_transaction: Any) -> None:
+    # Outermost rollback only: `after_rollback` also fires for a rolled-back SAVEPOINT (a failed event handler or
+    # side-effect handler), which must not drop the transaction's other pending side effects.
+    if previous_transaction.parent is None:
+        session.info.pop(_PENDING, None)
 
 
