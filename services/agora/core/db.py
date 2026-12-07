@@ -155,20 +155,27 @@ def pool_options() -> dict[str, Any]:
             "pool_recycle": max(60, _env_int("AGORA_DB_POOL_RECYCLE", 1800))}
 
 
+_SQLITE_TXN_STARTERS = ("insert", "update", "delete", "replace", "savepoint")
+
+
 def _sqlite_savepoints(engine: Engine) -> None:
-    """SQLAlchemy's documented pysqlite recipe: the stdlib driver's own transaction handling breaks SAVEPOINT (a
-    savepoint opened before any write starts a transaction the driver does not know about, and its RELEASE commits
-    it). Let SQLAlchemy emit BEGIN itself. With StaticPool (tests) sessions share one connection, so BEGIN is
-    skipped when that connection is already inside a transaction."""
+    """Variant of SQLAlchemy's pysqlite savepoint recipe. The stdlib driver's own transaction handling breaks
+    SAVEPOINT: a savepoint opened before any write starts a transaction the driver does not know about, and its
+    RELEASE commits it. So the driver's handling is switched off and BEGIN is emitted here, before the first write
+    OR savepoint of a transaction (the driver's own rule plus savepoints). Plain reads still run outside a
+    transaction, as before: emitting BEGIN on the first SELECT (the full recipe) makes every reader hold a lock
+    until it commits, and concurrent sessions on a file database then fail with "database is locked". With
+    StaticPool (tests) sessions share one connection, so BEGIN is skipped when it is already in a transaction."""
 
     @sa_event.listens_for(engine, "connect")
     def _connect(dbapi_connection: Any, _record: Any) -> None:
         dbapi_connection.isolation_level = None
 
-    @sa_event.listens_for(engine, "begin")
-    def _begin(conn: Any) -> None:
-        if not conn.connection.dbapi_connection.in_transaction:
-            conn.exec_driver_sql("BEGIN")
+    @sa_event.listens_for(engine, "before_cursor_execute")
+    def _begin_before_write(conn: Any, _cursor: Any, statement: str, *_args: Any) -> None:
+        dbapi = conn.connection.dbapi_connection
+        if not dbapi.in_transaction and statement.lstrip()[:9].lower().startswith(_SQLITE_TXN_STARTERS):
+            dbapi.execute("BEGIN")
 
 
 def make_engine(url: str) -> Engine:
