@@ -159,7 +159,12 @@ await step("Ada sees the post folded behind its warning, opens it and sees the p
   assert(!(await card.getByText(postText).isVisible()), "body visible before opening the warning");
   await card.getByRole("button", { name: "Show post" }).click();
   await card.getByRole("img", { name: "A purple gradient test card" }).waitFor({ timeout: 15000 });
-  const loaded = await card.getByRole("img", { name: "A purple gradient test card" }).evaluate((img) => img.complete && img.naturalWidth > 0);
+  const img = card.getByRole("img", { name: "A purple gradient test card" });
+  let loaded = false;
+  for (let i = 0; i < 30 && !loaded; i++) {  // the engine makes the preview in the background
+    loaded = await img.evaluate((el) => el.complete && el.naturalWidth > 0);
+    if (!loaded) await page.waitForTimeout(1000);
+  }
   assert(loaded, "the photo did not load in the browser (CSP or media host)");
   await shot(page, "02-ada-home-cw-open-photo");
 });
