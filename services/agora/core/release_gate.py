@@ -47,8 +47,16 @@ def module_for_path(path: str) -> str | None:
     return seg if seg in release.state().modules else None
 
 
+RATE_LIMITED = object()  # _principal_for: the caller is over the per-member rate limit
+
+
 def _principal_for(scope: dict[str, Any]) -> Any | None:
-    """Resolve the caller like `get_principal` (same token rules, same database), or None when it would fail."""
+    """Resolve the caller like `get_principal` (same token rules, same database), or None when it would fail.
+
+    The per-member rate limit is counted once per request: `auth._check_user_rate` marks the request's state, and
+    Starlette keeps that state in `scope["state"]`, which the route's own `get_principal` sees (review finding 8).
+    Any failure, including a failed commit of the session (a first-seen user row), denies with the gate's 404
+    instead of escaping as a 500."""
     from starlette.requests import Request
 
     from .auth import _principal
@@ -58,20 +66,29 @@ def _principal_for(scope: dict[str, Any]) -> Any | None:
     authorization = headers.get(b"authorization", b"").decode("latin-1") or None
     if not authorization:
         return None
+    scope.setdefault("state", {})
     app = scope.get("app")
     dep = getattr(app, "dependency_overrides", {}).get(get_db, get_db)
-    gen = dep()
-    db = next(gen)
-    principal = None
+    try:
+        gen = dep()
+        db = next(gen)
+    except Exception:  # noqa: BLE001 - no database: fail closed
+        log.exception("release gate: could not open a session")
+        return None
+    principal: Any = None
     try:
         principal = _principal(authorization, db, allow_banned=False, request=Request(scope))
-    except Exception:  # noqa: BLE001 - any failure to identify the caller denies (fail closed)
+    except Exception as exc:  # noqa: BLE001 - any failure to identify the caller denies (fail closed)
+        # Over the per-member limit: answer 429 as every other route does (the limit spans all routes, so this
+        # tells nothing about the gated module).
+        principal = RATE_LIMITED if getattr(exc, "status_code", None) == 429 else None
+    try:
+        next(gen)  # commit (a first-seen user row) and close
+    except StopIteration:
+        pass
+    except Exception:  # noqa: BLE001 - the commit failed: deny (404), never a 500 from the gate
+        log.exception("release gate: session commit failed")
         principal = None
-    finally:
-        try:
-            next(gen)  # commit (a first-seen user row) and close
-        except StopIteration:
-            pass
     return principal
 
 
@@ -92,6 +109,9 @@ class ReleaseGateMiddleware:
             from starlette.concurrency import run_in_threadpool
 
             principal = await run_in_threadpool(_principal_for, scope)
+            if principal is RATE_LIMITED:
+                await _too_many(scope, send)
+                return
             allowed = release.may_use(module, principal)
         if allowed:
             await self.app(scope, receive, send)
@@ -118,6 +138,17 @@ def _tripwire(scope: dict[str, Any]) -> None:
         check(_bearer(scope), Request(scope))
     except Exception:
         log.exception("tripwire check on a gated route failed")
+
+
+async def _too_many(scope: dict[str, Any], send: Any) -> None:
+    if scope["type"] == "websocket":
+        await send({"type": "websocket.close", "code": 1013})
+        return
+    body = b'{"detail":"too many requests"}'
+    await send({"type": "http.response.start", "status": 429,
+                "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode()),
+                            (b"retry-after", b"60")]})
+    await send({"type": "http.response.body", "body": body})
 
 
 async def _deny(scope: dict[str, Any], send: Any) -> None:
