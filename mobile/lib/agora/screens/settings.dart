@@ -200,8 +200,8 @@ class NotificationPrefsScreen extends StatelessWidget {
             ],
             const Divider(),
             SwitchListTile(value: prefs.pushIncludeBody,
-              title: const Text('Show message text in push notifications'),
-              subtitle: const Text('Off: only a title is sent through Apple/Google'),
+              title: const Text('Show previews in push notifications'),
+              subtitle: const Text('Names and message text. Off: only "New message on Agora" goes through Apple/Google'),
               onChanged: (v) => save(() => api.updateNotificationPrefs(pushIncludeBody: v))),
             ListTile(title: const Text('Quiet hours'),
               subtitle: Text(prefs.quietStart == null ? 'Off'
