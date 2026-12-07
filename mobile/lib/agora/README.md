@@ -98,12 +98,19 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
   `infra/branding/glyphs.json`) for navigation destinations and list leadings; action buttons (reply, boost, close...)
   keep Material icons. Upstream Zulip screens are untouched. No CJK font is bundled (system fallback).
 
-## Sign-out and shared phones (audit N6)
-`auth/device_wipe.dart`: Sign out (and Sign out everywhere, which first calls `POST /v1/security/sign-out-everywhere`)
-unregisters push and deletes the platform token, logs out every chat (Zulip) account, revokes the feed token, deletes
-every secure-storage key (vault seed, remembered calls, owner marker), clears image and feature caches, then drops
-the Agora tokens. At each sign-in the gate compares `agora.device.owner` with `GET /v1/account/me` and wipes data of
-another (or unknown) member before showing anything.
+## Sign-out and shared phones (audit N6, review R1/R2/R6)
+`auth/device_wipe.dart`. Sign out asks first, then unregisters push and deletes the platform token, logs out every
+chat (Zulip) account, revokes the feed token, deletes secure-storage keys (remembered calls, ...), clears image and
+feature caches, then drops the Agora tokens. The vault private seed is never backed up by the phone, so it is kept
+under an owner-scoped key (`agora.vault.x25519_seed.<user id>`) together with the owner marker `agora.device.owner`;
+the confirmation explains this and offers "Also remove my vault key from this phone". Sign out everywhere (lost or
+stolen device elsewhere) first calls `POST /v1/security/sign-out-everywhere`, asks the same question and warns that
+without a copy elsewhere entries locked to the key cannot be opened again. Delete account removes everything.
+At each sign-in the gate compares `agora.device.owner` with `GET /v1/account/me`: another member's data is wiped
+before anything is shown (including the previous owner's vault seed); with no marker (fresh install, or an upgrade
+from a version before the marker) the member is recorded as owner and nothing is wiped. A seed under the old
+unscoped key is moved under the owner's key. After "Sign in again" (vault key replacement) the app checks that the
+same member came back; a different member is signed out at once and the pending replacement is dropped.
 
 ## Launch features
 `features/launch_features.dart` reads `GET /v1/features`; non-core tools (Tools screen, group assistant, Second

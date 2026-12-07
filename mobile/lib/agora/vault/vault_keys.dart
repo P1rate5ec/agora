@@ -1,4 +1,5 @@
 import '../api/json_http.dart';
+import '../auth/device_wipe.dart' show deviceOwnerKey;
 import '../auth/token_store.dart';
 import '../features/features_client.dart';
 import 'vault_crypto.dart';
@@ -43,10 +44,29 @@ class VaultKeys {
 
   final TokenStore store;
   final FeaturesClient client;
+  /// Where the seed lived before it was tied to the device owner (still used when no owner is recorded).
   static const key = 'agora.vault.x25519_seed';
 
+  /// The seed of [owner] (an Agora user id). Kept across a normal sign-out on this phone; deleted when another
+  /// member signs in here, on delete account, or on request (auth/device_wipe.dart).
+  static String keyFor(String owner) => '$key.$owner';
+
+  /// The storage key for the member who owns this phone's data (`agora.device.owner`).
+  Future<String> _slot() async {
+    final owner = await store.read(deviceOwnerKey);
+    if (owner == null) return key;
+    final scoped = keyFor(owner);
+    final legacy = await store.read(key);
+    if (legacy != null) {
+      if (await store.read(scoped) == null) await store.write(scoped, legacy);
+      await store.delete(key);
+    }
+    return scoped;
+  }
+
   Future<VaultIdentity> identity() async {
-    final saved = await store.read(key);
+    final slot = await _slot();
+    final saved = await store.read(slot);
     if (saved != null) return VaultIdentity.fromSeed(unb64(saved));
     final id = await VaultIdentity.generate();
     try {
@@ -54,7 +74,7 @@ class VaultKeys {
     } on AgoraApiException catch (e) {
       throw _translate(e, id);
     }
-    await store.write(key, b64(id.seed));
+    await store.write(slot, b64(id.seed));
     return id;
   }
 
@@ -67,13 +87,13 @@ class VaultKeys {
     } on AgoraApiException catch (e) {
       throw _translate(e, pending);
     }
-    await store.write(key, b64(pending.seed));
+    await store.write(await _slot(), b64(pending.seed));
     return pending;
   }
 
   /// This phone's key fingerprint, or null before a key exists here.
   Future<String?> localFingerprint() async {
-    final saved = await store.read(key);
+    final saved = await store.read(await _slot());
     if (saved == null) return null;
     return vaultFingerprint((await VaultIdentity.fromSeed(unb64(saved))).publicKeyB64);
   }
