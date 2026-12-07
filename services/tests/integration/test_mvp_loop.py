@@ -10,6 +10,7 @@ from sqlalchemy import select
 from agora.core.config import get_settings
 from agora.core.models import User
 from agora.modules.account import webhook
+from tests.agents.chat_helpers import post as chat_post
 from tests.conftest import auth
 
 WORKS_A = [{"external_id": "W1", "doi": "10.1/a1", "title": "Graph neural networks for protein folding",
@@ -45,7 +46,9 @@ def onboard(client, uid: str, name: str, fields: list[str], methods: list[str], 
     assert client.post("/v1/account/confirm-age", headers=h, json={"birth_date": "1990-01-01"}).status_code == 200
     steps = [
         ("basics", {"display_name": name, "bio": f"{name} studies graph neural networks", "languages": ["English"]}),
-        ("research", {"fields": fields, "methods": methods, "topics": topics}),
+        # public research fields, so a stranger's suggestion card may name them (third-pass N4)
+        ("research", {"fields": fields, "methods": methods, "topics": topics,
+                      "visibility": {"fields": "public", "methods": "public", "topics": "public"}}),
         ("goals", {"career_stage": "postdoc", "goals": ["collaborate"]}),
         ("open", {"open_questions": ["How do message passing networks scale?"]}),
     ]
@@ -149,8 +152,9 @@ def _group_part(world, a: str, b: str) -> None:
     channel = db.get(Group, gid).zulip_channel_id
     assert channel and sorted(chat.channels[channel]["members"]) == sorted(db.get(User, u).zulip_user_id for u in (a, b))
     assert client.post(f"/v1/agents/groups/{gid}/assistant", headers=auth(a), json={"enabled": True}).status_code == 200
-    chat.send_as_user(db.get(User, a).zulip_user_id, channel, "Let us read the AlphaFold paper first.", topic="general")
-    chat.send_as_user(db.get(User, b).zulip_user_id, channel, "Agreed, then message passing on contact maps.", topic="general")
+    # posted as the members, with real engine timestamps (AI context is forward-only per sender, third-pass N9)
+    chat_post(chat, channel, "general", db.get(User, a), "Let us read the AlphaFold paper first.")
+    chat_post(chat, channel, "general", db.get(User, b), "Agreed, then message passing on contact maps.")
     r = client.post(f"/v1/agents/groups/{gid}/ask", headers=auth(b), json={"text": "summarize", "topic": "general", "post": True})
     assert r.status_code == 200, r.text
     assert "AlphaFold" in r.json()["answer"] and r.json()["delivered"] == "posted"

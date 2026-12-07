@@ -35,13 +35,13 @@ def on_chat_message(db: Session, p: dict[str, Any]) -> None:
     name = ""
     if sender and (u := db.get(User, sender)):
         name = u.display_name
-    text = str(p.get("text") or "")
     for rid in dict.fromkeys(p.get("recipient_user_ids") or []):
         if rid == sender or (sender and _blocked(db, rid, sender)):
             continue
         ref = f"chat:{p['message_id']}" if p.get("message_id") else None
+        # Audit N12: a reference, never the text: the app shows the message from the chat engine after unlock.
         service.deliver(db, rid, "chat.message", f"New message from {name}" if name else "New message",
-                        text[:200], {k: p[k] for k in ("message_id", "group_id", "stream", "topic") if k in p} | {"sender_id": sender},
+                        "", {k: p[k] for k in ("message_id", "group_id", "stream", "topic") if k in p} | {"sender_id": sender},
                         source="chat", ref=ref)
 
 

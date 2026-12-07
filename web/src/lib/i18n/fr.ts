@@ -185,7 +185,7 @@ export const fr: Record<MessageKey, string> = {
   "settings.ai.save": "Enregistrer les paramètres d'IA",
   "settings.ai.saved": "Paramètres d'IA enregistrés.",
   "settings.notif.title": "Notifications",
-  "settings.notif.body": "Afficher le texte des messages dans les notifications poussées",
+  "settings.notif.body": "Afficher les aperçus dans les notifications poussées (noms et texte ; désactivé : seulement « Nouveau message sur Agora »)",
   "settings.notif.defaults": "Par défaut : notifications dans l'appli et poussées activées, résumé par courriel désactivé. Modifiez-les par type ci-dessous.",
   "settings.notif.kind.connect_request": "Demandes de contact",
   "settings.notif.kind.request_accepted": "Contacts acceptés",

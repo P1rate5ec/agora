@@ -3,6 +3,7 @@ from agora.core.models import User
 from agora.modules.agents import api as agents_api
 from agora.modules.agents import runtime as rt
 from agora.modules.agents.models import AuditLog, Usage
+from tests.agents.chat_helpers import post
 from tests.conftest import auth
 
 
@@ -46,7 +47,7 @@ def test_mention_posts_labelled_reply(db, make_user, chat, fake_llm):
     from agora.modules.agents import assistant
 
     assistant.set_assistant(db, g.id, a.id, True)
-    chat.send_channel_message(g.zulip_channel_id, "t1", "We read Smith 2020 today")
+    post(chat, g.zulip_channel_id, "t1", a, "We read Smith 2020 today")
     fake_llm.responses.append("Summary: Smith 2020")
     events.publish(db, "chat.message", {"message_id": "m1", "user_id": a.id, "group_id": g.id, "topic": "t1",
                                         "text": "@assistant summarize"})
@@ -90,7 +91,7 @@ def test_summarize_api_and_budget_hard_stop(db, make_user, chat, fake_llm):
     from agora.modules.agents import assistant
 
     assistant.set_assistant(db, g.id, a.id, True)
-    chat.send_channel_message(g.zulip_channel_id, "t", "hello world")
+    post(chat, g.zulip_channel_id, "t", a, "hello world")
     assert agents_api.group_assistant_summarize(db, g.id, "t")
     rt.set_budget(db, "group", g.id, daily_tokens=10)
     import pytest

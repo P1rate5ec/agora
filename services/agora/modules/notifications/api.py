@@ -44,7 +44,12 @@ def send_digests(db: Session, now=None) -> dict[str, int]:
     return mail.send_digests(db, now=now)
 
 
-PERIODIC_JOBS = [("notifications.email_digest", send_digests, 3600)]
+def prune_items(db: Session, now=None) -> dict[str, int]:
+    """Job (daily): notification retention and clearing of legacy stored chat text (audit N12)."""
+    return service.prune_items(db, now=now)
+
+
+PERIODIC_JOBS = [("notifications.email_digest", send_digests, 3600), ("notifications.prune_items", prune_items, 86400)]
 
 
 def recent(db: Session, user_id: str, limit: int = 20, unread_only: bool = False) -> list[dict]:

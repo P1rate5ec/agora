@@ -183,7 +183,7 @@ export const en = {
   "settings.ai.save": "Save AI settings",
   "settings.ai.saved": "AI settings saved.",
   "settings.notif.title": "Notifications",
-  "settings.notif.body": "Show message text in push notifications",
+  "settings.notif.body": "Show previews in push notifications (names and message text; off: only \"New message on Agora\")",
   "settings.notif.defaults": "Defaults: in-app and push on, email digest off. Change them per kind below.",
   "settings.notif.kind.connect_request": "Connect requests",
   "settings.notif.kind.request_accepted": "Accepted connections",

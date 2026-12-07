@@ -67,3 +67,12 @@ Also the forked app must register its tokens with Zulip so Zulip knows them. Nee
 
 ## Stubbed
 Real network transports untested (SMTP server, browser push services).
+
+## Lock-screen privacy (third-pass audit N12, `pushprivacy.py`)
+- Push title is generic by default ("New message on Agora", "New activity on Agora", "New notification on Agora"); no
+  body. The member's `push_include_body` setting ("Show previews") sends the real title and body. The member's own test
+  notification keeps its fixed title.
+- Chat notifications store no message text (reference only). Job `notifications.prune_items` (daily): deletes items older
+  than 180 days and clears chat text stored before this change.
+- Chat-engine relay: the iOS `aps.alert` is replaced by a generic line unless the device's member allows previews
+  (Android payloads are app-rendered data; content is already redacted by the engine setting).
