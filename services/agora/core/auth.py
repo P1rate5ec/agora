@@ -5,9 +5,15 @@ and publishes `user.created`, which the account module uses to provision Zulip a
 """
 from __future__ import annotations
 
+import base64
+import ipaddress
+import json
 import logging
+import threading
+import time
 from dataclasses import dataclass, field
 from functools import lru_cache
+from urllib.parse import urlsplit
 
 import jwt
 from fastapi import Depends, Header, HTTPException, Request
@@ -16,7 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import events
-from .config import get_settings
+from .config import Settings, get_settings
 from .db import get_db, session_factory
 from .models import User
 
@@ -38,17 +44,103 @@ class Principal:
         return bool({"admin", "moderator"} & self.roles)
 
 
+JWT_ALGORITHMS = ("RS256", "ES256")
+MAX_TOKEN_CHARS = 8192
+JWKS_FAILURE_SECONDS = 30.0  # after a failed JWKS fetch, reject at once for this long instead of refetching
+_B64URL = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+_jwks_lock = threading.Lock()
+_jwks_down_until = 0.0
+
+
+class MalformedToken(ValueError):
+    """The bearer token is not a JWT Agora could ever accept (rejected before any key lookup)."""
+
+
 @lru_cache
 def _jwks_client() -> jwt.PyJWKClient:
     s = get_settings()
     url = s.oidc_jwks_url or f"{s.oidc_issuer.rstrip('/')}/protocol/openid-connect/certs"
-    return jwt.PyJWKClient(url, cache_keys=True)
+    return jwt.PyJWKClient(url, cache_keys=True, timeout=5)
+
+
+def precheck_jwt(token: str) -> dict:
+    """Audit H6: cheap structural checks so junk tokens never reach the JWKS client. Returns the JWT header.
+    Requires 3 non-empty base64url segments, a JSON header with an accepted `alg` and a string `kid`."""
+    if not token or len(token) > MAX_TOKEN_CHARS:
+        raise MalformedToken("bad length")
+    parts = token.split(".")
+    if len(parts) != 3 or not all(parts) or any(set(p) - _B64URL for p in parts):
+        raise MalformedToken("not three base64url segments")
+    try:
+        header = json.loads(base64.urlsafe_b64decode(parts[0] + "=" * (-len(parts[0]) % 4)))
+    except (ValueError, UnicodeDecodeError) as exc:
+        raise MalformedToken("bad header") from exc
+    if not isinstance(header, dict) or header.get("alg") not in JWT_ALGORITHMS:
+        raise MalformedToken("bad alg")
+    kid = header.get("kid")
+    if not isinstance(kid, str) or not kid or len(kid) > 256:
+        raise MalformedToken("missing kid")
+    return header
+
+
+def _signing_key(token: str) -> object:
+    global _jwks_down_until
+    if time.monotonic() < _jwks_down_until:
+        raise jwt.PyJWKClientConnectionError("JWKS unavailable (cached failure)")
+    try:
+        return _jwks_client().get_signing_key_from_jwt(token).key
+    except jwt.PyJWKClientConnectionError:
+        with _jwks_lock:
+            _jwks_down_until = time.monotonic() + JWKS_FAILURE_SECONDS
+        raise
 
 
 def decode_token(token: str) -> dict:
     s = get_settings()
-    key = _jwks_client().get_signing_key_from_jwt(token).key
-    return jwt.decode(token, key, algorithms=["RS256", "ES256"], audience=s.oidc_audience, issuer=s.oidc_issuer)
+    precheck_jwt(token)
+    key = _signing_key(token)
+    return jwt.decode(token, key, algorithms=list(JWT_ALGORITHMS), audience=s.oidc_audience, issuer=s.oidc_issuer)
+
+
+# ---- dev tokens (audit M5) ------------------------------------------------------------------------------------
+DEV_ENVS = ("dev", "test")
+_LOCAL_NAMES = ("localhost", "127.0.0.1", "::1")
+
+
+def _host_is_local(host: str | None) -> bool:
+    host = (host or "").strip().strip("[]").lower()
+    if host in _LOCAL_NAMES or host.endswith(".localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def url_is_local(url: str) -> bool:
+    return _host_is_local(urlsplit(url).hostname)
+
+
+def dev_auth_problems(s: Settings) -> list[str]:
+    """Startup refusal: dev tokens ("Bearer dev:<user_id>") need no password, so they may only exist on a machine
+    that is not reachable as a public site. `create_app` refuses to start with these problems."""
+    if s.dev_auth and not url_is_local(s.public_base_url):
+        return [(f"AGORA_DEV_AUTH is on but AGORA_PUBLIC_BASE_URL ({s.public_base_url}) is not a local address: "
+                 "dev tokens are only for a developer's own machine")]
+    return []
+
+
+def dev_auth_allowed(request: Request | None) -> bool:
+    """Dev tokens work only when AGORA_DEV_AUTH is on, AGORA_ENV is dev or test, AND either the public base URL is
+    local or the request comes from a loopback address (Starlette's TestClient reports the host "testclient",
+    accepted only with AGORA_ENV=test)."""
+    s = get_settings()
+    if not s.dev_auth or s.env not in DEV_ENVS:
+        return False
+    if url_is_local(s.public_base_url):
+        return True
+    host = request.client.host if request is not None and request.client else None
+    return _host_is_local(host) or (s.env == "test" and host == "testclient")
 
 
 def _unauthorized(why: str) -> HTTPException:
@@ -126,14 +218,24 @@ def _deactivated_may(request: Request | None) -> bool:
     return any(request.method == m and path.endswith(p) for m, p in DEACTIVATED_ROUTES)
 
 
+def _check_user_rate(request: Request | None, user_id: str) -> None:
+    """Per-member rate limit (audit H6), counted once per request."""
+    if request is None or getattr(request.state, "agora_user_rate_checked", False):
+        return
+    request.state.agora_user_rate_checked = True
+    from .http import check_user_rate
+
+    if not check_user_rate(request, user_id):
+        raise HTTPException(status_code=429, detail="too many requests", headers={"Retry-After": "60"})
+
+
 def _principal(authorization: str | None, db: Session, allow_banned: bool, request: Request | None = None) -> Principal:
     if not authorization or not authorization.lower().startswith("bearer "):
         raise _unauthorized("missing bearer token")
     token = authorization.split(" ", 1)[1].strip()
-    s = get_settings()
 
     if token.startswith("dev:"):
-        if not s.dev_auth or s.env == "production":
+        if not dev_auth_allowed(request):
             raise _unauthorized("dev tokens are disabled")
         parts = token.split(":")
         user = db.get(User, parts[1])
@@ -161,6 +263,7 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
         roles.add("banned")
     if user.is_admin and user.status != "banned":
         roles.add("admin")
+    _check_user_rate(request, user.id)
     return Principal(user_id=user.id, roles=roles, is_agent=user.is_agent)
 
 

@@ -15,6 +15,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 
 import agora.modules
+from agora.core import groups as _core_groups  # noqa: F401  (registers the chat side-effect handlers)
 from agora.core import models as _core_models  # noqa: F401
 from agora.core.config import get_settings
 from agora.core.db import init_db
@@ -66,13 +67,16 @@ def load_modules(app: FastAPI | None = None) -> list[str]:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_db()
+    if not init_db():
+        log.info("schema is managed by Alembic (create_all off; AGORA_DB_CREATE_ALL=1 enables it for local dev)")
     yield
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    problems = settings.problems()
+    from agora.core.auth import dev_auth_problems
+
+    problems = settings.problems() + dev_auth_problems(settings)
     if problems:  # e.g. dev_auth or the default webhook secret in production: refuse to start
         raise RuntimeError("unsafe settings: " + "; ".join(problems))
     docs = settings.docs_enabled
