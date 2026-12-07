@@ -5,21 +5,26 @@ import 'package:http/http.dart' as http;
 import 'api/agora_client.dart';
 import 'api/json_http.dart';
 import 'api/mastodon.dart';
+import 'auth/device_wipe.dart';
 import 'auth/mastodon_token_provider.dart';
 import 'auth/oidc_browser.dart';
 import 'auth/token_provider.dart';
 import 'auth/token_store.dart';
 import 'config.dart';
 import 'features/features_client.dart';
+import 'features/launch_features.dart';
 import '../notifications/receive.dart';
 import 'push/push.dart';
 
 /// The Agora-side clients, made available to Agora screens.
 class AgoraServices {
   AgoraServices({required this.agora, required this.mastodon, required this.tokens,
-    TokenStore? store, PushService? push, FeaturesClient? features, this.mastodonTokens})
+    TokenStore? store, PushService? push, FeaturesClient? features, this.mastodonTokens,
+    ChatSessions? chat, LaunchFeatures? launchFeatures})
     : store = store ?? MemoryTokenStore(),
       features = features ?? FeaturesClient(agora.http),
+      chat = chat ?? ZulipChatSessions(),
+      launchFeatures = launchFeatures ?? LaunchFeatures(agora.http),
       push = push ?? PushService(agora: agora, source: NoPushTokenSource());
 
   factory AgoraServices.fromConfig(AgoraConfig config, {http.Client? client}) {
@@ -58,6 +63,12 @@ class AgoraServices {
   final TokenStore store;
   final PushService push;
   final FeaturesClient features;
+
+  /// The chat accounts on this phone (logged out on sign-out, auth/device_wipe.dart).
+  final ChatSessions chat;
+
+  /// Features enabled for this member (`GET /v1/features`); core only until known.
+  final LaunchFeatures launchFeatures;
 
   /// Mastodon OAuth token (Keycloak mode); null when Mastodon shares [tokens] (dev mode, tests).
   final TokenProvider? mastodonTokens;

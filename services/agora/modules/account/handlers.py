@@ -82,14 +82,14 @@ def _feed_privacy(db: Session, payload: dict[str, Any]) -> None:
 
 
 @subscribe("user.age_checked")
-def on_age_checked(db: Session, payload: dict[str, Any]) -> None:
+def on_age_checked_membership(db: Session, payload: dict[str, Any]) -> None:
     """Now eligible: grant the role; lock a younger member's already linked feed; unsuspend an unlinked feed account
     that the orphan sweep suspended before the check (remote.sync applies the current status)."""
     uid = payload["user_id"]
     membership.sync_role(db, uid)
     membership.sync_feed_privacy(db, uid)
     user = db.get(User, uid)
-    if user is not None:
+    if user is not None and not (user.zulip_user_id or user.mastodon_account_id):  # linked: on_age_checked syncs
         remote.sync(db, user)
 
 

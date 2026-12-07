@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/agora_models.dart';
 import '../api/mvp_models.dart';
+import '../auth/device_wipe.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import 'about.dart';
@@ -51,15 +52,29 @@ class SettingsScreen extends StatelessWidget {
           onTap: () => _go(context, const ModerationPolicyScreen())),
         ListTile(leading: const AgoraGlyph('star'), title: const Text('About Agora'),
           onTap: () => _go(context, const AboutAgoraScreen())),
-        ListTile(leading: const AgoraGlyph('withdraw'), title: const Text('Sign out'),
-          onTap: () async {
-            await s.push.stop();
-            await s.mastodonTokens?.signOut();
-            await s.tokens.signOut();
-            if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
-          }),
+        ListTile(key: const Key('sign-out'), leading: const AgoraGlyph('withdraw'), title: const Text('Sign out'),
+          subtitle: const Text('Removes your chats, feed and keys from this phone'),
+          onTap: () => _signOut(context)),
+        ListTile(key: const Key('sign-out-everywhere'), leading: const AgoraGlyph('protect'),
+          title: const Text('Sign out everywhere'),
+          subtitle: const Text('Ends every session on every device, then signs out here'),
+          onTap: () => _signOut(context, everywhere: true)),
       ]));
   }
+}
+
+/// Signs out and wipes this member's data from the phone (auth/device_wipe.dart). With
+/// [everywhere], the server ends every session first; if that fails nothing changes here.
+Future<void> _signOut(BuildContext context, {bool everywhere = false}) async {
+  final s = AgoraScope.of(context);
+  final nav = Navigator.of(context);
+  try {
+    await signOutAndWipe(s, everywhere: everywhere);
+  } catch (e) {
+    if (context.mounted) showAgoraSnack(context, 'Could not sign out everywhere: $e');
+    return;
+  }
+  if (nav.mounted) nav.popUntil((r) => r.isFirst);
 }
 
 /// Two confirmations; the server deletes the account and all module data.
@@ -77,8 +92,7 @@ Future<void> confirmDeleteAccount(BuildContext context) async {
   if (ok != true || !context.mounted) return;
   try {
     await s.agora.deleteAccount();
-    await s.push.stop();
-    await s.tokens.signOut();
+    await signOutAndWipe(s);
     if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
   } catch (e) {
     if (context.mounted) showAgoraSnack(context, 'Failed: $e');

@@ -34,7 +34,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 
 | Tab | Backend | Screen |
 |---|---|---|
-| Home | Mastodon `GET /api/v1/timelines/home`; post, reply, favourite, boost; "Discuss" calls our `POST /v1/feed/posts/{id}/discuss` | `HomeFeedScreen` |
+| Home | Our `GET /v1/feed/home` (Agora filters blocks, mutes and muted words; never the engine timeline directly, audit N18); new posts via `POST /v1/feed/posts`; reply, favourite, boost on Mastodon with the member's feed token; block of an Agora member via `POST /v1/moderation/blocks/{id}`; "Discuss" calls `POST /v1/feed/posts/{id}/discuss`; not connected: `POST /v1/account/feed/link` | `HomeFeedScreen` |
 | Discover | Our API: suggestion cards (swipe right = save, left = skip, Connect = request with a note, "why you match", shared methods/topics, cross-field badge); Requests sub-tab (accept/decline/withdraw) | `DiscoverScreen`, `RequestsScreen` |
 | Chats | Zulip API, via Zulip's own UI | `ZulipApp` (upstream) |
 | Notifications | Our `GET /v1/notifications` (server-merged); if it has no Mastodon rows, Mastodon's `GET /api/v1/notifications` is merged client-side | `NotificationsScreen` |
@@ -97,3 +97,14 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
 - Icons: Agora-owned screens use `widgets/agora_glyph.dart` (a kanji from `glyphs.dart`, generated from
   `infra/branding/glyphs.json`) for navigation destinations and list leadings; action buttons (reply, boost, close...)
   keep Material icons. Upstream Zulip screens are untouched. No CJK font is bundled (system fallback).
+
+## Sign-out and shared phones (audit N6)
+`auth/device_wipe.dart`: Sign out (and Sign out everywhere, which first calls `POST /v1/security/sign-out-everywhere`)
+unregisters push and deletes the platform token, logs out every chat (Zulip) account, revokes the feed token, deletes
+every secure-storage key (vault seed, remembered calls, owner marker), clears image and feature caches, then drops
+the Agora tokens. At each sign-in the gate compares `agora.device.owner` with `GET /v1/account/me` and wipes data of
+another (or unknown) member before showing anything.
+
+## Launch features
+`features/launch_features.dart` reads `GET /v1/features`; non-core tools (Tools screen, group assistant, Second
+Opinion, bots, assists) show only when enabled. Missing endpoint or any error: core only.
