@@ -86,6 +86,7 @@ x-agora-bridges: &agora-bridges
   AGORA_KEYCLOAK_ADMIN_REALM: ${AGORA_KEYCLOAK_ADMIN_REALM:-agora}
   AGORA_KEYCLOAK_ADMIN_CLIENT_ID: ${AGORA_KEYCLOAK_ADMIN_CLIENT_ID:-agora-security}
   AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET: ${AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET:-}
+  AGORA_KEYCLOAK_ADMIN_TOKEN_REALM: ${AGORA_KEYCLOAK_ADMIN_TOKEN_REALM:-}
 
 # Loaded by services that still need the secret groups (optional files: absent = empty).
 x-env-api-transitional: &env-api-transitional

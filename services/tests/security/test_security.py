@@ -142,6 +142,20 @@ def test_real_client_parses_admin_api():
     assert sum(1 for m, p in seen if p.endswith("/token")) == 1  # token cached
 
 
+def test_admin_token_can_come_from_another_realm():
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.url.path)
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 300})
+        return httpx.Response(200, json=[])
+
+    k = keycloak.KeycloakAdmin("http://kc", "agora", "c", "s", transport=httpx.MockTransport(handler), token_realm="master")
+    assert k.list_sessions("u1") == []
+    assert seen == ["/realms/master/protocol/openid-connect/token", "/admin/realms/agora/users/u1/sessions"]
+
+
 def _kc_event(client, sub, etype, ua="", ip="203.0.113.7", **details):
     body = {"type": etype, "userId": sub, "ipAddress": ip, "clientId": "agora-web", "time": 1_700_000_000_000,
             "details": {"user_agent": ua, **details}}

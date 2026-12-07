@@ -1,7 +1,10 @@
 """Keycloak admin REST client (sessions, credentials) and an in-memory fake.
 
 Settings (read here, not in core config): AGORA_KEYCLOAK_ADMIN_URL (server base, e.g. http://keycloak:8080),
-AGORA_KEYCLOAK_ADMIN_REALM (default "agora"), AGORA_KEYCLOAK_ADMIN_CLIENT_ID, AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET.
+AGORA_KEYCLOAK_ADMIN_REALM (default "agora"), AGORA_KEYCLOAK_ADMIN_CLIENT_ID, AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET,
+and optional AGORA_KEYCLOAK_ADMIN_TOKEN_REALM: the realm the client lives in and gets its token from (default: the
+same realm). Set it to "master" to use a master-realm confidential client limited to the agora realm's management
+roles, if the realm's own service-account token is refused by the admin API.
 The client is a confidential client in the agora realm with a service account holding realm-management roles
 view-users + manage-users (see infra/keycloak/CHANGES-security.md). Unset URL = the fake (tests, dev).
 """
@@ -51,8 +54,9 @@ def _credential(raw: dict[str, Any]) -> dict[str, Any]:
 
 class KeycloakAdmin:
     def __init__(self, base_url: str, realm: str, client_id: str, client_secret: str,
-                 transport: httpx.BaseTransport | None = None, timeout: float = 5.0) -> None:
+                 transport: httpx.BaseTransport | None = None, timeout: float = 5.0, token_realm: str = "") -> None:
         self.base, self.realm = base_url.rstrip("/"), realm
+        self.token_realm = token_realm or realm
         self.client_id, self.client_secret = client_id, client_secret
         self._http = httpx.Client(transport=transport, timeout=timeout)
         self._token: str = ""
@@ -62,7 +66,7 @@ class KeycloakAdmin:
         if self._token and time.monotonic() < self._token_exp - 30:
             return self._token
         try:
-            r = self._http.post(f"{self.base}/realms/{self.realm}/protocol/openid-connect/token",
+            r = self._http.post(f"{self.base}/realms/{self.token_realm}/protocol/openid-connect/token",
                                 data={"grant_type": "client_credentials", "client_id": self.client_id,
                                       "client_secret": self.client_secret})
         except httpx.HTTPError as exc:
@@ -82,6 +86,8 @@ class KeycloakAdmin:
             raise KeycloakUnavailable(type(exc).__name__) from exc
         if r.status_code == 404:
             return None
+        if r.status_code == 401:
+            self._token, self._token_exp = "", 0.0  # get a fresh token next time
         if r.status_code >= 400:
             raise KeycloakUnavailable(f"{method} {r.status_code}")
         return r.json() if r.content else None
@@ -153,7 +159,8 @@ def get_admin() -> KeycloakAdminLike:
         if url:
             _admin = KeycloakAdmin(url, os.environ.get("AGORA_KEYCLOAK_ADMIN_REALM", "agora"),
                                    os.environ.get("AGORA_KEYCLOAK_ADMIN_CLIENT_ID", "agora-security"),
-                                   os.environ.get("AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET", ""))
+                                   os.environ.get("AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET", ""),
+                                   token_realm=os.environ.get("AGORA_KEYCLOAK_ADMIN_TOKEN_REALM", ""))
         else:
             _admin = FakeKeycloakAdmin()
     return _admin

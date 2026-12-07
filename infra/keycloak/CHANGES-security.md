@@ -130,3 +130,24 @@ is broad, so keep the secret only in the API's env. API env: `AGORA_KEYCLOAK_ADM
    way" offering a recovery code once codes are set.
 3. Admin and moderator test accounts: still must present passkey/security key or app code.
 4. `GET /v1/security/overview` lists the credentials; a sign-in from a new browser creates a "New sign-in" notification.
+
+## If the admin API refuses the agora-security token (401)
+
+Seen on the test server (2026-12-07): `agora-security` gets a token, but every `/admin/realms/agora/...` call returns 401,
+while a master-realm admin token works. Before switching, capture the reason: decode the token (check `sub`, `azp`,
+`iss`, `typ`) and run Keycloak with `--log-level=INFO,org.keycloak.services:DEBUG` for one failing call.
+
+Fallback that avoids the realm's own service-account token: a confidential client in the **master** realm whose
+service account holds only the agora realm's management roles (`view-users`, `manage-users` on the master-realm
+client `agora-realm`).
+
+```bash
+kc() { /opt/keycloak/bin/kcadm.sh "$@"; }
+kc create clients -r master -s clientId=agora-security-admin -s publicClient=false -s serviceAccountsEnabled=true \
+  -s standardFlowEnabled=false -s directAccessGrantsEnabled=false -s secret="$KC_AGORA_SECURITY_CLIENT_SECRET"
+kc add-roles -r master --uusername service-account-agora-security-admin --cclientid agora-realm \
+  --rolename view-users --rolename manage-users
+```
+
+Then set `AGORA_KEYCLOAK_ADMIN_TOKEN_REALM=master` and `AGORA_KEYCLOAK_ADMIN_CLIENT_ID=agora-security-admin`
+(the admin calls still target `AGORA_KEYCLOAK_ADMIN_REALM`, default `agora`).
