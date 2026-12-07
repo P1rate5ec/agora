@@ -39,15 +39,16 @@ if [ -z "$(kc get clients -r $R -q clientId=agora-security --fields id | python3
     \"publicClient\":false,\"standardFlowEnabled\":false,\"directAccessGrantsEnabled\":false,\"serviceAccountsEnabled\":true,\"secret\":\"$sec\"}" >/dev/null
   kc add-roles -r $R --uusername service-account-agora-security --cclientid realm-management --rolename view-users --rolename manage-users
 fi
-# Keycloak 26.8 refused agora-realm service-account tokens on the admin API (401) on this server, so the API uses a
-# master-realm client limited to the agora realm's view-users/manage-users roles (CHANGES-security.md).
-if [ -z "$(kc get clients -r master -q clientId=agora-security-admin --fields id | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["id"] if d else "")')" ]; then
-  kc create clients -r master -b "{\"clientId\":\"agora-security-admin\",\"enabled\":true,\"publicClient\":false,\"serviceAccountsEnabled\":true,
-    \"standardFlowEnabled\":false,\"directAccessGrantsEnabled\":false,\"secret\":\"$sec\"}" >/dev/null
-  kc add-roles -r master --uusername service-account-agora-security-admin --cclientid agora-realm --rolename view-users --rolename manage-users
-fi
+# Keycloak 26.x only accepts admin-API tokens whose audience is the admin API, which the kc-admin-api client scope adds.
+# Without it every call is 401 ("Expected audience not available in the token"), found 2026-12-07.
+cid="$(kc get clients -r $R -q clientId=agora-security --fields id | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["id"])')"
+scope="$(kc get client-scopes -r $R --fields id,name | python3 -c 'import sys,json;print(next((x["id"] for x in json.load(sys.stdin) if x["name"]=="kc-admin-api"),""))')"
+[ -n "$scope" ] && kc update clients/$cid/default-client-scopes/$scope -r $R
+# remove the master-realm fallback client if an earlier run made it (not needed with the scope above)
+old="$(kc get clients -r master -q clientId=agora-security-admin --fields id | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["id"] if d else "")')"
+[ -n "$old" ] && kc delete clients/$old -r master
 envset AGORA_KEYCLOAK_ADMIN_URL http://keycloak:8080; envset AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET "$sec"
-envset AGORA_KEYCLOAK_ADMIN_TOKEN_REALM master; envset AGORA_KEYCLOAK_ADMIN_CLIENT_ID agora-security-admin
+envset AGORA_KEYCLOAK_ADMIN_TOKEN_REALM agora; envset AGORA_KEYCLOAK_ADMIN_CLIENT_ID agora-security
 if ! sudo grep -q '^AGORA_WEBPUSH_VAPID_PRIVATE_KEY=.\+' .env; then
   keys="$(sudo docker exec agora-api-1 python -c 'import base64
 from cryptography.hazmat.primitives.asymmetric import ec
