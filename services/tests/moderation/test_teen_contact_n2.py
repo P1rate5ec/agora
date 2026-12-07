@@ -191,3 +191,29 @@ def test_paper_room_join_needs_may_reach_with_every_member(db, make_user):
     g2 = core.create_group(db, "Paper: y", host.id, [], kind="paper_room")
     db.commit()
     assert pr._may_join(db, g2.id, adult.id)  # adults-only room: unchanged
+
+
+def test_teen_newcomer_interview_leaves_out_adult_members_who_may_not_reach_them(client, db, make_user):
+    """Review safety #6: only the admin's reach was checked, so every adult member of the group was added to a private
+    channel (and the video link) with a teen newcomer."""
+    from agora.modules.requests.models import Interview
+
+    kid, admin, stranger, friend = teen(make_user), make_user("Admin"), make_user("Stranger"), make_user("Friend")
+    connect(client, kid, friend)
+    g = client.post("/v1/groups", json={"name": "Lab"}, headers=auth(admin)).json()
+    for m in (stranger, friend):
+        core.add_member(db, g["id"], m.id)
+    db.commit()
+    assert client.post(f"/v1/groups/{g['id']}/join-requests", json={"note": "hi"}, headers=auth(kid)).status_code == 201
+    r = client.post("/v1/requests/group-interviews", json={"group_id": g["id"], "newcomer_id": kid.id}, headers=auth(admin))
+    assert r.status_code == 201, r.text
+    db.expire_all()
+    iv = db.query(Interview).filter_by(newcomer_id=kid.id).one()
+    assert not core.is_member(db, iv.interview_group_id, stranger.id)  # before the fix: added
+    assert stranger.id not in iv.participant_ids
+    assert core.is_member(db, iv.interview_group_id, kid.id) and core.is_member(db, iv.interview_group_id, admin.id)
+    assert not core.is_member(db, iv.interview_group_id, friend.id)  # invited, not added
+    assert friend.id in iv.participant_ids
+    invs = client.get("/v1/groups/invites/mine", headers=auth(friend)).json()
+    assert iv.interview_group_id in {i["group_id"] for i in invs}
+    assert client.get("/v1/groups/invites/mine", headers=auth(stranger)).json() == []

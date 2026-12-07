@@ -40,7 +40,8 @@ def _is_minor(db: Session, user_id: str) -> bool:
 def start_group_interview(db: Session, group_id: str, newcomer_id: str, admin_id: str) -> Interview:
     """Open a private interview channel. Nobody is put in it without consent (third-pass audit N2): a newcomer who
     asked to join (pending join request) is added; anyone else gets an invite they must accept. Younger members of
-    the group are invited, never added. An unsolicited invite needs `may_reach` between the admin and the newcomer."""
+    the group are invited, never added. An unsolicited invite needs `may_reach` between the admin and the newcomer.
+    With a younger newcomer, other members are only invited and only if they may reach the newcomer."""
     groups.require_group_admin(db, group_id, admin_id)
     if db.get(User, newcomer_id) is None:
         raise NotFound("user not found")
@@ -53,7 +54,15 @@ def start_group_interview(db: Session, group_id: str, newcomer_id: str, admin_id
     asked = gapi.has_pending_join_request(db, group_id, newcomer_id)
     if not asked and not _may_reach(db, admin_id, newcomer_id):
         raise Forbidden("cannot interview this user")
-    invited = [m for m in members if m != admin_id and _is_minor(db, m)]
+    if _is_minor(db, newcomer_id):
+        # Review safety #4/#6: a younger newcomer is never put in a room with every adult member. Other members
+        # are only invited, and only those who may reach the newcomer (teen rule + blocks); the rest are left out
+        # of the channel, the participant list and the video link. The admin runs the interview, as before.
+        others = [m for m in members if m != admin_id and _may_reach(db, m, newcomer_id)]
+        members = [admin_id, *others]
+        invited = others
+    else:
+        invited = [m for m in members if m != admin_id and _is_minor(db, m)]
     added = [m for m in members if m not in invited] + ([newcomer_id] if asked else [])
     if not asked:
         invited.append(newcomer_id)
