@@ -179,7 +179,13 @@ job_migrations() {  # alembic upgrade head + alembic check on an EMPTY Postgres/
   (cd "$SVC" && AGORA_DATABASE_URL="${PG_URL}/${PREFIX}_mig" "$PY/alembic" downgrade base >>"$LOGS/migrations.log" 2>&1 \
     && AGORA_DATABASE_URL="${PG_URL}/${PREFIX}_mig" "$PY/alembic" upgrade head >>"$LOGS/migrations.log" 2>&1) \
     || { echo "downgrade base / upgrade head failed on Postgres"; tail -n 30 "$LOGS/migrations.log"; return 1; }
-  echo "upgrade head, check, downgrade base, upgrade head: ok"
+  # Down to a mid-history merge (7e2c9a4b1d60) and back, then alembic check again: later migrations' downgrades and
+  # data steps run on a database that already holds every table.
+  (cd "$SVC" && AGORA_DATABASE_URL="${PG_URL}/${PREFIX}_mig" "$PY/alembic" downgrade 7e2c9a4b1d60 >>"$LOGS/migrations.log" 2>&1 \
+    && AGORA_DATABASE_URL="${PG_URL}/${PREFIX}_mig" "$PY/alembic" upgrade head >>"$LOGS/migrations.log" 2>&1 \
+    && AGORA_DATABASE_URL="${PG_URL}/${PREFIX}_mig" "$PY/alembic" check >>"$LOGS/migrations.log" 2>&1) \
+    || { echo "downgrade 7e2c9a4b1d60 / upgrade head / check failed on Postgres"; tail -n 30 "$LOGS/migrations.log"; return 1; }
+  echo "upgrade head, check, downgrade base, upgrade head, downgrade 7e2c9a4b1d60, upgrade head, check: ok"
 }
 
 # ------------------------------------------------------------------ web, mobile, browser
