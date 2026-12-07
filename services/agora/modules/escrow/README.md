@@ -109,11 +109,29 @@ the bank later returns is `reversed`: the milestone goes back to `payout_failed`
 new keys (`...:retry{n}`) to the same destinations; the deal closes once everything is paid. Duplicate and stale
 partner events change nothing (failed is terminal for a row).
 
+Crash safety (independent review, money #3; `payoutsend.py`): `escrow.card_payout` and `escrow.funding_refund` are
+**isolated** side effects (each row in its own session; progress committed with `sideeffects.checkpoint`). A card row
+goes `requested -> sending` (with `sent_at`) and that is COMMITTED before the partner call; no deal lock is held
+across HTTP. A row found `sending` after its 5-minute lease (crash, lease loss, rolled-back batch) is first looked up
+at the partner by its server key (`find_by_key`: Stripe list API filtered by `metadata[agora_key]`, set on every
+payout/refund) and only re-posted if the partner has none; a partner without lookup leaves it `sending` for staff.
+Re-drives (`reconcile`, after the outbox dead-letters) are counted: after `MAX_REDRIVES` (3) the milestone is
+`escalated` (event `payout_escalated`, parties notified, listed by `agora.ops.money_inventory`) instead of looping;
+a moderator's `retry-payout` on an escalated `releasing` milestone resumes it (event `payout_resumed`).
+Observability: log lines `escrow payout escalated to staff`, side-effect `last_error`, `escrow_payouts.last_error`.
+
+Legacy group-wallet deals (review money #1; `legacyfund.py`, migration `d9e0f1a2b3c4`, review script
+`python -m agora.ops.escrow_legacy_backfill [--apply]`): deals funded before the deal escrow wallet existed get
+their unsettled milestone total credited into `escrow_deal:<id>` offset against `spend:general` (operation
+`escrow_backfill:<id>`); ambiguous deals are quarantined for staff (`meta.legacy_funding`, event
+`legacy_funding_quarantined`, releasing milestones escalated), never guessed.
+
 Funding checks (Kimi H11): a card `funded` event funds the deal only when the partner object's amount received
 equals the deal total, the currency matches, the payment carries this deal's metadata and landed on the seller's
 connected account. Otherwise (including a missing amount) the deal goes to `funding_held` (not funded) and a
 moderator decides with `POST /deals/{id}/funding-review {accept, note}`: accept -> funded; reject -> the received
-amount is refunded after commit and the buyer can fund again (new server key `fund:{id}:a{n}`). Provider keys are
+amount is refunded after commit, on the connected account the money actually landed on (recorded in the
+`funding_held` event), and the buyer can fund again (new server key `fund:{id}:a{n}`). Provider keys are
 always server-derived per deal (`fund:{deal}`), so a client `Idempotency-Key` reused across deals cannot cross them.
 
 Group funding (Kimi C2): only a passed **`escrow_fund`** vote of the buyer group whose payload equals

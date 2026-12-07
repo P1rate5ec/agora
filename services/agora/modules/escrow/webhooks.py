@@ -53,7 +53,7 @@ def _funded(db: Session, deal: EscrowDeal, evt: dict[str, Any]) -> dict:
     if problems:
         record(db, deal, None, "funding_held", "funding_held", idem_key=f"funding_held:{deal.hold_ref}",
                problems=problems, amount_minor=evt.get("amount_minor"), currency=evt.get("currency"),
-               event_id=evt.get("event_id"))
+               event_id=evt.get("event_id"), account=evt.get("account"))
         return {"deal_id": deal.id, "state": deal.state, "held": problems}
     meta = dict(deal.meta or {})
     meta["funding"] = {"amount_minor": int(evt["amount_minor"]), "currency": str(evt["currency"]).upper(),
@@ -112,7 +112,9 @@ def review_funding(db: Session, deal_id: str, moderator_id: str, accept: bool, n
     deal.meta = meta
     amount = held.get("amount_minor")
     if amount:
-        sideeffects.enqueue(db, REFUND_KIND, {"deal_id": deal.id, "hold_ref": deal.hold_ref, "amount_minor": int(amount)},
+        # refund on the account the money actually landed on (it may differ from the deal's: that is why it was held)
+        sideeffects.enqueue(db, REFUND_KIND, {"deal_id": deal.id, "hold_ref": deal.hold_ref, "amount_minor": int(amount),
+                                              "account": held.get("account") or deal.seller_account},
                             key=f"escrow:funding_refund:{deal.hold_ref}")
     hold, deal.hold_ref = deal.hold_ref, None
     record(db, deal, moderator_id, "funding_reviewed", "accepted", accepted=False, note=note[:500], hold_ref=hold,
@@ -127,10 +129,17 @@ def _events(db: Session, deal_id: str, action: str) -> list:
                            .order_by(EscrowEvent.created_at.desc())).scalars())
 
 
-@sideeffects.handler(REFUND_KIND)
+@sideeffects.handler(REFUND_KIND, isolated=True)
 def refund_rejected_funding(db: Session, payload: dict[str, Any]) -> None:
+    """Isolated (own transaction). The partner is asked for a refund with this key first, so a retry after a
+    crash past the partner's idempotency window never refunds twice; a partner without lookup -> plain POST
+    with the same idempotency key (the only option it offers)."""
     deal = db.get(EscrowDeal, payload["deal_id"])
     if deal is None:
         return
-    get_card_provider().refund(payload["hold_ref"], int(payload["amount_minor"]),
-                               f"funding_reject:{payload['hold_ref']}", seller_account=deal.seller_account)
+    prov, key = get_card_provider(), f"funding_reject:{payload['hold_ref']}"
+    account = payload.get("account") or deal.seller_account  # rows queued before the fix carry no account
+    find = getattr(prov, "find_by_key", None)
+    if find is not None and find("refund", key, hold_ref=payload["hold_ref"], seller_account=account) is not None:
+        return
+    prov.refund(payload["hold_ref"], int(payload["amount_minor"]), key, seller_account=account)
