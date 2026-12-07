@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { getServerSessionState, getSessionState, subscribeSession } from "@/lib/auth/session";
 import { featuresApi, type FeatureSet } from "@/lib/api/features";
 import { useApi, type ApiState } from "@/lib/useApi";
@@ -11,13 +11,22 @@ import { useApi, type ApiState } from "@/lib/useApi";
  * session expiry does not refetch (a refetch would answer 401 and switch every module off, unmounting module pages,
  * and any unsaved input, under the "session ended" prompt). If a later fetch for the same member fails (401 while
  * expired, a network error), the last feature set that member had is kept. */
+/** The last feature set fetched, by member (one entry: another member never gets it). Written by the fetcher, not
+ * during render. */
+const lastByMember = new Map<string, FeatureSet>();
+
+async function fetchFor(userId: string | undefined): Promise<FeatureSet> {
+  const data = await featuresApi.get();
+  lastByMember.clear();
+  if (userId) lastByMember.set(userId, data);
+  return data;
+}
+
 export function useFeatures(): ApiState<FeatureSet> {
   const { session, expired } = useSyncExternalStore(subscribeSession, getSessionState, getServerSessionState);
   const userId = session?.userId;
-  const live = useApi(() => featuresApi.get(), [userId]);
-  const last = useRef<{ userId: string | undefined; data: FeatureSet } | null>(null);
-  if (live.data && !expired) last.current = { userId, data: live.data };
-  const kept = last.current && last.current.userId === userId ? last.current.data : undefined;
+  const live = useApi(() => fetchFor(userId), [userId]);
+  const kept = userId ? lastByMember.get(userId) : undefined;
   if (kept && (expired || live.error) && (live.error || !live.data)) {
     return { ...live, data: kept, error: null, loading: false, isPending: false };
   }
