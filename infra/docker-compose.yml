@@ -404,9 +404,20 @@ services:
       # DISABLE_HTTPS / SSL_CERTIFICATE_GENERATION names make the 12.x entrypoint refuse to start (found on first
       # bring-up 2026-12-06). The trusted proxy range is LOADBALANCER_IPS in zulip/zulip.env.
       # The engine's outgoing proxy (Smokescreen) refuses private addresses. Keycloak (sign-in) and the API (outgoing
-      # webhooks) are reached under their public names, which resolve to Caddy on the Docker network, so that range is
-      # allowed (12.x name; the harness used PROXY_ALLOW_RANGES on 11.6).
-      CONFIG_http_proxy__allow_ranges: "172.16.0.0/12"
+      # webhooks) are reached under their public names, which resolve to Caddy's fixed edge address on the Docker
+      # network, so ONLY that address and port are allowed (third-pass audit N21: the whole 172.16.0.0/12 range let any
+      # server-side fetch by the engine reach the API's internal port, Keycloak's admin port and object storage
+      # directly). Smokescreen takes IP[:PORT] here (stripe/smokescreen parseAddresses; Zulip passes each entry as
+      # --allow-address). PUBLIC_SCHEME=http (no TLS) would need port 80 instead. No allow_ranges at all: docker-zulip
+      # rebuilds zulip.conf from the image on every container recreate, so the old range does not linger.
+      CONFIG_http_proxy__allow_addresses: "${AGORA_CADDY_IP:-172.30.0.10}:443"
+      # Chat call button (third-pass audit N7): the engine's default is the public meet.jit.si. Calls go to Agora's own
+      # link instead: the button makes https://app.<DOMAIN>/meet/chat/<random 15 digits>; that page signs the member in
+      # and the meet module (kind "chat") hands out a short-lived JWT for Agora's Jitsi. The organization-level value is
+      # pinned to the same URL and checked at API start by services/agora/modules/bridge/realm_policy.py.
+      SETTING_JITSI_SERVER_URL: ${PUBLIC_SCHEME}://app.${DOMAIN}/meet/chat
+      # Server-side link previews stay off (engine default for an organization; pinned by realm_policy too).
+      SETTING_INLINE_URL_EMBED_PREVIEW: "False"
       # Zulip-side values used by zulip/settings.snippet.py
       AGORA_DOMAIN: ${DOMAIN}
       AGORA_PUBLIC_SCHEME: ${PUBLIC_SCHEME}
@@ -581,6 +592,13 @@ services:
       JWT_ACCEPTED_AUDIENCES: jitsi
       ENABLE_LOBBY: "1"
       ENABLE_RECORDING: "0"
+      # OPSEC (third-pass audit N7): no peer-to-peer media. With P2P on, two-person calls connect browser to browser
+      # and each side learns the other's public IP; with it off every stream goes through Agora's videobridge (jvb),
+      # so members only ever see the server's address. No third-party requests from the browser (Gravatar, jitsi.net
+      # STUN for P2P, callstats); the bridge advertises its own address (JVB_ADVERTISE_IPS) so it needs no STUN either.
+      ENABLE_P2P: "0"
+      ENABLE_THIRD_PARTY_REQUESTS: "0"
+      JVB_DISABLE_STUN: "1"
     networks: [jitsi-internal, edge]
 
   jitsi-prosody:
