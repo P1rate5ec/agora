@@ -377,6 +377,8 @@ def purge_user(db: Session, user_id: str) -> None:
         db.delete(c)
     for rt in db.execute(select(FitRating).where(or_(FitRating.rater_id == user_id, FitRating.other_id == user_id))).scalars().all():
         db.delete(rt)
+    for ip in db.execute(select(InterviewParticipant).where(InterviewParticipant.user_id == user_id)).scalars().all():
+        db.delete(ip)
 
 
 def export_user_data(db: Session, user_id: str) -> dict:
