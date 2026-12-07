@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
@@ -10,6 +11,7 @@ import 'auth/token_provider.dart';
 import 'auth/token_store.dart';
 import 'config.dart';
 import 'features/features_client.dart';
+import '../notifications/receive.dart';
 import 'push/push.dart';
 
 /// The Agora-side clients, made available to Agora screens.
@@ -40,7 +42,10 @@ class AgoraServices {
       tokens: tokens,
       store: store,
       agora: agora,
-      push: PushService(agora: agora, source: FirebasePushTokenSource()),
+      // Without Agora's Firebase options in this build (lib/firebase_options.dart) there is no push: no token source.
+      push: PushService(agora: agora,
+        source: NotificationService.pushConfiguredFor(defaultTargetPlatform)
+          ? FirebasePushTokenSource() : NoPushTokenSource()),
       mastodonTokens: mastodonTokens,
       mastodon: MastodonClient(JsonHttp(baseUrl: config.mastodonBaseUrl,
         tokens: mastodonTokens ?? tokens, client: client)),

@@ -64,9 +64,9 @@ class NoPushTokenSource extends PushTokenSource {
 }
 
 /// firebase_messaging. Relies on Zulip's `NotificationService.start()`
-/// (inside `ZulipApp`) having called `Firebase.initializeApp`; until the founder's
-/// own Firebase project replaces `lib/firebase_options.dart` (Zulip's), the
-/// token is for Zulip's project and our relay cannot use it.
+/// (inside `ZulipApp`) having called `Firebase.initializeApp`, which it only
+/// does when the build has Agora's Firebase options (`lib/firebase_options.dart`);
+/// otherwise [token] fails and returns null, and the app runs without push.
 /// Never run on a device (2026-12-05).
 class FirebasePushTokenSource extends PushTokenSource {
   FirebaseMessaging get _fm => FirebaseMessaging.instance;
