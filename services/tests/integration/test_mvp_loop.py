@@ -152,6 +152,8 @@ def _group_part(world, a: str, b: str) -> None:
     channel = db.get(Group, gid).zulip_channel_id
     assert channel and sorted(chat.channels[channel]["members"]) == sorted(db.get(User, u).zulip_user_id for u in (a, b))
     assert client.post(f"/v1/agents/groups/{gid}/assistant", headers=auth(a), json={"enabled": True}).status_code == 200
+    for u in (a, b):  # review safety #5: AI reads only members who turned AI on themselves
+        assert client.put("/v1/agents/settings", headers=auth(u), json={"ai_opt_in": True}).status_code == 200
     # posted as the members, with real engine timestamps (AI context is forward-only per sender, third-pass N9)
     chat_post(chat, channel, "general", db.get(User, a), "Let us read the AlphaFold paper first.")
     chat_post(chat, channel, "general", db.get(User, b), "Agreed, then message passing on contact maps.")
