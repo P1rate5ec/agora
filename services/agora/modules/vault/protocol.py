@@ -1,4 +1,4 @@
-"""Reference implementation of the Idea Vault end-to-end encryption protocol, `agora-vault/v1`.
+"""Reference implementation of the Idea Vault client-side encryption protocol, `agora-vault/v1`.
 
 This code runs on CLIENTS (web, mobile, CLI). The server never calls `encrypt_entry`/`unwrap_key`; tests use
 this module to act as clients. See README.md for the byte-exact specification.

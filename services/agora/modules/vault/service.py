@@ -13,8 +13,8 @@ from agora.core import events
 from agora.core.ids import new_id, utcnow
 from agora.core.notify import notify
 
+from . import keys
 from .models import VaultAccess, VaultEntry, VaultKey, VaultShare
-from .protocol import is_valid_public_key
 
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 MAX_CIPHERTEXT_B64 = 14_000_000  # ~10 MB of ciphertext
@@ -47,21 +47,14 @@ def can_see_key(db: Session, viewer: str, owner: str) -> bool:
     return viewer == owner or (_is_connected(db, viewer, owner) and not _is_blocked(db, viewer, owner))
 
 
-def set_key(db: Session, user_id: str, public_key: str) -> VaultKey:
-    if not is_valid_public_key(public_key):
-        raise ValueError("public_key must be base64 of a 32-byte X25519 public key")
-    row = db.execute(select(VaultKey).where(VaultKey.user_id == user_id)).scalar_one_or_none()
-    if row is None:
-        row = VaultKey(user_id=user_id, public_key=public_key)
-        db.add(row)
-    else:
-        row.public_key = public_key
-    db.flush()
-    return row
+def set_key(db: Session, user_id: str, public_key: str, expected_fingerprint: str | None = None,
+            recent_auth: bool = False) -> VaultKey:
+    """See keys.set_key (first registration, or a guarded, announced replacement)."""
+    return keys.set_key(db, user_id, public_key, expected_fingerprint, recent_auth)[0]
 
 
 def get_key(db: Session, user_id: str) -> VaultKey | None:
-    return db.execute(select(VaultKey).where(VaultKey.user_id == user_id)).scalar_one_or_none()
+    return keys.get_key(db, user_id)
 
 
 def _check_envelope(env: dict) -> None:
@@ -125,20 +118,23 @@ def delete_entry(db: Session, e: VaultEntry) -> None:
 
 
 def create_share(db: Session, entry: VaultEntry, recipient_id: str, wrapped_key: dict,
-                 expires_at: datetime | None, expires_in_hours: int | None) -> VaultShare:
+                 expires_at: datetime | None, expires_in_hours: int | None,
+                 recipient_fingerprint: str | None = None, acknowledge_key_change: bool = False) -> VaultShare:
     if recipient_id == entry.owner_id:
         raise ValueError("cannot share with yourself")
     if _is_blocked(db, entry.owner_id, recipient_id) or not _is_connected(db, entry.owner_id, recipient_id):
         raise PermissionError("you can only share with a connection")
-    if get_key(db, recipient_id) is None:
+    rkey = get_key(db, recipient_id)
+    if rkey is None:
         raise ValueError("recipient has not registered a vault key")
+    fp = keys.check_share_target(rkey, recipient_fingerprint, acknowledge_key_change)
     _check_envelope(wrapped_key)
     now = utcnow()
     exp = aware(expires_at) if expires_at else now + timedelta(hours=expires_in_hours or 72)
     if exp <= now or exp > now + timedelta(days=MAX_SHARE_DAYS):
         raise ValueError(f"expiry must be in the future and within {MAX_SHARE_DAYS} days")
     share = VaultShare(entry_id=entry.id, owner_id=entry.owner_id, recipient_id=recipient_id, wrapped_key=wrapped_key,
-                       expires_at=exp, watermark_id=new_id("wm"), view_only=True)
+                       expires_at=exp, watermark_id=new_id("wm"), view_only=True, recipient_fingerprint=fp)
     db.add(share)
     db.flush()
     events.publish(db, "vault.shared", {"share_id": share.id, "entry_id": entry.id, "owner_id": entry.owner_id,
@@ -160,7 +156,10 @@ def share_state(s: VaultShare, now: datetime | None = None) -> str:
 def share_dict(s: VaultShare) -> dict:
     return {"id": s.id, "entry_id": s.entry_id, "owner_id": s.owner_id, "recipient_id": s.recipient_id,
             "expires_at": aware(s.expires_at).isoformat(), "revoked_at": s.revoked_at.isoformat() if s.revoked_at else None,  # type: ignore[union-attr]
-            "state": share_state(s), "view_only": s.view_only, "watermark_id": s.watermark_id}
+            "state": share_state(s), "view_only": s.view_only, "watermark_id": s.watermark_id,
+            "recipient_fingerprint": s.recipient_fingerprint,
+            # the recipient replaced the key this share was wrapped to: they may no longer be able to open it
+            "recipient_key_changed": s.recipient_key_retired_at is not None}
 
 
 def log_access(db: Session, entry_id: str, share_id: str | None, user_id: str, action: str) -> None:
@@ -181,4 +180,6 @@ def open_share(db: Session, share: VaultShare, user_id: str) -> dict:
             "seal_id": entry.seal_id, "ciphertext": entry.ciphertext, "nonce": entry.nonce,
             "encrypted_meta": entry.encrypted_meta, "wrapped_key": share.wrapped_key, "view_only": True,
             "watermark_id": share.watermark_id, "expires_at": aware(share.expires_at).isoformat(),  # type: ignore[union-attr]
+            "recipient_fingerprint": share.recipient_fingerprint,
+            "recipient_key_changed": share.recipient_key_retired_at is not None,
             "notice": "View-only, watermarked and expiring. Show the watermark id on every rendered page."}
