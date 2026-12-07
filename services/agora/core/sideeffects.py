@@ -28,7 +28,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
-from sqlalchemy import DateTime, Integer, String, select
+from sqlalchemy import DateTime, Integer, String, select, update
 from sqlalchemy import event as sa_event
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -122,20 +122,43 @@ def _run_one(db: Session, row: SideEffect, now: datetime) -> str:
     return "done"
 
 
+def held_kinds() -> list[str]:
+    """Kinds whose handler belongs to an `off` module (release gating): their rows are held, not run."""
+    from . import release
+
+    return sorted(k for k, fn in _handlers.items() if not release.callable_running(fn))
+
+
 def run_pending(db: Session, now: datetime | None = None, limit: int = 200,
                 ids: list[str] | None = None, due_before: datetime | None = None) -> dict[str, int]:
     """Run due pending rows (worker job; flushes, the caller commits). Rows are locked with SKIP LOCKED on
-    Postgres so two workers never run the same row at once."""
+    Postgres so two workers never run the same row at once.
+
+    Held kinds (an `off` module's handlers) are left out of the batch in SQL and pushed back with one UPDATE that
+    does not count toward `limit`, so a backlog of held rows can never fill the batch and starve core retries
+    (review finding 3). The batch is ordered by `next_attempt_at` (then age), so a row that just failed waits its
+    backoff behind rows that are due longer."""
     now = now or utcnow()
+    out: dict[str, int] = {"done": 0, "retry": 0, "dead": 0, "missing": 0}
     q = select(SideEffect).where(SideEffect.status == "pending")
     if ids is not None:
         q = q.where(SideEffect.id.in_(ids))
     else:
-        q = q.where(SideEffect.next_attempt_at <= (due_before or now))
-    q = q.order_by(SideEffect.created_at).limit(limit)
+        due = due_before or now
+        q = q.where(SideEffect.next_attempt_at <= due)
+        held = held_kinds()
+        if held:
+            q = q.where(SideEffect.kind.not_in(held))
+            n = db.execute(update(SideEffect)
+                           .where(SideEffect.status == "pending", SideEffect.next_attempt_at <= due,
+                                  SideEffect.kind.in_(held))
+                           .values(last_error="held: module off", next_attempt_at=now + timedelta(seconds=HOLD_SECONDS))
+                           .execution_options(synchronize_session="fetch")).rowcount or 0
+            if n:
+                out["held"] = int(n)
+    q = q.order_by(SideEffect.next_attempt_at, SideEffect.created_at).limit(limit)
     if db.get_bind().dialect.name == "postgresql":
         q = q.with_for_update(skip_locked=True)
-    out: dict[str, int] = {"done": 0, "retry": 0, "dead": 0, "missing": 0}
     for row in db.scalars(q).all():
         res = _run_one(db, row, now)
         out[res] = out.get(res, 0) + 1
