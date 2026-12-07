@@ -5,7 +5,8 @@ Each request carries:
   X-Agora-Timestamp: <unix seconds>
   X-Agora-Signature: sha256=<hex HMAC-SHA256(secret, "<timestamp>." + raw body)>
 The timestamp must be within 5 minutes of the server clock; the compare is constant-time. Optional source allow-list:
-AGORA_KEYCLOAK_WEBHOOK_ALLOWED_IPS (comma-separated IPs or CIDRs; empty = any source).
+AGORA_KEYCLOAK_WEBHOOK_ALLOWED_IPS (comma-separated IPs or CIDRs; empty = any source). Each signed call is accepted
+once (`remember`: a digest of timestamp + signature is kept for the window; a replay gets 409).
 Outside production, an unset dedicated secret falls back to AGORA_INTERNAL_WEBHOOK_SECRET as the HMAC key (dev and
 tests only); in production an unset secret refuses every call (503) until it is configured.
 """
@@ -16,6 +17,8 @@ import hmac
 import ipaddress
 import os
 import time
+
+from sqlalchemy.orm import Session
 
 WINDOW_SECONDS = 300
 TS_HEADER, SIG_HEADER = "X-Agora-Timestamp", "X-Agora-Signature"
@@ -83,3 +86,26 @@ def verify(body: bytes, timestamp: str | None, signature: str | None, client_ip:
     expected = sign(body, secret, ts)[SIG_HEADER]
     if not hmac.compare_digest(expected.encode(), signature.strip().encode()):
         raise WebhookAuthError(401, "bad signature")
+
+
+def remember(db: Session, timestamp: str | None, signature: str | None, now: float | None = None) -> None:
+    """Replay guard (review safety #9): call right after `verify`. A signed call (timestamp + signature) is accepted
+    once; the same call again within the freshness window raises 409. Digests older than twice the window are
+    purged. Concurrent duplicates: the unique digest lets exactly one through."""
+    from datetime import UTC, datetime
+
+    from sqlalchemy import delete
+    from sqlalchemy.exc import IntegrityError
+
+    from .models import AccountWebhookReplay
+
+    t = time.time() if now is None else now
+    digest = hashlib.sha256(f"{timestamp}|{(signature or '').strip().lower()}".encode()).hexdigest()
+    db.execute(delete(AccountWebhookReplay).where(
+        AccountWebhookReplay.seen_at < datetime.fromtimestamp(t - 2 * WINDOW_SECONDS, UTC)))
+    try:
+        with db.begin_nested():
+            db.add(AccountWebhookReplay(digest=digest, seen_at=datetime.fromtimestamp(t, UTC)))
+            db.flush()
+    except IntegrityError as exc:
+        raise WebhookAuthError(409, "replayed call") from exc

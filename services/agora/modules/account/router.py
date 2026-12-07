@@ -61,6 +61,7 @@ def keycloak_events(request: Request, raw: bytes = Depends(_raw_body), db: Sessi
     try:
         webhook.verify(raw, request.headers.get(webhook.TS_HEADER), request.headers.get(webhook.SIG_HEADER),
                        request.client.host if request.client else None)
+        webhook.remember(db, request.headers.get(webhook.TS_HEADER), request.headers.get(webhook.SIG_HEADER))
     except webhook.WebhookAuthError as exc:
         raise HTTPException(exc.status, exc.detail) from exc
     try:
