@@ -58,22 +58,23 @@ describe("group membership", () => {
     expect(join).not.toHaveBeenCalled();
   });
   it("an invite link to a group I am in shows Open instead of a request", async () => {
-    vi.spyOn(groups, "get").mockResolvedValue({ id: "g_bayes", name: "Bayesian Methods Reading Group" } as never);
+    vi.spyOn(groups, "preview").mockResolvedValue({ id: "g_bayes", name: "Bayesian Methods Reading Group", description: "",
+      kind: "study", member_count: 4, visibility: "private", my_state: "member" });
     render(<JoinGroupForm initialRef="g_bayes" fromLink />);
-    expect(await screen.findByRole("link", { name: "Open the group" })).toHaveAttribute("href", "/chats/g_bayes");
+    expect(await screen.findByRole("link", { name: /Open/ })).toHaveAttribute("href", "/chats/g_bayes");
   });
   it("an invite link to a group I am not in offers the request", async () => {
-    vi.spyOn(groups, "get").mockRejectedValue(new Error("forbidden"));
+    vi.spyOn(groups, "preview").mockRejectedValue(new Error("not found"));
     const join = vi.spyOn(groups, "requestJoin");
     render(<JoinGroupForm initialRef="0123456789abcdef0123456789abcdef" fromLink />);
     await userEvent.click(await screen.findByRole("button", { name: "Ask to join" }));
     expect(join).toHaveBeenCalledWith("0123456789abcdef0123456789abcdef", "");
   });
-  it("shows admins an invite link, not a raw id", async () => {
+  it("shows admins signed invite links, not a raw id (private group; plan Phase 2 item 5)", async () => {
     vi.spyOn(requests, "connections").mockResolvedValue([]);
-    render(<GroupAdminPanel groupId="g1" members={[]} onChange={() => {}} />);
-    expect(screen.getByText(`${window.location.origin}/join/g1`)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
+    const { container } = render(<GroupAdminPanel groupId="g1" members={[]} onChange={() => {}} />);
+    expect(screen.getByRole("button", { name: "Create link" })).toBeInTheDocument();
+    expect(container.textContent).not.toContain("/join/g1");
   });
   it("lets an admin invite a connection and approve a join request", async () => {
     vi.spyOn(requests, "connections").mockResolvedValue([{ user_id: "u_bea", display_name: "Bea" } as never]);

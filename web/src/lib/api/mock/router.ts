@@ -17,6 +17,7 @@ import { searchMock } from "./search";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetSafety, safetyMock } from "./safety";
+import { groupsJoinMock, resetGroupsJoin } from "./groupsjoin";
 
 let db: Fixtures = makeFixtures();
 let savedMock: Fixtures["suggestions"] = [];
@@ -38,6 +39,7 @@ export function resetMock(): void {
   resetSecurity();
   resetSupport();
   resetSafety();
+  resetGroupsJoin();
 }
 export function mockDb(): Fixtures {
   return db;
@@ -225,6 +227,12 @@ function updateMe(body: unknown) {
 
 export async function mockHandle<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
   const { ApiError } = await import("../http");
+  // Literal group paths (/groups/explore, /groups/links/...) first: the generic /groups/<id> route would take them.
+  const gj = groupsJoinMock(method, path, body, me(), query ?? {});
+  if (gj.hit) {
+    if (gj.status) throw new ApiError(gj.status, gj.error ?? "Error");
+    return structuredClone(gj.out) as T;
+  }
   for (const [m, re, h] of routes) {
     if (m !== method) continue;
     const match = re.exec(path);

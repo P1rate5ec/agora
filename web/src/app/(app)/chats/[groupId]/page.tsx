@@ -63,7 +63,7 @@ export default function GroupPage() {
               </Async>
             </section>
           </div>
-          {group.my_role === "admin" && <GroupAdminPanel groupId={group.id} members={members.data ?? []} onChange={members.reload} />}
+          {group.my_role === "admin" && <GroupAdminPanel groupId={group.id} members={members.data ?? []} onChange={members.reload} visibility={group.visibility ?? "private"} />}
           <AiPolicyForm groupId={group.id} initial={group.ai_policy} canEdit={group.my_role === "admin"} />
         </>
       )}
