@@ -29,8 +29,8 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import DateTime, Index, Integer, String, select, text, update
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy import event as sa_event
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from .db import Base, IdMixin, JSONType

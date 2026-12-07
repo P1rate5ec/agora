@@ -15,10 +15,9 @@ from agora.core.sideeffects import SideEffect
 def test_index_rejects_a_second_pending_row_with_the_same_key(db):
     db.add(SideEffect(id=new_id(), kind="k", key="dup", payload={}, status="pending", attempts=0))
     db.flush()
-    with pytest.raises(IntegrityError):
-        with db.begin_nested():
-            db.add(SideEffect(id=new_id(), kind="k", key="dup", payload={}, status="pending", attempts=0))
-            db.flush()
+    with pytest.raises(IntegrityError), db.begin_nested():
+        db.add(SideEffect(id=new_id(), kind="k", key="dup", payload={}, status="pending", attempts=0))
+        db.flush()
     # done rows and empty keys are not constrained
     db.add_all([SideEffect(id=new_id(), kind="k", key="dup", payload={}, status="done", attempts=0),
                 SideEffect(id=new_id(), kind="k", key="", payload={}, status="pending", attempts=0),
