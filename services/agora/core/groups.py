@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from . import events
+from . import events, sideeffects
 from .bridge import get_chat_bridge
 from .errors import Forbidden, NotFound
 from .ids import utcnow
@@ -80,6 +81,10 @@ def groups_of(db: Session, user_id: str) -> list[Group]:
 
 
 def add_member(db: Session, group_id: str, user_id: str, role: str = "member") -> GroupMember:
+    """Idempotent: a member who is already in (or joins concurrently) gets the existing row back. The partial unique
+    index `uq_group_members_active` allows one active row per (group, user); the loser of a race catches the
+    IntegrityError inside a SAVEPOINT and returns the winner's row (audit M1). The chat channel change runs after
+    commit through the side-effect outbox (audit H2), so a rolled-back join never adds anyone to the channel."""
     group = get_group(db, group_id)
     existing = membership(db, group_id, user_id)
     if existing:
@@ -90,10 +95,17 @@ def add_member(db: Session, group_id: str, user_id: str, role: str = "member") -
     if user.is_agent and group.ai_policy == "humans_only":
         raise Forbidden("this group is humans-only")
     m = GroupMember(group_id=group_id, user_id=user_id, role=role)
-    db.add(m)
-    db.flush()
+    try:
+        with db.begin_nested():
+            db.add(m)
+            db.flush()
+    except IntegrityError:
+        existing = membership(db, group_id, user_id)
+        if existing is None:
+            raise
+        return existing
     if group.zulip_channel_id and user.zulip_user_id:
-        get_chat_bridge().add_channel_members(group.zulip_channel_id, [user.zulip_user_id])
+        sideeffects.enqueue(db, CHAT_ADD, {"channel_id": group.zulip_channel_id, "zulip_user_ids": [user.zulip_user_id]})
     events.publish(db, "group.member_joined", {"group_id": group_id, "user_id": user_id})
     return m
 
@@ -106,8 +118,24 @@ def remove_member(db: Session, group_id: str, user_id: str) -> None:
     m.left_at = utcnow()
     user = db.get(User, user_id)
     if group.zulip_channel_id and user and user.zulip_user_id:
-        get_chat_bridge().remove_channel_members(group.zulip_channel_id, [user.zulip_user_id])
+        sideeffects.enqueue(db, CHAT_REMOVE, {"channel_id": group.zulip_channel_id,
+                                              "zulip_user_ids": [user.zulip_user_id]})
     events.publish(db, "group.member_left", {"group_id": group_id, "user_id": user_id})
+
+
+# Chat channel membership changes run after commit (agora.core.sideeffects). Both engine calls are idempotent.
+CHAT_ADD = "chat.add_channel_members"
+CHAT_REMOVE = "chat.remove_channel_members"
+
+
+@sideeffects.handler(CHAT_ADD)
+def _chat_add(db: Session, payload: dict) -> None:
+    get_chat_bridge().add_channel_members(payload["channel_id"], list(payload["zulip_user_ids"]))
+
+
+@sideeffects.handler(CHAT_REMOVE)
+def _chat_remove(db: Session, payload: dict) -> None:
+    get_chat_bridge().remove_channel_members(payload["channel_id"], list(payload["zulip_user_ids"]))
 
 
 def post_to_group(db: Session, group_id: str, content: str, topic: str = "general", as_bot: str | None = None) -> str | None:

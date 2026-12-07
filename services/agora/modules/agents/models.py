@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text
+from sqlalchemy import BigInteger, Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -74,6 +74,23 @@ class Usage(Base, IdMixin):
     input_tokens: Mapped[int] = mapped_column(Integer, default=0)
     output_tokens: Mapped[int] = mapped_column(Integer, default=0)
     cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class BudgetCounter(Base, IdMixin):
+    """Running total (settled usage + in-flight reservations) of one budget scope for one period (audit H5).
+    The gateway reserves with a conditional UPDATE (`tokens + est <= limit`), so concurrent calls cannot all pass a
+    stale check; it settles to the actual usage after the call. period: "d:YYYY-MM-DD" or "m:YYYY-MM" (UTC).
+    Seeded from `agents_usage` when first created."""
+
+    __tablename__ = "agents_budget_counters"
+    __table_args__ = (UniqueConstraint("scope_type", "scope_id", "period", name="uq_agents_budget_counters_scope"),)
+
+    scope_type: Mapped[str] = mapped_column(String(16))  # owner | group | system
+    scope_id: Mapped[str] = mapped_column(String(64))
+    period: Mapped[str] = mapped_column(String(16))
+    tokens: Mapped[int] = mapped_column(BigInteger, default=0)
+    usd: Mapped[float] = mapped_column(Float, default=0.0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
