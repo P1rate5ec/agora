@@ -40,8 +40,9 @@ export function connectOriginsFromEnv(env: Record<string, string | undefined>): 
     NEXT_PUBLIC_SOCIAL_URL: env["NEXT_PUBLIC_SOCIAL_URL"],
     NEXT_PUBLIC_MASTODON_URL: env["NEXT_PUBLIC_MASTODON_URL"],
   });
-  // The chat app is only linked to (new tab), never fetched, so it is not in connect-src.
-  const out = [cfg.apiUrl, cfg.oidcIssuer, cfg.socialUrl].map(originOf).filter((o): o is string => o !== null);
+  // The chat app is only linked to (new tab), never fetched, so it is not in connect-src. The feed engine is not
+  // either (audit Kimi M9): the browser reads the feed through the Agora API only.
+  const out = [cfg.apiUrl, cfg.oidcIssuer].map(originOf).filter((o): o is string => o !== null);
   return [...new Set(out)];
 }
 
