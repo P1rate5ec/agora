@@ -16,7 +16,8 @@ def test_unchecked_human_without_a_request_is_refused(db, make_user):
     assert e.value.status_code == 403 and e.value.detail == A.AGE_CHECK_DETAIL  # before: allowed
 
 
-def test_unchecked_human_is_refused_by_the_front_desk(client, db, make_user):
+def test_unchecked_human_is_refused_by_the_front_desk(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")  # the front desk is off at launch
     u = make_user("Unchecked", age_checked=False, adult_confirmed=False)
     r = client.post("/v1/frontdesk/public/nonexistent/ask", json={"text": "hi"}, headers=auth(u))
     assert r.status_code == 403 and "age check" in r.text  # before: reached the route (404)
