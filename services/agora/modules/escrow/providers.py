@@ -28,6 +28,11 @@ class CardEscrowProvider(Protocol):
     def refund(self, hold_ref: str, amount_minor: int, idempotency_key: str,
                seller_account: str | None = None) -> dict: ...
     def parse_webhook(self, body: bytes, signature: str) -> dict: ...
+    def find_by_key(self, op: str, idempotency_key: str, *, hold_ref: str, seller_account: str | None,
+                    since: Any = None) -> dict | None:
+        """The payout ("release") / refund created with this server key, in the shape `release`/`refund` return,
+        or None if the partner has none. Asked before an interrupted payout is ever sent again."""
+        ...
 
 
 @dataclass
@@ -68,6 +73,10 @@ class FakeCardEscrow:
         return self._once("refund", idempotency_key, lambda: {
             "ref": new_id("re"), "hold_ref": hold_ref, "amount_minor": amount_minor,
             "status": self.refund_status_default})
+
+    def find_by_key(self, op, idempotency_key, *, hold_ref="", seller_account=None, since=None):
+        r = self._done.get(idempotency_key)
+        return dict(r) if r is not None and any(o == op and c is r for o, c in self.calls) else None
 
     def _lookup(self, ref):
         return next((r for _, r in self.calls if r.get("ref") == ref), None)

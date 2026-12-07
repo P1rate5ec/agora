@@ -33,6 +33,7 @@ import httpx
 
 Transport = Callable[[str, str, dict[str, Any], dict[str, str]], dict]
 TOLERANCE_SECONDS = 300
+MAX_LOOKUP_PAGES = 20
 EVENT_KINDS = {"payment_intent.succeeded": "funded", "charge.refunded": "refunded", "payout.paid": "released",
                "payout.failed": "release_failed", "payout.canceled": "release_failed",
                "payout.updated": "payout_updated", "refund.updated": "refund_updated",
@@ -56,8 +57,9 @@ def httpx_transport(api_key: str, client: httpx.Client | None = None) -> Transpo
     c = client or httpx.Client(timeout=20)
 
     def send(method: str, url: str, form: dict[str, Any], headers: dict[str, str]) -> dict:
-        r = c.request(method, url, data={k: str(v) for k, v in form.items()},
-                      headers={"Authorization": f"Bearer {api_key}", **headers})
+        params = {k: str(v) for k, v in form.items()}
+        body = {"params": params} if method == "GET" else {"data": params}  # GET: query string (list filters)
+        r = c.request(method, url, headers={"Authorization": f"Bearer {api_key}", **headers}, **body)
         body = r.json() if r.content else {}
         if r.status_code >= 400:
             raise StripeError(r.status_code, body)
@@ -159,7 +161,7 @@ class StripeConnectEscrow:
         fee is invoiced separately and returned as `fee_to_invoice`."""
         acct = self._need_account(seller_account)
         r = self._req("POST", "/payouts", {"amount": amount_minor, "currency": currency.lower(),
-                                           "metadata[hold_ref]": hold_ref,
+                                           "metadata[hold_ref]": hold_ref, "metadata[agora_key]": idempotency_key,
                                            "description": f"Agora release {hold_ref}"[:200]},
                       idempotency_key, account=acct)
         # Kimi C4: creating a payout is NOT paying it. `status` is paid only when Stripe says the payout is paid;
@@ -180,10 +182,40 @@ class StripeConnectEscrow:
     def refund(self, hold_ref: str, amount_minor: int, idempotency_key: str,
                seller_account: str | None = None) -> dict:
         acct = self._need_account(seller_account)
-        r = self._req("POST", "/refunds", {"payment_intent": hold_ref, "amount": amount_minor},
+        r = self._req("POST", "/refunds", {"payment_intent": hold_ref, "amount": amount_minor,
+                                           "metadata[agora_key]": idempotency_key},
                       idempotency_key, account=acct)
         return {"ref": r.get("id"), "status": REFUND_STATUS.get(str(r.get("status")), "pending"),
                 "refund_status": r.get("status")}
+
+    def find_by_key(self, op: str, idempotency_key: str, *, hold_ref: str, seller_account: str | None,
+                    since: Any = None) -> dict | None:
+        """The payout/refund this server key created, found with Stripe's LIST API filtered by our metadata
+        (`metadata[agora_key]`, set on every payout/refund we create; payouts cannot be searched by metadata).
+        Payouts: the connected account's payouts created since `since` (paged). Refunds: the payment intent's
+        refunds. Used after an interrupted send, so a retry past Stripe's 24-hour idempotency window never pays
+        twice. Request shape NOT run against Stripe or stripe-mock (unit-tested with a recorded transport)."""
+        acct = self._need_account(seller_account)
+        path = "/refunds" if op == "refund" else "/payouts"
+        form: dict[str, Any] = {"limit": 100}
+        if op == "refund":
+            form["payment_intent"] = hold_ref
+        elif since is not None:
+            form["created[gte]"] = int(since.timestamp())
+        for _page in range(MAX_LOOKUP_PAGES):
+            page = self._req("GET", path, form, account=acct)
+            items = page.get("data") or []
+            for obj in items:
+                if (obj.get("metadata") or {}).get("agora_key") == idempotency_key:
+                    raw = obj.get("status")
+                    table = REFUND_STATUS if op == "refund" else PAYOUT_STATUS
+                    out = {"ref": obj.get("id"), "status": table.get(str(raw), "pending")}
+                    out["refund_status" if op == "refund" else "payout_status"] = raw
+                    return out
+            if not page.get("has_more") or not items:
+                return None
+            form = {**form, "starting_after": items[-1].get("id")}
+        raise LookupError("too many partner objects to search; staff must check this payout by hand")
 
     def parse_webhook(self, body: bytes, signature: str) -> dict:
         verify_signature(self._webhook_secret, body, signature)
