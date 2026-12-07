@@ -81,7 +81,7 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
 - Never run on a device; never against live Keycloak/Zulip/Mastodon/APNs/FCM.
 - Mastodon token: `MastodonTokenProvider` (OAuth app registration + browser code flow) is built and fake-tested;
   never run against a live Mastodon. Dev mode still sends the dev token to Mastodon.
-- Push needs Agora's own Firebase project and APNs key (`lib/firebase_options.dart` is still Zulip's), see `push/README.md`.
+- Push needs Agora's own Firebase project and APNs key, passed with `--dart-define`s (`lib/firebase_options.dart`); without them the app runs without push. See `push/README.md`.
 - Decline-with-note: the requests router takes no note on accept/decline, so the phone sends none.
 - Interviews: there is no "list my interviews" route; interviews returned by accept are remembered on the device
   (`InterviewMemory`), so a second device or a reinstall loses the "Rate fit" reminder (server-side notification still arrives).

@@ -152,6 +152,8 @@ services:
       AGORA_JITSI_APP_SECRET: ${AGORA_JITSI_APP_SECRET}
       # The web app calls the API from app.<domain>; without this the browser blocks every call (found 2026-12-06).
       AGORA_CORS_ORIGINS: ${PUBLIC_SCHEME}://app.${DOMAIN}
+      # uvicorn trusts X-Forwarded-For/-Proto only from Caddy's fixed edge address (audit M7), not from every peer.
+      FORWARDED_ALLOW_IPS: ${AGORA_CADDY_IP:-172.30.0.10}
     # No Docker socket is mounted here, ever. Payment/hosting/signing credentials only via the transitional file.
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -272,7 +274,7 @@ services:
     <<: *restart
     # [verified 2026-12-05] Keycloak 26.8.2 is the latest on https://www.keycloak.org/downloads
     # TODO(digest): quay.io is blocked from the build sandbox; resolve with `docker buildx imagetools inspect` and pin @sha256 (docs/security/SUPPLY_CHAIN.md).
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 # tag 26.8.2 (index digest, 2026-12-07)
     profiles: [id, all]
     command: ["start", "--import-realm"]
     depends_on:
@@ -616,7 +618,9 @@ services:
     <<: *restart
     # [UNVERIFIED] The MinIO community image distribution has changed (upstream repo moved to maintenance mode in 2025).
     # Verify the tag and consider Garage or SeaweedFS before production.
-    # TODO(digest): quay.io is blocked from the build sandbox; pin @sha256 (docs/security/SUPPLY_CHAIN.md).
+    # NOT digest-pinned: this tag can no longer be pulled anonymously (quay.io and Docker Hub answer 401, checked
+    # 2026-12-07), so there is no digest to verify. The test server overrides it with a pinned Bitnami legacy build
+    # (deploy/test-server/compose.base.yml). Choosing the production object store is in docs/NEEDS_HUMAN.md.
     image: quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z
     profiles: [media, all]
     command: ["server", "/data", "--console-address", ":9001"]
@@ -664,12 +668,18 @@ services:
       - caddy-config:/config
     networks:
       edge:
+        # Fixed address: the API trusts forwarded client addresses from this IP only (FORWARDED_ALLOW_IPS above).
+        ipv4_address: ${AGORA_CADDY_IP:-172.30.0.10}
         aliases: ["chat.${DOMAIN}", "social.${DOMAIN}", "id.${DOMAIN}", "api.${DOMAIN}", "media.${DOMAIN}"]
 
 # edge: Caddy, engine-edge and every service Caddy proxies. app: service-to-service traffic (bridges, OIDC, S3).
 # data: databases and cache, internal (no route out, nothing public). exec: sandboxed execution, internal.
 networks:
-  edge: {}
+  # Fixed subnet so Caddy can have a fixed address (AGORA_EDGE_SUBNET / AGORA_CADDY_IP override both if it collides).
+  edge:
+    ipam:
+      config:
+        - subnet: ${AGORA_EDGE_SUBNET:-172.30.0.0/24}
   app: {}
   data: {internal: true}
   exec: {internal: true}
