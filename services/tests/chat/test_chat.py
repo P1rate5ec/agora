@@ -206,7 +206,8 @@ def test_channel_membership_failed_then_retried_only_for_current_groups(client, 
     assert r["channels_requeued"] == 1  # g2 (left) is not replayed
     db.expire_all()
     states = {r.payload["channel_id"]: r.status for r in db.scalars(select(SideEffect).where(SideEffect.kind == CHAT_ADD))}
-    assert states[g1.zulip_channel_id] == "pending" and states[g2.zulip_channel_id] == "dead"
+    # g2's dead add was superseded by the leave (review finding 2: newest intent per group+member wins)
+    assert states[g1.zulip_channel_id] == "pending" and states[g2.zulip_channel_id] == "done"
     assert client.get("/v1/chat/status", headers=auth(bo)).json()["groups"][0]["membership"] == "pending"
     sideeffects.drain(db)
     db.commit()
