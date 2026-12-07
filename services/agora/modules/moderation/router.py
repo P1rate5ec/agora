@@ -42,6 +42,9 @@ class ReportIn(BaseModel):
 class ResolveIn(BaseModel):
     action: Literal["dismiss", "warn", "remove_content", "suspend", "ban"]
     note: str = Field(default="", max_length=2000)
+    # Only for a report the server could not bind to an account (chat message, group, other): the moderator names the
+    # author after checking the content. Recorded as target_set_by; refused when the report already has a target.
+    target_user_id: str | None = Field(default=None, max_length=64)
 
 
 class AppealIn(BaseModel):
@@ -58,6 +61,8 @@ def _rep(r: Report, staff: bool = True) -> dict:
            "created_at": r.created_at, "resolution": r.resolution}
     if staff:
         out.update(reporter_id=r.reporter_id, source=r.source, target_user_id=r.target_user_id, details=r.details,
+                   claimed_user_id=r.claimed_user_id, target_set_by=r.target_set_by, proposed_action=r.proposed_action,
+                   proposed_by=r.proposed_by,
                    evidence_ids=r.evidence_ids, assigned_to=r.assigned_to, resolution_note=r.resolution_note, resolved_by=r.resolved_by)
     return out
 
@@ -113,7 +118,8 @@ def assign(report_id: str, p: Principal = Depends(require_moderator), db: Sessio
 
 @router.post("/queue/{report_id}/resolve")
 def resolve(report_id: str, body: ResolveIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
-    return staffaudit.audited(db, p, "moderation.resolve", _rep(service.resolve(db, report_id, p.user_id, body.action, body.note)),
+    return staffaudit.audited(db, p, "moderation.resolve", _rep(service.resolve(db, report_id, p.user_id, body.action, body.note, p.is_admin,
+                                                                       body.target_user_id)),
                               ("report", report_id))
 
 

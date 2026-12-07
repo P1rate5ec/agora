@@ -15,7 +15,7 @@ from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
-from . import safety
+from . import reports, safety
 from .models import Appeal, AuditLog, Block, ModAction, RateEvent, Report
 
 log = logging.getLogger("agora.moderation")
@@ -42,6 +42,10 @@ def is_blocked(db: Session, a: str, b: str) -> bool:
 def blocked_ids(db: Session, user_id: str) -> set[str]:
     rows = db.execute(select(Block.blocker_id, Block.blocked_id).where(or_(Block.blocker_id == user_id, Block.blocked_id == user_id))).all()
     return {b if a == user_id else a for a, b in rows}
+
+
+def blocked_by(db: Session, user_id: str) -> set[str]:
+    return set(db.execute(select(Block.blocker_id).where(Block.blocked_id == user_id)).scalars())
 
 
 def blocks_by(db: Session, user_id: str) -> list[Block]:
@@ -190,12 +194,17 @@ def create_report(
         raise BadRequest(f"target kind must be one of {', '.join(TARGET_KINDS)}")
     if reason not in REASONS:
         raise BadRequest(f"reason must be one of {', '.join(REASONS)}")
-    if kind in _USER_KINDS:
+    claimed = None
+    if reporter_id is not None:  # a member's report: the target comes from the reported object (audit N11)
+        claimed = target_user_id if target_user_id and target_user_id != target_id else None
+        target_user_id = reports.bind_target(db, kind, target_id)
+    elif kind in _USER_KINDS:
         target_user_id = target_user_id or target_id
     if reporter_id and target_user_id == reporter_id:
         raise BadRequest("you cannot report yourself")
     rep = Report(
         reporter_id=reporter_id, source=source, target_kind=kind, target_id=target_id, target_user_id=target_user_id,
+        claimed_user_id=claimed,
         reason=reason, details=details[:2000], evidence_ids=list(evidence_ids or [])[:10],
     )
     db.add(rep)
@@ -216,8 +225,10 @@ def auto_flag(db: Session, kind: str, target_id: str, user_id: str | None, reaso
 
 def queue(db: Session, status: str | None = "open", limit: int = 50, offset: int = 0) -> list[Report]:
     stmt = select(Report).order_by(Report.created_at).limit(min(limit, 200)).offset(offset)
-    if status == "pending":
+    if status == "pending":  # open, assigned and awaiting a second moderator
         stmt = stmt.where(Report.status != "resolved")
+    elif status == "open":  # needs action: new reports and bans waiting for a second moderator (audit N11)
+        stmt = stmt.where(Report.status.in_(("open", reports.AWAITING)))
     elif status:
         stmt = stmt.where(Report.status == status)
     return list(db.execute(stmt).scalars())
@@ -234,24 +245,27 @@ def assign(db: Session, report_id: str, moderator_id: str) -> Report:
     rep = _report(db, report_id)
     if rep.status == "resolved":
         raise Conflict("already resolved")
-    rep.status, rep.assigned_to = "assigned", moderator_id
+    rep.status, rep.assigned_to = ("assigned" if rep.status != reports.AWAITING else rep.status), moderator_id
     audit(db, moderator_id, "report.assign", "report", rep.id)
     return rep
 
 
-def resolve(db: Session, report_id: str, moderator_id: str, action: str, note: str = "") -> Report:
+def resolve(db: Session, report_id: str, moderator_id: str, action: str, note: str = "", actor_is_admin: bool = False,
+            target_user_id: str | None = None) -> Report:
+    """Rules in reports.py (audit N11): server-bound targets, no acting on your own report, two-person bans."""
     if action not in RESOLUTIONS:
         raise BadRequest(f"action must be one of {', '.join(RESOLUTIONS)}")
+    serialize(db, f"moderation.resolve:{report_id}")
     rep = _report(db, report_id)
-    if rep.status == "resolved":
-        raise Conflict("already resolved")
-    if action != "dismiss" and not rep.target_user_id:
-        raise BadRequest("this report has no target user to act on")
-    if action in ("suspend", "ban") and rep.target_user_id == moderator_id:
-        raise Forbidden("you cannot suspend or ban yourself")
+    db.refresh(rep)
+    return reports.resolve(db, rep, moderator_id, action, note, actor_is_admin, target_user_id)
+
+
+def apply_resolution(db: Session, rep: Report, moderator_id: str, action: str, note: str = "") -> Report:
     rep.status, rep.resolution, rep.resolution_note = "resolved", action, note[:2000]
     rep.resolved_by, rep.resolved_at = moderator_id, utcnow()
-    audit(db, moderator_id, f"report.resolve.{action}", "report", rep.id, {"target_user_id": rep.target_user_id})
+    audit(db, moderator_id, f"report.resolve.{action}", "report", rep.id,
+          {"target_user_id": rep.target_user_id, "proposed_by": rep.proposed_by})
     if action != "dismiss" and rep.target_user_id:
         act = ModAction(user_id=rep.target_user_id, kind=action, report_id=rep.id, reason=note[:2000], actor_id=moderator_id)
         db.add(act)
@@ -349,6 +363,9 @@ def decide_appeal(db: Session, appeal_id: str, moderator_id: str, overturn: bool
     act = db.get(ModAction, ap.action_id)
     if act and act.user_id == moderator_id:
         raise Forbidden("you cannot decide your own appeal")
+    proposer = db.get(Report, act.report_id).proposed_by if act and act.report_id and db.get(Report, act.report_id) else None
+    if act and moderator_id in (act.actor_id, proposer):
+        raise Forbidden("another moderator must decide an appeal against your own action")
     ap.status, ap.decided_by, ap.decision_note = ("overturned" if overturn else "upheld"), moderator_id, note[:2000]
     audit(db, moderator_id, f"appeal.{ap.status}", "appeal", ap.id)
     if overturn and act:
