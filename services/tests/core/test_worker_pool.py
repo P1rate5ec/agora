@@ -93,6 +93,7 @@ def test_pool_runs_jobs_concurrently_so_a_slow_job_does_not_starve_others(db, mo
     # concurrency is covered on Postgres in tests/pg/test_worker_concurrency.py.
     monkeypatch.setattr(worker, "claim", lambda *a: True)
     monkeypatch.setattr(worker, "_finish", lambda *a: None)
+    monkeypatch.setattr(worker, "_still_owner", lambda *a: True)  # claim is stubbed: no lock row to check
     lock = threading.Lock()
     running, peak, finished = [0], [0], []
 

@@ -50,7 +50,11 @@ class VaultEntry(Base, IdMixin, TimestampMixin):
     nonce: Mapped[str] = mapped_column(String(32))
     owner_wrapped_key: Mapped[dict] = mapped_column(JSONType)
     encrypted_meta: Mapped[dict | None] = mapped_column(JSONType, nullable=True)  # e.g. encrypted title
+    # The content commitment (column name kept for compatibility). Its meaning depends on commit_alg:
+    # "hmac-sha256-salted/v2" = HMAC-SHA256(key=random salt kept only inside encrypted_meta, plaintext) (Kimi H3);
+    # "sha256" = legacy unkeyed SHA-256(plaintext), dictionary-testable for guessable content. See README.
     sha256: Mapped[str] = mapped_column(String(64), index=True)
+    commit_alg: Mapped[str] = mapped_column(String(40), default="sha256", server_default="sha256")
     seal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 

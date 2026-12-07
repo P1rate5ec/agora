@@ -31,7 +31,7 @@ describe("CSP", () => {
     expect(connectOriginsFromEnv({
       NEXT_PUBLIC_API_URL: "https://api.agora.example/", NEXT_PUBLIC_OIDC_ISSUER: "https://id.agora.example/realms/agora",
       NEXT_PUBLIC_SOCIAL_URL: "https://social.agora.example", NEXT_PUBLIC_CHAT_URL: "https://chat.agora.example",
-    })).toEqual(["https://api.agora.example", "https://id.agora.example", "https://social.agora.example"]);
+    })).toEqual(["https://api.agora.example", "https://id.agora.example"]);
     expect(originOf("javascript:alert(1)")).toBeNull();
     expect(originOf("not a url")).toBeNull();
   });

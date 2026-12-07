@@ -9,7 +9,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import events, sideeffects
-from agora.core.bridge import get_chat_bridge, get_social_bridge
+from agora.core.bridge import get_chat_bridge
 from agora.core.ids import utcnow
 from agora.core.models import Group, GroupMember, User
 
@@ -88,40 +88,20 @@ def retry_failed(db: Session) -> int:
     return len(rows)
 
 
-def _record(prov: AccountProvisioning, errors: list[str]) -> None:
-    prov.deprovision_error = "; ".join(errors)
+def deactivate_everywhere(db: Session, user: User) -> list[str]:
+    """Ban, suspend or deactivate on both engines (audit C6). No engine call happens here: remote.sync queues one
+    convergence row per engine that runs after commit, is retried until it succeeds and applies the account's
+    status at run time. Errors never block the safety action; `remote.status` reports when the engines caught up."""
+    from . import remote
+
+    return remote.sync(db, user)
 
 
-def deactivate_everywhere(db: Session, user: User, *, delete: bool = False) -> None:
-    """Ban/delete on both servers. Errors are recorded, not raised, so a down server cannot block a safety action."""
-    prov, errors = get_provisioning(db, user.id), []
-    if user.zulip_user_id:
-        try:
-            get_chat_bridge().deactivate_user(user.zulip_user_id)
-        except Exception as exc:  # noqa: BLE001
-            errors.append("zulip " + _short(exc))
-    if user.mastodon_account_id:
-        try:
-            social = get_social_bridge()
-            (social.delete_account if delete else social.suspend_account)(user.mastodon_account_id)
-        except Exception as exc:  # noqa: BLE001
-            errors.append("mastodon " + _short(exc))
-    _record(prov, errors)
-    db.flush()
+def reactivate_everywhere(db: Session, user: User) -> list[str]:
+    """Unban / reactivate on both engines, through the same convergence rows as deactivate_everywhere."""
+    from . import remote
 
-
-def reactivate_everywhere(db: Session, user: User) -> None:
-    errors: list[str] = []
-    chat, social = get_chat_bridge(), get_social_bridge()
-    try:
-        if user.zulip_user_id and hasattr(chat, "reactivate_user"):
-            chat.reactivate_user(user.zulip_user_id)
-        if user.mastodon_account_id and hasattr(social, "unsuspend_account"):
-            social.unsuspend_account(user.mastodon_account_id)
-    except Exception as exc:  # noqa: BLE001
-        errors.append(_short(exc))
-    _record(get_provisioning(db, user.id), errors)
-    db.flush()
+    return remote.sync(db, user)
 
 
 def ban(db: Session, user_id: str, reason: str, by: str | None) -> User | None:
@@ -180,15 +160,26 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
 
 
 def collect_export(db: Session, user_id: str) -> dict[str, Any]:
-    """Ask every module that exposes `api.export_user_data(db, user_id)`. A failing module is reported, not fatal."""
+    """Ask every module that exposes `api.export_user_data(db, user_id)`. A failing module is reported, not fatal.
+
+    Audit M6: only a module that has no `api.py` at all is skipped. An `api.py` that exists but fails to import
+    (a missing nested dependency, a syntax error) is recorded in `errors`, and `complete` is False whenever any
+    module failed, so a partial export never looks whole."""
     from agora.main import discover_modules
 
     out: dict[str, Any] = {}
     errors: dict[str, str] = {}
     for name in discover_modules():
+        probe = f"agora.modules.{name}.api"
         try:
-            api = importlib.import_module(f"agora.modules.{name}.api")
-        except ModuleNotFoundError:
+            api = importlib.import_module(probe)
+        except ModuleNotFoundError as exc:
+            if exc.name in (probe, f"agora.modules.{name}"):  # this module has no api.py: nothing to export
+                continue
+            errors[name] = _short(exc)
+            continue
+        except Exception as exc:  # noqa: BLE001 - a broken api.py is an incomplete export, not a missing module
+            errors[name] = _short(exc)
             continue
         fn = getattr(api, "export_user_data", None)
         if fn is None:
@@ -197,4 +188,4 @@ def collect_export(db: Session, user_id: str) -> dict[str, Any]:
             out[name] = fn(db, user_id)
         except Exception as exc:  # noqa: BLE001
             errors[name] = _short(exc)
-    return {"exported_at": utcnow(), "user_id": user_id, "modules": out, "errors": errors}
+    return {"exported_at": utcnow(), "user_id": user_id, "modules": out, "errors": errors, "complete": not errors}

@@ -2,7 +2,7 @@
 
 Every CI job is a job of `scripts/ci_local.sh`. `.github/workflows/ci.yml` (every push and pull request) and
 `.github/workflows/nightly.yml` (03:17 UTC) only set up tools and call that script, so when GitHub Actions are
-unavailable (billing, outage) the same jobs run on any machine with Docker, Python 3.12 and Node 22.
+unavailable (billing, outage) the same jobs run on any machine with Docker, Python 3.12 and Node 22.23.5 (web/.nvmrc; package.json engines `^22.22.2 || ^24.15.0`).
 
 ```sh
 scripts/ci_local.sh                      # default set (below)

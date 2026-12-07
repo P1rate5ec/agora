@@ -150,7 +150,7 @@ def refund_milestone(db: Session, deal_id: str, milestone_id: str, reason: str =
 
     deal = payout.lock_deal(db, service.get_deal(db, deal_id).id)
     ms = service.get_milestone(db, deal, milestone_id)
-    if ms.state not in SETTLED and ms.state != "releasing":
+    if ms.state not in SETTLED and ms.state not in ("releasing", "payout_failed"):
         if deal.state not in ("funded", "in_progress"):
             from agora.core.errors import Conflict
 

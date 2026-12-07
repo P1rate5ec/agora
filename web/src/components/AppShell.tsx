@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { MAIN_NAV, TOOL_NAV } from "@/lib/nav";
 import { featureBySlug, probePath } from "@/lib/features";
@@ -19,6 +19,7 @@ import { isMessageKey, useT, type T } from "@/lib/i18n";
 import { Shortcuts, OPEN_SHORTCUTS_EVENT } from "./a11y/Shortcuts";
 import { SearchBox } from "./search/SearchBox";
 import { LegalFooter } from "./help/LegalFooter";
+import { BottomNav, MobileBar } from "./MobileNav";
 
 const isCurrent = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 /** Main nav labels are translated by href ("nav./home"); items without a translation (and the tool groups) keep
@@ -33,6 +34,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const t = useT();
   const router = useRouter();
   const pathname = usePathname() ?? "";
+  // Below 860px the sidebar is a slide-in drawer (audit Kimi M7); on wider screens it is always shown and this is inert.
+  // The drawer is open for the page it was opened on, so navigating closes it.
+  const [drawerOn, setDrawerOn] = useState<string | null>(null);
+  const drawer = drawerOn === pathname;
+  const setDrawer = useCallback((open: boolean) => setDrawerOn(open ? pathname : null), [pathname]);
+  const menuBtn = useRef<HTMLButtonElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  const closeDrawer = useCallback((restoreFocus = true) => {
+    setDrawer(false);
+    if (restoreFocus) menuBtn.current?.focus();
+  }, [setDrawer]);
   const me = useApi(() => (session ? account.me() : Promise.resolve(undefined)), [session?.userId]);
   const unread = useApi(() => (session ? notifications.unreadCount().catch(() => 0) : Promise.resolve(0)), [session?.userId, pathname]);
 
@@ -62,17 +74,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     else if (!m.onboarded) router.replace("/onboarding");
   }, [me.data, router]);
 
+  useEffect(() => {
+    if (!drawer) return;
+    closeBtn.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeDrawer(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawer, closeDrawer]);
+
   if (!ready || !session) return <p className="centered muted">{t("shell.loading")}</p>;
   const isStaff = me.data?.roles.some((r) => r === "moderator" || r === "admin") ?? false;
   const section = sectionFor(pathname);
   const sectionHref = MAIN_NAV.find((n) => n.label === section?.label)?.href;
 
   return (
-    <div className="shell">
+    <div className={drawer ? "shell drawer-open" : "shell"}>
       <a href="#main" className="skip-link">{t("shell.skip")}</a>
       <Shortcuts />
-      <nav className="sidebar" aria-label={t("shell.mainNav")}>
+      <MobileBar title={sectionHref ? navLabel(t, sectionHref, section?.label ?? "") : section?.label ?? "Agora"}
+        open={drawer} onMenu={() => setDrawer(!drawer)} menuRef={menuBtn} />
+      {drawer && <div className="drawer-backdrop" aria-hidden="true" onClick={() => closeDrawer()} />}
+      <nav id="app-drawer" className="sidebar" aria-label={t("shell.mainNav")}>
         <div className="side-head">
+          <button ref={closeBtn} type="button" className="icon-btn drawer-close" aria-label={t("shell.closeMenu")}
+            onClick={() => closeDrawer()}>
+            <span aria-hidden="true">×</span>
+          </button>
           <Link href="/home" className="brand">
             <AgoraMark size={28} title="" className="mark" />
             <span className="word">Agora</span>
@@ -123,6 +150,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="side-foot">
           <span className="motto-sm" lang="ja">{MOTTO}</span>
           <span className="small en">{MOTTO_EN}</span>
+          {isMock() && <span className="tag drawer-only">{t("shell.mockData")}</span>}
           <span className="small muted signed-in">{t("shell.signedInAs", { name: me.data?.display_name ?? session.userId })}</span>
           <ThemeToggle />
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT))}>{t("shell.shortcuts")}</button>
@@ -141,6 +169,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="content">{children}</div>
         <LegalFooter />
       </main>
+      <BottomNav pathname={pathname} unread={unread.data ?? 0} />
     </div>
   );
 }

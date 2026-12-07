@@ -8,7 +8,7 @@ from agora.core import sideeffects
 from agora.core.events import subscribe
 from agora.core.models import User
 
-from . import erasure, service
+from . import erasure, remote, service
 
 
 @subscribe("user.created")
@@ -27,9 +27,15 @@ def _erasure_step(db: Session, payload: dict[str, Any]) -> None:
     erasure.run_network_step(db, payload)
 
 
+@sideeffects.handler(remote.KIND)
+def _remote_state(db: Session, payload: dict[str, Any]) -> None:
+    remote.apply(db, str(payload["user_id"]), str(payload["target"]))  # raises on engine failure: retried
+
+
 @subscribe("user.banned")
 def on_user_banned(db: Session, payload: dict[str, Any]) -> None:
-    """The one safety layer: whoever publishes user.banned, it applies on Zulip and Mastodon."""
+    """The one safety layer: whoever publishes user.banned, it applies on Zulip and Mastodon (queued, retried
+    until the engines match the account's status: remote.py)."""
     user = db.get(User, payload["user_id"])
     if user is not None:
         if user.status == "active":

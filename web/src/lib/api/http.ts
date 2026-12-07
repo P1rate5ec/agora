@@ -22,8 +22,33 @@ type Query = Record<string, string | number | boolean | undefined>;
 export interface RequestOpts {
   query?: Query;
   body?: unknown;
-  /** Override the base URL (used for Mastodon). Path is then used as-is. */
+  /** Override the base URL. Path is then used as-is. Another origin than the Agora API gets no Agora token. */
   baseUrl?: string;
+  /** Cancels the request (audit Kimi M8). Defaults to the signal of the `withSignal` call it was started in. */
+  signal?: AbortSignal;
+}
+
+/** The signal of the `withSignal` call running right now. Requests started synchronously inside `fn` (the usual
+ * `() => api.thing(id)` shape, `Promise.all([...])` too) pick it up, so `useApi` can cancel them without every API
+ * helper growing a signal parameter. Requests started after an `await` inside `fn` are not covered: `useApi` still
+ * ignores their answers. */
+let ambientSignal: AbortSignal | undefined;
+export function withSignal<T>(signal: AbortSignal, fn: () => T): T {
+  const prev = ambientSignal;
+  ambientSignal = signal;
+  try {
+    return fn();
+  } finally {
+    ambientSignal = prev;
+  }
+}
+
+/** The error a cancelled request rejects with. */
+export function abortError(): DOMException {
+  return new DOMException("The request was cancelled.", "AbortError");
+}
+export function isAbortError(e: unknown): boolean {
+  return (e instanceof DOMException || e instanceof Error) && e.name === "AbortError";
 }
 
 let mockOverride: boolean | null = null;
@@ -43,16 +68,28 @@ export function buildUrl(path: string, query?: Query, baseUrl?: string): string 
   return `${base}${path}${s ? `?${s}` : ""}`;
 }
 
+function isAgoraBase(baseUrl: string | undefined): boolean {
+  if (baseUrl === undefined) return true;
+  try {
+    return new URL(baseUrl, "http://x").origin === new URL(config.apiUrl, "http://x").origin;
+  } catch {
+    return false;
+  }
+}
+
 async function send(method: string, path: string, opts: RequestOpts, session: Session | null): Promise<Response> {
-  const headers: Record<string, string> = { Accept: "application/json", ...authHeader(session) };
+  // The Agora token goes to the Agora API only (audit Kimi M9): a request to another base URL never carries it.
+  const headers: Record<string, string> = { Accept: "application/json", ...(isAgoraBase(opts.baseUrl) ? authHeader(session) : {}) };
   if (opts.body !== undefined) headers["Content-Type"] = "application/json";
   try {
     return await fetch(buildUrl(path, opts.query, opts.baseUrl), {
       method,
       headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      signal: opts.signal,
     });
-  } catch {
+  } catch (e) {
+    if (opts.signal?.aborted || isAbortError(e)) throw abortError();
     // The browser's own "Failed to fetch" tells a member nothing.
     throw new ApiError(0, "Could not reach Agora. Check your connection and try again.");
   }
@@ -77,8 +114,15 @@ export async function authedFetch(method: string, path: string, opts: RequestOpt
 }
 
 export async function request<T>(method: string, path: string, opts: RequestOpts = {}): Promise<T> {
-  if (isMock()) return mockHandle<T>(method, path, opts.body, opts.query);
-  const res = await authedFetch(method, path, opts);
+  // Read the ambient signal before the first await: after it, another caller's signal may be current.
+  const signal = opts.signal ?? ambientSignal;
+  if (signal?.aborted) throw abortError();
+  if (isMock()) {
+    const out = await mockHandle<T>(method, path, opts.body, opts.query);
+    if (signal?.aborted) throw abortError();
+    return out;
+  }
+  const res = await authedFetch(method, path, { ...opts, signal });
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   const data: unknown = text ? safeJson(text) : undefined;

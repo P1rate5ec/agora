@@ -372,3 +372,51 @@ def arbiter_strike(deal_id: str, body: StrikeIn, p: Human, db: DB) -> dict:
 @router.get("/deals/{deal_id}/evidence-pack")
 def evidence_pack(deal_id: str, p: Anyone, db: DB) -> dict:
     return arbiterdraw.evidence_pack(db, deal_id, p.user_id)
+
+
+# --- group funding vote, payout retries, held funding (Kimi audit C2/C4/H11) ----------------------------------
+@router.post("/deals/{deal_id}/funding-vote", status_code=201)
+def funding_vote(deal_id: str, p: AdultHuman, db: DB) -> dict:
+    """A buyer-group admin opens the group's `escrow_fund` vote on this deal's exact terms; fund with its id."""
+    from . import fundingvote
+
+    return fundingvote.propose_vote(db, deal_id, p.user_id)
+
+
+@router.post("/deals/{deal_id}/milestones/{milestone_id}/retry-payout")
+def retry_payout(deal_id: str, milestone_id: str, p: AdultHuman, db: DB) -> dict:
+    """A payout/refund the partner failed or the bank returned is sent again (same destination, new key)."""
+    from . import payout
+
+    staff = p.is_moderator and dealcard_role(db, deal_id, p.user_id) is None
+    payout.retry(db, deal_id, milestone_id, p.user_id, is_moderator=p.is_moderator)
+    if staff:
+        staffaudit.record(db, p, "escrow.retry_payout", [], ("escrow_deal", deal_id))
+    _commit_payouts(db)
+    return api.deal_status(db, deal_id) if staff else _view(db, deal_id, p.user_id)
+
+
+class FundingReviewIn(BaseModel):
+    accept: bool
+    note: str = Field(default="", max_length=500)
+
+
+@router.post("/deals/{deal_id}/funding-review")
+def funding_review(deal_id: str, body: FundingReviewIn, p: Moderator, db: DB) -> dict:
+    """Staff decide a funding the partner reported with a different amount/currency/account (held, not funded)."""
+    from . import webhooks
+
+    if p.is_agent:
+        raise BadRequest("a human must review funding")
+    out = staffaudit.audited(db, p, "escrow.funding_review",
+                             webhooks.review_funding(db, deal_id, p.user_id, body.accept, body.note),
+                             ("escrow_deal", deal_id))
+    _commit_payouts(db)
+    return out
+
+
+def dealcard_role(db: Session, deal_id: str, user_id: str) -> str | None:
+    try:
+        return dealcard.viewer_role(db, service.get_deal(db, deal_id), user_id)
+    except NotFound:
+        return None

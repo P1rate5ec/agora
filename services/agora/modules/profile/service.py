@@ -1,6 +1,7 @@
 """Profile logic: save, onboarding progress, visibility filtering, mirroring to Zulip and Mastodon."""
 from __future__ import annotations
 
+import importlib
 import json
 import logging
 from functools import lru_cache
@@ -11,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import events
+from agora.core.config import get_settings
 from agora.core.errors import BadRequest
 from agora.core.models import User
 
@@ -71,15 +73,30 @@ def ensure_row(db: Session, user_id: str) -> Profile:
     return row
 
 
-def _is_minor(db: Session | None, user_id: str) -> bool:
-    if db is None:
-        return False
-    try:
-        from agora.modules.moderation import api as mod
+_ABSENT = object()
 
-        return bool(mod.is_minor(db, user_id))
-    except Exception:  # noqa: BLE001 - moderation module missing
-        return False
+
+def _moderation_api() -> Any:
+    """The moderation api; `_ABSENT` only when the module is not installed outside production (the explicitly
+    supported no-moderation development mode). Any other import failure raises, so callers fail closed (Kimi H5)."""
+    try:
+        return importlib.import_module("agora.modules.moderation.api")
+    except ModuleNotFoundError as exc:
+        if (exc.name or "").startswith("agora.modules.moderation") and not get_settings().is_production:
+            return _ABSENT
+        raise
+
+
+def _is_minor(db: Session | None, user_id: str) -> bool:
+    """Younger member? When that cannot be established, answer yes: the younger-member defaults are the safe ones."""
+    if db is None:
+        return True  # detached row: cannot check, so use the conservative defaults
+    try:
+        mod = _moderation_api()
+        return False if mod is _ABSENT else bool(mod.is_minor(db, user_id))
+    except Exception:
+        log.warning("safety_check_failed check=is_minor", exc_info=True)
+        return True
 
 
 def defaults_for(row: Profile) -> dict[str, str]:
@@ -270,15 +287,15 @@ def visible(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, Any]
 
 
 def _blocked(db: Session, owner_id: str, viewer_id: str | None) -> bool:
+    """Blocked either way? When that cannot be established, answer yes (hide the profile)."""
     if not viewer_id or viewer_id == owner_id:
         return False
     try:
-        from agora.modules.moderation import api as mod
-
-        return mod.is_blocked(db, owner_id, viewer_id)
-    except Exception:  # noqa: BLE001
-        log.debug("moderation module unavailable")
-        return False
+        mod = _moderation_api()
+        return False if mod is _ABSENT else bool(mod.is_blocked(db, owner_id, viewer_id))
+    except Exception:
+        log.warning("safety_check_failed check=is_blocked", exc_info=True)
+        return True
 
 
 def text_for_embedding(db: Session, user_id: str) -> str:

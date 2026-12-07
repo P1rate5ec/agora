@@ -1,7 +1,11 @@
 "use client";
 // Group invitations, join requests and inviting connections (services/agora/modules/groups/router.py).
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { groups, requests } from "@/lib/api";
+import { ApiError } from "@/lib/api/http";
+import { search, type SearchResult } from "@/lib/api/search";
+import { groupJoinLink, parseGroupRef } from "@/lib/groupLink";
 import type { GroupMember } from "@/lib/api/groups";
 import { useApi } from "@/lib/useApi";
 
@@ -41,38 +45,97 @@ export function GroupInvitations({ onJoined }: { onJoined: () => void }) {
   );
 }
 
-/** Ask to join a group by its id (shared by a member); an admin approves. */
-export function JoinGroupForm() {
-  const [groupId, setGroupId] = useState("");
+/** Ask to join a group (audit Kimi M10): paste an invite link, type a group's name, or (old path) its id. A name is
+ * looked up with the groups search; an admin approves every request. `initialRef` pre-fills it (the /join/<id> page). */
+export function JoinGroupForm({ initialRef = "", fromLink = false }: { initialRef?: string; fromLink?: boolean }) {
+  const [ref, setRef] = useState(initialRef);
   const [note, setNote] = useState("");
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState<SearchResult[] | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string; href?: string } | null>(null);
+  const linkId = fromLink ? parseGroupRef(initialRef) : null;
+  // Opening a link to a group I am already in: say so and link to it (members can read the group, others get 403/404).
+  const already = useApi(
+    () => (linkId?.kind === "id" ? groups.get(linkId.id).then((g) => g, () => null) : Promise.resolve(null)),
+    [linkId?.kind === "id" ? linkId.id : ""],
+  );
+
+  async function ask(groupId: string) {
+    setBusy(true);
+    try {
+      await groups.requestJoin(groupId, note.trim());
+      setMsg({ ok: true, text: "Request sent. A group admin will answer." });
+      setRef("");
+      setNote("");
+      setFound(null);
+    } catch (err) {
+      const notFound = err instanceof ApiError && err.status === 404;
+      setMsg({ ok: false, text: notFound ? "No group found for that link or name." : errText(err, "Could not send the request") });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
+    setMsg(null);
+    const parsed = parseGroupRef(ref);
+    if (parsed.kind === "empty") return;
+    if (parsed.kind === "id") return ask(parsed.id);
+    setBusy(true);
     try {
-      await groups.requestJoin(groupId.trim(), note.trim());
-      setMsg({ ok: true, text: "Request sent. A group admin will answer." });
-      setGroupId("");
-      setNote("");
+      const res = await search.query(parsed.q, "groups", 10);
+      const hits = res.results.filter((r) => r.type === "groups");
+      setFound(hits);
+      // Old path: a typed id that the search does not know is still tried as an id.
+      if (!hits.length && !/\s/.test(parsed.q)) { setBusy(false); return ask(parsed.q); }
+      if (!hits.length) setMsg({ ok: false, text: "No group found. Ask a member for the group's invite link." });
     } catch (err) {
-      setMsg({ ok: false, text: errText(err, "Could not send the request") });
+      setMsg({ ok: false, text: errText(err, "Could not search groups") });
+    } finally {
+      setBusy(false);
     }
+  }
+
+  if (already.data) {
+    return (
+      <section className="card stack" aria-labelledby="join-h" style={{ marginTop: 24 }}>
+        <h2 id="join-h">You are already a member of {already.data.name}</h2>
+        <div className="row"><Link className="btn btn-primary" href={`/chats/${encodeURIComponent(already.data.id)}`}>Open the group</Link></div>
+      </section>
+    );
   }
   return (
     <form className="card stack" onSubmit={submit} aria-labelledby="join-h" style={{ marginTop: 24 }}>
       <h2 id="join-h">Ask to join a group</h2>
-      <p className="small muted">A member can share the group&apos;s id with you (on the group&apos;s page).</p>
+      <p className="small muted">Paste the invite link a member shared with you, or search by the group&apos;s name.</p>
       <div className="field">
-        <label htmlFor="join-id">Group id</label>
-        <input id="join-id" required value={groupId} onChange={(e) => setGroupId(e.target.value)} />
+        <label htmlFor="join-id">Invite link or group name</label>
+        <input id="join-id" required value={ref} placeholder="https://…/join/… or a group name" autoComplete="off"
+          onChange={(e) => { setRef(e.target.value); setFound(null); }} />
       </div>
       <div className="field">
         <label htmlFor="join-note">Note to the admins (optional)</label>
         <textarea id="join-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       <div className="row">
-        <button className="btn btn-sm btn-primary" type="submit" disabled={!groupId.trim()}>Ask to join</button>
+        <button className="btn btn-sm btn-primary" type="submit" disabled={!ref.trim() || busy}>
+          {parseGroupRef(ref).kind === "name" ? "Find group" : "Ask to join"}
+        </button>
         {msg && <span role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</span>}
       </div>
+      {found && found.length > 0 && (
+        <ul className="stack plain" aria-label="Groups found">
+          {found.map((g) => (
+            <li key={g.id} className="spread">
+              <span><strong>{g.title}</strong>{g.snippet ? <span className="small muted"> {g.snippet}</span> : null}</span>
+              {g.member
+                ? <Link className="btn btn-sm" href={`/chats/${encodeURIComponent(g.id)}`} aria-label={`Open ${g.title}`}>Open</Link>
+                : <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => ask(g.id)} aria-label={`Ask to join ${g.title}`}>Ask to join</button>}
+            </li>
+          ))}
+        </ul>
+      )}
     </form>
   );
 }
@@ -107,7 +170,7 @@ export function GroupAdminPanel({ groupId, members, onChange }: { groupId: strin
   return (
     <section className="card stack" style={{ marginTop: 16 }} aria-labelledby="admin-h">
       <h2 id="admin-h">Members: invite and approve</h2>
-      <p className="small muted">Group id to share: <code>{groupId}</code></p>
+      <InviteLink groupId={groupId} />
       <form className="row" onSubmit={invite} aria-label="Invite a connection">
         <label htmlFor="invite-pick" className="sr-only">Connection to invite</label>
         <select id="invite-pick" value={pick} onChange={(e) => setPick(e.target.value)} required>
@@ -131,5 +194,29 @@ export function GroupAdminPanel({ groupId, members, onChange }: { groupId: strin
       )}
       {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</p>}
     </section>
+  );
+}
+
+/** The group's invite link with a copy button (audit Kimi M10: no raw id to pass around). */
+function InviteLink({ groupId }: { groupId: string }) {
+  const link = groupJoinLink(groupId);
+  const [copied, setCopied] = useState<boolean | null>(null);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  }
+  return (
+    <div className="stack">
+      <p className="small muted flush">Invite link to share (people who open it can ask to join; you approve them below):</p>
+      <div className="row">
+        <code className="small" style={{ overflowWrap: "anywhere" }}>{link}</code>
+        <button type="button" className="btn btn-sm" onClick={copy}>Copy link</button>
+        {copied !== null && <span role="status" className="small">{copied ? "Copied." : "Copy failed: select the link and copy it."}</span>}
+      </div>
+    </div>
   );
 }

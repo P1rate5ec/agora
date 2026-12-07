@@ -48,8 +48,17 @@ Python reference implementation: `protocol.py` (used by the tests).
    base64): `PUT /v1/vault/keys/me {"public_key"}`.
 2. **Entry key** `K`: 32 random bytes per entry.
 3. **Content**: `nonce` = 12 random bytes; `ciphertext = AES-256-GCM(K, nonce, plaintext, aad="agora-vault/v1|content")`.
-   `sha256 = hex(SHA-256(plaintext))`, lowercase. Optional `encrypted_meta` (for example a title) is
-   `{"nonce": b64, "ct": b64}` with `AES-256-GCM(K, nonce, utf8 JSON, aad="agora-vault/v1|meta")`; the server stores it opaque.
+   Content commitment (sent in the `sha256` field, name kept for compatibility), `commit_alg`:
+   - `"hmac-sha256-salted/v2"` (current web client, Kimi H3): `salt` = 32 random bytes,
+     `sha256 = hex(HMAC-SHA256(key=salt, "agora-vault/v2|commit|" || plaintext))`. The salt goes ONLY inside
+     `encrypted_meta` as `commit_salt` (b64), so the sealed value cannot be dictionary-tested without K. To prove
+     content to a third party, reveal the plaintext and that entry's salt (`protocol.verify_commitment`).
+     `encrypted_meta` is required for v2.
+   - `"sha256"` (legacy, default when omitted; current mobile client): `hex(SHA-256(plaintext))`. Accepted so older
+     clients keep working, but guessable content can be tested offline against it; entries report
+     `commitment_legacy: true`. Rows created before migration `c4f2a8e6b1d3` are all `"sha256"`.
+   `encrypted_meta` (`{"commit_salt"?, "title"?}`) is `{"nonce": b64, "ct": b64}` with
+   `AES-256-GCM(K, nonce, utf8 JSON, aad="agora-vault/v1|meta")`; the server stores it opaque.
 4. **Wrap `K` to a public key `R`** (used for the owner's own copy and for each share):
    ```
    (e, E) = fresh ephemeral X25519 key pair          E, R = raw 32-byte public keys
@@ -60,7 +69,7 @@ Python reference implementation: `protocol.py` (used by the tests).
    envelope = {"v": 1, "alg": "x25519-hkdf-sha256-aes256gcm", "epk": b64(E), "nonce": b64(n), "ct": b64(ct)}
    ```
    Unwrap with the private key `r`: `ss = X25519(r, E)`, same HKDF and AES-GCM with `aad = E || R` (R = own public key).
-5. **Create**: `POST /v1/vault/entries {ciphertext, nonce, owner_wrapped_key: envelope-to-self, sha256, kind, encrypted_meta?}`.
+5. **Create**: `POST /v1/vault/entries {ciphertext, nonce, owner_wrapped_key: envelope-to-self, sha256, commit_alg?, kind, encrypted_meta?}`.
 6. **Share**: fetch the recipient's key `GET /v1/vault/keys/{user_id}` (only visible between connections), unwrap `K`
    locally, wrap it to the recipient, `POST /v1/vault/entries/{id}/shares {recipient_id, wrapped_key, expires_in_hours | expires_at}`.
 7. **Open a share**: `GET /v1/vault/shares/{id}/content` returns ciphertext, nonce, wrapped_key (to the recipient),
@@ -76,7 +85,9 @@ Python reference implementation: `protocol.py` (used by the tests).
 - `POST /vault/keys/{user_id}/verify {fingerprint}` (human) record that I compared it (409 if not current); `DELETE` forgets it
 - `POST /vault/entries` create (returns id, sha256, seal_id, timestamp; no content echo)
 - `GET /vault/entries` own list (no content) / `GET /vault/entries/{id}` own entry with ciphertext
-- `DELETE /vault/entries/{id}` (human) delete entry and its shares; the seal (bare hash) remains as evidence
+- `DELETE /vault/entries/{id}` (human) delete entry and its shares; the seal (commitment + timestamp) remains as
+  evidence. A v2 commitment is useless without the salt, which is deleted with the entry; a legacy `sha256` seal
+  keeps its unkeyed hash (the append-only chain and external timestamps commit to it)
 - `GET /vault/entries/{id}/proof` seal proof bundle (offline-verifiable, see seal README)
 - `POST /vault/entries/{id}/shares` (human) share with a connection; max 90 days, default 72 h; optional
   `recipient_fingerprint`, `acknowledge_key_change` (needed for 72 h after the recipient changed key)

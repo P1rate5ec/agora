@@ -13,7 +13,8 @@ ids (`*_id`, `*_ids`), `*_at` times, short enum-like `type/kind/status/state/out
 visibility` values and plain booleans/integers. Text (content, body, title, message, note, email, name, query, ...)
 and nested objects are dropped. Agora must never keep a plaintext copy of chat messages, DMs or notifications.
 
-Retention: `purge_expired` (a worker job) deletes event_log and outbox rows older than AGORA_EVENT_RETENTION_DAYS
+Retention: `purge_expired` (a worker job) deletes event_log rows and DELIVERED outbox rows (never pending or dead
+ones: those wait for delivery or `replay_dead`) older than AGORA_EVENT_RETENTION_DAYS
 (default 7; per-type override via `register_persisted_fields(..., retain_days=...)`, None = keep) and trims the
 Redis stream by age. The stream is also capped at AGORA_EVENT_STREAM_MAXLEN entries (default 10,000).
 
@@ -167,7 +168,47 @@ def publish(db: Session, event_type: str, payload: dict[str, Any] | None = None)
             name = getattr(handler, "__qualname__", None) or getattr(handler, "__name__", repr(handler))
             handler_failures[f"{event_type}:{name}"] += 1
             log.error("event handler %s failed for %s (%s)", name, event_type, type(exc).__name__)
+            if event_type in _durable:
+                _queue_handler_retry(db, event_id, event_type, handler, stored)
     return event_id
+
+
+# ---- durable subscribers (Kimi C6) ------------------------------------------------------------------------------
+# For lifecycle events (ban, unban, deactivate, reactivate) a failed subscriber is not only logged: a side-effect
+# row re-runs THAT handler later (with the minimized payload: ids and enums only), with backoff, until it succeeds
+# or goes dead (visible in the side-effect dead letters). Handlers of durable events must therefore be idempotent
+# and state-based (read the current state, never assume the event is the latest). Deletion has its own tracked
+# erasure (account/erasure.py), which runs `user.deleted` handlers step by step.
+RETRY_KIND = "events.retry_handler"
+_durable: set[str] = {"user.banned", "user.unbanned", "user.deactivated", "user.reactivated"}
+
+
+def register_durable(event_type: str) -> None:
+    """Retry failed in-process subscribers of `event_type` through the side-effect outbox."""
+    _durable.add(event_type)
+
+
+def handler_name(fn: Handler) -> str:
+    return f"{getattr(fn, '__module__', '?')}:{getattr(fn, '__qualname__', repr(fn))}"[:190]
+
+
+def _queue_handler_retry(db: Session, event_id: str, event_type: str, fn: Handler, stored: dict[str, Any]) -> None:
+    from . import sideeffects
+
+    name = handler_name(fn)
+    sideeffects.enqueue(db, RETRY_KIND, {"event_id": event_id, "event_type": event_type, "handler": name,
+                                         "payload": stored}, key=f"{RETRY_KIND}:{event_id}:{name}")
+
+
+def retry_handler(db: Session, data: dict[str, Any]) -> str:
+    """Side-effect body: run one subscriber again. Raises when it fails again (the outbox retries it)."""
+    event_type, wanted = str(data["event_type"]), str(data["handler"])
+    for fn in list(_handlers.get(event_type, [])) + list(_handlers.get("*", [])):
+        if handler_name(fn) == wanted:
+            fn(db, {"type": event_type, **dict(data.get("payload") or {})})
+            return "done"
+    log.warning("retry of %s for %s skipped: handler no longer registered", wanted, event_type)
+    return "skipped"
 
 
 # ---- Redis + outbox relay ---------------------------------------------------------------------------------------
@@ -292,8 +333,13 @@ def purge_expired(db: Session, now: datetime | None = None) -> dict[str, int]:
         n += db.execute(delete(EventLog).where(EventLog.type == etype,
                                                EventLog.created_at < now - timedelta(days=int(keep)))
                         .execution_options(synchronize_session=False)).rowcount or 0
-    m = db.execute(delete(EventOutbox).where(EventOutbox.created_at < cutoff)
+    # Kimi H1: only DELIVERED outbox rows expire. Pending and dead rows are the recovery record of an undelivered
+    # event; they stay until delivered or replayed (`replay_dead`), whatever their age.
+    m = db.execute(delete(EventOutbox).where(EventOutbox.status == "delivered", EventOutbox.created_at < cutoff)
                    .execution_options(synchronize_session=False)).rowcount or 0
+    from . import sideeffects
+
+    se = sideeffects.purge_done(db, now)  # same retention rule for the side-effect outbox: done rows only
     db.flush()
     trimmed = 0
     client = _client()
@@ -302,4 +348,40 @@ def purge_expired(db: Session, now: datetime | None = None) -> dict[str, int]:
             trimmed = int(client.xtrim(REDIS_STREAM, minid=f"{int(cutoff.timestamp() * 1000)}-0", approximate=True) or 0)
         except Exception as exc:  # noqa: BLE001
             log.error("could not trim the event stream (%s)", type(exc).__name__)
-    return {"event_log": n, "outbox": m, "stream": trimmed}
+    return {"event_log": n, "outbox": m, "stream": trimmed, "side_effects": se}
+
+
+def replay_dead(db: Session, ids: Iterable[str] | None = None) -> int:
+    """Operator replay: put dead outbox rows (all, or `ids`) back to pending with a fresh attempt budget."""
+    q = select(EventOutbox).where(EventOutbox.status == "dead")
+    if ids is not None:
+        q = q.where(EventOutbox.id.in_(list(ids)))
+    rows = list(db.execute(q).scalars())
+    for row in rows:
+        row.status, row.attempts, row.last_error = "pending", 0, ""
+    db.flush()
+    return len(rows)
+
+
+def outbox_stats(db: Session, now: datetime | None = None) -> dict[str, Any]:
+    """Counts by status and the age in seconds of the oldest pending and dead rows (for metrics and alerts)."""
+    from sqlalchemy import func
+
+    now = now or utcnow()
+    out: dict[str, Any] = {"counts": {}, "oldest_pending_s": None, "oldest_dead_s": None}
+    for status, count, oldest in db.execute(select(EventOutbox.status, func.count(), func.min(EventOutbox.created_at))
+                                            .group_by(EventOutbox.status)):
+        out["counts"][status] = int(count)
+        if status in ("pending", "dead") and oldest is not None:
+            oldest = oldest if oldest.tzinfo else oldest.replace(tzinfo=now.tzinfo)
+            out[f"oldest_{status}_s"] = max(0, int((now - oldest).total_seconds()))
+    return out
+
+
+def _register_retry_kind() -> None:
+    from . import sideeffects
+
+    sideeffects.handler(RETRY_KIND)(retry_handler)
+
+
+_register_retry_kind()

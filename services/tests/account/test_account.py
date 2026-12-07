@@ -99,17 +99,46 @@ def test_export_collects_modules(client, make_user, monkeypatch):
     import sys
     import types
 
-    fake = types.ModuleType("agora.modules.fakemod.api")
-    fake.export_user_data = lambda db, uid: {"hello": uid}
-    bad = types.ModuleType("agora.modules.badmod.api")
-    bad.export_user_data = lambda db, uid: 1 / 0
-    monkeypatch.setitem(sys.modules, "agora.modules.fakemod.api", fake)
-    monkeypatch.setitem(sys.modules, "agora.modules.badmod.api", bad)
+    import agora.modules as modules_pkg
+
+    # Kimi M6 fixture fix: fake child modules need fake parent packages, or the import itself fails.
+    for name, fn in (("fakemod", lambda db, uid: {"hello": uid}), ("badmod", lambda db, uid: 1 / 0)):
+        pkg = types.ModuleType(f"agora.modules.{name}")
+        pkg.__path__ = []
+        api = types.ModuleType(f"agora.modules.{name}.api")
+        api.export_user_data = fn
+        pkg.api = api
+        monkeypatch.setitem(sys.modules, f"agora.modules.{name}", pkg)
+        monkeypatch.setitem(sys.modules, f"agora.modules.{name}.api", api)
+        monkeypatch.setattr(modules_pkg, name, pkg, raising=False)
     monkeypatch.setattr("agora.main.discover_modules", lambda: ["account", "fakemod", "badmod", "nomodule"])
     out = client.post("/v1/account/export", headers=auth(u)).json()
     assert out["modules"]["fakemod"] == {"hello": u.id}
     assert out["modules"]["account"]["user"]["email"] == u.email
-    assert "badmod" in out["errors"]
+    assert "badmod" in out["errors"] and "nomodule" not in out["errors"]  # no api.py at all: nothing to export
+    assert out["complete"] is False
+
+
+def test_export_reports_nested_import_failure(client, make_user, monkeypatch):
+    """Kimi M6: an api.py whose own dependency is missing is an export error, not a module without data."""
+    u = make_user()
+    import importlib
+
+    real_import_module = importlib.import_module
+
+    def fake_import_module(name, *a, **kw):
+        if name == "agora.modules.nested.api":
+            raise ModuleNotFoundError("No module named 'some_missing_dependency'", name="some_missing_dependency")
+        if name == "agora.modules.absent.api":
+            raise ModuleNotFoundError("No module named 'agora.modules.absent'", name="agora.modules.absent")
+        return real_import_module(name, *a, **kw)
+
+    monkeypatch.setattr(importlib, "import_module", fake_import_module)
+    monkeypatch.setattr("agora.main.discover_modules", lambda: ["account", "nested", "absent"])
+    out = client.post("/v1/account/export", headers=auth(u)).json()
+    assert "account" in out["modules"]
+    assert "nested" in out["errors"] and "some_missing_dependency" in out["errors"]["nested"]
+    assert "absent" not in out["errors"] and out["complete"] is False
 
 
 def test_delete_me(client, db, make_user, chat, social):
@@ -147,7 +176,10 @@ def test_ban_unban(client, db, make_user, chat, social):
 def test_ban_event_from_other_module_applies_both(db, make_user, chat, social):
     u = make_user()
     events.publish(db, "user.banned", {"user_id": u.id})
-    assert chat.called("deactivate_user") and social.called("suspend_account") and u.status == "banned"
+    # Kimi C6: no engine call inside the publisher's transaction; the outbox applies it after commit (drain here).
+    assert not chat.called("deactivate_user") and u.status == "banned"
+    sideeffects.drain(db)
+    assert chat.called("deactivate_user") and social.called("suspend_account")
 
 
 def test_bridges_are_fakes():

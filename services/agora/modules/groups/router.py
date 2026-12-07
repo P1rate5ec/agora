@@ -165,7 +165,7 @@ def remove_member(group_id: str, user_id: str, p: Principal = Depends(require_hu
 @router.put("/{group_id}/members/{user_id}/role")
 def set_role(group_id: str, user_id: str, body: RoleIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)):
     _admin(db, group_id, p)
-    m = svc.change_role(db, core.get_group(db, group_id), user_id, body.role)
+    m = svc.change_role(db, core.get_group(db, group_id), user_id, body.role, actor_id=p.user_id)
     return {"user_id": user_id, "role": m.role}
 
 

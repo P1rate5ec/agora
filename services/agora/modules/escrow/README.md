@@ -73,7 +73,9 @@ must create the deal.
 draft -> proposed -> accepted (buyer+seller sign, require_human) -> funded -> in_progress
 in_progress: each milestone pending -> delivered (seller) -> releasing -> released
   (card: releasing while the partner payout runs after commit; crypto: releasing until two keys sign)
-all milestones released -> released -> closed
+all milestones released -> released -> closed   (a milestone waits in releasing until the partner confirms;
+  failed -> payout_failed -> retry -> releasing; a returned payout reopens a closed deal as settling)
+accepted -> funding_held (partner amount/currency/account/deal mismatch) -> funded | accepted (staff review)
 funded|in_progress -> disputed (either party) -> resolution split per milestone (refunded | split) -> closed
 draft|proposed|accepted -> cancelled (either party; never after funding)
 ```
@@ -92,6 +94,34 @@ only dedupes the approval (`release_approved` event); it never reaches the partn
 answering, so the reply shows `released` when the partner answered at once. Service callers that never commit see
 `releasing` (tests call `sideeffects.drain(db)`). A resolution applies once per dispute (`resolution:{id}` event);
 a local dispute resolves only while `open` and its deal is `disputed`.
+
+Payout confirmation and rails (Kimi audit C3/C4): each money movement of a claimed milestone is an
+`escrow_payouts` row (`requested -> pending -> paid | failed`, `paid -> reversed`), with the server key, amount,
+currency, destination, partner ref, last partner event id and last check. The outbox executes each row on the deal's
+own rail: **card** = partner payout/refund, which stays `pending` until the partner confirms it (`payout.paid`/
+`payout.failed`/`payout.canceled`/`payout.updated`/`refund.updated` webhooks, matched by the partner ref and checked
+against the planned amount/currency; or a status poll that `tick` enqueues for rows pending over an hour);
+**group_wallet** = balanced internal-ledger transfers out of the deal's own escrow wallet (`walletrail.py`), never
+the card partner. A milestone becomes `released/refunded/split` only when all its rows are `paid`; any failure
+moves it to `payout_failed` (deal stays open, never closes, cannot be refunded or re-split meanwhile). A paid payout
+the bank later returns is `reversed`: the milestone goes back to `payout_failed` and a closed deal to `settling`.
+`POST /deals/{id}/milestones/{mid}/retry-payout` (either party or a moderator) re-sends the failed movements with
+new keys (`...:retry{n}`) to the same destinations; the deal closes once everything is paid. Duplicate and stale
+partner events change nothing (failed is terminal for a row).
+
+Funding checks (Kimi H11): a card `funded` event funds the deal only when the partner object's amount received
+equals the deal total, the currency matches, the payment carries this deal's metadata and landed on the seller's
+connected account. Otherwise (including a missing amount) the deal goes to `funding_held` (not funded) and a
+moderator decides with `POST /deals/{id}/funding-review {accept, note}`: accept -> funded; reject -> the received
+amount is refunded after commit and the buyer can fund again (new server key `fund:{id}:a{n}`). Provider keys are
+always server-derived per deal (`fund:{deal}`), so a client `Idempotency-Key` reused across deals cannot cross them.
+
+Group funding (Kimi C2): only a passed **`escrow_fund`** vote of the buyer group whose payload equals
+`fundingvote.funding_terms(deal)` (deal id, group, seller, amount, currency, fee, milestone amounts and a digest of
+every agreed term) funds the deal, once (`escrow_deals.group_vote_id` is unique). Charter, admission and `custom`
+votes never move money. `POST /deals/{id}/funding-vote` (buyer-group admin) opens that vote; fund with its id.
+Funding moves the total from the group wallet to the deal's own `pool` wallet `escrow_deal:<id>`; releases pay the
+seller's user wallet (net) and the `escrow_fees` pool; refunds go back to the group wallet.
 
 Milestone acceptance conditions: `hash_match` (params.sha256 must be among the delivered SHA-256 hashes),
 `seal_unsealed` (params.seal_id; checked lazily with `seal.api.get_seal` / `is_released`; buyer can
@@ -125,6 +155,9 @@ sum exactly.
 | POST | `/disputes/{id}/resolve` `{buyer_bps, seller_bps}` | assigned mediator or moderator (local disputes) |
 | POST | `/disputes/{id}/apply-split` `{buyer_bps, seller_bps}` | moderator: applies the split decided via governance |
 | POST | `/webhooks/card` | partner webhook (signature checked: `X-Signature` fake / `Stripe-Signature`) |
+| POST | `/deals/{id}/funding-vote` | buyer-group admin (adult human): opens the `escrow_fund` vote on the exact terms |
+| POST | `/deals/{id}/milestones/{mid}/retry-payout` | parties or moderator: re-send a failed/returned payout |
+| POST | `/deals/{id}/funding-review` `{accept, note}` | moderator: decide a `funding_held` deal |
 
 ## `api.py`
 
@@ -148,9 +181,10 @@ the split with `/disputes/{id}/apply-split`.
 ## Integrations (lazy, degrade gracefully)
 
 - `governance.api.open_dispute(..., money=True)` (fallback: local `escrow_disputes` row + moderator-assigned mediator);
-  `governance.api.vote_result(db, vote_id)` must be `passed` for the buyer group before a group-funded deal is funded
-  (fails closed if governance is missing).
-- `payments.api.get_or_create_wallet` + `charge_wallet(db, wallet_id, amount_minor, memo, idempotency_key)` for group buyers.
+  `governance.api.vote_result(db, vote_id)` must be a passed `escrow_fund` vote of the buyer group whose `payload`
+  equals the deal's funding terms (fails closed if governance is missing). Escrow registers the `escrow_fund` action
+  with `governance.api.register_action` at startup.
+- `payments.api.get_or_create_wallet` + `transfer_between_wallets` + `wallet_balance` for group buyers (`walletrail.py`).
 - `seal.api.get_seal / is_released / verify_payload` for sealed-result milestones.
 - `moderation.api.is_blocked` refuses deals between blocked users. Fails closed: without the moderation module,
   creating a deal answers 503 (audit M13).

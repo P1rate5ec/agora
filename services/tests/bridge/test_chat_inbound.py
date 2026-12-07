@@ -214,12 +214,24 @@ def test_moderation_removal_deletes_engine_copies(client, db, world, chat, socia
     assert not any(m["id"] == mid for m in chat.messages[g.zulip_channel_id]) and social.get_status(sid) is None
 
 
-def test_removal_failure_is_published(db, world, monkeypatch, chat):
+def test_removal_failure_is_retried_until_the_engine_confirms(db, world, monkeypatch, chat):
+    """Audit M12: an engine outage leaves a pending outbox row (not a one-shot event); the next run converges."""
+    from agora.core import sideeffects
+    from agora.modules.bridge.handlers import REMOVE_CONTENT
+
     a, _b, _g = world
+    real = chat.delete_message
 
     def boom(_mid):
         raise RuntimeError("engine down")
 
     monkeypatch.setattr(chat, "delete_message", boom)
     events.publish(db, "moderation.content_removed", {"kind": "chat_message", "target_id": "5", "user_id": a.id})
-    assert db.query(EventLog).filter_by(type="bridge.removal_failed").count() == 1
+    events.publish(db, "moderation.content_removed", {"kind": "chat_message", "target_id": "5", "user_id": a.id})
+    assert sideeffects.drain(db)["retry"] == 1  # one row (deduplicated by key), failed once, still pending
+    row = db.query(sideeffects.SideEffect).filter_by(kind=REMOVE_CONTENT).one()
+    assert row.status == "pending" and row.attempts == 1 and row.last_error == "RuntimeError"
+    monkeypatch.setattr(chat, "delete_message", real)
+    assert sideeffects.drain(db)["done"] == 1
+    assert chat.called("delete_message") == [(("5",), {})]
+    assert db.query(sideeffects.SideEffect).filter_by(kind=REMOVE_CONTENT).one().status == "done"

@@ -137,6 +137,44 @@ def drain(db: Session) -> dict[str, int]:
     return run_pending(db, due_before=utcnow() + timedelta(days=3650))
 
 
+DEFAULT_RETENTION_DAYS = 30
+
+
+def retention_days() -> int:
+    import os
+
+    try:
+        return max(1, int(os.environ.get("AGORA_SIDE_EFFECT_RETENTION_DAYS", "") or DEFAULT_RETENTION_DAYS))
+    except ValueError:
+        return DEFAULT_RETENTION_DAYS
+
+
+def purge_done(db: Session, now: datetime | None = None) -> int:
+    """Retention (Kimi H1): delete DONE rows finished more than AGORA_SIDE_EFFECT_RETENTION_DAYS (default 30) ago.
+    Pending and dead rows are never deleted: they are the only record of work still owed (dead rows wait for
+    `replay_dead` or a module's reconcile job). Called by the `events.purge_expired` job."""
+    from sqlalchemy import delete
+
+    cutoff = (now or utcnow()) - timedelta(days=retention_days())
+    n = db.execute(delete(SideEffect).where(SideEffect.status == "done", SideEffect.done_at.is_not(None),
+                                            SideEffect.done_at < cutoff)
+                   .execution_options(synchronize_session=False)).rowcount or 0
+    db.flush()
+    return int(n)
+
+
+def replay_dead(db: Session, ids: list[str] | None = None) -> int:
+    """Operator replay: dead rows (all, or `ids`) go back to pending with a fresh attempt budget, due now."""
+    q = select(SideEffect).where(SideEffect.status == "dead")
+    if ids is not None:
+        q = q.where(SideEffect.id.in_(ids))
+    rows = list(db.scalars(q))
+    for row in rows:
+        row.status, row.attempts, row.last_error, row.next_attempt_at = "pending", 0, "", utcnow()
+    db.flush()
+    return len(rows)
+
+
 def dead_letters(db: Session, limit: int = 100) -> list[dict[str, Any]]:
     rows = db.scalars(select(SideEffect).where(SideEffect.status == "dead")
                       .order_by(SideEffect.created_at.desc()).limit(limit)).all()
