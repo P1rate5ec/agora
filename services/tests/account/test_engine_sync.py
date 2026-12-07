@@ -89,6 +89,7 @@ def test_deactivate_reports_engines_pending_then_in_sync(client, db, make_user, 
 
 def test_ban_route_and_staff_engine_routes(client, db, make_user, chat, social):
     mod, admin, target = make_user(), make_user(), make_user()
+    client.post(f"/v1/account/admin/users/{target.id}/ban", json={"reason": "x"}, headers=auth(admin, "admin"))
     r = client.post(f"/v1/account/admin/users/{target.id}/ban", json={"reason": "x"}, headers=auth(mod, "moderator"))
     assert r.status_code == 200 and "engines" in r.json()
     view = client.get(f"/v1/account/admin/users/{target.id}/engines", headers=auth(mod, "moderator")).json()

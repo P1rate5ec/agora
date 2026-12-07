@@ -10,7 +10,7 @@ from agora.core.auth import Principal, get_principal, get_principal_allow_banned
 from agora.core.db import get_db
 from agora.modules.staffaudit import api as staffaudit
 
-from . import safety_routes, service
+from . import safety_routes, service, staff_actions
 from .models import Appeal, AuditLog, Report
 
 router = APIRouter(prefix="/moderation", tags=["moderation"])
@@ -134,9 +134,13 @@ def audit(limit: int = 100, offset: int = 0, p: Principal = Depends(require_mode
 
 @router.post("/users/{user_id}/unban")
 def unban(user_id: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
-    service.unban_user(db, user_id, p.user_id)
+    """Two staff members (staff_actions.py): the first call proposes, a different staff member's call lifts it."""
+    out = staff_actions.act(db, p.user_id, p.is_admin, user_id, "unban")
+    if out["state"] == "proposed":
+        staffaudit.record(db, p, "moderation.unban_proposed", [user_id], ("user", user_id))
+        return {"user_id": user_id, "status": "awaiting_second", "report_id": out["report_id"]}
     staffaudit.record(db, p, "moderation.unban", [user_id], ("user", user_id))
-    return {"user_id": user_id, "status": "active"}
+    return {"user_id": user_id, "status": "active", "report_id": out["report_id"]}
 
 
 @router.get("/me/actions")
