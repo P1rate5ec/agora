@@ -87,3 +87,8 @@ def share_group(db: Session, a: str, b: str) -> bool:
 def teen_pair_allowed(db: Session, a: str, b: str) -> bool:
     """False when exactly one is a younger member and they neither share a group nor are connected."""
     return _safety.teen_pair_allowed(db, a, b)
+
+
+def reconcile_engine_blocks(db: Session) -> dict[str, int]:
+    """Nightly reconciliation (reconcile module): queue engine fixes where chat/feed disagree with Agora's blocks."""
+    return service.reconcile_engine_blocks(db)

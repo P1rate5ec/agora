@@ -90,6 +90,7 @@ class FakeChatBridge:
     calls: list[tuple[str, tuple, dict]] = field(default_factory=list)
     messages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     channels: dict[str, dict[str, Any]] = field(default_factory=dict)
+    mutes: dict[str, set[str]] = field(default_factory=dict)
 
     def _rec(self, name: str, *a: Any, **k: Any) -> None:
         self.calls.append((name, a, k))
@@ -154,6 +155,15 @@ class FakeChatBridge:
 
     def set_muted(self, zulip_user_id, muted_zulip_user_id, muted):
         self._rec("set_muted", zulip_user_id, muted_zulip_user_id, muted)
+        mine = self.mutes.setdefault(zulip_user_id, set())
+        (mine.add if muted else mine.discard)(muted_zulip_user_id)
+
+    # Optional reconciliation reads (not in the ChatBridge protocol; callers use getattr and skip when missing).
+    def list_channel_members(self, channel_id):
+        return list(self.channels.get(channel_id, {}).get("members", []))
+
+    def list_muted(self, zulip_user_id):
+        return sorted(self.mutes.get(zulip_user_id, set()))
 
     def reactivate_user(self, zulip_user_id):
         self._rec("reactivate_user", zulip_user_id)
@@ -187,6 +197,7 @@ class FakeSocialBridge:
     follows: dict[str, set[str]] = field(default_factory=dict)
     # Consent codes the fake engine accepts: code -> {"email", optional "account_id", "username"}.
     link_identities: dict[str, dict[str, Any]] = field(default_factory=dict)
+    blocks: dict[str, set[str]] = field(default_factory=dict)
 
     def _rec(self, name: str, *a: Any, **k: Any) -> None:
         self.calls.append((name, a, k))
@@ -247,6 +258,7 @@ class FakeSocialBridge:
     def block(self, account_id, target_account_id):
         self._rec("block", account_id, target_account_id)
         self.follows.setdefault(account_id, set()).discard(target_account_id)
+        self.blocks.setdefault(account_id, set()).add(target_account_id)
 
     def following(self, account_id):
         return sorted(self.follows.get(account_id, set()))
@@ -266,6 +278,11 @@ class FakeSocialBridge:
 
     def unblock(self, account_id, target_account_id):
         self._rec("unblock", account_id, target_account_id)
+        self.blocks.setdefault(account_id, set()).discard(target_account_id)
+
+    # Optional reconciliation read (not in the SocialBridge protocol; callers use getattr and skip when missing).
+    def list_blocks(self, account_id):
+        return sorted(self.blocks.get(account_id, set()))
 
     def delete_status(self, status_id, account_id=None):
         self._rec("delete_status", status_id, account_id)
