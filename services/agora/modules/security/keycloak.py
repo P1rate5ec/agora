@@ -85,10 +85,11 @@ class KeycloakAdmin:
         self._token_exp = time.monotonic() + float(body.get("expires_in", 60))
         return self._token
 
-    def _call(self, method: str, path: str) -> Any:
+    def _call(self, method: str, path: str, body: Any = None) -> Any:
         url = f"{self.base}/admin/realms/{self.realm}{path}"
         try:
-            r = self._http.request(method, url, headers={"Authorization": f"Bearer {self._get_token()}"})
+            r = self._http.request(method, url, headers={"Authorization": f"Bearer {self._get_token()}"},
+                                   **({"json": body} if body is not None else {}))
         except httpx.HTTPError as exc:
             raise KeycloakUnavailable(type(exc).__name__) from exc
         if r.status_code == 404:
@@ -123,6 +124,31 @@ class KeycloakAdmin:
         Idempotent: a user already gone (404) counts as deleted. Needs realm-management manage-users."""
         self._call("DELETE", f"/users/{sub}")
 
+    def has_realm_role(self, sub: str, role: str) -> bool:
+        """Directly assigned realm role? (GET /users/{id}/role-mappings/realm). A user that does not exist: False."""
+        return any(r.get("name") == role for r in (self._call("GET", f"/users/{sub}/role-mappings/realm") or []))
+
+    def set_realm_role(self, sub: str, role: str, on: bool) -> bool:
+        """Grant (on) or remove a realm role. Idempotent; returns whether a change was made. A user that does not
+        exist is no change. The role representation comes from the user's own "available"/"assigned" lists, which
+        manage-users/view-users cover (no view-realm needed) [UNVERIFIED against a live Keycloak 26]."""
+        if self._call("GET", f"/users/{sub}") is None:
+            return False
+        path = f"/users/{sub}/role-mappings/realm"
+        if on:
+            rep = [r for r in (self._call("GET", path + "/available") or []) if r.get("name") == role]
+            if not rep:
+                if self.has_realm_role(sub, role):
+                    return False  # already assigned
+                raise KeycloakUnavailable(f"realm role {role} missing")  # retried, then dead: visible to staff
+            self._call("POST", path, rep)
+            return True
+        rep = [r for r in (self._call("GET", path) or []) if r.get("name") == role]
+        if not rep:
+            return False
+        self._call("DELETE", path, rep)
+        return True
+
 
 @dataclass
 class FakeKeycloakAdmin:
@@ -132,6 +158,7 @@ class FakeKeycloakAdmin:
     seed: bool = True
     deleted: set[str] = field(default_factory=set)
     events: list[dict[str, Any]] = field(default_factory=list)  # Keycloak event representations, any order
+    roles: dict[str, set[str]] = field(default_factory=dict)
 
     def _ensure(self, sub: str) -> None:
         if sub in self.sessions or not self.seed:
@@ -167,6 +194,19 @@ class FakeKeycloakAdmin:
         self.sessions.pop(sub, None)
         self.credentials.pop(sub, None)
         self.deleted.add(sub)
+        self.roles.pop(sub, None)
+
+    def has_realm_role(self, sub: str, role: str) -> bool:
+        return role in self.roles.get(sub, set())
+
+    def set_realm_role(self, sub: str, role: str, on: bool) -> bool:
+        if sub in self.deleted:
+            return False
+        have = self.roles.setdefault(sub, set())
+        if on == (role in have):
+            return False
+        (have.add if on else have.discard)(role)
+        return True
 
 
 _admin: KeycloakAdminLike | None = None

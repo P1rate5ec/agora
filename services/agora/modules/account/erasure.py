@@ -86,11 +86,12 @@ def start(db: Session, user_id: str, source: str = "member") -> AccountErasure |
     for row in _steps(db, er.id):
         if row.kind == "module":
             _run_module_step(db, row, handlers.get(row.step), user_id)
+    email = user.email  # kept (sealed) only for the feed lookup of an account the member never linked (N1)
     user.email, user.display_name, user.orcid = None, "Deleted user", None
     db.flush()
     for row in _steps(db, er.id):
         if row.kind == "network":
-            _start_network_step(db, er, row, user)
+            _start_network_step(db, er, row, user, email=email)
     _maybe_complete(db, er)
     return er
 
@@ -110,17 +111,28 @@ def _run_module_step(db: Session, row: AccountErasureStep, fn: Any, user_id: str
     row.status, row.error, row.done_at = "done", "", utcnow()
 
 
-def _target(user: User | None, step: str) -> str | None:
+FEED_LOOKUP = "lookup"
+
+
+def _target(user: User | None, step: str, email: str | None = None) -> str | None:
     """The engine id a network step acts on. These ids stay on the scrubbed user row (they are not personal data
-    by themselves and keep inbound engine events attributable to "Deleted user")."""
+    by themselves and keep inbound engine events attributable to "Deleted user"). A feed account the member never
+    linked is found by exact e-mail when the step runs (FEED_LOOKUP, third-pass N1)."""
     if user is None:
         return None
+    if step == "feed.delete" and not user.mastodon_account_id and email and not user.is_agent:
+        return FEED_LOOKUP
     return {"chat.scrub": user.zulip_user_id, "feed.delete": user.mastodon_account_id,
             "keycloak.delete": user.keycloak_sub}.get(step)
 
 
-def _start_network_step(db: Session, er: AccountErasure, row: AccountErasureStep, user: User | None) -> None:
-    needed = _target(user, row.step)
+def _start_network_step(db: Session, er: AccountErasure, row: AccountErasureStep, user: User | None,
+                        email: str | None = None, sealed_email: str | None = None) -> None:
+    if sealed_email and not email:
+        from agora.core.crypto import open_secret
+
+        email = open_secret(sealed_email)
+    needed = _target(user, row.step, email)
     if not needed:
         row.status, row.done_at, row.error = "done", utcnow(), "nothing to delete"
         return
@@ -128,6 +140,10 @@ def _start_network_step(db: Session, er: AccountErasure, row: AccountErasureStep
         row.status, row.done_at, row.error = "done", utcnow(), "deleted in Keycloak first"
         return
     payload = {"erasure_id": er.id, "step": row.step, "target": needed}
+    if needed == FEED_LOOKUP:
+        from agora.core.crypto import seal_secret
+
+        payload["email_sealed"] = seal_secret(email or "")  # encrypted at rest; done rows are purged after retention
     row.attempts += 1
     row.side_effect_id = sideeffects.enqueue(db, NETWORK_KIND, payload, key=f"erasure:{er.id}:{row.step}")
 
@@ -178,7 +194,11 @@ def run_network_step(db: Session, payload: dict[str, Any]) -> None:
     elif step == "feed.delete":
         from agora.core.bridge import get_social_bridge
 
-        get_social_bridge().delete_account(target)
+        social = get_social_bridge()
+        if target == FEED_LOOKUP:
+            note = _delete_unlinked_feed(social, payload)
+        else:
+            social.delete_account(target)
     elif step == "keycloak.delete":
         from agora.modules.security import keycloak
 
@@ -186,6 +206,19 @@ def run_network_step(db: Session, payload: dict[str, Any]) -> None:
     else:
         raise ValueError("unknown erasure step")
     mark_network_done(db, str(payload["erasure_id"]), step, note)
+
+
+def _delete_unlinked_feed(social: Any, payload: dict[str, Any]) -> str:
+    from agora.core.crypto import open_secret
+
+    finder = getattr(social, "find_accounts", None)
+    email = open_secret(str(payload.get("email_sealed") or "")) or ""
+    if finder is None:
+        return "feed lookup unsupported"
+    found = finder(email=email) if email else []
+    for a in found:
+        social.delete_account(str(a["id"]))
+    return f"unlinked feed accounts deleted: {len(found)}" if found else "no feed account"
 
 
 def delete_chat_messages() -> bool:
@@ -203,7 +236,8 @@ def retry(db: Session, er: AccountErasure) -> None:
         elif row.kind == "network" and row.status == "pending":
             se = db.get(sideeffects.SideEffect, row.side_effect_id) if row.side_effect_id else None
             if se is None or se.status == "dead":
-                _start_network_step(db, er, row, db.get(User, er.user_id))
+                sealed = (se.payload or {}).get("email_sealed") if se is not None else None
+                _start_network_step(db, er, row, db.get(User, er.user_id), sealed_email=sealed)
             elif se.status == "done":  # the call succeeded but recording it did not
                 row.status, row.done_at = "done", utcnow()
     db.flush()

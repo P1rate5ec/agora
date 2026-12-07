@@ -250,7 +250,20 @@ def _viewer_relation(db: Session, owner_id: str, viewer_id: str) -> tuple[bool, 
             follows = owner.mastodon_account_id in get_social_bridge().following(viewer.mastodon_account_id)
     except Exception:  # noqa: BLE001
         log.debug("social lookup failed")
+    if follows and not _teen_pair_ok(db, owner_id, viewer_id):
+        follows = False  # third-pass N8: a feed follow that fails the teen rule is not a follower here
     return follows, connected
+
+
+def _teen_pair_ok(db: Session, a: str, b: str) -> bool:
+    """moderation.api.teen_pair_allowed; unknown means no (only used to withhold a follower-only field)."""
+    try:
+        from agora.modules.moderation.api import teen_pair_allowed
+
+        return bool(teen_pair_allowed(db, a, b))
+    except Exception:  # noqa: BLE001
+        log.warning("safety_check_failed check=teen_pair")
+        return False
 
 
 def visible(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, Any] | None:

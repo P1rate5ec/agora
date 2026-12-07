@@ -13,7 +13,7 @@ import os
 import re
 import secrets
 from typing import Any
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
@@ -255,3 +255,58 @@ class MastodonBridge:
                         "status_id": str(st["id"]) if st.get("id") else None,
                         "text": html_to_text(st.get("content", "")) if st else "", "url": st.get("url") or ""})
         return out
+
+    # ---- feed safety (third-pass N1/N8). Additive; callers use getattr. UNVERIFIED against a live engine: endpoints
+    # per the Mastodon 4.x API docs (admin/accounts v2, accounts/:id/followers, accounts/:id/remove_from_followers).
+    def _pages(self, path: str, token: str, params: dict[str, Any], max_pages: int = 50) -> list[dict[str, Any]]:
+        """GET every page of a list endpoint, following the Link: rel="next" header."""
+        out: list[dict[str, Any]] = []
+        url: str | None = path
+        for _ in range(max_pages):
+            if not url:
+                break
+            resp = self._client.get(url, params=params if url == path else None, headers={"Authorization": f"Bearer {token}"})
+            if resp.status_code >= 400:
+                raise BridgeError(f"mastodon GET {path}", resp.status_code, error_detail(resp))
+            out.extend(resp.json() or [])
+            nxt = resp.links.get("next", {}).get("url")
+            # Only the path and query of the next link are used, always against base_url: the token never goes to
+            # whatever host the engine names in its Link header.
+            url = (urlsplit(nxt).path + ("?" + urlsplit(nxt).query if urlsplit(nxt).query else "")) if nxt else None
+        return out
+
+    @staticmethod
+    def _admin_account(a: dict[str, Any]) -> dict[str, Any]:
+        role = a.get("role") or {}
+        return {"id": str(a.get("id", "")), "username": str(a.get("username", "")), "email": str(a.get("email") or ""),
+                "suspended": bool(a.get("suspended")), "role_id": str(role.get("id", "")) if role else ""}
+
+    def find_accounts(self, email: str | None = None, username: str | None = None) -> list[dict[str, Any]]:
+        """Local accounts whose e-mail (or username) is EXACTLY the given one (the admin filter matches prefixes, so the
+        result is filtered here). Finds accounts the member never linked to Agora (ban, erasure)."""
+        params: dict[str, Any] = {"origin": "local", "limit": 200}
+        if email:
+            params["email"] = email
+        if username:
+            params["username"] = username
+        if not (email or username):
+            return []
+        rows = [self._admin_account(a) for a in self._pages("/api/v2/admin/accounts", self.admin_token, params, max_pages=5)]
+        return [r for r in rows if (not email or r["email"].strip().lower() == email.strip().lower())
+                and (not username or r["username"].lower() == username.lower())]
+
+    def list_accounts(self, staff_only: bool = False) -> list[dict[str, Any]]:
+        """Every local, not suspended account ({id, username, email, suspended, role_id}); staff_only: moderators,
+        admins and owners (permissions=staff)."""
+        params: dict[str, Any] = {"origin": "local", "status": "active", "limit": 200}
+        if staff_only:
+            params["permissions"] = "staff"
+        return [self._admin_account(a) for a in self._pages("/api/v2/admin/accounts", self.admin_token, params)]
+
+    def followers(self, account_id: str) -> list[str]:
+        """Account ids following `account_id` (the member's own token, every page)."""
+        rows = self._pages(f"/api/v1/accounts/{account_id}/followers", self._user_token(account_id), {"limit": 80})
+        return [str(a["id"]) for a in rows if a.get("id")]
+
+    def remove_from_followers(self, account_id: str, follower_account_id: str) -> None:
+        self._call("POST", f"/api/v1/accounts/{follower_account_id}/remove_from_followers", self._user_token(account_id))

@@ -246,3 +246,53 @@ def test_prune_job_and_user_deleted(db, member):
 def test_security_summary_api(db, kc, member):
     s = sec_api.security_summary(db, member.id)
     assert s["available"] is True and s["two_factor"] is False and "recovery_codes" in s["open_items"]
+
+
+def test_admin_client_sets_and_removes_a_realm_role_idempotently():
+    """Third-pass N1: the engine sign-in role. Role representations come from the user's available/assigned lists."""
+    assigned: list[dict] = []
+    seen: list[tuple[str, str]] = []
+    rep = {"id": "r1", "name": "agora-member"}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 300})
+        seen.append((request.method, request.url.path))
+        p = request.url.path
+        if p.endswith("/users/ghost"):
+            return httpx.Response(404)
+        if p.endswith("/users/u1"):
+            return httpx.Response(200, json={"id": "u1"})
+        if p.endswith("/role-mappings/realm/available"):
+            return httpx.Response(200, json=[] if assigned else [rep, {"id": "x", "name": "other"}])
+        if p.endswith("/role-mappings/realm") and request.method == "GET":
+            return httpx.Response(200, json=list(assigned))
+        if request.method == "POST":
+            assigned[:] = json.loads(request.content)
+            return httpx.Response(204)
+        if request.method == "DELETE":
+            assert json.loads(request.content) == [rep]
+            assigned.clear()
+            return httpx.Response(204)
+        return httpx.Response(500)
+
+    k = keycloak.KeycloakAdmin("http://kc", "agora", "c", "s", transport=httpx.MockTransport(handler))
+    assert k.set_realm_role("u1", "agora-member", True) is True and assigned == [rep]
+    assert k.set_realm_role("u1", "agora-member", True) is False  # already there
+    assert k.has_realm_role("u1", "agora-member")
+    assert k.set_realm_role("u1", "agora-member", False) is True and assigned == []
+    assert k.set_realm_role("u1", "agora-member", False) is False
+    assert k.set_realm_role("ghost", "agora-member", True) is False  # deleted identity: nothing to do
+
+
+def test_admin_client_reports_a_missing_role_instead_of_silently_granting_nothing():
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 300})
+        if request.url.path.endswith("/users/u1"):
+            return httpx.Response(200, json={"id": "u1"})
+        return httpx.Response(200, json=[])
+
+    k = keycloak.KeycloakAdmin("http://kc", "agora", "c", "s", transport=httpx.MockTransport(handler))
+    with pytest.raises(keycloak.KeycloakUnavailable):
+        k.set_realm_role("u1", "agora-member", True)

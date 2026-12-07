@@ -38,7 +38,7 @@
   "attributes": {
     "agoraEventWebhookNote": "Install an event-listener SPI that POSTs events to https://api.<DOMAIN>/v1/account/keycloak/events signed with AGORA_KEYCLOAK_WEBHOOK_SECRET (X-Agora-Timestamp + X-Agora-Signature HMAC, see infra/keycloak/README.md); then add its provider id to eventsListeners. See infra/keycloak/README.md.",
     "clientScopesNote": "Built-in client scopes (basic, profile, email, roles, web-origins, acr) are created by Keycloak. Defining clientScopes here replaces them all, which dropped sub/email/roles from tokens; Agora's own claims (orcid, agora-api audience) are protocol mappers on the clients instead.",
-    "agoraStaffMfaNote": "Staff (admin, moderator) need a WebAuthn passkey or TOTP on every login: password logins via flow agora-browser, Google/Apple/ORCID logins via postBrokerLoginFlowAlias agora-staff-post-broker (third-pass audit N10). The factor executions carry authenticator reference values (amr-otp, amr-hwk) and clients that call the API have an amr mapper; the API keeps staff roles only when amr shows a second factor and auth_time is under 12 h (core/auth.py staff_step_up_ok). Untested against a running Keycloak.",
+    "agoraStaffMfaNote": "Staff (admin, moderator) need a WebAuthn passkey or TOTP on every login: password logins via flow agora-browser, Google/Apple/ORCID logins via postBrokerLoginFlowAlias agora-post-broker (shared with the engine gate) (third-pass audit N10). The factor executions carry authenticator reference values (amr-otp, amr-hwk) and clients that call the API have an amr mapper; the API keeps staff roles only when amr shows a second factor and auth_time is under 12 h (core/auth.py staff_step_up_ok). Untested against a running Keycloak.",
     "agoraSecurityNote": "Members may turn on two-step sign-in (authenticator app, security key) and recovery codes; it stays optional. Passkeys sign in from the username form (passwordless policy). Staff flows unchanged. See infra/keycloak/CHANGES-security.md."
   },
   "smtpServer": {
@@ -59,6 +59,10 @@
       {
         "name": "moderator",
         "description": "Agora moderator"
+      },
+      {
+        "name": "agora-member",
+        "description": "Granted by the Agora API only after the sign-up age check passed and while the account is active; required to sign in to the chat and feed engines (agora-engine-gate-* flows). Never a default role."
       }
     ]
   },
@@ -158,6 +162,7 @@
         "pkce.code.challenge.method": "S256"
       },
       "defaultClientScopes": [
+        "web-origins",
         "acr",
         "basic",
         "profile",
@@ -200,7 +205,8 @@
             "introspection.token.claim": "true"
           }
         }
-      ]
+      ],
+      "webOrigins": []
     },
     {
       "clientId": "zulip",
@@ -341,6 +347,7 @@
       "enabled": true,
       "trustEmail": false,
       "firstBrokerLoginFlowAlias": "first broker login",
+      "postBrokerLoginFlowAlias": "agora-post-broker",
       "config": {
         "authorizationUrl": "https://orcid.org/oauth/authorize",
         "tokenUrl": "https://orcid.org/oauth/token",
@@ -356,8 +363,7 @@
         "pkceEnabled": "true",
         "pkceMethod": "S256",
         "syncMode": "IMPORT"
-      },
-      "postBrokerLoginFlowAlias": "agora-staff-post-broker"
+      }
     },
     {
       "alias": "google",
@@ -366,13 +372,13 @@
       "enabled": true,
       "trustEmail": true,
       "firstBrokerLoginFlowAlias": "first broker login",
+      "postBrokerLoginFlowAlias": "agora-post-broker",
       "config": {
         "clientId": "${GOOGLE_CLIENT_ID}",
         "clientSecret": "${GOOGLE_CLIENT_SECRET}",
         "defaultScope": "openid profile email",
         "syncMode": "IMPORT"
-      },
-      "postBrokerLoginFlowAlias": "agora-staff-post-broker"
+      }
     },
     {
       "alias": "apple",
@@ -381,6 +387,7 @@
       "enabled": true,
       "trustEmail": true,
       "firstBrokerLoginFlowAlias": "first broker login",
+      "postBrokerLoginFlowAlias": "agora-post-broker",
       "config": {
         "authorizationUrl": "https://appleid.apple.com/auth/authorize",
         "tokenUrl": "https://appleid.apple.com/auth/token",
@@ -393,8 +400,7 @@
         "clientId": "${APPLE_CLIENT_ID}",
         "clientSecret": "${APPLE_CLIENT_SECRET}",
         "syncMode": "IMPORT"
-      },
-      "postBrokerLoginFlowAlias": "agora-staff-post-broker"
+      }
     }
   ],
   "identityProviderMappers": [
@@ -433,6 +439,8 @@
     }
   ],
   "browserFlow": "agora-browser",
+  "registrationFlow": "agora-registration",
+  "resetCredentialsFlow": "agora-reset-credentials",
   "accessTokenLifespan": 300,
   "accessCodeLifespan": 60,
   "ssoSessionIdleTimeout": 1800,
@@ -469,9 +477,32 @@
   "authenticationFlows": [
     {
       "alias": "agora-browser",
-      "description": "Browser login; staff (admin, moderator) must also present a passkey or TOTP",
+      "description": "Browser login; staff (admin, moderator) must also present a passkey or TOTP; engine clients (chat, feed) also need the agora-member role",
       "providerId": "basic-flow",
       "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "flowAlias": "agora-browser sign-in",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 10
+        },
+        {
+          "flowAlias": "agora-engine-gate browser",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-browser sign-in",
+      "description": "Existing session, identity provider hint, or the sign-in form",
+      "providerId": "basic-flow",
+      "topLevel": false,
       "builtIn": false,
       "authenticationExecutions": [
         {
@@ -491,6 +522,292 @@
         {
           "flowAlias": "agora-browser forms",
           "requirement": "ALTERNATIVE",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 30
+        }
+      ]
+    },
+    {
+      "alias": "agora-engine-gate browser",
+      "description": "Engine clients (no web-origins scope: chat, feed) refuse users without the agora-member role",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-client-scope",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-engine-client-browser",
+          "priority": 10
+        },
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-not-member-browser",
+          "priority": 20
+        },
+        {
+          "authenticator": "deny-access-authenticator",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 30
+        }
+      ]
+    },
+    {
+      "alias": "agora-engine-gate registration",
+      "description": "Engine clients (no web-origins scope: chat, feed) refuse users without the agora-member role",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-client-scope",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-engine-client-registration",
+          "priority": 10
+        },
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-not-member-registration",
+          "priority": 20
+        },
+        {
+          "authenticator": "deny-access-authenticator",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 30
+        }
+      ]
+    },
+    {
+      "alias": "agora-engine-gate reset",
+      "description": "Engine clients (no web-origins scope: chat, feed) refuse users without the agora-member role",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-client-scope",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-engine-client-reset",
+          "priority": 10
+        },
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-not-member-reset",
+          "priority": 20
+        },
+        {
+          "authenticator": "deny-access-authenticator",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 30
+        }
+      ]
+    },
+    {
+      "alias": "agora-engine-gate post-broker",
+      "description": "Engine clients (no web-origins scope: chat, feed) refuse users without the agora-member role",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-client-scope",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-engine-client-post-broker",
+          "priority": 10
+        },
+        {
+          "authenticator": "conditional-user-role",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "authenticatorConfig": "cond-not-member-post-broker",
+          "priority": 20
+        },
+        {
+          "authenticator": "deny-access-authenticator",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 30
+        }
+      ]
+    },
+    {
+      "alias": "agora-registration",
+      "description": "Built-in registration plus the engine gate",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "registration-page-form",
+          "flowAlias": "agora-registration form",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 10
+        },
+        {
+          "flowAlias": "agora-engine-gate registration",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-registration form",
+      "description": "Registration form (copy of the built-in one)",
+      "providerId": "form-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "registration-user-creation",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20
+        },
+        {
+          "authenticator": "registration-password-action",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 50
+        },
+        {
+          "authenticator": "registration-recaptcha-action",
+          "requirement": "DISABLED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 60
+        },
+        {
+          "authenticator": "registration-terms-and-conditions",
+          "requirement": "DISABLED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 70
+        }
+      ]
+    },
+    {
+      "alias": "agora-reset-credentials",
+      "description": "Built-in reset credentials plus the engine gate (last, so it reveals nothing)",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "reset-credentials-choose-user",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10
+        },
+        {
+          "authenticator": "reset-credential-email",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20
+        },
+        {
+          "authenticator": "reset-password",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 30
+        },
+        {
+          "flowAlias": "agora-reset-credentials conditional otp",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 40
+        },
+        {
+          "flowAlias": "agora-engine-gate reset",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 50
+        }
+      ]
+    },
+    {
+      "alias": "agora-reset-credentials conditional otp",
+      "description": "Ask for the OTP when the user has one (copy of the built-in one)",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticator": "conditional-user-configured",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 10
+        },
+        {
+          "authenticator": "reset-otp",
+          "requirement": "REQUIRED",
+          "userSetupAllowed": false,
+          "autheticatorFlow": false,
+          "priority": 20
+        }
+      ]
+    },
+    {
+      "alias": "agora-post-broker",
+      "description": "After every Google/Apple/ORCID sign-in: the engine gate (third-pass N1) and, for staff, a passkey or TOTP (third-pass N10). One flow, because an identity provider has a single post-broker flow.",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "flowAlias": "agora-post-broker-mfa-admin",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 10
+        },
+        {
+          "flowAlias": "agora-post-broker-mfa-moderator",
+          "requirement": "CONDITIONAL",
+          "userSetupAllowed": false,
+          "autheticatorFlow": true,
+          "priority": 20
+        },
+        {
+          "flowAlias": "agora-engine-gate post-broker",
+          "requirement": "CONDITIONAL",
           "userSetupAllowed": false,
           "autheticatorFlow": true,
           "priority": 30
@@ -686,29 +1003,6 @@
       ]
     },
     {
-      "alias": "agora-staff-post-broker",
-      "description": "After any Google, Apple or ORCID login: staff (admin, moderator) must also present a passkey or TOTP (third-pass audit N10). Members pass through.",
-      "providerId": "basic-flow",
-      "topLevel": true,
-      "builtIn": false,
-      "authenticationExecutions": [
-        {
-          "flowAlias": "agora-post-broker-mfa-admin",
-          "requirement": "CONDITIONAL",
-          "userSetupAllowed": false,
-          "autheticatorFlow": true,
-          "priority": 10
-        },
-        {
-          "flowAlias": "agora-post-broker-mfa-moderator",
-          "requirement": "CONDITIONAL",
-          "userSetupAllowed": false,
-          "autheticatorFlow": true,
-          "priority": 20
-        }
-      ]
-    },
-    {
       "alias": "agora-post-broker-mfa-admin",
       "description": "Post-broker: only for users with realm role admin",
       "providerId": "basic-flow",
@@ -848,6 +1142,62 @@
       "config": {
         "default.reference.value": "hwk",
         "default.reference.maxAge": "43200"
+      }
+    },
+    {
+      "alias": "cond-engine-client-browser",
+      "config": {
+        "client_scope": "web-origins",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-not-member-browser",
+      "config": {
+        "condUserRole": "agora-member",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-engine-client-registration",
+      "config": {
+        "client_scope": "web-origins",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-not-member-registration",
+      "config": {
+        "condUserRole": "agora-member",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-engine-client-reset",
+      "config": {
+        "client_scope": "web-origins",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-not-member-reset",
+      "config": {
+        "condUserRole": "agora-member",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-engine-client-post-broker",
+      "config": {
+        "client_scope": "web-origins",
+        "negate": "true"
+      }
+    },
+    {
+      "alias": "cond-not-member-post-broker",
+      "config": {
+        "condUserRole": "agora-member",
+        "negate": "true"
       }
     }
   ],

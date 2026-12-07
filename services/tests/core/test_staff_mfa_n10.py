@@ -62,9 +62,10 @@ def test_realm_sends_every_identity_provider_through_staff_mfa():
     flows = {f["alias"]: f for f in realm["authenticationFlows"]}
     assert realm["identityProviders"]
     for idp in realm["identityProviders"]:
-        assert idp.get("postBrokerLoginFlowAlias") == "agora-staff-post-broker", idp["alias"]
-    post = flows["agora-staff-post-broker"]
-    subs = [flows[e["flowAlias"]] for e in post["authenticationExecutions"]]
+        assert idp.get("postBrokerLoginFlowAlias") == "agora-post-broker", idp["alias"]
+    post = flows["agora-post-broker"]  # shared with the engine gate (N1): a provider has one post-broker flow
+    subs = [flows[e["flowAlias"]] for e in post["authenticationExecutions"] if "mfa" in e["flowAlias"]]
+    assert len(subs) == 2
     for sub in subs:
         assert sub["authenticationExecutions"][0]["authenticator"] == "conditional-user-role"
         factor = flows[sub["authenticationExecutions"][1]["flowAlias"]]

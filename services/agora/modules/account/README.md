@@ -45,3 +45,22 @@ Publishes: `user.deactivated {user_id}`, `user.reactivated {user_id}`, `account.
 
 ## Notes
 Agents (`is_agent`) are never given Zulip/Mastodon accounts (they use bots) and cannot start a feed link. The Mastodon username is the member's Keycloak username (Mastodon derives it at first SSO sign-in). Unban uses `reactivate_user`/`unsuspend_account` if the bridge has them (real bridges do, fakes do not; core protocol lacks them).
+
+## Engine gate (`membership.py`, third-pass N1, N8)
+Agora is the only front door to the chat and feed engines. The Keycloak realm role `agora-member` is required by the
+engines' sign-in (`infra/keycloak/README.md` "Engine gate"); side-effect kind `account.member_role` converges it to
+the account's current state: granted when human + `active` + age check passed, removed otherwise (ban also signs out
+every Keycloak session); triggered by `user.age_checked`, `account.age_check_reset`, `user.banned/unbanned/deactivated/
+reactivated`. Needs the security module's admin client `set_realm_role` (manage-users). Job `account.reconcile_member_roles`
+(hourly) backfills users without a row (first run after deploy) and re-queues dead rows.
+Feed accounts the member never linked: ban/unban/deactivate (`remote.py`) and erasure (`feed.delete` with target
+`lookup`; the e-mail travels sealed in the outbox payload) find them by EXACT e-mail through the optional bridge
+method `find_accounts(email=...)`.
+Younger members (13-17): side-effect kind `account.feed_privacy` (on `account.feed_linked`, `user.age_checked`, and the
+daily job `account.reconcile_feed_privacy`) sets their linked feed account `locked` + not `discoverable` and removes
+followers that fail `moderation.api.teen_pair_allowed` (optional bridge `followers` / `remove_from_followers`).
+Job `account.sweep_feed_orphans` (hourly): suspends local feed accounts without an eligible member
+(`AGORA_FEED_ORPHAN_SWEEP` suspend|report|off, default suspend; `AGORA_FEED_SWEEP_KEEP` usernames; staff skipped).
+Rollback: set `AGORA_FEED_ORPHAN_SWEEP=report` (or `off`); the role rows are state-based, so re-running is safe.
+Observability: dead `account.member_role` / `account.feed_privacy` rows in the side-effect dead letters; the sweep logs
+a warning with the orphan count (no ids or e-mails).
