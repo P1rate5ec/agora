@@ -56,7 +56,7 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
 
 ## Agora API routes used (all under `/v1`, read from `services/agora/modules/*/router.py` on 2026-12-05)
 
-- account: `GET /account/me`, `POST /account/confirm-adult`, `POST /account/export`, `DELETE /account/me`
+- account: `GET /account/me`, `POST /account/confirm-age`, `POST /account/export`, `DELETE /account/me`
 - profile: `GET /profile/taxonomy`, `GET|PATCH /profile/me`, `GET|PUT /profile/onboarding`, `GET /profile/{user_id}`
 - matching: `GET /matching/suggestions?limit=`, `POST /matching/suggestions/{id}/save|skip`, `GET /matching/saved`
 - requests: `POST /requests`, `GET /requests/incoming|outgoing|connections`, `POST /requests/{id}/accept|decline|withdraw`,

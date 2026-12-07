@@ -26,6 +26,10 @@ ORCID's sandbox uses `sandbox.orcid.org`; swap the URLs for testing.
 
 **Events webhook.** The API exposes `POST /v1/account/keycloak/events`. Stock Keycloak has no webhook listener. Options:
 install a community event-listener SPI (jar in `/opt/keycloak/providers`, e.g. keycloak-webhook; evaluate its licence and
-maintenance first, [UNVERIFIED] not checked) configured with the target URL and the secret `KC_EVENT_WEBHOOK_SECRET`,
-then add its provider id to `eventsListeners` in the realm. Until then, the API creates a user on first valid token
+maintenance first, [UNVERIFIED] not checked) configured with the target URL, then add its provider id to
+`eventsListeners` in the realm. The API accepts only calls signed with `AGORA_KEYCLOAK_WEBHOOK_SECRET` (its own key,
+not the internal secret; audit M14): headers `X-Agora-Timestamp: <unix seconds>` and
+`X-Agora-Signature: sha256=<hex HMAC-SHA256(key, "<timestamp>." + raw body)>`, at most 5 minutes old; optional
+source allow-list `AGORA_KEYCLOAK_WEBHOOK_ALLOWED_IPS`. A listener that cannot sign this way needs a small relay that
+does (reference: `services/agora/modules/account/webhook.py` `sign`). Until then, the API creates a user on first valid token
 (`get_principal`), so the webhook is an optimisation for deletes/email changes, not required for login.

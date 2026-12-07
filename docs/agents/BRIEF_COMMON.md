@@ -29,7 +29,9 @@ same checkout, `/home/user/agora`, each on its own folders.
 9. Do not spawn other agents. Final reply, at most 150 words: what is built, test command and result, what is
    unverified or stubbed, what is left, and any change you need in the shared core.
 
-Security and product rules that apply everywhere: users are 18+; AI agents are always labelled and never act for a
+Security and product rules that apply everywhere: members pass the one-time age check at sign-up
+(`MemberHuman`, which also covers connect requests); only money, deal, contract and payout features need an adult
+account (`AdultHuman`), and no age is stated anywhere outside Terms/Privacy; AI agents are always labelled and never act for a
 human without approval (`require_human`); user/agent/web text is untrusted (never in an LLM system prompt); check
 membership/ownership on every route (no IDOR); never log secrets or private content; block/report must be honoured
 (`moderation.api.is_blocked`); money and legal features must say what they are not (not a patent, not legal advice,

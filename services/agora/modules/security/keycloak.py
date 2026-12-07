@@ -1,4 +1,4 @@
-"""Keycloak admin REST client (sessions, credentials) and an in-memory fake.
+"""Keycloak admin REST client (sessions, credentials, user deletion for account erasure) and an in-memory fake.
 
 Settings (read here, not in core config): AGORA_KEYCLOAK_ADMIN_URL (server base, e.g. http://keycloak:8080),
 AGORA_KEYCLOAK_ADMIN_REALM (default "agora"), AGORA_KEYCLOAK_ADMIN_CLIENT_ID, AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET,
@@ -30,6 +30,7 @@ class KeycloakAdminLike(Protocol):
     def delete_session(self, session_id: str) -> None: ...
     def logout_all(self, sub: str) -> None: ...
     def list_credentials(self, sub: str) -> list[dict[str, Any]]: ...
+    def delete_user(self, sub: str) -> None: ...
 
 
 def _session(raw: dict[str, Any]) -> dict[str, Any]:
@@ -104,6 +105,11 @@ class KeycloakAdmin:
     def list_credentials(self, sub: str) -> list[dict[str, Any]]:
         return [_credential(c) for c in (self._call("GET", f"/users/{sub}/credentials") or [])]
 
+    def delete_user(self, sub: str) -> None:
+        """Delete the sign-in identity (email, credentials, linked ORCID/Google/Apple) for account erasure.
+        Idempotent: a user already gone (404) counts as deleted. Needs realm-management manage-users."""
+        self._call("DELETE", f"/users/{sub}")
+
 
 @dataclass
 class FakeKeycloakAdmin:
@@ -111,6 +117,7 @@ class FakeKeycloakAdmin:
     sessions: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     credentials: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     seed: bool = True
+    deleted: set[str] = field(default_factory=set)
 
     def _ensure(self, sub: str) -> None:
         if sub in self.sessions or not self.seed:
@@ -137,6 +144,11 @@ class FakeKeycloakAdmin:
     def list_credentials(self, sub: str) -> list[dict[str, Any]]:
         self._ensure(sub)
         return [dict(c) for c in self.credentials[sub]]
+
+    def delete_user(self, sub: str) -> None:
+        self.sessions.pop(sub, None)
+        self.credentials.pop(sub, None)
+        self.deleted.add(sub)
 
 
 _admin: KeycloakAdminLike | None = None

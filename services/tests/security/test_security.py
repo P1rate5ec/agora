@@ -10,13 +10,12 @@ from agora.core.events import _handlers
 from agora.core.ids import utcnow
 from agora.core.models import EventLog
 from agora.jobs import all_jobs
+from agora.modules.account import webhook
 from agora.modules.security import api as sec_api
 from agora.modules.security import keycloak, service
 from agora.modules.security.models import LoginFingerprint
 from agora.modules.security.router import _current_sid
 from tests.conftest import auth
-
-SECRET = {"X-Agora-Secret": "dev-secret-change-me"}
 
 
 @pytest.fixture
@@ -156,10 +155,32 @@ def test_admin_token_can_come_from_another_realm():
     assert seen == ["/realms/master/protocol/openid-connect/token", "/admin/realms/agora/users/u1/sessions"]
 
 
+def test_admin_client_deletes_user_and_treats_404_as_done():
+    """Audit H4: account erasure deletes the Keycloak identity through the admin API (idempotent)."""
+    seen: list[tuple[str, str]] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/token"):
+            return httpx.Response(200, json={"access_token": "t", "expires_in": 300})
+        seen.append((request.method, request.url.path))
+        return httpx.Response(204 if request.url.path.endswith("/u1") else 404)
+
+    k = keycloak.KeycloakAdmin("http://kc", "agora", "c", "s", transport=httpx.MockTransport(handler), token_realm="master")
+    k.delete_user("u1")
+    k.delete_user("gone")  # already deleted: no error
+    assert seen == [("DELETE", "/admin/realms/agora/users/u1"), ("DELETE", "/admin/realms/agora/users/gone")]
+    fake = keycloak.FakeKeycloakAdmin()
+    fake.list_sessions("x")
+    fake.delete_user("x")
+    assert "x" in fake.deleted and "x" not in fake.sessions
+
+
 def _kc_event(client, sub, etype, ua="", ip="203.0.113.7", **details):
     body = {"type": etype, "userId": sub, "ipAddress": ip, "clientId": "agora-web", "time": 1_700_000_000_000,
             "details": {"user_agent": ua, **details}}
-    return client.post("/v1/account/keycloak/events", json=body, headers=SECRET)
+    raw = json.dumps(body).encode()
+    return client.post("/v1/account/keycloak/events", content=raw,
+                       headers={"Content-Type": "application/json", **webhook.sign(raw)})
 
 
 FIREFOX = "Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0"

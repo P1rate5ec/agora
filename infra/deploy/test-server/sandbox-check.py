@@ -100,7 +100,7 @@ def main() -> None:
     step("signed in two fresh members through Keycloak (PKCE)")
     for t in (ada, bea):
         call(t, "GET", "/account/me")
-        call(t, "POST", "/account/confirm-adult", {"confirm": True})
+        call(t, "POST", "/account/confirm-age", {"birth_date": "1990-01-01"})
     ga = call(ada, "POST", "/groups", {"name": "Sandbox check A"})["id"]
     gb = call(bea, "POST", "/groups", {"name": "Sandbox check B"})["id"]
     s = call(ada, "POST", "/neutralground/sessions", {"group_a_id": ga, "group_b_id": gb,

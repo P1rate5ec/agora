@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core import events
+from agora.core import events, sideeffects
 from agora.core.bridge import get_chat_bridge, get_social_bridge
 from agora.core.ids import utcnow
 from agora.core.models import Group, GroupMember, User
@@ -16,6 +16,7 @@ from agora.core.models import Group, GroupMember, User
 from .models import AccountProvisioning
 
 log = logging.getLogger("agora.account")
+PROVISION_KIND = "account.provision"
 
 
 def _short(exc: Exception) -> str:
@@ -143,17 +144,20 @@ def unban(db: Session, user_id: str, by: str | None) -> User | None:
     return user
 
 
-def delete_account(db: Session, user_id: str) -> bool:
-    """Mark deleted, publish `user.deleted` (modules erase their data; handlers.py deactivates both servers), then scrub PII."""
-    user = db.get(User, user_id)
-    if user is None or user.status == "deleted":
-        return False
-    user.status = "deleted"
-    db.flush()
-    events.publish(db, "user.deleted", {"user_id": user_id})
-    user.email, user.display_name, user.orcid = None, "Deleted user", None
-    db.flush()
-    return True
+def delete_account(db: Session, user_id: str, source: str = "member") -> bool:
+    """Start a tracked erasure (erasure.py): the account is unusable at once; module data is erased step by step in
+    savepoints; chat scrub, feed deletion and Keycloak deletion run through the outbox. True if it was started."""
+    from . import erasure
+
+    return erasure.start(db, user_id, source) is not None
+
+
+def enqueue_provisioning(db: Session, user_id: str) -> None:
+    """First sign-in (audit H2): record a pending provisioning row and queue the chat-account creation on the
+    side-effect outbox, so the auth dependency never waits on the chat engine. `retry_failed` (worker job
+    account.retry_provisioning) still picks up anything left pending or failed."""
+    get_provisioning(db, user_id)
+    sideeffects.enqueue(db, PROVISION_KIND, {"user_id": user_id}, key=f"{PROVISION_KIND}:{user_id}")
 
 
 def user_summary(user: User) -> dict[str, Any]:

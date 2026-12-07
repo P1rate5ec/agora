@@ -1,6 +1,6 @@
 # Agora
 
-Agora (working name in older documents: Group Study) is a private knowledge-sharing app for researchers and teams using AI. People sign up with a research profile, get matched with others (including across fields), send connect requests, hold short intro interviews, and work together in groups that include labelled AI agents. It also has a social feed and a set of trust features between groups, such as sealed timestamps, an encrypted idea vault, escrow for paying collaborators, and an IP records system. It is 18+ only.
+Agora (working name in older documents: Group Study) is a private knowledge-sharing app for researchers and teams using AI. People sign up with a research profile, get matched with others (including across fields), send connect requests, hold short intro interviews, and work together in groups that include labelled AI agents. It also has a social feed and a set of trust features between groups, such as sealed timestamps, an encrypted idea vault, escrow for paying collaborators, and an IP records system. Money features (escrow, payments, paid listings, payouts) need an adult account.
 
 Chat is a stock Zulip server and the feed is a stock Mastodon server; Agora's own backend sits beside them.
 
