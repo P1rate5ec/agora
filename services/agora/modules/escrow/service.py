@@ -78,17 +78,19 @@ def require_role(db: Session, deal: EscrowDeal, user_id: str, *roles: str) -> st
 
 
 def arbiter_deal_ids(db: Session, user_id: str) -> list[str]:
-    """Deals that currently name `user_id` as arbiter (nominated or accepted), newest nomination first."""
-    rows = db.execute(select(EscrowEvent.deal_id, EscrowEvent.data).where(EscrowEvent.action == "arbiter_nominated")
-                      .order_by(EscrowEvent.created_at.desc())).all()
-    out: list[str] = []
-    for deal_id, data in rows:
-        if (data or {}).get("arbiter_id") != user_id or deal_id in out:
-            continue
-        arb = (get_deal(db, deal_id).meta or {}).get("arbiter") or {}
-        if arb.get("user_id") == user_id and arb.get("status") in ("nominated", "accepted"):
-            out.append(deal_id)
-    return out
+    """Deals that currently name `user_id` as arbiter (nominated or accepted), newest nomination first.
+    Indexed on escrow_deals.arbiter_id; only this user's deals are read (audit M4)."""
+    deals = db.execute(select(EscrowDeal).where(EscrowDeal.arbiter_id == user_id)).scalars().all()
+    live = {d.id for d in deals if ((d.meta or {}).get("arbiter") or {}).get("user_id") == user_id
+            and ((d.meta or {}).get("arbiter") or {}).get("status") in ("nominated", "accepted")}
+    if not live:
+        return []
+    rows = db.execute(select(EscrowEvent.deal_id, EscrowEvent.created_at)
+                      .where(EscrowEvent.deal_id.in_(live), EscrowEvent.action == "arbiter_nominated")).all()
+    latest: dict[str, Any] = {}
+    for deal_id, at in rows:
+        latest[deal_id] = max(latest.get(deal_id, at), at)
+    return sorted(live, key=lambda i: (latest.get(i) is not None, latest.get(i) or 0), reverse=True)
 
 
 def already_done(db: Session, deal_id: str, idem_key: str | None) -> bool:
@@ -116,10 +118,14 @@ def _expect(deal: EscrowDeal, *states: str) -> None:
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
+    """Fails closed (audit M13): without the moderation module no deal can be made, rather than ignoring blocks."""
     try:
         from agora.modules.moderation import api as moderation
-    except ImportError:
-        return False
+    except ImportError as exc:
+        from fastapi import HTTPException
+
+        log.error("moderation module unavailable: refusing the escrow deal (block check cannot run)")
+        raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
     return bool(moderation.is_blocked(db, a, b))
 
 

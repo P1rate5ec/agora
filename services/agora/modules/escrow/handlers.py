@@ -7,6 +7,8 @@ from sqlalchemy.orm import Session
 
 from agora.core.events import subscribe
 
+from . import payout  # noqa: F401 - registers the escrow.card_payout side-effect handler
+
 
 @subscribe("governance.dispute_resolved")
 def on_dispute_resolved(db: Session, payload: dict[str, Any]) -> None:

@@ -7,7 +7,7 @@ import types
 
 import pytest
 
-from agora.core import events
+from agora.core import events, sideeffects
 from agora.core.errors import Conflict, Forbidden
 from agora.core.groups import create_group
 from agora.modules.escrow import api, providers, service, settlement
@@ -138,6 +138,7 @@ def test_card_dispute_via_governance_full_refund(db, make_user, monkeypatch):
                "resolution": {"buyer_bps": 10_000, "seller_bps": 0}}
     events.publish(db, "governance.dispute_resolved", payload)
     events.publish(db, "governance.dispute_resolved", payload)  # idempotent
+    sideeffects.drain(db)  # card payouts run after commit (outbox)
     m1, m2 = service.milestones(db, did)
     assert m1.state == "released" and m2.state == "refunded" and m2.payout["buyer_refund"] == 401
     refunds = [c for c in providers.get_card_provider().calls if c[0] == "refund"]
@@ -185,7 +186,9 @@ def test_seal_condition(db, make_user, monkeypatch):
         settlement.approve_release(db, did, ms.id, buyer.id)
     assert settlement.verify_delivery_payload(db, did, ms.id, buyer.id, b"secret")
     state["released"] = True
-    assert settlement.approve_release(db, did, ms.id, buyer.id).state == "released"
+    assert settlement.approve_release(db, did, ms.id, buyer.id).state == "releasing"
+    sideeffects.drain(db)  # card payouts run after commit (outbox)
+    assert service.milestones(db, did)[0].state == "released"
 
 
 def test_deadline_condition(db, make_user):
@@ -302,6 +305,7 @@ def test_handler_ignores_other_subjects_and_parses_json(db, make_user, monkeypat
     assert service.get_deal(db, did).state == "disputed"
     events.publish(db, "governance.dispute_resolved", {"dispute_id": dispute_id, "subject_kind": "escrow_deal",
                                                        "resolution": '{"buyer_bps": 0, "seller_bps": 10000}'})
+    sideeffects.drain(db)  # card payouts run after commit (outbox)
     assert service.get_deal(db, did).state == "closed"
 
 

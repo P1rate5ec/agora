@@ -118,6 +118,20 @@ class ResolutionIn(BaseModel):
     seller_bps: int = Field(ge=0, le=10_000)
 
 
+def _commit_payouts(db: Session) -> None:
+    """Commit the claimed payouts now so the provider calls (outbox, after commit) run before the response is
+    built; the reply then shows 'released' when the partner answered, or 'releasing' while it retries (audit C2)."""
+    db.commit()
+
+
+def _settled(db: Session, out: dict) -> dict:
+    """A resolution result re-read after the payouts ran (state/outcome may have moved to closed)."""
+    if isinstance(out, dict) and out.get("deal_id"):
+        deal = service.get_deal(db, out["deal_id"])
+        out = {**out, "state": deal.state, "outcome": deal.outcome}
+    return out
+
+
 def _view(db: Session, deal_id: str, user_id: str) -> dict:
     deal = service.get_deal(db, deal_id)
     role = dealcard.viewer_role(db, deal, user_id)  # buyer, seller or the named arbiter; 404 for anyone else
@@ -233,6 +247,7 @@ def deliver(deal_id: str, milestone_id: str, body: DeliverIn, p: Human,
 def approve(deal_id: str, milestone_id: str, p: Human, db: DB,
             idempotency_key: Annotated[str | None, Header()] = None) -> dict:
     settlement.approve_release(db, deal_id, milestone_id, p.user_id, idempotency_key)
+    _commit_payouts(db)
     return _view(db, deal_id, p.user_id)
 
 
@@ -264,7 +279,10 @@ def mediator(dispute_id: str, body: MediatorIn, p: Moderator,
 def resolve(dispute_id: str, body: ResolutionIn, p: Human,
             db: DB) -> dict:
     out = settlement.resolve_local(db, dispute_id, p.user_id, p.is_moderator, body.buyer_bps, body.seller_bps)
-    return staffaudit.audited(db, p, "escrow.resolve", out, ("escrow_dispute", dispute_id)) if p.is_moderator else out
+    if p.is_moderator:
+        staffaudit.audited(db, p, "escrow.resolve", out, ("escrow_dispute", dispute_id))
+    _commit_payouts(db)
+    return _settled(db, out)
 
 
 @router.post("/disputes/{dispute_id}/apply-split")
@@ -273,8 +291,10 @@ def apply_split(dispute_id: str, body: ResolutionIn, p: Moderator,
     """Staff apply the money split decided through the governance ladder (mediation/arbitration outcome)."""
     if p.is_agent:
         raise BadRequest("a human must apply a resolution")
-    return staffaudit.audited(db, p, "escrow.apply_split", settlement.apply_resolution(db, dispute_id, body.model_dump(),
-                              actor=p.user_id), ("escrow_dispute", dispute_id))
+    out = staffaudit.audited(db, p, "escrow.apply_split", settlement.apply_resolution(db, dispute_id, body.model_dump(),
+                             actor=p.user_id), ("escrow_dispute", dispute_id))
+    _commit_payouts(db)
+    return _settled(db, out)
 
 
 @router.post("/webhooks/card")
@@ -322,13 +342,16 @@ def arbiter_respond(deal_id: str, body: ArbiterRespondIn, p: Human, db: DB) -> d
 
 @router.post("/deals/{deal_id}/arbiter/decide")
 def arbiter_decide(deal_id: str, body: ArbiterDecisionIn, p: Human, db: DB) -> dict:
-    return dealcard.decide(db, deal_id, p.user_id, body.outcome, body.buyer_bps)
+    out = dealcard.decide(db, deal_id, p.user_id, body.outcome, body.buyer_bps)
+    _commit_payouts(db)
+    return _settled(db, out)
 
 
 @router.post("/deals/{deal_id}/milestones/{milestone_id}/release-on-check")
 def release_on_check(deal_id: str, milestone_id: str, p: AdultHuman, db: DB) -> dict:
     """Moves money (a passed check pays the seller): a human only, never an AI agent (review round 2, finding 6)."""
     rules.release_on_check(db, deal_id, milestone_id, p.user_id)
+    _commit_payouts(db)
     return _view(db, deal_id, p.user_id)
 
 
