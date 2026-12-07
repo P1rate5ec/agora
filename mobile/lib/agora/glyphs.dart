@@ -117,6 +117,10 @@ const Map<String, String> agoraRouteGlyphs = {
   '/settings': 'setup',
   '/moderation': 'protect',
   '/tools': 'tool',
+  '/account-status': 'judge',
+  '/help': 'help',
+  '/support-queue': 'help',
+  '/search': 'seek',
   '/business': 'make',
   '/connect-ai': 'machine',
   '/vault': 'storehouse',
@@ -178,6 +182,7 @@ const Map<String, String> agoraRouteGlyphs = {
   '/rulebooks': 'rule',
   '/tickles': 'imagine',
   '/idea-market': 'market',
+  '/reputation': 'star',
 };
 
 const Map<String, String> agoraGroupGlyphs = {

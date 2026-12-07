@@ -14,7 +14,6 @@ export interface NavItem {
 
 export const MAIN_NAV: NavItem[] = [
   { href: "/home", label: "Home", status: "live" },
-  { href: "/search", label: "Search", status: "live" },
   { href: "/discover", label: "Discover", status: "live" },
   { href: "/requests", label: "Requests", status: "live" },
   { href: "/chats", label: "Chats & groups", status: "live" },

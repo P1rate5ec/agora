@@ -11,6 +11,8 @@ export const metadata: Metadata = {
   title: { default: "Agora", template: "%s · Agora" },
   description: "Agora: find collaborators across fields, connect, and keep talking in groups.",
   manifest: "/manifest.webmanifest",
+  // Private test phase and privacy default: no page is indexed by search engines (members opt in per profile later).
+  robots: { index: false, follow: false },
   icons: {
     icon: [
       { url: "/favicon.ico", sizes: "48x48" },

@@ -148,10 +148,10 @@ describe("settings and shell", () => {
     expect(await screen.findByRole("heading", { name: "Privacy and visibility" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "AI" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Notifications" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Your data" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Your data" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Language" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Accessibility" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Delete my account" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete my account now" })).toBeDisabled();
   });
 
   it("settings in French, with the localized confirm word for deletion", async () => {
@@ -161,8 +161,8 @@ describe("settings and shell", () => {
     render(<AuthProvider><SettingsPage /></AuthProvider>);
     expect(await screen.findByRole("heading", { name: "Confidentialité et visibilité" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Accessibilité" })).toBeInTheDocument();
-    await user.type(screen.getByLabelText(/tapez SUPPRIMER/), "SUPPRIMER");
-    expect(screen.getByRole("button", { name: "Supprimer mon compte" })).toBeEnabled();
+    await user.type(await screen.findByLabelText(/tapez SUPPRIMER/), "SUPPRIMER");
+    expect(screen.getByRole("button", { name: "Supprimer mon compte maintenant" })).toBeEnabled();
   });
 
   it("the shell has a skip link, opens the shortcuts list from a button, and translates its nav", async () => {

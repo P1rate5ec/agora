@@ -44,6 +44,10 @@ export default function SettingsPage() {
   return (
     <>
       <PageHeader title={t("settings.title")} />
+      <nav className="row settings-jump small" aria-label="Settings sections">
+        {[["#security", "Security"], ["#vault-recovery", "Vault recovery"], ["#safety", "Safety"], ["#notification-extras", "Pause and quiet hours"],
+          ["#accessibility", "Accessibility"], ["#data", "Your data"]].map(([href, label]) => <a key={href} href={href}>{label}</a>)}
+      </nav>
       <div className="stack">
         <FeedLinkCard result={result} />
         <PrivacyCheckup />

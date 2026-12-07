@@ -455,3 +455,7 @@ html:root[data-contrast="more"] :focus-visible { outline-width: 3px; }
 .a11y-dialog:hover { border-color: var(--line-3); }
 kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12px/1.4 var(--mono); letter-spacing: 0; text-transform: none;
   color: var(--text); border: 1px solid var(--line-3); border-radius: var(--radius); padding: 1px 6px; }
+/* Help and legal links at the foot of the signed-in shell. */
+.main > .legal-footer { padding: 0 var(--space-7) var(--space-7); border-top: 1px solid var(--line-1); padding-top: var(--space-5); }
+@media (max-width: 860px) { .main > .legal-footer { padding-left: var(--space-5); padding-right: var(--space-5); } }
+.settings-jump { gap: var(--space-3); flex-wrap: wrap; }

@@ -99,6 +99,7 @@
   "routes": {
     "/home": "voice", "/discover": "seek", "/requests": "bond", "/chats": "talk", "/surveys": "question", "/secure": "key", "/notifications": "report",
     "/profile": "person", "/settings": "setup", "/moderation": "protect", "/tools": "tool",
+    "/account-status": "judge", "/help": "help", "/support-queue": "help", "/search": "seek",
     "/business": "make",
     "/connect-ai": "machine",
     "/vault": "storehouse", "/seals": "seal", "/ip-registry": "right", "/missing-piece": "lack", "/opportunities": "chance",
