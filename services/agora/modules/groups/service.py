@@ -66,7 +66,8 @@ def active_group(db: Session, group_id: str) -> Group:
 
 
 def _lock_group(db: Session, group_id: str) -> None:
-    """Postgres: lock the group row until commit, so two joins cannot both count the same free seat (audit M3).
+    """Postgres: lock the group row until commit, so two joins cannot both count the same free seat (audit M3) and
+    two admins cannot both pass the "another admin remains" check (Kimi M1).
     The count that follows runs after the lock, so under READ COMMITTED it sees the other join once it commits."""
     if db.get_bind().dialect.name == "postgresql":
         db.execute(select(Group.id).where(Group.id == group_id).with_for_update())
@@ -281,9 +282,25 @@ def decide_join(db: Session, group_id: str, request_id: str, admin_id: str, appr
     return req
 
 
+def _active_role(db: Session, group_id: str, user_id: str) -> str | None:
+    """The member's current role read straight from the database (not a possibly stale ORM object)."""
+    return db.execute(select(GroupMember.role).where(
+        GroupMember.group_id == group_id, GroupMember.user_id == user_id, GroupMember.left_at.is_(None))).scalar()
+
+
+def _require_admin_now(db: Session, group_id: str, actor_id: str | None) -> None:
+    """Re-check, under the group lock, that the actor is still an admin (another admin may have just demoted or
+    removed them after the route's own check)."""
+    if actor_id is not None and _active_role(db, group_id, actor_id) != "admin":
+        raise Forbidden("group admins only")
+
+
 def leave(db: Session, group: Group, user_id: str) -> None:
-    m = core.require_member(db, group.id, user_id)
-    if m.role == "admin" and _admin_ids(db, group.id) == [user_id] and len(core.member_ids(db, group.id)) > 1:
+    _lock_group(db, group.id)  # serialise admin transitions so the last two admins cannot both leave (audit M1)
+    role = _active_role(db, group.id, user_id)
+    if role is None:
+        raise Forbidden("not a member of this group")
+    if role == "admin" and _admin_ids(db, group.id) == [user_id] and len(core.member_ids(db, group.id)) > 1:
         raise Conflict("you are the only admin: promote another member or archive the group first")
     core.remove_member(db, group.id, user_id)
 
@@ -291,23 +308,30 @@ def leave(db: Session, group: Group, user_id: str) -> None:
 def remove(db: Session, group: Group, admin_id: str, user_id: str) -> None:
     if user_id == admin_id:
         raise BadRequest("use leave to remove yourself")
-    target = core.membership(db, group.id, user_id)
-    if target is None:
+    _lock_group(db, group.id)  # two admins removing each other at once must not leave the group with none
+    _require_admin_now(db, group.id, admin_id)
+    if _active_role(db, group.id, user_id) is None:
         raise NotFound("member not found")
     core.remove_member(db, group.id, user_id)
 
 
-def change_role(db: Session, group: Group, user_id: str, role: str) -> GroupMember:
+def change_role(db: Session, group: Group, user_id: str, role: str, actor_id: str | None = None) -> GroupMember:
     if role not in ROLES:
         raise BadRequest("invalid role")
-    target = core.membership(db, group.id, user_id)
-    if target is None:
+    _lock_group(db, group.id)  # two admins demoting each other at once must not leave the group with none
+    _require_admin_now(db, group.id, actor_id)
+    current = _active_role(db, group.id, user_id)
+    if current is None:
         raise NotFound("member not found")
     u = db.get(User, user_id)
     if role == "admin" and u and u.is_agent:
         raise Forbidden("AI agents cannot be group admins")
-    if target.role == "admin" and role != "admin" and _admin_ids(db, group.id) == [user_id]:
+    if current == "admin" and role != "admin" and _admin_ids(db, group.id) == [user_id]:
         raise Conflict("a group needs at least one admin")
+    target = core.membership(db, group.id, user_id)
+    if target is None:
+        raise NotFound("member not found")
+    db.refresh(target)  # the route may have loaded this row before the lock: work on the committed state
     target.role = role
     events.publish(db, "group.role_changed", {"group_id": group.id, "user_id": user_id, "role": role})
     return target

@@ -38,7 +38,9 @@ class EntryIn(BaseModel):
     ciphertext: str
     nonce: str = Field(max_length=32)
     owner_wrapped_key: dict
-    sha256: str = Field(min_length=64, max_length=64)
+    sha256: str = Field(min_length=64, max_length=64)  # the content commitment, per commit_alg
+    # "hmac-sha256-salted/v2" (current clients) or "sha256" (legacy unkeyed hash, still accepted; flagged legacy)
+    commit_alg: str = Field(default="sha256", max_length=40)
     kind: str = Field(default="idea", max_length=32)
     encrypted_meta: dict | None = None
 
@@ -131,7 +133,7 @@ def unverify_key(user_id: str, p: Me, db: DB) -> dict:
 def create_entry(body: EntryIn, p: Me, db: DB) -> dict:
     try:
         e = service.create_entry(db, p.user_id, body.ciphertext, body.nonce, body.owner_wrapped_key, body.sha256,
-                                 body.kind, body.encrypted_meta)
+                                 body.kind, body.encrypted_meta, body.commit_alg)
     except ValueError as exc:
         raise _bad(exc) from exc
     return service.entry_dict(db, e, include_content=False)
@@ -165,7 +167,13 @@ def entry_proof(entry_id: str, p: Me, db: DB) -> dict:
     bundle = seal_api.proof_bundle(db, e.seal_id) if e.seal_id else None
     if bundle is None:
         raise NotFound("no proof")
-    return bundle
+    info = service.commit_info(e)
+    if not info["commitment_legacy"]:
+        info["how_to_verify"] = ("sha256 here is HMAC-SHA256(key=commit_salt, 'agora-vault/v2|commit|' + content), not a "
+                                 "plain SHA-256: reveal the content and this entry's commit_salt (from its encrypted "
+                                 "meta) and check with verify_commitment (vault/protocol.py); compare the result with "
+                                 "the bundle's sha256 to use the seal tools.")
+    return {**bundle, "commitment": info}
 
 
 @router.post("/entries/{entry_id}/shares")

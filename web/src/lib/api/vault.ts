@@ -6,6 +6,9 @@ export interface VaultEntry {
   id: string;
   kind: string;
   sha256: string;
+  /** how sha256 (the content commitment) was made; "sha256" = legacy unkeyed hash (Kimi H3) */
+  commit_alg?: string;
+  commitment_legacy?: boolean;
   seal_id: string | null;
   created_at: string;
   timestamp: string | null;
@@ -49,6 +52,9 @@ export interface ShareContent {
   entry_id: string;
   kind: string;
   sha256: string;
+  /** how sha256 (the content commitment) was made; "sha256" = legacy unkeyed hash (Kimi H3) */
+  commit_alg?: string;
+  commitment_legacy?: boolean;
   seal_id: string | null;
   ciphertext: string;
   nonce: string;
