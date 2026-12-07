@@ -26,6 +26,33 @@ def _every_module_on(monkeypatch):
     monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
     monkeypatch.setenv("AGORA_PAYMENTS_ACTIVATED", "1")
 
+
+
+@pytest.fixture(scope="module")
+def gate_client():
+    """One app for the ~330 parametrized gate checks below (review finding 11). FastAPI builds every route's
+    request state lazily on an app's first request (~0.5 s for this app) and create_app + startup cost ~0.3 s more,
+    so a fresh app per case made this folder take 5-7 minutes. The app reads the database through
+    `session_factory()` at request time, so each test's fresh database (conftest `_fresh_world`) is still used; the
+    IP and anonymous limits are off for this shared client only, since ~330 requests come from one test IP."""
+    from fastapi.testclient import TestClient
+
+    from agora.core.config import get_settings
+    from agora.main import create_app
+
+    mp = pytest.MonkeyPatch()
+    for k, v in {"AGORA_FEATURES_ENABLED": "all", "AGORA_PAYMENTS_ACTIVATED": "1", "AGORA_IP_RATE_LIMIT_PER_MINUTE": "0",
+                 "AGORA_ANON_RATE_LIMIT_PER_MINUTE": "0"}.items():
+        mp.setenv(k, v)
+    get_settings.cache_clear()
+    try:
+        with TestClient(create_app()) as c:
+            yield c
+    finally:
+        mp.undo()
+        get_settings.cache_clear()
+
+
 FLAGS = ["IDEAMARKET", "LOOKTHENPAY", "BLINDVALIDATION", "GRANTSHELF", "LABREFS", "IFWEVANISH"]
 
 # Adult-only: money, deals, contracts.
@@ -99,7 +126,8 @@ def test_social_features_are_not_adult_only():
 
 
 @pytest.mark.parametrize("method,path", GATED, ids=[f"{m} {p}" for m, p in GATED])
-def test_unchecked_member_is_refused(method, path, client, make_user, monkeypatch):
+def test_unchecked_member_is_refused(method, path, gate_client, make_user, monkeypatch):
+    client = gate_client
     for f in FLAGS:
         monkeypatch.setenv(f"AGORA_FLAG_{f}", "1")
     kid = make_user("Not checked", adult_confirmed=False)
@@ -109,7 +137,8 @@ def test_unchecked_member_is_refused(method, path, client, make_user, monkeypatc
 
 
 @pytest.mark.parametrize("method,path", ADULT_ONLY, ids=[f"{m} {p}" for m, p in ADULT_ONLY])
-def test_teen_is_refused_adult_features(method, path, client, db, make_user, monkeypatch):
+def test_teen_is_refused_adult_features(method, path, gate_client, db, make_user, monkeypatch):
+    client = gate_client
     for f in FLAGS:
         monkeypatch.setenv(f"AGORA_FLAG_{f}", "1")
     teen = make_user("Teen", adult_confirmed=False)
@@ -121,7 +150,8 @@ def test_teen_is_refused_adult_features(method, path, client, db, make_user, mon
 
 
 @pytest.mark.parametrize("method,path", MEMBER_ONLY, ids=[f"{m} {p}" for m, p in MEMBER_ONLY])
-def test_teen_passes_member_gates(method, path, client, db, make_user, monkeypatch):
+def test_teen_passes_member_gates(method, path, gate_client, db, make_user, monkeypatch):
+    client = gate_client
     for f in FLAGS:
         monkeypatch.setenv(f"AGORA_FLAG_{f}", "1")
     teen = make_user("Teen", adult_confirmed=False)
