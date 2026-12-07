@@ -14,6 +14,7 @@ import { Glyph } from "./Glyph";
 import { ROUTE_GLYPHS } from "@/lib/glyphs";
 import { useApi } from "@/lib/useApi";
 import { useChatUnread } from "@/lib/useChatUnread";
+import { OnboardingReminder } from "./OnboardingReminder";
 import { isMock } from "@/lib/api/http";
 import { saveReturnTo } from "@/lib/auth/returnTo";
 import { isMessageKey, useT, type T } from "@/lib/i18n";
@@ -173,6 +174,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {isMock() && <span className="tag">{t("shell.mockData")}</span>}
         </div>
         <div className="content">
+          <OnboardingReminder show={Boolean(me.data?.onboarding_deferred)} />
           {routeAllowed ? children : pageModule && !features.data && !features.error
             ? <p className="centered muted">{t("shell.loading")}</p> : <NotAvailable />}
         </div>

@@ -7,6 +7,15 @@ export interface Work {
   doi?: string | null;
   year?: number | null;
   topics?: { name: string; field: string }[];
+  /** Imported with the ORCID iD from the member's ORCID sign-in. */
+  verified?: boolean;
+}
+
+export interface VerifiedImport {
+  orcid: string;
+  imported: Record<string, number>;
+  errors: Record<string, string>;
+  works: Work[];
 }
 
 export interface ImportConsent {
@@ -31,6 +40,10 @@ export const integrations = {
     for (const s of ["orcid", "openalex"] as const) if (c[s]) n += (await integrations.sync(s)).count;
     return n;
   },
+  /** Can the member import verified works (signed in with ORCID)? */
+  verified: () => http.get<{ available: boolean; orcid: string | null; sources: string[] }>("/integrations/verified"),
+  /** Onboarding's optional import: uses only the signed-in ORCID iD (the server refuses without one). */
+  verifiedImport: (sources: ("orcid" | "openalex")[]) => http.post<VerifiedImport>("/integrations/verified-import", { sources }),
   myWorks: () => http.get<Work[]>("/integrations/works"),
   /**
    * TODO(reconcile): the API has no route for another user's works (only GET /integrations/works for yourself).

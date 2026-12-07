@@ -36,12 +36,32 @@ def _wrap(fn, *a, **kw):
 @router.get("")
 def my_connections(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
     conns = db.execute(select(IntegrationConnection).where(IntegrationConnection.user_id == p.user_id)).scalars()
-    return {"sources": sorted(SOURCES), "connections": [service.conn_dict(c) for c in conns]}
+    return {"sources": sorted(SOURCES),
+            "connections": [service.conn_dict(c) | {"verified": service.is_verified(db, c)} for c in conns]}
+
+
+class VerifiedImportIn(BaseModel):
+    sources: list[str] = Field(default_factory=lambda: ["orcid", "openalex"], max_length=2)
+
+
+@router.get("/verified")
+def verified(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
+    """Can this member import verified works (did they sign in with ORCID)? The iD itself is their own data."""
+    orcid = service.verified_orcid(db, p.user_id)
+    return {"available": bool(orcid), "orcid": orcid, "sources": list(service.VERIFIED_SOURCES)}
+
+
+@router.post("/verified-import")
+def verified_import(body: VerifiedImportIn | None = None, p: Principal = Depends(require_human),
+                    db: Session = Depends(get_db)) -> dict:
+    return _wrap(service.import_verified, db, p.user_id, (body or VerifiedImportIn()).sources)
 
 
 @router.get("/works")
 def my_works(source: str | None = None, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
-    return [service.work_dict(w) for w in service.list_works(db, p.user_id, source)]
+    conns = db.execute(select(IntegrationConnection).where(IntegrationConnection.user_id == p.user_id)).scalars()
+    verified = {c.source for c in conns if service.is_verified(db, c)}
+    return [service.work_dict(w) | {"verified": w.source in verified} for w in service.list_works(db, p.user_id, source)]
 
 
 @router.post("/{source}/connect")

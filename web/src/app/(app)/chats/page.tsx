@@ -5,7 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { groups, requests } from "@/lib/api";
 import type { AiPolicy } from "@/lib/api/groups";
 import type { Connection } from "@/lib/api/requests";
-import { useApi } from "@/lib/useApi";
+import { useQuery } from "@/lib/useApi";
+import { invalidate } from "@/lib/queryCache";
 import { Async, Avatar, PageHeader } from "@/components/ui";
 import { channelUrl, dmUrl } from "@/lib/chatLinks";
 import { config } from "@/lib/config";
@@ -21,8 +22,8 @@ export default function ChatsPage() {
 
 function Chats() {
   const focus = useSearchParams()?.get("c") ?? null;
-  const gs = useApi(() => groups.mine());
-  const dms = useApi(() => requests.connections());
+  const gs = useQuery(["groups", "mine"], () => groups.mine());
+  const dms = useQuery(["connections"], () => requests.connections());
   const [creating, setCreating] = useState(false);
   return (
     <>
@@ -33,8 +34,8 @@ function Chats() {
         </div>} />
       <ChatPrivacyNote />
       <ChatList focus={focus} />
-      {creating && <NewGroupForm connections={dms.data ?? []} onCreated={() => { setCreating(false); gs.reload(); }} />}
-      <GroupInvitations onJoined={gs.reload} />
+      {creating && <NewGroupForm connections={dms.data ?? []} onCreated={() => { setCreating(false); invalidate(["groups"]); }} />}
+      <GroupInvitations onJoined={() => invalidate(["groups"])} />
       <section aria-labelledby="groups-h">
         <h2 id="groups-h" className="gh" style={{ marginTop: 24 }}><Glyph k="group" />Groups</h2>
         <Async state={gs} empty={(d) => d.length === 0}>

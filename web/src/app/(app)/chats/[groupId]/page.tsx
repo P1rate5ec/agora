@@ -4,7 +4,7 @@ import { useParams } from "next/navigation";
 import { useState } from "react";
 import { bots, groups } from "@/lib/api";
 import type { AiPolicy } from "@/lib/api/groups";
-import { useApi } from "@/lib/useApi";
+import { useQuery } from "@/lib/useApi";
 import { AiLabel, Async, Avatar, PageHeader, StatusTag } from "@/components/ui";
 import { channelUrl } from "@/lib/chatLinks";
 import { SecondOpinionButton } from "@/components/SecondOpinion";
@@ -16,9 +16,9 @@ import { WhenEnabled } from "@/components/WhenEnabled";
 
 export default function GroupPage() {
   const { groupId } = useParams<{ groupId: string }>();
-  const g = useApi(() => groups.get(groupId), [groupId]);
-  const members = useApi(() => groups.members(groupId), [groupId]);
-  const bs = useApi(() => bots.forGroup(groupId), [groupId]);
+  const g = useQuery(["groups", groupId], () => groups.get(groupId));
+  const members = useQuery(["groups", groupId, "members"], () => groups.members(groupId));
+  const bs = useQuery(["bots", groupId], () => bots.forGroup(groupId));
 
   return (
     <Async state={g}>
