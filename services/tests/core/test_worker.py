@@ -26,7 +26,8 @@ def test_isolation_interval_and_status(db):
     calls: list = []
     js = _jobs(calls)
     assert worker.run_pass(T0, "w1", js) == {"t.good": "ok", "t.bad": "error", "t.gone": "missing"}
-    assert ("good", T0) in calls  # `now` is passed when the job accepts it
+    good_now = next(n for k, n in calls if k == "good")  # `now` is passed when the job accepts it
+    assert T0 <= good_now < T0 + timedelta(seconds=5)  # the job's real start on the pass's clock
     db.expire_all()
     assert db.get(JobRun, "t.bad").last_status == "error" and "boom" in db.get(JobRun, "t.bad").last_error
     assert db.get(JobRun, "t.good").locked_until is None

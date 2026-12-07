@@ -1,7 +1,7 @@
 """Outbox claiming for the push and e-mail outboxes (audit H8): one sender per row, a lease for crashed senders.
 
 A sender takes a row with one conditional UPDATE (`pending` and due, or `sending` with an expired lease) that sets
-`status="sending"`, a fresh claim token and `claimed_until = now + LEASE`, and counts the attempt. Only one UPDATE
+`status="sending"`, a fresh claim token and `claimed_until = now + LEASE` (`now` read from `pass_clock` per row), and counts the attempt. Only one UPDATE
 can win; on Postgres the candidate rows are also read with `FOR UPDATE SKIP LOCKED`, so parallel workers (and the
 member's test send overlapping the worker) skip rows another sender holds instead of waiting on them. Inside the
 worker the claim is committed before the provider call (`jobs.commit_point`), so a crash after the call leaves the
@@ -15,6 +15,8 @@ the first copy on the device or in the mailbox instead of showing twice.
 """
 from __future__ import annotations
 
+import time
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -29,6 +31,14 @@ LEASE = timedelta(minutes=5)
 def _due(model: Any, now: datetime) -> Any:
     return or_(and_(model.status == "pending", model.next_attempt_at <= now),
                and_(model.status == "sending", model.claimed_until < now))
+
+
+def pass_clock(now: datetime) -> Callable[[], datetime]:
+    """The clock of one outbox pass: `now` (the pass's start, possibly a fake clock in tests) plus the real time
+    elapsed since. Each row is claimed with this clock, so a pass that spent minutes on earlier rows never hands out
+    a lease that is already expired by the real clock (review finding 1)."""
+    t0 = time.monotonic()
+    return lambda: now + timedelta(seconds=time.monotonic() - t0)
 
 
 def due_ids(db: Session, model: Any, now: datetime, limit: int, *where: Any) -> list[str]:

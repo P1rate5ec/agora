@@ -311,8 +311,9 @@ def process_outbox(db: Session, now: datetime | None = None, limit: int = 200,
     now = now or utcnow()
     stats = {"sent": 0, "retry": 0, "failed": 0, "no_devices": 0, "pruned": 0}
     where = [PushOutbox.user_id == user_id] if user_id else []
+    clock = claim.pass_clock(now)
     for row_id in claim.due_ids(db, PushOutbox, now, limit, *where):
-        _send_one(db, row_id, now, stats, durable)
+        _send_one(db, row_id, clock(), stats, durable)  # each row's lease runs from its own claim time
     db.flush()
     return stats
 
