@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../auth/device_wipe.dart';
 import '../services.dart';
 import '../vault/vault_crypto.dart';
 import '../vault/vault_fingerprint.dart';
@@ -8,6 +9,9 @@ import '../widgets/loader.dart';
 
 const vaultReauthText = 'For your safety, replacing your vault key needs a fresh sign-in (within the last '
   '5 minutes). Sign in again, then the key is replaced.';
+
+const differentMemberText = 'You signed in as a different member, so nothing was changed and you were signed out. '
+  'Sign in again as the member who owns this vault.';
 
 /// The guarded key replacement (server: vault/keys.py, audit H8; web:
 /// lib/vault/keyChange.ts). Shows the fingerprint of the key the account has
@@ -55,7 +59,17 @@ Future<VaultIdentity?> replaceVaultKeyFlow(BuildContext context, VaultKeys keys,
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sign in again')),
         ]));
       if (signIn != true || !context.mounted) return null;
-      await AgoraScope.of(context).tokens.signInAgain();
+      final services = AgoraScope.of(context);
+      final nav = Navigator.of(context);
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      await services.tokens.signInAgain();
+      // The login form can sign in a different member (review R6): never replace the key with this phone's
+      // seed under someone else's token. Abort, sign them out (the owner's vault seed stays, rule as Sign out).
+      if (!await confirmSameMember(services)) {
+        messenger?.showSnackBar(const SnackBar(content: Text(differentMemberText)));
+        if (nav.mounted) nav.popUntil((r) => r.isFirst);
+        return null;
+      }
       try {
         return await keys.replace(e.pending, fp);
       } on VaultKeyExists catch (again) {

@@ -3,13 +3,18 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import {
-  exportIdentity, generateIdentity, importIdentity, loadWrappedIdentity, saveWrappedIdentity, toNonExtractable,
+  exportIdentity, forgetWrappedIdentity, generateIdentity, importIdentity, loadWrappedIdentity, saveWrappedIdentity, toNonExtractable,
   type Identity, type WrappedIdentity,
 } from "@/lib/vault/crypto";
 import type { VaultKey } from "@/lib/api/vault";
 import { fingerprint, formatFingerprint } from "@/lib/vault/fingerprint";
 import { isReauthRequired, myRegisteredKey, REAUTH_TEXT, registerKey, startReauth } from "@/lib/vault/keyChange";
+import { ConfirmButton } from "@/components/Confirm";
 import { downloadJson } from "./download";
+
+/** Shown with "Remove from this browser" (review R2): the key stays across sign-out unless the member removes it. */
+export const REMOVE_KEY_QUESTION = "Remove your vault key from this browser? Only do this if you have it elsewhere (your key "
+  + "backup file, another device or your recovery key): without it, entries locked to this key can never be opened again.";
 
 /** Key generation, passphrase unlock, import of a backup file and export of the passphrase-wrapped key. */
 export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | null; onIdentity: (id: Identity | null) => void }) {
@@ -98,11 +103,26 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
 
   function registerThis() {
     if (!identity) return;
+    // Same rule as creating a key (review R9): replacing the account's key needs the acknowledgement tick.
+    if (registered && !ack) { setErr("Tick the box to confirm you want to replace your vault key"); return; }
     void guard(async () => {
       await registerKey(identity.publicKeyB64, registered ?? null);
       setRegistered({ ...(registered ?? { user_id: "", alg: "" }), public_key: identity.publicKeyB64 });
     });
   }
+  // The passphrase-protected key stays in this browser across sign-out (only this account can use it, with its
+  // passphrase); the member can remove it here, and deleting the account removes it.
+  const removeBox = stored && (
+    <div className="row small">
+      <span className="muted">Your key stays in this browser when you sign out.</span>
+      <ConfirmButton label="Remove from this browser" question={REMOVE_KEY_QUESTION} yesLabel="Remove key"
+        onConfirm={async () => {
+          await forgetWrappedIdentity(userId);
+          setStored(null);
+          onIdentity(null);
+        }} />
+    </div>
+  );
   const reauthBox = reauth && (
     <div role="alert" className="alert alert-error stack">
       <span>{REAUTH_TEXT}</span>
@@ -128,12 +148,16 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
         </div>
         {err && <p role="alert" className="alert alert-error">{err}</p>}
         {reauthBox}
+        {removeBox}
         {mismatch && registered && (
           <div role="alert" className="alert alert-error stack" style={{ marginTop: 8 }}>
             <strong>Your account has a different vault key registered</strong>
             <span className="small">Registered key fingerprint <code>{formatFingerprint(fingerprint(registered.public_key), 8)}…</code>. New shares to you are wrapped to that key, not this browser&apos;s.
               If you did not replace it on another device, someone else may have: change your password and sign out other sessions.</span>
-            <button type="button" className="btn btn-sm" disabled={busy} onClick={registerThis}>Register this browser&apos;s key</button>
+            <label className="row small">
+              <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> Replace my registered vault key with this browser&apos;s key
+            </label>
+            <button type="button" className="btn btn-sm" disabled={busy || !ack} onClick={registerThis}>Register this browser&apos;s key</button>
           </div>
         )}
       </section>
@@ -144,6 +168,7 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
     <section className="card stack" aria-label="Vault key">
       {err && <p role="alert" className="alert alert-error">{err}</p>}
       {reauthBox}
+      {removeBox}
       {stored ? (
         <form onSubmit={unlock} className="stack" aria-label="Unlock vault">
           <h2>Unlock your vault</h2>
