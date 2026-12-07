@@ -9,7 +9,7 @@
 # made the secrets starts nothing with blank credentials. The API image gains the `bitcoin` extra (embit, the PSBT library the real escrow chain provider needs).
 services:
   bitcoind:
-    image: lncm/bitcoind:v27.0
+    image: lncm/bitcoind:v27.0@sha256:324fec72192e8a1c7b79e7ab91003e47678b808d46da2c1943e72ec212ab348f
     restart: unless-stopped
     profiles: [money]
     command:
@@ -35,13 +35,13 @@ services:
     networks: [money]
 
   stripe-mock:
-    image: stripe/stripe-mock:v0.197.0
+    image: stripe/stripe-mock:v0.197.0@sha256:7c8bf1c22699719bb493334d9f3356b8f741c3795ab0c07cb716e856c0bc3296
     restart: unless-stopped
     profiles: [money]
     networks: [money]
 
   btcpay-db:
-    image: postgres:16-alpine
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
     restart: unless-stopped
     profiles: [money]
     environment:
@@ -56,7 +56,7 @@ services:
     networks: [money]
 
   nbxplorer:
-    image: nicolasdorier/nbxplorer:2.6.23
+    image: nicolasdorier/nbxplorer:2.6.23@sha256:e182fbd62c22ac81a014e99518fbb4bdffb78c94f9a3fb40dc7d50146fe61caa
     restart: unless-stopped
     profiles: [money]
     environment:
@@ -76,7 +76,7 @@ services:
     networks: [money]
 
   btcpay:
-    image: btcpayserver/btcpayserver:2.4.7
+    image: btcpayserver/btcpayserver:2.4.7@sha256:313b6178d8566784b8ec1811b80836df9157b9ee821098785bb0853ed1ef9df0
     restart: unless-stopped
     profiles: [money]
     environment:

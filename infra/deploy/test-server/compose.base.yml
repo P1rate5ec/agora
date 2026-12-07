@@ -5,7 +5,7 @@
 # - Caddy reads the generated Caddyfile.test (setup.sh): no ACME e-mail, plus the bare DOMAIN redirecting to app.DOMAIN.
 services:
   mailpit:
-    image: axllent/mailpit:latest
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
     restart: unless-stopped
     profiles: [all, proxy]
     environment: {MP_SMTP_AUTH_ACCEPT_ANY: "1", MP_SMTP_AUTH_ALLOW_INSECURE: "1", MP_MAX_MESSAGES: "5000"}
@@ -16,8 +16,12 @@ services:
       SETTING_EMAIL_USE_TLS: "False"
   # quay.io/minio/minio tags are no longer public (401 on the pinned tag, 2026-12-06): Bitnami's legacy build of the
   # same server from Docker Hub, as in infra/live-local/workspaces.yml. Its entrypoint runs the server itself.
+  # 2025.7.23 is the newest Bitnami legacy build (the line stopped 2025-08). It is still OLDER than the CVE-2025-62506
+  # fix (RELEASE.2025-10-15T17-29-55Z: session-policy bypass for service accounts / STS). Agora creates neither (one
+  # app user with the canned readwrite policy, bootstrap.sh), so the bug is not reachable in this setup [INFERRED];
+  # a patched build or another object store is in docs/NEEDS_HUMAN.md.
   minio:
-    image: bitnamilegacy/minio:2025.5.24-debian-12-r5
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5@sha256:6dabb4a2088c9a79908de3bc05f4586c23ad2182c8908e7e3acbf61c1467fb20
     command: !reset []
     environment:
       MINIO_SKIP_CLIENT: "yes"

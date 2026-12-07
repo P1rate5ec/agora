@@ -12,7 +12,10 @@ realm is set so that:
   `create_multiuse_invite_group`): members arrive only through Agora's sign-up (age check) and the Account module;
 - no public web access, and only administrators create channels or add people to them (`enable_spectator_access`,
   `can_create_*_channel_group`, `can_add_subscribers_group`): Agora creates group channels through the bridge bot,
-  which is subscribed to all of them, so the chat filter sees every channel message.
+  which is subscribed to all of them, so the chat filter sees every channel message;
+- the call button uses Jitsi through Agora's own `/meet/chat` page (signed links to Agora's Jitsi, meet module kind
+  "chat"), never the engine's default public service or another provider (`video_chat_provider`,
+  `jitsi_server_url`; third-pass audit N7), and server-side link previews stay off (`inline_url_embed_preview`, N21).
 
 `check(chat)` reads the settings (`ChatBridge.realm_state`); `ensure(chat)` applies what is open, then checks again.
 `startup_gate(role)` runs at API and worker start: in production it refuses to start while the realm is open
@@ -44,8 +47,23 @@ GROUP_SETTINGS: dict[str, str] = {
     "can_create_private_channel_group": ADMINS,
     "can_add_subscribers_group": ADMINS,
 }
-BOOL_SETTINGS: dict[str, bool] = {"invite_required": True, "enable_spectator_access": False}
-KEYS = [*GROUP_SETTINGS, *BOOL_SETTINGS]
+# Server-side link previews make the engine fetch any URL a member posts (third-pass audit N21): kept off.
+BOOL_SETTINGS: dict[str, bool] = {"invite_required": True, "enable_spectator_access": False,
+                                  "inline_url_embed_preview": False}
+JITSI_MEET_PROVIDER = 1  # Zulip's Realm.VIDEO_CHAT_PROVIDERS["jitsi_meet"]["id"]
+
+
+def exact_settings() -> dict[str, Any]:
+    """Settings with one exact value (third-pass audit N7). The call button must use Jitsi through Agora's own
+    `/meet/chat` page (meet module, kind "chat": a signed link to Agora's Jitsi), never the engine's default public
+    service or another provider: the organization's Jitsi URL is pinned, not left to the server-wide default."""
+    from agora.core.meetings import web_url
+
+    return {"video_chat_provider": JITSI_MEET_PROVIDER, "jitsi_server_url": f"{web_url()}/meet/chat"}
+
+
+EXACT_KEYS = ["video_chat_provider", "jitsi_server_url"]
+KEYS = [*GROUP_SETTINGS, *BOOL_SETTINGS, *EXACT_KEYS]
 STATE_CURSOR = "chat_realm_policy"
 JOB_SECONDS = 300
 
@@ -98,6 +116,7 @@ def evaluate(state: dict[str, Any]) -> PolicyResult:
     settings = state.get("settings", {})
     problems = [k for k in GROUP_SETTINGS if not value_is_safe(settings.get(k), safe_groups, safe_users)]
     problems += [k for k, want in BOOL_SETTINGS.items() if settings.get(k) is not want]
+    problems += [k for k, want in exact_settings().items() if _plain(settings.get(k)) != want]
     warnings = []
     by = _groups(state)
     if ADMINS not in by:
@@ -127,14 +146,32 @@ def check(chat: Any = None) -> PolicyResult:
         return PolicyResult("unreachable", problems=[f"could not read the chat realm settings ({type(exc).__name__})"])
 
 
+def _plain(value: Any) -> Any:
+    """`jitsi_server_url` is a JSON-encoded string parameter on PATCH /realm (Zulip `Json[str]`), so it is sent
+    JSON-quoted; a store that echoes what was sent (the test fake) holds the quoted form. Both mean the same URL."""
+    import json
+
+    if isinstance(value, str) and value.startswith('"'):
+        try:
+            return json.loads(value)
+        except ValueError:
+            return value
+    return value
+
+
 def _changes(state: dict[str, Any], keys: list[str]) -> dict[str, Any]:
+    import json
+
     by = _groups(state)
+    exact = exact_settings()
     out: dict[str, Any] = {}
     for k in keys:
         if k in GROUP_SETTINGS and GROUP_SETTINGS[k] in by:
             out[k] = {"new": int(by[GROUP_SETTINGS[k]]["id"])}
         elif k in BOOL_SETTINGS:
             out[k] = BOOL_SETTINGS[k]
+        elif k in exact:
+            out[k] = json.dumps(exact[k]) if isinstance(exact[k], str) else exact[k]
     return out
 
 

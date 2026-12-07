@@ -89,12 +89,10 @@
       "standardFlowEnabled": true,
       "directAccessGrantsEnabled": false,
       "redirectUris": [
-        "https://app.${AGORA_DOMAIN}/*",
-        "http://localhost:3000/*"
+        "https://app.${AGORA_DOMAIN}/*"
       ],
       "webOrigins": [
-        "https://app.${AGORA_DOMAIN}",
-        "http://localhost:3000"
+        "https://app.${AGORA_DOMAIN}"
       ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
@@ -370,7 +368,7 @@
       "displayName": "Google",
       "providerId": "google",
       "enabled": true,
-      "trustEmail": true,
+      "trustEmail": false,
       "firstBrokerLoginFlowAlias": "first broker login",
       "postBrokerLoginFlowAlias": "agora-post-broker",
       "config": {
@@ -385,7 +383,7 @@
       "displayName": "Apple",
       "providerId": "oidc",
       "enabled": true,
-      "trustEmail": true,
+      "trustEmail": false,
       "firstBrokerLoginFlowAlias": "first broker login",
       "postBrokerLoginFlowAlias": "agora-post-broker",
       "config": {
