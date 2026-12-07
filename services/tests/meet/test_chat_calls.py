@@ -22,10 +22,7 @@ def signing(monkeypatch):
 
 
 def _member(db, make_user, name: str) -> User:
-    u = make_user(name)
-    u.age_checked = True
-    db.flush()
-    return u
+    return make_user(name, age_checked=True)  # make_user commits: the API's own session sees it (also on Postgres)
 
 
 def test_chat_call_link_signed_for_member(client, db, make_user, signing):
@@ -57,14 +54,9 @@ def test_chat_call_rejects_malformed_ids(client, db, make_user, signing, ref):
 
 
 def test_chat_call_needs_age_checked_active_member(client, db, make_user, signing):
-    u = make_user("NoAgeCheck")
-    u.age_checked = False
-    u.adult_confirmed = False
-    db.flush()
+    u = make_user("NoAgeCheck", age_checked=False, adult_confirmed=False)
     assert client.get(f"/v1/meet/chat/{CALL_ID}", headers=auth(u)).status_code == 404
-    s = _member(db, make_user, "Suspended")
-    s.status = "suspended"
-    db.flush()
+    s = make_user("Suspended", age_checked=True, status="suspended")
     assert client.get(f"/v1/meet/chat/{CALL_ID}", headers=auth(s)).status_code == 404
 
 
