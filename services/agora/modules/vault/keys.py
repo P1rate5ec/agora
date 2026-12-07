@@ -1,7 +1,7 @@
 """Vault identity keys: registration, guarded replacement, history, fingerprints, safety numbers, verification.
 
 Replacing a key (audit H8) needs: the fingerprint of the key being replaced (`expected_fingerprint`, so nothing is
-replaced silently or by accident), a sign-in within the last few minutes (see reauth.py), and it is never silent:
+replaced silently or by accident), a sign-in within the last few minutes (core/auth.py is_recent_auth, the shared check), and it is never silent:
 the member and every connection are notified, shares wrapped to the old key are marked, history is kept, and for
 KEY_CHANGE_WARNING afterwards new shares to that member need the sharer's explicit acknowledgement.
 

@@ -2,7 +2,7 @@
 import { ApiError } from "@/lib/api/http";
 import { account, vault } from "@/lib/api";
 import type { KeyErrorDetail, VaultKey } from "@/lib/api/vault";
-import { buildAuthorizeUrl } from "@/lib/auth/oidc";
+import { startFreshSignIn } from "@/lib/auth/stepUp";
 import { fingerprint } from "./fingerprint";
 
 /** The server wants a sign-in within the last few minutes before it replaces a key. */
@@ -12,10 +12,7 @@ export function isReauthRequired(e: unknown): boolean {
 
 /** Send the member to Keycloak to type their credentials again (max_age=0 forces a fresh sign-in). */
 export async function startReauth(): Promise<void> {
-  const target = new URL(await buildAuthorizeUrl());
-  target.searchParams.set("max_age", "0");
-  target.searchParams.set("prompt", "login");
-  window.location.assign(target.toString());
+  await startFreshSignIn();
 }
 
 /** The key the server has for `userId`, or null when none is registered. */
