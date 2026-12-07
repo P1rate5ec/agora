@@ -497,6 +497,10 @@ services:
       OIDC_CLIENT_SECRET: ${KC_MASTODON_CLIENT_SECRET}
       OIDC_ISSUER: ${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora
       OIDC_REDIRECT_URI: ${PUBLIC_SCHEME}://social.${DOMAIN}/auth/auth/openid_connect/callback
+      # AGPL-3.0 section 13 (third-pass N20): the engine's own "View source code" link points at Agora's source page,
+      # which names the exact upstream release and offers every file Agora mounts over the engine (below).
+      # Mastodon appends /tree/<SOURCE_TAG> when that is set; the web app redirects /licences/feed/* to /licences.
+      SOURCE_BASE_URL: ${PUBLIC_SCHEME}://app.${DOMAIN}/licences/feed
       S3_ALIAS_HOST: media.${DOMAIN}/${MINIO_MASTODON_BUCKET}
       AWS_ACCESS_KEY_ID: ${MINIO_APP_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${MINIO_APP_SECRET_KEY}
@@ -649,6 +653,10 @@ services:
       - ./branding/dist-chat:/srv/agora-brand:ro
       - ./branding/assets:/srv/agora-brand-assets:ro
       - ./engine-brand/static:/srv/agora-engine:ro
+      # AGPL source offer (N20): the files Agora mounts over the feed engine, served as-is at
+      # social.<domain>/agora-engine/source/ (see infra/engine-brand/edge/feed-engine.conf).
+      - ./engine-brand/mastodon:/srv/agora-engine-source/feed-engine:ro
+      - ./engine-brand/SOURCE-NOTICE.txt:/srv/agora-engine-source/SOURCE-NOTICE.txt:ro
     networks: [edge]
 
   caddy:
