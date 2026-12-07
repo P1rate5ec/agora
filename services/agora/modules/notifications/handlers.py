@@ -41,7 +41,8 @@ def on_chat_message(db: Session, p: dict[str, Any]) -> None:
             continue
         ref = f"chat:{p['message_id']}" if p.get("message_id") else None
         service.deliver(db, rid, "chat.message", f"New message from {name}" if name else "New message",
-                        text[:200], {k: p[k] for k in ("message_id", "group_id", "stream", "topic") if k in p} | {"sender_id": sender},
+                        text[:200], {k: p[k] for k in ("message_id", "group_id", "stream", "topic") if k in p}
+                        | {k: p[k] for k in ("conversation_id", "channel_id") if p.get(k)} | {"sender_id": sender},
                         source="chat", ref=ref)
 
 
