@@ -14,11 +14,17 @@ for P in webauthn-authenticator auth-recovery-authn-code-form; do
   [ -z "$(exid $P)" ] && kc create $F/execution -r $R -s provider=$P >/dev/null
   kc update $F -r $R -b "{\"id\":\"$(exid $P)\",\"requirement\":\"ALTERNATIVE\"}"
 done
+# conditions first, then the three alternatives (raise each condition to the top)
+for i in 1 2 3 4 5 6; do
+  first="$(kc get $F -r $R | python3 -c 'import sys,json;e=json.load(sys.stdin);bad=[x["id"] for i,x in enumerate(e) if x.get("providerId","").startswith("conditional-") and any(not y.get("providerId","").startswith("conditional-") for y in e[:i])];print(bad[0] if bad else "")')"
+  [ -z "$first" ] && break
+  kc create "authentication/executions/$first/raise-priority" -r $R >/dev/null 2>&1 || break
+done
 echo "member subflow: $(kc get $F -r $R | python3 -c 'import sys,json;print([(e.get("providerId") or e.get("displayName"),e["requirement"]) for e in json.load(sys.stdin)])')"
 kc create authentication/register-required-action -r $R -s providerId=webauthn-register-passwordless -s "name=Webauthn Register Passwordless" 2>/dev/null || true
 kc create authentication/register-required-action -r $R -s providerId=CONFIGURE_RECOVERY_AUTHN_CODES -s "name=Recovery Authentication Codes" 2>/dev/null || true
 for A in CONFIGURE_TOTP webauthn-register webauthn-register-passwordless CONFIGURE_RECOVERY_AUTHN_CODES UPDATE_PASSWORD; do
-  kc update authentication/required-actions/$A -r $R -s enabled=true -s defaultAction=false
+  kc update authentication/required-actions/$A -r $R -s enabled=true -s defaultAction=false 2>/dev/null || echo "required action $A: not registered here (skipped)"
 done
 kc update realms/$R -b '{"webAuthnPolicyPasswordlessRpEntityName":"Agora","webAuthnPolicyPasswordlessSignatureAlgorithms":["ES256","RS256"],
   "webAuthnPolicyPasswordlessUserVerificationRequirement":"required","webAuthnPolicyPasswordlessRequireResidentKey":"Yes",
