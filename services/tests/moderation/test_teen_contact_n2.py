@@ -56,7 +56,7 @@ def test_teen_chosen_group_counts_after_min_time_and_not_before(client, db, make
     assert ask(client, adult, kid).status_code == 403  # joined an hour ago: too soon
     m = core.membership(db, g.id, kid.id)
     m.joined_at = m.joined_at - timedelta(hours=80)
-    core.membership(db, g.id, adult.id).joined_at = m.joined_at - timedelta(hours=1)
+    core.membership(db, g.id, adult.id).joined_at = m.joined_at - timedelta(days=15)  # review safety #4: 14 days
     db.commit()
     assert ask(client, adult, kid).status_code == 201
 

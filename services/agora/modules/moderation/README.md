@@ -38,8 +38,9 @@ Conservative tripwire: short seed wordlist (extend via `AGORA_MODERATION_WORDLIS
 
 ## Third-pass audit fixes (N2, N11)
 - `teen.py`: when an adult and a younger member "share a group" (only a lasting group the younger member chose, not
-  created by the adult, the adult already there when the younger member joined and 72 h passed, or the younger member
-  let the adult in). `api.may_reach(db, a, b)` (no block + that rule) is the one check for invites, interviews,
+  created by the adult; either the younger member let the adult in, or the tenure path: the adult is not a gatekeeper
+  (creator, admin, whoever let the younger member in), was not let in by one, is not connected to one, joined 14 days
+  before the younger member, and 72 h passed; review safety #4). `api.may_reach(db, a, b)` (no block + that rule) is the one check for invites, interviews,
   AI rooms, paper rooms, secure messages and chat DMs. `api.blocked_by(db, user_id)`: who blocked this user.
 - `reports.py`: a member's report is bound to its target by the server (user/profile/agent: that account; feed_status:
   the post's author from the feed engine; chat_message/group/other: none until a moderator sets `target_user_id` on
@@ -47,3 +48,9 @@ Conservative tripwire: short seed wordlist (extend via `AGORA_MODERATION_WORDLIS
   dismiss) on a report they filed or that is about them. Suspend/ban: one staff member proposes (status
   `awaiting_second`, still listed in the default `open` queue), a different one confirms; only admins can
   confirm against an admin. The proposer and the confirmer cannot decide the appeal.
+
+## Independent review fixes (safety)
+- `staff_actions.py` (#3): direct staff ban/suspend/unban (`/v1/account/admin/users/{id}/ban|unban`,
+  `/v1/moderation/users/{id}/unban`) are two-person: the first call proposes (status `awaiting_second`, a staff-sourced
+  report in the queue), a different staff member confirms; only admins act on admins; proposals expire after 7 days.
+  `api.staff_action(db, actor_id, actor_is_admin, user_id, action, reason)`.
