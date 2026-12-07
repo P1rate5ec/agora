@@ -335,6 +335,100 @@ class FakeSocialBridge:
     def set_filters(self, account_id, words):
         self._rec("set_filters", account_id, list(words))
 
+    # ---- Home interactions (optional methods; the feed module uses getattr). Like the engine: a member acts with
+    # their own account and only on statuses they can see; counts follow each toggle.
+    favs: dict[str, set[str]] = field(default_factory=dict)  # status_id -> account ids
+    reblogged_by: dict[str, set[str]] = field(default_factory=dict)
+    bookmarked: dict[str, list[str]] = field(default_factory=dict)  # account_id -> status ids, newest last
+    media: dict[str, dict[str, Any]] = field(default_factory=dict)
+
+    def _visible(self, s: dict[str, Any], account_id: str) -> bool:
+        vis = s.get("visibility", "public")
+        if vis in ("public", "unlisted") or s["account_id"] == account_id:
+            return True
+        if account_id in (s.get("mentions") or []):  # people mentioned always see it (direct, or a reply to them)
+            return True
+        return vis == "private" and s["account_id"] in self.follows.get(account_id, set())
+
+    def _as(self, s: dict[str, Any], account_id: str) -> dict[str, Any]:
+        sid = s["id"]
+        return {**s, "favourites": len(self.favs.get(sid, ())), "reblogs": len(self.reblogged_by.get(sid, ())),
+                "replies": sum(1 for x in self.statuses if x.get("in_reply_to") == sid),
+                "in_reply_to_id": s.get("in_reply_to"), "favourited": account_id in self.favs.get(sid, ()),
+                "reblogged": account_id in self.reblogged_by.get(sid, ()),
+                "bookmarked": sid in self.bookmarked.get(account_id, []),
+                "media": [{k: v for k, v in self.media[m].items() if k not in ("owner", "data")}
+                          for m in s.get("media_ids", []) if m in self.media]}
+
+    def status_as(self, account_id, status_id):
+        s = self.get_status(status_id)
+        return self._as(s, account_id) if s and self._visible(s, account_id) else None
+
+    def statuses_as(self, account_id, status_ids):
+        return [x for x in (self.status_as(account_id, i) for i in status_ids) if x]
+
+    def context(self, account_id, status_id):
+        s, anc = self.get_status(status_id), []
+        while s and s.get("in_reply_to"):
+            s = self.get_status(s["in_reply_to"])
+            if s and self._visible(s, account_id):
+                anc.insert(0, self._as(s, account_id))
+        desc, todo = [], [status_id]
+        while todo:
+            pid = todo.pop(0)
+            for x in self.statuses:
+                if x.get("in_reply_to") == pid and self._visible(x, account_id):
+                    desc.append(self._as(x, account_id))
+                    todo.append(x["id"])
+        return {"ancestors": anc, "descendants": desc}
+
+    def _toggle(self, name, account_id, status_id, on, store):
+        self._rec(name, account_id, status_id, on=on)
+        if self.status_as(account_id, status_id) is None:
+            raise ValueError("status not found")
+        (store.setdefault(status_id, set()).add if on else store.setdefault(status_id, set()).discard)(account_id)
+        return self.status_as(account_id, status_id)
+
+    def favourite(self, account_id, status_id, on=True):
+        return self._toggle("favourite", account_id, status_id, on, self.favs)
+
+    def reblog(self, account_id, status_id, on=True, visibility="public"):
+        s = self.get_status(status_id)
+        if on and s and s.get("visibility") not in ("public", "unlisted"):
+            raise ValueError("this post cannot be reposted")
+        return self._toggle("reblog", account_id, status_id, on, self.reblogged_by)
+
+    def bookmark(self, account_id, status_id, on=True):
+        self._rec("bookmark", account_id, status_id, on=on)
+        if self.status_as(account_id, status_id) is None:
+            raise ValueError("status not found")
+        mine = [x for x in self.bookmarked.get(account_id, []) if x != status_id]
+        self.bookmarked[account_id] = [*mine, status_id] if on else mine
+        return self.status_as(account_id, status_id)
+
+    def bookmarks(self, account_id, limit=40, max_id=None):
+        return self.statuses_as(account_id, list(reversed(self.bookmarked.get(account_id, []))))[:limit]
+
+    def upload_media(self, account_id, data, filename, mime, description):
+        self._rec("upload_media", account_id, filename, mime, description, size=len(data))
+        mid = new_id("md")
+        self.media[mid] = {"id": mid, "type": "image", "url": f"https://social.local/media/{mid}",
+                           "preview_url": f"https://social.local/media/{mid}/small", "description": description,
+                           "owner": account_id, "data": data}
+        return {k: v for k, v in self.media[mid].items() if k not in ("owner", "data")} | {"processing": False}
+
+    def post_rich(self, account_id, text, visibility="public", in_reply_to=None, media_ids=None, spoiler_text="",
+                  sensitive=False):
+        for m in media_ids or []:
+            if self.media.get(m, {}).get("owner") != account_id:
+                raise ValueError("unknown media")
+        sid = self.post_status(account_id, text, visibility, in_reply_to)
+        s = self.get_status(sid)
+        parent = self.get_status(in_reply_to) if in_reply_to else None
+        s.update(media_ids=list(media_ids or []), spoiler_text=spoiler_text, sensitive=bool(sensitive or spoiler_text),
+                 mentions=[parent["account_id"]] if parent else [])
+        return sid
+
 
 _chat: ChatBridge | None = None
 _social: SocialBridge | None = None
