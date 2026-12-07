@@ -41,7 +41,11 @@ export function FeedSkeleton({ n = 3 }: { n?: number }) {
 }
 
 /** A timeline with loading, empty, error-with-retry states. Removing your own post takes it out of the list. */
-export function FeedList({ state, empty, onReplied }: { state: ApiState<Timeline>; empty: string; onReplied?: () => void }) {
+export function FeedList({ state, empty, onReplied, fresh = [] }: {
+  state: ApiState<Timeline>; empty: string; onReplied?: () => void;
+  /** Posts you just wrote, shown on top until the timeline itself includes them (the engine adds them a moment later). */
+  fresh?: FeedStatus[];
+}) {
   const t = useT();
   const [removed, setRemoved] = useState<Set<string>>(new Set());
   if (state.error && !state.data) {
@@ -52,8 +56,10 @@ export function FeedList({ state, empty, onReplied }: { state: ApiState<Timeline
       </div>
     );
   }
-  if (state.loading && !state.data) return <FeedSkeleton />;
-  const items = (state.data?.items ?? []).filter((s: FeedStatus) => !removed.has(s.id));
+  if (state.loading && !state.data && fresh.length === 0) return <FeedSkeleton />;
+  const loaded = state.data?.items ?? [];
+  const known = new Set(loaded.map((s) => s.id));
+  const items = [...fresh.filter((s) => !known.has(s.id)), ...loaded].filter((s: FeedStatus) => !removed.has(s.id));
   if (items.length === 0) return <p className="muted">{empty}</p>;
   return (
     <>

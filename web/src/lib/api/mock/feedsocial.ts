@@ -108,7 +108,7 @@ export function feedSocialMock(lists: { timeline: FeedStatus[]; forYou: FeedStat
 }
 
 /** POST /feed/posts with photos, content warning and audience. */
-export function mockCompose(timeline: FeedStatus[], body: unknown, me: string, author: { user_id: string; display_name: string }): { status_id: string; visibility: string } {
+export function mockCompose(timeline: FeedStatus[], body: unknown, me: string, author: { user_id: string; display_name: string }): { status_id: string; visibility: string; status: FeedStatus } {
   const b = (body ?? {}) as Record<string, unknown>;
   if (failing("post")) throw Object.assign(new Error("Agora had a problem on its side. Try again in a moment."), { status: 500 });
   const id = `s_new${timeline.length + 1}`;
@@ -116,5 +116,5 @@ export function mockCompose(timeline: FeedStatus[], body: unknown, me: string, a
   timeline.unshift({ id, account_id: `m_${me}`, text: String(b.text ?? ""), created_at: new Date().toISOString(), replies: 0,
     reblogs: 0, favourites: 0, url: null, author, visibility: visibility as FeedStatus["visibility"], mine: true,
     spoiler_text: String(b.spoiler_text ?? ""), media: ((b.media_ids as string[]) ?? []).map((x) => st.media[x]!).filter(Boolean) });
-  return { status_id: id, visibility };
+  return { status_id: id, visibility, status: { ...timeline[0]! } };
 }

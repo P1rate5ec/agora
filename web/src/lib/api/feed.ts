@@ -64,6 +64,14 @@ export interface ComposeIn {
   sensitive?: boolean;
 }
 
+/** What posting returns. `status` is the new post as you see it (null if the API could not read it back): show it
+ * at once, because the feed engine adds new posts to timelines in a background job. */
+export interface Posted {
+  status_id: string;
+  visibility: Audience;
+  status?: FeedStatus | null;
+}
+
 export interface FeedThread {
   status: FeedStatus;
   ancestors: FeedStatus[];
@@ -90,10 +98,10 @@ export const feed = {
   post: (text: string, visibility: Audience = "public") =>
     http.post<{ status_id: string }>("/feed/posts", { text, visibility }),
   /** A post with photos, a content warning and an audience. */
-  compose: (body: ComposeIn) => http.post<{ status_id: string; visibility: Audience }>("/feed/posts", body),
+  compose: (body: ComposeIn) => http.post<Posted>("/feed/posts", body),
   /** Reply. Leave `visibility` out to keep the parent's audience; the API never lets a reply reach further. */
   reply: (statusId: string, body: ComposeIn) =>
-    http.post<{ status_id: string; visibility: Audience }>(`/feed/posts/${sid(statusId)}/replies`, body),
+    http.post<Posted>(`/feed/posts/${sid(statusId)}/replies`, body),
   thread: (statusId: string) => http.get<FeedThread>(`/feed/posts/${sid(statusId)}`),
   remove: (statusId: string) => http.del<{ deleted: boolean }>(`/feed/posts/${sid(statusId)}`),
   like: (statusId: string, on: boolean) =>

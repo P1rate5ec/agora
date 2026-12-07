@@ -13,7 +13,9 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
   see what; Agora's own rules fail closed: a block either way is a 404, the teen-pair rule stops replies, a moderation
   error is a 500, never an allow):
   - `POST /posts` `{text (0-500), visibility: public|unlisted|private|direct, media_ids (<=4), spoiler_text (<=200),
-    sensitive}`: text may be empty only with photos. 60 posts/hour.
+    sensitive}`: text may be empty only with photos. 60 posts/hour. Returns `{status_id, visibility, in_reply_to,
+    status}`; `status` is the new post as its author sees it (null if reading it back failed). The engine adds posts
+    to timelines in a background job, so the app shows `status` at once instead of waiting for `/home` to catch up.
   - `POST /posts/{id}/replies` same body; `visibility` defaults to the parent's and is clamped so a reply never reaches
     further than the post it answers. 60 replies/hour. Publishes `feed.status` and `feed.replied`.
   - `GET /posts/{id}` `{status, ancestors, descendants}` (the conversation), blocked/muted authors removed.

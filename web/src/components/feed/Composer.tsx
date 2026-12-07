@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState } from "react";
-import { feed, type Audience, type FeedMedia } from "@/lib/api/feed";
+import { feed, type Audience, type FeedMedia, type FeedStatus } from "@/lib/api/feed";
 import { useT } from "@/lib/i18n";
 import { Glyph } from "@/components/Glyph";
 
@@ -50,7 +50,7 @@ export function Composer({ replyTo, parentAudience, onPosted, onCancel, autoFocu
   replyTo?: string;
   /** A reply starts with its parent's audience and cannot be wider (the API enforces it too). */
   parentAudience?: Audience;
-  onPosted: (statusId: string) => void;
+  onPosted: (statusId: string, status: FeedStatus | null) => void;
   onCancel?: () => void;
   autoFocus?: boolean;
 }) {
@@ -130,7 +130,7 @@ export function Composer({ replyTo, parentAudience, onPosted, onCancel, autoFocu
       setText(""); setCw(""); setCwOn(false); setPhotos([]);
       setVisibility(AUDIENCES[minAudience]!);
       setMsg({ ok: true, text: replyTo ? t("post.replied") : t("home.posted") });
-      onPosted(r.status_id);
+      onPosted(r.status_id, r.status ?? null);
     } catch (err) {
       // The text, photos and choices stay as they were, so nothing is lost: fix or retry.
       setMsg({ ok: false, text: err instanceof Error ? err.message : t("home.postFailed") });

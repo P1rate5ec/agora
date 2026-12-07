@@ -192,7 +192,20 @@ def compose(db: Session, viewer: User, text: str, visibility: str = "public", me
     _publish_status(db, viewer, sid, text, visibility, in_reply_to)
     events.publish(db, "feed.replied" if in_reply_to else "feed.posted",
                    {"user_id": viewer.id, "status_id": sid, **({"in_reply_to": in_reply_to} if in_reply_to else {})})
-    return {"status_id": sid, "visibility": visibility, "in_reply_to": in_reply_to}
+    return {"status_id": sid, "visibility": visibility, "in_reply_to": in_reply_to, "status": _created(db, viewer, sid)}
+
+
+def _created(db: Session, viewer: User, sid: str) -> dict[str, Any] | None:
+    """The new post as its author sees it, so the app can show it at once: the engine adds a post to timelines in a
+    background job, so a timeline read straight after posting can miss it. None if the read fails (the post exists)."""
+    try:
+        s = _bridge("status_as").status_as(_acct(viewer), sid)
+    except Exception:  # noqa: BLE001 - best effort only: posting already succeeded
+        return None
+    if not s:
+        return None
+    out = decorate(db, viewer, service.enrich(db, [s], viewer.id))
+    return out[0] if out else None
 
 
 def _state(s: dict[str, Any]) -> dict[str, Any]:

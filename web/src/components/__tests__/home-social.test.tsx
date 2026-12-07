@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { mockDb, resetMock } from "@/lib/api/mock/router";
 import { failNextFeedAction } from "@/lib/api/mock/feedsocial";
+import { feed } from "@/lib/api";
 import HomePage from "@/app/(app)/home/page";
 import PostPage from "@/app/(app)/home/post/[id]/page";
 import { StatusCard } from "../StatusCard";
@@ -74,6 +75,30 @@ describe("Home post actions", () => {
     render(<PostPage />);
     expect(await screen.findByText("Which warming scenario?")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Replies" })).toHaveTextContent("Which warming scenario?");
+  });
+});
+
+describe("Home new post", () => {
+  it("shows your new post at once, even when the timeline has not caught up yet", async () => {
+    const user = userEvent.setup();
+    render(<HomePage />);
+    await firstPost();
+    // The feed engine adds a post to timelines in a background job: the reload right after posting misses it.
+    const stale = { items: mockDb().timeline.slice(), feed_linked: true };
+    const spy = vi.spyOn(feed, "homeTimeline").mockResolvedValueOnce(stale);
+    await user.type(screen.getByLabelText("Your post"), "Posted while the engine is busy");
+    await user.click(screen.getByRole("button", { name: /^Post$/ }));
+    expect(await screen.findByText("Posted to your feed.")).toBeInTheDocument();
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect((await screen.findAllByRole("article"))[0]).toHaveTextContent("Posted while the engine is busy");
+    // The next reload does include it: it is shown once, not twice
+    await user.type(screen.getByLabelText("Your post"), "A second post");
+    await user.click(screen.getByRole("button", { name: /^Post$/ }));
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledTimes(2));
+    await screen.findByText("A second post");
+    expect(screen.getAllByText("Posted while the engine is busy")).toHaveLength(1);
+    expect(screen.getAllByText("A second post")).toHaveLength(1);
+    spy.mockRestore();
   });
 });
 

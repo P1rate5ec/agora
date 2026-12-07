@@ -175,6 +175,23 @@ media.{$DOMAIN} {
 		not header Authorization *
 		not query X-Amz-Signature=*
 	}
-	respond @anon_bucket_level 403
-	reverse_proxy minio:9000
+	# Feed photos are served under the neutral /feed/ path (S3_ALIAS_HOST in docker-compose.yml), so no engine name
+	# shows in a page or an image address. Read-only: anything that is not an object key (/feed, /feed/, /feed/x,
+	# listing queries on them) is refused, signed or not, and only GET/HEAD pass.
+	handle_path /feed/* {
+		@feed_not_object {
+			not path_regexp ^/[^/]+/.+$
+		}
+		@feed_write not method GET HEAD
+		route {
+			respond @feed_not_object 403
+			respond @feed_write 405
+			rewrite * /{$MINIO_MASTODON_BUCKET}{uri}
+			reverse_proxy minio:9000
+		}
+	}
+	handle {
+		respond @anon_bucket_level 403
+		reverse_proxy minio:9000
+	}
 }

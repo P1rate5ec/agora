@@ -189,3 +189,25 @@ def test_unlinked_member_gets_clear_error(client, make_user):
     me = make_user(mastodon_account_id=None)
     assert client.post("/v1/feed/posts/x/like", headers=auth(me)).status_code == 400
     assert client.get("/v1/feed/bookmarks", headers=auth(me)).json() == {"items": [], "feed_linked": False}
+
+
+def test_new_post_comes_back_as_the_author_sees_it(client, social, make_user):
+    # The engine fills timelines in a background job, so the app shows the returned post at once instead of waiting.
+    me = make_user("Me")
+    r = client.post("/v1/feed/posts", json={"text": "fresh finding", "visibility": "unlisted", "spoiler_text": "spoilers"},
+                    headers=auth(me))
+    assert r.status_code == 201, r.text
+    st = r.json()["status"]
+    assert st["id"] == r.json()["status_id"] and st["mine"] is True and st["visibility"] == "unlisted"
+    assert st["spoiler_text"] == "spoilers" and st["favourited"] is False
+
+
+def test_post_still_succeeds_if_reading_it_back_fails(client, social, make_user, monkeypatch):
+    me = make_user()
+
+    def boom(*_a, **_kw):
+        raise RuntimeError("engine hiccup")
+
+    monkeypatch.setattr(social, "status_as", boom)
+    r = client.post("/v1/feed/posts", json={"text": "still posted"}, headers=auth(me))
+    assert r.status_code == 201 and r.json()["status"] is None and r.json()["status_id"]

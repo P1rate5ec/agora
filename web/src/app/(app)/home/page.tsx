@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { feed, groups as groupsApi } from "@/lib/api";
+import type { FeedStatus } from "@/lib/api/feed";
 import { useApi } from "@/lib/useApi";
 import { Async, PageHeader } from "@/components/ui";
 import { Composer } from "@/components/feed/Composer";
@@ -17,6 +18,9 @@ type Tab = "following" | "foryou" | "saved";
 export default function HomePage() {
   const t = useT();
   const [tab, setTab] = useState<Tab>("following");
+  // Your own new posts, shown at once: the feed engine adds a post to timelines in a background job, so the reload
+  // right after posting can come back without it (seen on the test server under load).
+  const [fresh, setFresh] = useState<FeedStatus[]>([]);
   const timeline = useApi(() => feed.homeTimeline());
   const forYou = useApi(() => feed.forYouTimeline());
   const saved = useApi(() => (tab === "saved" ? feed.bookmarks() : Promise.resolve({ items: [], feed_linked: true })), [tab]);
@@ -30,7 +34,11 @@ export default function HomePage() {
     <>
       <PageHeader title={t("home.title")} subtitle={t("home.subtitle")} />
       <OfflineNote />
-      {unlinked ? <FeedLinkCard /> : <Composer onPosted={() => { timeline.reload(); setTab("following"); }} />}
+      {unlinked ? <FeedLinkCard /> : <Composer onPosted={(_id, st) => {
+        if (st) setFresh((f) => [st, ...f.filter((x) => x.id !== st.id)]);
+        timeline.reload();
+        setTab("following");
+      }} />}
       <BlindSpotCard />
       <div className="tabs" role="tablist" aria-label={t("home.feedTabs")}>
         <button role="tab" id="tab-following" aria-controls="panel" aria-selected={tab === "following"} onClick={() => setTab("following")}>{t("home.following")}</button>
@@ -41,7 +49,7 @@ export default function HomePage() {
         <section id="panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
           {tab === "saved" && <p className="small muted">{t("post.savedPrivate")}</p>}
           {current.data?.feed_linked === false ? <p className="muted">{t("home.notLinked")}</p>
-            : <FeedList key={tab} state={current} empty={tab === "saved" ? t("post.savedEmpty") : t("post.empty")}
+            : <FeedList key={tab} state={current} fresh={tab === "following" ? fresh : undefined} empty={tab === "saved" ? t("post.savedEmpty") : t("post.empty")}
                 onReplied={tab === "following" ? timeline.reload : undefined} />}
         </section>
         <aside aria-label={t("home.suggestions")} className="card">

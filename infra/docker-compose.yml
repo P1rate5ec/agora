@@ -266,6 +266,8 @@ services:
       NEXT_PUBLIC_OIDC_ISSUER: ${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora
       NEXT_PUBLIC_ZULIP_URL: ${PUBLIC_SCHEME}://chat.${DOMAIN}
       NEXT_PUBLIC_MASTODON_URL: ${PUBLIC_SCHEME}://social.${DOMAIN}
+      # Post photos load from the media host (CSP img-src/media-src); without it photos are blocked in the browser.
+      NEXT_PUBLIC_FEED_MEDIA_URL: ${PUBLIC_SCHEME}://media.${DOMAIN}
       NEXT_PUBLIC_ORCID_SIGNIN: ${ORCID_SIGNIN:-0}  # 1 once ORCID_CLIENT_ID is a real registered client
     networks: [edge]
 
@@ -497,7 +499,8 @@ services:
       OIDC_CLIENT_SECRET: ${KC_MASTODON_CLIENT_SECRET}
       OIDC_ISSUER: ${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora
       OIDC_REDIRECT_URI: ${PUBLIC_SCHEME}://social.${DOMAIN}/auth/auth/openid_connect/callback
-      S3_ALIAS_HOST: media.${DOMAIN}/${MINIO_MASTODON_BUCKET}
+      # Neutral public path: Caddy maps media.<domain>/feed/<key> to this bucket (members never see the engine's name).
+      S3_ALIAS_HOST: media.${DOMAIN}/feed
       AWS_ACCESS_KEY_ID: ${MINIO_APP_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${MINIO_APP_SECRET_KEY}
       S3_BUCKET: ${MINIO_MASTODON_BUCKET}
@@ -662,6 +665,7 @@ services:
     environment:
       DOMAIN: ${DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL}
+      MINIO_MASTODON_BUCKET: ${MINIO_MASTODON_BUCKET:?set MINIO_MASTODON_BUCKET (feed photo bucket behind media./feed/)}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
