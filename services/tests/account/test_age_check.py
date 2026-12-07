@@ -126,7 +126,7 @@ def test_staff_reset_switches_the_chat_and_feed_accounts_off_until_checked_again
     mod = make_user("Mod")
     u = make_user("Member", age_checked=True, adult_confirmed=True)
     u.zulip_user_id, u.mastodon_account_id = "z-77", "m-77"
-    db.flush()
+    db.commit()
     r = client.post(f"/v1/account/admin/users/{u.id}/age-check/reset", json={"reason": "typo fix"},
                     headers=auth(mod, "moderator"))
     assert r.status_code == 200, r.text

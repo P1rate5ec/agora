@@ -71,7 +71,7 @@ def test_stale_proposal_expires_and_cannot_be_confirmed(client, db, make_user):
     client.post(BAN.format(u.id), json={"reason": "x"}, headers=auth(mod, "moderator"))
     rep = db.scalars(select(Report).where(Report.target_user_id == u.id)).one()
     rep.proposed_at = rep.proposed_at - timedelta(days=8)
-    db.flush()
+    db.commit()
     r = client.post(BAN.format(u.id), json={"reason": "x"}, headers=auth(mod2, "moderator"))
     assert r.json()["status"] == "awaiting_second" and _status(db, u.id) == "active"
 

@@ -83,7 +83,8 @@ def test_a_signed_call_cannot_be_replayed(client, db):
     assert post(client, headers=h).status_code == 200
     r = post(client, headers=h)
     assert r.status_code == 409  # before the fix: 200
-    assert post(client, headers=webhook.sign(BODY, ts=int(time.time()) - 1)).status_code == 200  # a new call is fine
+    fresh = webhook.sign(BODY, ts=int(h[webhook.TS_HEADER]) - 1)  # a different (new) signed call is fine
+    assert post(client, headers=fresh).status_code == 200
     assert db.query(AccountWebhookReplay).count() == 2
 
 
