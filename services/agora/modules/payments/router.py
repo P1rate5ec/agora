@@ -9,12 +9,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_adult_human
+from agora.core.auth import Principal, get_principal, require_admin, require_adult_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, Forbidden
 
 from . import checkout as co
-from . import ledger, splits
+from . import inbox, ledger, splits
 from .ledger import POOL_OWNER_ID
 from .models import Wallet
 from .providers import WebhookError
@@ -221,6 +221,30 @@ async def webhook(provider: Literal["fake", "stripe", "btcpay"], request: Reques
         return JSONResponse(status_code=404, content={"detail": "not found"})  # SEC-001: fake provider is dev/test only
     body = await request.body()
     try:
-        return co.handle_webhook(db, provider, body, dict(request.headers))
+        row = inbox.store(db, provider, body, dict(request.headers))
     except WebhookError as exc:
         return JSONResponse(status_code=400, content={"detail": f"webhook rejected: {exc}"})
+    db.commit()  # audit C5: the verified event is durable before anything else happens (and before any 2xx)
+    row = inbox.process(db, row.id)
+    db.commit()  # commit the outcome before answering, so a 2xx is never sent for an unsaved result
+    code, content = inbox.response(row)
+    return JSONResponse(status_code=code, content=content)
+
+
+@router.get("/admin/webhooks")
+def list_webhooks(status: Literal["pending", "processed", "ignored", "held", "dead"] = "dead", limit: int = 100,
+                  db: Session = Depends(get_db), p: Principal = Depends(require_admin)) -> list[dict]:
+    """Staff: the webhook inbox, dead letters by default (unknown checkouts, amount mismatches, failures)."""
+    from sqlalchemy import select
+
+    from .models import WebhookInbox
+
+    rows = db.execute(select(WebhookInbox).where(WebhookInbox.status == status)
+                      .order_by(WebhookInbox.received_at.desc()).limit(min(max(limit, 1), 500))).scalars().all()
+    return [inbox.inbox_dict(r) for r in rows]
+
+
+@router.post("/admin/webhooks/{row_id}/retry")
+def retry_webhook(row_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_admin)) -> dict:
+    """Staff: retry a dead-lettered or held webhook after fixing its cause."""
+    return inbox.inbox_dict(inbox.retry_dead(db, row_id))
