@@ -49,7 +49,8 @@ def test_ac_005_delete_account_locks_out(client, make_user):
 
 
 def test_ac_006_banned_user_locked_out(client, make_user):
-    admin, u = make_user("Admin"), make_user("Troll")
+    admin, mod, u = make_user("Admin"), make_user("Mod"), make_user("Troll")
+    client.post(f"/v1/account/admin/users/{u.id}/ban", json={"reason": "spam"}, headers=auth(mod, "moderator"))
     r = client.post(f"/v1/account/admin/users/{u.id}/ban", json={"reason": "spam"}, headers=auth(admin, "admin"))
     assert r.status_code in (200, 201, 204), r.text
     assert client.get("/v1/account/me", headers=auth(u)).status_code in (401, 403)
@@ -503,7 +504,8 @@ def test_ac_060_removed_member_loses_access(client, make_user):
 
 
 def test_ac_061_ban_propagates_to_chat_and_feed(client, make_user, chat, social):
-    admin, u = make_user(), make_user()
+    admin, mod, u = make_user(), make_user(), make_user()
+    ok(client.post(f"/v1/account/admin/users/{u.id}/ban", json={"reason": "spam"}, headers=auth(mod, "moderator")))
     ok(client.post(f"/v1/account/admin/users/{u.id}/ban", json={"reason": "spam"}, headers=auth(admin, "admin")))
     assert chat.called("deactivate_user") and social.called("suspend_account")
 

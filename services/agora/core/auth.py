@@ -218,8 +218,8 @@ DEACTIVATED_ROUTES = {("GET", "/v1/account/me"), ("POST", "/v1/account/reactivat
 # Third-pass audit N5 (one front door): a human who has not passed the sign-up age check (never checked, an old bare
 # "adult" claim cleared by migration c4e8a1f2b9d3, or refused as under 13) reaches ONLY these routes: see and finish
 # the age check, and take their data or account away. Every other route answers 403 AGE_CHECK_DETAIL, whatever
-# dependency the route itself declares (get_principal, require_human, ...). Agents (is_agent) are exempt: they act
-# for an owner who had to pass the check to create them.
+# dependency the route itself declares (get_principal, require_human, ...). An owned agent passes only while its owner
+# has passed (review safety #8: a reset or never-checked owner's agents stop too).
 UNCHECKED_ROUTES = {("GET", "/v1/account/me"), ("POST", "/v1/account/confirm-age"),
                     ("POST", "/v1/account/confirm-adult"), ("POST", "/v1/account/export"),
                     ("DELETE", "/v1/account/me"), ("POST", "/v1/account/me/cancel-deletion"),
@@ -238,8 +238,20 @@ def _deactivated_may(request: Request | None) -> bool:
 
 
 def _unchecked_may(request: Request | None) -> bool:
-    """Without a request (direct calls in tests or jobs) there is no route to gate: allowed, as before."""
-    return request is None or _route_in(request, UNCHECKED_ROUTES)
+    """Fail closed (review safety #7): without a request there is no route to match, so an unchecked human is refused.
+    Callers outside a route (jobs) act for members who already passed; a dependency must pass its request on."""
+    return request is not None and _route_in(request, UNCHECKED_ROUTES)
+
+
+def _age_gate_passes(db: Session, user: User, request: Request | None) -> bool:
+    """The sign-up age check (third-pass N5). An AI agent acts for its owner, so an owned agent passes only while the
+    owner has passed (review safety #8); agents without an owner (group and system agents) are made by Agora itself."""
+    if user.is_agent:
+        if not user.owner_user_id:
+            return True
+        owner = db.get(User, user.owner_user_id)
+        return owner is not None and owner.status != "deleted" and age_passed(owner)
+    return age_passed(user) or _unchecked_may(request)
 
 
 def _check_user_rate(request: Request | None, user_id: str) -> None:
@@ -294,7 +306,7 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
         roles.add("banned")
     if user.is_admin and user.status != "banned" and (token.startswith("dev:") or staff_step_up_ok(claims)):
         roles.add("admin")
-    if not user.is_agent and not age_passed(user) and not _unchecked_may(request):
+    if not _age_gate_passes(db, user, request):
         raise HTTPException(status_code=403, detail=AGE_CHECK_DETAIL)
     _check_user_rate(request, user.id)
     return Principal(user_id=user.id, roles=roles, is_agent=user.is_agent, auth_time=auth_time)

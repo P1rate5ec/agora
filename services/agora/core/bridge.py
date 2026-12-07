@@ -253,6 +253,7 @@ class FakeSocialBridge:
     # Consent codes the fake engine accepts: code -> {"email", optional "account_id", "username"}.
     link_identities: dict[str, dict[str, Any]] = field(default_factory=dict)
     blocks: dict[str, set[str]] = field(default_factory=dict)
+    notification_policies: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def _rec(self, name: str, *a: Any, **k: Any) -> None:
         self.calls.append((name, a, k))
@@ -358,6 +359,12 @@ class FakeSocialBridge:
 
     def set_filters(self, account_id, words):
         self._rec("set_filters", account_id, list(words))
+
+    def set_notification_policy(self, account_id, policy):
+        """Optional (getattr): the member's feed notification policy (Mastodon 4.3+ /api/v2/notifications/policy)."""
+        self._rec("set_notification_policy", account_id, dict(policy))
+        self.notification_policies[account_id] = {**self.notification_policies.get(account_id, {}), **policy}
+        return dict(self.notification_policies[account_id])
 
 
 _chat: ChatBridge | None = None

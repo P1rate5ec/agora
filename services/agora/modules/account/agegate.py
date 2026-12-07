@@ -8,7 +8,8 @@ Rules (the founder 2026-12-06): open from 13; paid, payment, escrow, deal, contr
   anything: the member enters their date again.
 - `adult_confirmed` comes ONLY from the birth-date check. The old `/confirm-adult` route reports the derived status
   and never upgrades anyone.
-- An under-13 refusal stores a keyed hash of the sign-in subject with an expiry (AGORA_AGE_REFUSAL_COOLDOWN_HOURS,
+- An under-13 refusal stores a keyed hash of the sign-in subject, and one of the verified e-mail (review safety #10:
+  deleting the account and signing up again gets a new subject), with an expiry (AGORA_AGE_REFUSAL_COOLDOWN_HOURS,
   default 168), so the check cannot be retried right away with another date. No date, age, email or user id is kept;
   the row is deleted when it expires (`purge_refusals`, a worker job) or when staff reset the check.
 """
@@ -61,17 +62,39 @@ def _subject_hash(user: User) -> str:
     return hmac.new(key, (user.keycloak_sub or "user:" + user.id).encode(), hashlib.sha256).hexdigest()
 
 
+def _email_hash(user: User) -> str | None:
+    """Keyed hash of the verified sign-in e-mail (review safety #10), normalized (lower case, "+tag" dropped), so
+    deleting the account and signing up again with the same e-mail (a new subject) meets the same cooldown. Own
+    domain prefix: never equal to any other hash Agora keeps; the e-mail itself is never stored here."""
+    email = (user.email or "").strip().lower()
+    if "@" not in email:
+        return None
+    local, _, domain = email.rpartition("@")
+    local = local.split("+", 1)[0]
+    if not local or not domain:
+        return None
+    s = get_settings()
+    key = hashlib.sha256(("agora-account-age-refusal-email:" + (s.secrets_key or s.internal_webhook_secret)).encode()).digest()
+    return hmac.new(key, f"{local}@{domain}".encode(), hashlib.sha256).hexdigest()
+
+
+def _marker_hashes(user: User) -> list[str]:
+    return [h for h in (_subject_hash(user), _email_hash(user)) if h]
+
+
 def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def _refusal(db: Session, user: User, now: datetime) -> AccountAgeRefusal | None:
-    row = db.scalar(select(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash == _subject_hash(user)))
-    if row is not None and _aware(row.expires_at) <= now:
-        db.delete(row)
-        db.flush()
-        return None
-    return row
+    live = None
+    for row in db.scalars(select(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash.in_(_marker_hashes(user)))):
+        if _aware(row.expires_at) <= now:
+            db.delete(row)
+        else:
+            live = live or row
+    db.flush()
+    return live
 
 
 def is_checked(user: User) -> bool:
@@ -103,7 +126,8 @@ def confirm_age(db: Session, user: User, birth_date: date, now: datetime | None 
     if _refusal(db, user, now) is not None:
         raise AgeCheckError(403, REFUSED_DETAIL)  # same neutral answer as the refusal itself
     if age < MIN_AGE:
-        db.add(AccountAgeRefusal(subject_hash=_subject_hash(user), expires_at=now + cooldown()))
+        for h in _marker_hashes(user):
+            db.add(AccountAgeRefusal(subject_hash=h, expires_at=now + cooldown()))
         db.flush()
         if user.zulip_user_id or user.mastodon_account_id:  # made by an older flow: switch it off (audit N5)
             from . import remote
@@ -135,7 +159,7 @@ def staff_reset(db: Session, user: User) -> dict[str, Any]:
     once more. Grants nothing by itself. The router requires a moderator and records it in the staff audit log."""
     before = status(user)
     user.age_checked, user.adult_confirmed = False, False
-    db.execute(delete(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash == _subject_hash(user)))
+    db.execute(delete(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash.in_(_marker_hashes(user))))
     db.flush()
     events.publish(db, "account.age_check_reset", {"user_id": user.id})
     return {"user_id": user.id, "before": before, **status(user)}

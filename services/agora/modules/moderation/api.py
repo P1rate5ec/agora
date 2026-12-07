@@ -104,3 +104,12 @@ def teen_pair_allowed(db: Session, a: str, b: str) -> bool:
 def reconcile_engine_blocks(db: Session) -> dict[str, int]:
     """Nightly reconciliation (reconcile module): queue engine fixes where chat/feed disagree with Agora's blocks."""
     return service.reconcile_engine_blocks(db)
+
+
+def staff_action(db: Session, actor_id: str, actor_is_admin: bool, user_id: str, action: str,
+                 reason: str = "") -> dict[str, Any]:
+    """Two-person direct ban / suspend / unban (staff_actions.py). The first staff call proposes, a different staff
+    member's call applies. Returns {"state": "proposed" | "applied", "report_id"}. Raises Forbidden/NotFound/Conflict."""
+    from . import staff_actions
+
+    return staff_actions.act(db, actor_id, actor_is_admin, user_id, action, reason)

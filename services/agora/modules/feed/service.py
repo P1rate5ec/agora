@@ -297,11 +297,19 @@ def create_post(db: Session, viewer: User, text: str, visibility: str = "public"
     if visibility not in ("public", "unlisted", "private"):
         raise BadRequest("bad visibility")
     _check_post_text(text)
+    text = _safe_mentions(db, viewer, text)
     from agora.core.bridge import post_status_and_publish
 
     sid = post_status_and_publish(db, viewer.id, require_account(viewer), text, visibility)
     events.publish(db, "feed.posted", {"user_id": viewer.id, "status_id": sid})
     return {"status_id": sid}
+
+
+def _safe_mentions(db: Session, viewer: User, text: str) -> str:
+    """Review safety #1: no @mention reaches a younger member the author may not contact (mentions.py)."""
+    from .mentions import guard_mentions
+
+    return guard_mentions(db, viewer, text, lambda a, b: _teen_ok(db, a, b) and not _is_blocked(db, a, b))
 
 
 def _check_post_text(text: str) -> None:
@@ -330,6 +338,7 @@ def share_summary(db: Session, viewer: User, group_id: str, text: str, visibilit
             raise BadRequest("text not allowed: " + ", ".join(reasons))
     except ImportError:
         pass
+    text = _safe_mentions(db, viewer, text)
     from agora.core.bridge import post_status_and_publish
 
     sid = post_status_and_publish(db, viewer.id, require_account(viewer), text, visibility)

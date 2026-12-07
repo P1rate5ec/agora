@@ -312,3 +312,10 @@ class MastodonBridge:
 
     def remove_from_followers(self, account_id: str, follower_account_id: str) -> None:
         self._call("POST", f"/api/v1/accounts/{follower_account_id}/remove_from_followers", self._user_token(account_id))
+
+    # ---- notification policy (Mastodon 4.3+, PATCH /api/v2/notifications/policy; review safety #1, additive) --------
+    def set_notification_policy(self, account_id: str, policy: dict[str, str]) -> dict[str, Any]:
+        """Set the member's own notification policy (member token; scope write:notifications, covered by "write").
+        Keys: for_not_following, for_not_followers, for_new_accounts, for_private_mentions, for_limited_accounts;
+        values accept | filter | drop. Returns the engine's policy as stored."""
+        return self._call("PATCH", "/api/v2/notifications/policy", self._user_token(account_id), data=dict(policy))

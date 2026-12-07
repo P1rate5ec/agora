@@ -206,3 +206,42 @@ def test_orphan_sweep_suspends_only_accounts_without_an_eligible_member(db, make
 
 def test_orphan_sweep_is_a_no_op_without_engine_support(db, social):
     assert api.sweep_feed_orphans(db)["mode"] == "unsupported"
+
+
+def test_minor_feed_gets_the_teen_notification_policy_and_the_daily_job_reapplies_it(db, make_user, social,
+                                                                                      feed_accounts):
+    """Review safety #1: follows were gated but anyone could DM (direct visibility) or @mention a 13-17 member.
+    The engine's notification policy now drops private mentions and filters non-follows; re-applied daily."""
+    kid = make_user(age_checked=True, adult_confirmed=False)
+    adult = make_user(age_checked=True)
+    membership.sync_feed_privacy(db, kid.id)
+    membership.sync_feed_privacy(db, adult.id)
+    _run(db)
+    assert social.notification_policies == {kid.mastodon_account_id: membership.TEEN_NOTIFICATION_POLICY}
+    assert membership.TEEN_NOTIFICATION_POLICY["for_private_mentions"] == "drop"
+    assert {membership.TEEN_NOTIFICATION_POLICY[k] for k in
+            ("for_not_following", "for_not_followers", "for_new_accounts")} == {"filter"}
+    social.notification_policies[kid.mastodon_account_id]["for_private_mentions"] = "accept"  # member changed it
+    assert api.reconcile_feed_privacy(db) == {"queued": 1}
+    _run(db)
+    assert social.notification_policies[kid.mastodon_account_id]["for_private_mentions"] == "drop"
+    assert len(social.called("set_notification_policy")) == 2
+
+
+def test_policy_failure_is_retried_after_the_lock_and_follower_cleanup(db, make_user, social, feed_accounts,
+                                                                       monkeypatch):
+    """Failure injection: an engine refusing the policy (e.g. older than 4.3) still gets the lock and the clean-up,
+    and the outbox row stays retryable instead of reporting success."""
+    kid = make_user(age_checked=True, adult_confirmed=False)
+    stranger = make_user(age_checked=True)
+    feed_accounts["followers"][kid.mastodon_account_id] = [stranger.mastodon_account_id]
+
+    def refuse(acct, policy):
+        raise RuntimeError("404 from engine")
+
+    monkeypatch.setattr(social, "set_notification_policy", refuse, raising=False)
+    membership.sync_feed_privacy(db, kid.id)
+    _run(db)
+    assert social.called("update_profile") and feed_accounts["removed"]
+    row = db.scalars(select(sideeffects.SideEffect).where(sideeffects.SideEffect.kind == membership.FEED_PRIVACY_KIND)).one()
+    assert row.status != "done"

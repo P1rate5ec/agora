@@ -165,15 +165,18 @@ def test_delete_me(client, db, make_user, chat, social):
 
 
 def test_ban_unban(client, db, make_user, chat, social):
-    mod, target = make_user(), make_user()
+    mod, mod2, target = make_user(), make_user(), make_user()
     assert client.post(f"/v1/account/admin/users/{target.id}/ban", json={}, headers=auth(mod)).status_code == 403
     r = client.post(f"/v1/account/admin/users/{target.id}/ban", json={"reason": "spam"}, headers=auth(mod, "moderator"))
+    assert r.status_code == 200 and r.json()["status"] == "awaiting_second"  # two-person (review safety #3)
+    r = client.post(f"/v1/account/admin/users/{target.id}/ban", json={"reason": "spam"}, headers=auth(mod2, "moderator"))
     assert r.status_code == 200
     db.expire_all()
     assert db.get(User, target.id).status == "banned"
     assert chat.called("deactivate_user") and social.called("suspend_account")
     assert client.get("/v1/account/me", headers=auth(target)).status_code == 403
     assert client.post(f"/v1/account/admin/users/{target.id}/unban", headers=auth(mod, "moderator")).status_code == 200
+    assert client.post(f"/v1/account/admin/users/{target.id}/unban", headers=auth(mod2, "moderator")).status_code == 200
     db.expire_all()
     assert db.get(User, target.id).status == "active"
 

@@ -10,6 +10,7 @@ import time
 import pytest
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
+from starlette.requests import Request
 
 from agora.core import auth as core_auth
 from agora.core import db as core_db
@@ -55,7 +56,10 @@ def test_concurrent_first_requests_of_a_new_member(db, monkeypatch):
     monkeypatch.setattr(core_auth, "decode_token", lambda _t: {"sub": "kc-race", "email": "r@x.org", "name": "Racer"})
 
     def first_request(s: Session, i: int) -> str:
-        p = core_auth._principal("Bearer real.jwt.token", s, allow_banned=False, request=None)
+        # GET /account/me, a route open before the age check (without a request the gate fails closed: review #7)
+        req = Request({"type": "http", "method": "GET", "path": "/v1/account/me", "headers": [], "query_string": b"",
+                       "client": ("127.0.0.1", 1), "state": {"agora_user_rate_checked": True}})
+        p = core_auth._principal("Bearer real.jwt.token", s, allow_banned=False, request=req)
         account.get_provisioning(s, p.user_id)
         return p.user_id
 
