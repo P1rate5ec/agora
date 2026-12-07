@@ -102,6 +102,13 @@ def sync_feed_privacy(db: Session, user_id: str) -> str | None:
     return sideeffects.enqueue(db, FEED_PRIVACY_KIND, {"user_id": user_id}, key=f"{FEED_PRIVACY_KIND}:{user_id}")
 
 
+# Mastodon 4.3+ NotificationPolicy (docs.joinmastodon.org/entities/NotificationPolicy): accept | filter | drop.
+# Private mentions from accounts the member follows, and replies to private mentions they started, always arrive.
+TEEN_NOTIFICATION_POLICY: dict[str, str] = {
+    "for_private_mentions": "drop", "for_not_following": "filter", "for_not_followers": "filter",
+    "for_new_accounts": "filter", "for_limited_accounts": "drop"}
+
+
 def _pair_ok(db: Session, a: str, b: str) -> bool:
     """moderation.api.teen_pair_allowed; unknown (module missing or failing) means no."""
     try:
@@ -114,23 +121,31 @@ def _pair_ok(db: Session, a: str, b: str) -> bool:
 
 
 def apply_feed_privacy(db: Session, user_id: str) -> str:
-    """Side-effect body: a younger member's linked feed account is locked and not discoverable, and keeps only
-    followers that pass the teen rule. Adults' settings are left alone. Raises when the engine fails (retried)."""
+    """Side-effect body: a younger member's linked feed account is locked and not discoverable, keeps only followers
+    that pass the teen rule, and has the teen notification policy. Adults' settings are left alone. Raises when the
+    engine fails (retried)."""
     user = db.get(User, user_id)
     if user is None or user.is_agent or not user.mastodon_account_id or user.status == "deleted" or not is_minor(user):
         return "skipped"
     social = get_social_bridge()
     social.update_profile(user.mastodon_account_id, {"locked": True, "discoverable": False})
-    followers, remove = getattr(social, "followers", None), getattr(social, "remove_from_followers", None)
-    if followers is None or remove is None:
-        return "locked"
     removed = 0
-    for acct in followers(user.mastodon_account_id):
-        other = db.scalar(select(User).where(User.mastodon_account_id == str(acct)))
-        if other is None or other.status != "active" or not _pair_ok(db, other.id, user.id):
-            remove(user.mastodon_account_id, str(acct))
-            removed += 1
-    return f"locked, removed {removed}"
+    followers, remove = getattr(social, "followers", None), getattr(social, "remove_from_followers", None)
+    if followers is not None and remove is not None:
+        for acct in followers(user.mastodon_account_id):
+            other = db.scalar(select(User).where(User.mastodon_account_id == str(acct)))
+            if other is None or other.status != "active" or not _pair_ok(db, other.id, user.id):
+                remove(user.mastodon_account_id, str(acct))
+                removed += 1
+    # Review safety #1: follows were gated, but anyone could still @mention or privately mention a younger member.
+    # The engine's own notification policy (4.3+) drops private mentions and filters everyone the member does not
+    # follow (their follows pass the teen rule). Re-applied by the daily reconcile job in case the member changed it.
+    # Last, so an engine that refuses it (older than 4.3) still gets the lock and the follower clean-up; then raises.
+    set_policy = getattr(social, "set_notification_policy", None)
+    if set_policy is None:
+        raise RuntimeError("feed bridge cannot set the notification policy")  # retried, then dead + reconciled
+    set_policy(user.mastodon_account_id, dict(TEEN_NOTIFICATION_POLICY))
+    return f"locked, removed {removed}, policy set"
 
 
 def reconcile_feed_privacy(db: Session) -> dict[str, int]:
