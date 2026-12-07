@@ -155,7 +155,12 @@ def guard_api(module: str) -> int:
     except ModuleNotFoundError:
         return 0
     n = 0
+    # Periodic job functions stay as they are: jobs are gated by the worker (release.job_allowed), and agora.jobs
+    # holds these very objects.
+    job_fns = {id(e[1]) for e in getattr(api, "PERIODIC_JOBS", None) or [] if isinstance(e, tuple | list) and len(e) == 3}
     for name, obj in list(vars(api).items()):
+        if id(obj) in job_fns:
+            continue
         if name.startswith("_") or not inspect.isfunction(obj) or _exempt(name):
             continue
         if release.module_of(obj) != module:  # imported helpers (sqlalchemy's select, core functions) stay as they are
