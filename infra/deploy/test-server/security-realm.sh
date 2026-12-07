@@ -39,7 +39,15 @@ if [ -z "$(kc get clients -r $R -q clientId=agora-security --fields id | python3
     \"publicClient\":false,\"standardFlowEnabled\":false,\"directAccessGrantsEnabled\":false,\"serviceAccountsEnabled\":true,\"secret\":\"$sec\"}" >/dev/null
   kc add-roles -r $R --uusername service-account-agora-security --cclientid realm-management --rolename view-users --rolename manage-users
 fi
+# Keycloak 26.8 refused agora-realm service-account tokens on the admin API (401) on this server, so the API uses a
+# master-realm client limited to the agora realm's view-users/manage-users roles (CHANGES-security.md).
+if [ -z "$(kc get clients -r master -q clientId=agora-security-admin --fields id | python3 -c 'import sys,json;d=json.load(sys.stdin);print(d[0]["id"] if d else "")')" ]; then
+  kc create clients -r master -b "{\"clientId\":\"agora-security-admin\",\"enabled\":true,\"publicClient\":false,\"serviceAccountsEnabled\":true,
+    \"standardFlowEnabled\":false,\"directAccessGrantsEnabled\":false,\"secret\":\"$sec\"}" >/dev/null
+  kc add-roles -r master --uusername service-account-agora-security-admin --cclientid agora-realm --rolename view-users --rolename manage-users
+fi
 envset AGORA_KEYCLOAK_ADMIN_URL http://keycloak:8080; envset AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET "$sec"
+envset AGORA_KEYCLOAK_ADMIN_TOKEN_REALM master; envset AGORA_KEYCLOAK_ADMIN_CLIENT_ID agora-security-admin
 if ! sudo grep -q '^AGORA_WEBPUSH_VAPID_PRIVATE_KEY=.\+' .env; then
   keys="$(sudo docker exec agora-api-1 python -c 'import base64
 from cryptography.hazmat.primitives.asymmetric import ec
