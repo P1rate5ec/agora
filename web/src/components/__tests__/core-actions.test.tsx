@@ -12,6 +12,10 @@ import { StatusCard } from "../StatusCard";
 import { BlockReport } from "../BlockReport";
 import RequestsPage from "@/app/(app)/requests/page";
 import NotificationsPage from "@/app/(app)/notifications/page";
+import SettingsPage from "@/app/(app)/settings/page";
+import { profile } from "@/lib/api/profile";
+import { AuthProvider } from "@/lib/auth/AuthProvider";
+import { setSession, devSession } from "@/lib/auth/session";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
@@ -83,5 +87,18 @@ describe("failed actions are visible", () => {
     await user.click(screen.getByRole("button", { name: "Block Lin" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not block Lin. Could not reach Agora.");
     expect(screen.queryByRole("button", { name: "Blocked" })).toBeNull();
+  });
+});
+
+describe("Settings at launch", () => {
+  it("lists no notification kinds of switched-off features, and a failed save says why", async () => {
+    setSession(devSession("u_ada"));
+    vi.spyOn(profile, "update").mockRejectedValue(new ApiError(0, "Could not reach Agora."));
+    const user = userEvent.setup();
+    render(<AuthProvider><SettingsPage /></AuthProvider>);
+    await user.click(await screen.findByRole("button", { name: "Save privacy" }));
+    expect(await screen.findByText("Could not reach Agora.")).toHaveAttribute("role", "alert");
+    await screen.findByRole("button", { name: "Save notifications" });
+    expect(screen.queryByText(/escrow|Deals:/i)).toBeNull();
   });
 });
