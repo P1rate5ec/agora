@@ -42,6 +42,10 @@ fi
 # Keycloak 26.x only accepts admin-API tokens whose audience is the admin API, which the kc-admin-api client scope adds.
 # Without it every call is 401 ("Expected audience not available in the token"), found 2026-12-07.
 cid="$(kc get clients -r $R -q clientId=agora-security --fields id | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["id"])')"
+# A fresh realm import already made agora-security with KC_AGORA_SECURITY_CLIENT_SECRET, which need not equal the API's
+# secret in .env: set it to the API's value every run (found on the 2026-12-09 fresh install: every admin call was 401).
+kc update clients/$cid -r $R -s "secret=$sec"
+kc add-roles -r $R --uusername service-account-agora-security --cclientid realm-management --rolename view-users --rolename manage-users 2>/dev/null || true
 scope="$(kc get client-scopes -r $R --fields id,name | python3 -c 'import sys,json;print(next((x["id"] for x in json.load(sys.stdin) if x["name"]=="kc-admin-api"),""))')"
 [ -n "$scope" ] && kc update clients/$cid/default-client-scopes/$scope -r $R
 # remove the master-realm fallback client if an earlier run made it (not needed with the scope above)
