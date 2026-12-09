@@ -69,6 +69,8 @@ def test_test_server_variables_reach_api_and_worker():
 
 def test_chat_provisioner_is_made_an_organization_owner():
     for script in (INFRA / "deploy" / "test-server" / "zulip-bootstrap.py", INFRA / "live-local" / "zulip" / "bootstrap.py"):
+        if not script.exists() and "test-server" in script.parts:
+            continue  # the public code copy ships without the private test-server folder
         src = script.read_text()
         tail = src[src.index("Agora Provisioner"):]
         assert "role=UserProfile.ROLE_REALM_OWNER" in tail, script  # created as owner
