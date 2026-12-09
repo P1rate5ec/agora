@@ -4,7 +4,6 @@ from __future__ import annotations
 import httpx
 import pytest
 
-from agora.core.config import get_settings
 from agora.modules.matching.evaluation.dataset import temporal_split
 from agora.modules.matching.evaluation.openalex import (
     CacheMiss,
@@ -12,7 +11,6 @@ from agora.modules.matching.evaluation.openalex import (
     PoliteCachingTransport,
     SliceClient,
     build_openalex_dataset,
-    contact_settings,
 )
 
 AUTH = {"A1": "0000-0001", "A2": None, "A3": "0000-0003"}
@@ -61,9 +59,11 @@ def _client(tmp_path, fake, **kw):
     return SliceClient(transport=t), t
 
 
-def test_build_dataset_from_slice_and_cache_second_run(tmp_path):
+def test_build_dataset_from_slice_and_cache_second_run(tmp_path, monkeypatch):
+    monkeypatch.setenv("AGORA_INTEGRATIONS_CONTACT_EMAIL", "ops@lab-domain.org")
+    monkeypatch.setenv("AGORA_INTEGRATIONS_OPENALEX_API_KEY", "k-secret")
     fake = FakeOpenAlex()
-    client, t = _client(tmp_path, fake, mailto="eval@example.org", api_key="k-secret")
+    client, t = _client(tmp_path, fake)
     ds = build_openalex_dataset(client, ["protein"], (2016, 2023), n_authors=10, min_slice_works=1, log=lambda s: None)
     assert {a.id for a in ds.authors} == {"A1", "A2", "A3"}
     assert t.sent == len(fake.requests) > 0
@@ -74,10 +74,10 @@ def test_build_dataset_from_slice_and_cache_second_run(tmp_path):
     assert set(w5) == {"id", "doi", "title", "abstract", "year", "topics", "coauthor_keys"}  # no names, no urls
     assert ds.meta["source"] == "openalex" and ds.meta["synthetic"] is False and ds.meta["cutoff_hint"] == 2022
     # Contact and key go out on every request but are never written to the cache.
-    assert all(r.url.params.get("mailto") == "eval@example.org" for r in fake.requests)
+    assert all(r.url.params.get("mailto") == "ops@lab-domain.org" for r in fake.requests)
     assert all(r.url.params.get("api_key") == "k-secret" for r in fake.requests)
     cached = "".join(p.read_text() for p in (tmp_path / "cache").rglob("*.json"))
-    assert "k-secret" not in cached and "eval@example.org" not in cached
+    assert "k-secret" not in cached and "ops@lab-domain.org" not in cached
     # Second run: answered from disk, offline, nothing sent.
     fake2 = FakeOpenAlex()
     client2, t2 = _client(tmp_path, fake2, offline=True)
@@ -129,17 +129,3 @@ def test_rate_limit_and_retry_after(tmp_path):
     assert any(abs(x - 0.25) < 1e-9 for x in sleeps)  # spacing between requests
     assert t.sent == 3
     assert all(s > 0 for s in sleeps)
-
-
-def test_contact_settings_read_settings_fields_when_present(monkeypatch):
-    s = get_settings()
-    assert contact_settings() == (str(getattr(s, "openalex_mailto", "") or getattr(s, "openalex_email", "")
-                                      or getattr(s, "contact_email", "") or ""),
-                                  str(getattr(s, "openalex_api_key", "") or ""))
-
-    class Fake:
-        openalex_mailto = "ops@example.org"
-        openalex_api_key = "abc"
-
-    monkeypatch.setattr("agora.core.config.get_settings", lambda: Fake())
-    assert contact_settings() == ("ops@example.org", "abc")

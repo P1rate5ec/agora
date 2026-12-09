@@ -11,6 +11,8 @@ Split rules (see docs/matching-evaluation.md):
   record, or the same work id in both pre-cut-off lists (catches truncated author lists). They are never positives.
 - Positives: authors first co-written with in ``[cutoff, cutoff + horizon)``, on works with at most ``max_team``
   authors (consortium papers say little about who should meet), minus prior co-authors.
+- Authors flagged ``history_complete: false`` (the builder could not fetch every work) are removed from the pool
+  entirely, as queries and as candidates/positives; they are counted in the report.
 - A positive without any pre-cut-off work has no fingerprint and cannot be ranked by anything: it is counted as
   ``unreachable`` and left out, so all systems are scored on the same positives.
 """
@@ -28,6 +30,10 @@ class Author:
     id: str
     keys: frozenset[str]
     works: list[dict[str, Any]]
+    # Completeness of the fetched history (real data): None = not recorded (synthetic / older files).
+    n_works_fetched: int | None = None
+    n_works_total: int | None = None
+    history_complete: bool | None = None
 
 
 @dataclass
@@ -50,13 +56,21 @@ def dataset_from_dict(raw: dict[str, Any]) -> Dataset:
     for a in raw.get("authors") or []:
         aid = str(a["id"])
         keys = frozenset({aid, *(str(k) for k in a.get("keys") or [] if k)})
-        authors.append(Author(id=aid, keys=keys, works=list(a.get("works") or [])))
+        authors.append(Author(id=aid, keys=keys, works=list(a.get("works") or []),
+                              n_works_fetched=a.get("n_works_fetched"), n_works_total=a.get("n_works_total"),
+                              history_complete=a.get("history_complete")))
     return Dataset(meta=dict(raw.get("meta") or {}), authors=authors)
 
 
 def dataset_to_dict(ds: Dataset) -> dict[str, Any]:
-    return {"meta": ds.meta,
-            "authors": [{"id": a.id, "keys": sorted(a.keys), "works": a.works} for a in ds.authors]}
+    out = []
+    for a in ds.authors:
+        d: dict[str, Any] = {"id": a.id, "keys": sorted(a.keys), "works": a.works}
+        for k in ("n_works_fetched", "n_works_total", "history_complete"):
+            if getattr(a, k) is not None:
+                d[k] = getattr(a, k)
+        out.append(d)
+    return {"meta": ds.meta, "authors": out}
 
 
 def save_dataset(ds: Dataset, path: str | Path) -> None:
@@ -112,6 +126,13 @@ class Split:
 
 
 def temporal_split(ds: Dataset, cutoff: int, horizon: int = 2, max_team: int = 25, min_pre_works: int = 2) -> Split:
+    # An author whose history is known to be incomplete is out of the pool altogether (not a query, not a candidate,
+    # not a positive): a missing pre-cut-off work can hide a prior co-author and turn a known collaborator into a
+    # "first-time" positive.
+    excluded = sum(1 for a in ds.authors if a.history_complete is False)
+    unknown = sum(1 for a in ds.authors if a.history_complete is None)
+    n_all = len(ds.authors)
+    ds = Dataset(meta=ds.meta, authors=[a for a in ds.authors if a.history_complete is not False])
     by_key: dict[str, str] = {}
     for a in ds.authors:
         for k in a.keys:
@@ -165,7 +186,9 @@ def temporal_split(ds: Dataset, cutoff: int, horizon: int = 2, max_team: int = 2
         positives[a] = new & cand_set
     queries = sorted(a for a in candidates if positives[a] and len(pre[a]) >= min_pre_works)
     stats = {
-        "n_authors": len(ds.authors),
+        "n_authors": n_all,
+        "n_authors_excluded_incomplete_history": excluded,
+        "n_authors_history_not_recorded": unknown,
         "n_candidates": len(candidates),
         "n_queries": len(queries),
         "n_positive_pairs": sum(len(positives[q]) for q in queries),
