@@ -121,8 +121,10 @@ def test_secrets_not_in_cache_files_and_mailto_flag_overrides(creds, tmp_path):
 
 
 def test_client_factory_prefers_the_public_one_and_falls_back(monkeypatch):
-    assert isinstance(oa_http._client(), OpenAlexClient)  # fallback until integrations.api.openalex_client exists
     from agora.modules.integrations import api as integrations_api
+
+    monkeypatch.delattr(integrations_api, "openalex_client", raising=False)
+    assert isinstance(oa_http._client(), OpenAlexClient)  # fallback when the public factory is absent
 
     sentinel = type("C", (), {"base_url": "https://oa.test"})()
     monkeypatch.setattr(integrations_api, "openalex_client", lambda: sentinel, raising=False)
