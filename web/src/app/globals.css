@@ -530,3 +530,22 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12p
 .main > .legal-footer { padding: 0 var(--space-7) var(--space-7); border-top: 1px solid var(--line-1); padding-top: var(--space-5); }
 @media (max-width: 860px) { .main > .legal-footer { padding-left: var(--space-5); padding-right: var(--space-5); } }
 .settings-jump { gap: var(--space-3); flex-wrap: wrap; }
+
+/* Public landing page and waitlist (components/waitlist). 44px touch targets at every width, not only on phones. */
+.landing-intro { max-width: 62ch; }
+.landing-how { margin-top: var(--space-6); }
+.landing-how > h2 { margin-bottom: var(--space-4); }
+.landing-how .cells { list-style: none; margin: 0; padding: 0; }
+.landing-how .cells > li { padding: var(--space-5) var(--space-5) var(--space-5) 0; min-width: 0; }
+.landing-how .cells > li + li { border-left: 1px solid var(--line-1); padding-left: var(--space-5); }
+.landing-waitlist { margin-top: var(--space-7); }
+.landing-waitlist:focus { outline: none; }
+.waitlist-form .btn, .waitlist-form input[type="email"], .waitlist-form input[type="text"], .waitlist-form select { min-height: 44px; }
+.waitlist-form .check { min-height: 44px; padding: var(--space-2) 0; cursor: pointer; }
+.waitlist-form .check input { width: 22px; height: 22px; margin-top: 2px; }
+.waitlist-form .hint.stack { gap: var(--space-1); }
+.waitlist-form a { overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .landing-how .cells { grid-template-columns: 1fr; }
+  .landing-how .cells > li + li { border-left: 0; padding-left: 0; border-top: 1px solid var(--line-1); }
+}

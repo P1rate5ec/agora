@@ -80,6 +80,7 @@
   "travelinganalysis": {"channel": "off", "disposition": "Postpone/security-compute gate", "providers": ["travelinganalysis", "neutralground"], "requires": ["neutralground"]},
   "tripwire": {"channel": "core", "disposition": "Core security operations after drills"},
   "vault": {"channel": "off", "disposition": "R5 security-reviewed differentiator", "requires": ["seal"]},
+  "waitlist": {"channel": "core", "disposition": "Core public front door: signed-out waitlist (closed by default, AGORA_WAITLIST_OPEN)"},
   "workspaces": {"channel": "off", "disposition": "Postpone/provider-operations gate", "providers": ["workspace_storage", "workspace_mesh"]}
  }
 }

@@ -20,9 +20,10 @@ Every package in `services/agora/modules/` has one entry in `services/agora/rele
 | `off` | nobody, staff included | do not run (see exceptions) |
 
 Launch manifest: `core` = account, bridge, chatfilter, feed, governance (non-money), groups, integrations, matching,
-meet, moderation, notifications, profile, reconcile, requests, search, security, staffaudit, support, tripwire.
-Everything else is `off`. `chatfilter` and `reconcile` were added after Kimi's matrix; both are core safety or
-infrastructure (teen chat filter, engine reconciliation).
+meet, moderation, notifications, profile, reconcile, requests, search, security, staffaudit, support, tripwire,
+waitlist. Everything else is `off`. `chatfilter` and `reconcile` were added after Kimi's matrix; both are core safety
+or infrastructure (teen chat filter, engine reconciliation). `waitlist` (the signed-out landing page's sign-up) is core
+so its public routes answer, but it is closed until `AGORA_WAITLIST_OPEN=true` (services/agora/modules/waitlist).
 
 **Money modules** (`"money": true`: payments, escrow, lookthenpay) are forced `off` whatever the manifest or the
 environment says until `AGORA_PAYMENTS_ACTIVATED=1` (Phase 0 item 1). That flag is set only after the payment
