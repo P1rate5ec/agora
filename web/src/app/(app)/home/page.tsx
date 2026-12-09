@@ -12,6 +12,7 @@ import { FeedList, OfflineNote } from "@/components/feed/FeedList";
 import { FeedLinkCard } from "@/components/FeedLink";
 import { Glyph } from "@/components/Glyph";
 import { useT } from "@/lib/i18n";
+import { WhenEnabled } from "@/components/WhenEnabled";
 
 type Tab = "following" | "foryou" | "saved";
 
@@ -39,7 +40,7 @@ export default function HomePage() {
         timeline.reload();
         setTab("following");
       }} />}
-      <BlindSpotCard />
+      <WhenEnabled module="rosetta"><BlindSpotCard /></WhenEnabled>
       <div className="tabs" role="tablist" aria-label={t("home.feedTabs")}>
         <button role="tab" id="tab-following" aria-controls="panel" aria-selected={tab === "following"} onClick={() => setTab("following")}>{t("home.following")}</button>
         <button role="tab" id="tab-foryou" aria-controls="panel" aria-selected={tab === "foryou"} onClick={() => setTab("foryou")}>{t("home.forYou")}</button>

@@ -221,6 +221,14 @@ export const fr: Record<MessageKey, string> = {
   "post.hide": "Masquer",
   "post.photos": "Photos",
   "post.noAlt": "Photo sans description",
+  "post.report": "Signaler",
+  "post.reportHint": "cette publication de {name}",
+  "post.reportHeading": "Signaler cette publication",
+  "post.reportReason": "Motif",
+  "post.reportDetails": "Détails (facultatif)",
+  "post.reportSend": "Envoyer le signalement",
+  "post.reported": "Merci. Nos modérateurs examineront cette publication. L’auteur ne sait pas qui l’a signalée.",
+  "post.failed.report": "Impossible d’envoyer le signalement.",
   "post.failed.like": "Impossible de mettre à jour le j'aime.",
   "post.failed.repost": "Impossible de mettre à jour la republication.",
   "post.failed.bookmark": "Impossible de mettre à jour vos enregistrements.",
@@ -281,6 +289,7 @@ export const fr: Record<MessageKey, string> = {
   "notif.unread": " (non lue)",
   "notif.markRead": "Marquer comme lue",
   "notif.older": "Afficher les plus anciennes",
+  "notif.failed": "Impossible de mettre à jour vos notifications. Réessayez.",
 
   // Settings
   "settings.title": "Paramètres",

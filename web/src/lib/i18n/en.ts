@@ -219,6 +219,14 @@ export const en = {
   "post.hide": "Hide post",
   "post.photos": "Photos",
   "post.noAlt": "Photo without a description",
+  "post.report": "Report",
+  "post.reportHint": "this post by {name}",
+  "post.reportHeading": "Report this post",
+  "post.reportReason": "Reason",
+  "post.reportDetails": "Details (optional)",
+  "post.reportSend": "Send report",
+  "post.reported": "Thanks. Our moderators will review this post. The author is not told who reported it.",
+  "post.failed.report": "Could not send the report.",
   "post.failed.like": "Could not update the like.",
   "post.failed.repost": "Could not update the repost.",
   "post.failed.bookmark": "Could not update your saved posts.",
@@ -279,6 +287,7 @@ export const en = {
   "notif.unread": " (unread)",
   "notif.markRead": "Mark read",
   "notif.older": "Load older",
+  "notif.failed": "Could not update your notifications. Try again.",
 
   // Settings
   "settings.title": "Settings",

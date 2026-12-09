@@ -10,6 +10,7 @@ import { CodeText } from "./CodeBlock";
 import { ConfirmButton } from "./Confirm";
 import { Composer } from "./feed/Composer";
 import { Glyph } from "./Glyph";
+import { ReportPostForm } from "./feed/ReportPost";
 
 type Toggle = "like" | "repost" | "bookmark";
 const FIELD: Record<Toggle, { on: "favourited" | "reblogged" | "bookmarked"; count?: "favourites" | "reblogs" }> = {
@@ -33,6 +34,8 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
   const [pending, setPending] = useState<Set<Toggle>>(new Set());
   const [err, setErr] = useState<string | null>(null);
   const [replying, setReplying] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const [open, setOpen] = useState(detail || !initial.spoiler_text);
   // A reloaded list brings fresh counts and state from the server (adjust state on a new prop, no effect needed).
   const [seen, setSeen] = useState(initial);
@@ -138,10 +141,16 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
           ? <Link className="act" href={`/chats/${encodeURIComponent(s.discuss_group_id)}`}>{t("post.discussion")}</Link>
           : <button type="button" className="act" onClick={discuss}>{t("post.discuss")}<span className="sr-only"> {t("post.discussHint")}</span></button>}
         {!detail && <Link className="act" href={threadHref}>{t("post.thread")}</Link>}
+        {!s.mine && !note && (
+          <button type="button" className="act" aria-expanded={reporting} aria-label={`${t("post.report")} ${t("post.reportHint", { name })}`}
+            onClick={() => setReporting((v) => !v)}>{t("post.report")}</button>
+        )}
         {s.mine && <ConfirmButton label={t("post.delete")} question={t("post.deleteAsk")} yesLabel={t("post.delete")} onConfirm={remove} className="btn-sm act" />}
       </div>
       <p className="sr-only" aria-live="polite">{pending.size ? t("post.working") : ""}</p>
       {err && <p role="alert" className="alert alert-error small">{err}</p>}
+      {reporting && <ReportPostForm statusId={s.id} onDone={(m) => { setReporting(false); setNote(m); }} />}
+      {note && <p role="status" className="small muted">{note}</p>}
       {replying && (
         <Composer replyTo={s.id} parentAudience={s.visibility} autoFocus onCancel={() => setReplying(false)}
           onPosted={(id) => { setReplying(false); setS((x) => ({ ...x, replies: (x.replies ?? 0) + 1 })); onReplied?.(id); }} />

@@ -42,7 +42,6 @@ export default function SettingsPage() {
     return feed ? { feed, reason: q.get("reason") ?? undefined } : null;
   });
   const p = useApi(() => profile.me());
-  const ai = useApi(() => agents.settings());
   const prefs = useApi(() => notifications.prefs());
   const features = useFeatures();
   return (
@@ -59,7 +58,7 @@ export default function SettingsPage() {
         <WhenEnabled module="vault"><VaultRecoverySection /></WhenEnabled>
         <Async state={p}>{(prof) => <PrivacySection initial={prof} />}</Async>
         <SafetySection />
-        <WhenEnabled module="agents"><Async state={ai}>{(s) => <AiSection initial={s} />}</Async></WhenEnabled>
+        <WhenEnabled module="agents"><AiSettings /></WhenEnabled>
         <Async state={prefs}>{(s) => <NotifSection initial={s} />}</Async>
         <NotificationExtrasSection />
         <LanguageSection />
@@ -92,6 +91,12 @@ function PrivacySection({ initial }: { initial: Profile }) {
       <Saved msg={msg} />
     </form>
   );
+}
+
+/** Loads the AI settings only when the agents module is on (its routes answer 404 while it is off). */
+function AiSettings() {
+  const ai = useApi(() => agents.settings());
+  return <Async state={ai}>{(s) => <AiSection initial={s} />}</Async>;
 }
 
 function AiSection({ initial }: { initial: AiSettings }) {
