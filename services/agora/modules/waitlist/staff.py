@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from . import wording
 from .addresses import InvalidEmail, normalise_email
 from .config import is_open, problems, real_email, waitlist_settings
+from .jobs import next_attempt_at
 from .models import WaitlistCounter, WaitlistEntry
 from .service import _bump, aware, unsubscribe_page_url
 
@@ -25,10 +26,25 @@ def summary(db: Session) -> dict[str, Any]:
             by_field[field] = by_field.get(field, 0) + int(n)
         else:
             pending += int(n)
-    counters = {c.name: c.value for c in db.scalars(select(WaitlistCounter))}
+    rows_by_name = {c.name: c for c in db.scalars(select(WaitlistCounter))}
+    counters = {k: c.value for k, c in rows_by_name.items()}
+    in_flight = db.scalar(select(func.count()).select_from(WaitlistEntry)
+                          .where(WaitlistEntry.status.in_(("claimed", "handed_off")))) or 0
+    failures = [aware(rows_by_name[k].updated_at) for k in ("send_deferred", "send_failed", "send_refused")
+                if counters.get(k)]
+    retry = next_attempt_at(db)
     return {"open": is_open(s), "open_setting": bool(s.open), "problems": problems(s), "email": "real" if real_email(s) else "fake",
             "confirmed": sum(by_field.values()), "confirmed_by_field": by_field, "pending": pending,
-            "removed": {k: counters.get(k, 0) for k in ("unsubscribed", "expired", "send_failed", "erased")}}
+            "join_requests": counters.get("join_requests", 0),
+            "removed": {k: counters.get(k, 0) for k in ("unsubscribed", "expired", "send_failed", "send_refused", "erased")},
+            # Confirmation sending health (counts and times only; no address, no relay reply).
+            "sending": {"deferred_total": counters.get("send_deferred", 0),
+                        "consecutive_deferrals": counters.get("send_backoff", 0),
+                        "maybe_sent_deleted": counters.get("send_failed", 0),
+                        "refused_deleted": counters.get("send_refused", 0),
+                        "in_flight": int(in_flight),
+                        "last_failure_at": max(failures).isoformat() if failures else None,  # type: ignore[type-var]
+                        "next_attempt_at": retry.isoformat() if retry else None}}
 
 
 def export(db: Session) -> list[dict[str, Any]]:

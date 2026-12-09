@@ -85,6 +85,8 @@ def unsubscribe_one_click(token: str = Query(min_length=1, max_length=200), db: 
 
 @router.get("/admin/summary")
 def admin_summary(p: Principal = Depends(human_admin), db: Session = Depends(get_db)) -> dict:
+    """Counts only, still audited like export and erase (who looked at the waitlist, and when)."""
+    _audit(db, p, "waitlist.summary", "waitlist counts (no addresses)")
     return staff.summary(db)
 
 

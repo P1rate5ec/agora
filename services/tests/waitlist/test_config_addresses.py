@@ -17,7 +17,8 @@ def production(monkeypatch):
 
 def test_production_stays_closed_until_the_owner_fills_the_sender_blanks(production):
     probs = config.problems()
-    assert len(probs) == 4 and not config.is_open()
+    assert len(probs) == 6 and not config.is_open()
+    assert any("AGORA_SMTP_FROM" in p for p in probs) and any("PRIVACY_REVIEWED" in p for p in probs)
     assert any("SENDER_NAME" in p for p in probs) and any("SENDER_ADDRESS" in p for p in probs)
     with pytest.raises(Exception) as exc:
         service.join(None, "a@example.org", "mathematics", None, True, "x")  # type: ignore[arg-type]
@@ -25,8 +26,12 @@ def test_production_stays_closed_until_the_owner_fills_the_sender_blanks(product
     production.setenv("AGORA_WAITLIST_SENDER_NAME", "Example Sender Inc.")
     production.setenv("AGORA_WAITLIST_SENDER_ADDRESS", "1 Example Street, Halifax NS, Canada")
     production.setenv("AGORA_WAITLIST_EMAIL", "smtp")
-    production.setenv("AGORA_SMTP_HOST", "smtp.invalid")
-    production.setenv("AGORA_WEB_URL", "https://app.agora.invalid")
+    production.setenv("AGORA_SMTP_HOST", "smtp.agora-research.ca")
+    production.setenv("AGORA_SMTP_FROM", "Agora <no-reply@agora-research.ca>")
+    production.setenv("AGORA_WEB_URL", "https://app.agora-research.ca")
+    assert config.problems() == [("AGORA_WAITLIST_PRIVACY_REVIEWED=1 is not set (a lawyer must review the waitlist "
+                                 "section of the Privacy policy first; docs/NEEDS_HUMAN.md)")] and not config.is_open()
+    production.setenv("AGORA_WAITLIST_PRIVACY_REVIEWED", "1")
     assert config.problems() == [] and config.is_open()
     production.setenv("AGORA_WAITLIST_OPEN", "0")
     assert not config.is_open()

@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api/http";
 import { waitlist, type WaitlistStatus } from "@/lib/api/waitlist";
 import { useLang } from "@/lib/i18n";
+import { waitlistProblem, type WaitlistProblem } from "./problems";
 import { WORDS, fill } from "./wording";
 
-type Load = { kind: "loading" } | { kind: "error"; message: string } | { kind: "ready"; status: WaitlistStatus };
-type Problem = { field: "email" | "field" | "other" | "consent" | null; message: string };
+type Load = { kind: "loading" } | { kind: "error"; error: unknown } | { kind: "ready"; status: WaitlistStatus };
+type Problem = WaitlistProblem;
 
 /** The waitlist form with every state: loading, could not load (retry), closed, the form, sending, error, done. */
 export function WaitlistForm() {
@@ -32,7 +33,7 @@ export function WaitlistForm() {
     try {
       setLoad({ kind: "ready", status: await waitlist.status() });
     } catch (e) {
-      setLoad({ kind: "error", message: e instanceof Error ? e.message : "" });
+      setLoad({ kind: "error", error: e });
     }
   }, []);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loading the waitlist state is the effect's job
@@ -62,10 +63,9 @@ export function WaitlistForm() {
       if (code === 409 || code === 403) {
         setConsent(false);
         await fetchStatus();
-        if (code === 409) fail({ field: "consent", message: w.stale });
+        if (code === 409) fail(waitlistProblem(err, w, "join"));
       } else {
-        fail({ field: code === 422 && /mail/i.test(String((err as Error).message)) ? "email" : null,
-          message: err instanceof Error && err.message ? err.message : w.loadError });
+        fail(waitlistProblem(err, w, "join"));  // the visitor's language, never the server's English text
       }
     } finally {
       setBusy(false);
@@ -74,9 +74,10 @@ export function WaitlistForm() {
 
   if (load.kind === "loading") return <p className="muted" role="status">{w.loading}</p>;
   if (load.kind === "error") {
+    const why = waitlistProblem(load.error, w, "load").message;
     return (
       <div className="stack">
-        <p role="alert" className="alert alert-error">{w.loadError} {load.message}</p>
+        <p role="alert" className="alert alert-error">{w.loadError}{why !== w.loadError ? ` ${why}` : ""}</p>
         <div className="row"><button type="button" className="btn" onClick={() => void fetchStatus()}>{w.retry}</button></div>
       </div>
     );
@@ -142,7 +143,7 @@ export function WaitlistForm() {
           <span>{fill(w.privacyMore, { days: s.pending_days })}</span>
         </div>
       </fieldset>
-      <p className="small"><Link href="/privacy">{w.privacyLink}</Link></p>
+      <p className="small"><Link href="/privacy#waitlist">{w.privacyLink}</Link></p>
       <div aria-live="assertive">
         {problem && <p id="wl-problem" role="alert" className="alert alert-error">{problem.message}</p>}
       </div>
@@ -162,3 +163,4 @@ function ContactLink({ contact, pageLabel }: { contact: string; pageLabel: strin
   if (/^https:\/\//.test(contact)) return <a href={contact} rel="noopener noreferrer">{contact}</a>;
   return <span>{contact}</span>;
 }
+

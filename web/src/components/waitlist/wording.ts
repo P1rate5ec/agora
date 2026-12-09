@@ -63,6 +63,15 @@ const en = {
   noToken: "This link is incomplete. Open the whole link from the e-mail, or copy it into the address bar.",
   home: "Back to Agora",
   formName: "Waitlist",
+  badEmail: "Check the e-mail address: it does not look valid.",
+  otherTooLong: "Describe your field in fewer characters.",
+  invalid: "Something in the form is not valid. Check each field and try again.",
+  tooMany: "Too many tries. Wait a minute and try again.",
+  network: "Could not reach Agora. Check your connection and try again.",
+  serverError: "Agora had a problem on its side. Try again in a moment.",
+  failed: "That did not work. Try again in a moment.",
+  confirmInvalid: "This confirmation link is not valid or has expired. You can join the waitlist again.",
+  unsubInvalid: "This unsubscribe link is not valid. Copy the whole link from the e-mail, or contact us.",
 };
 export type WaitlistWords = typeof en;
 
@@ -121,6 +130,15 @@ const fr: WaitlistWords = {
   noToken: "Ce lien est incomplet. Ouvrez le lien complet du courriel ou copiez-le dans la barre d’adresse.",
   home: "Retour à Agora",
   formName: "Liste d’attente",
+  badEmail: "Vérifiez l’adresse courriel : elle ne semble pas valide.",
+  otherTooLong: "Décrivez votre domaine en moins de caractères.",
+  invalid: "Un élément du formulaire n’est pas valide. Vérifiez chaque champ et réessayez.",
+  tooMany: "Trop d’essais. Attendez une minute et réessayez.",
+  network: "Impossible de joindre Agora. Vérifiez votre connexion et réessayez.",
+  serverError: "Agora a eu un problème de son côté. Réessayez dans un moment.",
+  failed: "Cela n’a pas fonctionné. Réessayez dans un moment.",
+  confirmInvalid: "Ce lien de confirmation n’est pas valide ou a expiré. Vous pouvez vous inscrire de nouveau à la liste d’attente.",
+  unsubInvalid: "Ce lien de désabonnement n’est pas valide. Copiez le lien complet du courriel ou écrivez-nous.",
 };
 
 export const WORDS: Record<WaitlistLang, WaitlistWords> = { en, fr };

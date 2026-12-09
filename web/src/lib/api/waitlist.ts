@@ -1,5 +1,6 @@
-// Matches services/agora/modules/waitlist/router.py (public routes; no sign-in needed).
-import { http } from "./http";
+// Matches services/agora/modules/waitlist/router.py (public routes; no sign-in needed). Called with `publicRequest`:
+// never a member token or cookie, and no member-session gate (an expired session must not block these pages).
+import { publicRequest } from "./public";
 
 export type WaitlistLang = "en" | "fr";
 export interface WaitlistField { key: string; label: Record<WaitlistLang, string> }
@@ -21,10 +22,10 @@ export interface WaitlistJoin {
 }
 
 export const waitlist = {
-  status: () => http.get<WaitlistStatus>("/waitlist/status"),
-  join: (j: WaitlistJoin) => http.post<{ status: "check_inbox" }>("/waitlist/join", j),
-  confirm: (token: string) => http.post<{ status: "confirmed" }>("/waitlist/confirm", { token }),
-  unsubscribe: (token: string) => http.post<{ status: "removed" }>("/waitlist/unsubscribe", { token }),
+  status: () => publicRequest<WaitlistStatus>("GET", "/waitlist/status"),
+  join: (j: WaitlistJoin) => publicRequest<{ status: "check_inbox" }>("POST", "/waitlist/join", j),
+  confirm: (token: string) => publicRequest<{ status: "confirmed" }>("POST", "/waitlist/confirm", { token }),
+  unsubscribe: (token: string) => publicRequest<{ status: "removed" }>("POST", "/waitlist/unsubscribe", { token }),
 };
 
 /** The token from a link like /waitlist/confirm#token=...: in the fragment, so it never reaches a server log or a

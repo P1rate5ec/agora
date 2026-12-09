@@ -1,11 +1,10 @@
 """Waitlist: join (double opt-in), confirm, unsubscribe, the confirmation job, expiry, and staff views.
 
 Privacy and CASL rules this file keeps (README.md has the why):
-- `join` answers the same whatever the address's state (no enumeration) and never sends mail itself; the job
-  `send_due_confirmations` sends the single confirmation, so a request for a new address costs the same time as one
-  for a known address. A repeated join while an address is pending or confirmed changes nothing and sends nothing.
-- At most one confirmation per sign-up: the row is claimed (confirmation_sent_at set and committed) BEFORE the send;
-  a failed send deletes the row (the person may simply join again) instead of retrying.
+- `join` answers the same whatever the address's state (no enumeration), runs the same statements (one write
+  transaction) for a new and a known address, and never sends mail itself; the job `jobs.send_due_confirmations`
+  sends the single confirmation. A repeated join while an address is pending or confirmed changes nothing.
+- At most one confirmation per sign-up: see jobs.py (claim, compare-and-set hand-off committed before DATA).
 - Tokens: the confirm token is random and only its SHA-256 is stored; the unsubscribe token is an HMAC of the row id
   (nothing stored), so every e-mail can carry a working link for as long as the row exists.
 - Unsubscribe deletes the row at once and keeps only an anonymous count. Addresses never go to logs.
@@ -21,12 +20,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import delete, select, update
+from sqlalchemy import case, delete, select, update
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core.config import get_settings
-from agora.core.ids import utcnow
+from agora.core.ids import new_id, utcnow
 
 from . import mailer, wording
 from .addresses import normalise_email
@@ -112,25 +113,44 @@ def join(db: Session, email: str, field: str, field_other: str | None, consent: 
         raise HTTPException(status_code=422, detail="Choose a field of research.")
     address = normalise_email(email)  # router turns InvalidEmail into 422
     now, lang = now or utcnow(), _lang(lang)
-    existing = db.scalar(select(WaitlistEntry).where(WaitlistEntry.email == address))
-    if existing is not None and _expired(existing, now):
-        db.delete(existing)
-        db.flush()
-        _bump(db, "expired")
-        existing = None
-    if existing is not None:
-        return dict(JOINED)  # pending or confirmed: nothing changes, nothing is sent
-    entry = WaitlistEntry(email=address, field=field, field_other=clean_other(field_other) if field == "other" else None,
-                          status="pending", lang=lang, consent_version=wording.CURRENT_CONSENT,
-                          consent_sender=sender_identity(s, lang)[:500], consented_at=now,
-                          expires_at=now + timedelta(days=max(1, s.pending_days)))
-    try:
-        with db.begin_nested():
-            db.add(entry)
-            db.flush()
-    except IntegrityError:
-        pass  # the same address joined concurrently: same answer
+    # The same statements whatever the address's state (no timing difference between a new and a known address):
+    # drop an expired unconfirmed row, insert-or-ignore, then one counter update that always writes, so every join
+    # commits a write transaction (tests/waitlist/test_hardening.py counts the statements).
+    _ensure_counters(db, ("join_requests", "expired"))
+    gone = db.execute(delete(WaitlistEntry).where(
+        WaitlistEntry.email == address, WaitlistEntry.status == "pending", WaitlistEntry.expires_at <= now)
+        .execution_options(synchronize_session=False)).rowcount or 0
+    db.execute(_insert(db).values(
+        id=new_id(), email=address, field=field, field_other=clean_other(field_other) if field == "other" else None,
+        status="pending", lang=lang, consent_version=wording.CURRENT_CONSENT, consent_sender=sender_identity(s, lang)[:500],
+        consented_at=now, expires_at=now + timedelta(days=max(1, s.pending_days)), created_at=now, updated_at=now,
+    ).on_conflict_do_nothing(index_elements=["email"]))  # pending or confirmed: nothing changes, nothing is sent
+    db.execute(update(WaitlistCounter).where(WaitlistCounter.name.in_(("join_requests", "expired"))).values(
+        value=WaitlistCounter.value + case((WaitlistCounter.name == "expired", gone), else_=1))
+        .execution_options(synchronize_session=False))
+    db.flush()
     return dict(JOINED)
+
+
+def _insert(db: Session) -> Any:
+    dialect = db.get_bind().dialect.name
+    if dialect == "postgresql":
+        return pg_insert(WaitlistEntry)
+    if dialect == "sqlite":
+        return sqlite_insert(WaitlistEntry)
+    raise RuntimeError(f"waitlist join: unsupported database {dialect}")  # pragma: no cover
+
+
+def _ensure_counters(db: Session, names: tuple[str, ...]) -> None:
+    have = set(db.scalars(select(WaitlistCounter.name).where(WaitlistCounter.name.in_(names))))
+    for name in names:
+        if name not in have:
+            try:
+                with db.begin_nested():
+                    db.add(WaitlistCounter(name=name, value=0))
+                    db.flush()
+            except IntegrityError:
+                pass  # created concurrently
 
 
 def _hash(token: str) -> str:
@@ -166,11 +186,17 @@ def unsubscribe_token(entry_id: str) -> str:
     return f"{entry_id}.{_sig(entry_id)}"
 
 
+_UNSUB_TOKEN = re.compile(r"^([A-Za-z0-9_-]{1,64})\.([A-Za-z0-9_-]{32})$")
+
+
 def entry_id_from_token(token: str) -> str | None:
-    entry_id, _, sig = (token or "").partition(".")
-    if not entry_id or not sig or len(entry_id) > 64:
+    """The row id of a well-formed, correctly signed token, else None. Shape first (ASCII only), then a constant-time
+    comparison of bytes, so no odd input can raise."""
+    m = _UNSUB_TOKEN.match(token or "")
+    if m is None:
         return None
-    return entry_id if hmac.compare_digest(sig, _sig(entry_id)) else None
+    entry_id, sig = m.groups()
+    return entry_id if hmac.compare_digest(sig.encode("ascii"), _sig(entry_id).encode("ascii")) else None
 
 
 def unsubscribe(db: Session, token: str) -> dict[str, str]:
