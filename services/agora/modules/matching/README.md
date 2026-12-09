@@ -7,7 +7,8 @@ line, a cross-field boost, outcome logging with a small deterministic learner, a
 Built from `profile.api.profile_text` (private fields already left out by profile) plus title/abstract of up to
 30 works from `integrations.api.works_for`, embedded with `agora.core.embeddings.embed_one` (`EmbeddingType` column).
 Structured labels stored alongside: `fields` (profile fields + OpenAlex topic `field`s), `topics` (profile topics +
-OpenAlex topic names), `methods`, `keywords` (top tokens), `coauthors` (work `coauthor_keys`), `needs` (tokens of
+OpenAlex topic names), `methods`, `keywords` (top tokens), `coauthors` (work `coauthor_keys` minus the member's own key: their sign-in ORCID iD,
+else the keys on every one of their works without it, see `fingerprint.own_keys`), `needs` (tokens of
 open questions), `goals`, `languages`, `career_stage`. Agents, banned/deleted and unknown users get no fingerprint.
 Rebuilt on `profile.updated`, `integrations.synced`, on first suggestions request, and via `api.refresh_fingerprint`.
 
@@ -15,7 +16,9 @@ Rebuilt on `profile.updated`, `integrations.synced`, on first suggestions reques
 Candidates: `agora.core.db.nearest` over fingerprints, then hard rules: not self, not blocked either way
 (`moderation.api.blocked_ids` + `is_blocked`), not connected (`requests.api.connections_of`) or pending
 (`requests.api.has_pending`, both directions), active human users, compatible goals (same goal, or mentor<->mentee),
-a shared language (when both list languages), not already skipped or saved.
+a shared language (when both list languages), not already skipped or saved. Retrieval starts with
+`limit*5+10` nearest and, when the per-pair rules leave fewer than `limit`, fetches the next nearest batch (excluding
+everyone already looked at) up to `service.MAX_POOL` (500) candidates, so filtered people cannot starve the list.
 
     score = w.sim*sim + w.cross*sim*cross + w.methods*m + w.topics*t + w.coauthors*c + w.complement*k
 
@@ -26,7 +29,8 @@ Defaults in `ranking.DEFAULT_WEIGHTS` (cross = 0.6).
 "Why you match": built only from stored data, in this order: shared methods, shared co-author count, shared topics,
 complementary skills (their method appears in your open questions), the field bridge; fallback is shared keywords or
 "Similar research profile". The other person's methods/topics/fields are named only if
-`profile.api.visible_profile(other, viewer)` shows them.
+`profile.api.visible_profile(other, viewer)` shows them; the shared co-author count is named only when the viewer may
+see something of the other person (it still counts in the score).
 
 ### Learner
 Every outcome is stored in `matching_outcomes` with a snapshot of the pair features. Labels: save +1,

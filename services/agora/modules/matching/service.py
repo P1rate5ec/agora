@@ -14,6 +14,7 @@ from .fingerprint import get_fingerprint, refresh
 from .models import Fingerprint, Outcome, Saved
 
 POOL_FACTOR = 5
+MAX_POOL = 500  # hard cap on candidates looked at per suggestions call (retrieval widens in batches up to this)
 
 
 def _active_humans(db: Session, ids: list[str]) -> dict[str, User]:
@@ -73,13 +74,31 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     if viewer is None or not viewer.vector:
         return []  # cold start: nothing to match on until the profile or works exist
     excluded = excluded_ids(db, user_id)
-    pool = nearest(
-        db, Fingerprint, Fingerprint.vector, viewer.vector, k=limit * POOL_FACTOR + 10,
-        where=[Fingerprint.user_id.not_in(excluded)],
-    )
-    users = _active_humans(db, [fp.user_id for fp, _ in pool])
     w = ranking.get_weights(db)
-    scored = []
+    scored: list[tuple[float, Fingerprint, User, dict]] = []
+    seen: set[str] = set()
+    batch = limit * POOL_FACTOR + 10
+    # Per-pair filters (blocked by the other side, pending requests, hard rules, age rules, inactive users) run after
+    # retrieval, so filtered people could use up the pool and fewer than `limit` cards came back. Fetch the next
+    # nearest batch (excluding everyone already looked at) until `limit` people pass or MAX_POOL were looked at.
+    while len(scored) < limit and len(seen) < MAX_POOL:
+        k = min(batch, MAX_POOL - len(seen))
+        pool = nearest(db, Fingerprint, Fingerprint.vector, viewer.vector, k=k,
+                       where=[Fingerprint.user_id.not_in(excluded | seen)])
+        seen |= {fp.user_id for fp, _ in pool}
+        scored += _eligible(db, viewer, pool, w)
+        if len(pool) < k:
+            break  # nobody left to look at
+    scored.sort(key=lambda t: (-t[0], t[1].user_id))
+    return [card(db, viewer, o, u, f, s) for s, o, u, f in scored[:limit]]
+
+
+def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, float]],
+              w: dict[str, float]) -> list[tuple[float, Fingerprint, User, dict]]:
+    """Score the candidates that pass every per-pair rule."""
+    user_id = viewer.user_id
+    users = _active_humans(db, [fp.user_id for fp, _ in pool])
+    out = []
     for other, sim in pool:
         user = users.get(other.user_id)
         if user is None or not ranking.pair_allowed(viewer, other):
@@ -89,9 +108,8 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
         if not deps.teen_pair_allowed(db, user_id, other.user_id):  # adults and younger members meet through groups
             continue
         feats = ranking.features(viewer, other, sim)
-        scored.append((ranking.score(feats, w), other, user, feats))
-    scored.sort(key=lambda t: (-t[0], t[1].user_id))
-    return [card(db, viewer, o, u, f, s) for s, o, u, f in scored[:limit]]
+        out.append((ranking.score(feats, w), other, user, feats))
+    return out
 
 
 def pair_features(db: Session, user_id: str, other_id: str) -> dict:

@@ -15,7 +15,8 @@ from .models import Fingerprint
 
 MAX_WORKS = 30
 MAX_KEYWORDS = 20
-INDEX_VERSION = 2  # 2: audit N4 (no private fields, public_vector); older rows are rebuilt by api.reindex_stale
+INDEX_VERSION = 3  # 2: audit N4 (no private fields, public_vector); 3: own author key left out of coauthors.
+# Older rows are rebuilt by api.reindex_stale.
 
 
 def norm(label: str) -> str:
@@ -38,6 +39,30 @@ def _values_text(profile: dict) -> str:
         val = profile.get(key) or []
         parts.append(" ".join(val) if isinstance(val, list) else str(val))
     return " ".join(p for p in parts if p)
+
+
+def _key(k: object) -> str:
+    """Author key in one comparable form: bare ORCID iD or source id, case-insensitive."""
+    s = str(k).strip()
+    for prefix in ("https://orcid.org/", "http://orcid.org/", "https://openalex.org/", "http://openalex.org/"):
+        if s.lower().startswith(prefix):
+            s = s[len(prefix):]
+    return s.lower()
+
+
+def own_keys(orcid: str | None, works: list[dict]) -> set[str]:
+    """The member's own author keys (normalised with `_key`), so they never count as their own co-author.
+
+    Every source lists the member among a work's authors. Known identity: the ORCID iD from sign-in (the OpenAlex
+    client writes the ORCID when the author has one). Works that carry no identity key (e.g. a Semantic Scholar or
+    an OpenAlex id without ORCID): the keys found on every one of them, when there are at least two. A frequent
+    co-author on all of those works is then dropped too: under-counting is preferred to telling two people they
+    share co-authors who are in fact themselves. One unidentified work alone cannot be resolved (left as is)."""
+    ident = {_key(orcid)} if orcid else set()
+    unidentified = [keys for keys in ({_key(k) for k in (w.get("coauthor_keys") or [])} for w in works)
+                    if keys and not keys & ident]
+    common = set.intersection(*unidentified) if len(unidentified) >= 2 else set()
+    return ident | common
 
 
 def get_fingerprint(db: Session, user_id: str) -> Fingerprint | None:
@@ -75,6 +100,11 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
                 if t.get("name") and norm(t["name"]) not in topics:
                     topics.append(norm(t["name"]))
         coauthors |= {str(k) for k in (w.get("coauthor_keys") or [])}
+    # A work lists all its authors, the member included: drop the member's own key, so two people who co-wrote a
+    # paper alone are not told they "share 2 co-authors" (each keeps the other's key; once both own keys are known,
+    # the pair's intersection holds only third people).
+    mine = own_keys(user.orcid, works)
+    coauthors = {k for k in coauthors if _key(k) not in mine}
 
     methods = _norm_list(profile.get("methods"))
     oq = profile.get("open_questions") or []

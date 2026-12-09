@@ -148,7 +148,9 @@ def why_line(viewer: Fingerprint, other: Fingerprint, feats: dict, visible: dict
     parts: list[str] = []
     if methods:
         parts.append(f"You both use {_list(methods)}")
-    if feats["_n_coauthors"]:
+    # The count comes from imported works, which no profile field governs: name it only to a viewer who may see
+    # something of this person (fail closed like methods/topics/fields; audit N4). The score keeps the feature.
+    if feats["_n_coauthors"] and any(t.values()):
         n = feats["_n_coauthors"]
         parts.append(f"you share {n} co-author{'s' if n > 1 else ''}")
     if topics and len(parts) < 2:
