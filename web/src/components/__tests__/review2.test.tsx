@@ -79,7 +79,9 @@ describe("onboarding import without ORCID sign-in (review 736d350 #13, now verif
     await screen.findByRole("heading", { name: "Privacy and papers" });
     expect(await screen.findByText(/Verified import needs an ORCID sign-in/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Import verified works" })).toBeNull();
-    expect(screen.queryByLabelText(/ORCID iD/)).toBeNull();
+    // The self-service path (UnverifiedImportCard) is offered but clearly labelled unverified; no iD field until chosen.
+    expect(screen.queryByLabelText(/^ORCID iD$/)).toBeNull();
+    expect(screen.getAllByText(/unverified/i).length).toBeGreaterThan(0);
     expect(imp).not.toHaveBeenCalled();
     expect(connect).not.toHaveBeenCalled();
   });

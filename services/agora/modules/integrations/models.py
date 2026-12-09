@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, Text, UniqueConstraint
+import sqlalchemy as sa
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -24,6 +25,9 @@ class IntegrationWork(Base, IdMixin, TimestampMixin):
     references: Mapped[list] = mapped_column(JSONType, default=list)  # cited DOIs / OpenAlex work ids (when the source gives them)
     cited_by_count: Mapped[int] = mapped_column(Integer, default=0)
     url: Mapped[str | None] = mapped_column(String(1000))
+    # True when nobody proved the member owns the identity these works came from (self-service claim, or an iD typed
+    # by hand). Copied from the connection at every sync; a verified ORCID sign-in clears it.
+    unverified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa.false())
 
 
 class IntegrationConnection(Base, IdMixin, TimestampMixin):
@@ -37,3 +41,6 @@ class IntegrationConnection(Base, IdMixin, TimestampMixin):
     consent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     last_sync: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     last_error: Mapped[str] = mapped_column(String(300), default="")
+    # Same meaning as on works. display_name: the author name shown on the picked OpenAlex page (untrusted text).
+    unverified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa.false())
+    display_name: Mapped[str] = mapped_column(String(200), default="", server_default="")

@@ -27,6 +27,7 @@ def works_for(db: Session, user_id: str) -> list[dict[str, Any]]:
                 kept["abstract"] = d["abstract"]
             kept["topics"] = kept["topics"] or d["topics"]
             kept["coauthor_keys"] = sorted(set(kept["coauthor_keys"]) | set(d["coauthor_keys"]))
+            kept["unverified"] = kept["unverified"] and d["unverified"]  # verified if any source verified it
             continue
         if key:
             seen[key] = d
@@ -66,10 +67,10 @@ def resolve_paper(identifier: str) -> dict[str, Any] | None:
     import httpx
 
     def attempt(source: str, method: str) -> dict[str, Any] | None:
-        client = get_client(source)
         try:
+            client = get_client(source)
             return getattr(client, method)(ident) if client else None
-        except (httpx.HTTPError, ValueError, KeyError):
+        except (httpx.HTTPError, ValueError, KeyError, RuntimeError):  # RuntimeError: IntegrationsConfigError
             return None
 
     if kind == "arxiv":
@@ -92,10 +93,10 @@ def new_arxiv_papers(query: str, since: datetime | None = None) -> list[dict[str
     """New arXiv papers for a category ('cs.LG', 'cs.LG stat.ML') or keywords, newer than `since`. [] on failure."""
     import httpx
 
-    client = get_client("arxiv")
     try:
+        client = get_client("arxiv")
         return client.search_new(query, since) if client else []
-    except (httpx.HTTPError, ValueError):
+    except (httpx.HTTPError, ValueError, RuntimeError):
         return []
 
 

@@ -10,6 +10,7 @@ import type { Visibility } from "@/lib/api/types";
 import { ListInput } from "./ListInput";
 import { VisibilitySelect } from "./VisibilitySelect";
 import { VerifiedImportCard, VisibilityPreview } from "./OnboardingParts";
+import { UnverifiedImportCard } from "./UnverifiedImport";
 import { invalidate } from "@/lib/queryCache";
 import { useT, type MessageKey } from "@/lib/i18n";
 
@@ -197,6 +198,7 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
               </fieldset>
               <VisibilityPreview visibility={draft.visibility} />
               <VerifiedImportCard />
+              <UnverifiedImportCard />
               <FeedLinkCard />
             </>
           )}

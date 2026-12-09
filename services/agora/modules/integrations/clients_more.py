@@ -5,6 +5,7 @@ import os
 from datetime import datetime
 from typing import Any, ClassVar
 
+from . import settings
 from .clients import (
     ArxivClient,
     BaseClient,
@@ -85,7 +86,8 @@ class FakeClient(BaseClient):
     """Canned responses for tests and dev. `works` maps account_id -> list of works ('*' = any account)."""
 
     def __init__(self, works: dict[str, list[dict[str, Any]]] | None = None, papers: dict[str, dict[str, Any]] | None = None,
-                 new: list[dict[str, Any]] | None = None) -> None:
+                 new: list[dict[str, Any]] | None = None, authors: list[dict[str, Any]] | None = None) -> None:
+        self.authors = authors or []
         self.works = works or {}
         self.papers = papers or {}  # keyed by lower-case doi or arxiv id
         self.new = new or []
@@ -104,6 +106,10 @@ class FakeClient(BaseClient):
     def search_new(self, query: str, since: datetime | None = None, limit: int = 50) -> list[dict[str, Any]]:
         self.calls.append(("search_new", query))
         return list(self.new)
+
+    def search_authors(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
+        self.calls.append(("search_authors", query))
+        return list(self.authors)[:limit]
 
 
 # Sources: name -> (client class, importable?). google_scholar is link-only: no client, no import.
@@ -133,7 +139,10 @@ def get_client(source: str, **kw: Any) -> BaseClient | None:
     cls = SOURCES.get(source)
     if cls is None:
         return None
-    return cls(**kw) if live() else FakeClient()
+    if not live():
+        return FakeClient()
+    settings.require_config(True)  # production without a real contact address: fail clearly, never send a placeholder
+    return cls(**kw)
 
 
 __all__ = ["SOURCES", "FakeClient", "clean_doi", "get_client", "live", "reset_clients", "set_client"]

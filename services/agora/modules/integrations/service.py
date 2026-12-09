@@ -4,13 +4,14 @@ import re
 from typing import Any
 
 import httpx
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from agora.core import events
 from agora.core.ids import utcnow
 from agora.core.models import User
 
+from . import settings
 from .clients_more import SOURCES, get_client
 from .models import IntegrationConnection, IntegrationWork
 
@@ -53,6 +54,12 @@ def connect(db: Session, user_id: str, source: str, consent: bool, account_id: s
         raise IntegrationError(422, "account_id is required for this source")
     if len(account) > 500 or any(c in account for c in "\r\n\x00"):
         raise IntegrationError(422, "invalid account_id")
+    unverified = source in VERIFIED_SOURCES and account != (verified_orcid(db, user_id) or "")
+    if unverified:  # one unverified identity at a time: nobody proved the member owns it
+        for other in db.execute(select(IntegrationConnection).where(
+                IntegrationConnection.user_id == user_id, IntegrationConnection.unverified.is_(True))).scalars():
+            if other.account_id != account:
+                raise IntegrationError(409, "you can claim one unverified identity at a time; remove it first")
     conn = get_connection(db, user_id, source)
     if conn is None:
         conn = IntegrationConnection(user_id=user_id, source=source)
@@ -61,7 +68,13 @@ def connect(db: Session, user_id: str, source: str, consent: bool, account_id: s
         # Another account on the same source: works from the old one must not stay mixed in (and be shown as
         # verified when the new account is the member's signed-in ORCID iD).
         db.execute(delete(IntegrationWork).where(IntegrationWork.user_id == user_id, IntegrationWork.source == source))
+    if conn.account_id != account:
+        conn.display_name = ""
     conn.account_id, conn.status, conn.consent_at, conn.last_error = account, "connected", utcnow(), ""
+    if conn.id and bool(conn.unverified) != unverified:  # e.g. the member signed in with ORCID: upgrade existing works
+        db.execute(update(IntegrationWork).where(IntegrationWork.user_id == user_id, IntegrationWork.source == source)
+                   .values(unverified=unverified))
+    conn.unverified = unverified
     db.flush()
     return conn
 
@@ -80,8 +93,11 @@ def sync(db: Session, user_id: str, source: str, secret: str = "", dois: list[st
         kw["api_key"] = secret
     elif secret and source == "github":
         kw["token"] = secret
-    client = get_client(source, **kw)
-    assert client is not None
+    try:
+        client = get_client(source, **kw)
+        assert client is not None
+    except settings.IntegrationsConfigError as exc:
+        raise IntegrationError(503, "research imports are not configured on this server") from exc
     try:
         items = client.fetch_works(conn.account_id, dois=dois or [])
     except (httpx.HTTPError, ValueError, KeyError) as exc:
@@ -103,6 +119,7 @@ def sync(db: Session, user_id: str, source: str, secret: str = "", dois: list[st
         for col in WORK_COLS[2:] + ("references",):
             if col in it:
                 setattr(row, col, it[col])
+        row.unverified = bool(conn.unverified)
         count += 1
     conn.status, conn.last_error, conn.last_sync = "connected", "", utcnow()
     db.flush()
@@ -129,12 +146,12 @@ def delete_all(db: Session, user_id: str) -> None:
 def work_dict(w: IntegrationWork) -> dict[str, Any]:
     return {"id": w.id, "source": w.source, "external_id": w.external_id, "doi": w.doi, "title": w.title,
             "abstract": w.abstract, "year": w.year, "topics": w.topics or [], "coauthor_keys": w.coauthor_keys or [],
-            "cited_by_count": w.cited_by_count, "url": w.url}
+            "cited_by_count": w.cited_by_count, "url": w.url, "unverified": bool(w.unverified)}
 
 
 def conn_dict(c: IntegrationConnection) -> dict[str, Any]:
     return {"source": c.source, "status": c.status, "account_id": c.account_id, "consent_at": c.consent_at,
-            "last_sync": c.last_sync}
+            "last_sync": c.last_sync, "unverified": bool(c.unverified), "display_name": c.display_name or ""}
 
 
 def list_works(db: Session, user_id: str, source: str | None = None) -> list[IntegrationWork]:
@@ -156,7 +173,7 @@ def verified_orcid(db: Session, user_id: str) -> str | None:
 
 def is_verified(db: Session, c: IntegrationConnection) -> bool:
     orcid = verified_orcid(db, c.user_id)
-    return bool(orcid) and c.source in VERIFIED_SOURCES and c.account_id.strip() == orcid
+    return bool(orcid) and not c.unverified and c.source in VERIFIED_SOURCES and c.account_id.strip() == orcid
 
 
 def import_verified(db: Session, user_id: str, sources: list[str]) -> dict[str, Any]:
