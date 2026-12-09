@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -52,8 +52,9 @@ def verified(p: Principal = Depends(get_principal), db: Session = Depends(get_db
 
 
 @router.post("/verified-import")
-def verified_import(body: VerifiedImportIn | None = None, p: Principal = Depends(require_human),
+def verified_import(request: Request, body: VerifiedImportIn | None = None, p: Principal = Depends(require_human),
                     db: Session = Depends(get_db)) -> dict:
+    _wrap(identity.check_rate, p.user_id, request.app.state)
     return _wrap(service.import_verified, db, p.user_id, (body or VerifiedImportIn()).sources)
 
 
@@ -64,9 +65,9 @@ class ClaimIn(BaseModel):
 
 
 @router.get("/identity/search")
-def identity_search(q: str = Query(max_length=200), p: Principal = Depends(require_member_human)) -> dict:
+def identity_search(request: Request, q: str = Query(max_length=200), p: Principal = Depends(require_member_human)) -> dict:
     """Search OpenAlex authors by name so the member can pick their page. Results are untrusted third-party text."""
-    return {"results": _wrap(identity.search_authors, p.user_id, q)}
+    return {"results": _wrap(identity.search_authors, p.user_id, q, request.app.state)}
 
 
 @router.get("/identity")
@@ -76,11 +77,12 @@ def my_identity(p: Principal = Depends(get_principal), db: Session = Depends(get
 
 
 @router.post("/identity/claim")
-def identity_claim(body: ClaimIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+def identity_claim(request: Request, body: ClaimIn, p: Principal = Depends(require_member_human),
+                   db: Session = Depends(get_db)) -> dict:
     """Import works for a pasted ORCID iD or a picked author page, through OpenAlex only. Always UNVERIFIED."""
     if not body.consent:
         raise HTTPException(status_code=400, detail="explicit consent is required before importing")
-    return _wrap(identity.claim, db, p.user_id, body.identity, body.display_name)
+    return _wrap(identity.claim, db, p.user_id, body.identity, body.display_name, request.app.state)
 
 
 @router.delete("/identity")
@@ -101,8 +103,11 @@ def connect(source: str, body: ConnectIn, p: Principal = Depends(require_human),
 
 
 @router.post("/{source}/sync")
-def sync(source: str, body: SyncIn | None = None, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def sync(request: Request, source: str, body: SyncIn | None = None, p: Principal = Depends(require_human),
+         db: Session = Depends(get_db)) -> dict:
     body = body or SyncIn()
+    _wrap(service.check_source, source)
+    _wrap(identity.check_rate, p.user_id, request.app.state)  # shared per-member bucket (+ daily cap in service.sync)
     count = _wrap(service.sync, db, p.user_id, source, body.secret, body.dois)
     return {"source": source, "count": count}
 

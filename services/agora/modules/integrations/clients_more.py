@@ -5,7 +5,7 @@ import os
 from datetime import datetime
 from typing import Any, ClassVar
 
-from . import settings
+from . import ids, settings
 from .clients import (
     ArxivClient,
     BaseClient,
@@ -24,6 +24,8 @@ class SemanticScholarClient(BaseClient):
         super().__init__(transport, **({"x-api-key": api_key} if api_key else {}), **kw)
 
     def fetch_works(self, account_id: str, **opts: Any) -> list[dict[str, Any]]:
+        if not ids.valid_other_account("semanticscholar", account_id):
+            raise ValueError("invalid account id")
         fields = "title,abstract,year,externalIds,citationCount,url,s2FieldsOfStudy,authors"
         data = self._get(f"/author/{account_id}/papers", fields=fields, limit=100).json()
         out = []
@@ -46,6 +48,8 @@ class GitHubClient(BaseClient):
         super().__init__(transport, **({"Authorization": f"Bearer {token}"} if token else {}), **kw)
 
     def fetch_works(self, account_id: str, **opts: Any) -> list[dict[str, Any]]:
+        if not ids.valid_other_account("github", account_id):
+            raise ValueError("invalid account id")
         repos = self._get(f"/users/{account_id}/repos", per_page=100, sort="pushed", type="owner").json()
         out = []
         for r in repos:
@@ -68,6 +72,8 @@ class ZoteroClient(BaseClient):
         super().__init__(transport, **({"Zotero-API-Key": api_key} if api_key else {}), **kw)
 
     def fetch_works(self, account_id: str, **opts: Any) -> list[dict[str, Any]]:
+        if not ids.valid_other_account("zotero", account_id):
+            raise ValueError("invalid account id")
         items = self._get(f"/users/{account_id}/items/top", format="json", limit=100).json()
         out = []
         for it in items:
@@ -110,6 +116,10 @@ class FakeClient(BaseClient):
     def search_authors(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
         self.calls.append(("search_authors", query))
         return list(self.authors)[:limit]
+
+    def author_orcid(self, author_id: str) -> str | None:
+        self.calls.append(("author_orcid", author_id))
+        return next((ids.normalise_orcid(a.get("orcid")) for a in self.authors if a.get("id") == author_id), None)
 
 
 # Sources: name -> (client class, importable?). google_scholar is link-only: no client, no import.

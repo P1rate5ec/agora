@@ -91,14 +91,30 @@ def visible_profile(db: Session, user_id: str, viewer_id: str | None) -> dict | 
 
 
 def works_for(db: Session, user_id: str) -> list[dict]:
+    """The member's works. Fails closed on the flag: a work that does not say `unverified: False` counts as
+    unverified (it may feed the vector, never co-authors or labels; see fingerprint.refresh)."""
     api = _api("integrations")
     if api is None or not hasattr(api, "works_for"):
         return []
     try:
-        return list(api.works_for(db, user_id) or [])
+        works = list(api.works_for(db, user_id) or [])
     except Exception:
         log.exception("integrations.works_for failed")
         return []
+    return [{**w, "unverified": w.get("unverified") is not False} for w in works if isinstance(w, dict)]
+
+
+def own_author_keys(db: Session, user_id: str) -> set[str] | None:
+    """The member's own author keys from integrations (connection accounts + signed-in ORCID iD, normalised), or
+    None when integrations cannot say (module missing or failing): fingerprint.own_keys then uses its heuristic."""
+    api = _api("integrations")
+    if api is None or not hasattr(api, "own_author_keys"):
+        return None
+    try:
+        return {str(k) for k in api.own_author_keys(db, user_id) or ()}
+    except Exception:
+        log.exception("integrations.own_author_keys failed")
+        return None
 
 
 def blocked_ids(db: Session, user_id: str) -> set[str]:

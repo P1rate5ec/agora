@@ -15,7 +15,8 @@ from .models import Fingerprint
 
 MAX_WORKS = 30
 MAX_KEYWORDS = 20
-INDEX_VERSION = 3  # 2: audit N4 (no private fields, public_vector); 3: own author key left out of coauthors.
+INDEX_VERSION = 4  # 2: audit N4 (no private fields, public_vector); 3: own author key left out of coauthors;
+# 4: unverified works feed the vector only (no co-authors, topics, fields or keywords from them).
 # Older rows are rebuilt by api.reindex_stale.
 
 
@@ -50,15 +51,16 @@ def _key(k: object) -> str:
     return s.lower()
 
 
-def own_keys(orcid: str | None, works: list[dict]) -> set[str]:
+def own_keys(orcid: str | None, works: list[dict], known: set[str] | None = None) -> set[str]:
     """The member's own author keys (normalised with `_key`), so they never count as their own co-author.
 
-    Every source lists the member among a work's authors. Known identity: the ORCID iD from sign-in (the OpenAlex
-    client writes the ORCID when the author has one). Works that carry no identity key (e.g. a Semantic Scholar or
-    an OpenAlex id without ORCID): the keys found on every one of them, when there are at least two. A frequent
-    co-author on all of those works is then dropped too: under-counting is preferred to telling two people they
-    share co-authors who are in fact themselves. One unidentified work alone cannot be resolved (left as is)."""
-    ident = {_key(orcid)} if orcid else set()
+    Known identity: `known` (integrations.api.own_author_keys: connection account ids + signed-in ORCID iD) and the
+    ORCID iD from sign-in (the OpenAlex client writes the ORCID when the author has one). Fallback heuristic for works
+    that carry none of the known keys (e.g. an OpenAlex author whose page has no ORCID): the keys found on every one
+    of them, when there are at least two. A frequent co-author on all of those works is then dropped too:
+    under-counting is preferred to telling two people they share co-authors who are in fact themselves. One
+    unidentified work alone cannot be resolved (left as is)."""
+    ident = {_key(k) for k in (known or set()) if str(k).strip()} | ({_key(orcid)} if orcid else set())
     unidentified = [keys for keys in ({_key(k) for k in (w.get("coauthor_keys") or [])} for w in works)
                     if keys and not keys & ident]
     common = set.intersection(*unidentified) if len(unidentified) >= 2 else set()
@@ -90,9 +92,16 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
     fields = _norm_list(profile.get("fields"))
     topics = _norm_list(profile.get("topics"))
     coauthors: set[str] = set()
-    work_texts: list[str] = []
+    work_texts: list[str] = []  # every work: the member's own vector (a newcomer with a claim still gets suggestions)
+    verified_texts: list[str] = []  # verified works only: labels and keywords that other members may be shown
+    # H1: an unverified work (identity claim, typed DOI, any non-ORCID source) is nobody's proof of authorship. It may
+    # feed the vector, but never co-authors ("you share N co-authors"), topics, fields or keywords, which reach other
+    # members as statements of fact (why lines, cards, Collision bridges). Missing flag = unverified (deps fails closed).
+    verified = [w for w in works if w.get("unverified") is not True]
     for w in works:
         work_texts.append(f"{w.get('title') or ''}. {w.get('abstract') or ''}")
+    for w in verified:
+        verified_texts.append(f"{w.get('title') or ''}. {w.get('abstract') or ''}")
         for t in w.get("topics") or []:
             if isinstance(t, dict):
                 if t.get("field") and norm(t["field"]) not in fields:
@@ -103,7 +112,7 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
     # A work lists all its authors, the member included: drop the member's own key, so two people who co-wrote a
     # paper alone are not told they "share 2 co-authors" (each keeps the other's key; once both own keys are known,
     # the pair's intersection holds only third people).
-    mine = own_keys(user.orcid, works)
+    mine = own_keys(user.orcid, verified, deps.own_author_keys(db, user_id))
     coauthors = {k for k in coauthors if _key(k) not in mine}
 
     methods = _norm_list(profile.get("methods"))
@@ -112,7 +121,7 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
     # Raw labels are used for ranking and hard rules; anything shown to another member is filtered again through
     # profile.api.visible_profile(other, viewer) (ranking.why_line, collision.bridge_line, search_people).
     full_text = " ".join([text, *work_texts]).strip()
-    kw_text = " ".join([_values_text(profile), *work_texts]).strip()
+    kw_text = " ".join([_values_text(profile), *verified_texts]).strip()
     keywords = [k for k, _ in Counter(tokenize(kw_text)).most_common(MAX_KEYWORDS)]
 
     if fp is None:

@@ -13,7 +13,7 @@ from typing import Any, ClassVar
 import httpx
 from defusedxml import ElementTree as ET
 
-from . import settings
+from . import ids, settings
 
 
 def user_agent() -> str:
@@ -76,6 +76,9 @@ class BaseClient:
     def search_authors(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
         return []
 
+    def author_orcid(self, author_id: str) -> str | None:
+        return None
+
 
 def _paper(w: dict[str, Any], authors: list[str], arxiv_id: str | None = None) -> dict[str, Any]:
     return {"title": w["title"], "abstract": w["abstract"], "authors": authors, "year": w["year"], "doi": w["doi"],
@@ -87,15 +90,17 @@ class OrcidClient(BaseClient):
     headers: ClassVar[dict[str, str]] = {"Accept": "application/json"}
 
     def fetch_works(self, account_id: str, **opts: Any) -> list[dict[str, Any]]:
+        if not ids.is_canonical_orcid(account_id):  # validated in service.connect; never reaches the URL otherwise
+            raise ValueError("not a validated ORCID iD")
         data = self._get(f"/{account_id}/works").json()
         out = []
         for group in data.get("group", []):
             for s in group.get("work-summary", [])[:1]:  # first summary = preferred version of the group
-                ids = {e.get("external-id-type"): e.get("external-id-value")
-                       for e in (s.get("external-ids") or {}).get("external-id", [])}
+                ext_ids = {e.get("external-id-type"): e.get("external-id-value")
+                           for e in (s.get("external-ids") or {}).get("external-id", [])}
                 year = (((s.get("publication-date") or {}).get("year")) or {}).get("value")
                 title = (((s.get("title") or {}).get("title")) or {}).get("value", "")
-                out.append(norm_work(external_id=f"orcid:{s.get('put-code')}", doi=ids.get("doi"), title=title,
+                out.append(norm_work(external_id=f"orcid:{s.get('put-code')}", doi=ext_ids.get("doi"), title=title,
                                      year=int(year) if year and str(year).isdigit() else None,
                                      url=(s.get("url") or {}).get("value"), coauthor_keys=[]))
         return out
@@ -151,11 +156,14 @@ class OpenAlexClient(BaseClient):
                          url=r.get("doi") or r.get("id"))
 
     def fetch_works(self, account_id: str, **opts: Any) -> list[dict[str, Any]]:
-        """account_id: an OpenAlex author id (A123...) or an ORCID iD."""
-        if re.match(r"^(https?://openalex.org/)?A\d+$", account_id):
-            flt = f"author.id:{account_id.rsplit('/', 1)[-1]}"
+        """account_id: a validated OpenAlex author id (A123) or canonical ORCID iD; anything else is refused before any
+        request, because the value goes into an OpenAlex filter (`|` means OR, `,` adds a filter)."""
+        if ids.is_canonical_author(account_id):
+            flt = f"author.id:{account_id}"
+        elif ids.is_canonical_orcid(account_id):
+            flt = f"author.orcid:https://orcid.org/{account_id}"
         else:
-            flt = f"author.orcid:https://orcid.org/{account_id.replace('https://orcid.org/', '')}"
+            raise ValueError("not a validated OpenAlex author id or ORCID iD")
         out, cursor = [], "*"
         for _ in range(MAX_PAGES):
             data = self._get("/works", filter=flt, **{"per-page": 100}, cursor=cursor).json()
@@ -180,6 +188,16 @@ class OpenAlexClient(BaseClient):
                         "institution": strip_tags((insts[0] or {}).get("display_name") if insts else "")[:200],
                         "topics": [strip_tags(t.get("display_name"))[:100] for t in (a.get("topics") or [])[:3]]})
         return out
+
+    def author_orcid(self, author_id: str) -> str | None:
+        """The ORCID iD OpenAlex ties to an author page, or None (unknown, invalid or the call failed)."""
+        if not ids.is_canonical_author(author_id):
+            return None
+        try:
+            data = self._get(f"/authors/{author_id}").json()
+        except (httpx.HTTPError, ValueError):
+            return None
+        return ids.normalise_orcid(data.get("orcid") or "")
 
     def lookup_doi(self, doi: str) -> dict[str, Any] | None:
         try:

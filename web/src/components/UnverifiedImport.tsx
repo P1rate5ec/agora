@@ -32,7 +32,8 @@ export function UnverifiedImportCard() {
   const orcidInvalid = touched && orcid.trim() !== "" && !orcidOk;
 
   function fail(e: unknown, again: () => void) {
-    setError(e instanceof ApiError && e.status === 429 ? t("oi.tooMany") : e instanceof ApiError && e.status === 409 ? e.message : t("oi.failed"));
+    const status = e instanceof ApiError ? e.status : 0;
+    setError(status === 429 ? t("oi.tooMany") : status === 409 ? t("oi.oneAtATime") : t("oi.failed"));
     setRetry(() => again);
   }
 

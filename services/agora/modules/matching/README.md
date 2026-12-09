@@ -7,10 +7,17 @@ line, a cross-field boost, outcome logging with a small deterministic learner, a
 Built from `profile.api.profile_text` (private fields already left out by profile) plus title/abstract of up to
 30 works from `integrations.api.works_for`, embedded with `agora.core.embeddings.embed_one` (`EmbeddingType` column).
 Structured labels stored alongside: `fields` (profile fields + OpenAlex topic `field`s), `topics` (profile topics +
-OpenAlex topic names), `methods`, `keywords` (top tokens), `coauthors` (work `coauthor_keys` minus the member's own key: their sign-in ORCID iD,
-else the keys on every one of their works without it, see `fingerprint.own_keys`), `needs` (tokens of
-open questions), `goals`, `languages`, `career_stage`. Agents, banned/deleted and unknown users get no fingerprint.
-Rebuilt on `profile.updated`, `integrations.synced`, on first suggestions request, and via `api.refresh_fingerprint`.
+OpenAlex topic names), `methods`, `keywords` (top tokens), `coauthors` (work `coauthor_keys` minus the member's own keys:
+`integrations.api.own_author_keys` + sign-in ORCID iD, and for works carrying none of those the keys on every one of them,
+see `fingerprint.own_keys`), `needs` (tokens of open questions), `goals`, `languages`, `career_stage`. Agents,
+banned/deleted and unknown users get no fingerprint. Rebuilt on `profile.updated`, `integrations.synced`,
+`integrations.removed`, on first suggestions request, and via `api.refresh_fingerprint`.
+
+**Unverified works rule (H1):** a work with `unverified` not exactly `False` (identity claims, typed DOIs, every source
+other than ORCID/OpenAlex with the signed-in iD; `deps.works_for` fails closed on a missing flag) feeds the member's
+VECTOR only, so a newcomer with a claim still gets suggestions. It never contributes `coauthors` (no "you share N
+co-authors", no co-author score feature), `topics`, `fields` or `keywords`, which reach other members as statements of fact
+(why lines, cards, Collision bridges). INDEX_VERSION 4 rebuilds older fingerprints (`reindex_stale`).
 
 ## Ranking (`ranking.py`)
 Candidates: `agora.core.db.nearest` over fingerprints, then hard rules: not self, not blocked either way
@@ -68,7 +75,7 @@ Scheduling is not wired here: a worker/cron should call it weekly (e.g. Monday 0
 - `export_user_data(db, user_id) -> dict`, `delete_user_data(db, user_id)`
 
 ## Events
-Consumed: `profile.updated`, `integrations.synced` {user_id}; `user.deleted` {user_id} (deletes everything incl.
+Consumed: `profile.updated`, `integrations.synced`, `integrations.removed` {user_id}; `user.deleted` {user_id} (deletes everything incl.
 rows where the person is the other side); `interview.rated` {rater_id, other_id, good_fit};
 `request.created` / `request.sent` {from_user_id, to_user_id}; `request.accepted` {from_user_id, to_user_id}
 (recorded as the accepter's outcome).

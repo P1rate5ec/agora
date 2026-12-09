@@ -14,20 +14,35 @@ from .clients_more import get_client
 from .models import IntegrationConnection, IntegrationWork
 
 
+def _merge(kept: dict[str, Any], d: dict[str, Any]) -> None:
+    """Merge a duplicate (same DOI) into `kept`. Verified only if one of the rows is verified (H3: an unflagged row
+    is not proof). Co-author keys and topics are facts shown to others, so they come only from the rows of the
+    record's own standing: a verified record never takes them from an unverified duplicate (no laundering)."""
+    if len(d["abstract"]) > len(kept["abstract"]):
+        kept["abstract"] = d["abstract"]  # text only feeds the member's own vector
+    k_ok, d_ok = kept["unverified"] is False, d["unverified"] is False
+    if d_ok and not k_ok:  # the verified row replaces the unverified one's labels
+        kept["topics"], kept["coauthor_keys"] = list(d["topics"]), list(d["coauthor_keys"])
+    elif d_ok == k_ok:
+        kept["topics"] = kept["topics"] or d["topics"]
+        kept["coauthor_keys"] = sorted(set(kept["coauthor_keys"]) | set(d["coauthor_keys"]))
+    kept["unverified"] = not (k_ok or d_ok)
+
+
 def works_for(db: Session, user_id: str) -> list[dict[str, Any]]:
-    """My imported works, de-duplicated by DOI across sources (the richer record wins)."""
+    """My imported works, de-duplicated by DOI across sources (the richer record wins). Every dict carries
+    `unverified` (True unless a verified source matched the signed-in ORCID iD). Works of a claim whose identity
+    another member verified are left out (verified ownership wins; the claimant still sees them on their own list)."""
     seen: dict[str, dict[str, Any]] = {}
     out: list[dict[str, Any]] = []
+    superseded = service.superseded_sources(db, user_id)
     for w in service.list_works(db, user_id):
+        if w.unverified is not False and w.source in superseded:
+            continue
         d = service.work_dict(w)
         key = w.doi
         if key and key in seen:
-            kept = seen[key]
-            if len(d["abstract"]) > len(kept["abstract"]):
-                kept["abstract"] = d["abstract"]
-            kept["topics"] = kept["topics"] or d["topics"]
-            kept["coauthor_keys"] = sorted(set(kept["coauthor_keys"]) | set(d["coauthor_keys"]))
-            kept["unverified"] = kept["unverified"] and d["unverified"]  # verified if any source verified it
+            _merge(seen[key], d)
             continue
         if key:
             seen[key] = d
@@ -36,10 +51,39 @@ def works_for(db: Session, user_id: str) -> list[dict[str, Any]]:
 
 
 def coauthor_keys(db: Session, user_id: str) -> set[str]:
+    """Every co-author key on the member's works, VERIFIED OR NOT (conflict-of-interest checks want the wider set;
+    a caller using co-authorship as a credential must filter `works_for` on `unverified` itself)."""
     keys: set[str] = set()
     for w in service.list_works(db, user_id):
         keys.update(w.coauthor_keys or [])
     return keys
+
+
+def own_author_keys(db: Session, user_id: str) -> set[str]:
+    """The member's own author keys, normalised (lower case, no orcid.org / openalex.org prefix): the account ids
+    of their author-identity connections (orcid, openalex, semanticscholar; claimed ones included, with the ORCID
+    iD OpenAlex ties to a claimed page) plus their signed-in ORCID iD. Not proof of identity: for telling a member's
+    own key apart from their co-authors' (matching), never for crediting them."""
+    keys = {service.signed_in_orcid(db, user_id) or ""}
+    for c in db.execute(select(IntegrationConnection).where(
+            IntegrationConnection.user_id == user_id,
+            IntegrationConnection.source.in_(("orcid", "openalex", "semanticscholar")))).scalars():
+        keys |= {c.account_id or "", c.linked_orcid or ""}
+    return {k for k in (_norm_key(x) for x in keys) if k}
+
+
+def _norm_key(k: str) -> str:
+    s = (k or "").strip()
+    for prefix in ("https://orcid.org/", "http://orcid.org/", "https://openalex.org/", "http://openalex.org/"):
+        if s.lower().startswith(prefix):
+            s = s[len(prefix):]
+    return s.lower()
+
+
+def openalex_client() -> Any:
+    """The configured OpenAlex client (an empty fake unless AGORA_INTEGRATIONS_LIVE=1; a test override if set).
+    Raises settings.IntegrationsConfigError in production without a real contact address."""
+    return get_client("openalex")
 
 
 _ARXIV_RE = re.compile(r"(?:arxiv(?:\.org/(?:abs|pdf)/|:)\s*)?((?:\d{4}\.\d{4,5}|[a-z\-]+(?:\.[A-Z]{2})?/\d{7})(?:v\d+)?)(?:\.pdf)?$", re.IGNORECASE)
@@ -116,7 +160,7 @@ def cited_by_users(db: Session, doi: str) -> list[str]:
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     conns = db.execute(select(IntegrationConnection).where(IntegrationConnection.user_id == user_id)).scalars()
-    return {"connections": [service.conn_dict(c) for c in conns],
+    return {"connections": [service.conn_dict(c) | {"linked_orcid": c.linked_orcid} for c in conns],
             "works": [service.work_dict(w) for w in service.list_works(db, user_id)]}
 
 

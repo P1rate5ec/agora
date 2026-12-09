@@ -6,6 +6,7 @@ import { resetMock } from "@/lib/api/mock/router";
 import { normalizeAuthorId, normalizeOrcid } from "@/lib/orcid";
 import { integrations } from "@/lib/api/integrations";
 import { ApiError } from "@/lib/api/http";
+import { setLang } from "@/lib/i18n";
 import { ProfileView } from "../ProfileView";
 import { UnverifiedImportCard } from "../UnverifiedImport";
 
@@ -95,6 +96,24 @@ describe("UnverifiedImportCard", () => {
     expect(container.querySelector("b")).toBeNull();
   });
 
+  it("explains the one-claim rule in the member's language, not the server's English", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(integrations, "claimIdentity").mockRejectedValue(new ApiError(409, "server english text"));
+    render(<UnverifiedImportCard />);
+    await user.click(await screen.findByLabelText("Paste my ORCID iD"));
+    await user.type(screen.getByLabelText("ORCID iD"), "0000-0002-1825-0097");
+    await user.click(screen.getByRole("button", { name: "Import (unverified)" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("You can link one unverified identity at a time");
+    expect(screen.queryByText(/server english text/)).toBeNull();
+  });
+
+  it("says what is sent to OpenAlex and how unverified works are used, and promises no upgrade", async () => {
+    render(<UnverifiedImportCard />);
+    expect(await screen.findByText(/sends only the name you type to OpenAlex/)).toBeInTheDocument();
+    expect(screen.getByText(/never used to tell other members that you share co-authors/)).toBeInTheDocument();
+    expect(screen.queryByText(/upgrades it/)).toBeNull();
+  });
+
   it("gives every control at least a 44 px target", async () => {
     render(<UnverifiedImportCard />);
     for (const el of [await screen.findByLabelText("Your name"), screen.getByRole("button", { name: "Search" })]) {
@@ -109,5 +128,17 @@ describe("ProfileView labels", () => {
     render(<ProfileView p={p} works={[{ title: "Mine", unverified: true }, { title: "Signed", verified: true }]} />);
     expect(screen.getByText("unverified")).toBeInTheDocument();
     expect(screen.getByText("verified")).toBeInTheDocument();
+  });
+
+  it("uses the French labels in French", () => {
+    setLang("fr");
+    try {
+      const p = { user_id: "u", display_name: "A", bio: "", fields: [], methods: [], topics: [], goals: [], languages: [], open_questions: [], links: {} } as never;
+      render(<ProfileView p={p} works={[{ title: "Mine", unverified: true }, { title: "Signed", verified: true }]} />);
+      expect(screen.getByText("non vérifié")).toBeInTheDocument();
+      expect(screen.getByText("vérifié")).toBeInTheDocument();
+    } finally {
+      setLang("en");
+    }
   });
 });

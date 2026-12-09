@@ -7,7 +7,7 @@ from agora.modules.integrations import clients_more as cm
 from tests.conftest import auth
 
 ORCID = "0000-0001-2345-6789"
-OTHER = "0000-0002-9999-0001"
+OTHER = "0000-0002-1111-1115"  # valid check digit (connect validates strictly)
 
 
 @pytest.fixture(autouse=True)
