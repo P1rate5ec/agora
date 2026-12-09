@@ -176,23 +176,24 @@ async function addList(page, label, values) {
 }
 
 async function onboard(m, p, shotPrefix) {
+  // Three chapters (About you / What you are looking for / Privacy and papers), each saved on "Save and continue".
   const { page } = m;
   await page.waitForURL(/\/onboarding/, { timeout: 20000 });
-  const next = () => page.getByRole("button", { name: /^(Next|Finish)$/ }).click();
-  const title = (t) => page.getByRole("heading", { name: t }).waitFor({ timeout: 15000 });
+  const next = () => page.getByRole("button", { name: /^(Save and continue|Finish)$/ }).click();
+  const title = (t) => page.getByRole("heading", { level: 1, name: t }).waitFor({ timeout: 15000 });
   await title("About you");
   await page.getByLabel("Display name").fill(p.name);
   await page.getByLabel("Short bio").fill(p.bio);
+  await addList(page, "Fields", p.fields);
+  await addList(page, "Methods", p.methods);
+  await addList(page, "Topics", p.topics);
+  await page.locator("#career").selectOption(p.career);
   if (shotPrefix) await shot(page, `${shotPrefix}-onboarding-basics`);
-  await next(); await title("Your fields");
-  await addList(page, "Fields", p.fields); await next(); await title("Methods and skills");
-  await addList(page, "Methods", p.methods); await next(); await title("Topics you work on");
-  await addList(page, "Topics", p.topics); await next(); await title("Career stage");
-  await page.locator("#career").selectOption(p.career); await next(); await title("What are you looking for?");
-  await page.getByLabel("collaborator").check(); await next(); await title("Open questions");
-  await addList(page, "Questions you are stuck on", p.questions); await next(); await title("Availability");
-  await page.getByLabel("When can you collaborate?").fill("Tuesdays and Thursdays"); await next(); await title("Who sees what");
-  await next(); await title("Import your papers");
+  await next(); await title("What you are looking for");
+  await page.getByLabel("collaborator").check();
+  await addList(page, "Questions you are stuck on", p.questions);
+  await page.getByLabel("When can you collaborate?").fill("Tuesdays and Thursdays");
+  await next(); await title("Privacy and papers");
   if (shotPrefix) await shot(page, `${shotPrefix}-onboarding-import`);
   await next();
   await page.waitForURL(/\/discover/, { timeout: 20000 });
