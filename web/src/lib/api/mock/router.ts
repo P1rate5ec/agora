@@ -23,6 +23,7 @@ import { mockFeatures, resetFeatures } from "./features";
 import { chatMock, resetChat } from "./chat";
 import * as ob from "./onboarding";
 import { groupsJoinMock, resetGroupsJoin } from "./groupsjoin";
+import * as idn from "./identity";
 
 /** The fixture world; `?mock=new` (see ./onboarding) starts as a brand-new member and survives reloads. */
 function initDb(): Fixtures {
@@ -54,6 +55,7 @@ export function resetMock(): void {
   resetFeatures();
   resetChat();
   resetGroupsJoin();
+  idn.resetIdentity();
 }
 export function mockDb(): Fixtures {
   return db;
@@ -110,6 +112,10 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/integrations$/, () => ({ sources: ["openalex", "orcid"], connections: [] })],
   ["POST", /^\/integrations\/([^/]+)\/connect$/, ([source]) => ({ source, status: "connected" })],
   ["POST", /^\/integrations\/([^/]+)\/sync$/, ([source]) => ({ source, count: source === "orcid" ? (db.works[me()]?.length ?? 0) : 0 })],
+  ["GET", /^\/integrations\/identity\/search$/, (_m, _b, q) => idn.identitySearch(String(q.q ?? ""))],
+  ["GET", /^\/integrations\/identity$/, () => idn.identityGet()],
+  ["POST", /^\/integrations\/identity\/claim$/, (_m, body) => idn.identityClaim(db, body as Parameters<typeof idn.identityClaim>[1])],
+  ["DELETE", /^\/integrations\/identity$/, () => idn.identityRemove(db)],
   ["GET", /^\/integrations\/works$/, () => db.works[me()] ?? []],
   ["GET", /^\/integrations\/verified$/, () => ({ available: Boolean(db.me.orcid), orcid: db.me.orcid ?? null, sources: ["orcid", "openalex"] })],
   ["POST", /^\/integrations\/verified-import$/, (_m, body) => ob.verifiedImport(db, (body as { sources?: string[] }).sources ?? ["orcid"])],

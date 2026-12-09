@@ -13,7 +13,14 @@ from typing import Any, ClassVar
 import httpx
 from defusedxml import ElementTree as ET
 
-UA = "Agora/0.1 (research collaboration app; mailto:ops@agora.invalid)"
+from . import settings
+
+
+def user_agent() -> str:
+    """Identifies Agora with the operator's real contact address; no address configured (dev only) sends none."""
+    contact = settings.contact_email()
+    return "Agora/0.1 (research collaboration app" + (f"; mailto:{contact})" if contact else ")")
+
 MAX_PAGES = 3
 
 
@@ -46,7 +53,7 @@ class BaseClient:
 
     def __init__(self, transport: httpx.BaseTransport | None = None, timeout: float = 15.0, **headers: str) -> None:
         self._http = httpx.Client(transport=transport, timeout=timeout, base_url=self.base_url,
-                                  headers={"User-Agent": UA, **self.headers, **headers}, follow_redirects=False)
+                                  headers={"User-Agent": user_agent(), **self.headers, **headers}, follow_redirects=False)
 
     def _get(self, path: str, **params: Any) -> httpx.Response:
         r = self._http.get(path, params={k: v for k, v in params.items() if v is not None})
@@ -64,6 +71,9 @@ class BaseClient:
         return None
 
     def search_new(self, query: str, since: datetime | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        return []
+
+    def search_authors(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
         return []
 
 
@@ -91,8 +101,29 @@ class OrcidClient(BaseClient):
         return out
 
 
+def openalex_auth_params() -> dict[str, str]:
+    """Query parameters that identify Agora to OpenAlex, in ONE place.
+
+    VERIFIED (help.openalex.org/api, read 2026-12): the API key is sent as the `api_key` query parameter.
+    UNVERIFIED: `mailto` as the polite-pool contact is from older OpenAlex docs; the page read did not mention it
+    (the contact also goes in the User-Agent). Check both against the current Authentication page before launch.
+    """
+    cfg = settings.load()
+    out: dict[str, str] = {}
+    key = cfg.openalex_api_key.get_secret_value().strip()
+    if key:
+        out["api_key"] = key
+    contact = settings.contact_email()
+    if contact:
+        out["mailto"] = contact
+    return out
+
+
 class OpenAlexClient(BaseClient):
     base_url = "https://api.openalex.org"
+
+    def _get(self, path: str, **params: Any) -> httpx.Response:
+        return super()._get(path, **{**openalex_auth_params(), **params})
 
     @staticmethod
     def _abstract(inv: dict[str, list[int]] | None) -> str:
@@ -132,6 +163,22 @@ class OpenAlexClient(BaseClient):
             cursor = (data.get("meta") or {}).get("next_cursor")
             if not cursor:
                 break
+        return out
+
+    def search_authors(self, query: str, limit: int = 10) -> list[dict[str, Any]]:
+        """Author search for the member to pick their own page. Everything returned is untrusted third-party text."""
+        data = self._get("/authors", search=query[:100], **{"per-page": min(limit, 10)}).json()
+        out = []
+        for a in data.get("results", [])[:limit]:
+            aid = (a.get("id") or "").rsplit("/", 1)[-1]
+            if not re.fullmatch(r"A\d+", aid):
+                continue
+            insts = a.get("last_known_institutions") or ([a["last_known_institution"]] if a.get("last_known_institution") else [])
+            out.append({"id": aid, "display_name": strip_tags(a.get("display_name"))[:200],
+                        "orcid": (a.get("orcid") or "").replace("https://orcid.org/", "") or None,
+                        "works_count": int(a.get("works_count") or 0),
+                        "institution": strip_tags((insts[0] or {}).get("display_name") if insts else "")[:200],
+                        "topics": [strip_tags(t.get("display_name"))[:100] for t in (a.get("topics") or [])[:3]]})
         return out
 
     def lookup_doi(self, doi: str) -> dict[str, Any] | None:

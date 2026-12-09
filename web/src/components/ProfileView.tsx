@@ -45,6 +45,8 @@ export function ProfileView({ p, works, posts, actions }: {
               <li key={w.doi ?? w.title}>
                 {w.doi ? <a href={`https://doi.org/${w.doi}`} target="_blank" rel="noreferrer">{w.title}</a> : w.title}
                 {w.year && <span className="muted"> ({w.year})</span>}
+                {w.unverified ? <span className="tag" style={{ marginLeft: 8 }}>unverified</span>
+                  : w.verified ? <span className="tag tag-accent" style={{ marginLeft: 8 }}>verified</span> : null}
               </li>
             ))}
           </ul>

@@ -8,6 +8,7 @@ import { Async } from "@/components/ui";
 import { ProfileView } from "@/components/ProfileView";
 import { ProfileEditor } from "@/components/ProfileEditor";
 import { RankBadge } from "@/components/Reputation";
+import { UnverifiedImportCard } from "@/components/UnverifiedImport";
 import { WhenEnabled } from "@/components/WhenEnabled";
 
 export default function MyProfilePage() {
@@ -27,6 +28,7 @@ export default function MyProfilePage() {
         <ProfileView p={prof} works={works.data}
           posts={posts.data?.filter((s) => s.author?.user_id === prof.user_id)}
           actions={<button className="btn btn-sm" onClick={() => setEditing(true)}>Edit profile</button>} />
+        <UnverifiedImportCard />
         <WhenEnabled module="reputation"><RankBadge userId={prof.user_id} own /></WhenEnabled>
         </>
       )}
