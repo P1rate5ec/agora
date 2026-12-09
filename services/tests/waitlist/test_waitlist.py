@@ -30,7 +30,7 @@ def sender(monkeypatch):
 def _send(db) -> dict:
     out = jobs.send_due_confirmations(db)
     db.commit()
-    return out
+    return {k: out[k] for k in ("sent", "failed")}
 
 
 def _token(text: str, page: str) -> str:
@@ -132,12 +132,13 @@ def test_expiry_deletes_and_a_new_request_starts_over(client, db, sender):
     assert _send(db)["sent"] == 1 and len(sender.sent) == 2
 
 
-def test_failed_send_deletes_the_sign_up_and_never_retries(client, db, sender):
+def test_a_possibly_sent_message_deletes_the_sign_up_and_is_never_retried(client, db, sender):
+    """Failures where the relay may have the message (more cases, and outages that keep sign-ups: test_sending.py)."""
     client.post("/v1/waitlist/join", json=J)
-    sender.fail_with = OSError("relay down")
+    sender.fail_after_hand_off = OSError("connection lost during DATA")
     assert _send(db) == {"sent": 0, "failed": 1}
     assert db.scalar(select(WaitlistEntry)) is None and _counter(db, "send_failed") == 1
-    sender.fail_with = None
+    sender.fail_after_hand_off = None
     assert _send(db)["sent"] == 0 and sender.sent == []
 
 
@@ -207,4 +208,4 @@ def test_staff_routes(client, db, make_user, sender):
 
     db.expire_all()
     actions = [a.action for a in db.scalars(select(StaffAccess).where(StaffAccess.staff_user_id == admin.id))]
-    assert sorted(actions) == ["waitlist.erase", "waitlist.export"]
+    assert sorted(actions) == ["waitlist.erase", "waitlist.export", "waitlist.summary"]

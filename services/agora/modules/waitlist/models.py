@@ -19,7 +19,7 @@ class WaitlistEntry(Base, IdMixin, TimestampMixin):
     email: Mapped[str] = mapped_column(String(254), unique=True, index=True)  # normalised (service.normalise_email)
     field: Mapped[str] = mapped_column(String(32), index=True)  # a key of wording.FIELDS
     field_other: Mapped[str | None] = mapped_column(String(60), nullable=True)  # only with field == "other"
-    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)  # pending | confirmed
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)  # pending | claimed | handed_off | confirmed (jobs.py)
     lang: Mapped[str] = mapped_column(String(5), default="en")  # language of the consent text shown and the e-mail
     # CASL express consent: the exact wording (version key into wording.CONSENT), when, and who asked for it.
     consent_version: Mapped[str] = mapped_column(String(40))

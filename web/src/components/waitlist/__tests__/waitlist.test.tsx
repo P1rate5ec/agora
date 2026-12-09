@@ -5,7 +5,10 @@ import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import { mockWaitlistTokens, setMockWaitlist } from "@/lib/api/mock/waitlist";
 import { tokenFromLocation, waitlist } from "@/lib/api/waitlist";
-import { clearSession, devSession, resetSessionStoreForTests, setSession } from "@/lib/auth/session";
+import { ApiError } from "@/lib/api/http";
+import { clearSession, devSession, markSessionExpired, resetSessionStoreForTests, setSession } from "@/lib/auth/session";
+import { PRIVACY } from "@/content/legal/privacy";
+import { waitlistProblem } from "../problems";
 import { setLang } from "@/lib/i18n";
 import Index from "@/app/page";
 import { Landing } from "../Landing";
@@ -32,7 +35,7 @@ describe("landing page and waitlist form", () => {
     for (const t of ["Profile", "Matching", "Connect requests", "Groups"]) expect(screen.getByText(t)).toBeInTheDocument();
     await screen.findByLabelText("E-mail address");
     expect(document.body.textContent).not.toMatch(ENGINE_OR_AGE);
-    expect(screen.getByRole("link", { name: /Privacy policy/ })).toHaveAttribute("href", "/privacy");
+    expect(screen.getByRole("link", { name: /Privacy policy/ })).toHaveAttribute("href", "/privacy#waitlist");
     expect(document.querySelector("img")).toBeNull();  // no logos of institutions or anything else
   });
 
@@ -203,5 +206,131 @@ describe("wire format", () => {
     expect(JSON.parse(String(f.mock.calls[0]![1]!.body))).toEqual({ token: "tok1" });
     expect(f.mock.calls[1]![0]).toMatch(/\/v1\/waitlist\/unsubscribe$/);
     expect(f.mock.calls[1]![1]!.method).toBe("POST");
+  });
+});
+
+describe("public requests (no member session involved)", () => {
+  beforeEach(() => { setMockMode(false); resetSessionStoreForTests(); });
+  afterEach(() => { setMockMode(null); clearSession(); vi.unstubAllGlobals(); });
+
+  function stubFetch() {
+    const f = vi.fn<(u: string, i?: RequestInit) => Promise<Response>>(async (u) =>
+      new Response(JSON.stringify(String(u).endsWith("/status") ? { open: false } : { status: "ok" }), { status: 200 }));
+    vi.stubGlobal("fetch", f);
+    return f;
+  }
+  async function everyCall() {
+    await waitlist.status();
+    await waitlist.join({ email: "a@example.org", field: "mathematics", consent: true, consent_version: "v", lang: "en" });
+    await waitlist.confirm("tok1");
+    await waitlist.unsubscribe("tok2");
+  }
+  function expectAnonymous(f: ReturnType<typeof stubFetch>) {
+    expect(f).toHaveBeenCalledTimes(4);
+    for (const [, init] of f.mock.calls) {
+      const headers = new Headers(init!.headers);
+      expect(headers.has("Authorization")).toBe(false);
+      expect(init!.credentials).toBe("omit");
+    }
+  }
+
+  it("works when the stored member session has expired (no 401 before sending)", async () => {
+    setSession(devSession("u_ada"));
+    markSessionExpired();
+    const f = stubFetch();
+    await everyCall();
+    expectAnonymous(f);
+  });
+
+  it("never sends a signed-in member's token with a waitlist action", async () => {
+    setSession(devSession("u_ada"));
+    const f = stubFetch();
+    await everyCall();
+    expectAnonymous(f);
+  });
+
+  it("the expired-session page still renders the form and confirms", async () => {
+    setSession(devSession("u_ada"));
+    markSessionExpired();
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ status: "confirmed" }), { status: 200 })));
+    window.history.replaceState(null, "", "/waitlist/confirm#token=abc");
+    const user = userEvent.setup();
+    render(<TokenAction kind="confirm" />);
+    await user.click(await screen.findByRole("button", { name: "Confirm my place" }));
+    expect(await screen.findByText(/You are on the waitlist/)).toBeInTheDocument();
+  });
+
+  it("server errors keep the ApiError shape", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ detail: "Too many tries." }), { status: 429 })));
+    await expect(waitlist.join({ email: "a@example.org", field: "x", consent: true, consent_version: "v", lang: "en" }))
+      .rejects.toMatchObject({ status: 429 });
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    await expect(waitlist.status()).rejects.toMatchObject({ status: 0 });
+  });
+});
+
+describe("server errors in the visitor's language", () => {
+  afterEach(() => { setLang("en"); setMockMode(null); vi.unstubAllGlobals(); });
+
+  it("maps statuses and 422 fields to the page's own words", () => {
+    const fr = WORDS.fr;
+    const e422 = (detail: unknown) => new ApiError(422, "x", detail);
+    expect(waitlistProblem(e422("Email: the domain is not valid"), fr, "join")).toEqual({ field: "email", message: fr.badEmail });
+    expect(waitlistProblem(e422([{ loc: ["body", "field_other"], msg: "too long" }]), fr, "join").field).toBe("other");
+    expect(waitlistProblem(e422([{ loc: ["body", "email"], msg: "too long" }]), fr, "join").message).toBe(fr.badEmail);
+    expect(waitlistProblem(e422("Tick the box to agree to receive these e-mails."), fr, "join").field).toBe("consent");
+    expect(waitlistProblem(e422("Choose a field of research."), fr, "join").field).toBe("field");
+    expect(waitlistProblem(e422("?"), fr, "join")).toEqual({ field: null, message: fr.invalid });
+    expect(waitlistProblem(new ApiError(429, "Too many"), fr, "join").message).toBe(fr.tooMany);
+    expect(waitlistProblem(new ApiError(409, "changed"), fr, "join")).toEqual({ field: "consent", message: fr.stale });
+    expect(waitlistProblem(new ApiError(403, "closed"), fr, "join").message).toBe(fr.closed);
+    expect(waitlistProblem(new ApiError(400, "bad"), fr, "confirm").message).toBe(fr.confirmInvalid);
+    expect(waitlistProblem(new ApiError(400, "bad"), fr, "unsubscribe").message).toBe(fr.unsubInvalid);
+    expect(waitlistProblem(new ApiError(503, "down"), fr, "join").message).toBe(fr.serverError);
+    expect(waitlistProblem(new ApiError(0, "offline"), fr, "join").message).toBe(fr.network);
+    for (const w of Object.values(WORDS)) expect(JSON.stringify(w)).not.toMatch(ENGINE_OR_AGE);
+  });
+
+  it("the French form shows a French message for an English 422 and points at the address", async () => {
+    setMockMode(false);
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => String(u).endsWith("/status")
+      ? new Response(JSON.stringify({ open: true, consent: { version: "v", text: { en: "Yes", fr: "Oui" } },
+          sender: { name: "", address: "", contact: "/contact" }, fields: [{ key: "mathematics", label: { en: "Maths", fr: "Maths" } }],
+          field_other_max: 60, pending_days: 14 }), { status: 200 })
+      : new Response(JSON.stringify({ detail: "Email: the domain is not valid" }), { status: 422 })));
+    act(() => setLang("fr"));
+    const user = userEvent.setup();
+    render(<Landing />);
+    await user.type(await screen.findByLabelText("Adresse courriel"), "ada@exa");
+    await user.selectOptions(screen.getByLabelText("Domaine de recherche"), "mathematics");
+    await user.click(screen.getByRole("checkbox"));
+    await user.click(screen.getByRole("button", { name: "Rejoindre la liste d’attente" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(WORDS.fr.badEmail);
+    expect(screen.getByRole("alert").textContent).not.toMatch(/domain|Email/);
+    expect(screen.getByLabelText("Adresse courriel")).toHaveFocus();
+  });
+
+  it("the French unsubscribe page explains an invalid link in French", async () => {
+    setMockMode(true);
+    resetMock();
+    act(() => setLang("fr"));
+    window.history.replaceState(null, "", "/waitlist/unsubscribe#token=nope");
+    const user = userEvent.setup();
+    render(<TokenAction kind="unsubscribe" />);
+    await user.click(await screen.findByRole("button", { name: "Supprimer mon adresse" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(WORDS.fr.unsubInvalid);
+    window.history.replaceState(null, "", "/");
+  });
+});
+
+describe("privacy policy waitlist section", () => {
+  it("says what is kept, why, for how long, and how to leave, without any age", () => {
+    const sec = PRIVACY.sections.find((s) => s.id === "waitlist")!;
+    const text = JSON.stringify(sec.body);  // the heading's section number ("13.") is not an age
+    for (const must of ["email address", "field of research", "consent", "14 days", "unsubscribe link", "deletes your address straight away", "TBD by lawyer", "/contact"]) {
+      expect(text).toContain(must);
+    }
+    expect(text).not.toMatch(ENGINE_OR_AGE);
+    expect(PRIVACY.sections.map((s) => s.heading.match(/^(\d+)\./)![1])).toEqual(PRIVACY.sections.map((_, i) => String(i + 1)));
   });
 });

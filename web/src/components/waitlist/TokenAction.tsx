@@ -3,11 +3,12 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { tokenFromLocation, waitlist } from "@/lib/api/waitlist";
 import { useLang } from "@/lib/i18n";
+import { waitlistProblem } from "./problems";
 import { WORDS } from "./wording";
 
 type Kind = "confirm" | "unsubscribe";
 type State = { kind: "reading" } | { kind: "missing" } | { kind: "ready" } | { kind: "busy" } | { kind: "done" }
-  | { kind: "error"; message: string };
+  | { kind: "error"; error: unknown };
 
 /**
  * The page a waitlist e-mail link opens. The token sits in the URL fragment (#token=...), which browsers never send to
@@ -36,7 +37,7 @@ export function TokenAction({ kind }: { kind: Kind }) {
       await (kind === "confirm" ? waitlist.confirm(token.current) : waitlist.unsubscribe(token.current));
       setState({ kind: "done" });
     } catch (e) {
-      setState({ kind: "error", message: e instanceof Error && e.message ? e.message : w.loadError });
+      setState({ kind: "error", error: e });
     }
   }
 
@@ -54,7 +55,7 @@ export function TokenAction({ kind }: { kind: Kind }) {
         <>
           <p className="lead">{lead}</p>
           {state.kind === "error" && (
-            <p ref={resultRef} tabIndex={-1} role="alert" className="alert alert-error">{state.message}</p>
+            <p ref={resultRef} tabIndex={-1} role="alert" className="alert alert-error">{waitlistProblem(state.error, w, kind).message}</p>
           )}
           <div className="row waitlist-form">
             <button type="button" className={`btn btn-lg ${kind === "confirm" ? "btn-primary" : ""}`} onClick={() => void act()}
