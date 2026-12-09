@@ -12,7 +12,7 @@ from agora.core.embeddings import Embedder
 
 from .dataset import Dataset, Split, temporal_split
 from .harness import ProductionRun, run_production
-from .metrics import ndcg_at, paired_bootstrap, recall_at, reciprocal_rank, summarize
+from .metrics import cluster_labels, ndcg_at, paired_bootstrap, recall_at, reciprocal_rank, summarize
 
 METRICS = ("recall@10", "recall@20", "mrr", "ndcg@10")
 RANDOM_REPEATS = 20
@@ -26,6 +26,15 @@ LIMITS = [
     "no blocks/goals/languages): profile text, outcomes and hard rules of real members are not exercised."),
     ("Only co-authors inside the sampled pool can be positives; co-authors outside it are invisible (see "
     "n_out_of_pool_future_coauthor_keys). Results depend on the slice and on the pool size reported here."),
+    ("Histories: authors whose OpenAlex history could not be fetched completely (the builder's hard limit, or a "
+    "count mismatch) are excluded as queries and as positives, so very prolific authors are under-represented. "
+    "Without this exclusion a missing pre-cut-off work could hide a prior co-author and count a known "
+    "collaborator as a first-time positive (see n_authors_excluded_incomplete_history)."),
+    ("Selection: evaluated authors are chosen from works dated before the cut-off only, so the held-out window "
+    "does not decide who is evaluated; the pool is still a dense slice of one or two topics."),
+    ("Intervals are a cluster bootstrap (queries linked by positive pairs are resampled together). It removes the "
+    "double counting of each pair, but not the dependence from the one shared candidate pool, so intervals are "
+    "still somewhat optimistic; with few clusters they are wide and unstable (n_clusters is reported)."),
     ("OpenAlex topic labels are assigned retrospectively by OpenAlex's own classifier; a small leakage through "
     "labels of pre-cut-off works cannot be ruled out."),
     "Design-partner ratings of real suggestions are still needed before calling matching good.",
@@ -85,23 +94,26 @@ def baseline_per_query(split: Split, queries: list[str], cands: dict[str, list[s
 
 def _breakdowns(split: Split, queries: list[str], vals: dict[str, list[float]],
                 lists: list[Callable[[str], list[str]]], positives: dict[str, set[str]], reps: int,
-                seed: int) -> dict[str, Any]:
+                seed: int, clusters: list[int]) -> dict[str, Any]:
     """Per query field, and recall@10 split by same-field vs cross-field positives (averaged over `lists`, which
     holds one ranking per random repeat for baselines and the single production ranking otherwise)."""
     by_field: dict[str, list[int]] = {}
     for i, q in enumerate(queries):
         by_field.setdefault(split.top_field.get(q) or "(unknown)", []).append(i)
-    per_field = {f: summarize({m: [vals[m][i] for i in idx] for m in METRICS}, reps, seed)
+    per_field = {f: summarize({m: [vals[m][i] for i in idx] for m in METRICS}, reps, seed,
+                           [clusters[i] for i in idx])
                  for f, idx in sorted(by_field.items())}
     kinds: dict[str, dict[str, list[float]]] = {"same_field_positives": {"recall@10": []},
                                                  "cross_field_positives": {"recall@10": []}}
-    for q in queries:
+    kind_clusters: dict[str, list[int]] = {k: [] for k in kinds}
+    for q, cl in zip(queries, clusters, strict=True):
         same = {p for p in positives[q] if split.top_field.get(p) == split.top_field.get(q)}
         for name, sub in (("same_field_positives", same), ("cross_field_positives", positives[q] - same)):
             if sub:
                 kinds[name]["recall@10"].append(sum(recall_at(rank(q), sub, 10) for rank in lists) / len(lists))
+                kind_clusters[name].append(cl)
     return {"per_field": per_field,
-            "by_positive_kind": {k: summarize(v, reps, seed) for k, v in kinds.items()}}
+            "by_positive_kind": {k: summarize(v, reps, seed, kind_clusters[k]) for k, v in kinds.items()}}
 
 
 def _dist(xs: list[int]) -> dict[str, float]:
@@ -118,6 +130,7 @@ def evaluate(ds: Dataset, systems: list[System], cutoff: int, horizon: int = 2, 
     if max_queries and len(queries) > max_queries:
         queries = sorted(random.Random(seed).sample(queries, max_queries))
     pos = split.positives
+    clusters = cluster_labels(queries, [(q, p) for q in queries for p in pos[q]])
     cands = {q: [c for c in split.candidates if c != q and c not in split.prior.get(q, set())] for q in queries}
     result: dict[str, Any] = {
         "schema": 1, "generated_at": datetime.now(UTC).isoformat(timespec="seconds"),
@@ -127,7 +140,10 @@ def evaluate(ds: Dataset, systems: list[System], cutoff: int, horizon: int = 2, 
         "pool": {"candidates_per_query": _dist([len(cands[q]) for q in queries]),
                  "positives_per_query": _dist([len(pos[q]) for q in queries]),
                  "prior_coauthors_excluded_per_query": _dist([len(split.prior.get(q, set())) for q in queries])},
-        "bootstrap": {"reps": reps, "seed": seed, "interval": "95% percentile, queries resampled"},
+        "bootstrap": {"reps": reps, "seed": seed, "n_queries": len(queries), "n_clusters": len(set(clusters)),
+                      "interval": "95% percentile, cluster bootstrap (queries linked by positive pairs resampled "
+                                  "together); lo_query/hi_query in result.json are the naive per-query interval, "
+                                  "comparison only"},
         "systems": {}, "deltas": {}, "prior_check": {}, "limits": LIMITS,
     }
     if not queries:
@@ -162,20 +178,21 @@ def evaluate(ds: Dataset, systems: list[System], cutoff: int, horizon: int = 2, 
                 "queries_where_full_list_length_differs_from_candidate_count": len(mismatched),
                 "share_top10_equal_to_full_rerank_top10": round(sum(agree) / len(agree), 4),
                 "full_rerank_recall@10": summarize(
-                    {"recall@10": [recall_at(run.full[q], pos[q], 10) for q in queries]}, reps, seed)["recall@10"],
+                    {"recall@10": [recall_at(run.full[q], pos[q], 10) for q in queries]}, reps, seed, clusters)["recall@10"],
             }
             if prior_check:
                 result["prior_check"][s.name] = _prior_check(split, s.embedder, reps, seed, max_queries)
         per_query[s.name] = vals
-        entry["metrics"] = summarize(vals, reps, seed)
-        entry.update(_breakdowns(split, queries, vals, lists, pos, reps, seed))
+        entry["metrics"] = summarize(vals, reps, seed, clusters)
+        entry.update(_breakdowns(split, queries, vals, lists, pos, reps, seed, clusters))
     names = list(per_query)
     for a in names:
         if result["systems"][a]["kind"] != "production":
             continue
         for b in names:
             if a != b:
-                result["deltas"][f"{a} - {b}"] = {m: paired_bootstrap(per_query[a][m], per_query[b][m], reps, seed)
+                result["deltas"][f"{a} - {b}"] = {m: paired_bootstrap(per_query[a][m], per_query[b][m], reps, seed,
+                                                                         clusters=clusters)
                                                   for m in METRICS}
     return result
 
@@ -191,7 +208,10 @@ def _prior_check(split: Split, embedder: Embedder, reps: int, seed: int, max_que
     run = run_production(split, embedder, queries, prior_connected=False)
     kq = [q for q in queries if q in known]
     nq = [q for q in queries if q in split.positives]
+    edges = [(q, p) for q in kq for p in known[q]] + [(q, p) for q in nq for p in split.positives[q]]
+    lab = dict(zip(queries, cluster_labels(queries, edges), strict=True))
     return {"n_queries_prior": len(kq), "n_queries_new": len(nq),
-            "prior_coauthors": summarize(production_per_query(run, known, kq), reps, seed) if kq else {},
-            "new_coauthors_cold_network": summarize(production_per_query(run, split.positives, nq), reps, seed)
-            if nq else {}}
+            "prior_coauthors": summarize(production_per_query(run, known, kq), reps, seed, [lab[q] for q in kq])
+            if kq else {},
+            "new_coauthors_cold_network": summarize(production_per_query(run, split.positives, nq), reps, seed,
+                                                    [lab[q] for q in nq]) if nq else {}}

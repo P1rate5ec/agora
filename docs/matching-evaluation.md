@@ -17,8 +17,8 @@ Can Agora's matching find the people a researcher *will* work with, from what th
    in `[cutoff, cutoff + horizon)` (default horizon 2 years).
 4. Ask production matching for suggestions and check where the positives rank.
 
-Metrics per query, averaged over queries, each with a 95% percentile bootstrap interval (queries resampled, 1000
-resamples by default):
+Metrics per query, averaged over queries, each with a 95% **cluster-bootstrap** interval (1000 resamples by
+default; see "How to read" for why clusters, not queries, are resampled):
 
 | metric | meaning |
 |---|---|
@@ -36,8 +36,8 @@ Systems compared on the same queries and the same candidate pool:
 | `hashing` | production path with the offline word-hashing stand-in (`HashingEmbedder`, the dev default) |
 | `model` | production path with the real model (`AGORA_EMBEDDING_MODEL`, e.g. `nomic-ai/nomic-embed-text-v1.5`, 256 dims) |
 
-Paired differences (`model - random-same-field`, `model - hashing`, ...) are bootstrapped on the same queries,
-which is the right way to compare systems.
+Paired differences (`model - random-same-field`, `model - hashing`, ...) are cluster-bootstrapped on the same
+queries, which is the right way to compare systems.
 
 ### The real code path, not a re-implementation
 
@@ -81,8 +81,9 @@ All commands from `services/` (or inside the API container, where the package is
 python -m agora.modules.matching.evaluation evaluate --synthetic --out /tmp/eval-synthetic
 
 # 2. Build a dense OpenAlex slice (network; cached under ~/.cache/agora-matching-eval, outside git)
-#    --mailto: the contact address OpenAlex asks API users for. The API key, if any, is read from the
-#    integrations setting `openalex_api_key` (never pass keys on the command line).
+#    The API key and the contact address are read from the integrations settings (the module's own
+#    environment variables, see `integrations/settings.py`); `--mailto` overrides the contact address. Never pass
+#    keys on the command line. The CLI prints whether a key is configured, never the key.
 python -m agora.modules.matching.evaluation build-dataset --mailto ops@<real domain> \
     --terms "bioinformatics,computational biology" --years 2016-2023 --authors 300 \
     --out ~/.cache/agora-matching-eval/datasets/compbio.json
@@ -98,14 +99,43 @@ Outputs: `result.json` (summaries, per-field breakdowns and diagnostics; no per-
 limits). Re-running `build-dataset` reads the HTTP cache; `--offline` refuses any request the cache cannot answer.
 
 Useful options: `--systems random,random-same-field,hashing,model`, `--max-queries N` (deterministic sample),
-`--horizon`, `--max-team`, `--min-pre-works`, `--bootstrap`, `--seed`, `--no-prior-check`, `--topic-ids T...`.
+`--horizon`, `--max-team`, `--min-pre-works`, `--bootstrap`, `--seed`, `--no-prior-check`, `--topic-ids T...`,
+`--max-works N` (build-dataset: hard limit of works fetched per author, default 1000).
+
+```bash
+# 4. Is long fingerprint text silently truncated? (needs fastembed and the model; skips with a message otherwise)
+AGORA_EMBEDDING_MODEL=nomic-ai/nomic-embed-text-v1.5 \
+python -m agora.modules.matching.evaluation evaluate --dataset <dataset.json> --check-truncation --out ./eval-trunc
+```
+
+`--check-truncation` is a diagnostic only (nothing is scored). For a sample of fingerprint texts (the exact strings
+production embeds, `--truncation-sample`, default 100) it prints token counts (median, p95, max) against the
+tokenizer's maximum length, the share over that maximum, and the cosine between the embedding of the full text and
+of the text cut to its first 512 tokens; `truncation.json` is written to `--out`. A model that cuts at 512 itself
+gives a cosine near 1 by construction: then only the token counts show how much of the tail it never sees. The
+pure parts are unit-tested; reading the real tokenizer out of fastembed is **unverified** (no model here).
 
 Builder details: it resolves the terms to OpenAlex topics (`/topics?search=`), counts authors on slice works
-(`primary_topic.id` + `publication_year` filter, small teams only), keeps the most active `--authors`, then pulls
-each one's works with the integrations `OpenAlexClient.fetch_works` (the same parsing production imports use).
-It sends at most one request per 0.2 s, retries 429/5xx with backoff, and stops at once on a 403 or a proxy
-refusal. It stores public bibliographic data only (work id, DOI, title, abstract, year, topics, co-author keys,
-author OpenAlex id / ORCID iD): no names, affiliations or e-mail addresses. Do not commit datasets or caches.
+(`primary_topic.id` + `publication_year` filter, small teams only) **in the years before the cut-off only** (the
+held-out window never decides who is evaluated), keeps the most active `--authors`, then fetches each one's
+**complete** history with its own cursor-paged `/works?filter=author.id:...` calls (200 per page, at most
+`--max-works`). Each author record stores `n_works_fetched`, `n_works_total` (OpenAlex's count) and
+`history_complete`. A history is complete only if the cursor ran out and the fetched count reaches OpenAlex's count.
+Authors with an incomplete history stay in the file but are removed from the pool at evaluation (not queries, not
+candidates, not positives) and counted in the report; this matters because the integrations client stops at 3 pages
+of 100 works, and a missing pre-cut-off work can hide a prior co-author. It sends at most one request per 0.2 s,
+retries 429/5xx with backoff, and stops at once on a 403 or a proxy refusal. It stores public bibliographic data
+only (work id, DOI, title, abstract, year, topics, co-author keys, author OpenAlex id / ORCID iD): no names,
+affiliations or e-mail addresses. Do not commit datasets or caches.
+
+**Credentials.** The integrations module owns them: `integrations.clients.openalex_auth_params()` returns the
+`api_key` and `mailto` query parameters. The harness adds them to each request itself (that function is the only
+public way to get them; it does not call the client's private `_get`), so they ARE in the URL of every request that
+leaves the process. The transport only strips them from the cache key and cache file. Every harness error is built
+from status, path and a query string with the secrets removed, raised without a chained exception; a scrubbing
+filter on the httpx loggers and the repo's log redaction (installed by the CLI) cover log lines. A test forces a 400
+with a fake key and checks the exception, traceback, logs, stdout and stderr. The client object comes from one
+function, `_client()`, which uses `integrations.api.openalex_client` when it exists.
 
 **Hosts that must be allowed** for a real run: `api.openalex.org` (dataset) and, for the model download, the
 Hugging Face hosts fastembed uses (`huggingface.co` plus its file CDN; the exact CDN hostnames are unverified).
@@ -126,6 +156,17 @@ quality.**
   must also beat `hashing`, or the model is not paying for itself.
 - **Read intervals, not means.** If a paired difference's interval contains 0, the two systems are not
   distinguishable on this data.
+- **Why clusters.** Queries are not independent: each positive pair is scored from both sides, a paper with several
+  authors yields a clique of pairs, and one shared positive links the queries that retrieve it. The headline
+  interval therefore resamples connected components of the positive-pair graph (all queries linked through a
+  positive pair move together) and takes the mean over the drawn queries. This is the conservative natural unit; if
+  the graph is one big component the interval collapses and `n_clusters` says so (fewer than 10 clusters: the
+  report warns that intervals are unreliable). The old per-query interval is kept in `result.json` as
+  `lo_query`/`hi_query` and printed once in the report, labelled "naive, comparison only": it is too narrow. Neither
+  interval captures dependence through the single shared candidate pool, so even the cluster interval is somewhat
+  optimistic.
+- **Authors excluded for an incomplete history** are listed in the Authors line; a large share means the slice is
+  dominated by very prolific authors and the evaluated pool is not representative of them.
 - **Per field**: fields with few queries have wide intervals; do not read much into them.
 - **Same-field vs cross-field positives**: recall@10 split by whether the positive shares the query's primary
   field. Cross-field positives are the product's point but are rare in co-authorship data.
@@ -161,8 +202,16 @@ top 5 suggestions; at least 60% rated "worth a conversation").
   are invisible). Numbers depend on the slice and the pool size.
 - OpenAlex topic labels are assigned retrospectively; slight leakage through labels cannot be ruled out.
 - Works are dated by publication year, not by full date.
-- Unverified: OpenAlex `/topics?search=` and `primary_topic.id` filter shapes were written from the public docs;
-  the builder has only run against a mock.
+- Histories: authors whose OpenAlex history cannot be fetched completely (more than `--max-works` works, or a count
+  mismatch) are excluded as queries and as positives. Without this, missing pre-cut-off works could hide prior
+  co-authors and count known collaborators as first-time positives. The cost: very prolific authors are
+  under-represented.
+- Selection: authors are chosen from works dated before the cut-off only, so the held-out window cannot decide who
+  is evaluated. The pool is still a dense slice of a few topics, chosen by activity.
+- Intervals: cluster bootstrap over positive-pair components; the shared candidate pool still makes them somewhat
+  optimistic.
+- Unverified: OpenAlex `/topics?search=`, `primary_topic.id`, `author.id` filter shapes, the `select=` field list
+  and `meta.count` were written from the public docs; the builder has only run against a mock.
 
 ## Production defects noticed while building this (not fixed here)
 

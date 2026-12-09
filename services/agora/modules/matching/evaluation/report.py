@@ -58,13 +58,17 @@ def render_markdown(r: dict[str, Any]) -> str:
         (f"- Split: fingerprints from works before {sp['cutoff_year']}; positives = first co-authorship in "
         f"{sp['cutoff_year']}-{sp['cutoff_year'] + sp['horizon_years'] - 1} on works with at most "
         f"{sp['max_team_for_positives']} authors; prior co-authors excluded (treated as existing connections)."),
-        (f"- Authors: {sp['n_authors']}; candidates with a fingerprint: {sp['n_candidates']}; queries scored: "
+        (f"- Authors: {sp['n_authors']} in the file; excluded for an incomplete OpenAlex history: "
+        f"{sp.get('n_authors_excluded_incomplete_history', 0)} (history not recorded, kept: "
+        f"{sp.get('n_authors_history_not_recorded', 0)}); candidates with a fingerprint: {sp['n_candidates']}; queries scored: "
         f"{sp['n_queries_scored']} (of {sp['n_queries']}); positive pairs: {sp['n_positive_pairs']}."),
         f"- **Candidate pool per query**: {_dist(pool['candidates_per_query'])}. Random recall@10 is about 10 / pool.",
         (f"- Positives per query: {_dist(pool['positives_per_query'])}; unreachable positives (no pre-cut-off work): "
         f"{sp['n_unreachable_positives']}; future co-author keys outside the pool: "
         f"{sp['n_out_of_pool_future_coauthor_keys']}."),
-        f"- Intervals: {r['bootstrap']['interval']}, {r['bootstrap']['reps']} resamples, seed {r['bootstrap']['seed']}.",
+        (f"- Intervals: {r['bootstrap']['interval']}; {r['bootstrap']['reps']} resamples, seed "
+        f"{r['bootstrap']['seed']}; {r['bootstrap'].get('n_clusters', 'n/a')} clusters over "
+        f"{r['bootstrap'].get('n_queries', 'n/a')} queries."),
         "",
         "## Systems", "",
         "| system | kind | model | dim | status |", "|---|---|---|---|---|",
@@ -76,10 +80,16 @@ def render_markdown(r: dict[str, Any]) -> str:
         lines += ["", f"**{r['note']}**"]
     ran = [(n, s["metrics"]) for n, s in systems.items() if s.get("metrics")]
     if ran:
-        lines += ["", "## Metrics (mean [95% CI])", "",
+        lines += ["", "## Metrics (mean [95% cluster-bootstrap CI])", "",
                   ("Production rows: recall@10 and nDCG@10 come from `suggestions(limit=10)`, recall@20 from "
                   "`limit=20`, MRR from the full re-ranked list."), ""]
         lines += _metric_table(ran)
+        lines += ["", "Naive per-query interval for recall@10 (treats queries as independent; comparison only, too "
+                  "narrow): " + "; ".join(f"{n} [{_f(m['recall@10'].get('lo_query'))}, "
+                                         f"{_f(m['recall@10'].get('hi_query'))}]" for n, m in ran
+                                         if "recall@10" in m)]
+        if 0 < r["bootstrap"].get("n_clusters", 10) < 10:
+            lines += ["", "**Fewer than 10 independent clusters: the intervals are unreliable.**"]
     if r["deltas"]:
         lines += ["", "## Paired differences (same queries)", "", *_metric_table(sorted(r["deltas"].items()))]
     for name, s in systems.items():
