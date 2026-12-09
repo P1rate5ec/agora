@@ -5,7 +5,7 @@ sign-in) are stored and shown as unverified. Existing rows default to false: the
 them keeps coming from the ORCID sign-in comparison, as before.
 
 Revision ID: b7c3d9e1f4a2
-Revises: a0b1c2d3e4f5
+Revises: 9f4b2d7c1e85
 """
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "b7c3d9e1f4a2"
-down_revision = "a0b1c2d3e4f5"
+down_revision = "9f4b2d7c1e85"
 branch_labels = None
 depends_on = None
 

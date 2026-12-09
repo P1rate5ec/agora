@@ -8,7 +8,7 @@ KIMI_CORE = {"account", "bridge", "feed", "governance", "groups", "integrations"
              "notifications", "profile", "requests", "search", "security", "staffaudit", "support", "tripwire"}
 # added after the Kimi matrix: chat teen filter, engine reconciliation, and the Chats screen (chat lane, Kimi Phase 2
 # item 4; the founder's launch core "group + feed + chat")
-INFRA_CORE = {"chat", "chatfilter", "reconcile"}
+INFRA_CORE = {"chat", "chatfilter", "reconcile", "waitlist"}
 MONEY = {"payments", "escrow", "lookthenpay"}
 
 

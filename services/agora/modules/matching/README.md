@@ -87,3 +87,6 @@ Published: `matching.fingerprint_updated` {user_id}, `matching.collision_created
   what `profile.api.visible_profile(other, viewer)` shows; unknown visibility names nothing (fail closed).
 - Re-indexed on every `profile.updated` (visibility changes included). `index_version` + job `matching.reindex_stale`
   (every 10 min, 200 rows) rebuild rows made before this change.
+
+## Measuring match quality
+The held-out co-author evaluation harness lives in `evaluation/` (never mounted as routes). See `docs/matching-evaluation.md`. Matching quality has not been measured on real data yet.
