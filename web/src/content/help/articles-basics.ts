@@ -111,6 +111,7 @@ export const BASICS: HelpArticle[] = [
       ul(
         "Home is in time order, newest first.",
         "For you mixes in posts that fit your research. People you've blocked never appear.",
+        "You choose which tab Home opens on in Settings, under Home feed. Following is never ranked.",
         "Any post can start a small discussion group with one click.",
         "The Dead Ends board lets you share approaches that didn't work, so others don't repeat them.",
       ),

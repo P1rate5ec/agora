@@ -367,6 +367,20 @@ details.nav-group .nav { border-top: 0; padding-left: var(--space-2); }
 .post-acts a:hover { color: var(--text); }
 .post-acts .btn { letter-spacing: 0.18em; padding: 0; min-height: 24px; border: 0; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; }
 .post-acts .btn:hover { color: var(--text); background: none; }
+/* "Why this post?" on For you cards, and "How For you works" in settings: a quiet disclosure. */
+.fy-why { margin-top: var(--space-2); border-top: 1px dotted var(--line-2); }
+.fy-why > summary { cursor: pointer; min-height: 44px; display: grid; grid-template-columns: auto minmax(0, 1fr) 1em; align-items: center; gap: var(--space-3); color: var(--muted); list-style: none; }
+.fy-why > summary::-webkit-details-marker { display: none; }
+.fy-why > summary::after { content: "+"; justify-self: end; }
+.fy-why[open] > summary::after { content: "−"; }
+.fy-why > summary:hover, .fy-why[open] > summary { color: var(--text); }
+.fy-why > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.fy-why-body { padding-bottom: var(--space-3); }
+.fy-why-body .btn, .fy-less .btn { min-height: 44px; }
+.fy-why-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.fy-why-list li { display: flex; justify-content: space-between; gap: var(--space-3); align-items: baseline; }
+.fy-why-list li .lbl { flex: none; }
+@media (max-width: 480px) { .fy-why > summary { grid-template-columns: minmax(0, 1fr) 1em; } .fy-why > summary > .lbl { grid-column: 1 / -1; padding-top: var(--space-2); } }
 /* Post actions: text buttons, each at least 44x44 for touch (audit UI gate 3); state shown by colour AND words. */
 .post-acts { gap: 0 var(--space-2); }
 .post-acts .act { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 var(--space-2);

@@ -8,6 +8,7 @@ import { useApi } from "@/lib/useApi";
 import { Async, PageHeader } from "@/components/ui";
 import { VisibilitySelect } from "@/components/VisibilitySelect";
 import { FeedLinkCard } from "@/components/FeedLink";
+import { FeedSettingsSection } from "@/components/feed/FeedSettings";
 import { CodePrefsSection } from "@/components/CodePrefs";
 import { Glyph } from "@/components/Glyph";
 import { ReputationSettingsSection } from "@/components/Reputation";
@@ -49,7 +50,7 @@ export default function SettingsPage() {
     <>
       <PageHeader title={t("settings.title")} />
       <nav className="row settings-jump small" aria-label="Settings sections">
-        {[["#security", "Security"], ["#safety", "Safety"], ["#notification-extras", "Pause and quiet hours"],
+        {[["#security", "Security"], ["#safety", "Safety"], ["#feed", "Home feed"], ["#notification-extras", "Pause and quiet hours"],
           ["#accessibility", "Accessibility"], ["#data", "Your data"], ...(isEnabled(features.data, "vault") ? [["#vault-recovery", "Vault recovery"]] : [])].map(([href, label]) => <a key={href} href={href}>{label}</a>)}
       </nav>
       <div className="stack">
@@ -59,6 +60,7 @@ export default function SettingsPage() {
         <WhenEnabled module="vault"><VaultRecoverySection /></WhenEnabled>
         <Async state={p}>{(prof) => <PrivacySection initial={prof} />}</Async>
         <SafetySection />
+        <FeedSettingsSection />
         <WhenEnabled module="agents"><Async state={ai}>{(s) => <AiSection initial={s} />}</Async></WhenEnabled>
         <Async state={prefs}>{(s) => <NotifSection initial={s} />}</Async>
         <NotificationExtrasSection />
