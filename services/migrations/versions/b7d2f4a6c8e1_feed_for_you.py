@@ -1,7 +1,7 @@
 """feed: For you preferences and private feedback signals
 
 Revision ID: b7d2f4a6c8e1
-Revises: a0b1c2d3e4f5
+Revises: b7c3d9e1f4a2
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "b7d2f4a6c8e1"
-down_revision = "a0b1c2d3e4f5"
+down_revision = "b7c3d9e1f4a2"
 branch_labels = None
 depends_on = None
 
