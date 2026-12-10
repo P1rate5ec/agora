@@ -61,9 +61,9 @@ void main() {
       final fake = FakeBackend()..on('GET /v1/questions',
         {'items': [brief('q1', 'First question here')], 'next_cursor': 20});
       final page = await fake.services().agora.questions.list(scope: 'home', sort: 'top', t: 'week',
-        field: 'ecology', q: ' soil ');
+        community: 'ecology', q: ' soil ');
       check(fake.last('GET /v1/questions').url.queryParameters).deepEquals({
-        'scope': 'home', 'sort': 'top', 't': 'week', 'field': 'ecology', 'q': 'soil', 'limit': '20'});
+        'scope': 'home', 'sort': 'top', 't': 'week', 'c': 'ecology', 'q': 'soil', 'limit': '20'});
       check(page.items.single.communities.single.label).equals('a/ecology');
       check(page.nextCursor).equals(20);
     });
@@ -124,7 +124,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('community-ecology')));
     await tester.pumpAndSettle();
-    check(fake.last('GET /v1/questions').url.queryParameters['field']).equals('ecology');
+    check(fake.last('GET /v1/questions').url.queryParameters['c']).equals('ecology');
     expect(find.text('Leave'), findsOneWidget);
   });
 
@@ -218,8 +218,11 @@ void main() {
   testWidgets('ask form shows similar questions while typing, then posts', (tester) async {
     tallView(tester);
     final fake = FakeBackend()
-      ..on('GET /v1/questions/communities', {'home': [{'slug': 'ecology', 'name': 'Ecology'}],
-        'popular': <Object>[], 'tags': <Object>[]})
+      ..on('GET /v1/questions/communities', {'home': [{'slug': 'ecology', 'name': 'Ecology',
+        'status': 'approved', 'joined': true}], 'popular': <Object>[],
+        'fields': [{'slug': 'ecology', 'name': 'Ecology', 'from_profile': true}], 'tags': <Object>[]})
+      ..on('GET /v1/questions/communities/ecology', {'slug': 'ecology', 'name': 'Ecology',
+        'status': 'approved', 'joined': true, 'rules': 'Cite your sources.'})
       ..on('GET /v1/questions/similar', {'items': [
         {'id': 'q7', 'title': 'Calibrating cheap soil sensors', 'answer_count': 3, 'answered': true}]})
       ..on('POST /v1/questions', full('q8'))
@@ -234,7 +237,10 @@ void main() {
     check(fake.last('GET /v1/questions/similar').url.queryParameters['title'])
       .equals('How to calibrate soil sensors');
 
-    await tester.tap(find.text('a/ecology'));
+    await tester.tap(find.byKey(const Key('ask-community-ecology')));
+    await tester.pumpAndSettle();
+    expect(find.text('Cite your sources.'), findsOneWidget); // the community's rules, shown when picked
+    await tester.tap(find.byKey(const Key('ask-field-Ecology')));
     await tester.enterText(find.byKey(const Key('ask-tag')), 'sensors');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
@@ -243,7 +249,8 @@ void main() {
     await tester.tap(find.byKey(const Key('ask-submit')));
     await tester.pumpAndSettle();
     check(fake.lastBody('POST /v1/questions')).deepEquals({'title': 'How to calibrate soil sensors',
-      'body': '', 'fields': ['Ecology'], 'tags': ['sensors'], 'audience': 'members', 'anonymous': true});
+      'body': '', 'fields': ['Ecology'], 'tags': ['sensors'], 'audience': 'members', 'anonymous': true,
+      'community': 'ecology'});
     expect(find.text('Question'), findsOneWidget); // replaced by the new question's page
   });
 

@@ -2,16 +2,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/questions.dart';
 import '../services.dart';
+import 'questions_community.dart';
 import 'questions_widgets.dart';
 
 /// One answer or reply with its replies, Reddit style: tap the header or the
 /// thread line beside the replies to collapse the whole subtree.
 class PostTile extends StatefulWidget {
   const PostTile({super.key, required this.questionId, required this.post,
-    required this.onChanged, required this.onReload});
+    required this.onChanged, required this.onReload, this.community});
 
   final String questionId;
   final QuestionPost post;
+
+  /// The question's community slug; admins of it get the admin menu (`can.moderate`).
+  final String? community;
 
   /// A call returned the whole page again (reply, edit, accept).
   final ValueChanged<QuestionFull> onChanged;
@@ -97,14 +101,13 @@ class _PostTileState extends State<PostTile> {
   Widget _header(BuildContext context) {
     final theme = Theme.of(context);
     final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12);
-    final name = _p.author?.label ?? '[deleted]';
     return InkWell(
       key: Key('post-header-${_p.id}'),
       onTap: _toggle,
       child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Wrap(
         spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           if (_collapsed) Text('[+]', style: muted),
-          Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+          ...authorLabel(_p.author, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           Text(agoShort(_p.createdAt) + (_p.editedAt != null ? ' (edited)' : ''), style: muted),
           if (_p.accepted) const SolvedBadge(label: 'Accepted answer'),
           if (_collapsed) Text('${_p.score} points · ${_p.threadSize - 1} replies hidden', style: muted),
@@ -144,6 +147,8 @@ class _PostTileState extends State<PostTile> {
           if (can.delete) const PopupMenuItem(value: 'delete', child: Text('Delete')),
           if (!_p.mine && !_p.gone) const PopupMenuItem(value: 'report', child: Text('Report')),
         ]),
+      if (can.moderate && widget.community != null) CommunityAdminMenu(slug: widget.community!,
+        kind: 'post', targetId: _p.id, removed: _p.status == 'removed', onDone: widget.onReload),
     ]);
   }
 
@@ -173,7 +178,7 @@ class _PostTileState extends State<PostTile> {
           Padding(padding: const EdgeInsets.only(left: 16), child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [for (final r in _p.replies) PostTile(key: ValueKey(r.id),
-              questionId: widget.questionId, post: r,
+              questionId: widget.questionId, post: r, community: widget.community,
               onChanged: widget.onChanged, onReload: widget.onReload)])),
           // The thread line: tap to collapse this post and everything under it.
           Positioned(left: 0, top: 0, bottom: 0, width: 16, child: Semantics(
@@ -192,9 +197,10 @@ class _PostTileState extends State<PostTile> {
 /// A section of top-level posts (answers, or replies on the question itself).
 class PostList extends StatelessWidget {
   const PostList({super.key, required this.questionId, required this.posts,
-    required this.onChanged, required this.onReload});
+    required this.onChanged, required this.onReload, this.community});
 
   final String questionId;
+  final String? community;
   final List<QuestionPost> posts;
   final ValueChanged<QuestionFull> onChanged;
   final Future<void> Function() onReload;
@@ -204,7 +210,7 @@ class PostList extends StatelessWidget {
     children: [for (final p in posts) Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        PostTile(key: ValueKey(p.id), questionId: questionId, post: p,
+        PostTile(key: ValueKey(p.id), questionId: questionId, post: p, community: community,
           onChanged: onChanged, onReload: onReload),
         const Divider(),
       ]))]);

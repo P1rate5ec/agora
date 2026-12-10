@@ -4,19 +4,20 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/questions.dart';
 import '../services.dart';
+import 'questions_community.dart';
 import 'questions_detail.dart';
 import 'questions_widgets.dart';
 
-/// Ask a question (or edit one with [editing]). While the title is typed, similar
-/// questions (`GET /similar?title=`) are shown so the member can open one instead.
+/// Ask a question (or edit one with [editing]) in an optional community. While the title is
+/// typed, similar questions (`GET /similar?title=`) are shown so the member can open one instead.
 class AskQuestionScreen extends StatefulWidget {
   const AskQuestionScreen({super.key, this.editing, this.initialCommunity});
 
-  /// Edit mode: title, body, communities and tags change; audience and anonymity are fixed.
+  /// Edit mode: title, body, fields and tags change; community, audience and anonymity are fixed.
   final QuestionFull? editing;
 
-  /// Pre-selected community name (asking from a community's list).
-  final String? initialCommunity;
+  /// Pre-selected community (asking from a community's list).
+  final QuestionCommunity? initialCommunity;
 
   static const maxFields = 3;
   static const maxTags = 5;
@@ -31,15 +32,15 @@ class _AskQuestionScreenState extends State<AskQuestionScreen> {
   late final _body = TextEditingController(text: widget.editing?.body ?? '');
   final _fieldInput = TextEditingController();
   final _tagInput = TextEditingController();
-  late final List<String> _fields = [
-    ...?widget.editing?.brief.communities.map((c) => c.name),
-    if (widget.editing == null && widget.initialCommunity != null) widget.initialCommunity!,
-  ];
+  late final List<String> _fields = [...?widget.editing?.brief.fields];
+  late QuestionCommunity? _community = widget.editing == null ? widget.initialCommunity : null;
+  QuestionCommunity? _rules; // the picked community with its rules, once loaded
   late final List<String> _tags = [...?widget.editing?.brief.tags];
   String _audience = 'members';
   bool _anonymous = false;
   bool _sending = false;
-  List<QuestionCommunity> _communities = const [];
+  List<QuestionCommunity> _communities = const []; // joined or run, approved
+  List<QuestionField> _profileFields = const [];
   List<SimilarQuestion> _similar = const [];
   Timer? _debounce;
   int _similarSeq = 0;
@@ -53,10 +54,22 @@ class _AskQuestionScreenState extends State<AskQuestionScreen> {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
+    if (_editing) return;
     _api.communities().then((c) {
-      if (mounted) setState(() => _communities = c.all);
+      if (mounted) setState(() { _communities = c.askable; _profileFields = c.fields; });
     }, onError: (Object _) {
-      // The chips are a convenience; fields can still be typed.
+      // The chips are a convenience; fields can still be typed and the question asked without a community.
+    });
+    if (_community != null) _pickCommunity(_community);
+  }
+
+  void _pickCommunity(QuestionCommunity? c) {
+    setState(() { _community = c; _rules = null; });
+    if (c == null) return;
+    _api.community(c.slug).then((full) {
+      if (mounted && _community?.slug == full.slug) setState(() => _rules = full);
+    }, onError: (Object _) {
+      // Rules are shown when they load; asking still works.
     });
   }
 
@@ -120,7 +133,7 @@ class _AskQuestionScreenState extends State<AskQuestionScreen> {
         if (mounted) Navigator.of(context).pop(q);
       } else {
         final q = await _api.ask(title: title, body: _body.text.trim(), fields: _fields, tags: _tags,
-          audience: _audience, anonymous: _anonymous);
+          audience: _audience, anonymous: _anonymous, community: _community?.slug);
         if (mounted) {
           await Navigator.of(context).pushReplacement(MaterialPageRoute<bool>(
             builder: (_) => QuestionDetailScreen(questionId: q.id)));
@@ -149,7 +162,15 @@ class _AskQuestionScreenState extends State<AskQuestionScreen> {
   Widget build(BuildContext context) {
     final muted = TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant, fontSize: 12);
     final canPost = _title.text.trim().length >= AskQuestionScreen.minTitle && !_sending;
-    final suggestions = [for (final c in _communities) if (!_hasField(c.name)) c];
+    final picked = _community;
+    final options = [
+      if (picked != null && !_communities.any((c) => c.slug == picked.slug)) picked,
+      ..._communities,
+    ];
+    final suggestions = <String>{
+      ...?_rules?.fields, ...?picked?.fields, for (final f in _profileFields) f.name,
+    }.where((f) => !_hasField(f)).toList();
+    final rules = _rules?.rules.trim() ?? '';
     return Scaffold(
       appBar: AppBar(title: Text(_editing ? 'Edit question' : 'Ask a question'), actions: [
         TextButton(key: const Key('ask-submit'), onPressed: canPost ? _submit : null,
@@ -166,12 +187,29 @@ class _AskQuestionScreenState extends State<AskQuestionScreen> {
           minLines: 4, maxLines: 12,
           decoration: const InputDecoration(labelText: 'Details (optional)')),
         const SizedBox(height: 8),
-        Text('Communities (up to ${AskQuestionScreen.maxFields})', style: muted),
+        if (_editing) ...[
+          if (widget.editing!.brief.community != null)
+            Text('In ${widget.editing!.brief.community!.label} (cannot be changed)', style: muted),
+        ] else ...[
+          Text('Community (optional)', style: muted),
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            ChoiceChip(key: const Key('ask-community-none'), label: const Text('None'),
+              selected: picked == null, onSelected: (_) => _pickCommunity(null)),
+            for (final c in options) ChoiceChip(key: Key('ask-community-${c.slug}'), label: Text(c.label),
+              selected: picked?.slug == c.slug, onSelected: (_) => _pickCommunity(c)),
+          ]),
+          if (_communities.isEmpty && picked == null) Text(
+            'Join a community from the Questions list to ask there.', style: muted),
+          if (picked != null && rules.isNotEmpty)
+            CommunityRules(community: _rules!, initiallyExpanded: true),
+        ],
+        const SizedBox(height: 8),
+        Text('Fields (up to ${AskQuestionScreen.maxFields})', style: muted),
         Wrap(spacing: 6, runSpacing: 4, children: [
           for (final f in _fields) InputChip(label: Text(f), onDeleted: () => _toggleField(f, false)),
           if (_fields.length < AskQuestionScreen.maxFields)
-            for (final c in suggestions.take(12)) ActionChip(label: Text(c.label),
-              onPressed: () => _toggleField(c.name, true)),
+            for (final f in suggestions.take(12)) ActionChip(key: Key('ask-field-$f'), label: Text(f),
+              onPressed: () => _toggleField(f, true)),
         ]),
         if (_fields.length < AskQuestionScreen.maxFields) TextField(key: const Key('ask-field'),
           controller: _fieldInput, maxLength: 60,

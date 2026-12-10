@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/questions.dart';
 import '../services.dart';
 import 'questions_ask.dart';
+import 'questions_community.dart';
 import 'questions_thread.dart';
 import 'questions_widgets.dart';
 
@@ -127,8 +128,10 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
       const SizedBox(height: 6),
       Text(b.title, style: theme.textTheme.titleLarge),
       const SizedBox(height: 4),
-      Text('${b.author.label} · ${agoShort(b.createdAt)}${b.editedAt != null ? ' (edited)' : ''}',
-        style: muted),
+      Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+        ...authorLabel(b.author, style: muted),
+        Text('${agoShort(b.createdAt)}${b.editedAt != null ? ' (edited)' : ''}', style: muted),
+      ]),
       if (note != null) Padding(padding: const EdgeInsets.only(top: 6),
         child: Text(note, style: muted.copyWith(fontStyle: FontStyle.italic))),
       if (q.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12),
@@ -167,6 +170,9 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
     final q = _q;
     return Scaffold(
       appBar: AppBar(title: const Text('Question'), actions: [
+        if (q != null && q.can.moderate && q.brief.community != null) CommunityAdminMenu(
+          slug: q.brief.community!.slug, kind: 'question', targetId: q.id,
+          removed: q.brief.status == 'removed', onDone: _load),
         if (q != null) PopupMenuButton<String>(
           key: const Key('question-menu'),
           tooltip: 'More', onSelected: _menu,
@@ -196,7 +202,8 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
             if (q.replies.isNotEmpty) ...[
               const Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
                 child: Text('Replies to the question', style: TextStyle(fontWeight: FontWeight.w600))),
-              PostList(questionId: q.id, posts: q.replies, onChanged: _changed, onReload: _load),
+              PostList(questionId: q.id, posts: q.replies, onChanged: _changed, onReload: _load,
+                community: q.brief.community?.slug),
             ],
             Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
               Expanded(child: Text('${q.answers.length} ${q.answers.length == 1 ? 'answer' : 'answers'}',
@@ -214,7 +221,8 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
             const Divider(),
             if (q.answers.isEmpty) const Padding(padding: EdgeInsets.all(24),
               child: Text('No answers yet.', textAlign: TextAlign.center)),
-            PostList(questionId: q.id, posts: q.answers, onChanged: _changed, onReload: _load),
+            PostList(questionId: q.id, posts: q.answers, onChanged: _changed, onReload: _load,
+              community: q.brief.community?.slug),
             const SizedBox(height: 48),
           ])));
   }

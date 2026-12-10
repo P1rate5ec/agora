@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../api/questions.dart';
 import '../services.dart';
 import 'questions_ask.dart';
+import 'questions_community.dart';
+import 'questions_community_request.dart';
 import 'questions_detail.dart';
 import 'questions_widgets.dart';
 
@@ -12,7 +14,8 @@ const _timeLabels = {'day': 'Today', 'week': 'Week', 'month': 'Month', 'year': '
 const _scopeLabels = {'all': 'All', 'home': 'Home', 'following': 'Following', 'mine': 'Mine'};
 
 /// Questions tab: Agora's open-questions forum. Filters (search, scope, sort,
-/// communities) scroll with the list; "Ask" opens the ask form.
+/// communities) scroll with the list; picking a community (`c=`) shows its header;
+/// "Ask" opens the ask form.
 class QuestionsScreen extends StatefulWidget {
   const QuestionsScreen({super.key});
 
@@ -24,7 +27,8 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
   String _scope = 'all';
   String _sort = 'hot';
   String _t = 'week';
-  String? _field; // community slug
+  String? _community; // slug (`c=`)
+  QuestionCommunity? _header; // the picked community, with rules once loaded
   String _q = '';
   final _search = TextEditingController();
 
@@ -34,7 +38,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
   bool _loading = false;
   Object? _error;
   int _seq = 0;
-  List<QuestionCommunity> _communities = const [];
+  List<QuestionCommunity> _rail = const [];
   bool _started = false;
 
   QuestionsClient get _api => AgoraScope.of(context).agora.questions;
@@ -57,17 +61,28 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
   Future<void> _loadCommunities() async {
     try {
       final c = await _api.communities();
-      if (mounted) setState(() => _communities = c.all);
+      if (mounted) setState(() => _rail = c.rail);
     } catch (_) {
       // The community row is optional; the list still works.
     }
+  }
+
+  /// Filters by [c] (or clears the filter) and loads its header with rules.
+  void _pick(QuestionCommunity? c) {
+    _set(() { _community = c?.slug; _header = c; });
+    if (c == null) return;
+    _api.community(c.slug).then((full) {
+      if (mounted && _community == full.slug) setState(() => _header = full);
+    }, onError: (Object _) {
+      // The header keeps the card it has.
+    });
   }
 
   Future<void> _reload({bool more = false}) async {
     final seq = ++_seq;
     setState(() { _loading = true; if (!more) _error = null; });
     try {
-      final page = await _api.list(scope: _scope, sort: _sort, t: _t, field: _field, q: _q,
+      final page = await _api.list(scope: _scope, sort: _sort, t: _t, community: _community, q: _q,
         cursor: more ? (_next ?? 0) : 0);
       if (!mounted || seq != _seq) return;
       setState(() {
@@ -93,21 +108,16 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
   }
 
   Future<void> _ask() async {
-    final slug = _field;
-    final name = slug == null ? null
-      : _communities.where((c) => c.slug == slug).map((c) => c.name).firstOrNull;
+    final h = _header;
     await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (_) => AskQuestionScreen(initialCommunity: name)));
+      builder: (_) => AskQuestionScreen(initialCommunity: h != null && h.approved ? h : null)));
     if (mounted) await _reload();
   }
 
-  Future<void> _join(QuestionCommunity c) async {
-    try {
-      await _api.joinCommunity(c.slug, on: !c.joined);
-      await _loadCommunities();
-    } catch (e) {
-      if (mounted) await showQuestionsError(context, e);
-    }
+  Future<void> _requestCommunity() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => const RequestCommunityScreen()));
+    if (mounted) await _loadCommunities();
   }
 
   Widget _chips(List<Widget> chips) => SingleChildScrollView(
@@ -116,7 +126,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
     child: Row(children: [for (final c in chips) Padding(padding: const EdgeInsets.only(right: 6), child: c)]));
 
   Widget _filters(BuildContext context) {
-    final selected = _communities.where((c) => c.slug == _field).firstOrNull;
+    final header = _header;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       Padding(padding: const EdgeInsets.fromLTRB(12, 12, 12, 4), child: TextField(
         key: const Key('questions-search'), controller: _search, textInputAction: TextInputAction.search,
@@ -133,19 +143,17 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
       if (_sort == 'top' || _sort == 'controversial') _chips([for (final e in _timeLabels.entries)
         ChoiceChip(key: Key('time-${e.key}'), label: Text(e.value), selected: _t == e.key,
           onSelected: (_) => _set(() => _t = e.key))]),
-      if (_communities.isNotEmpty) _chips([
+      _chips([
         ChoiceChip(key: const Key('community-all'), label: const Text('All communities'),
-          selected: _field == null, onSelected: (_) => _set(() => _field = null)),
-        for (final c in _communities) ChoiceChip(key: Key('community-${c.slug}'),
-          label: Text(c.label), selected: _field == c.slug,
-          onSelected: (_) => _set(() => _field = _field == c.slug ? null : c.slug)),
+          selected: _community == null, onSelected: (_) => _pick(null)),
+        for (final c in _rail) ChoiceChip(key: Key('community-${c.slug}'),
+          label: Text(c.label), selected: _community == c.slug,
+          onSelected: (_) => _pick(_community == c.slug ? null : c)),
+        ActionChip(key: const Key('community-request'), avatar: const Icon(Icons.add, size: 16),
+          label: const Text('Request a community'), onPressed: _requestCommunity),
       ]),
-      if (selected != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
-        Expanded(child: Text('${selected.label} · ${selected.name}',
-          style: const TextStyle(fontWeight: FontWeight.w600))),
-        OutlinedButton(key: const Key('community-join'), onPressed: () => _join(selected),
-          child: Text(selected.joined ? 'Leave' : 'Join')),
-      ])),
+      if (header != null) CommunityHeader(key: ValueKey('header-${header.slug}'), community: header,
+        onChanged: (c) { setState(() => _header = c); _loadCommunities(); }),
       const Divider(),
     ]);
   }
@@ -167,6 +175,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
           ? 'Home shows questions from your communities. Join one, or add fields to your profile.'
           : _scope == 'following' ? 'Questions you follow appear here.'
           : _scope == 'mine' ? 'Questions you ask appear here.'
+          : _community != null ? 'No questions in a/$_community yet. Ask the first one.'
           : 'No questions here yet. Ask the first one.',
         textAlign: TextAlign.center));
     }
@@ -187,7 +196,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
           ?status,
           for (final q in _items) ...[
             QuestionTile(key: ValueKey(q.id), question: q, onTap: () => _open(q),
-              onCommunity: (c) => _set(() => _field = c.slug)),
+              onCommunity: (c) => _pick(_rail.where((r) => r.slug == c.slug).firstOrNull ?? c)),
             const Divider(),
           ],
           if (_next != null) Padding(padding: const EdgeInsets.all(12), child: Center(child: TextButton(
@@ -223,7 +232,8 @@ class QuestionTile extends StatelessWidget {
           Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
             for (final c in q.communities) CommunityTag(c,
               onTap: onCommunity == null ? null : () => onCommunity!(c)),
-            Text('${q.author.label} · ${agoShort(q.createdAt)}', style: muted),
+            ...authorLabel(q.author, style: muted),
+            Text(agoShort(q.createdAt), style: muted),
           ]),
           const SizedBox(height: 4),
           Text(q.title, style: theme.textTheme.titleMedium),

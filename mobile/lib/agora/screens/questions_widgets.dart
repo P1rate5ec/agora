@@ -226,3 +226,68 @@ Future<bool> confirmQuestionsDialog(BuildContext context, String title, String b
       TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
       FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(action)),
     ])) == true;
+
+/// Small rank chip from Radiants next to a name (`author.flair.label`); nothing when there is none.
+class FlairChip extends StatelessWidget {
+  const FlairChip(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 5),
+      decoration: BoxDecoration(color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(AgoraBrand.radiusSm)),
+      child: Text(label, style: TextStyle(fontSize: 11, color: scheme.onSecondaryContainer)));
+  }
+}
+
+/// Name, then the flair chip when the author has one (never on anonymous authors: the model drops it).
+List<Widget> authorLabel(QuestionAuthor? a, {TextStyle? style, String suffix = ''}) => [
+  Text('${a?.label ?? '[deleted]'}$suffix', style: style),
+  if (a?.flair != null) FlairChip(a!.flair!),
+];
+
+/// Asks for an optional reason; returns it (possibly empty), or null when cancelled.
+Future<String?> reasonDialog(BuildContext context, {required String title, String? body,
+    required String action, int maxLength = 200}) =>
+  showDialog<String>(context: context, builder: (_) => _ReasonDialog(title: title, body: body,
+    action: action, maxLength: maxLength));
+
+class _ReasonDialog extends StatefulWidget {
+  const _ReasonDialog({required this.title, this.body, required this.action, required this.maxLength});
+
+  final String title;
+  final String? body;
+  final String action;
+  final int maxLength;
+
+  @override
+  State<_ReasonDialog> createState() => _ReasonDialogState();
+}
+
+class _ReasonDialogState extends State<_ReasonDialog> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.title),
+    content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (widget.body != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text(widget.body!)),
+      TextField(key: const Key('reason-text'), controller: _text, maxLength: widget.maxLength,
+        maxLines: 3, minLines: 1, decoration: const InputDecoration(hintText: 'Reason (shown to the writer)')),
+    ]),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(key: const Key('reason-confirm'), onPressed: () => Navigator.pop(context, _text.text.trim()),
+        child: Text(widget.action)),
+    ]);
+}
