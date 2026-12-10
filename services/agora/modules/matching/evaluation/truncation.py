@@ -27,7 +27,7 @@ from agora.core.models import User
 
 from .. import fingerprint
 from .dataset import Split
-from .harness import RecordingEmbedder, evaluation_world, use_embedder
+from .harness import RecordingEmbedder, _batch_embed, evaluation_world, use_embedder
 
 DEFAULT_CUT = 512
 
@@ -65,8 +65,10 @@ def truncation_report(texts: list[str], embedder: Embedder, tokenizer: Tokenizer
     long_idx = [i for i, c in enumerate(counts) if c > cut]
     cos: list[float] = []
     if long_idx:
-        full = embedder.embed([texts[i] for i in long_idx])
-        short = embedder.embed([tokenizer.decode(ids[i][:cut]) for i in long_idx])
+        full_texts = [texts[i] for i in long_idx]
+        short_texts = [tokenizer.decode(ids[i][:cut]) for i in long_idx]
+        vecs = _batch_embed(embedder, full_texts + short_texts)  # memory-bounded: long texts go one at a time
+        full, short = [vecs[t] for t in full_texts], [vecs[t] for t in short_texts]
         cos = [cosine(a, b) for a, b in zip(full, short, strict=True)]
     return {
         "n_texts": len(texts), "cut_tokens": cut, "model_max_length": limit,

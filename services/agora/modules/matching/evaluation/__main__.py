@@ -54,7 +54,9 @@ def _systems(names: list[str], model: str):
                 continue
             from agora.core.embeddings_local import FastEmbedEmbedder
 
-            emb = FastEmbedEmbedder(name, s.embedding_dim, cache_dir=s.embedding_cache_dir or None)
+            from .harness import MemoEmbedder
+
+            emb = MemoEmbedder(FastEmbedEmbedder(name, s.embedding_dim, cache_dir=s.embedding_cache_dir or None))
             out.append(System(n, "production", emb, name, s.embedding_dim))
         else:
             raise SystemExit(f"unknown system {n!r} (random, random-same-field, hashing, model)")
@@ -92,7 +94,6 @@ def cmd_truncation(a: argparse.Namespace, ds, cutoff: int) -> int:
     from agora.core.embeddings_local import FastEmbedEmbedder
 
     from .dataset import temporal_split
-    from .harness import CachedEmbedder
     from .truncation import (
         load_fastembed_tokenizer,
         record_fingerprint_texts,
@@ -115,7 +116,7 @@ def cmd_truncation(a: argparse.Namespace, ds, cutoff: int) -> int:
     texts = record_fingerprint_texts(split, a.truncation_sample, seed=a.seed)
     emb = FastEmbedEmbedder(name, s.embedding_dim, cache_dir=s.embedding_cache_dir or None)
     tok = load_fastembed_tokenizer(name, s.embedding_cache_dir or None)
-    report = truncation_report(texts, CachedEmbedder(emb, {}), tok)
+    report = truncation_report(texts, emb, tok)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "truncation.json").write_text(json.dumps(report, indent=2, sort_keys=True), encoding="utf-8")

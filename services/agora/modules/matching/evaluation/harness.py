@@ -119,14 +119,57 @@ class ProductionRun:
     seconds_ranking: float = 0.0
 
 
-def _batch_embed(embedder: Embedder, texts: list[str], batch: int = 64) -> dict[str, list[float]]:
-    unique = list(dict.fromkeys(texts))
+# Memory bound for one embedding call. fastembed pads a batch to its longest text and attention memory grows with
+# batch x length^2; nomic-embed-text-v1.5 accepts 8192 tokens, and batches of 32 long fingerprint texts asked for
+# more than 20 GB on the test server (kernel OOM kill, 2026-12-10). One text of 8192 tokens is the budget: what
+# production itself spends, since it embeds one fingerprint at a time (`embed_one`).
+TOKEN_BUDGET = 8192 ** 2
+MAX_BATCH = 32
+
+
+def est_tokens(text: str) -> int:
+    """Conservative token estimate (about 3 characters per token; English abstracts run nearer 4.5)."""
+    return len(text) // 3 + 1
+
+
+def token_batches(texts: list[str], budget: int = TOKEN_BUDGET, max_batch: int = MAX_BATCH) -> list[list[str]]:
+    """Group texts (sorted by length) so that batch size x (longest estimated tokens)^2 stays within `budget`;
+    a text over the budget on its own goes alone."""
+    out: list[list[str]] = []
+    cur: list[str] = []
+    for t in sorted(texts, key=len):
+        longest = max(est_tokens(t), *(est_tokens(x) for x in cur)) if cur else est_tokens(t)
+        if cur and (len(cur) + 1 > max_batch or (len(cur) + 1) * longest ** 2 > budget):
+            out.append(cur)
+            cur = []
+        cur.append(t)
+    if cur:
+        out.append(cur)
+    return out
+
+
+def _batch_embed(embedder: Embedder, texts: list[str]) -> dict[str, list[float]]:
     out: dict[str, list[float]] = {}
-    for i in range(0, len(unique), batch):
-        chunk = unique[i:i + batch]
+    for chunk in token_batches(list(dict.fromkeys(texts))):
         for t, v in zip(chunk, embedder.embed(chunk), strict=True):
             out[t] = v
     return out
+
+
+class MemoEmbedder:
+    """Wraps the real model so that a text is embedded once per process (the main run and the cold-network
+    run fingerprint the same texts); new texts are embedded in memory-bounded batches."""
+
+    def __init__(self, inner: Embedder) -> None:
+        self.inner = inner
+        self.dim = inner.dim
+        self.memo: dict[str, list[float]] = {}
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        missing = [t for t in dict.fromkeys(texts) if t not in self.memo]
+        if missing:
+            self.memo.update(_batch_embed(self.inner, missing))
+        return [self.memo[t] for t in texts]
 
 
 def run_production(split: Split, embedder: Embedder, queries: list[str], ks: tuple[int, ...] = (10, 20),
