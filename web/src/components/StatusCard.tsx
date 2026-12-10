@@ -9,6 +9,7 @@ import { Avatar, timeAgo } from "./ui";
 import { CodeText } from "./CodeBlock";
 import { ConfirmButton } from "./Confirm";
 import { Composer } from "./feed/Composer";
+import { LessNote, WhyThisPost } from "./feed/WhyThisPost";
 import { Glyph } from "./Glyph";
 import { ReportPostForm } from "./feed/ReportPost";
 
@@ -39,6 +40,8 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
   // The reply box (and its own message) closes once the reply is posted, so the card says so itself.
   const [replied, setReplied] = useState(false);
   const [open, setOpen] = useState(detail || !initial.spoiler_text);
+  // For you feedback given on this card ("less" folds the card into a note with Undo).
+  const [feedback, setFeedback] = useState<"less" | "more" | null>(null);
   // A reloaded list brings fresh counts and state from the server (adjust state on a new prop, no effect needed).
   const [seen, setSeen] = useState(initial);
   if (seen !== initial) {
@@ -92,6 +95,7 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
   }
 
   const threadHref = `/home/post/${encodeURIComponent(s.id)}`;
+  if (feedback === "less") return <LessNote statusId={s.id} onUndo={() => setFeedback(null)} />;
   return (
     <article className="card post" aria-labelledby={`p-${s.id}-who`}>
       {(s.boosted_by || s.timeline_id) && (
@@ -149,6 +153,7 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
         )}
         {s.mine && <ConfirmButton label={t("post.delete")} question={t("post.deleteAsk")} yesLabel={t("post.delete")} onConfirm={remove} className="btn-sm act" />}
       </div>
+      {s.why && !s.mine && !detail && <WhyThisPost statusId={s.id} why={s.why} name={name} feedback={feedback} onFeedback={setFeedback} />}
       <p className="sr-only" aria-live="polite">{pending.size ? t("post.working") : ""}</p>
       {err && <p role="alert" className="alert alert-error small">{err}</p>}
       {reporting && <ReportPostForm statusId={s.id} onDone={(m) => { setReporting(false); setNote(m); }} />}
