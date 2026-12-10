@@ -26,6 +26,7 @@ class TokenCappedEmbedder:
     def __init__(self, inner: Embedder, tokenizer: TokenizerLike, max_tokens: int = 512) -> None:
         self.inner, self.tok, self.max_tokens = inner, tokenizer, max_tokens
         self.dim = inner.dim
+        self.similarity_floor = getattr(inner, "similarity_floor", 0.0)
 
     def _cap(self, text: str) -> str:
         ids = self.tok.encode(text)
@@ -47,6 +48,7 @@ class ChunkAverageEmbedder:
     def __init__(self, inner: Embedder, tokenizer: TokenizerLike, chunk: int = 512) -> None:
         self.inner, self.tok, self.chunk = inner, tokenizer, chunk
         self.dim = inner.dim
+        self.similarity_floor = getattr(inner, "similarity_floor", 0.0)
 
     def chunks(self, text: str) -> list[str]:
         ids = self.tok.encode(text)

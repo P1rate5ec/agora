@@ -119,6 +119,11 @@ def render_markdown(r: dict[str, Any]) -> str:
             lines.append(f"Diagnostics: top-10 equal to full re-rank top-10 in "
                          f"{_f(d['share_top10_equal_to_full_rerank_top10'])} of queries; list-length mismatches: "
                          f"{d['queries_where_full_list_length_differs_from_candidate_count']}.")
+            rc = d.get("random_pair_cosine") or {}
+            if rc:
+                lines.append(f"Random-pair cosine: median {_f(rc.get('median'))} (p10 {_f(rc.get('p10'))}, p90 "
+                             f"{_f(rc.get('p90'))}); similarity floor used in ranking: "
+                             f"{_f(d.get('similarity_floor_used', 0.0))}.")
     if r["prior_check"]:
         lines += ["", "## Known collaborators (cold network: nobody connected yet)", ""]
         for name, pc in r["prior_check"].items():

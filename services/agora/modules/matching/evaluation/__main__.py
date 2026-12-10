@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import re
 import sys
 from pathlib import Path
@@ -28,7 +29,7 @@ def _quiet_logs() -> None:
         logging.getLogger(name).setLevel(logging.WARNING)
 
 
-def _systems(names: list[str], model: str):
+def _systems(names: list[str], model: str, vector_cache: str = ""):
     from agora.core.config import get_settings
     from agora.core.embeddings import HashingEmbedder
 
@@ -69,13 +70,18 @@ def _systems(names: list[str], model: str):
                 base = cls(base, tok, int(size))  # type: ignore[assignment]
                 label = (f"{name} (first {size} tokens only)" if kind == "cap"
                          else f"{name} ({size}-token chunks, vectors averaged)")
-            out.append(System(n, "production", MemoEmbedder(base), label, s.embedding_dim))
+            disk = os.path.join(vector_cache, f"{n}.vectors.json") if vector_cache else None
+            out.append(System(n, "production", MemoEmbedder(base, disk), label, s.embedding_dim))
         else:
             raise SystemExit(f"unknown system {n!r} (random, random-same-field, hashing, model, model-capN, model-chunkN)")
     return out
 
 
 def cmd_evaluate(a: argparse.Namespace) -> int:
+    if a.sim_floor is not None:
+        from .. import ranking
+
+        ranking.SIM_FLOOR = a.sim_floor
     from agora.main import load_modules
 
     from .evaluate import evaluate
@@ -88,7 +94,7 @@ def cmd_evaluate(a: argparse.Namespace) -> int:
         raise SystemExit("--cutoff is required for this dataset")
     if a.check_truncation:
         return cmd_truncation(a, ds, int(cutoff))
-    result = evaluate(ds, _systems(a.systems.split(","), a.model), cutoff=int(cutoff), horizon=a.horizon,
+    result = evaluate(ds, _systems(a.systems.split(","), a.model, a.vector_cache), cutoff=int(cutoff), horizon=a.horizon,
                       max_team=a.max_team, min_pre_works=a.min_pre_works, reps=a.bootstrap, seed=a.seed,
                       max_queries=a.max_queries, prior_check=not a.no_prior_check, log=_log)
     out = Path(a.out)
@@ -198,6 +204,10 @@ def main(argv: list[str] | None = None) -> int:
                    help="compare the first N tokens (not the whole text) with the first 512: whole ~8k-token texts "
                         "need >10 GB each on CPU")
     e.add_argument("--truncation-compare", type=int, default=0, help="embed at most N long texts for the cosine")
+    e.add_argument("--vector-cache", default="", help="folder for model vectors (one JSON per system, keyed by text "
+                   "SHA-256): a rerun that only changes ranking settings skips the embedding")
+    e.add_argument("--sim-floor", type=float, default=None,
+                   help="override the model's similarity floor in ranking.calibrate (experiments only)")
     e.add_argument("--out", default=str(DEFAULT_OUT))
     e.set_defaults(func=cmd_evaluate)
     b = sub.add_parser("build-dataset", help="pull a dense OpenAlex slice (network; cached on disk)")

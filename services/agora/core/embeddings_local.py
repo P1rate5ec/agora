@@ -23,6 +23,10 @@ _PREFIXES = {
 }
 
 
+# Cosine of two unrelated texts for each model (matching calibrates similarity against it: matching/ranking.py).
+# Measured on real OpenAlex fingerprint texts (docs/matching-evaluation.md); models not listed use 0.
+SIMILARITY_FLOORS: dict[str, float] = {}
+
 # Fallback piece size in characters when the model's tokenizer cannot be read (about 512 tokens of English prose).
 _FALLBACK_CHUNK_CHARS = 2000
 
@@ -81,6 +85,7 @@ class FastEmbedEmbedder:
         self.cache_dir = cache_dir
         self.batch_size = batch_size
         self.chunk_tokens = chunk_tokens
+        self.similarity_floor = SIMILARITY_FLOORS.get(model, 0.0)
         self._model: Any = None
         self._chunker: _Chunker | None = None
 
