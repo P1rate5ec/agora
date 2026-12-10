@@ -277,6 +277,9 @@ services:
     environment:
       <<: *agora-base
       DOCKER_HOST: ${AGORA_EXEC_DOCKER_HOST:-}
+      # Not in agora-base, but the production settings check refuses to start without Agora's own Jitsi (found on
+      # the test server 2026-12-10: exec-worker restarted forever with the meet.jit.si default).
+      AGORA_JITSI_BASE_URL: ${PUBLIC_SCHEME}://meet.${DOMAIN}
     command: ["python", "-m", "agora.worker", "--poll", "30", "--only", "@exec"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
