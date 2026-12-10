@@ -6,7 +6,7 @@ import { EmptyState } from "@/components/ui";
 import { MembershipBadge } from "@/components/groups/MembershipState";
 
 export const TYPE_LABELS: Record<SearchType, string> = {
-  all: "All", people: "People", groups: "Groups", posts: "Posts", papers: "Papers", messages: "Your chats",
+  all: "All", people: "People", groups: "Groups", posts: "Posts", questions: "Questions", papers: "Papers", messages: "Your chats",
 };
 const ORDER: ResultType[] = ["people", "groups", "posts", "papers", "messages"];
 const PER_TYPE_IN_ALL = 5;

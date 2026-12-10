@@ -5,6 +5,7 @@ import 'screens/discover.dart';
 import 'screens/home_feed.dart';
 import 'screens/notifications.dart';
 import 'screens/profile.dart';
+import 'screens/questions.dart';
 import 'screens/groups.dart';
 import 'screens/requests.dart';
 import 'screens/settings.dart';
@@ -15,7 +16,8 @@ import 'widgets/agora_glyph.dart';
 
 export 'push/push.dart' show AgoraTab;
 
-/// Bottom-navigation shell: Agora tabs next to Zulip's chat UI.
+/// Bottom-navigation shell: Agora tabs (Home, Discover, Questions, Chats, Notifications,
+/// Profile) next to Zulip's chat UI. Questions is launch core: never gated by launch features.
 ///
 /// [chats] is Zulip's own app (`ZulipApp`), hosted unmodified in the Chats tab;
 /// tests pass a placeholder. Tabs are kept alive in an IndexedStack so the
@@ -64,6 +66,7 @@ class _AgoraShellState extends State<AgoraShell> {
   static const _titles = {
     AgoraTab.home: 'Home',
     AgoraTab.discover: 'Discover',
+    AgoraTab.questions: 'Questions',
     AgoraTab.notifications: 'Notifications',
     AgoraTab.profile: 'Profile',
   };
@@ -90,6 +93,7 @@ class _AgoraShellState extends State<AgoraShell> {
         children: [
           const HomeFeedScreen(),
           const _DiscoverTab(),
+          const QuestionsScreen(),
           widget.chats,
           const NotificationsScreen(),
           const ProfileScreen(),
@@ -100,6 +104,7 @@ class _AgoraShellState extends State<AgoraShell> {
         destinations: const [
           NavigationDestination(icon: AgoraGlyph('voice'), label: 'Home'),
           NavigationDestination(icon: AgoraGlyph('seek'), label: 'Discover'),
+          NavigationDestination(icon: AgoraGlyph('question'), label: 'Questions'),
           NavigationDestination(icon: AgoraGlyph('talk'), label: 'Chats'),
           NavigationDestination(icon: AgoraGlyph('report'), label: 'Notifications'),
           NavigationDestination(icon: AgoraGlyph('person'), label: 'Profile'),

@@ -42,7 +42,7 @@ def allow_action(db: Session, user_id: str, action: str, limit: int, per_seconds
 
 
 def report(db: Session, reporter_id: str, kind: str, target_id: str, reason: str, details: str = "") -> str:
-    """File a report into the moderation queue. Returns the report id. kind: user|chat_message|feed_status|profile|group|agent|other."""
+    """File a report into the moderation queue. Returns the report id. kind: user|chat_message|feed_status|profile|group|agent|question|question_post|other."""
     return service.create_report(db, reporter_id, kind, target_id, reason, details).id
 
 

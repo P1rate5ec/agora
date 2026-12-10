@@ -77,13 +77,13 @@ describe("AppShell", () => {
     expect(screen.queryByRole("link", { name: /Idea Vault/ })).toBeNull();
   });
 
-  it("mobile shell: five-item bottom nav, unread dot label, and a menu drawer that closes on Escape (Kimi M7)", async () => {
+  it("mobile shell: six-item bottom nav (Questions joined the core 2026-12-10), unread dot label, and a menu drawer that closes on Escape (Kimi M7)", async () => {
     setSession(devSession("u_ada"));
     const user = userEvent.setup();
     render(<AuthProvider><AppShell><p>content</p></AppShell></AuthProvider>);
     const bottom = await screen.findByRole("navigation", { name: "Primary" });
     const links = within(bottom).getAllByRole("link");
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/home", "/discover", "/requests", "/chats", "/notifications"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/home", "/discover", "/requests", "/questions", "/chats", "/notifications"]);
     expect(within(bottom).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     expect(await within(bottom).findByRole("link", { name: "Alerts, 2 unread" })).toHaveAttribute("href", "/notifications");
     const menu = screen.getByRole("button", { name: "Menu" });

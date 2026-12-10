@@ -40,7 +40,8 @@ describe("ThemeToggle", () => {
 describe("PageHeader", () => {
   it("numbers main sections, marks them with a kanji, and keeps one real heading", () => {
     expect(sectionFor("/discover")).toMatchObject({ n: "02", label: "Discover", glyph: "seek" });
-    expect(sectionFor("/chats/g1")).toMatchObject({ n: "04", label: "Chats & groups" });
+    expect(sectionFor("/chats/g1")).toMatchObject({ n: "05", label: "Chats & groups" });
+    expect(sectionFor("/questions/q1")).toMatchObject({ n: "04", label: "Questions", glyph: "question" });
     expect(sectionFor("/notifications")?.glyph).toBe("report");
     expect(sectionFor("/vault")).toMatchObject({ n: "·", label: "Trust and deals", glyph: "storehouse" });
     expect(sectionFor("/nowhere")).toBeNull();

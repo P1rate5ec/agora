@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "../styles/questions.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { headers } from "next/headers";
 import { RuntimeConfig } from "./RuntimeConfig";

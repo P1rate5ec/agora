@@ -109,6 +109,7 @@ const Map<String, String> agoraRouteGlyphs = {
   '/home': 'voice',
   '/discover': 'seek',
   '/requests': 'bond',
+  '/questions': 'question',
   '/chats': 'talk',
   '/surveys': 'question',
   '/secure': 'key',

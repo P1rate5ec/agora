@@ -28,11 +28,11 @@ describe("release-driven navigation", () => {
     expect(f.modules.vault).toBeUndefined();
   });
 
-  it("five primary workflows; non-core destinations and tools are not linked at launch", async () => {
+  it("six primary workflows (Questions added by the founder 2026-12-10); non-core destinations and tools are not linked at launch", async () => {
     shell();
     const nav = await screen.findByRole("navigation", { name: "Main" });
     await within(nav).findByRole("link", { name: "Governance" }); // core tool (governance, non-money)
-    expect(PRIMARY_NAV.map((n) => n.href)).toEqual(["/home", "/discover", "/requests", "/chats", "/notifications"]);
+    expect(PRIMARY_NAV.map((n) => n.href)).toEqual(["/home", "/discover", "/requests", "/questions", "/chats", "/notifications"]);
     for (const name of ["Idea Vault", "Secure messages", "Surveys & polls", "Startups & business", "Reputation",
       "Connect your AI", "Escrow deals", "Wallet and split plans", "Missing Piece", "Paper Rooms"]) {
       expect(within(nav).queryByRole("link", { name: new RegExp(name) }), name).toBeNull();

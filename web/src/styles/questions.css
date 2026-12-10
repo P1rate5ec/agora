@@ -1,0 +1,92 @@
+/* Questions (the open-questions forum, Reddit style) in the Agora Dusk look: hairlines, no fills, JetBrains Mono,
+   purple for your own vote up, pink for your own vote down, green for the accepted answer. */
+.q-layout { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: var(--space-6); align-items: start; }
+.q-rail { position: sticky; top: var(--space-5); border-left: 1px solid var(--line-1); padding-left: var(--space-5); }
+.q-rail-mobile { display: none; }
+.q-rail-row { display: flex; align-items: center; gap: var(--space-2); }
+.q-rail-link { flex: 1; min-width: 0; overflow-wrap: anywhere; background: none; border: 0; padding: 4px 0; color: var(--text); cursor: pointer; font: inherit; text-align: left; }
+.q-rail-link:hover, .q-rail-link.q-active { color: var(--primary); }
+.q-chips { display: flex; gap: var(--space-2); overflow-x: auto; padding-bottom: 4px; }
+.q-chips .tag { cursor: pointer; white-space: nowrap; background: none; font: inherit; font-size: 13px; color: var(--text); }
+.q-search input { flex: 1; min-width: 0; }
+.q-sorts { flex-wrap: wrap; gap: var(--space-2); }
+@media (max-width: 480px) { .q-sorts { flex-wrap: nowrap; overflow-x: auto; } .q-sorts .btn { flex: none; } }
+.q-list { display: flex; flex-direction: column; }
+.q-card, .q-question { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-4) 0; border-bottom: 1px solid var(--line-1); }
+.q-card-main { min-width: 0; }
+.q-card-top, .q-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.q-title { font-size: 17px; margin: 4px 0; line-height: 1.35; overflow-wrap: anywhere; }
+.q-title a { color: var(--text); text-decoration: none; }
+.q-title a:hover { color: var(--primary); text-decoration: underline; }
+.q-title-lg { font-size: 24px; line-height: 1.3; margin: 4px 0 var(--space-2); overflow-wrap: anywhere; }
+.q-excerpt { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+.q-community { color: var(--orange); text-decoration: none; font-weight: 500; }
+.q-community:hover { text-decoration: underline; }
+.q-communities { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+.q-count { color: var(--muted); }
+.q-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); }
+.q-author { color: var(--text); font-weight: 500; }
+.q-anon { font-style: italic; color: var(--muted); }
+.q-votes { display: flex; flex-direction: column; align-items: center; gap: 0; line-height: 1; }
+.q-votes-h { flex-direction: row; gap: 4px; }
+.q-arrow { background: none; border: 1px solid transparent; color: var(--muted); cursor: pointer; min-width: 32px; min-height: 32px; font-size: 13px; border-radius: var(--radius); }
+.q-arrow:hover:not(:disabled) { border-color: var(--line-2); color: var(--text); }
+.q-arrow:disabled { cursor: default; opacity: 0.5; }
+.q-up[aria-pressed="true"] { color: var(--primary); }
+.q-down[aria-pressed="true"] { color: var(--pink); }
+.q-score { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 2ch; text-align: center; font-size: 14px; }
+.q-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
+.q-code { white-space: pre; overflow-x: auto; background: var(--agora-code-bg, var(--surface-2)); color: var(--agora-code-fg, var(--text));
+  border: 1px solid var(--line-1); padding: var(--space-3); margin: var(--space-2) 0; font-family: var(--mono); font-size: 13px; }
+.q-actions { flex-wrap: wrap; gap: 2px; align-items: center; }
+.q-actions .btn-sm { min-height: 32px; padding: 4px 10px; }
+.q-composer textarea { width: 100%; font-family: var(--mono); }
+.q-similar { border-color: var(--warning); }
+.q-ask input:not([type]), .q-ask input[type="text"], .q-ask textarea { width: 100%; }
+/* Comment tree: a thread line on the left of every post; clicking it collapses the subtree. */
+.q-tree { list-style: none; margin: 0; padding: 0; }
+.q-tree .q-tree { margin-left: 0; }
+.q-post { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 0 var(--space-2); margin-top: var(--space-3); }
+.q-line { grid-row: 1 / span 2; width: 18px; padding: 0; border: 0; background: none; cursor: pointer; position: relative; min-height: 24px; }
+.q-line::before { content: ""; position: absolute; left: 8px; top: 26px; bottom: 0; border-left: 1px solid var(--line-2); }
+.q-line:hover::before, .q-line:focus-visible::before { border-left: 2px solid var(--primary); }
+.q-collapsed .q-line::before { display: none; }
+.q-post-main { min-width: 0; }
+.q-post-head { display: flex; align-items: baseline; gap: var(--space-2); }
+.q-post-head .q-meta { min-width: 0; }
+.q-toggle { background: none; border: 0; padding: 0; color: var(--muted); cursor: pointer; font-family: var(--mono); }
+.q-accepted > .q-post-main { border-left: 2px solid var(--green); padding-left: var(--space-3); }
+.q-report { margin-top: var(--space-2); }
+@media (max-width: 1100px) {
+  .q-layout { grid-template-columns: minmax(0, 1fr); }
+  .q-rail { display: none; }
+  .q-rail-mobile { display: block; }
+}
+@media (max-width: 480px) {
+  .q-card, .q-question { grid-template-columns: 34px minmax(0, 1fr); gap: var(--space-2); }
+  .q-post { grid-template-columns: 14px minmax(0, 1fr); }
+  .q-line { width: 14px; }
+  .q-line::before { left: 6px; }
+  .q-title-lg { font-size: 20px; }
+}
+@media (max-width: 480px) {
+  .q-post[data-flat] > .q-post-main > .q-tree { margin-left: -22px; }
+}
+.q-chips .tag { text-transform: none; letter-spacing: 0; }
+
+/* Communities: header, research-field links, flair, admin tools */
+.q-community-head { gap: var(--space-2); border-left: 3px solid var(--orange); }
+.q-community-name { margin: 0; font-size: 1.15rem; }
+.q-admin-note { color: var(--primary); }
+.q-fields { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+.q-field { color: var(--muted); text-decoration: none; }
+.q-field:hover { text-decoration: underline; color: var(--text); }
+.q-flair { font-size: 0.72rem; padding: 0 6px; border-color: var(--pink); color: var(--pink); }
+.q-mod { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.q-mod-form { flex-basis: 100%; gap: var(--space-2); }
+.q-mod-form input { width: 100%; }
+.q-rules { margin-top: var(--space-2); }
+.q-rules summary { cursor: pointer; }
+.q-mod .btn { text-transform: none; letter-spacing: 0; }
+.q-slug { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.q-slug input { flex: 1; min-width: 0; }

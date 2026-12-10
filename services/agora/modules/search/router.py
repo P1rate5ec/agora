@@ -13,7 +13,7 @@ from . import service
 
 router = APIRouter(prefix="/search", tags=["search"])
 
-SearchType = Literal["all", "people", "groups", "posts", "papers", "messages"]
+SearchType = Literal["all", "people", "groups", "posts", "questions", "papers", "messages"]
 
 
 @router.get("")

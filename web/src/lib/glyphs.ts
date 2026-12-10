@@ -104,6 +104,7 @@ export const ROUTE_GLYPHS: Record<string, GlyphName> = {
   "/home": "voice",
   "/discover": "seek",
   "/requests": "bond",
+  "/questions": "question",
   "/chats": "talk",
   "/surveys": "question",
   "/secure": "key",

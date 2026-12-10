@@ -2,6 +2,7 @@ import 'agora_models.dart';
 import 'feed_models.dart';
 import 'json_http.dart';
 import 'mvp_models.dart';
+import 'questions.dart';
 
 /// Client for our FastAPI services, mounted under `/v1`.
 ///
@@ -12,6 +13,9 @@ class AgoraClient {
   final JsonHttp http;
 
   static const _v = '/v1';
+
+  /// Questions forum (`/v1/questions`, api/questions.dart).
+  late final QuestionsClient questions = QuestionsClient(http);
 
   // ---- account ----------------------------------------------------------
 

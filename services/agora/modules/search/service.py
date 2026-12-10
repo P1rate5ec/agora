@@ -13,7 +13,7 @@ from agora.core.models import User
 from . import content, people
 from .deps import lazy, log
 
-TYPES = ("people", "groups", "posts", "papers", "messages")
+TYPES = ("people", "groups", "posts", "questions", "papers", "messages")
 MIN_QUERY, MAX_QUERY = 2, 200
 PER_TYPE_IN_ALL = 5
 RATE_LIMIT, RATE_WINDOW_S = 60, 60
@@ -47,6 +47,14 @@ def _run(db: Session, viewer: User, kind: str, q: str, limit: int) -> list[dict[
         return people.search_groups(db, viewer.id, q, limit)
     if kind == "posts":
         return content.search_posts(db, viewer, q, limit)
+    if kind == "questions":
+        from agora.modules.questions import api as questions  # core module: always present
+
+        try:
+            return questions.search_questions(db, viewer.id, q, limit)
+        except Exception as exc:  # a safety lookup failed: fail closed, list the type as unavailable
+            log.warning("search: question search failed (%s)", type(exc).__name__)
+            raise content.Unavailable("Question search is not available right now.") from exc
     if kind == "papers":
         return content.search_papers(db, viewer.id, q, limit)
     return content.search_messages(db, viewer, q, limit)

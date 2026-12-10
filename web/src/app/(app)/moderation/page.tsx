@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { moderation } from "@/lib/api";
 import { ApiError } from "@/lib/api/http";
@@ -33,7 +34,8 @@ export default function ModerationPage() {
   const items = q.data;
   return (
     <>
-      <PageHeader title="Moderation queue" subtitle="Reports from chat, feed and profiles in one place. Moderators only." />
+      <PageHeader title="Moderation queue" subtitle="Reports from chat, feed and profiles in one place. Moderators only."
+        actions={<Link className="btn btn-sm" href="/questions/review">Community review</Link>} />
       <Async state={{ ...q, data: items }} empty={(d) => d.length === 0}>
         {(list) => list.map((r) => (
           <ReportCard key={r.id} report={r} onDone={(updated) => q.setData(
