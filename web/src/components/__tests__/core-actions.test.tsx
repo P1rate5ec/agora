@@ -8,6 +8,7 @@ import { resetMock } from "@/lib/api/mock/router";
 import { moderation } from "@/lib/api/moderation";
 import { notifications, requests } from "@/lib/api";
 import { safety } from "@/lib/api/safety";
+import { feed } from "@/lib/api/feed";
 import { StatusCard } from "../StatusCard";
 import { BlockReport } from "../BlockReport";
 import RequestsPage from "@/app/(app)/requests/page";
@@ -53,6 +54,21 @@ describe("report a post", () => {
     await user.click(screen.getByRole("button", { name: "Send report" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not send the report. Could not reach Agora.");
     expect(screen.getByRole("button", { name: "Send report" })).toBeInTheDocument();
+  });
+});
+
+describe("reply to a post", () => {
+  it("says the reply was posted after the reply box closes", async () => {
+    const spy = vi.spyOn(feed, "reply").mockResolvedValue({ status_id: "s43", visibility: "public" });
+    const user = userEvent.setup();
+    render(<StatusCard s={post} />);
+    await user.click(screen.getByRole("button", { name: /^Reply/ }));
+    await user.type(screen.getByLabelText("Your reply"), "Which sites?");
+    await user.click(screen.getByRole("button", { name: "Reply" }));
+    expect(await screen.findByText("Reply posted.")).toHaveAttribute("role", "status");
+    expect(screen.queryByLabelText("Your reply")).toBeNull();
+    expect(spy).toHaveBeenCalledWith("s42", expect.objectContaining({ text: "Which sites?" }));
+    expect(screen.getByRole("button", { name: /^Reply/ })).toHaveTextContent("1");
   });
 });
 

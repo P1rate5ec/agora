@@ -36,6 +36,8 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
   const [replying, setReplying] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  // The reply box (and its own message) closes once the reply is posted, so the card says so itself.
+  const [replied, setReplied] = useState(false);
   const [open, setOpen] = useState(detail || !initial.spoiler_text);
   // A reloaded list brings fresh counts and state from the server (adjust state on a new prop, no effect needed).
   const [seen, setSeen] = useState(initial);
@@ -123,7 +125,7 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
         {s.media && s.media.length > 0 && <MediaGrid media={s.media} />}
       </div>
       <div className="post-acts" role="group" aria-label={t("post.actions")}>
-        <button type="button" className="act" aria-expanded={replying} onClick={() => setReplying((v) => !v)}>
+        <button type="button" className="act" aria-expanded={replying} onClick={() => { setReplied(false); setReplying((v) => !v); }}>
           <Glyph k="answer" />{t("post.reply")} <span className="n">{s.replies ?? 0}</span>
         </button>
         <button type="button" className="act" aria-pressed={!!s.favourited} disabled={pending.has("like")} onClick={() => toggle("like")}>
@@ -151,9 +153,10 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
       {err && <p role="alert" className="alert alert-error small">{err}</p>}
       {reporting && <ReportPostForm statusId={s.id} onDone={(m) => { setReporting(false); setNote(m); }} />}
       {note && <p role="status" className="small muted">{note}</p>}
+      {replied && <p role="status" className="small muted">{t("post.replied")}</p>}
       {replying && (
         <Composer replyTo={s.id} parentAudience={s.visibility} autoFocus onCancel={() => setReplying(false)}
-          onPosted={(id) => { setReplying(false); setS((x) => ({ ...x, replies: (x.replies ?? 0) + 1 })); onReplied?.(id); }} />
+          onPosted={(id) => { setReplying(false); setReplied(true); setS((x) => ({ ...x, replies: (x.replies ?? 0) + 1 })); onReplied?.(id); }} />
       )}
     </article>
   );
