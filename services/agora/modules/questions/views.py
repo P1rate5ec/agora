@@ -60,13 +60,7 @@ def _community(db: Session, v: Viewer, slug: str | None) -> dict[str, Any] | Non
 
 
 def is_community_admin(db: Session, v: Viewer, slug: str | None) -> bool:
-    if not slug:
-        return False
-    if slug not in v.admin_of:
-        from .communities import role_of
-
-        v.admin_of[slug] = role_of(db, slug, v.user_id) is not None
-    return v.admin_of[slug]
+    return v.is_admin(slug)
 
 
 def flair(db: Session, v: Viewer, author: dict[str, Any] | None) -> dict[str, Any] | None:
@@ -97,7 +91,7 @@ def brief(db: Session, v: Viewer, q: Question, votes: dict[str, int], follows: s
         "status": q.status, "answer_count": q.answer_count, "score": q.score, "answered": bool(q.accepted_post_id),
         "created_at": _iso(q.created_at), "last_activity_at": _iso(q.last_activity_at), "edited_at": _iso(q.edited_at),
         "my_vote": votes.get(q.id, 0), "following": q.id in follows, "mine": mine,
-        "removed_reason": q.removed_reason if mine and q.status == "removed" else None,
+        "removed_reason": q.removed_reason if q.status == "removed" and (mine or v.is_admin(q.community)) else None,
     }
 
 
@@ -105,14 +99,16 @@ def _post(db: Session, v: Viewer, q: Question, p: QuestionPost, votes: dict[str,
           writable: bool) -> dict[str, Any]:
     mine = p.author_id == v.user_id
     gone = p.status != "visible"
+    # Community admins see what they removed (to restore it); staff removals stay hidden from them.
+    shown = mine or (p.status == "removed" and p.removed_by == "community" and v.is_admin(q.community))
     can_reply = writable and not gone and may_reach(v.db, v.user_id, p.author_id)
     return {
         "id": p.id, "kind": p.kind, "parent_id": p.parent_id, "depth": p.depth,
-        "body": "" if gone and not mine else p.body, "status": p.status,
-        "author": None if gone and not mine else flair(db, v, author_card(db, v, p.author_id, p.anonymous)),
+        "body": "" if gone and not shown else p.body, "status": p.status,
+        "author": None if gone and not shown else flair(db, v, author_card(db, v, p.author_id, p.anonymous)),
         "score": p.score, "my_vote": votes.get(p.id, 0), "accepted": q.accepted_post_id == p.id,
         "created_at": _iso(p.created_at), "edited_at": _iso(p.edited_at), "mine": mine,
-        "removed_reason": p.removed_reason if mine and p.status == "removed" else None,
+        "removed_reason": p.removed_reason if shown and p.status == "removed" else None,
         "can": {"reply": can_reply, "edit": mine and p.status == "visible", "delete": mine and p.status != "deleted",
                 "vote": not mine and not gone and q.status not in ("deleted", "removed"),
                 "accept": q.author_id == v.user_id and p.kind == "answer" and p.parent_id is None and not gone,
@@ -159,7 +155,7 @@ def full(db: Session, v: Viewer, q: Question, sort: str = "best") -> dict[str, A
 
     def subtree(p: QuestionPost) -> dict[str, Any] | None:
         kids = [k for k in (subtree(c) for c in by_parent.get(p.id, [])) if k is not None]
-        if not v.sees_post(p):
+        if not v.sees_post(p, q.community):
             # A deleted post with visible replies stays as a "[deleted]" placeholder; anything else hides its subtree.
             if p.status == "deleted" and kids:
                 return _post(db, v, q, p, votes, kids, writable)

@@ -98,6 +98,17 @@ class Viewer:
                 QuestionCommunity.slug == slug)) == "approved"
         return self._live[slug]
 
+    def is_admin(self, slug: str | None) -> bool:
+        """The viewer is an owner or admin of this community (they see and can restore what its admins removed)."""
+        if not slug:
+            return False
+        if slug not in self.admin_of:
+            from .models import QuestionCommunityRole
+
+            self.admin_of[slug] = self.db.scalar(select(QuestionCommunityRole.id).where(
+                QuestionCommunityRole.slug == slug, QuestionCommunityRole.user_id == self.user_id)) is not None
+        return self.admin_of[slug]
+
     def text_muted(self, *texts: str) -> bool:
         if not self.words:
             return False
@@ -131,14 +142,21 @@ class Viewer:
         if q.status == "deleted" or q.author_id is None:
             return False
         if q.status == "removed":
-            return q.author_id == self.user_id and not for_list
+            if for_list:
+                return False
+            if q.author_id != self.user_id and not (q.removed_by == "community" and self.is_admin(q.community)):
+                return False
         if not self.sees_person(q.author_id) or not self.in_audience(q):
             return False
         if not self.community_live(q.community) and (for_list or q.author_id != self.user_id):
             return False
         return not (for_list and q.author_id != self.user_id and self.text_muted(q.title, q.body))
 
-    def sees_post(self, p: QuestionPost) -> bool:
+    def sees_post(self, p: QuestionPost, community: str | None = None) -> bool:
+        """`community`: the question's community, so its admins still see what they removed (to restore it)."""
+        if p.status == "removed" and p.removed_by == "community" and p.author_id != self.user_id \
+                and self.is_admin(community):
+            return self.sees_person(p.author_id)
         if p.status != "visible":
             return p.author_id == self.user_id and p.status == "removed"
         if p.author_id != self.user_id and self.text_muted(p.body):

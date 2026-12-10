@@ -89,7 +89,7 @@ def visible_post(db: Session, v: Viewer, post_id: str) -> tuple[Question, Questi
     q = visible_question(db, v, p.question_id)
     chain = p
     while chain is not None:  # the post and every post above it must be visible (a hidden parent hides its subtree)
-        if not v.sees_post(chain):
+        if not v.sees_post(chain, q.community):
             raise NotFound("post not found")
         chain = db.get(QuestionPost, chain.parent_id) if chain.parent_id else None
     return q, p

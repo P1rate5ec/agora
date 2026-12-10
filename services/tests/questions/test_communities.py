@@ -119,6 +119,8 @@ def test_admins_moderate_and_cannot_undo_staff(client, db, make_user):
                     headers=auth(helper))
     assert r.status_code == 200 and "author_id" not in r.json()
     assert get(client, writer, q["id"])["answers"] == []
+    seen = get(client, helper, q["id"])["answers"][0]  # admins still see what they removed, to restore it
+    assert seen["status"] == "removed" and seen["body"] and seen["can"]["moderate"] is True
     removed = get(client, outsider, q["id"])["answers"][0]
     assert removed["status"] == "removed" and "a/kelp-lab admins" in removed["removed_reason"]
     client.post(f"{C}/kelp-lab/moderate", json={"kind": "post", "target_id": a, "removed": False},
@@ -130,6 +132,7 @@ def test_admins_moderate_and_cannot_undo_staff(client, db, make_user):
     r = client.post(f"{C}/kelp-lab/moderate", json={"kind": "question", "target_id": q["id"], "removed": False},
                     headers=auth(owner))
     assert r.status_code == 403
+    get(client, owner, q["id"], expect=404)  # a staff removal is hidden from community admins too
     # Admins can't moderate outside their community.
     other = ask(client, writer, title="A question outside the kelp community")
     r = client.post(f"{C}/kelp-lab/moderate", json={"kind": "question", "target_id": other["id"]}, headers=auth(owner))
