@@ -1,0 +1,78 @@
+"""Tables for Questions, Agora's open-questions forum.
+
+No edit history is kept on purpose (OPSEC): when a researcher edits out something they did not mean to share, the old
+text is gone, not kept in a revision table. No view counts or "who read this" rows are stored either.
+"""
+from __future__ import annotations
+
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint
+from sqlalchemy.orm import Mapped, mapped_column
+
+from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
+from agora.core.ids import utcnow
+
+
+class Question(Base, IdMixin, TimestampMixin):
+    __tablename__ = "questions_questions"
+
+    # None once the author's account is erased (the thread stays for the people who answered).
+    author_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    title: Mapped[str] = mapped_column(String(200), default="")
+    body: Mapped[str] = mapped_column(Text, default="")
+    fields: Mapped[list] = mapped_column(JSONType, default=list)  # up to 3 research fields, as typed (trimmed)
+    tags: Mapped[list] = mapped_column(JSONType, default=list)  # up to 5 lower-case slugs
+    # members: every signed-in member; connections: the author's connections; group: members of group_id.
+    audience: Mapped[str] = mapped_column(String(16), default="members", index=True)
+    group_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    anonymous: Mapped[bool] = mapped_column(Boolean, default=False)
+    # open | closed (author stopped new answers) | removed (moderators, legal floor) | deleted (author or erasure)
+    status: Mapped[str] = mapped_column(String(16), default="open", index=True)
+    accepted_post_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    answer_count: Mapped[int] = mapped_column(Integer, default=0)
+    score: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    removed_reason: Mapped[str] = mapped_column(String(200), default="")
+
+
+class QuestionPost(Base, IdMixin, TimestampMixin):
+    """An answer (parent_id None) or a reply (parent_id = the answer or reply it answers). A reply on the question
+    itself has kind "reply" and parent_id None."""
+
+    __tablename__ = "questions_posts"
+
+    question_id: Mapped[str] = mapped_column(String(64), index=True)
+    author_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    kind: Mapped[str] = mapped_column(String(8), default="answer")  # answer | reply
+    parent_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    depth: Mapped[int] = mapped_column(Integer, default=0)  # 0 = answer or reply to the question
+    body: Mapped[str] = mapped_column(Text, default="")
+    anonymous: Mapped[bool] = mapped_column(Boolean, default=False)
+    status: Mapped[str] = mapped_column(String(16), default="visible", index=True)  # visible | removed | deleted
+    score: Mapped[int] = mapped_column(Integer, default=0)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    removed_reason: Mapped[str] = mapped_column(String(200), default="")
+
+
+class QuestionVote(Base, IdMixin, TimestampMixin):
+    """One vote per member per question or post. Votes are never shown per person, only as a score."""
+
+    __tablename__ = "questions_votes"
+    __table_args__ = (UniqueConstraint("target_id", "user_id", name="uq_questions_vote"),)
+
+    target_kind: Mapped[str] = mapped_column(String(8))  # question | post
+    target_id: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    value: Mapped[int] = mapped_column(Integer)  # +1 or -1
+
+
+class QuestionFollow(Base, IdMixin, TimestampMixin):
+    """Follow a question: notified of new answers and of the accepted answer. Private (nobody sees who follows)."""
+
+    __tablename__ = "questions_follows"
+    __table_args__ = (UniqueConstraint("question_id", "user_id", name="uq_questions_follow"),)
+
+    question_id: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)

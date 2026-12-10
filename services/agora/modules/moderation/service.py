@@ -32,7 +32,7 @@ from .models import Appeal, AuditLog, Block, ModAction, RateEvent, Report
 
 log = logging.getLogger("agora.moderation")
 
-TARGET_KINDS = ("user", "chat_message", "feed_status", "profile", "group", "agent", "other")
+TARGET_KINDS = ("user", "chat_message", "feed_status", "profile", "group", "agent", "question", "question_post", "other")
 REASONS = ("spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other")
 RESOLUTIONS = ("dismiss", "warn", "remove_content", "suspend", "ban")
 _USER_KINDS = ("user", "profile", "agent")

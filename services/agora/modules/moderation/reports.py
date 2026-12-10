@@ -2,6 +2,7 @@
 
 - Who a report is about is decided by the server from the reported object, never by the reporter:
   user/profile/agent -> that account (it must exist); feed_status -> the post's author, read from the feed engine;
+  question/question_post -> the author stored by the questions module (also for anonymous posts);
   chat_message, group, other -> no target until a moderator sets one after looking at the content (`target_set_by`).
   The id a reporter names is kept as `claimed_user_id`: shown to staff as unverified, never acted on.
 - A staff member cannot act (other than dismiss) on a report they filed, or on a report about themselves.
@@ -47,6 +48,10 @@ def bind_target(db: Session, kind: str, target_id: str) -> str | None:
         from sqlalchemy import select
 
         return db.execute(select(User.id).where(User.mastodon_account_id == acct)).scalar_one_or_none()
+    if kind in ("question", "question_post"):
+        from agora.modules.questions import api as questions
+
+        return questions.author_of(db, kind, target_id)
     return None
 
 

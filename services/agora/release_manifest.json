@@ -56,6 +56,7 @@
   "pilotmatch": {"channel": "off", "disposition": "Later network experiment"},
   "proam": {"channel": "off", "disposition": "Postpone/safety-operations gate"},
   "profile": {"channel": "core", "disposition": "Core after fixes"},
+  "questions": {"channel": "core", "disposition": "Core: open-questions forum (added to the launch core by the founder 2026-12-10)"},
   "publishing": {"channel": "off", "disposition": "Postpone/provider-legal gate", "providers": ["publishing_zenodo", "publishing_doi", "publishing_orcid"]},
   "raceradar": {"channel": "off", "disposition": "Postpone/network-provider gate"},
   "reconcile": {"channel": "core", "disposition": "Core infrastructure (engine reconciliation; added after the Kimi matrix)"},

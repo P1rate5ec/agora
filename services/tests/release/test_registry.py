@@ -9,6 +9,8 @@ KIMI_CORE = {"account", "bridge", "feed", "governance", "groups", "integrations"
 # added after the Kimi matrix: chat teen filter, engine reconciliation, and the Chats screen (chat lane, Kimi Phase 2
 # item 4; the founder's launch core "group + feed + chat")
 INFRA_CORE = {"chat", "chatfilter", "reconcile", "waitlist"}
+# added by the founder 2026-12-10: the open-questions forum is part of the launch core
+INFRA_CORE |= {"questions"}
 MONEY = {"payments", "escrow", "lookthenpay"}
 
 
