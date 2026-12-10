@@ -276,9 +276,9 @@ await flow("community page and join", "phone", async () => {
 await flow("ask in a community", "desktop", async () => {
   const { page } = bea;
   await page.goto(`${WEB}/questions/ask?c=${SLUG}`);
-  await page.getByLabel("Question").fill(TITLE);
+  await page.getByLabel("Question", { exact: true }).fill(TITLE);
   await page.getByLabel("Details (optional)").fill("Roots from three plots, fixed in ethanol. Which stain and clearing time?");
-  await check((await page.getByLabel("Community").inputValue()) === SLUG, "community not preselected");
+  await check((await page.getByLabel("Community", { exact: true }).inputValue()) === SLUG, "community not preselected");
   await page.getByText(`Rules of a/${SLUG}`).waitFor({ timeout: 10000 });
   await gates(bea, "ask", "desktop");
   await page.getByRole("button", { name: "Post question" }).click();
@@ -288,7 +288,7 @@ await flow("ask in a community", "desktop", async () => {
   await page.getByRole("link", { name: `a/${SLUG}` }).first().waitFor();
   await gates(bea, "question", "desktop");
 });
-await both(ada, "ask form", `/questions/ask?c=${SLUG}`, "ask", async (page) => { await page.getByLabel("Question").waitFor({ timeout: 15000 }); });
+await both(ada, "ask form", `/questions/ask?c=${SLUG}`, "ask", async (page) => { await page.getByLabel("Question", { exact: true }).waitFor({ timeout: 15000 }); });
 
 await flow("answer anonymously and vote", "phone", async () => {
   const { page } = cy;

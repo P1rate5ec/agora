@@ -10,7 +10,7 @@
 .q-chips .tag { cursor: pointer; white-space: nowrap; background: none; font: inherit; font-size: 13px; color: var(--text); }
 .q-search input { flex: 1; min-width: 0; }
 .q-sorts { flex-wrap: wrap; gap: var(--space-2); }
-@media (max-width: 480px) { .q-sorts { flex-wrap: nowrap; overflow-x: auto; } .q-sorts .btn { flex: none; } }
+@media (max-width: 480px) { .q-sorts { gap: 6px; } .q-sorts .btn { flex: none; padding-left: 10px; padding-right: 10px; } }
 .q-list { display: flex; flex-direction: column; }
 .q-card, .q-question { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--space-3); padding: var(--space-4) 0; border-bottom: 1px solid var(--line-1); }
 .q-card-main { min-width: 0; }
