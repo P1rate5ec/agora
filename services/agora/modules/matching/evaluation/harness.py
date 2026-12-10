@@ -121,9 +121,10 @@ class ProductionRun:
 
 # Memory bound for one embedding call. fastembed pads a batch to its longest text and attention memory grows with
 # batch x length^2; nomic-embed-text-v1.5 accepts 8192 tokens, and batches of 32 long fingerprint texts asked for
-# more than 20 GB on the test server (kernel OOM kill, 2026-12-10). One text of 8192 tokens is the budget: what
-# production itself spends, since it embeds one fingerprint at a time (`embed_one`).
-TOKEN_BUDGET = 8192 ** 2
+# more than 20 GB on the test server (kernel OOM kill, 2026-12-10). Measured there: one text of 4096 tokens peaks
+# at ~3.7 GB RSS, so the budget is one 4096-token text per call (one 8192-token text, which production would embed
+# on its own through `embed_one`, did not fit in a 12 GB container).
+TOKEN_BUDGET = 4096 ** 2
 MAX_BATCH = 32
 
 
