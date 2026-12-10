@@ -2,7 +2,7 @@
 # Test server only: run a live browser walk (web/e2e/<name>.live.mjs) on the server itself against the public URLs,
 # in the official Playwright image. Each run signs up two FRESH Keycloak members (e2e-<run>-ada/-bea, random password
 # kept only in this process), so every walk starts from a new account. Screenshots: /opt/agora/e2e-shots.
-# Usage: e2e.sh [mvp|screens|forms|escrow|sweep|video|personas]
+# Usage: e2e.sh [mvp|screens|forms|escrow|sweep|video|personas|questions|core|...]
 # personas: six fresh persona-<run>-<role> users instead (adult, adult2, kid, stranger, teen, quit; none has the
 # agora-member role), and the walk joins the app network to read the test mail catcher (password reset mail).
 set -euo pipefail
@@ -51,6 +51,18 @@ if [ "$which" = escrow ]; then  # people's own wallets and the card processor's 
 fi
 if [ "$which" = personas ]; then  # the test mail catcher (Keycloak's SMTP on this server) for the password-reset mail
   extra=(--network agora_app -e AGORA_LIVE_MAILPIT=http://mailpit:8025 -e AGORA_LIVE_PERSONA_PREFIX="$prefix")
+fi
+if [ "$which" = questions ]; then  # stand-in for Agora staff on the review page (needs a staff account with two-step
+  # sign-in): approve the walk's own pending communities (walk-*) while the walk waits, for up to 4 minutes
+  ( for _ in $(seq 80); do sleep 3; sudo docker exec agora-api-1 python -c 'import agora.main  # loads every module, so the approval notification is delivered
+from agora.core.db import session_factory
+from agora.modules.questions import communities as c
+s = session_factory()()
+for x in c.queue(s, "pending"):
+    if x.slug.startswith("walk-"):
+        c.review(s, "e2e-staff", x.slug, True, "Approved by the live walk")
+s.commit()' >/dev/null 2>&1 || true; done ) &
+  approver=$!; trap 'kill $approver 2>/dev/null || true' EXIT
 fi
 sudo docker run --rm --ipc=host "${extra[@]}" -v /opt/agora/web/e2e:/e2e:ro -v /opt/agora/e2e-shots:/shots \
   -e AGORA_LIVE_WEB_URL="https://app.$domain" -e AGORA_LIVE_API_URL="https://api.$domain" \
