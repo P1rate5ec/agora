@@ -81,8 +81,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const m = me.data;
     if (!m) return;
-    if (!m.age_confirmed) router.replace("/signin?step=age");
-    else if (!m.onboarded) router.replace("/onboarding");
+    if (m.age_confirmed && m.onboarded) return;
+    // Keep where the member was going (an invite link, a profile): the age check and onboarding return there.
+    if (window.location.pathname !== "/home") saveReturnTo(window.location.pathname + window.location.search);
+    router.replace(m.age_confirmed ? "/onboarding" : "/signin?step=age");
   }, [me.data, router]);
 
   useEffect(() => {
