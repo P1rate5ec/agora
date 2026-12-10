@@ -109,8 +109,10 @@ def sync_feed_privacy(db: Session, user_id: str) -> str | None:
 
 # Mastodon 4.3+ NotificationPolicy (docs.joinmastodon.org/entities/NotificationPolicy): accept | filter | drop.
 # Private mentions from accounts the member follows, and replies to private mentions they started, always arrive.
+# Everyone the member does not follow is DROPPED, not filtered (personas walk 2026-12-09: a filtered mention from an
+# unconnected adult still sat in the member's "filtered notifications", one tap away).
 TEEN_NOTIFICATION_POLICY: dict[str, str] = {
-    "for_private_mentions": "drop", "for_not_following": "filter", "for_not_followers": "filter",
+    "for_private_mentions": "drop", "for_not_following": "drop", "for_not_followers": "filter",
     "for_new_accounts": "filter", "for_limited_accounts": "drop"}
 
 
