@@ -26,6 +26,7 @@ class Question(Base, IdMixin, TimestampMixin):
     # members: every signed-in member; connections: the author's connections; group: members of group_id.
     audience: Mapped[str] = mapped_column(String(16), default="members", index=True)
     group_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    community: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)  # an approved community's slug
     anonymous: Mapped[bool] = mapped_column(Boolean, default=False)
     # open | closed (author stopped new answers) | removed (moderators, legal floor) | deleted (author or erasure)
     status: Mapped[str] = mapped_column(String(16), default="open", index=True)
@@ -38,6 +39,7 @@ class Question(Base, IdMixin, TimestampMixin):
     last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     removed_reason: Mapped[str] = mapped_column(String(200), default="")
+    removed_by: Mapped[str] = mapped_column(String(16), default="")  # staff | community ("" when not removed)
 
 
 class QuestionPost(Base, IdMixin, TimestampMixin):
@@ -59,6 +61,7 @@ class QuestionPost(Base, IdMixin, TimestampMixin):
     downs: Mapped[int] = mapped_column(Integer, default=0)
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     removed_reason: Mapped[str] = mapped_column(String(200), default="")
+    removed_by: Mapped[str] = mapped_column(String(16), default="")
 
 
 class QuestionVote(Base, IdMixin, TimestampMixin):
@@ -84,10 +87,55 @@ class QuestionFollow(Base, IdMixin, TimestampMixin):
 
 
 class QuestionCommunityJoin(Base, IdMixin, TimestampMixin):
-    """A member joined a community (a field, shown as a/<slug>). Private: nobody sees who joined, only a count."""
+    """A member joined a community (a/<slug>). Private: nobody sees who joined, only a count."""
 
     __tablename__ = "questions_community_joins"
     __table_args__ = (UniqueConstraint("slug", "user_id", name="uq_questions_community_join"),)
 
     slug: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class QuestionCommunity(Base, IdMixin, TimestampMixin):
+    """A community (Agora's subreddit), shown as a/<slug>. Members request one; Agora staff approve it before it goes
+    live. Its admins set the description and rules, remove posts in it and ban members from posting in it."""
+
+    __tablename__ = "questions_communities"
+
+    slug: Mapped[str] = mapped_column(String(40), unique=True, index=True)
+    name: Mapped[str] = mapped_column(String(80))
+    description: Mapped[str] = mapped_column(String(500), default="")
+    rules: Mapped[str] = mapped_column(Text, default="")
+    fields: Mapped[list] = mapped_column(JSONType, default=list)  # research fields it is about (discovery)
+    status: Mapped[str] = mapped_column(String(16), default="pending", index=True)  # pending|approved|rejected|suspended
+    created_by: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    reviewed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str] = mapped_column(String(500), default="")
+    member_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class QuestionCommunityRole(Base, IdMixin, TimestampMixin):
+    """Community admins. The member who requested it is its owner; owners and admins can add admins."""
+
+    __tablename__ = "questions_community_roles"
+    __table_args__ = (UniqueConstraint("slug", "user_id", name="uq_questions_community_role"),)
+
+    slug: Mapped[str] = mapped_column(String(40), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    role: Mapped[str] = mapped_column(String(8), default="admin")  # owner | admin
+    added_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class QuestionCommunityBan(Base, IdMixin, TimestampMixin):
+    """A member banned from posting, answering and voting in one community (they can still read it)."""
+
+    __tablename__ = "questions_community_bans"
+    __table_args__ = (UniqueConstraint("slug", "user_id", name="uq_questions_community_ban"),)
+
+    slug: Mapped[str] = mapped_column(String(40), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    banned_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # Banned from an anonymous post: the ban list never names them to the community's admins.
+    from_anonymous: Mapped[bool] = mapped_column(Boolean, default=False)

@@ -1,10 +1,12 @@
 # questions (Questions: Agora's open-questions forum)
 
 A Reddit-style forum where members ask open-ended questions and others answer and discuss. Launch core (added by
-the founder 2026-12-10). Members see it as **Questions**; communities are research fields shown as `a/<slug>`.
+the founder 2026-12-10). Members see it as **Questions**. Questions live in **communities** (`a/<slug>`, Agora's
+subreddits): members request them, Agora staff approve them, and each has its own admins (the founder 2026-12-10).
 
 ## What it does
-- Ask a question (title 10-200 chars, optional body up to 10,000) in up to 3 fields (communities) with up to 5 tags.
+- Ask a question (title 10-200 chars, optional body up to 10,000) in one approved community (optional), tagged with
+  up to 3 research fields and up to 5 tags.
   Audience `members` (every signed-in member), `connections` (the asker's connections) or `group` (one of the asker's
   groups). Audience and anonymity are fixed once asked (answers were written for that audience).
 - Ask or answer **anonymously**: no name or id is shown to anyone else; moderators still see the real author when
@@ -14,12 +16,22 @@ the founder 2026-12-10). Members see it as **Questions**; communities are resear
 - The asker can mark one answer as the accepted answer ("solved"); it is pinned on top whatever the sort.
 - Follow a question (the asker follows automatically): notified of new answers. Replies notify the parent's author.
 - Lists: sort `hot` (default; Reddit's formula, ranking.py), `new`, `top` and `controversial` (with `t` =
-  day|week|month|year|all), `active`, `unanswered`. Scopes: `all`, `home` (joined communities + the member's
-  profile fields; `my_fields` is an alias), `following`, `mine`, `group` (with `group_id`). Filters `field` (a
-  community slug or name), `tag`, `q` (every word in title or body). Comment sorts: `best` (Wilson lower bound,
+  day|week|month|year|all), `active`, `unanswered`. Scopes: `all`, `home` (questions in joined communities +
+  questions tagged with the member's profile fields; `my_fields` is an alias), `following`, `mine`, `group` (with
+  `group_id`). Filters `c` (a community slug), `field` (a field slug or name), `tag`, `q` (every word in title or
+  body). Comment sorts: `best` (Wilson lower bound,
   default), `top`, `new`, `old`, `controversial`.
-- Communities: join or leave any field's community; `GET /communities` gives the home list, popular ones and tags,
-  with question counts among what the viewer can see. Who joined is never shown, and neither are member counts.
+- Communities (communities.py): a member requests one (address 3-40 lower-case letters, digits, single hyphens;
+  reserved names refused; at most 3 waiting at once; 5 requests a week). It stays `pending`, seen only by the
+  requester and staff, until staff approve or reject it with a note (the requester is notified). Staff can suspend
+  an approved community: it and its questions vanish from lists and links (authors keep their own). The requester is
+  its **owner**; owners and admins edit name, description, rules and fields, add admins (only members who joined and
+  whom they may reach) and remove them (the owner steps down only by handing over to the longest-serving admin),
+  remove or restore posts in it (never what staff removed) and ban members from asking, answering and voting there
+  (they can still read). A ban is made from a post, so an anonymous writer is banned without the admins learning who
+  they are; the ban list shows them as "Anonymous member". Joining is open; member counts are public as on Reddit,
+  who joined is not. `GET /communities` gives the member's own (joined, admin of, own requests in review), popular
+  approved ones, their profile fields and tags, with question counts among what the viewer can see.
 - Edit or delete your own question or post. **No edit history is kept** (OPSEC: an edited-out secret is gone). A
   deleted post leaves "[deleted]" if replies hang under it; a deleted question with other people's answers stays as
   a "[deleted]" page only those answerers can open; without such answers it is removed with its votes and follows.
@@ -38,11 +50,19 @@ the founder 2026-12-10). Members see it as **Questions**; communities are resear
   item with the reason.
 - Nothing here is sent to an AI model or embedded; search is plain word matching. No view counts, no read receipts.
 - Notifications never quote the post or name its writer (push can show on a lock screen): title only.
-- Rate limits per member per hour: 10 questions, 60 answers/replies, 60 edits, 300 votes, 300 follows, 120 joins.
+- Rate limits per member per hour: 10 questions, 60 answers/replies, 60 edits, 300 votes, 300 follows, 120 joins,
+  300 admin actions; 5 community requests a week.
 
 ## Routes (`/v1/questions`)
-`GET ""` (?scope, sort, t, field, tag, q, group_id, cursor, limit<=50) -> `{items: [brief], next_cursor}` (+ `needs_fields`
-when `home` has nothing to show) · `POST ""` -> 201 full · `GET /communities` · `PUT /communities/{slug}/join {on}` ·
+`GET ""` (?scope, sort, t, c, field, tag, q, group_id, cursor, limit<=50) -> `{items: [brief], next_cursor}` (+
+`needs_fields` when `home` has nothing to show) · `POST ""` {..., community?} -> 201 full ·
+Communities (community_routes.py): `GET /communities` -> {home, popular, fields, tags} · `POST /communities` {slug,
+name, description, rules, fields} -> 201 community · `GET|PATCH /communities/{slug}` · `PUT /communities/{slug}/join
+{on}` -> {slug, joined, members} · `POST /communities/{slug}/admins {user_id}` · `DELETE /communities/{slug}/admins/
+{user_id}` · `POST /communities/{slug}/moderate {kind, target_id, removed, reason}` · `GET|POST /communities/{slug}/
+bans` ({kind, target_id, reason}) · `DELETE /communities/{slug}/bans/{ban_id}` · staff (moderator role, audited):
+`GET /staff/communities?status=pending|approved|rejected|suspended`, `POST /staff/communities/{slug}/review
+{approve, note}`, `POST /staff/communities/{slug}/suspend {on, note}` ·
 `GET /topics` (older shape) · `GET /similar?title=` -> `{items: [{id, title, answer_count, answered}]}` ·
 `GET /{id}?sort=` full · `PATCH /{id}` {title, body, fields, tags} · `DELETE /{id}` · `POST /{id}/close {on}` ·
 `POST /{id}/posts` {body, parent_id?, kind: answer|reply, anonymous} -> full + `post_id` · `PATCH /posts/{id}` {body} ·
@@ -50,25 +70,38 @@ when `home` has nothing to show) · `POST ""` -> 201 full · `GET /communities` 
 `PUT /{id}/accept` {post_id|null} · `PUT /{id}/follow` {on} · `POST /{id}/report`, `POST /posts/{id}/report`
 {reason, details} · staff: `GET|POST /staff/{question|post}/{id}`.
 
-Brief: `id, title, excerpt, fields, communities [{slug, name}], tags, audience, group {id, name}|null, anonymous,
-author {user_id|null, display_name, anonymous, mine, career_stage?, fields?}, status (open|closed|removed|deleted),
+Community: `slug, name, description, fields, status, members, joined, questions, role (owner|admin|null),
+from_profile, review_note (requester, while not approved)`; the single view adds `rules, created_at, banned` and,
+for admins, `admins [{user_id, role, display_name}]`.
+
+Brief: `id, title, excerpt, fields, community {slug, name}|null, communities (same, as a list; older clients), tags, audience, group {id, name}|null, anonymous,
+author {user_id|null, display_name, anonymous, mine, career_stage?, fields?, flair?}, status (open|closed|removed|deleted),
 answer_count, score, answered, created_at, last_activity_at, edited_at, my_vote, following, mine, removed_reason`.
 Full adds `body, accepted_post_id, comment_sort, answers [post], replies [post] (on the question itself), can {answer,
-reply, edit, close, delete, vote, accept, follow}`. Post: `id, kind, parent_id, depth, body, status
+reply, edit, close, delete, vote, accept, follow, moderate}` (moderate = the viewer is an admin of its community). Post: `id, kind, parent_id, depth, body, status
 (visible|removed|deleted), author|null, score, my_vote, accepted, created_at, edited_at, mine, removed_reason,
-can {reply, edit, delete, vote, accept}, replies [post]`.
+can {reply, edit, delete, vote, accept, moderate}, replies [post]`. `flair` comes from Radiants
+(`reputation.api.flair_for(db, user_ids, viewer_id)`, lazily; none when that is missing) and never on anonymous posts.
 
 ## api.py
 `search_questions(db, viewer_id, text, limit)` (search module's `questions` type), `author_of(db, kind, id)`
-(moderation report binding), `export_user_data`, `delete_user_data`.
+(moderation report binding), `communities_of(db, user_id)` -> [{slug, name, fields}] (approved communities a member
+joined; a discovery signal for matching, never a public member list), `export_user_data`, `delete_user_data`
+(also leaves communities and hands an owner's community to the next admin).
 
 ## Events
-Consumes `user.deleted` (erasure). Publishes none. Notification kinds: `questions.answer`, `questions.reply`,
-`questions.accepted`.
+Consumes `user.deleted` (erasure). Publishes, for Radiants (Agora's karma):
+- `questions.vote_changed` {target_kind question|post, target_id, question_id, author_id (null when the target is
+  anonymous), voter_id (in-process only, never stored), value, previous, anonymous, group_id, community}, only when a
+  vote actually changes.
+- `questions.status_changed` {target_kind, target_id, status removed|visible, removed_by staff|community}.
+Notification kinds: `questions.answer`, `questions.reply`, `questions.accepted`, `questions.community`.
 
 ## Tables
-`questions_questions`, `questions_posts`, `questions_votes`, `questions_follows`, `questions_community_joins`.
+`questions_questions`, `questions_posts`, `questions_votes`, `questions_follows`, `questions_community_joins`,
+`questions_communities`, `questions_community_roles`, `questions_community_bans` (migration 611a8323bde3).
 
 ## Not done yet
 Lists scan at most 3,000 rows per request (fine at launch scale; add a search index later). No images or code
-attachments in posts (plain text with line breaks; the web app renders code blocks in backticks). No awards/karma.
+attachments in posts (plain text with line breaks; the web app renders code blocks in backticks). Karma and rank
+flair belong to the reputation module (Radiants), which subscribes to the events above.

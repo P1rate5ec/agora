@@ -8,16 +8,18 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from agora.core import events
 from agora.core.errors import BadRequest, Forbidden, NotFound
 from agora.core.ids import utcnow
 
 from . import notices, ranking
-from .models import Question, QuestionCommunityJoin, QuestionFollow, QuestionPost, QuestionVote
+from .models import Question, QuestionFollow, QuestionPost, QuestionVote
 from .rules import Viewer, may_reach
 
 AUDIENCES = ("members", "connections", "group")
 MAX_DEPTH = 8  # Reddit-style deep threads; a reply to a depth-8 post attaches next to it (the app shows "continue thread")
-LIMITS = {"ask": (10, 3600), "post": (60, 3600), "vote": (300, 3600), "edit": (60, 3600), "follow": (300, 3600), "join": (120, 3600)}
+LIMITS = {"ask": (10, 3600), "post": (60, 3600), "vote": (300, 3600), "edit": (60, 3600), "follow": (300, 3600), "join": (120, 3600),
+          "community": (5, 7 * 86400), "admin": (300, 3600)}
 _TAG = re.compile(r"[^a-z0-9+#.-]+")
 _SPACE = re.compile(r"\s+")
 CANT_WRITE = "you can't post in this thread"
@@ -95,7 +97,7 @@ def visible_post(db: Session, v: Viewer, post_id: str) -> tuple[Question, Questi
 
 # ---------------------------------------------------------------- questions
 def ask(db: Session, user_id: str, title: str, body: str, fields: list[str], tags: list[str], audience: str,
-        group_id: str | None, anonymous: bool) -> Question:
+        group_id: str | None, anonymous: bool, community: str | None = None) -> Question:
     title, body = _SPACE.sub(" ", title).strip(), body.strip()
     if len(title) < 10:
         raise BadRequest("the question needs a title of at least 10 characters")
@@ -108,11 +110,20 @@ def ask(db: Session, user_id: str, title: str, body: str, fields: list[str], tag
             raise NotFound("group not found")
     else:
         group_id = None
+    if community:
+        from . import communities
+
+        c = communities.get(db, community)
+        if c is None or c.status != "approved":
+            raise NotFound("community not found")
+        if communities.is_banned(db, c.slug, user_id):
+            raise Forbidden(f"you are banned from posting in a/{c.slug}")
+        community = c.slug
     _check_text(title, body)
     _rate(db, user_id, "ask")
     now = utcnow()
     q = Question(author_id=user_id, title=title, body=body, fields=clean_fields(fields), tags=clean_tags(tags),
-                 audience=audience, group_id=group_id, anonymous=anonymous, last_activity_at=now, created_at=now,
+                 audience=audience, group_id=group_id, community=community or None, anonymous=anonymous, last_activity_at=now, created_at=now,
                  hot=ranking.hot(0, now))
     db.add(q)
     db.flush()
@@ -206,6 +217,7 @@ def write_post(db: Session, user_id: str, question_id: str, body: str, parent_id
             parent = db.get(QuestionPost, parent.parent_id)
     elif kind not in ("answer", "reply"):
         raise BadRequest("kind must be answer or reply")
+    _not_banned(db, q, user_id)
     # Answers and replies notify the question's author and the parent's author: that is contact (teen rule, blocks).
     if not all(may_reach(db, user_id, a) for a in _thread_authors(db, q, parent)):
         raise Forbidden(CANT_WRITE)
@@ -296,8 +308,12 @@ def vote(db: Session, user_id: str, target_kind: str, target_id: str, value: int
         raise BadRequest("target must be question or post")
     if target.author_id == user_id:
         raise Forbidden("you can't vote on your own post")
+    question = target if isinstance(target, Question) else db.get(Question, target.question_id)
+    assert question is not None
+    _not_banned(db, question, user_id)
     _rate(db, user_id, "vote")
     row = db.scalar(select(QuestionVote).where(QuestionVote.target_id == target_id, QuestionVote.user_id == user_id))
+    previous = row.value if row is not None else 0
     if value == 0:
         if row is not None:
             db.delete(row)
@@ -306,7 +322,23 @@ def vote(db: Session, user_id: str, target_kind: str, target_id: str, value: int
     else:
         row.value = value
     db.flush()
-    return {"target_id": target_id, "score": rescore(db, target_kind, target_id), "my_vote": value}
+    score = rescore(db, target_kind, target_id)
+    if previous != value:
+        # Radiants (Agora's karma, reputation module) subscribes. An anonymous writer's id never goes into the event.
+        events.publish(db, "questions.vote_changed", {
+            "target_kind": target_kind, "target_id": target_id, "question_id": question.id,
+            "author_id": None if target.anonymous else target.author_id, "voter_id": user_id, "value": value,
+            "previous": previous, "anonymous": bool(target.anonymous), "group_id": question.group_id,
+            "community": question.community})
+    return {"target_id": target_id, "score": score, "my_vote": value}
+
+
+def _not_banned(db: Session, q: Question, user_id: str) -> None:
+    if q.community:
+        from . import communities
+
+        if communities.is_banned(db, q.community, user_id):
+            raise Forbidden(f"you are banned from posting in a/{q.community}")
 
 
 def accept(db: Session, user_id: str, question_id: str, post_id: str | None) -> Question:
@@ -342,33 +374,19 @@ def follow(db: Session, user_id: str, question_id: str, on: bool) -> bool:
     return on
 
 
-# ---------------------------------------------------------------- communities (a/<field>)
-def join_community(db: Session, user_id: str, slug: str, on: bool) -> dict[str, Any]:
-    slug = ranking.slug(slug)
-    if not slug:
-        raise BadRequest("unknown community")
-    _rate(db, user_id, "join")
-    row = db.scalar(select(QuestionCommunityJoin).where(QuestionCommunityJoin.slug == slug,
-                                                        QuestionCommunityJoin.user_id == user_id))
-    if on and row is None:
-        db.add(QuestionCommunityJoin(slug=slug, user_id=user_id))
-    elif not on and row is not None:
-        db.delete(row)
-    db.flush()
-    return {"slug": slug, "joined": on}
-
-
-def joined_communities(db: Session, user_id: str) -> set[str]:
-    return set(db.scalars(select(QuestionCommunityJoin.slug).where(QuestionCommunityJoin.user_id == user_id)))
-
-
 # ---------------------------------------------------------------- staff (legal floor only)
 def staff_set_removed(db: Session, kind: str, target_id: str, removed: bool, reason: str) -> dict[str, Any]:
     """Moderators remove content that crosses the legal floor or Agora's one rule (direct incitement to violence).
     Removal hides it from everyone but its author, who sees the reason. Restore undoes it."""
+    return set_removed(db, kind, target_id, removed, reason, "staff")
+
+
+def set_removed(db: Session, kind: str, target_id: str, removed: bool, reason: str, by: str) -> dict[str, Any]:
+    """Remove (by staff or a community's admins) or restore. Publishes questions.status_changed for Radiants."""
     row = db.get(Question if kind == "question" else QuestionPost, target_id)
     if row is None or row.status == "deleted":
         raise NotFound("not found")
+    row.removed_by = by if removed else ""
     if kind == "question":
         row.status, row.removed_reason = ("removed", reason[:200]) if removed else ("open", "")
     else:
@@ -380,6 +398,9 @@ def staff_set_removed(db: Session, kind: str, target_id: str, removed: bool, rea
         if q is not None and removed and q.accepted_post_id == row.id:
             q.accepted_post_id = None
     db.flush()
+    events.publish(db, "questions.status_changed", {"target_kind": "question" if kind == "question" else "post",
+                                                    "target_id": target_id, "status": "removed" if removed else "visible",
+                                                    "removed_by": by})
     return {"id": target_id, "kind": kind, "status": row.status, "author_id": row.author_id}
 
 

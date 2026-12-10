@@ -6,7 +6,8 @@ Seeing a question or post by author A, as viewer V (all must hold; V always sees
 - the rule for younger members: a 13 to 17 author's content is shown only to viewers that rule allows
   (`moderation.api.teen_pair_allowed`), the same rule the feed and search use. Younger members may read adults'
   content (reading is not contact);
-- the question's audience: `members` (any member), `connections` (A and A's connections), `group` (group members).
+- the question's audience: `members` (any member), `connections` (A and A's connections), `group` (group members);
+- a question posted in a community shows only while that community is approved (staff may suspend one).
 Writing an answer or reply additionally needs `moderation.api.may_reach` with the question's author and with the
 author of the post being replied to, since both are notified (contact). Voting is anonymous and needs only sight.
 
@@ -17,11 +18,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core.models import User
 
-from .models import Question, QuestionPost
+from .models import Question, QuestionCommunity, QuestionPost
 
 GONE = ("banned", "deleted", "deactivated", "suspended")
 
@@ -39,6 +41,10 @@ class Viewer:
     _active: dict[str, bool] = field(default_factory=dict)
     _connections: dict[str, set[str]] = field(default_factory=dict)
     _groups: set[str] | None = None
+    _live: dict[str, bool] = field(default_factory=dict)
+    community_names: dict[str, str] = field(default_factory=dict)
+    admin_of: dict[str, bool] = field(default_factory=dict)
+    flairs: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def load(cls, db: Session, user_id: str) -> Viewer:
@@ -83,6 +89,15 @@ class Viewer:
             self._groups = {g.id for g in groups.groups_of(self.db, self.user_id)}
         return group_id in self._groups
 
+    def community_live(self, slug: str | None) -> bool:
+        """Questions in a community show only while staff keep it approved (suspended ones disappear)."""
+        if not slug:
+            return True
+        if slug not in self._live:
+            self._live[slug] = self.db.scalar(select(QuestionCommunity.status).where(
+                QuestionCommunity.slug == slug)) == "approved"
+        return self._live[slug]
+
     def text_muted(self, *texts: str) -> bool:
         if not self.words:
             return False
@@ -118,6 +133,8 @@ class Viewer:
         if q.status == "removed":
             return q.author_id == self.user_id and not for_list
         if not self.sees_person(q.author_id) or not self.in_audience(q):
+            return False
+        if not self.community_live(q.community) and (for_list or q.author_id != self.user_id):
             return False
         return not (for_list and q.author_id != self.user_id and self.text_muted(q.title, q.body))
 

@@ -15,12 +15,13 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 
+from . import communities as communities_mod
 from . import ranking, views
 from .models import Question, QuestionFollow
 from .rules import Viewer
-from .service import joined_communities
 
-# home = the communities the member joined plus their own profile fields (Reddit's Home); my_fields = old name of home
+# home = questions in communities the member joined, plus questions tagged with their profile fields (Reddit's Home);
+# my_fields = old name of home
 SCOPES = ("all", "home", "my_fields", "following", "mine", "group")
 SORTS = ("hot", "new", "top", "active", "unanswered", "controversial")
 WINDOWS = {"day": timedelta(days=1), "week": timedelta(days=7), "month": timedelta(days=30),
@@ -50,10 +51,6 @@ def _profile_fields(db: Session, user_id: str) -> set[str]:
 
     p = prof.get_profile(db, user_id) or {}
     return {s for s in (ranking.slug(str(f)) for f in p.get("fields") or []) if s}
-
-
-def home_slugs(db: Session, user_id: str) -> set[str]:
-    return _profile_fields(db, user_id) | joined_communities(db, user_id)
 
 
 def slugs_of(q: Question) -> set[str]:
@@ -107,12 +104,18 @@ def _base(db: Session, v: Viewer, scope: str, sort: str, group_id: str | None, t
 
 def list_questions(db: Session, user_id: str, scope: str = "all", sort: str = "hot", field: str = "",
                    tag: str = "", text: str = "", group_id: str | None = None, cursor: int = 0,
-                   limit: int = 20, window: str = "all") -> dict[str, Any]:
+                   limit: int = 20, window: str = "all", community: str = "") -> dict[str, Any]:
     v = Viewer.load(db, user_id)
     stmt = _base(db, v, scope, sort, group_id, text, window)
+    if community:
+        c = communities_mod.get(db, community)
+        if c is None or not v.community_live(c.slug):
+            raise NotFound("community not found")
+        stmt = stmt.where(Question.community == c.slug)
     home = scope in ("home", "my_fields")
-    want_fields = home_slugs(db, user_id) if home else set()
-    if home and not want_fields:
+    joined = communities_mod.joined(db, user_id) if home else set()
+    want_fields = _profile_fields(db, user_id) if home else set()
+    if home and not (joined or want_fields):
         return {"items": [], "next_cursor": None, "needs_fields": True}
     field_l, tag_l = ranking.slug(field), tag.strip().lower()
 
@@ -121,7 +124,9 @@ def list_questions(db: Session, user_id: str, scope: str = "all", sort: str = "h
             if not v.sees_question(q, for_list=True):
                 continue
             qf = slugs_of(q)
-            if (want_fields and not (qf & want_fields)) or (field_l and field_l not in qf):
+            if home and not (q.community in joined or qf & want_fields):
+                continue
+            if field_l and field_l not in qf:
                 continue
             if tag_l and tag_l not in (q.tags or []):
                 continue
@@ -167,41 +172,41 @@ def similar(db: Session, user_id: str, title: str, limit: int = 5) -> list[dict[
 
 
 def communities(db: Session, user_id: str) -> dict[str, Any]:
-    """Communities (a/<field>) for the filter rail: the member's home communities first, then the most active ones
-    among questions they can see, with how many of those questions each holds. Member counts are never shown."""
+    """Communities for the rail and the directory: the member's own (joined, admin of, or their requests still in
+    review) first, then approved ones by member count, each with how many questions the member can see in it, and
+    the profile fields that also feed Home. Who joined a community is never shown, only how many."""
     v = Viewer.load(db, user_id)
     counts: Counter[str] = Counter()
-    names: dict[str, Counter[str]] = {}
     tags_c: Counter[str] = Counter()
     stmt = select(Question).where(Question.status.in_(("open", "closed"))).order_by(Question.last_activity_at.desc())
     for i, q in enumerate(_scan(db, stmt)):
         if i >= 1000:
             break
         if v.sees_question(q, for_list=True):
-            for f in q.fields or []:
-                s = ranking.slug(str(f))
-                if s:
-                    counts[s] += 1
-                    names.setdefault(s, Counter())[str(f)] += 1
+            if q.community:
+                counts[q.community] += 1
             tags_c.update(q.tags or [])
-    joined = joined_communities(db, user_id)
-    from_profile = _profile_fields(db, user_id)
+    joined = communities_mod.joined(db, user_id)
+    from .models import QuestionCommunity, QuestionCommunityRole
 
-    def card(s: str) -> dict[str, Any]:
-        name = names[s].most_common(1)[0][0] if s in names else s.replace("-", " ").capitalize()
-        return {"slug": s, "name": name, "questions": counts.get(s, 0), "joined": s in joined,
-                "from_profile": s in from_profile}
-
-    home = sorted(joined | from_profile)
-    popular = [s for s, _ in counts.most_common(30) if s not in joined and s not in from_profile]
-    return {"home": [card(s) for s in home], "popular": [card(s) for s in popular],
-            "tags": [t for t, _ in tags_c.most_common(30)]}
+    admin_of = set(db.scalars(select(QuestionCommunityRole.slug).where(QuestionCommunityRole.user_id == user_id)))
+    mine_pending = list(db.scalars(select(QuestionCommunity).where(
+        QuestionCommunity.created_by == user_id, QuestionCommunity.status.in_(("pending", "rejected")))))
+    approved = list(db.scalars(select(QuestionCommunity).where(QuestionCommunity.status == "approved")
+                               .order_by(QuestionCommunity.member_count.desc(), QuestionCommunity.slug).limit(500)))
+    card = lambda c: communities_mod.card(db, c, user_id, joined, counts)
+    home = [card(c) for c in approved if c.slug in joined or c.slug in admin_of] + [card(c) for c in mine_pending]
+    popular = [card(c) for c in approved if c.slug not in joined and c.slug not in admin_of][:50]
+    fields = [{"slug": s, "name": s.replace("-", " ").capitalize(), "from_profile": True}
+              for s in sorted(_profile_fields(db, user_id))]
+    return {"home": home, "popular": popular, "fields": fields, "tags": [t for t, _ in tags_c.most_common(30)]}
 
 
 def topics(db: Session, user_id: str) -> dict[str, Any]:
     """Older shape kept for clients that still call it: {my_fields, fields, tags} (slugs)."""
     c = communities(db, user_id)
-    return {"my_fields": [x["slug"] for x in c["home"]], "fields": [x["slug"] for x in c["popular"]], "tags": c["tags"]}
+    return {"my_fields": [x["slug"] for x in c["fields"]], "fields": [x["slug"] for x in c["home"] + c["popular"]],
+            "tags": c["tags"]}
 
 
 def search(db: Session, user_id: str, text: str, limit: int = 5) -> list[dict[str, Any]]:

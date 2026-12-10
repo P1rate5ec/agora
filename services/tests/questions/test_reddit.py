@@ -8,7 +8,7 @@ from agora.core.ids import utcnow
 from agora.modules.questions import ranking
 from agora.modules.questions.models import Question
 from tests.conftest import auth
-from tests.questions.helpers import BASE, answer, ask, get, listing, set_fields
+from tests.questions.helpers import BASE, answer, ask, get, listing
 
 
 def _vote(client, users, url, value):
@@ -88,30 +88,3 @@ def test_comment_sorts(client, db, make_user):
     assert order("best")[0] == first  # the asker's pick stays pinned on top, like a stickied comment
     assert client.get(f"{BASE}/{q['id']}", params={"sort": "random"}, headers=auth(a)).status_code == 422
     assert "_ups" not in str(get(client, c, q["id"]))  # vote splits are never shown, only the score
-
-
-def test_communities_join_and_home(client, db, make_user):
-    a, me = make_user(), make_user()
-    set_fields(db, me, ["Chemistry"])
-    chem = ask(client, a, title="Which catalyst for room temperature ammonia?", fields=["Chemistry"])
-    marine = ask(client, a, title="Kelp bleaching in tanks, any fixes?", fields=["Marine Biology"])
-    ask(client, a, title="Unrelated question about telescopes", fields=["Astronomy"])
-    assert chem["communities"] == [{"slug": "chemistry", "name": "Chemistry"}]
-    assert [x["id"] for x in listing(client, me, scope="home")] == [chem["id"]]
-    r = client.put(f"{BASE}/communities/Marine Biology/join", json={"on": True}, headers=auth(me))
-    assert r.json() == {"slug": "marine-biology", "joined": True}
-    assert {x["id"] for x in listing(client, me, scope="home")} == {chem["id"], marine["id"]}
-    assert [x["id"] for x in listing(client, me, field="marine-biology")] == [marine["id"]]
-    c = client.get(f"{BASE}/communities", headers=auth(me)).json()
-    assert [(x["slug"], x["joined"], x["from_profile"]) for x in c["home"]] == [
-        ("chemistry", False, True), ("marine-biology", True, False)]
-    assert [x["slug"] for x in c["popular"]] == ["astronomy"] and "members" not in str(c)
-    client.put(f"{BASE}/communities/marine-biology/join", json={"on": False}, headers=auth(me))
-    assert [x["id"] for x in listing(client, me, scope="home")] == [chem["id"]]
-
-
-def test_communities_count_only_what_the_viewer_can_see(client, db, make_user):
-    kid, adult = make_user("Teen", age_checked=True, adult_confirmed=False), make_user()
-    ask(client, kid, title="Secret teen question about chemistry homework", fields=["Teen Topic"])
-    c = client.get(f"{BASE}/communities", headers=auth(adult)).json()
-    assert "teen-topic" not in str(c)

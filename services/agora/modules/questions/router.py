@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, require_member_human, require_moderator
 from agora.core.db import get_db
 
-from . import listing, views
+from . import community_routes, listing, views
 from . import service as svc
 from .rules import Viewer
 
@@ -28,6 +28,7 @@ class AskIn(BaseModel):
     audience: Literal["members", "connections", "group"] = "members"
     group_id: str | None = Field(default=None, max_length=64)
     anonymous: bool = False
+    community: str | None = Field(default=None, max_length=40)
 
 
 class EditQuestionIn(BaseModel):
@@ -80,11 +81,11 @@ CommentSort = Literal["best", "top", "new", "old", "controversial"]
 
 @router.get("")
 def list_questions(p: Member, db: DB, scope: str = "all", sort: str = "hot", t: str = "all",
-                   field: str = Query("", max_length=60),
+                   field: str = Query("", max_length=60), c: str = Query("", max_length=40),
                    tag: str = Query("", max_length=32), q: str = Query("", max_length=200),
                    group_id: str | None = Query(None, max_length=64), cursor: int = Query(0, ge=0, le=5000),
                    limit: int = Query(20, ge=1, le=50)) -> dict:
-    return listing.list_questions(db, p.user_id, scope, sort, field, tag, q, group_id, cursor, limit, t)
+    return listing.list_questions(db, p.user_id, scope, sort, field, tag, q, group_id, cursor, limit, t, c)
 
 
 @router.get("/topics")
@@ -92,14 +93,7 @@ def topics(p: Member, db: DB) -> dict:
     return listing.topics(db, p.user_id)
 
 
-@router.get("/communities")
-def communities(p: Member, db: DB) -> dict:
-    return listing.communities(db, p.user_id)
-
-
-@router.put("/communities/{slug}/join")
-def join_community(slug: str, body: OnIn, p: Member, db: DB) -> dict:
-    return svc.join_community(db, p.user_id, slug[:64], body.on)
+router.include_router(community_routes.router)  # before /{question_id} so /communities and /staff/... match first
 
 
 @router.get("/similar")
@@ -110,7 +104,7 @@ def similar(p: Member, db: DB, title: str = Query("", max_length=200)) -> dict:
 @router.post("", status_code=201)
 def ask(body: AskIn, p: Member, db: DB) -> dict:
     q = svc.ask(db, p.user_id, body.title, body.body, body.fields, body.tags, body.audience, body.group_id,
-                body.anonymous)
+                body.anonymous, body.community)
     return _full(db, p.user_id, q.id)
 
 

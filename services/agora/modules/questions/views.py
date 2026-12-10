@@ -48,13 +48,52 @@ def _group_label(db: Session, v: Viewer, q: Question) -> dict[str, Any] | None:
     return {"id": q.group_id, "name": g.name if g else ""}
 
 
+def _community(db: Session, v: Viewer, slug: str | None) -> dict[str, Any] | None:
+    if not slug:
+        return None
+    if slug not in v.community_names:
+        from .models import QuestionCommunity
+
+        c = db.scalar(select(QuestionCommunity).where(QuestionCommunity.slug == slug))
+        v.community_names[slug] = c.name if c else slug
+    return {"slug": slug, "name": v.community_names[slug]}
+
+
+def is_community_admin(db: Session, v: Viewer, slug: str | None) -> bool:
+    if not slug:
+        return False
+    if slug not in v.admin_of:
+        from .communities import role_of
+
+        v.admin_of[slug] = role_of(db, slug, v.user_id) is not None
+    return v.admin_of[slug]
+
+
+def flair(db: Session, v: Viewer, author: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Rank flair from Radiants (reputation module), only for named authors. Missing module: no flair."""
+    if not author or not author.get("user_id") or author.get("anonymous"):
+        return author
+    uid = author["user_id"]
+    if uid not in v.flairs:
+        try:
+            from agora.modules.reputation import api as rep
+
+            v.flairs[uid] = rep.flair_for(db, [uid], v.user_id).get(uid)  # type: ignore[attr-defined]
+        except (ImportError, AttributeError):  # module absent or older API: show no flair rather than fail the page
+            v.flairs[uid] = None
+    if v.flairs[uid]:
+        author["flair"] = v.flairs[uid]
+    return author
+
+
 def brief(db: Session, v: Viewer, q: Question, votes: dict[str, int], follows: set[str]) -> dict[str, Any]:
     mine = q.author_id == v.user_id
+    community = _community(db, v, q.community)
     return {
         "id": q.id, "title": q.title or "[deleted]", "excerpt": _excerpt(q.body), "fields": list(q.fields or []),
-        "communities": [{"slug": s, "name": str(f)} for f in q.fields or [] if (s := ranking.slug(str(f)))],
+        "community": community, "communities": [community] if community else [],
         "tags": list(q.tags or []), "audience": q.audience, "group": _group_label(db, v, q),
-        "anonymous": bool(q.anonymous), "author": author_card(db, v, q.author_id, q.anonymous),
+        "anonymous": bool(q.anonymous), "author": flair(db, v, author_card(db, v, q.author_id, q.anonymous)),
         "status": q.status, "answer_count": q.answer_count, "score": q.score, "answered": bool(q.accepted_post_id),
         "created_at": _iso(q.created_at), "last_activity_at": _iso(q.last_activity_at), "edited_at": _iso(q.edited_at),
         "my_vote": votes.get(q.id, 0), "following": q.id in follows, "mine": mine,
@@ -70,13 +109,14 @@ def _post(db: Session, v: Viewer, q: Question, p: QuestionPost, votes: dict[str,
     return {
         "id": p.id, "kind": p.kind, "parent_id": p.parent_id, "depth": p.depth,
         "body": "" if gone and not mine else p.body, "status": p.status,
-        "author": None if gone and not mine else author_card(db, v, p.author_id, p.anonymous),
+        "author": None if gone and not mine else flair(db, v, author_card(db, v, p.author_id, p.anonymous)),
         "score": p.score, "my_vote": votes.get(p.id, 0), "accepted": q.accepted_post_id == p.id,
         "created_at": _iso(p.created_at), "edited_at": _iso(p.edited_at), "mine": mine,
         "removed_reason": p.removed_reason if mine and p.status == "removed" else None,
         "can": {"reply": can_reply, "edit": mine and p.status == "visible", "delete": mine and p.status != "deleted",
                 "vote": not mine and not gone and q.status not in ("deleted", "removed"),
-                "accept": q.author_id == v.user_id and p.kind == "answer" and p.parent_id is None and not gone},
+                "accept": q.author_id == v.user_id and p.kind == "answer" and p.parent_id is None and not gone,
+                "moderate": p.status != "deleted" and p.removed_by != "staff" and is_community_admin(db, v, q.community)},
         "replies": children, "_ups": p.ups or 0, "_downs": p.downs or 0,
     }
 
@@ -137,6 +177,7 @@ def full(db: Session, v: Viewer, q: Question, sort: str = "best") -> dict[str, A
         "can": {"answer": writable, "reply": writable, "edit": mine and q.status in ("open", "closed"),
                 "close": mine and q.status in ("open", "closed"), "delete": mine and q.status != "deleted",
                 "vote": not mine and q.status in ("open", "closed"), "accept": mine and q.status in ("open", "closed"),
-                "follow": q.status in ("open", "closed")},
+                "follow": q.status in ("open", "closed"),
+                "moderate": q.status != "deleted" and q.removed_by != "staff" and is_community_admin(db, v, q.community)},
     })
     return out
