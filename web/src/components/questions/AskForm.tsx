@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { communityLabel, questions, type Audience, type QuestionFull, type Similar } from "@/lib/api/questions";
+import { Body } from "./parts";
 import { useQuery } from "@/lib/useApi";
 import { errText } from "./parts";
 
@@ -15,7 +16,8 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
 }) {
   const [title, setTitle] = useState(editing?.title ?? "");
   const [body, setBody] = useState(editing?.body ?? "");
-  const [fields, setFields] = useState<string[]>(editing?.fields ?? (defaultCommunity ? [defaultCommunity.replace(/-/g, " ")] : []));
+  const [fields, setFields] = useState<string[]>(editing?.fields ?? []);
+  const [community, setCommunity] = useState(editing?.community?.slug ?? defaultCommunity);
   const [fieldDraft, setFieldDraft] = useState("");
   const [tags, setTags] = useState(editing?.tags.join(", ") ?? "");
   const [audience, setAudience] = useState<Audience>("members");
@@ -53,7 +55,8 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
     try {
       const out = editing
         ? await questions.edit(editing.id, { title: title.trim(), body, fields, tags: tagList })
-        : await questions.ask({ title: title.trim(), body, fields, tags: tagList, audience, group_id: audience === "group" ? groupId : null, anonymous });
+        : await questions.ask({ title: title.trim(), body, fields, tags: tagList, audience, group_id: audience === "group" ? groupId : null, anonymous,
+          community: community || null });
       onSaved(out);
     } catch (ex) {
       setErr(errText(ex, "That did not post. Try again."));
@@ -62,8 +65,13 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
     }
   }
 
-  const suggestions = [...(known.data?.home ?? []), ...(known.data?.popular ?? [])]
-    .filter((c) => !fields.some((f) => f.toLowerCase().replace(/[^a-z0-9]+/g, "-") === c.slug)).slice(0, 8);
+  // Communities the member can post in: approved ones they joined or run, plus the one they came from.
+  const postable = [...(known.data?.home ?? []), ...(known.data?.popular ?? [])]
+    .filter((c) => (c.status ?? "approved") === "approved" && (c.joined || c.role || c.slug === defaultCommunity));
+  const picked = postable.find((c) => c.slug === community);
+  const rules = useQuery(["questions", "community", community || "-"], () => community ? questions.community(community) : Promise.resolve(null));
+  const fieldNames = [...(known.data?.fields ?? []).map((f) => f.name), ...(picked?.fields ?? [])];
+  const suggestions = [...new Set(fieldNames)].filter((n) => !fields.some((f) => f.toLowerCase() === n.toLowerCase())).slice(0, 8);
 
   return (
     <form className="stack q-ask" onSubmit={submit} aria-label={editing ? "Edit question" : "Ask a question"}>
@@ -90,8 +98,27 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
           placeholder="Context, what you tried, what would count as an answer. Put code between ``` lines." />
         <span className="hint">Don&apos;t paste anything you are not ready to share with the audience below. Edits replace the old text; no history is kept.</span>
       </div>
+      <div className="field">
+        <label htmlFor="q-ask-community">Community</label>
+        {editing ? (
+          <p className="small">{editing.community ? communityLabel(editing.community.slug) : "None"} <span className="muted">(can&apos;t be changed)</span></p>
+        ) : (
+          <select id="q-ask-community" value={community} onChange={(e) => setCommunity(e.target.value)}>
+            <option value="">No community (all members&apos; feed)</option>
+            {postable.map((c) => <option key={c.slug} value={c.slug}>{communityLabel(c.slug)} · {c.name}</option>)}
+            {community && !picked && <option value={community}>{communityLabel(community)}</option>}
+          </select>
+        )}
+        {!editing && rules.data?.rules && (
+          <details className="q-rules" open>
+            <summary className="small">Rules of {communityLabel(community)}</summary>
+            <Body text={rules.data.rules} className="q-body small" />
+          </details>
+        )}
+        {!editing && <span className="hint">Join a community to post in it. <Link href="/questions/communities/new">Request a new one</Link>.</span>}
+      </div>
       <fieldset className="field">
-        <legend>Communities (up to 3)</legend>
+        <legend>Research fields (up to 3)</legend>
         <div className="row">
           {fields.map((f) => (
             <button key={f} type="button" className="tag tag-accent" aria-label={`Remove ${f}`} onClick={() => setFields(fields.filter((x) => x !== f))}>
@@ -99,7 +126,7 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
             </button>
           ))}
           {fields.length < 3 && (
-            <input aria-label="Add a community (a research field)" placeholder="Add a field, e.g. Phycology" value={fieldDraft} maxLength={60}
+            <input aria-label="Add a research field" placeholder="Add a field, e.g. Phycology" value={fieldDraft} maxLength={60}
               onChange={(e) => setFieldDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addField(fieldDraft); } }}
               onBlur={() => addField(fieldDraft)} />
@@ -107,8 +134,8 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
         </div>
         {fields.length < 3 && suggestions.length > 0 && (
           <div className="row small">
-            {suggestions.map((c) => (
-              <button key={c.slug} type="button" className="tag" onClick={() => addField(c.name)}>+ {communityLabel(c.slug)}</button>
+            {suggestions.map((n) => (
+              <button key={n} type="button" className="tag" onClick={() => addField(n)}>+ {n}</button>
             ))}
           </div>
         )}

@@ -4,12 +4,12 @@ import { Suspense, useState, type FormEvent } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   communityLabel, questions, QUESTION_SCOPES, QUESTION_SORTS, TOP_WINDOWS,
-  type CommunityCard, type QuestionBrief, type QuestionScope, type QuestionSort, type TopWindow,
+  type QuestionBrief, type QuestionScope, type QuestionSort, type TopWindow,
 } from "@/lib/api/questions";
 import { useQuery } from "@/lib/useApi";
-import { invalidate } from "@/lib/queryCache";
 import { EmptyState, PageHeader } from "@/components/ui";
 import { QuestionCard } from "@/components/questions/QuestionCard";
+import { CommunityHeader, CommunityRail } from "@/components/questions/Community";
 import { errText } from "@/components/questions/parts";
 
 /** /questions?scope=&sort=&t=&c=&tag=&q= : Agora's open-questions forum, Reddit style. */
@@ -33,6 +33,7 @@ function Forum() {
   const t = pick<TopWindow>(params.get("t"), TOP_WINDOWS, sort === "top" ? "week" : "all");
   const community = params.get("c") ?? "";
   const tag = params.get("tag") ?? "";
+  const field = params.get("field") ?? "";
   const q = params.get("q") ?? "";
   const go = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params.toString());
@@ -44,18 +45,18 @@ function Forum() {
   };
 
   const [extra, setExtra] = useState<{ key: string; items: QuestionBrief[]; next: number | null }>({ key: "", items: [], next: null });
-  const key = [scope, sort, t, community, tag, q].join("|");
+  const key = [scope, sort, t, community, field, tag, q].join("|");
   // Cached per filter (instant back-navigation), refreshed when older than a few seconds and after any change.
   const page = useQuery(["questions", "list", key], () => questions.list({ scope, sort,
     t: sort === "top" || sort === "controversial" ? t : undefined,
-    field: community || undefined, tag: tag || undefined, q: q || undefined, limit: 20 }), { staleMs: 5000 });
+    c: community || undefined, field: field || undefined, tag: tag || undefined, q: q || undefined, limit: 20 }), { staleMs: 5000 });
   const more = extra.key === key ? extra : { key, items: [], next: page.data?.next_cursor ?? null };
   const [moreErr, setMoreErr] = useState<string | null>(null);
   async function loadMore() {
     if (more.next == null) return;
     setMoreErr(null);
     try {
-      const r = await questions.list({ scope, sort, t, field: community || undefined, tag: tag || undefined, q: q || undefined, cursor: more.next, limit: 20 });
+      const r = await questions.list({ scope, sort, t, c: community || undefined, field: field || undefined, tag: tag || undefined, q: q || undefined, cursor: more.next, limit: 20 });
       setExtra({ key, items: [...more.items, ...r.items], next: r.next_cursor });
     } catch (e) {
       setMoreErr(errText(e, "Could not load more. Try again."));
@@ -68,6 +69,7 @@ function Forum() {
       <div className="q-main stack">
         <PageHeader title="Questions" subtitle="Ask the network anything open-ended. Vote up what helps, discuss in threads."
           actions={<Link className="btn btn-primary" href={community ? `/questions/ask?c=${encodeURIComponent(community)}` : "/questions/ask"}>Ask a question</Link>} />
+        {community && <CommunityHeader key={community} slug={community} />}
         <SearchField initial={q} onSearch={(v) => go({ q: v || null })} />
         <div className="tabs" role="tablist" aria-label="Which questions">
           {QUESTION_SCOPES.map((s) => (
@@ -87,13 +89,13 @@ function Forum() {
             </label>
           )}
         </div>
-        {(community || tag || q) && (
+        {(community || field || tag || q) && (
           <p className="row small" aria-live="polite">
-            Showing {community && <strong>{communityLabel(community)}</strong>} {tag && <strong>#{tag}</strong>} {q && <>matching “{q}”</>}
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => go({ c: null, tag: null, q: null })}>Clear</button>
+            Showing {community && <strong>{communityLabel(community)}</strong>} {field && <strong>{field.replace(/-/g, " ")}</strong>} {tag && <strong>#{tag}</strong>} {q && <>matching “{q}”</>}
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => go({ c: null, field: null, tag: null, q: null })}>Clear</button>
           </p>
         )}
-        <div className="q-rail-mobile"><Communities active={community} onPick={(c) => go({ c: c || null })} compact /></div>
+        <div className="q-rail-mobile"><CommunityRail active={community} onPick={(c) => go({ c: c || null })} compact /></div>
         {page.error ? (
           <div role="alert" className="alert alert-error spread"><span>{page.error}</span>
             <button type="button" className="btn btn-sm" onClick={page.reload}>Try again</button></div>
@@ -116,7 +118,7 @@ function Forum() {
         )}
       </div>
       <aside className="q-rail" aria-label="Communities">
-        <Communities active={community} onPick={(c) => go({ c: c || null })} />
+        <CommunityRail active={community} onPick={(c) => go({ c: c || null })} />
       </aside>
     </div>
   );
@@ -131,61 +133,5 @@ function SearchField({ initial, onSearch }: { initial: string; onSearch: (q: str
         onChange={(e) => setV(e.target.value)} />
       <button type="submit" className="btn btn-sm">Search</button>
     </form>
-  );
-}
-
-function Communities({ active, onPick, compact }: { active: string; onPick: (slug: string) => void; compact?: boolean }) {
-  const c = useQuery(["questions", "communities"], () => questions.communities());
-  const [err, setErr] = useState<string | null>(null);
-  async function join(card: CommunityCard) {
-    setErr(null);
-    try {
-      await questions.join(card.slug, !card.joined);
-      invalidate(["questions"]);
-    } catch (e) {
-      setErr(errText(e, "That did not work. Try again."));
-    }
-  }
-  if (!c.data) return null;
-  const all = [...c.data.home, ...c.data.popular];
-  if (compact) {
-    return all.length ? (
-      <nav className="q-chips" aria-label="Communities">
-        {all.map((x) => (
-          <button key={x.slug} type="button" className={`tag${active === x.slug ? " tag-accent" : ""}`} aria-pressed={active === x.slug}
-            onClick={() => onPick(active === x.slug ? "" : x.slug)}>{communityLabel(x.slug)}</button>
-        ))}
-      </nav>
-    ) : null;
-  }
-  const row = (x: CommunityCard) => (
-    <li key={x.slug} className="spread q-rail-row">
-      <button type="button" className={`q-rail-link${active === x.slug ? " q-active" : ""}`} aria-pressed={active === x.slug}
-        onClick={() => onPick(active === x.slug ? "" : x.slug)}>
-        {communityLabel(x.slug)} <span className="muted small">{x.questions}</span>
-      </button>
-      {!x.from_profile && (
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => join(x)} aria-label={`${x.joined ? "Leave" : "Join"} ${communityLabel(x.slug)}`}>
-          {x.joined ? "Leave" : "Join"}
-        </button>
-      )}
-    </li>
-  );
-  return (
-    <div className="stack">
-      <section>
-        <h2 className="section-h">Your communities</h2>
-        {c.data.home.length ? <ul className="plain">{c.data.home.map(row)}</ul>
-          : <p className="small muted">Fields on your profile become your communities. You can also join any below.</p>}
-      </section>
-      {c.data.popular.length > 0 && (
-        <section>
-          <h2 className="section-h">Active communities</h2>
-          <ul className="plain">{c.data.popular.map(row)}</ul>
-        </section>
-      )}
-      <p className="small muted">Only members see questions. Ask anonymously if you prefer: your name is hidden, and safety rules still apply.</p>
-      {err && <p role="alert" className="alert alert-error small">{err}</p>}
-    </div>
   );
 }

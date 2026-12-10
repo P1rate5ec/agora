@@ -64,6 +64,21 @@
     "title": "ActivateIn",
     "type": "object"
    },
+   "AdminIn": {
+    "properties": {
+     "user_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "User Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user_id"
+    ],
+    "title": "AdminIn",
+    "type": "object"
+   },
    "AdminKey": {
     "properties": {
      "public_key": {
@@ -643,21 +658,6 @@
      }
     },
     "title": "BanBody",
-    "type": "object"
-   },
-   "BanIn": {
-    "properties": {
-     "user_id": {
-      "maxLength": 64,
-      "minLength": 1,
-      "title": "User Id",
-      "type": "string"
-     }
-    },
-    "required": [
-     "user_id"
-    ],
-    "title": "BanIn",
     "type": "object"
    },
    "BeneficiaryIn": {
@@ -1968,6 +1968,64 @@
      }
     },
     "title": "EdgeIn",
+    "type": "object"
+   },
+   "EditIn": {
+    "properties": {
+     "description": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Description"
+     },
+     "fields": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 3,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fields"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "minLength": 3,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "rules": {
+      "anyOf": [
+       {
+        "maxLength": 5000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rules"
+     }
+    },
+    "title": "EditIn",
     "type": "object"
    },
    "EditPostIn": {
@@ -3515,19 +3573,6 @@
      "vendor"
     ],
     "title": "ModelIn",
-    "type": "object"
-   },
-   "ModerateIn": {
-    "properties": {
-     "action": {
-      "title": "Action",
-      "type": "string"
-     }
-    },
-    "required": [
-     "action"
-    ],
-    "title": "ModerateIn",
     "type": "object"
    },
    "MutedWordIn": {
@@ -5879,6 +5924,26 @@
     "title": "SurveyIn",
     "type": "object"
    },
+   "SuspendIn": {
+    "properties": {
+     "note": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Note",
+      "type": "string"
+     },
+     "on": {
+      "default": true,
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "note"
+    ],
+    "title": "SuspendIn",
+    "type": "object"
+   },
    "SwitchIn": {
     "properties": {
      "on": {
@@ -7874,6 +7939,19 @@
     "title": "VoteIn",
     "type": "object"
    },
+   "agora__modules__folklore__router__ModerateIn": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "title": "ModerateIn",
+    "type": "object"
+   },
    "agora__modules__folklore__router__ReportIn": {
     "properties": {
      "reason": {
@@ -8459,6 +8537,21 @@
      }
     },
     "title": "NoteIn",
+    "type": "object"
+   },
+   "agora__modules__groups__routes_join__BanIn": {
+    "properties": {
+     "user_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "User Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user_id"
+    ],
+    "title": "BanIn",
     "type": "object"
    },
    "agora__modules__handover__router__AcceptIn": {
@@ -10861,6 +10954,132 @@
     "title": "ReviewIn",
     "type": "object"
    },
+   "agora__modules__questions__community_routes__BanIn": {
+    "properties": {
+     "kind": {
+      "enum": [
+       "question",
+       "post"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Reason",
+      "type": "string"
+     },
+     "target_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Target Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "target_id"
+    ],
+    "title": "BanIn",
+    "type": "object"
+   },
+   "agora__modules__questions__community_routes__ModerateIn": {
+    "properties": {
+     "kind": {
+      "enum": [
+       "question",
+       "post"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Reason",
+      "type": "string"
+     },
+     "removed": {
+      "default": true,
+      "title": "Removed",
+      "type": "boolean"
+     },
+     "target_id": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Target Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "target_id"
+    ],
+    "title": "ModerateIn",
+    "type": "object"
+   },
+   "agora__modules__questions__community_routes__RequestIn": {
+    "properties": {
+     "description": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Description",
+      "type": "string"
+     },
+     "fields": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 3,
+      "title": "Fields",
+      "type": "array"
+     },
+     "name": {
+      "maxLength": 80,
+      "minLength": 3,
+      "title": "Name",
+      "type": "string"
+     },
+     "rules": {
+      "default": "",
+      "maxLength": 5000,
+      "title": "Rules",
+      "type": "string"
+     },
+     "slug": {
+      "maxLength": 40,
+      "minLength": 3,
+      "title": "Slug",
+      "type": "string"
+     }
+    },
+    "required": [
+     "slug",
+     "name"
+    ],
+    "title": "RequestIn",
+    "type": "object"
+   },
+   "agora__modules__questions__community_routes__ReviewIn": {
+    "properties": {
+     "approve": {
+      "title": "Approve",
+      "type": "boolean"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "approve"
+    ],
+    "title": "ReviewIn",
+    "type": "object"
+   },
    "agora__modules__questions__router__AcceptIn": {
     "properties": {
      "post_id": {
@@ -10901,6 +11120,18 @@
       "maxLength": 10000,
       "title": "Body",
       "type": "string"
+     },
+     "community": {
+      "anyOf": [
+       {
+        "maxLength": 40,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Community"
      },
      "fields": {
       "items": {
@@ -11804,6 +12035,19 @@
      "answers"
     ],
     "title": "AnswerIn",
+    "type": "object"
+   },
+   "agora__modules__surveys__router__ModerateIn": {
+    "properties": {
+     "action": {
+      "title": "Action",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "title": "ModerateIn",
     "type": "object"
    },
    "agora__modules__surveys__router__PrefsIn": {
@@ -29407,7 +29651,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ModerateIn"
+        "$ref": "#/components/schemas/agora__modules__folklore__router__ModerateIn"
        }
       }
      },
@@ -35498,7 +35742,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/BanIn"
+        "$ref": "#/components/schemas/agora__modules__groups__routes_join__BanIn"
        }
       }
      },
@@ -62930,6 +63174,17 @@
      },
      {
       "in": "query",
+      "name": "c",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 40,
+       "title": "C",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
       "name": "tag",
       "required": false,
       "schema": {
@@ -63146,6 +63401,520 @@
     "tags": [
      "questions"
     ]
+   },
+   "post": {
+    "operationId": "request_community_v1_questions_communities_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__questions__community_routes__RequestIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Request Community V1 Questions Communities Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Request Community",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/v1/questions/communities/{slug}": {
+   "get": {
+    "operationId": "get_community_v1_questions_communities__slug__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Community V1 Questions Communities  Slug  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Community",
+    "tags": [
+     "questions"
+    ]
+   },
+   "patch": {
+    "operationId": "edit_community_v1_questions_communities__slug__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EditIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Edit Community V1 Questions Communities  Slug  Patch",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Edit Community",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/v1/questions/communities/{slug}/admins": {
+   "post": {
+    "operationId": "add_admin_v1_questions_communities__slug__admins_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AdminIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Add Admin V1 Questions Communities  Slug  Admins Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Admin",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/v1/questions/communities/{slug}/admins/{user_id}": {
+   "delete": {
+    "operationId": "remove_admin_v1_questions_communities__slug__admins__user_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Remove Admin V1 Questions Communities  Slug  Admins  User Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Admin",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/v1/questions/communities/{slug}/bans": {
+   "get": {
+    "operationId": "list_bans_v1_questions_communities__slug__bans_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Bans V1 Questions Communities  Slug  Bans Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Bans",
+    "tags": [
+     "questions"
+    ]
+   },
+   "post": {
+    "operationId": "ban_v1_questions_communities__slug__bans_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__questions__community_routes__BanIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Ban V1 Questions Communities  Slug  Bans Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Ban",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/v1/questions/communities/{slug}/bans/{ban_id}": {
+   "delete": {
+    "operationId": "unban_v1_questions_communities__slug__bans__ban_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "ban_id",
+      "required": true,
+      "schema": {
+       "title": "Ban Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unban",
+    "tags": [
+     "questions"
+    ]
    }
   },
   "/v1/questions/communities/{slug}/join": {
@@ -63213,6 +63982,76 @@
      }
     },
     "summary": "Join Community",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/v1/questions/communities/{slug}/moderate": {
+   "post": {
+    "operationId": "moderate_v1_questions_communities__slug__moderate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__questions__community_routes__ModerateIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Moderate V1 Questions Communities  Slug  Moderate Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Moderate",
     "tags": [
      "questions"
     ]
@@ -63534,6 +64373,213 @@
      }
     },
     "summary": "Similar",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/v1/questions/staff/communities": {
+   "get": {
+    "operationId": "staff_queue_v1_questions_staff_communities_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "default": "pending",
+       "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "suspended"
+       ],
+       "title": "Status",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Queue V1 Questions Staff Communities Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Queue",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/v1/questions/staff/communities/{slug}/review": {
+   "post": {
+    "operationId": "staff_review_v1_questions_staff_communities__slug__review_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__questions__community_routes__ReviewIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Review V1 Questions Staff Communities  Slug  Review Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Review",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/v1/questions/staff/communities/{slug}/suspend": {
+   "post": {
+    "operationId": "staff_suspend_v1_questions_staff_communities__slug__suspend_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SuspendIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Suspend V1 Questions Staff Communities  Slug  Suspend Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Suspend",
     "tags": [
      "questions"
     ]
@@ -75072,7 +76118,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/ModerateIn"
+        "$ref": "#/components/schemas/agora__modules__surveys__router__ModerateIn"
        }
       }
      },

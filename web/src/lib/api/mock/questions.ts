@@ -2,6 +2,7 @@
  * try every screen (sorts, votes, accept, nested replies, communities); the real rules live on the server.
  * Tests: setMockQuestions({ answerError }) makes POST /posts answer 403 with that text (younger-member rule). */
 import type { Author, Post, QuestionBrief, QuestionFull, Vote } from "../questions";
+import { communitiesMock, communityOf, isAdmin, isBanned, joined, resetCommunities } from "./questionsCommunities";
 
 type Res = { hit: false } | { hit: true; out: unknown; status?: number; error?: string };
 const ok = (out: unknown): Res => ({ hit: true, out });
@@ -9,34 +10,33 @@ const err = (status: number, error: string): Res => ({ hit: true, out: null, sta
 
 interface MQ { id: string; author: string; anonymous: boolean; title: string; body: string; fields: string[]; tags: string[];
   created: number; score: number; votes: Record<string, Vote>; status: QuestionBrief["status"]; accepted: string | null;
-  following: Set<string> }
+  following: Set<string>; community: string | null; removedReason?: string }
 interface MP { id: string; q: string; author: string; anonymous: boolean; parent: string | null; depth: number; body: string;
-  created: number; votes: Record<string, Vote>; status: Post["status"]; kind: Post["kind"] }
+  created: number; votes: Record<string, Vote>; status: Post["status"]; kind: Post["kind"]; removedReason?: string }
 
 const NAMES: Record<string, string> = { u_ada: "Ada Okafor", u_lin: "Lin Haoran", u_sofia: "Sofía Ramírez", u_kwame: "Kwame Mensah", u_mira: "Mira Castell" };
 const H = 3600_000;
 const slug = (f: string) => f.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 let qs: MQ[] = [];
 let ps: MP[] = [];
-let joins = new Set<string>();
 let opts: { answerError?: string } = {};
 let n = 0;
 
 export function resetQuestions(): void {
   const now = Date.now();
   n = 0;
-  joins = new Set();
+  resetCommunities();
   opts = {};
   qs = [
     { id: "q_bloom", author: "u_mira", anonymous: false, title: "How do you separate bloom timing from sensor drift in satellite chlorophyll?",
       body: "We see a ~9 day shift per degree of warming, but I worry part of it is sensor drift between missions.\nHow do you correct for it?",
-      fields: ["Marine biology", "Remote sensing"], tags: ["chlorophyll", "satellites"], created: now - 5 * H, score: 14, votes: {}, status: "open", accepted: null, following: new Set() },
+      fields: ["Marine biology", "Remote sensing"], tags: ["chlorophyll", "satellites"], created: now - 5 * H, score: 14, votes: {}, status: "open", accepted: null, following: new Set(), community: "ocean-color" },
     { id: "q_imex", author: "u_lin", anonymous: false, title: "Is there a clean Julia IMEX scheme for stiff reaction terms?",
       body: "```julia\nusing DifferentialEquations\n```\nThe split I wrote blows up past dt = 0.01.", fields: ["Applied mathematics"],
-      tags: ["julia", "numerics"], created: now - 26 * H, score: 6, votes: {}, status: "open", accepted: "p_imex1", following: new Set() },
+      tags: ["julia", "numerics"], created: now - 26 * H, score: 6, votes: {}, status: "open", accepted: "p_imex1", following: new Set(), community: "julia-numerics" },
     { id: "q_anon", author: "u_sofia", anonymous: true, title: "How do I tell my PI that the main result does not replicate?",
       body: "Asking anonymously. Three reruns, same failure.", fields: ["Cell biology"], tags: ["replication"], created: now - 2 * H,
-      score: 22, votes: {}, status: "open", accepted: null, following: new Set() },
+      score: 22, votes: {}, status: "open", accepted: null, following: new Set(), community: "replication" },
   ];
   ps = [
     { id: "p_bloom1", q: "q_bloom", author: "u_kwame", anonymous: false, parent: null, depth: 0, kind: "answer", created: now - 4 * H, votes: {}, status: "visible",
@@ -63,21 +63,25 @@ const iso = (t: number) => new Date(t).toISOString();
 
 function brief(q: MQ, me: string): QuestionBrief {
   return {
-    id: q.id, title: q.title, excerpt: q.body.replace(/```/g, " ").replace(/\s+/g, " ").trim().slice(0, 240), fields: q.fields, communities: q.fields.map((f) => ({ slug: slug(f), name: f })),
+    id: q.id, title: q.title, excerpt: q.body.replace(/```/g, " ").replace(/\s+/g, " ").trim().slice(0, 240), fields: q.fields,
+    community: q.community ? { slug: q.community, name: communityOf(q.community)?.name ?? q.community } : null,
+    communities: q.community ? [{ slug: q.community, name: communityOf(q.community)?.name ?? q.community }] : [],
     tags: q.tags, audience: "members", group: null, anonymous: q.anonymous, author: author(q.author, q.anonymous, me), status: q.status,
     answer_count: ps.filter((p) => p.q === q.id && p.kind === "answer" && p.status === "visible").length, score: q.score + (q.votes[me] ?? 0),
     answered: !!q.accepted, created_at: iso(q.created), last_activity_at: iso(q.created), edited_at: null, my_vote: q.votes[me] ?? 0,
-    following: q.following.has(me) || q.author === me, mine: q.author === me, removed_reason: null,
+    following: q.following.has(me) || q.author === me, mine: q.author === me, removed_reason: q.status === "removed" ? q.removedReason ?? null : null,
   };
 }
 
 function tree(q: MQ, parent: string | null, me: string): Post[] {
-  return ps.filter((p) => p.q === q.id && p.parent === parent).map((p): Post => ({
-    id: p.id, kind: p.kind, parent_id: p.parent, depth: p.depth, body: p.status === "visible" ? p.body : "", status: p.status,
-    author: p.status === "visible" ? author(p.author, p.anonymous, me) : null, score: postScore(p), my_vote: p.votes[me] ?? 0,
-    accepted: q.accepted === p.id, created_at: iso(p.created), edited_at: null, mine: p.author === me, removed_reason: null,
+  const admin = isAdmin(communityOf(q.community), me);
+  return ps.filter((p) => p.q === q.id && p.parent === parent && (p.status !== "removed" || admin || p.author === me)).map((p): Post => ({
+    id: p.id, kind: p.kind, parent_id: p.parent, depth: p.depth, body: p.status !== "deleted" ? p.body : "", status: p.status,
+    author: p.status !== "deleted" ? author(p.author, p.anonymous, me) : null, score: postScore(p), my_vote: p.votes[me] ?? 0,
+    accepted: q.accepted === p.id, created_at: iso(p.created), edited_at: null, mine: p.author === me,
+    removed_reason: p.status === "removed" ? p.removedReason ?? null : null,
     can: { reply: q.status === "open" && p.status === "visible", edit: p.author === me && p.status === "visible", delete: p.author === me,
-      vote: p.author !== me && p.status === "visible", accept: q.author === me && p.kind === "answer" && !p.parent },
+      vote: p.author !== me && p.status === "visible", accept: q.author === me && p.kind === "answer" && !p.parent, moderate: admin && p.status !== "deleted" },
     replies: tree(q, p.id, me),
   })).sort((a, b) => (Number(b.accepted) - Number(a.accepted)) || (b.score - a.score));
 }
@@ -87,7 +91,8 @@ function full(q: MQ, me: string, extra: Partial<QuestionFull> = {}): QuestionFul
   const mine = q.author === me;
   return { ...brief(q, me), body: q.body, accepted_post_id: q.accepted, comment_sort: "best",
     answers: top.filter((p) => p.kind === "answer"), replies: top.filter((p) => p.kind === "reply"),
-    can: { answer: q.status === "open", reply: q.status === "open", edit: mine, close: mine, delete: mine, vote: !mine, accept: mine, follow: true },
+    can: { answer: q.status === "open", reply: q.status === "open", edit: mine, close: mine, delete: mine, vote: !mine, accept: mine, follow: true,
+      moderate: isAdmin(communityOf(q.community), me) },
     ...extra };
 }
 
@@ -104,9 +109,12 @@ export function questionsMock(method: string, path: string, body: unknown, me: s
     const field = String(query.field ?? ""), tag = String(query.tag ?? ""), text = String(query.q ?? "").toLowerCase();
     if (query.scope === "mine") list = list.filter((q) => q.author === me);
     if (query.scope === "following") list = list.filter((q) => q.following.has(me) || q.author === me);
-    if (query.scope === "home") {
-      list = list.filter((q) => q.fields.some((f) => joins.has(slug(f))));
-      if (!joins.size) return ok({ items: [], next_cursor: null, needs_fields: true });
+    list = list.filter((q) => q.status !== "removed" || q.author === me);
+    if (query.scope === "home") list = list.filter((q) => (communityOf(q.community) ? joined(communityOf(q.community)!, me) : false) || q.fields.includes("Marine biology"));
+    if (query.c) {
+      const c = communityOf(String(query.c));
+      if (!c || c.status !== "approved") return err(404, "community not found");
+      list = list.filter((q) => q.community === c.slug);
     }
     if (field) list = list.filter((q) => q.fields.some((f) => slug(f) === slug(field)));
     if (tag) list = list.filter((q) => q.tags.includes(tag));
@@ -117,16 +125,22 @@ export function questionsMock(method: string, path: string, body: unknown, me: s
     list = [...list].sort((a, c) => key(c) - key(a));
     return ok({ items: list.map((q) => brief(q, me)), next_cursor: null });
   }
-  if (method === "GET" && path === "/questions/communities") {
-    const counts = new Map<string, { name: string; n: number }>();
-    for (const q of qs) for (const f of q.fields) counts.set(slug(f), { name: f, n: (counts.get(slug(f))?.n ?? 0) + 1 });
-    const card = (s: string) => ({ slug: s, name: counts.get(s)?.name ?? s, questions: counts.get(s)?.n ?? 0, joined: joins.has(s), from_profile: false });
-    return ok({ home: [...joins].sort().map(card), popular: [...counts.keys()].filter((s) => !joins.has(s)).map(card), tags: [...new Set(qs.flatMap((q) => q.tags))] });
-  }
-  if ((r = m(/^\/questions\/communities\/([^/]+)\/join$/)) && method === "PUT") {
-    const s = slug(decodeURIComponent(r[1]!));
-    if (b.on) joins.add(s); else joins.delete(s);
-    return ok({ slug: s, joined: !!b.on });
+  if (path.startsWith("/questions/communities") || path.startsWith("/questions/staff/communities")) {
+    const counts = new Map<string, number>();
+    for (const q of qs) if (q.community && q.status === "open") counts.set(q.community, (counts.get(q.community) ?? 0) + 1);
+    const authorOf = (kind: string, id: string) => {
+      const x = kind === "question" ? qs.find((q) => q.id === id) : ps.find((p) => p.id === id);
+      if (!x) return null;
+      const qq = kind === "question" ? (x as MQ) : qs.find((q) => q.id === (x as MP).q);
+      return { author: x.author, anonymous: x.anonymous, community: qq?.community ?? null };
+    };
+    const setRemoved = (kind: string, id: string, removed: boolean, reason: string) => {
+      const x = kind === "question" ? qs.find((q) => q.id === id) : ps.find((p) => p.id === id);
+      if (!x) return;
+      x.status = removed ? "removed" : kind === "question" ? "open" : "visible";
+      x.removedReason = removed ? reason : undefined;
+    };
+    return communitiesMock(method, path, body, query, me, counts, authorOf, setRemoved);
   }
   if (method === "GET" && path === "/questions/similar") {
     const words = String(query.title ?? "").toLowerCase().split(/\W+/).filter((w) => w.length > 3);
@@ -136,7 +150,10 @@ export function questionsMock(method: string, path: string, body: unknown, me: s
   if (method === "POST" && path === "/questions") {
     const title = String(b.title ?? "").trim();
     if (title.length < 10) return err(422, "the question needs a title of at least 10 characters");
-    const q: MQ = { id: `q_new${++n}`, author: me, anonymous: !!b.anonymous, title, body: String(b.body ?? ""), fields: (b.fields as string[]) ?? [],
+    const c = b.community ? communityOf(String(b.community)) : undefined;
+    if (b.community && (!c || c.status !== "approved")) return err(404, "community not found");
+    if (isBanned(c, me)) return err(403, `you are banned from posting in a/${c!.slug}`);
+    const q: MQ = { community: c?.slug ?? null, id: `q_new${++n}`, author: me, anonymous: !!b.anonymous, title, body: String(b.body ?? ""), fields: (b.fields as string[]) ?? [],
       tags: ((b.tags as string[]) ?? []).map((t) => t.toLowerCase()), created: Date.now(), score: 0, votes: {}, status: "open", accepted: null, following: new Set([me]) };
     qs.unshift(q);
     return ok(full(q, me));
@@ -169,6 +186,7 @@ export function questionsMock(method: string, path: string, body: unknown, me: s
     case "POST report": return ok({ report_id: `rep_${++n}` });
     case "POST posts": {
       if (opts.answerError) return err(403, opts.answerError);
+      if (isBanned(communityOf(q.community), me)) return err(403, `you are banned from posting in a/${q.community}`);
       const parent = b.parent_id ? ps.find((p) => p.id === b.parent_id) : undefined;
       const p: MP = { id: `p_new${++n}`, q: q.id, author: me, anonymous: !!b.anonymous, parent: parent?.id ?? null, depth: parent ? Math.min(parent.depth + 1, 8) : 0,
         body: String(b.body ?? ""), created: Date.now(), votes: {}, status: "visible", kind: parent ? "reply" : (b.kind as MP["kind"]) ?? "answer" };

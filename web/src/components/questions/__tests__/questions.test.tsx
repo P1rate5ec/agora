@@ -35,7 +35,7 @@ describe("Questions list", () => {
     const list = await screen.findByRole("region", { name: "Questions" });
     const titles = within(list).getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
     expect(titles[0]).toMatch(/replicate/); // 22 points two hours ago beats 14 points five hours ago
-    expect(within(list).getAllByRole("link", { name: "a/marine-biology" }).length).toBeGreaterThan(0);
+    expect(within(list).getAllByRole("link", { name: "a/ocean-color" }).length).toBeGreaterThan(0);
     expect(within(list).getByText("Anonymous member")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Hot" })).toHaveAttribute("aria-pressed", "true");
   });
@@ -62,10 +62,13 @@ describe("Questions list", () => {
     expect(await within(card).findByLabelText("Score 13")).toBeInTheDocument();
   });
 
-  it("My communities asks the member to join one when empty", async () => {
+  it("My communities shows joined communities and profile fields, not the rest", async () => {
     nav.params = new URLSearchParams("scope=home");
     render(<QuestionsPage />);
-    expect(await screen.findByText(/Join a community/)).toBeInTheDocument();
+    const list = await screen.findByRole("region", { name: "Questions" });
+    const titles = within(list).getAllByRole("heading", { level: 2 }).map((h) => h.textContent ?? "");
+    expect(titles.some((t) => /replicate/.test(t)) && titles.some((t) => /sensor drift/.test(t))).toBe(true);
+    expect(titles.some((t) => /Julia/.test(t))).toBe(false);
   });
 });
 
@@ -130,12 +133,14 @@ describe("Ask", () => {
     render(<AskPage />);
     await user.type(await screen.findByLabelText("Question"), "Correcting sensor drift for bloom timing data?");
     expect(await screen.findByRole("complementary", { name: "Similar questions" }, { timeout: 2000 })).toBeInTheDocument();
-    await user.type(screen.getByLabelText("Add a community (a research field)"), "Oceanography{Enter}");
+    await user.type(screen.getByLabelText("Add a research field"), "Oceanography{Enter}");
+    await user.selectOptions(await screen.findByLabelText("Community"), "replication");
+    expect(await screen.findByText(/Rules of a\/replication/)).toBeInTheDocument();
     await user.click(screen.getByRole("checkbox", { name: /Ask anonymously/ }));
     const spy = vi.spyOn(questions, "ask");
     await user.click(screen.getByRole("button", { name: "Post question" }));
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith(expect.stringMatching(/^\/questions\/q_new/)));
-    expect(spy.mock.calls[0]![0]).toMatchObject({ fields: ["Oceanography"], anonymous: true, audience: "members" });
+    expect(spy.mock.calls[0]![0]).toMatchObject({ fields: ["Oceanography"], anonymous: true, audience: "members", community: "replication" });
   });
 });
 

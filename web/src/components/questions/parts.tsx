@@ -67,6 +67,7 @@ export function AuthorLine({ author, at, edited, children }: { author: Author | 
       ) : (
         <span className={`q-author${author?.anonymous ? " q-anon" : ""}`}>{author?.mine ? `${name} (you)` : name}</span>
       )}
+      {author?.flair?.label && !author.anonymous && <span className="tag q-flair" title="Rank on Agora">{author.flair.label}</span>}
       {author?.mine && author.anonymous && <span className="tag" title="Only you see that this is yours">anonymous</span>}
       <span aria-hidden="true">·</span>
       <time dateTime={at} title={new Date(at).toLocaleString()}>{timeAgo(at)}</time>
@@ -83,6 +84,19 @@ export function CommunityLinks({ items }: { items: Community[] }) {
       {items.map((c) => (
         <Link key={c.slug} href={`/questions?c=${encodeURIComponent(c.slug)}`} className="q-community">{communityLabel(c.slug)}</Link>
       ))}
+    </span>
+  );
+}
+
+/** Research fields a question is tagged with (they also fill members' Home when on their profile). */
+export function FieldLinks({ fields }: { fields: string[] }) {
+  if (!fields.length) return null;
+  return (
+    <span className="q-fields">
+      {fields.map((f) => {
+        const slug = f.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+        return <Link key={f} href={`/questions?field=${encodeURIComponent(slug)}`} className="q-field">{f}</Link>;
+      })}
     </span>
   );
 }

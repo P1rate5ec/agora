@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { questions, type QuestionBrief } from "@/lib/api/questions";
-import { AuthorLine, CommunityLinks, VoteArrows } from "./parts";
+import { AuthorLine, CommunityLinks, FieldLinks, VoteArrows } from "./parts";
 
 /** One row of the list: vote column, title, communities and tags, author and age, answer count. */
 export function QuestionCard({ q }: { q: QuestionBrief }) {
@@ -13,6 +13,7 @@ export function QuestionCard({ q }: { q: QuestionBrief }) {
       <div className="q-card-main">
         <div className="q-card-top small">
           <CommunityLinks items={q.communities} />
+          <FieldLinks fields={q.fields} />
           {q.audience !== "members" && (
             <span className="tag" title={q.audience === "group" ? "Only members of this group see it" : "Only the asker's connections see it"}>
               {q.audience === "group" ? (q.group?.name ?? "Group") : "Connections"}

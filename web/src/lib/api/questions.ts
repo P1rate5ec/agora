@@ -39,10 +39,14 @@ export interface Author {
   mine: boolean;
   career_stage?: string;
   fields?: string[];
+  /** Rank flair from Radiants (reputation). Never on anonymous posts. */
+  flair?: { label?: string; tier?: string } | null;
 }
 export interface Community { slug: string; name: string }
 export interface QuestionBrief {
-  id: string; title: string; excerpt: string; fields: string[]; communities: Community[]; tags: string[];
+  id: string; title: string; excerpt: string; fields: string[];
+  /** The community it was posted in (a/<slug>); `communities` is the same as a list, for older screens. */
+  community?: Community | null; communities: Community[]; tags: string[];
   audience: Audience; group: { id: string; name: string } | null; anonymous: boolean; author: Author | null;
   status: "open" | "closed" | "removed" | "deleted"; answer_count: number; score: number; answered: boolean;
   created_at: string; last_activity_at: string; edited_at: string | null; my_vote: Vote; following: boolean;
@@ -52,25 +56,47 @@ export interface Post {
   id: string; kind: "answer" | "reply"; parent_id: string | null; depth: number; body: string;
   status: "visible" | "removed" | "deleted"; author: Author | null; score: number; my_vote: Vote; accepted: boolean;
   created_at: string; edited_at: string | null; mine: boolean; removed_reason: string | null;
-  can: { reply: boolean; edit: boolean; delete: boolean; vote: boolean; accept: boolean };
+  can: { reply: boolean; edit: boolean; delete: boolean; vote: boolean; accept: boolean; moderate?: boolean };
   replies: Post[];
 }
 export interface QuestionFull extends QuestionBrief {
   body: string; accepted_post_id: string | null; comment_sort: CommentSort; answers: Post[]; replies: Post[];
-  can: { answer: boolean; reply: boolean; edit: boolean; close: boolean; delete: boolean; vote: boolean; accept: boolean; follow: boolean };
+  can: { answer: boolean; reply: boolean; edit: boolean; close: boolean; delete: boolean; vote: boolean; accept: boolean; follow: boolean; moderate?: boolean };
   /** Set by POST /{id}/posts: the new post's id (to scroll to it). */
   post_id?: string;
 }
 export interface QuestionPage { items: QuestionBrief[]; next_cursor: number | null; needs_fields?: boolean }
-export interface CommunityCard { slug: string; name: string; questions: number; joined: boolean; from_profile: boolean }
-export interface Communities { home: CommunityCard[]; popular: CommunityCard[]; tags: string[] }
+export type CommunityStatus = "pending" | "approved" | "rejected" | "suspended";
+export interface CommunityCard {
+  slug: string; name: string; description?: string; fields?: string[]; status?: CommunityStatus; members?: number;
+  questions: number; joined: boolean; role?: "owner" | "admin" | null; from_profile: boolean; review_note?: string;
+}
+export interface CommunityFull extends CommunityCard {
+  rules: string; created_at: string | null; banned: boolean;
+  /** Only for the community's admins. */
+  admins?: { user_id: string; role: "owner" | "admin"; display_name: string }[];
+}
+export interface Communities {
+  home: CommunityCard[]; popular: CommunityCard[]; tags: string[];
+  /** The member's profile fields: questions tagged with them also fill Home. */
+  fields?: { slug: string; name: string; from_profile: true }[];
+}
+export interface CommunityRequest { slug: string; name: string; description: string; rules: string; fields: string[] }
+export interface CommunityBan { ban_id: string; display_name: string; reason: string; created_at: string }
+export interface StaffCommunity {
+  slug: string; name: string; description: string; rules: string; fields: string[]; status: CommunityStatus;
+  created_by: string | null; requester_name: string; created_at: string | null; review_note: string;
+}
+/** Same rule as the server: 3 to 40 lower-case letters, digits or single hyphens, not starting or ending with one. */
+export const COMMUNITY_SLUG = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
+export const slugify = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 export interface Similar { id: string; title: string; answer_count: number; answered: boolean }
 export interface AskBody {
   title: string; body: string; fields: string[]; tags: string[]; audience: Audience; group_id?: string | null;
-  anonymous: boolean;
+  anonymous: boolean; community?: string | null;
 }
 export interface ListQuery {
-  scope?: QuestionScope; sort?: QuestionSort; t?: TopWindow; field?: string; tag?: string; q?: string;
+  scope?: QuestionScope; sort?: QuestionSort; t?: TopWindow; c?: string; field?: string; tag?: string; q?: string;
   group_id?: string; cursor?: number; limit?: number;
 }
 
@@ -81,7 +107,26 @@ const clean = (q: ListQuery) =>
 export const questions = {
   list: (q: ListQuery = {}) => http.get<QuestionPage>("/questions", clean(q)),
   communities: () => http.get<Communities>("/questions/communities"),
-  join: (slug: string, on: boolean) => http.put<{ slug: string; joined: boolean }>(`/questions/communities/${enc(slug)}/join`, { on }),
+  join: (slug: string, on: boolean) =>
+    http.put<{ slug: string; joined: boolean; members: number }>(`/questions/communities/${enc(slug)}/join`, { on }),
+  community: (slug: string) => http.get<CommunityFull>(`/questions/communities/${enc(slug)}`),
+  requestCommunity: (b: CommunityRequest) => http.post<CommunityFull>("/questions/communities", b),
+  editCommunity: (slug: string, b: Partial<Omit<CommunityRequest, "slug">>) =>
+    http.patch<CommunityFull>(`/questions/communities/${enc(slug)}`, b),
+  addAdmin: (slug: string, userId: string) => http.post<CommunityFull>(`/questions/communities/${enc(slug)}/admins`, { user_id: userId }),
+  removeAdmin: (slug: string, userId: string) => http.del<CommunityFull>(`/questions/communities/${enc(slug)}/admins/${enc(userId)}`),
+  moderate: (slug: string, kind: "question" | "post", targetId: string, removed: boolean, reason: string) =>
+    http.post<{ id: string; status: string }>(`/questions/communities/${enc(slug)}/moderate`, { kind, target_id: targetId, removed, reason }),
+  ban: (slug: string, kind: "question" | "post", targetId: string, reason: string) =>
+    http.post<{ ban_id: string; slug: string }>(`/questions/communities/${enc(slug)}/bans`, { kind, target_id: targetId, reason }),
+  bans: (slug: string) => http.get<{ items: CommunityBan[] }>(`/questions/communities/${enc(slug)}/bans`),
+  unban: (slug: string, banId: string) => http.del<void>(`/questions/communities/${enc(slug)}/bans/${enc(banId)}`),
+  staffCommunities: (status: CommunityStatus = "pending") =>
+    http.get<{ items: StaffCommunity[] }>("/questions/staff/communities", { status }),
+  reviewCommunity: (slug: string, approve: boolean, note: string) =>
+    http.post<StaffCommunity>(`/questions/staff/communities/${enc(slug)}/review`, { approve, note }),
+  suspendCommunity: (slug: string, on: boolean, note: string) =>
+    http.post<StaffCommunity>(`/questions/staff/communities/${enc(slug)}/suspend`, { on, note }),
   similar: (title: string) => http.get<{ items: Similar[] }>("/questions/similar", { title }),
   get: (id: string, sort: CommentSort = "best") => http.get<QuestionFull>(`/questions/${enc(id)}`, { sort }),
   ask: (b: AskBody) => http.post<QuestionFull>("/questions", b),

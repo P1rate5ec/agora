@@ -73,3 +73,20 @@
   .q-post[data-flat] > .q-post-main > .q-tree { margin-left: -22px; }
 }
 .q-chips .tag { text-transform: none; letter-spacing: 0; }
+
+/* Communities: header, research-field links, flair, admin tools */
+.q-community-head { gap: var(--space-2); border-left: 3px solid var(--orange); }
+.q-community-name { margin: 0; font-size: 1.15rem; }
+.q-admin-note { color: var(--primary); }
+.q-fields { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+.q-field { color: var(--muted); text-decoration: none; }
+.q-field:hover { text-decoration: underline; color: var(--text); }
+.q-flair { font-size: 0.72rem; padding: 0 6px; border-color: var(--pink); color: var(--pink); }
+.q-mod { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.q-mod-form { flex-basis: 100%; gap: var(--space-2); }
+.q-mod-form input { width: 100%; }
+.q-rules { margin-top: var(--space-2); }
+.q-rules summary { cursor: pointer; }
+.q-mod .btn { text-transform: none; letter-spacing: 0; }
+.q-slug { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.q-slug input { flex: 1; min-width: 0; }

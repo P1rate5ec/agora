@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { questions, type Post, type QuestionFull } from "@/lib/api/questions";
 import { ConfirmButton } from "@/components/Confirm";
 import { AuthorLine, Body, ReportForm, VoteArrows, errText } from "./parts";
+import { ModTools } from "./ModTools";
 
 /** On phones, replies from this depth on stop indenting further so deep threads stay readable at 320px. */
 const FLAT_FROM = 4;
@@ -94,7 +95,9 @@ export function PostNode({ post, q, onChange }: { post: Post; q: QuestionFull; o
             {post.status === "deleted" ? <p className="muted small">[deleted]</p>
               : post.status === "removed" ? (
                 <div className="stack" style={{ gap: 4 }}>
-                  <p className="alert alert-warning small">Removed by moderators{post.removed_reason ? `: ${post.removed_reason}` : ""}. Only you can see it.</p>
+                  <p className="alert alert-warning small">{post.mine
+                    ? <>Removed{post.removed_reason ? `: ${post.removed_reason}` : " by moderators"}. Only you can see it.</>
+                    : <>Removed{post.removed_reason ? `: ${post.removed_reason}` : ""}. Only you and the other admins see it.</>}</p>
                   <Body text={post.body} />
                 </div>
               ) : mode === "edit" ? (
@@ -117,6 +120,12 @@ export function PostNode({ post, q, onChange }: { post: Post; q: QuestionFull; o
                     className="btn-sm btn-ghost" onConfirm={() => run(async () => { await questions.removePost(post.id); return questions.get(q.id, q.comment_sort); })} />
                 )}
                 {!post.mine && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode(mode === "report" ? "none" : "report")}>Report</button>}
+              </div>
+            )}
+            {post.can.moderate && q.community && (
+              <div className="q-actions row">
+                <ModTools slug={q.community.slug} kind="post" targetId={post.id} removed={post.status === "removed"}
+                  onDone={() => run(() => questions.get(q.id, q.comment_sort))} />
               </div>
             )}
             {mode === "reply" && (

@@ -6,9 +6,10 @@ import { COMMENT_SORTS, questions, type CommentSort, type QuestionFull } from "@
 import { useApi } from "@/lib/useApi";
 import { invalidate } from "@/lib/queryCache";
 import { ConfirmButton } from "@/components/Confirm";
-import { AuthorLine, Body, CommunityLinks, ReportForm, VoteArrows, errText } from "@/components/questions/parts";
+import { AuthorLine, Body, CommunityLinks, FieldLinks, ReportForm, VoteArrows, errText } from "@/components/questions/parts";
 import { Composer, PostNode } from "@/components/questions/Thread";
 import { AskForm } from "@/components/questions/AskForm";
+import { ModTools } from "@/components/questions/ModTools";
 
 /** /questions/{id}: the question, its answers (accepted one pinned) and Reddit-style threaded replies. */
 export default function QuestionPage() {
@@ -61,6 +62,7 @@ function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: Comm
         <div className="q-card-main stack">
           <div className="q-card-top small">
             <CommunityLinks items={q.communities} />
+            <FieldLinks fields={q.fields} />
             {q.audience !== "members" && <span className="tag">{q.audience === "group" ? `Group: ${q.group?.name ?? ""}` : "Connections only"}</span>}
             {q.answered && <span className="tag tag-accent">Solved</span>}
             {q.status === "closed" && <span className="tag">Closed to new answers</span>}
@@ -71,7 +73,7 @@ function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: Comm
             <>
               <h1 className="q-title-lg" id="q-title">{q.title}</h1>
               <AuthorLine author={deleted ? null : q.author} at={q.created_at} edited={q.edited_at} />
-              {q.status === "removed" && <p className="alert alert-warning small">Removed by moderators{q.removed_reason ? `: ${q.removed_reason}` : ""}. Only you can see it.</p>}
+              {q.status === "removed" && <p className="alert alert-warning small">Removed{q.removed_reason ? `: ${q.removed_reason}` : " by moderators"}. {q.mine ? "Only you can see it." : "Only you and the other admins see it."}</p>}
               {q.body && <Body text={q.body} />}
               {q.tags.length > 0 && <p className="row small">{q.tags.map((t) => <Link key={t} href={`/questions?tag=${encodeURIComponent(t)}`} className="tag">#{t}</Link>)}</p>}
             </>
@@ -95,6 +97,12 @@ function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: Comm
                   onConfirm={async () => { try { await questions.remove(q.id); invalidate(["questions"]); router.push("/questions"); } catch (e) { setErr(errText(e, "Could not delete.")); } }} />
               )}
               {!q.mine && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode(mode === "report" ? "none" : "report")}>Report</button>}
+            </div>
+          )}
+          {q.can.moderate && q.community && (
+            <div className="q-actions row">
+              <ModTools slug={q.community.slug} kind="question" targetId={q.id} removed={q.status === "removed"}
+                onDone={() => run(() => questions.get(q.id, sort))} />
             </div>
           )}
           {mode === "report" && <ReportForm onSend={(r, d) => questions.report(q.id, r, d)} onDone={(m) => { setNote(m); setMode("none"); }} />}
