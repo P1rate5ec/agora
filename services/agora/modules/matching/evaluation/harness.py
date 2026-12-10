@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -149,11 +149,22 @@ def token_batches(texts: list[str], budget: int = TOKEN_BUDGET, max_batch: int =
     return out
 
 
+# Progress of long embedding passes (hours on CPU): the CLI sets PROGRESS to its stderr logger; silent otherwise.
+PROGRESS: Callable[[str], None] | None = None
+PROGRESS_EVERY_S = 120.0
+
+
 def _batch_embed(embedder: Embedder, texts: list[str]) -> dict[str, list[float]]:
     out: dict[str, list[float]] = {}
-    for chunk in token_batches(list(dict.fromkeys(texts))):
+    unique = list(dict.fromkeys(texts))
+    t0 = last = time.monotonic()
+    for chunk in token_batches(unique):
         for t, v in zip(chunk, embedder.embed(chunk), strict=True):
             out[t] = v
+        now = time.monotonic()
+        if PROGRESS is not None and (now - last >= PROGRESS_EVERY_S or len(out) == len(unique)):
+            PROGRESS(f"embedded {len(out)}/{len(unique)} texts ({now - t0:.0f} s)")
+            last = now
     return out
 
 

@@ -73,3 +73,17 @@ def test_truncation_report_embeds_long_texts_one_at_a_time():
     r = truncation_report(texts, spy, WordTok(), cut=512)
     assert r["n_compared"] == 2
     assert all(len(b) == 1 for b in spy.batches if any(len(t) > 20_000 for t in b))
+
+
+def test_batch_embed_reports_progress_when_asked(monkeypatch):
+    """Multi-hour CPU runs on the test server gave no sign of progress (2026-12-10); `_batch_embed` reports
+    'embedded i/n texts' through `harness.PROGRESS` (set by the CLI), at most every `PROGRESS_EVERY_S` seconds."""
+    from agora.modules.matching.evaluation import harness
+
+    seen: list[str] = []
+    monkeypatch.setattr(harness, "PROGRESS", seen.append)
+    monkeypatch.setattr(harness, "PROGRESS_EVERY_S", 0.0)
+    _batch_embed(SpyEmbedder(), ["w" * 40_000, "v" * 40_000, "s"])
+    assert seen and seen[-1].startswith("embedded 3/3 texts")
+    monkeypatch.setattr(harness, "PROGRESS", None)
+    _batch_embed(SpyEmbedder(), ["x"])  # silent by default

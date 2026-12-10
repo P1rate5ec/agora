@@ -224,6 +224,9 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(func=cmd_synthetic)
     a = p.parse_args(argv)
     _quiet_logs()
+    from . import harness
+
+    harness.PROGRESS = _log  # "embedded i/n texts" during long CPU embedding passes
     return int(a.func(a))
 
 
