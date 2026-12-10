@@ -42,13 +42,13 @@ def test_threaded_replies_nest_and_cap_depth(client, db, make_user):
     a, b = make_user(), make_user()
     q = ask(client, a)
     parent = answer(client, b, q["id"])["answers"][0]["id"]
-    for i in range(5):
+    for i in range(10):
         page = answer(client, a if i % 2 == 0 else b, q["id"], body=f"reply {i}", parent_id=parent)
         parent = page["post_id"]
     node, depth = page["answers"][0], 0
     while node["replies"]:
         node, depth = node["replies"][0], depth + 1
-    assert depth == 3  # replies past depth 3 attach next to their parent instead of nesting further
+    assert depth == 8  # replies past depth 8 attach next to their parent instead of nesting further
     on_question = answer(client, b, q["id"], body="Is this seawater or artificial?", kind="reply")
     assert on_question["replies"][0]["kind"] == "reply" and on_question["answer_count"] == 1
 
@@ -87,7 +87,7 @@ def test_list_sorts_filters_and_search(client, db, make_user):
     q2 = ask(client, a, title="Best open dataset of kelp forest temperatures?", fields=["Ecology"], tags=["data"])
     answer(client, b, q2["id"])
     client.put(f"{BASE}/{q1['id']}/vote", json={"value": 1}, headers=auth(b))
-    assert [x["id"] for x in listing(client, b)] == [q2["id"], q1["id"]]  # active: q2 was answered last
+    assert [x["id"] for x in listing(client, b, sort="active")] == [q2["id"], q1["id"]]  # q2 answered last
     assert [x["id"] for x in listing(client, b, sort="new")] == [q2["id"], q1["id"]]
     assert [x["id"] for x in listing(client, b, sort="top")][0] == q1["id"]
     assert [x["id"] for x in listing(client, b, sort="unanswered")] == [q1["id"]]
@@ -102,6 +102,7 @@ def test_list_sorts_filters_and_search(client, db, make_user):
     assert r.json() == {"items": [], "next_cursor": None, "needs_fields": True}
     topics = client.get(f"{BASE}/topics", headers=auth(b)).json()
     assert topics["my_fields"] == ["chemistry"] and set(topics["tags"]) == {"catalysis", "data"}
+    assert [x["id"] for x in listing(client, b, scope="home")] == [q1["id"]]
 
 
 def test_pagination_cursor(client, db, make_user):

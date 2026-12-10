@@ -1,15 +1,18 @@
 """JSON shapes for Questions. Everything here is already filtered by rules.py for one viewer."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import ranking
 from .models import Question, QuestionFollow, QuestionPost, QuestionVote
 from .rules import Viewer, author_card, may_reach
 
 EXCERPT = 240
+COMMENT_SORTS = ("best", "top", "new", "old", "controversial")
 
 
 def _iso(dt: Any) -> str | None:
@@ -49,6 +52,7 @@ def brief(db: Session, v: Viewer, q: Question, votes: dict[str, int], follows: s
     mine = q.author_id == v.user_id
     return {
         "id": q.id, "title": q.title or "[deleted]", "excerpt": _excerpt(q.body), "fields": list(q.fields or []),
+        "communities": [{"slug": s, "name": str(f)} for f in q.fields or [] if (s := ranking.slug(str(f)))],
         "tags": list(q.tags or []), "audience": q.audience, "group": _group_label(db, v, q),
         "anonymous": bool(q.anonymous), "author": author_card(db, v, q.author_id, q.anonymous),
         "status": q.status, "answer_count": q.answer_count, "score": q.score, "answered": bool(q.accepted_post_id),
@@ -73,11 +77,37 @@ def _post(db: Session, v: Viewer, q: Question, p: QuestionPost, votes: dict[str,
         "can": {"reply": can_reply, "edit": mine and p.status == "visible", "delete": mine and p.status != "deleted",
                 "vote": not mine and not gone and q.status not in ("deleted", "removed"),
                 "accept": q.author_id == v.user_id and p.kind == "answer" and p.parent_id is None and not gone},
-        "replies": children,
+        "replies": children, "_ups": p.ups or 0, "_downs": p.downs or 0,
     }
 
 
-def full(db: Session, v: Viewer, q: Question) -> dict[str, Any]:
+def _ts(iso: str | None) -> float:
+    return datetime.fromisoformat(iso).timestamp() if iso else 0.0
+
+
+def _sort_key(sort: str):
+    if sort == "top":
+        return lambda a: (-a["score"], a["created_at"] or "")
+    if sort == "new":
+        return lambda a: -_ts(a["created_at"])
+    if sort == "old":
+        return lambda a: a["created_at"] or ""
+    if sort == "controversial":
+        return lambda a: (-ranking.controversial(a["_ups"], a["_downs"]), a["created_at"] or "")
+    return lambda a: (-ranking.best(a["_ups"], a["_downs"]), a["created_at"] or "")
+
+
+def _sort_tree(items: list[dict[str, Any]], sort: str, accepted_first: bool) -> list[dict[str, Any]]:
+    key = _sort_key(sort)
+    items.sort(key=(lambda a: (not a["accepted"], key(a))) if accepted_first else key)
+    for it in items:
+        it["replies"] = _sort_tree(it["replies"], sort, False)
+        it.pop("_ups", None)
+        it.pop("_downs", None)
+    return items
+
+
+def full(db: Session, v: Viewer, q: Question, sort: str = "best") -> dict[str, Any]:
     posts = list(db.scalars(select(QuestionPost).where(QuestionPost.question_id == q.id)
                             .order_by(QuestionPost.created_at, QuestionPost.id)))
     votes = my_votes(db, v.user_id, [q.id, *[p.id for p in posts]])
@@ -97,13 +127,13 @@ def full(db: Session, v: Viewer, q: Question) -> dict[str, Any]:
         return _post(db, v, q, p, votes, kids, writable)
 
     top = [t for t in (subtree(p) for p in by_parent.get(None, [])) if t is not None]
-    answers = [t for t in top if t["kind"] == "answer"]
-    answers.sort(key=lambda a: (not a["accepted"], -a["score"], a["created_at"] or ""))
+    answers = _sort_tree([t for t in top if t["kind"] == "answer"], sort, accepted_first=True)
+    replies = _sort_tree([t for t in top if t["kind"] == "reply"], sort, accepted_first=False)
     out = brief(db, v, q, votes, follows)
     mine = out["mine"]
     out.update({
         "body": q.body, "accepted_post_id": q.accepted_post_id, "answers": answers,
-        "replies": [t for t in top if t["kind"] == "reply"],
+        "replies": replies, "comment_sort": sort,
         "can": {"answer": writable, "reply": writable, "edit": mine and q.status in ("open", "closed"),
                 "close": mine and q.status in ("open", "closed"), "delete": mine and q.status != "deleted",
                 "vote": not mine and q.status in ("open", "closed"), "accept": mine and q.status in ("open", "closed"),

@@ -1,21 +1,32 @@
-"""questions forum tables
+"""questions forum tables (open-questions forum, Reddit-style: votes, hot rank, communities)
 
-Revision ID: a1759f731c2d
+Revision ID: d13787a41de6
 Revises: b7d2f4a6c8e1
-Create Date: 2026-12-10 21:27:14.488913
+Create Date: 2026-12-10 21:44:44.854631
 """
 from alembic import op
 import sqlalchemy as sa
 import agora.core.db
 
 
-revision = 'a1759f731c2d'
+revision = 'd13787a41de6'
 down_revision = 'b7d2f4a6c8e1'
 branch_labels = None
 depends_on = None
 
 
 def upgrade() -> None:
+    op.create_table('questions_community_joins',
+    sa.Column('slug', sa.String(length=64), nullable=False),
+    sa.Column('user_id', sa.String(length=64), nullable=False),
+    sa.Column('id', sa.String(length=64), nullable=False),
+    sa.Column('created_at', sa.DateTime(timezone=True), nullable=False),
+    sa.Column('updated_at', sa.DateTime(timezone=True), nullable=False),
+    sa.PrimaryKeyConstraint('id'),
+    sa.UniqueConstraint('slug', 'user_id', name='uq_questions_community_join')
+    )
+    op.create_index(op.f('ix_questions_community_joins_slug'), 'questions_community_joins', ['slug'], unique=False)
+    op.create_index(op.f('ix_questions_community_joins_user_id'), 'questions_community_joins', ['user_id'], unique=False)
     op.create_table('questions_follows',
     sa.Column('question_id', sa.String(length=64), nullable=False),
     sa.Column('user_id', sa.String(length=64), nullable=False),
@@ -37,6 +48,8 @@ def upgrade() -> None:
     sa.Column('anonymous', sa.Boolean(), nullable=False),
     sa.Column('status', sa.String(length=16), nullable=False),
     sa.Column('score', sa.Integer(), nullable=False),
+    sa.Column('ups', sa.Integer(), nullable=False),
+    sa.Column('downs', sa.Integer(), nullable=False),
     sa.Column('edited_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('removed_reason', sa.String(length=200), nullable=False),
     sa.Column('id', sa.String(length=64), nullable=False),
@@ -61,6 +74,9 @@ def upgrade() -> None:
     sa.Column('accepted_post_id', sa.String(length=64), nullable=True),
     sa.Column('answer_count', sa.Integer(), nullable=False),
     sa.Column('score', sa.Integer(), nullable=False),
+    sa.Column('ups', sa.Integer(), nullable=False),
+    sa.Column('downs', sa.Integer(), nullable=False),
+    sa.Column('hot', sa.Float(), nullable=False),
     sa.Column('last_activity_at', sa.DateTime(timezone=True), nullable=False),
     sa.Column('edited_at', sa.DateTime(timezone=True), nullable=True),
     sa.Column('removed_reason', sa.String(length=200), nullable=False),
@@ -72,6 +88,7 @@ def upgrade() -> None:
     op.create_index(op.f('ix_questions_questions_audience'), 'questions_questions', ['audience'], unique=False)
     op.create_index(op.f('ix_questions_questions_author_id'), 'questions_questions', ['author_id'], unique=False)
     op.create_index(op.f('ix_questions_questions_group_id'), 'questions_questions', ['group_id'], unique=False)
+    op.create_index(op.f('ix_questions_questions_hot'), 'questions_questions', ['hot'], unique=False)
     op.create_index(op.f('ix_questions_questions_last_activity_at'), 'questions_questions', ['last_activity_at'], unique=False)
     op.create_index(op.f('ix_questions_questions_score'), 'questions_questions', ['score'], unique=False)
     op.create_index(op.f('ix_questions_questions_status'), 'questions_questions', ['status'], unique=False)
@@ -97,6 +114,7 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_questions_questions_status'), table_name='questions_questions')
     op.drop_index(op.f('ix_questions_questions_score'), table_name='questions_questions')
     op.drop_index(op.f('ix_questions_questions_last_activity_at'), table_name='questions_questions')
+    op.drop_index(op.f('ix_questions_questions_hot'), table_name='questions_questions')
     op.drop_index(op.f('ix_questions_questions_group_id'), table_name='questions_questions')
     op.drop_index(op.f('ix_questions_questions_author_id'), table_name='questions_questions')
     op.drop_index(op.f('ix_questions_questions_audience'), table_name='questions_questions')
@@ -109,3 +127,6 @@ def downgrade() -> None:
     op.drop_index(op.f('ix_questions_follows_user_id'), table_name='questions_follows')
     op.drop_index(op.f('ix_questions_follows_question_id'), table_name='questions_follows')
     op.drop_table('questions_follows')
+    op.drop_index(op.f('ix_questions_community_joins_user_id'), table_name='questions_community_joins')
+    op.drop_index(op.f('ix_questions_community_joins_slug'), table_name='questions_community_joins')
+    op.drop_table('questions_community_joins')

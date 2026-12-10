@@ -70,22 +70,36 @@ class StaffIn(BaseModel):
     reason: str = Field(min_length=10, max_length=200)
 
 
-def _full(db: Session, user_id: str, question_id: str) -> dict:
+def _full(db: Session, user_id: str, question_id: str, sort: str = "best") -> dict:
     v = Viewer.load(db, user_id)
-    return views.full(db, v, svc.visible_question(db, v, question_id))
+    return views.full(db, v, svc.visible_question(db, v, question_id), sort)
+
+
+CommentSort = Literal["best", "top", "new", "old", "controversial"]
 
 
 @router.get("")
-def list_questions(p: Member, db: DB, scope: str = "all", sort: str = "active", field: str = Query("", max_length=60),
+def list_questions(p: Member, db: DB, scope: str = "all", sort: str = "hot", t: str = "all",
+                   field: str = Query("", max_length=60),
                    tag: str = Query("", max_length=32), q: str = Query("", max_length=200),
                    group_id: str | None = Query(None, max_length=64), cursor: int = Query(0, ge=0, le=5000),
                    limit: int = Query(20, ge=1, le=50)) -> dict:
-    return listing.list_questions(db, p.user_id, scope, sort, field, tag, q, group_id, cursor, limit)
+    return listing.list_questions(db, p.user_id, scope, sort, field, tag, q, group_id, cursor, limit, t)
 
 
 @router.get("/topics")
 def topics(p: Member, db: DB) -> dict:
     return listing.topics(db, p.user_id)
+
+
+@router.get("/communities")
+def communities(p: Member, db: DB) -> dict:
+    return listing.communities(db, p.user_id)
+
+
+@router.put("/communities/{slug}/join")
+def join_community(slug: str, body: OnIn, p: Member, db: DB) -> dict:
+    return svc.join_community(db, p.user_id, slug[:64], body.on)
 
 
 @router.get("/similar")
@@ -101,8 +115,8 @@ def ask(body: AskIn, p: Member, db: DB) -> dict:
 
 
 @router.get("/{question_id}")
-def get_question(question_id: str, p: Member, db: DB) -> dict:
-    return _full(db, p.user_id, question_id)
+def get_question(question_id: str, p: Member, db: DB, sort: CommentSort = "best") -> dict:
+    return _full(db, p.user_id, question_id, sort)
 
 
 @router.patch("/{question_id}")

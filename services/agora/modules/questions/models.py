@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -31,7 +31,10 @@ class Question(Base, IdMixin, TimestampMixin):
     status: Mapped[str] = mapped_column(String(16), default="open", index=True)
     accepted_post_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     answer_count: Mapped[int] = mapped_column(Integer, default=0)
-    score: Mapped[int] = mapped_column(Integer, default=0, index=True)
+    score: Mapped[int] = mapped_column(Integer, default=0, index=True)  # ups - downs
+    ups: Mapped[int] = mapped_column(Integer, default=0)
+    downs: Mapped[int] = mapped_column(Integer, default=0)
+    hot: Mapped[float] = mapped_column(Float, default=0.0, index=True)  # ranking.hot(score, created_at)
     last_activity_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     removed_reason: Mapped[str] = mapped_column(String(200), default="")
@@ -52,6 +55,8 @@ class QuestionPost(Base, IdMixin, TimestampMixin):
     anonymous: Mapped[bool] = mapped_column(Boolean, default=False)
     status: Mapped[str] = mapped_column(String(16), default="visible", index=True)  # visible | removed | deleted
     score: Mapped[int] = mapped_column(Integer, default=0)
+    ups: Mapped[int] = mapped_column(Integer, default=0)
+    downs: Mapped[int] = mapped_column(Integer, default=0)
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     removed_reason: Mapped[str] = mapped_column(String(200), default="")
 
@@ -75,4 +80,14 @@ class QuestionFollow(Base, IdMixin, TimestampMixin):
     __table_args__ = (UniqueConstraint("question_id", "user_id", name="uq_questions_follow"),)
 
     question_id: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class QuestionCommunityJoin(Base, IdMixin, TimestampMixin):
+    """A member joined a community (a field, shown as a/<slug>). Private: nobody sees who joined, only a count."""
+
+    __tablename__ = "questions_community_joins"
+    __table_args__ = (UniqueConstraint("slug", "user_id", name="uq_questions_community_join"),)
+
+    slug: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)

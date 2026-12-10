@@ -6,19 +6,25 @@ from __future__ import annotations
 import re
 from collections import Counter
 from collections.abc import Iterator
+from datetime import timedelta
 from typing import Any
 
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, NotFound
+from agora.core.ids import utcnow
 
-from . import views
+from . import ranking, views
 from .models import Question, QuestionFollow
 from .rules import Viewer
+from .service import joined_communities
 
-SCOPES = ("all", "my_fields", "following", "mine", "group")
-SORTS = ("active", "new", "top", "unanswered")
+# home = the communities the member joined plus their own profile fields (Reddit's Home); my_fields = old name of home
+SCOPES = ("all", "home", "my_fields", "following", "mine", "group")
+SORTS = ("hot", "new", "top", "active", "unanswered", "controversial")
+WINDOWS = {"day": timedelta(days=1), "week": timedelta(days=7), "month": timedelta(days=30),
+           "year": timedelta(days=365), "all": None}
 BATCH = 200
 SCAN_CAP = 3000  # rows read per request at most (launch scale); a later index can replace this
 _WORD = re.compile(r"[\w+#.-]{2,}", re.UNICODE)
@@ -39,10 +45,19 @@ def _like(term: str) -> str:
 
 
 def _profile_fields(db: Session, user_id: str) -> set[str]:
+    """Community slugs of the member's own profile fields."""
     from agora.modules.profile import api as prof
 
     p = prof.get_profile(db, user_id) or {}
-    return {str(f).strip().lower() for f in p.get("fields") or [] if str(f).strip()}
+    return {s for s in (ranking.slug(str(f)) for f in p.get("fields") or []) if s}
+
+
+def home_slugs(db: Session, user_id: str) -> set[str]:
+    return _profile_fields(db, user_id) | joined_communities(db, user_id)
+
+
+def slugs_of(q: Question) -> set[str]:
+    return {s for s in (ranking.slug(str(f)) for f in q.fields or []) if s}
 
 
 def _scan(db: Session, stmt: Select) -> Iterator[Question]:
@@ -55,7 +70,7 @@ def _scan(db: Session, stmt: Select) -> Iterator[Question]:
         offset += BATCH
 
 
-def _base(db: Session, v: Viewer, scope: str, sort: str, group_id: str | None, text: str) -> Select:
+def _base(db: Session, v: Viewer, scope: str, sort: str, group_id: str | None, text: str, window: str) -> Select:
     if scope not in SCOPES:
         raise BadRequest(f"scope must be one of {', '.join(SCOPES)}")
     if sort not in SORTS:
@@ -75,41 +90,54 @@ def _base(db: Session, v: Viewer, scope: str, sort: str, group_id: str | None, t
         pat = _like(w)
         stmt = stmt.where(or_(func.lower(Question.title).like(pat, escape="\\"),
                               func.lower(Question.body).like(pat, escape="\\")))
+    if window not in WINDOWS:
+        raise BadRequest(f"t must be one of {', '.join(WINDOWS)}")
+    if sort in ("top", "controversial") and WINDOWS[window] is not None:
+        stmt = stmt.where(Question.created_at >= utcnow() - WINDOWS[window])
     if sort == "unanswered":
         stmt = stmt.where(Question.answer_count == 0)
-    order = {"active": (Question.last_activity_at.desc(),), "new": (Question.created_at.desc(),),
-             "top": (Question.score.desc(), Question.last_activity_at.desc()),
-             "unanswered": (Question.created_at.desc(),)}[sort]
+    if sort == "controversial":
+        stmt = stmt.where(Question.ups > 0, Question.downs > 0)
+    order = {"hot": (Question.hot.desc(),), "active": (Question.last_activity_at.desc(),),
+             "new": (Question.created_at.desc(),), "top": (Question.score.desc(), Question.created_at.desc()),
+             "unanswered": (Question.created_at.desc(),),
+             "controversial": ((Question.ups + Question.downs).desc(), Question.created_at.desc())}[sort]
     return stmt.order_by(*order, Question.id)
 
 
-def list_questions(db: Session, user_id: str, scope: str = "all", sort: str = "active", field: str = "",
+def list_questions(db: Session, user_id: str, scope: str = "all", sort: str = "hot", field: str = "",
                    tag: str = "", text: str = "", group_id: str | None = None, cursor: int = 0,
-                   limit: int = 20) -> dict[str, Any]:
+                   limit: int = 20, window: str = "all") -> dict[str, Any]:
     v = Viewer.load(db, user_id)
-    stmt = _base(db, v, scope, sort, group_id, text)
-    want_fields = _profile_fields(db, user_id) if scope == "my_fields" else set()
-    if scope == "my_fields" and not want_fields:
+    stmt = _base(db, v, scope, sort, group_id, text, window)
+    home = scope in ("home", "my_fields")
+    want_fields = home_slugs(db, user_id) if home else set()
+    if home and not want_fields:
         return {"items": [], "next_cursor": None, "needs_fields": True}
-    field_l, tag_l = field.strip().lower(), tag.strip().lower()
-    picked: list[Question] = []
-    seen = 0
-    for q in _scan(db, stmt):
-        if not v.sees_question(q, for_list=True):
-            continue
-        qf = {str(f).lower() for f in q.fields or []}
-        if want_fields and not (qf & want_fields):
-            continue
-        if field_l and field_l not in qf:
-            continue
-        if tag_l and tag_l not in (q.tags or []):
-            continue
-        seen += 1
-        if seen <= cursor:
-            continue
-        picked.append(q)
-        if len(picked) > limit:
-            break
+    field_l, tag_l = ranking.slug(field), tag.strip().lower()
+
+    def matches() -> Iterator[Question]:
+        for q in _scan(db, stmt):
+            if not v.sees_question(q, for_list=True):
+                continue
+            qf = slugs_of(q)
+            if (want_fields and not (qf & want_fields)) or (field_l and field_l not in qf):
+                continue
+            if tag_l and tag_l not in (q.tags or []):
+                continue
+            yield q
+
+    if sort == "controversial":  # needs every candidate's ratio, so it is ranked here rather than in SQL
+        ranked = sorted(matches(), key=lambda q: -ranking.controversial(q.ups or 0, q.downs or 0))
+        picked = ranked[cursor: cursor + limit + 1]
+    else:
+        picked = []
+        for i, q in enumerate(matches()):
+            if i < cursor:
+                continue
+            picked.append(q)
+            if len(picked) > limit:
+                break
     more = len(picked) > limit
     picked = picked[:limit]
     ids = [q.id for q in picked]
@@ -138,21 +166,42 @@ def similar(db: Session, user_id: str, title: str, limit: int = 5) -> list[dict[
             for _, q in scored[:limit]]
 
 
-def topics(db: Session, user_id: str) -> dict[str, Any]:
-    """Filter chips: the viewer's own profile fields plus the most used fields and tags among questions they can see."""
+def communities(db: Session, user_id: str) -> dict[str, Any]:
+    """Communities (a/<field>) for the filter rail: the member's home communities first, then the most active ones
+    among questions they can see, with how many of those questions each holds. Member counts are never shown."""
     v = Viewer.load(db, user_id)
-    fields_c: Counter[str] = Counter()
+    counts: Counter[str] = Counter()
+    names: dict[str, Counter[str]] = {}
     tags_c: Counter[str] = Counter()
     stmt = select(Question).where(Question.status.in_(("open", "closed"))).order_by(Question.last_activity_at.desc())
     for i, q in enumerate(_scan(db, stmt)):
         if i >= 1000:
             break
         if v.sees_question(q, for_list=True):
-            fields_c.update(q.fields or [])
+            for f in q.fields or []:
+                s = ranking.slug(str(f))
+                if s:
+                    counts[s] += 1
+                    names.setdefault(s, Counter())[str(f)] += 1
             tags_c.update(q.tags or [])
-    mine = sorted(_profile_fields(db, user_id))
-    return {"my_fields": mine, "fields": [f for f, _ in fields_c.most_common(20)],
+    joined = joined_communities(db, user_id)
+    from_profile = _profile_fields(db, user_id)
+
+    def card(s: str) -> dict[str, Any]:
+        name = names[s].most_common(1)[0][0] if s in names else s.replace("-", " ").capitalize()
+        return {"slug": s, "name": name, "questions": counts.get(s, 0), "joined": s in joined,
+                "from_profile": s in from_profile}
+
+    home = sorted(joined | from_profile)
+    popular = [s for s, _ in counts.most_common(30) if s not in joined and s not in from_profile]
+    return {"home": [card(s) for s in home], "popular": [card(s) for s in popular],
             "tags": [t for t, _ in tags_c.most_common(30)]}
+
+
+def topics(db: Session, user_id: str) -> dict[str, Any]:
+    """Older shape kept for clients that still call it: {my_fields, fields, tags} (slugs)."""
+    c = communities(db, user_id)
+    return {"my_fields": [x["slug"] for x in c["home"]], "fields": [x["slug"] for x in c["popular"]], "tags": c["tags"]}
 
 
 def search(db: Session, user_id: str, text: str, limit: int = 5) -> list[dict[str, Any]]:
@@ -160,7 +209,7 @@ def search(db: Session, user_id: str, text: str, limit: int = 5) -> list[dict[st
     terms = words(text)
     if not terms:
         return []
-    page = list_questions(db, user_id, scope="all", sort="top", text=text, limit=limit)
+    page = list_questions(db, user_id, scope="all", sort="top", text=text, limit=limit)  # all-time top
 
     def score(title: str) -> float:  # 0.5 to 0.85: share of the query's words found in the title (body hits count less)
         return round(0.5 + 0.35 * len(set(words(title, 30)) & set(terms)) / len(terms), 3)

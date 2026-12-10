@@ -11,13 +11,13 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, Forbidden, NotFound
 from agora.core.ids import utcnow
 
-from . import notices
-from .models import Question, QuestionFollow, QuestionPost, QuestionVote
+from . import notices, ranking
+from .models import Question, QuestionCommunityJoin, QuestionFollow, QuestionPost, QuestionVote
 from .rules import Viewer, may_reach
 
 AUDIENCES = ("members", "connections", "group")
-MAX_DEPTH = 3  # answer (0) -> reply (1) -> reply (2) -> reply (3); deeper replies attach to the depth-3 post's parent
-LIMITS = {"ask": (10, 3600), "post": (60, 3600), "vote": (300, 3600), "edit": (60, 3600), "follow": (300, 3600)}
+MAX_DEPTH = 8  # Reddit-style deep threads; a reply to a depth-8 post attaches next to it (the app shows "continue thread")
+LIMITS = {"ask": (10, 3600), "post": (60, 3600), "vote": (300, 3600), "edit": (60, 3600), "follow": (300, 3600), "join": (120, 3600)}
 _TAG = re.compile(r"[^a-z0-9+#.-]+")
 _SPACE = re.compile(r"\s+")
 CANT_WRITE = "you can't post in this thread"
@@ -110,8 +110,10 @@ def ask(db: Session, user_id: str, title: str, body: str, fields: list[str], tag
         group_id = None
     _check_text(title, body)
     _rate(db, user_id, "ask")
+    now = utcnow()
     q = Question(author_id=user_id, title=title, body=body, fields=clean_fields(fields), tags=clean_tags(tags),
-                 audience=audience, group_id=group_id, anonymous=anonymous, last_activity_at=utcnow())
+                 audience=audience, group_id=group_id, anonymous=anonymous, last_activity_at=now, created_at=now,
+                 hot=ranking.hot(0, now))
     db.add(q)
     db.flush()
     db.add(QuestionFollow(question_id=q.id, user_id=user_id))
@@ -262,18 +264,22 @@ def delete_post(db: Session, user_id: str | None, post_id: str) -> None:
     if user_id is None:
         p.author_id = None
     db.execute(delete(QuestionVote).where(QuestionVote.target_id == p.id))
-    p.score = 0
+    p.score = p.ups = p.downs = 0
     db.flush()
 
 
 # ---------------------------------------------------------------- votes, accept, follow
 def rescore(db: Session, target_kind: str, target_id: str) -> int:
-    total = int(db.scalar(select(func.coalesce(func.sum(QuestionVote.value), 0)).where(
-        QuestionVote.target_id == target_id)) or 0)
+    db.flush()
+    rows = dict(db.execute(select(QuestionVote.value, func.count()).where(QuestionVote.target_id == target_id)
+                           .group_by(QuestionVote.value)).all())
+    ups, downs = int(rows.get(1, 0)), int(rows.get(-1, 0))
     row = db.get(Question if target_kind == "question" else QuestionPost, target_id)
     if row is not None:
-        row.score = total
-    return total
+        row.ups, row.downs, row.score = ups, downs, ups - downs
+        if isinstance(row, Question):
+            row.hot = ranking.hot(row.score, row.created_at)
+    return ups - downs
 
 
 def vote(db: Session, user_id: str, target_kind: str, target_id: str, value: int) -> dict[str, Any]:
@@ -334,6 +340,26 @@ def follow(db: Session, user_id: str, question_id: str, on: bool) -> bool:
         db.delete(row)
     db.flush()
     return on
+
+
+# ---------------------------------------------------------------- communities (a/<field>)
+def join_community(db: Session, user_id: str, slug: str, on: bool) -> dict[str, Any]:
+    slug = ranking.slug(slug)
+    if not slug:
+        raise BadRequest("unknown community")
+    _rate(db, user_id, "join")
+    row = db.scalar(select(QuestionCommunityJoin).where(QuestionCommunityJoin.slug == slug,
+                                                        QuestionCommunityJoin.user_id == user_id))
+    if on and row is None:
+        db.add(QuestionCommunityJoin(slug=slug, user_id=user_id))
+    elif not on and row is not None:
+        db.delete(row)
+    db.flush()
+    return {"slug": slug, "joined": on}
+
+
+def joined_communities(db: Session, user_id: str) -> set[str]:
+    return set(db.scalars(select(QuestionCommunityJoin.slug).where(QuestionCommunityJoin.user_id == user_id)))
 
 
 # ---------------------------------------------------------------- staff (legal floor only)
