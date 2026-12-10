@@ -140,6 +140,13 @@ chat.{$DOMAIN} {
 	request_body {
 		max_size 100MB
 	}
+	# Pen test 2026-12-10 (finding 2): the chat engine's `next` parameter could send a member to another site after
+	# sign-in. Only same-site paths ("/x", never "//x" or "/\\x") pass; anything else is refused here.
+	@chat_offsite_next {
+		query next=*
+		not expression `{http.request.uri.query.next}.matches("^(/([^/\\\\]|$)|$)")`
+	}
+	respond @chat_offsite_next "Not allowed" 400
 	# docker-zulip serves plain HTTP when DISABLE_HTTPS=true. It is reached through the engine edge (nginx, see
 	# infra/engine-brand/edge/production.conf), which applies the "members only see Agora" rewrites Caddy cannot do.
 	reverse_proxy engine-edge:8081

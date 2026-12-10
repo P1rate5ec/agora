@@ -23,6 +23,8 @@ done
 echo "member subflow: $(kc get $F -r $R | python3 -c 'import sys,json;print([(e.get("providerId") or e.get("displayName"),e["requirement"]) for e in json.load(sys.stdin)])')"
 # Realm mail: the import reads SMTP_AUTH only once; keep the running realm in step with .env (a relay without a
 # login, like the mail catcher, fails every password-reset mail with "Password based SMTP connect failed").
+# Pen test 2026-12-10 (finding 1): lock an account for a while after 5 failed passwords (was 30).
+kc update realms/$R -s bruteForceProtected=true -s failureFactor=5 -s waitIncrementSeconds=60 -s maxFailureWaitSeconds=900
 smtp_auth="$(sudo sed -n 's/^SMTP_AUTH=//p' .env)"; [ -n "$smtp_auth" ] && kc update realms/$R -s "smtpServer.auth=$smtp_auth"
 kc create authentication/register-required-action -r $R -s providerId=webauthn-register-passwordless -s "name=Webauthn Register Passwordless" 2>/dev/null || true
 kc create authentication/register-required-action -r $R -s providerId=CONFIGURE_RECOVERY_AUTHN_CODES -s "name=Recovery Authentication Codes" 2>/dev/null || true
