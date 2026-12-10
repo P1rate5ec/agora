@@ -2,7 +2,9 @@
 # Test server only: run a live browser walk (web/e2e/<name>.live.mjs) on the server itself against the public URLs,
 # in the official Playwright image. Each run signs up two FRESH Keycloak members (e2e-<run>-ada/-bea, random password
 # kept only in this process), so every walk starts from a new account. Screenshots: /opt/agora/e2e-shots.
-# Usage: e2e.sh [mvp|screens|forms|escrow|sweep|video]
+# Usage: e2e.sh [mvp|screens|forms|escrow|sweep|video|personas]
+# personas: six fresh persona-<run>-<role> users instead (adult, adult2, kid, stranger, teen, quit; none has the
+# agora-member role), and the walk joins the app network to read the test mail catcher (password reset mail).
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 domain="$(sudo sed -n 's/^DOMAIN=//p' .env)"; which="${1:-mvp}"; KC="https://id.$domain"
@@ -10,10 +12,14 @@ run="$(date +%s | tail -c 6)"; pw="$(openssl rand -base64 18 | tr -d '/+=' | cut
 tok="$(curl -sf "$KC/realms/master/protocol/openid-connect/token" -d grant_type=password -d client_id=admin-cli \
   --data-urlencode "username=$(sudo sed -n 's/^KC_ADMIN_USER=//p' .env)" \
   --data-urlencode "password=$(sudo sed -n 's/^KC_ADMIN_PASSWORD=//p' .env)" | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')"
-for who in ada:Ada:Lovelace bea:Bea:Okafor cy:Cy:Tanaka; do
+prefix="e2e-$run"; who_list="ada:Ada:Lovelace bea:Bea:Okafor cy:Cy:Tanaka"
+if [ "$which" = personas ]; then
+  prefix="persona-$run"; who_list="adult:Ada:Persona$run adult2:Bo:Persona$run kid:Kit:Persona$run stranger:Sam:Persona$run teen:Tea:Persona$run quit:Quinn:Persona$run"
+fi
+for who in $who_list; do
   IFS=: read -r u first last <<<"$who"
   curl -sf -o /dev/null -X POST -H "Authorization: Bearer $tok" -H "Content-Type: application/json" "$KC/admin/realms/agora/users" \
-    --data "{\"username\":\"e2e-$run-$u\",\"email\":\"e2e-$run-$u@$domain\",\"emailVerified\":true,\"enabled\":true,
+    --data "{\"username\":\"$prefix-$u\",\"email\":\"$prefix-$u@$domain\",\"emailVerified\":true,\"enabled\":true,
     \"firstName\":\"$first\",\"lastName\":\"$last\",\"credentials\":[{\"type\":\"password\",\"value\":\"$pw\",\"temporary\":false}]}"
 done
 PWV=1.57.0
@@ -40,6 +46,9 @@ if [ "$which" = escrow ]; then  # people's own wallets and the card processor's 
     -v /opt/agora/scripts/live_escrow_helper.py:/helper.py:ro api python /helper.py serve 8099 >/dev/null
   trap 'sudo docker rm -f agora-e2e-helper >/dev/null 2>&1 || true' EXIT
   extra=(--network agora_app -e LIVE_ESCROW_HELPER_URL=http://agora-e2e-helper:8099)
+fi
+if [ "$which" = personas ]; then  # the test mail catcher (Keycloak's SMTP on this server) for the password-reset mail
+  extra=(--network agora_app -e AGORA_LIVE_MAILPIT=http://mailpit:8025 -e AGORA_LIVE_PERSONA_PREFIX="$prefix")
 fi
 sudo docker run --rm --ipc=host "${extra[@]}" -v /opt/agora/web/e2e:/e2e:ro -v /opt/agora/e2e-shots:/shots \
   -e AGORA_LIVE_WEB_URL="https://app.$domain" -e AGORA_LIVE_API_URL="https://api.$domain" \

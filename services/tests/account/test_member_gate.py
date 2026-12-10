@@ -197,9 +197,9 @@ def test_orphan_sweep_suspends_only_accounts_without_an_eligible_member(db, make
             {"id": "5", "username": "bridge", "email": "b@example.org", "suspended": False}]
     monkeypatch.setenv("AGORA_FEED_SWEEP_KEEP", "bridge")
     monkeypatch.setenv("AGORA_FEED_ORPHAN_SWEEP", "report")
-    assert api.sweep_feed_orphans(db) == {"mode": "report", "orphans": 2, "suspended": 0}
+    assert api.sweep_feed_orphans(db) == {"mode": "report", "orphans": 2, "suspended": 0, "minor_holds": 0}
     monkeypatch.setenv("AGORA_FEED_ORPHAN_SWEEP", "suspend")
-    assert api.sweep_feed_orphans(db) == {"mode": "suspend", "orphans": 2, "suspended": 2}
+    assert api.sweep_feed_orphans(db) == {"mode": "suspend", "orphans": 2, "suspended": 2, "minor_holds": 0}
     assert sorted(c[0][0] for c in social.called("suspend_account")) == ["2", "3"]
     assert member.status == "active"
 
