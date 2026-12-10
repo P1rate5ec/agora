@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Link from "next/link";
 import { feed, integrations, profile } from "@/lib/api";
 import type { Profile } from "@/lib/api/profile";
 import { useApi, useQuery } from "@/lib/useApi";
@@ -27,7 +28,10 @@ export default function MyProfilePage() {
         <>
         <ProfileView p={prof} works={works.data}
           posts={posts.data?.filter((s) => s.author?.user_id === prof.user_id)}
-          actions={<button className="btn btn-sm" onClick={() => setEditing(true)}>Edit profile</button>} />
+          actions={<span className="row">
+            <Link className="btn btn-sm" href="/profile/avatar">Edit avatar</Link>
+            <button className="btn btn-sm" onClick={() => setEditing(true)}>Edit profile</button>
+          </span>} />
         <UnverifiedImportCard />
         <WhenEnabled module="reputation"><RankBadge userId={prof.user_id} own /></WhenEnabled>
         </>

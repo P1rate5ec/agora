@@ -4,6 +4,7 @@ import type { Work } from "@/lib/api/integrations";
 import type { FeedStatus } from "@/lib/api/feed";
 import { isMessageKey, useT } from "@/lib/i18n";
 import { Avatar, Tags } from "./ui";
+import { RankFlair } from "./rank/RankFlair";
 
 export function ProfileView({ p, works, posts, actions }: {
   p: Profile; works?: Work[]; posts?: FeedStatus[]; actions?: React.ReactNode;
@@ -15,9 +16,10 @@ export function ProfileView({ p, works, posts, actions }: {
       <section className="card stack" aria-labelledby="pv-name">
         <div className="spread">
           <div className="row">
-            <Avatar name={p.display_name} large />
+            <Avatar name={p.display_name} userId={p.user_id} large />
             <div>
               <h1 id="pv-name" style={{ margin: 0 }}>{p.display_name}</h1>
+              <div><RankFlair userId={p.user_id} /></div>
               <span className="muted">{[career, p.fields.join(", ")].filter(Boolean).join(" · ")}</span>
               {p.mastodon_acct && <div className="small muted">@{p.mastodon_acct}</div>}
             </div>

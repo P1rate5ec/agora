@@ -14,6 +14,7 @@ import { businessMock, resetBusiness } from "./business";
 import { resetSurveys, surveysMock } from "./surveys";
 import { resetSecuremsg, securemsgMock } from "./securemsg";
 import { reputationMock, resetReputation } from "./reputation";
+import { avatarsMock, resetAvatars } from "./avatars";
 import { searchMock } from "./search";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
@@ -48,6 +49,7 @@ export function resetMock(): void {
   resetSurveys();
   resetSecuremsg();
   resetReputation();
+  resetAvatars();
   resetSecurity();
   resetSupport();
   resetWaitlist();
@@ -283,7 +285,7 @@ export async function mockHandle<T>(method: string, path: string, body?: unknown
     if (fs.status) throw new ApiError(fs.status, fs.error ?? "Error");
     return structuredClone(fs.out) as T;
   }
-  for (const special of [notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock]) {
+  for (const special of [notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

@@ -59,7 +59,7 @@ export default function RequestsPage() {
             <article key={r.id} className="card stack">
               <div className="spread">
                 <div className="row">
-                  <Avatar name={other.display_name} />
+                  <Avatar name={other.display_name} userId={other.user_id} />
                   <Link href={`/profile/${encodeURIComponent(other.user_id)}`}><strong>{other.display_name}</strong></Link>
                 </div>
                 <span className="row"><StatusTag status={r.status} /><span className="small muted">{timeAgo(r.created_at)}</span></span>

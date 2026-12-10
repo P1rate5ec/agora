@@ -24,6 +24,17 @@ def visible_rank(db: Session, user_id: str, viewer_id: str | None) -> dict[str, 
     return awards.public_view(db, user_id, viewer_id)
 
 
+def flair_for(db: Session, user_ids: list[str], viewer_id: str | None) -> dict[str, dict[str, Any] | None]:
+    """Badge next to a name, Reddit-flair style: {user_id: {"tier", "level", "step", "name"} | None (hidden)}.
+    Never pass the id of an anonymous author."""
+    return awards.flair_for(db, user_ids, viewer_id)
+
+
+def breakdown(db: Session, user_id: str) -> dict[str, int]:
+    """{"post", "comment", "awardee", "awarder", "help", "total"} Radiants (not visibility-filtered)."""
+    return service.breakdown(db, user_id)
+
+
 def recent_radiants(db: Session, user_id: str, days: int = 365) -> int:
     return service.recent_radiants(db, user_id, days)
 

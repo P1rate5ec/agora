@@ -15,6 +15,7 @@ export const PAGE_MODULES: Record<string, string> = {
   "/surveys": "surveys",
   "/secure": "securemsg",
   "/reputation": "reputation",
+  "/profile/avatar": "avatars",
   "/connect-ai": "byoagent",
   "/escrow": "escrow",
   "/vault": "vault",

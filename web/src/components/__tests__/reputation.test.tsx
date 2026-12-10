@@ -50,22 +50,26 @@ describe("Your reputation page", () => {
   it("shows tier progress, recent Radiants and awards, and hides an award", async () => {
     const user = userEvent.setup();
     render(<ReputationPage />);
-    expect(await screen.findByRole("heading", { name: /Scholar · Axiom/ })).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: /Scholar · Parallax/ })).toBeInTheDocument();
+    // mock: 200 from help and awards + 128 post + 342 comment Radiants from votes = 670
+    expect(await screen.findByRole("heading", { name: /Encyclopedist · Rama/ })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: /Encyclopedist · Delta-V/ })).toBeInTheDocument();
+    expect(screen.getByText("Post Radiants")).toBeInTheDocument();
+    expect(screen.getByText("342")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Bombadil · Parallax" })).toBeInTheDocument();  // the full ladder
     expect(screen.getByText("An assist you gave was accepted")).toBeInTheDocument();
     expect(screen.getByText("Rescued the cohort analysis.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Hide from profile/ }));
     expect(await screen.findByRole("button", { name: /Show on profile/ })).toBeInTheDocument();
   });
 
-  it("settings toggle defaults to just me and saves", async () => {
+  it("settings default to all members (the founder 2026-12-10) and can hide the rank", async () => {
     const user = userEvent.setup();
     render(<ReputationSettingsSection />);
-    const select = await screen.findByLabelText("Who sees your rank");
+    const select = await screen.findByLabelText("Who sees your rank and Radiants");
     await vi.waitFor(() => expect(select).not.toBeDisabled());
-    expect(select).toHaveValue("private");
-    await user.selectOptions(select, "public");
+    expect(select).toHaveValue("public");
+    await user.selectOptions(select, "private");
     expect(await screen.findByText("Rank visibility saved.")).toBeInTheDocument();
-    expect((await reputation.settings()).rank_visibility).toBe("public");
+    expect((await reputation.settings()).rank_visibility).toBe("private");
   });
 });

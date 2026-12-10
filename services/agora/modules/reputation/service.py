@@ -18,6 +18,7 @@ from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
+from . import karma
 from . import rules as R
 from .models import ReputationAward, ReputationCredit, ReputationGroupSettings, ReputationSettings
 
@@ -196,16 +197,73 @@ def apply_event(db: Session, event: str, payload: dict[str, Any]) -> None:
 
 # ---- rank -----------------------------------------------------------------------------------------------
 
-def radiants(db: Session, user_id: str) -> int:
+def ledger_radiants(db: Session, user_id: str) -> int:
+    """Radiants from the ledger: confirmed help and awards (everything except votes)."""
     return _sum(db, ReputationCredit.user_id == user_id)
 
 
+def radiants(db: Session, user_id: str) -> int:
+    """Total Radiants, Reddit-style: post + comment Radiants from votes, plus help and awards from the ledger."""
+    return ledger_radiants(db, user_id) + sum(karma.breakdown(db, user_id).values())
+
+
+def breakdown(db: Session, user_id: str) -> dict[str, int]:
+    """Like Reddit's profile: post, comment, awardee and awarder Radiants, plus confirmed help, and the total."""
+    votes = karma.breakdown(db, user_id)
+    rows = db.execute(select(ReputationCredit.source_event, func.coalesce(func.sum(ReputationCredit.amount), 0))
+                      .where(ReputationCredit.user_id == user_id).group_by(ReputationCredit.source_event)).all()
+    awardee = sum(int(a) for e, a in rows if e.startswith("award."))
+    awarder = sum(int(a) for e, a in rows if e.startswith("awarder."))
+    help_ = sum(int(a) for e, a in rows if not e.startswith(("award.", "awarder.")))
+    out = {"post": votes["post"], "comment": votes["comment"], "awardee": awardee, "awarder": awarder, "help": help_}
+    out["total"] = sum(out.values())
+    return out
+
+
 def recent_radiants(db: Session, user_id: str, days: int = 365) -> int:
-    return _sum(db, ReputationCredit.user_id == user_id, ReputationCredit.created_at >= utcnow() - timedelta(days=days))
+    since = utcnow() - timedelta(days=days)
+    return (_sum(db, ReputationCredit.user_id == user_id, ReputationCredit.created_at >= since)
+            + sum(karma.breakdown(db, user_id, since=since).values()))
+
+
+# ---- votes (karma.py) -------------------------------------------------------------------------------------
+
+def vote_changed(db: Session, *, source: str, kind: str, item_id: str, voter_id: str, value: int,
+                 author_id: str | None = None, group_id: str | None = None, anonymous: bool = False) -> None:
+    from .models import ReputationItem
+
+    if not karma.record_vote(db, source=source, kind=kind, item_id=item_id, voter_id=voter_id, value=value,
+                             author_id=author_id, group_id=group_id, anonymous=anonymous):
+        return
+    item = db.execute(select(ReputationItem).where(ReputationItem.source == source,
+                                                   ReputationItem.item_id == item_id)).scalar_one_or_none()
+    if item is not None and not item.anonymous and is_human_member(db.get(User, item.author_id)):
+        _after_change(db, item.author_id)
+
+
+def item_removed(db: Session, source: str, item_id: str, removed: bool) -> None:
+    author = karma.set_removed(db, source, item_id, removed)
+    if author:
+        if removed:
+            reset_peak(db, author)
+        else:
+            _after_change(db, author)
+
+
+def reset_peak(db: Session, user_id: str) -> None:
+    """After a moderator undoes Radiants (abuse, removal), the badge may drop to what is really earned."""
+    row = settings_row(db, user_id)
+    if row is not None:
+        row.highest_step = min(row.highest_step, _step(db, user_id, radiants(db, user_id)))
+        db.flush()
 
 
 def _step(db: Session, user_id: str, total: int) -> int:
-    step = R.step_for(total)
+    return _gate(db, user_id, R.step_for(total))
+
+
+def _gate(db: Session, user_id: str, step: int) -> int:
+    """Bombadil may need a staff nod on top of Radiants (rules.json); applies to the kept peak too."""
     first_bombadil = 4 * len(R.LEVELS) + 1
     if step >= first_bombadil and R.rules().get("bombadil_requires_nod"):
         row = settings_row(db, user_id)
@@ -215,8 +273,10 @@ def _step(db: Session, user_id: str, total: int) -> int:
 
 
 def rank(db: Session, user_id: str) -> dict[str, Any]:
+    """Radiants move both ways (downvotes), like Reddit; the badge never drops: it shows the highest step reached."""
     total = radiants(db, user_id)
-    step = _step(db, user_id, total)
+    row = settings_row(db, user_id)
+    step = max(_step(db, user_id, total), _gate(db, user_id, row.highest_step) if row else 1)
     tier, level = R.name_of(step)
     t = R.thresholds()
     nxt = t[step] if step < len(t) else None
@@ -298,7 +358,8 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     credits = db.execute(select(ReputationCredit).where(ReputationCredit.user_id == user_id)).scalars().all()
     rec = db.execute(select(ReputationAward).where(ReputationAward.receiver_id == user_id)).scalars().all()
     given = db.execute(select(ReputationAward).where(ReputationAward.giver_id == user_id)).scalars().all()
-    return {"radiants": radiants(db, user_id), "credits": [credit_view(c) for c in credits],
+    return {"radiants": radiants(db, user_id), "breakdown": breakdown(db, user_id), "votes": karma.export_user_data(db, user_id),
+            "credits": [credit_view(c) for c in credits],
             "awards_received": [award_view(a) for a in rec], "awards_given": [award_view(a) for a in given],
             "settings": settings_view(db, user_id)}
 
@@ -314,5 +375,6 @@ def delete_user_data(db: Session, user_id: str) -> int:
     n += db.execute(delete(ReputationCredit).where(ReputationCredit.user_id == user_id)).rowcount or 0
     db.execute(update(ReputationCredit).where(ReputationCredit.from_user_id == user_id).values(from_user_id=None))
     n += db.execute(delete(ReputationSettings).where(ReputationSettings.user_id == user_id)).rowcount or 0
+    n += karma.delete_user_data(db, user_id)
     db.flush()
     return n

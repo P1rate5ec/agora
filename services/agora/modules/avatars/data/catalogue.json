@@ -1,0 +1,91 @@
+{
+  "_note": "Avatar builder parts. Ids are stable (saved avatars refer to them); labels are shown to members. `min_step` locks an option until that rank step (1 = Scholar · Rama, 6 = Encyclopedist · Rama, 11 = Psychohistorian · Rama, 16 = First Speaker · Rama, 21 = Bombadil · Rama). Colours are the Agora Dusk palette.",
+  "slots": [
+    {"id": "bg", "label": "Background", "options": [
+      {"id": "dusk", "label": "Dusk", "color": "#2a2140"},
+      {"id": "night", "label": "Night", "color": "#16121f"},
+      {"id": "violet", "label": "Violet", "color": "#5b3f8f"},
+      {"id": "sunset", "label": "Sunset", "color": "#c2507a"},
+      {"id": "ember", "label": "Ember", "color": "#d9783f"},
+      {"id": "moss", "label": "Moss", "color": "#3f7a52"},
+      {"id": "sky", "label": "Sky", "color": "#3d5f8f"}
+    ]},
+    {"id": "cosmos", "label": "Sky object", "options": [
+      {"id": "none", "label": "None"},
+      {"id": "moon", "label": "Moon", "min_step": 1},
+      {"id": "planet", "label": "Planet", "min_step": 6},
+      {"id": "star", "label": "Star", "min_step": 11},
+      {"id": "nebula", "label": "Nebula", "min_step": 16},
+      {"id": "galaxy", "label": "Galaxy", "min_step": 21}
+    ]},
+    {"id": "skin", "label": "Skin", "options": [
+      {"id": "s1", "label": "Tone 1", "color": "#f6dcc8"},
+      {"id": "s2", "label": "Tone 2", "color": "#e9bf9a"},
+      {"id": "s3", "label": "Tone 3", "color": "#c98f63"},
+      {"id": "s4", "label": "Tone 4", "color": "#a4693f"},
+      {"id": "s5", "label": "Tone 5", "color": "#7a4a2b"},
+      {"id": "s6", "label": "Tone 6", "color": "#4f2f1c"},
+      {"id": "lilac", "label": "Lilac", "color": "#c9b3f2"},
+      {"id": "mint", "label": "Mint", "color": "#a7e3bd"}
+    ]},
+    {"id": "hair", "label": "Hair", "options": [
+      {"id": "none", "label": "None"},
+      {"id": "short", "label": "Short"},
+      {"id": "buzz", "label": "Buzz"},
+      {"id": "long", "label": "Long"},
+      {"id": "bun", "label": "Bun"},
+      {"id": "curly", "label": "Curly"},
+      {"id": "wrap", "label": "Head wrap"}
+    ]},
+    {"id": "hair_color", "label": "Hair colour", "options": [
+      {"id": "black", "label": "Black", "color": "#1c1726"},
+      {"id": "brown", "label": "Brown", "color": "#5a3a24"},
+      {"id": "auburn", "label": "Auburn", "color": "#8f3f24"},
+      {"id": "blond", "label": "Blond", "color": "#d8b25a"},
+      {"id": "grey", "label": "Grey", "color": "#a9a3b5"},
+      {"id": "violet", "label": "Violet", "color": "#9b7bd8"},
+      {"id": "pink", "label": "Pink", "color": "#f08bb8"},
+      {"id": "green", "label": "Green", "color": "#6fcf8f"}
+    ]},
+    {"id": "eyes", "label": "Eyes", "options": [
+      {"id": "dots", "label": "Dots"},
+      {"id": "happy", "label": "Happy"},
+      {"id": "wink", "label": "Wink"},
+      {"id": "sleepy", "label": "Sleepy"},
+      {"id": "round_glasses", "label": "Round glasses"},
+      {"id": "square_glasses", "label": "Square glasses"}
+    ]},
+    {"id": "mouth", "label": "Mouth", "options": [
+      {"id": "smile", "label": "Smile"},
+      {"id": "grin", "label": "Grin"},
+      {"id": "flat", "label": "Calm"},
+      {"id": "open", "label": "Surprised"},
+      {"id": "smirk", "label": "Smirk"}
+    ]},
+    {"id": "top", "label": "Top", "options": [
+      {"id": "tee", "label": "T-shirt"},
+      {"id": "hoodie", "label": "Hoodie"},
+      {"id": "collar", "label": "Collared shirt"},
+      {"id": "labcoat", "label": "Lab coat"},
+      {"id": "sweater", "label": "Sweater"}
+    ]},
+    {"id": "top_color", "label": "Top colour", "options": [
+      {"id": "violet", "label": "Violet", "color": "#9b7bd8"},
+      {"id": "pink", "label": "Pink", "color": "#f08bb8"},
+      {"id": "orange", "label": "Orange", "color": "#f2a65a"},
+      {"id": "green", "label": "Green", "color": "#6fcf8f"},
+      {"id": "night", "label": "Night", "color": "#2a2140"},
+      {"id": "white", "label": "White", "color": "#efe9f7"}
+    ]},
+    {"id": "extra", "label": "Extra", "options": [
+      {"id": "none", "label": "None"},
+      {"id": "headphones", "label": "Headphones"},
+      {"id": "pencil", "label": "Pencil"},
+      {"id": "scarf", "label": "Scarf"},
+      {"id": "star_pin", "label": "Star pin", "min_step": 11},
+      {"id": "orbit_halo", "label": "Orbit halo", "min_step": 21}
+    ]}
+  ],
+  "default": {"bg": "dusk", "cosmos": "moon", "skin": "s2", "hair": "short", "hair_color": "black", "eyes": "dots",
+              "mouth": "smile", "top": "tee", "top_color": "violet", "extra": "none"}
+}

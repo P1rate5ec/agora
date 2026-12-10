@@ -10,6 +10,7 @@ import { CodeText } from "./CodeBlock";
 import { ConfirmButton } from "./Confirm";
 import { Composer } from "./feed/Composer";
 import { LessNote, WhyThisPost } from "./feed/WhyThisPost";
+import { RankFlair } from "./rank/RankFlair";
 import { Glyph } from "./Glyph";
 import { ReportPostForm } from "./feed/ReportPost";
 
@@ -107,8 +108,11 @@ export function StatusCard({ s: initial, onRemoved, onReplied, detail = false }:
       )}
       <div className="post-head">
         <span className="who" id={`p-${s.id}-who`}>
-          <Avatar name={name} />
-          <strong className="name">{s.author ? <Link href={`/profile/${encodeURIComponent(s.author.user_id)}`}>{name}</Link> : name}</strong>
+          <Avatar name={name} userId={s.author?.user_id} />
+          <span className="who-name">
+            <strong className="name">{s.author ? <Link href={`/profile/${encodeURIComponent(s.author.user_id)}`}>{name}</Link> : name}</strong>
+            {s.author && <RankFlair userId={s.author.user_id} />}
+          </span>
         </span>
         <span className="row">
           {s.in_network === false && <span className="tag">{t("post.suggested")}</span>}

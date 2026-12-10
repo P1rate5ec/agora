@@ -5,7 +5,7 @@ import { getSession, sessionRoles } from "@/lib/auth/session";
 
 export const LAUNCH_CORE = ["account", "bridge", "chat", "chatfilter", "feed", "governance", "groups", "integrations", "matching",
   "meet", "moderation", "notifications", "profile", "reconcile", "requests", "search", "security", "staffaudit",
-  "support", "tripwire"] as const;
+  "support", "tripwire", "reputation", "avatars"] as const;
 
 let extra: Record<string, Channel> = {};
 export function setMockFeatures(modules: Record<string, Channel>): void {

@@ -160,7 +160,7 @@ describe("components", () => {
     render(<WhatsNewPage />);
     await screen.findByRole("heading", { name: "Help, safety and account tools" });
     await new Promise((r) => setTimeout(r, 50));
-    expect(document.body.textContent).not.toMatch(/vault|secure messages|reputation|surveys|AI assistant/i);
+    expect(document.body.textContent).not.toMatch(/vault|secure messages|surveys|AI assistant/i);
   });
 
   it("renders an article page and 404s unknown slugs", async () => {

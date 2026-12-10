@@ -5,13 +5,14 @@ import { useApi } from "@/lib/useApi";
 import { Async, EmptyState, PageHeader, StatusTag, timeAgo } from "@/components/ui";
 import { Glyph } from "@/components/Glyph";
 import { ReputationSettingsSection } from "@/components/Reputation";
+import { CosmicBadge, LEVELS, TIERS } from "@/components/rank/CosmicBadge";
 
 export default function ReputationPage() {
   const me = useApi(() => reputation.me());
   return (
     <>
       <PageHeader title="Your reputation"
-        subtitle="Radiants come from help someone else confirmed. Nothing here is for sale, and there are no streaks." />
+        subtitle="Radiants work like karma on Reddit: they come from other members' upvotes and awards. Nothing here is for sale, and there are no streaks." />
       <Async state={me}>{(d) => <Body d={d} onAward={(a) => me.setData({ ...d, awards: d.awards.map((x) => (x.id === a.id ? a : x)) })} />}</Async>
     </>
   );
@@ -23,11 +24,17 @@ function Body({ d, onAward }: { d: MyReputation; onAward: (a: Award) => void }) 
   return (
     <div className="stack">
       <section className="card stack" aria-labelledby="rank-h">
-        <h2 id="rank-h" className="gh"><Glyph k="star" />{r.name}</h2>
-        <p className="small muted" style={{ margin: 0 }}>
-          Step {r.step} of {r.steps} · {r.radiants.toLocaleString()} Radiants{r.parsecs > 0 ? ` · ${r.parsecs} ${r.parsecs === 1 ? "parsec" : "parsecs"}` : ""}
-          {d.chronons > 0 ? ` · active in ${d.chronons} ${d.chronons === 1 ? "month" : "months"}` : ""}
-        </p>
+        <div className="row" style={{ alignItems: "center", gap: 16, flexWrap: "nowrap" }}>
+          <CosmicBadge step={r.step} size={88} label="" />
+          <div className="stack" style={{ gap: 4 }}>
+            <h2 id="rank-h" style={{ margin: 0 }}>{r.name}</h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              Step {r.step} of {r.steps} · {r.radiants.toLocaleString()} Radiants{r.parsecs > 0 ? ` · ${r.parsecs} ${r.parsecs === 1 ? "parsec" : "parsecs"}` : ""}
+              {d.chronons > 0 ? ` · active in ${d.chronons} ${d.chronons === 1 ? "month" : "months"}` : ""}
+            </p>
+          </div>
+        </div>
+        {d.radiants && <Breakdown b={d.radiants} />}
         {r.next_at !== null ? (
           <>
             <progress value={pct} max={100} aria-label={`Progress to ${r.next_name}`} style={{ width: "100%" }} />
@@ -43,9 +50,12 @@ function Body({ d, onAward }: { d: MyReputation; onAward: (a: Award) => void }) 
         {d.proposal && <p className="small muted" style={{ margin: 0 }}>The ladder numbers are still a proposal and may change.</p>}
       </section>
 
+      <Ladder step={r.step} />
+
       <section className="card stack" aria-labelledby="recent-h">
-        <h2 id="recent-h" className="gh"><Glyph k="ledger" />Recent Radiants</h2>
-        {d.recent.length === 0 ? <EmptyState text="No Radiants yet. Help someone and have it accepted." /> : (
+        <h2 id="recent-h" className="gh"><Glyph k="ledger" />Help and awards</h2>
+        <p className="small muted" style={{ margin: 0 }}>Votes are counted live in the totals above; this list shows confirmed help and awards.</p>
+        {d.recent.length === 0 ? <EmptyState text="Nothing here yet. Help someone and have it accepted, or receive an award." /> : (
           <ul className="stack plain">
             {d.recent.map((c) => (
               <li key={c.id} className="spread">
@@ -72,7 +82,7 @@ function Body({ d, onAward }: { d: MyReputation; onAward: (a: Award) => void }) 
         )}
       </section>
 
-      <ReputationSettingsSection />
+      <ReputationSettingsSection me={d.user_id} />
     </div>
   );
 }
@@ -98,5 +108,57 @@ function AwardRow({ a, onChange }: { a: Award; onChange: (a: Award) => void }) {
         {a.visible ? "Hide from profile" : "Show on profile"}<span className="sr-only">: {a.name}</span>
       </button>
     </li>
+  );
+}
+
+/** Like Reddit's karma breakdown on a profile. */
+function Breakdown({ b }: { b: NonNullable<MyReputation["radiants"]> }) {
+  const rows: [string, number, string][] = [
+    ["Post Radiants", b.post, "Upvotes minus downvotes on your questions and Home posts"],
+    ["Comment Radiants", b.comment, "Upvotes minus downvotes on your answers, replies and Home replies"],
+    ["Awards received", b.awardee, "Awards other members and group staff gave you"],
+    ["Awards given", b.awarder, "A thank-you for recognising others"],
+    ["Confirmed help", b.help, "Help someone else confirmed, like an accepted assist"],
+  ];
+  return (
+    <dl className="kv rad-grid">
+      {rows.map(([label, n, help]) => (
+        <div key={label}>
+          <dt title={help}>{label}</dt>
+          <dd><strong>{n.toLocaleString()}</strong><span className="small muted"> {help}</span></dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** All 25 steps: moon, planet, star, nebula, galaxy, each with 0-4 orbit rings. */
+function Ladder({ step }: { step: number }) {
+  const lad = useApi(() => reputation.ladder());
+  return (
+    <section className="card stack" aria-labelledby="ladder-h">
+      <h2 id="ladder-h" className="gh"><Glyph k="star" />The cosmic ladder</h2>
+      <p className="small muted" style={{ margin: 0 }}>Each tier is a bigger thing in space. Each level adds an orbit ring.
+        Radiants can go down with downvotes, like karma, but your badge keeps the highest step you reached.</p>
+      <div className="ladder" role="list">
+        {TIERS.map((tier, t) => (
+          <div key={tier} className="ladder-row" role="listitem" aria-label={tier}>
+            <span className="ladder-tier">{tier}</span>
+            {LEVELS.map((level, l) => {
+              const n = t * 5 + l + 1;
+              const need = lad.data?.steps[n - 1]?.radiants;
+              return (
+                <span key={level} className={`ladder-step${n === step ? " is-here" : ""}${n > step ? " is-ahead" : ""}`}
+                  aria-current={n === step ? "step" : undefined}>
+                  <CosmicBadge step={n} size={44} label={`${tier} · ${level}`} />
+                  <span className="small">{level}</span>
+                  {need !== undefined && <span className="small muted">{need.toLocaleString()}</span>}
+                </span>
+              );
+            })}
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

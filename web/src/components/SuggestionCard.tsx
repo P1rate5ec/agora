@@ -16,7 +16,7 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect }: {
   return (
     <article className="card sg" aria-labelledby={`sg-${s.user_id}`}>
       <div className="sg-head">
-        <Avatar name={s.display_name} />
+        <Avatar name={s.display_name} userId={s.user_id} />
         <div>
           <h3 id={`sg-${s.user_id}`}>
             <Link href={`/profile/${encodeURIComponent(s.user_id)}`}>{s.display_name}</Link>
