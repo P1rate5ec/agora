@@ -316,10 +316,13 @@ await step("ada: create a group with Bea from Chats & groups", async () => {
   state.groupName = `Fungal networks reading group ${RUN}`;
   await page.getByLabel("Group name", { exact: true }).fill(state.groupName);
   await page.getByLabel("What is it for?").fill("Papers on network models of mycorrhizal systems.");
-  await page.getByLabel(BEA.name).check();
+  // scoped to the form: the chat list above also has a row labelled with Bea's name
+  await page.getByRole("form", { name: "New group" }).getByLabel(BEA.name).check();
   await shot(page, "08-new-group");
   await page.getByRole("button", { name: "Create group" }).click();
-  const row = page.locator("article", { has: page.getByRole("link", { name: state.groupName, exact: true }) });
+  // the Groups list (the recent-chats list above can show the same group once it has messages)
+  const groups = page.getByRole("region", { name: "Groups", exact: true });
+  const row = groups.locator("article", { has: page.getByRole("link", { name: state.groupName, exact: true }) });
   await row.waitFor({ timeout: 20000 });
   const href = await row.getByRole("link", { name: /Open in chat/ }).getAttribute("href");
   console.log(`  group chat link: ${href}`);
@@ -334,7 +337,8 @@ await step("ada: create a group with Bea from Chats & groups", async () => {
 await step("bea: the group shows up for Bea and its chat link opens the group channel", async () => {
   const { page } = bea;
   await page.goto(`${WEB}/chats`);
-  await page.getByRole("link", { name: state.groupName, exact: true }).waitFor({ timeout: 15000 });
+  // In the Groups list: the recent-chats list above may name the group too (two links, strict-mode violation).
+  await page.getByRole("region", { name: "Groups", exact: true }).getByRole("link", { name: state.groupName, exact: true }).waitFor({ timeout: 15000 });
   const tab = await openChat(bea, state.groupHref);
   const body = await tab.evaluate(() => document.body.innerText);
   console.log(`  chat tab at ${tab.url()}`);
