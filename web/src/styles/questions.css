@@ -90,3 +90,4 @@
 .q-mod .btn { text-transform: none; letter-spacing: 0; }
 .q-slug { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 .q-slug input { flex: 1; min-width: 0; }
+@media (max-width: 480px) { .q-actions .btn-primary, .q-mod-form .btn { min-height: 44px; min-width: 44px; } }
