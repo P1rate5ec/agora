@@ -6,7 +6,7 @@ import { mockDb, resetMock } from "@/lib/api/mock/router";
 import { groups } from "@/lib/api";
 import GroupPage from "@/app/(app)/chats/[groupId]/page";
 import ChatsPage from "@/app/(app)/chats/page";
-import { CHAT_PRIVACY_TEXT } from "../ChatPrivacyNote";
+import { CHAT_PRIVACY_SECURE_HINT, CHAT_PRIVACY_TEXT } from "../ChatPrivacyNote";
 import { resetFeatures, setMockFeatures } from "@/lib/api/mock/features";
 
 vi.mock("next/link", () => ({
@@ -92,6 +92,17 @@ describe("group chat privacy label (OPSEC P0-2)", () => {
     render(<GroupPage />);
     expect(await screen.findByTestId("chat-privacy")).toHaveTextContent(CHAT_PRIVACY_TEXT);
     expect(document.body.textContent).not.toMatch(/zulip/i);
+  });
+
+  it("points to Secure messages only while that feature is on", async () => {
+    const { unmount } = render(<ChatsPage />);
+    await screen.findByTestId("chat-privacy");
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByTestId("chat-privacy")).not.toHaveTextContent(CHAT_PRIVACY_SECURE_HINT);
+    unmount();
+    setMockFeatures({ securemsg: "ga" });
+    render(<ChatsPage />);
+    await vi.waitFor(() => expect(screen.getByTestId("chat-privacy")).toHaveTextContent(CHAT_PRIVACY_SECURE_HINT));
   });
 });
 
