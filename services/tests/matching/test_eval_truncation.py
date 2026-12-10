@@ -77,3 +77,14 @@ def test_cli_skips_clearly_without_a_model(tmp_path, monkeypatch, capsys):
     code = cli.main(["evaluate", "--synthetic", "--check-truncation", "--out", str(tmp_path)])
     assert code == 0 and "truncation check skipped" in capsys.readouterr().err
     assert not (tmp_path / "result.json").exists()  # diagnostic only, no scoring
+
+
+def test_long_side_can_be_capped_and_compare_sample_limited():
+    """Full-length nomic texts (~8k tokens) need >10 GB each on CPU; the check can compare the first `full_cap`
+    tokens with the first `cut` instead, on at most `max_compare` texts, and says so in the report."""
+    diff_tail = " ".join(["a"] * 5 + ["b"] * 7)
+    r = truncation_report([diff_tail, diff_tail + " c", "a a"], FirstWordsEmbedder(), WordTok(), cut=5,
+                          full_cap=8, max_compare=1)
+    assert r["full_side_tokens"] == 8 and r["n_compared"] == 1 and r["tokens"]["max"] == 13
+    assert r["cosine_full_vs_cut"]["min"] == pytest.approx(5 / math.hypot(5, 3))
+    assert "first 8 tokens" in render_truncation(r)
