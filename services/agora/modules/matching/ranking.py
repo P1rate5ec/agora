@@ -77,15 +77,8 @@ def complement_items(viewer: Fingerprint, other: Fingerprint) -> list[str]:
     return [m for m in (other.methods or []) if needs & set(m.split()) and m not in (viewer.methods or [])]
 
 
-# Evaluation override for the similarity floor (None: per viewer, see `viewer_floor`).
+# Evaluation override for the similarity floor (None: the active embedder's own `similarity_floor`).
 SIM_FLOOR: float | None = None
-# Per-viewer floor: the median cosine between the viewer and a fixed sample of other members. Measured 2026-12-10:
-# random-pair cosine medians differ by model AND text length (word overlap 0.29; the real model 0.90 on long
-# paper-based texts, about 0.6 to 0.7 on short profiles), so one constant per model cannot fit both.
-ADAPTIVE_FLOOR = True
-FLOOR_SAMPLE = 64
-FLOOR_MIN_SAMPLE = 8
-FLOOR_CAP = 0.95
 
 
 def sim_floor() -> float:
@@ -102,25 +95,7 @@ def calibrate(sim: float, floor: float) -> float:
     return min(1.0, max(0.0, (float(sim) - floor) / (1.0 - floor)))
 
 
-def viewer_floor(db: Session, viewer: Fingerprint) -> float:
-    """The floor for this viewer: an override, else the embedder's fixed floor, else (adaptive) the median cosine to
-    a deterministic sample of other members (ids are random, so the first ids by order are a fair sample)."""
-    fixed = sim_floor()
-    if SIM_FLOOR is not None or fixed > 0.0 or not ADAPTIVE_FLOOR or not viewer.vector:
-        return fixed
-    rows = db.execute(
-        select(Fingerprint.vector).where(Fingerprint.user_id != viewer.user_id).order_by(Fingerprint.user_id)
-        .limit(FLOOR_SAMPLE)
-    ).scalars().all()
-    sims = sorted(cosine(viewer.vector, v) for v in rows if v is not None and len(v))
-    if len(sims) < FLOOR_MIN_SAMPLE:
-        return fixed
-    mid = len(sims) // 2
-    median = sims[mid] if len(sims) % 2 else (sims[mid - 1] + sims[mid]) / 2
-    return min(FLOOR_CAP, max(0.0, float(median)))
-
-
-def features(viewer: Fingerprint, other: Fingerprint, sim: float | None = None, floor: float | None = None) -> dict:
+def features(viewer: Fingerprint, other: Fingerprint, sim: float | None = None) -> dict:
     if sim is None:
         sim = cosine(viewer.vector, other.vector) if viewer.vector and other.vector else 0.0
     shared_m = sorted(set(viewer.methods or []) & set(other.methods or []))
@@ -128,7 +103,7 @@ def features(viewer: Fingerprint, other: Fingerprint, sim: float | None = None, 
     shared_c = set(viewer.coauthors or []) & set(other.coauthors or [])
     comp = complement_items(viewer, other)
     return {
-        "sim": calibrate(float(sim), sim_floor() if floor is None else floor),
+        "sim": calibrate(float(sim), sim_floor()),
         "cross": cross_field(viewer, other),
         "methods": _cap(len(shared_m), 3),
         "topics": _cap(len(shared_t), 3),

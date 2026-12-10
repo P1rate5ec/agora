@@ -75,7 +75,6 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
         return []  # cold start: nothing to match on until the profile or works exist
     excluded = excluded_ids(db, user_id)
     w = ranking.get_weights(db)
-    floor = ranking.viewer_floor(db, viewer)
     scored: list[tuple[float, Fingerprint, User, dict]] = []
     seen: set[str] = set()
     batch = limit * POOL_FACTOR + 10
@@ -87,7 +86,7 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
         pool = nearest(db, Fingerprint, Fingerprint.vector, viewer.vector, k=k,
                        where=[Fingerprint.user_id.not_in(excluded | seen)])
         seen |= {fp.user_id for fp, _ in pool}
-        scored += _eligible(db, viewer, pool, w, floor)
+        scored += _eligible(db, viewer, pool, w)
         if len(pool) < k:
             break  # nobody left to look at
     scored.sort(key=lambda t: (-t[0], t[1].user_id))
@@ -95,7 +94,7 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
 
 
 def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, float]],
-              w: dict[str, float], floor: float = 0.0) -> list[tuple[float, Fingerprint, User, dict]]:
+              w: dict[str, float]) -> list[tuple[float, Fingerprint, User, dict]]:
     """Score the candidates that pass every per-pair rule."""
     user_id = viewer.user_id
     users = _active_humans(db, [fp.user_id for fp, _ in pool])
@@ -108,7 +107,7 @@ def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, fl
             continue
         if not deps.teen_pair_allowed(db, user_id, other.user_id):  # adults and younger members meet through groups
             continue
-        feats = ranking.features(viewer, other, sim, floor)
+        feats = ranking.features(viewer, other, sim)
         out.append((ranking.score(feats, w), other, user, feats))
     return out
 
