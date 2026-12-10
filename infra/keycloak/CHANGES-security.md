@@ -142,3 +142,10 @@ Solved on the test server (2026-12-07): Keycloak logged "Failed to verify identi
 available in the token". The fix is the `kc-admin-api` default client scope in step 5 (already in agora-realm.json for
 fresh imports). A master-realm client is NOT needed: it failed the same way. `AGORA_KEYCLOAK_ADMIN_TOKEN_REALM` stays
 available but should be left empty.
+
+## Two-step sign-in required for members (the founder, 2026-12-10)
+
+`CONFIGURE_TOTP` is a default required action (realm JSON and `deploy/test-server/security-realm.sh`): every new
+member sets up an authenticator app at first sign-in, and existing members without one are asked at their next
+sign-in. After that the member subflow asks for the app, a security key or a recovery code. On the test server the
+automated walk accounts (weblive-*, e2e-*, persona-*) are exempt so the walks can sign in.

@@ -20,7 +20,9 @@ for who in $who_list; do
   IFS=: read -r u first last <<<"$who"
   curl -sf -o /dev/null -X POST -H "Authorization: Bearer $tok" -H "Content-Type: application/json" "$KC/admin/realms/agora/users" \
     --data "{\"username\":\"$prefix-$u\",\"email\":\"$prefix-$u@$domain\",\"emailVerified\":true,\"enabled\":true,
-    \"firstName\":\"$first\",\"lastName\":\"$last\",\"credentials\":[{\"type\":\"password\",\"value\":\"$pw\",\"temporary\":false}]}"
+    \"firstName\":\"$first\",\"lastName\":\"$last\",\"credentials\":[{\"type\":\"password\",\"value\":\"$pw\",\"temporary\":false}]}"  # Members must set up two-step sign-in (security-realm.sh); the automated walk accounts are exempt on this server.
+  uid="$(curl -sf -H "Authorization: Bearer $tok" "$KC/admin/realms/agora/users?exact=true&username=$prefix-$u" | python3 -c 'import sys,json;print(json.load(sys.stdin)[0]["id"])')"
+  curl -sf -o /dev/null -X PUT -H "Authorization: Bearer $tok" -H "Content-Type: application/json" "$KC/admin/realms/agora/users/$uid" --data '{"requiredActions":[]}'
 done
 PWV=1.57.0
 if [ "$which" = sweep ]; then  # GET routes without path parameters, read from the running API
