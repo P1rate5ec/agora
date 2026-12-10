@@ -48,3 +48,30 @@ def test_floor_comes_from_the_active_embedder(monkeypatch):
     assert ranking.sim_floor() == 0.42
     monkeypatch.setattr(embeddings, "_embedder", embeddings.HashingEmbedder(8))
     assert ranking.sim_floor() == 0.0
+
+
+def test_viewer_floor_is_the_median_cosine_to_a_sample(db, monkeypatch):
+    from agora.modules.matching.models import Fingerprint
+
+    monkeypatch.setattr(ranking, "SIM_FLOOR", None)
+    monkeypatch.setattr(embeddings, "_embedder", SimpleNamespace(dim=2, similarity_floor=0.0))
+    viewer = Fingerprint(user_id="v", vector=[1.0, 0.0])
+    db.add(viewer)
+    for i, vec in enumerate([[1.0, 0.0]] * 5 + [[0.0, 1.0]] * 5):
+        db.add(Fingerprint(user_id=f"u{i:02d}", vector=vec))
+    db.flush()
+    assert abs(ranking.viewer_floor(db, viewer) - 0.5) < 1e-6
+    monkeypatch.setattr(ranking, "SIM_FLOOR", 0.2)
+    assert ranking.viewer_floor(db, viewer) == 0.2
+
+
+def test_viewer_floor_needs_a_sample(db, monkeypatch):
+    from agora.modules.matching.models import Fingerprint
+
+    monkeypatch.setattr(ranking, "SIM_FLOOR", None)
+    monkeypatch.setattr(embeddings, "_embedder", SimpleNamespace(dim=2, similarity_floor=0.0))
+    viewer = Fingerprint(user_id="v", vector=[1.0, 0.0])
+    db.add(viewer)
+    db.add(Fingerprint(user_id="u1", vector=[0.0, 1.0]))
+    db.flush()
+    assert ranking.viewer_floor(db, viewer) == 0.0
