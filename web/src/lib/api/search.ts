@@ -2,7 +2,7 @@
 import { http } from "./http";
 import type { MembershipState } from "./groups";
 
-export const SEARCH_TYPES = ["all", "people", "groups", "posts", "papers", "messages"] as const;
+export const SEARCH_TYPES = ["all", "people", "groups", "posts", "questions", "papers", "messages"] as const;
 export type SearchType = (typeof SEARCH_TYPES)[number];
 export type ResultType = Exclude<SearchType, "all">;
 

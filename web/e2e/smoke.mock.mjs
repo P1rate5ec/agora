@@ -15,6 +15,7 @@ const SHOTS = process.env.AGORA_SMOKE_SHOTS || "";
 const ROUTES = [
   "/", "/signin", "/terms", "/privacy", "/help", "/rules", "/contact", "/status",
   "/home", "/discover", "/requests", "/chats", "/profile", "/notifications", "/settings", "/search",
+  "/questions", "/questions/q_bloom", "/questions/ask",
   "/surveys", "/secure", "/reputation", "/tools", "/connect-ai", "/idea-market", "/escrow", "/business",
 ];
 const BROKEN = /Application error|Unhandled Runtime Error|Internal Server Error/;

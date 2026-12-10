@@ -97,7 +97,7 @@
     "empty": { "kanji": "空", "en": "empty, sky" }
   },
   "routes": {
-    "/home": "voice", "/discover": "seek", "/requests": "bond", "/chats": "talk", "/surveys": "question", "/secure": "key", "/notifications": "report",
+    "/home": "voice", "/discover": "seek", "/requests": "bond", "/questions": "question", "/chats": "talk", "/surveys": "question", "/secure": "key", "/notifications": "report",
     "/profile": "person", "/settings": "setup", "/moderation": "protect", "/tools": "tool",
     "/account-status": "judge", "/help": "help", "/support-queue": "help", "/search": "seek",
     "/business": "make",

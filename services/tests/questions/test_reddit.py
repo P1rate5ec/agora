@@ -57,7 +57,7 @@ def test_top_time_window_and_controversial(client, db, make_user):
     _vote(client, voters[3:], f"{BASE}/{split['id']}/vote", -1)
     me = voters[0]
     assert listing(client, me, sort="top")[0]["id"] == last_year["id"]
-    assert [x["id"] for x in listing(client, me, sort="top", t="week")][0] == fresh["id"]
+    assert listing(client, me, sort="top", t="week")[0]["id"] == fresh["id"]
     assert last_year["id"] not in [x["id"] for x in listing(client, me, sort="top", t="month")]
     assert [x["id"] for x in listing(client, me, sort="controversial")] == [split["id"]]
     assert client.get(BASE, params={"t": "decade"}, headers=auth(me)).status_code == 400

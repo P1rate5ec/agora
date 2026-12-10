@@ -1,7 +1,8 @@
 /**
  * Navigation map (Kimi V1 plan Phase 2 item 7; agora-ui-redesign-v1.md information architecture).
  *
- * Tier 1 (`primary`): the five daily workflows, always shown (desktop sidebar top, mobile bottom bar).
+ * Tier 1 (`primary`): the six daily workflows, always shown (desktop sidebar top, mobile bottom bar). Questions (the
+ * open-questions forum) joined the launch core by the founder's decision of 2026-12-10.
  * Tier 2 (`secondary`): other destinations; an entry with a `module` is shown only when GET /v1/features lists it.
  * Tier 3: tools (src/lib/features.ts), search-first through /tools, each shown only when its module is enabled and
  * labelled with its release state (Labs, Alpha, Beta). `account` and `staff` entries sit at the bottom.
@@ -26,6 +27,7 @@ export const MAIN_NAV: NavItem[] = [
   { href: "/home", label: "Home", status: "live", tier: "primary" },
   { href: "/discover", label: "Discover", status: "live", tier: "primary" },
   { href: "/requests", label: "Requests", status: "live", tier: "primary" },
+  { href: "/questions", label: "Questions", status: "live", tier: "primary", description: "Ask the network: Reddit-style questions and threads" },
   { href: "/chats", label: "Chats & groups", status: "live", tier: "primary" },
   { href: "/notifications", label: "Notifications", status: "live", tier: "primary" },
   { href: "/profile", label: "Profile", status: "live", tier: "secondary" },

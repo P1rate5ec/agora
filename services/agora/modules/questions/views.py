@@ -20,7 +20,7 @@ def _iso(dt: Any) -> str | None:
 
 
 def _excerpt(text: str) -> str:
-    t = " ".join((text or "").split())
+    t = " ".join((text or "").replace("```", " ").split())
     return t if len(t) <= EXCERPT else t[: EXCERPT - 1].rstrip() + "…"
 
 

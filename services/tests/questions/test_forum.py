@@ -89,7 +89,7 @@ def test_list_sorts_filters_and_search(client, db, make_user):
     client.put(f"{BASE}/{q1['id']}/vote", json={"value": 1}, headers=auth(b))
     assert [x["id"] for x in listing(client, b, sort="active")] == [q2["id"], q1["id"]]  # q2 answered last
     assert [x["id"] for x in listing(client, b, sort="new")] == [q2["id"], q1["id"]]
-    assert [x["id"] for x in listing(client, b, sort="top")][0] == q1["id"]
+    assert listing(client, b, sort="top")[0]["id"] == q1["id"]
     assert [x["id"] for x in listing(client, b, sort="unanswered")] == [q1["id"]]
     assert [x["id"] for x in listing(client, b, scope="my_fields")] == [q1["id"]]
     assert [x["id"] for x in listing(client, b, field="ecology")] == [q2["id"]]

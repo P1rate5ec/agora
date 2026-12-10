@@ -52,7 +52,7 @@ def _run(db: Session, viewer: User, kind: str, q: str, limit: int) -> list[dict[
 
         try:
             return questions.search_questions(db, viewer.id, q, limit)
-        except Exception as exc:  # noqa: BLE001 - a safety lookup failed: fail closed, list the type as unavailable
+        except Exception as exc:  # a safety lookup failed: fail closed, list the type as unavailable
             log.warning("search: question search failed (%s)", type(exc).__name__)
             raise content.Unavailable("Question search is not available right now.") from exc
     if kind == "papers":

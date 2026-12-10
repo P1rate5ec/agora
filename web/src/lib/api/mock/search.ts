@@ -15,6 +15,7 @@ const DOCS: Doc[] = [
   { type: "posts", id: "s1", title: "Post by Ada Okafor", url: "/home?status=s1", text: "Preprint out! Bloom timing shifts by ~9 days per degree of warming. Feedback welcome." },
   { type: "posts", id: "s2", title: "Post by Lin Haoran", url: "/home?status=s2", text: "Does anyone have a clean Julia implementation of an IMEX scheme for stiff reaction terms?" },
   { type: "posts", id: "s3", title: "Post by Sofía Ramírez", url: "/home?status=s3", text: "Our lab is starting a reading group on hierarchical Bayesian models for single-cell counts. Ecologists welcome!" },
+  { type: "questions", id: "q_bloom", title: "How do you separate bloom timing from sensor drift in satellite chlorophyll?", url: "/questions/q_bloom", text: "We see a 9 day shift per degree but worry about drift. 3 answers." },
   { type: "papers", id: "10.5555/agora.0001", title: "Warming shifts phytoplankton bloom phenology in the North Atlantic", url: "https://doi.org/10.5555/agora.0001", year: 2025, doi: "10.5555/agora.0001", mine: true, text: "We combine agent-based simulation with satellite chlorophyll data to measure bloom timing under warming." },
   { type: "papers", id: "10.5555/agora.0002", title: "Bayesian calibration of individual-based plankton models", url: "https://doi.org/10.5555/agora.0002", year: 2023, doi: "10.5555/agora.0002", mine: true, text: "Calibrating individual-based models with Bayesian inference." },
   { type: "papers", id: "10.5555/agora.0101", title: "Noise-induced Turing patterns on growing domains", url: "https://doi.org/10.5555/agora.0101", year: 2024, doi: "10.5555/agora.0101", mine: false, text: "Stochastic reaction-diffusion and pattern formation on growing domains." },
@@ -22,7 +23,7 @@ const DOCS: Doc[] = [
   { type: "messages", id: "m2", title: "Plankton Modelling · Kwame Mensah", url: "/chats/g_plankton", text: "I pushed the bloom detection script, the warming scenarios run in about 5 minutes." },
   { type: "messages", id: "m3", title: "Direct message · Sofía Ramírez", url: "/chats", text: "Thanks for the Bayesian tips! Could we meet Thursday?" },
 ];
-const TYPES: ResultType[] = ["people", "groups", "posts", "papers", "messages"];
+const TYPES: ResultType[] = ["people", "groups", "posts", "questions", "papers", "messages"];
 
 function snippet(text: string, q: string): string {
   if (text.length <= 160) return text;

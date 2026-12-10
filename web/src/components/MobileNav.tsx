@@ -1,7 +1,7 @@
 "use client";
 /**
  * Mobile shell (audit Kimi M7): a fixed 56px top bar (menu button, page title, search) and a fixed 56px bottom bar
- * with the five daily destinations. Everything else (the full main nav, every tool group, theme, shortcuts, sign-out)
+ * with the six daily destinations. Everything else (the full main nav, every tool group, theme, shortcuts, sign-out)
  * stays in the sidebar, which the shell turns into a slide-in drawer below 860px. Both bars are hidden by CSS on
  * wider screens, where the sidebar is always visible.
  */
@@ -11,11 +11,12 @@ import { Glyph } from "./Glyph";
 import { ROUTE_GLYPHS } from "@/lib/glyphs";
 import { isMessageKey, useT, type MessageKey } from "@/lib/i18n";
 
-/** The five primary destinations (redesign Tier 1). Labels are short so they fit five across at 320px. */
+/** The six primary destinations (redesign Tier 1). Labels are short so they fit six across at 320px. */
 export const BOTTOM_NAV: { href: string; label: MessageKey }[] = [
   { href: "/home", label: "nav./home" },
   { href: "/discover", label: "nav./discover" },
   { href: "/requests", label: "nav./requests" },
+  { href: "/questions", label: "shell.tabQuestions" },
   { href: "/chats", label: "shell.tabChats" },
   { href: "/notifications", label: "shell.tabAlerts" },
 ];
