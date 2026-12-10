@@ -79,7 +79,7 @@ export function CommunityRail({ active, onPick, compact }: { active: string; onP
   const all = [...c.data.home.filter(live), ...c.data.popular];
   if (compact) {
     return (
-      <nav className="q-chips" aria-label="Communities">
+      <nav className="q-chips" aria-label="Communities" data-scroll-x="">
         {all.map((x) => (
           <button key={x.slug} type="button" className={`tag${active === x.slug ? " tag-accent" : ""}`} aria-pressed={active === x.slug}
             onClick={() => onPick(active === x.slug ? "" : x.slug)}>{communityLabel(x.slug)}</button>

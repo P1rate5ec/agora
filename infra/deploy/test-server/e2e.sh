@@ -54,7 +54,8 @@ if [ "$which" = personas ]; then  # the test mail catcher (Keycloak's SMTP on th
 fi
 if [ "$which" = questions ]; then  # stand-in for Agora staff on the review page (needs a staff account with two-step
   # sign-in): approve the walk's own pending communities (walk-*) while the walk waits, for up to 4 minutes
-  ( for _ in $(seq 80); do sleep 3; sudo docker exec agora-api-1 python -c 'import agora.main  # loads every module, so the approval notification is delivered
+  ( for _ in $(seq 80); do sleep 3; sudo docker exec agora-api-1 python -c 'from agora.main import load_modules
+load_modules()  # registers the event handlers of every module, so the approval notification is delivered
 from agora.core.db import session_factory
 from agora.modules.questions import communities as c
 s = session_factory()()
