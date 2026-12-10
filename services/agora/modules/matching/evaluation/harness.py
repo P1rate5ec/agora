@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import contextlib
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -119,14 +119,69 @@ class ProductionRun:
     seconds_ranking: float = 0.0
 
 
-def _batch_embed(embedder: Embedder, texts: list[str], batch: int = 64) -> dict[str, list[float]]:
-    unique = list(dict.fromkeys(texts))
+# Memory bound for one embedding call. fastembed pads a batch to its longest text and attention memory grows with
+# batch x length^2; nomic-embed-text-v1.5 accepts 8192 tokens, and batches of 32 long fingerprint texts asked for
+# more than 20 GB on the test server (kernel OOM kill, 2026-12-10). Measured there: one text of 4096 tokens peaks
+# at ~3.7 GB RSS, so the budget is one 4096-token text per call (one 8192-token text, which production would embed
+# on its own through `embed_one`, did not fit in a 12 GB container).
+TOKEN_BUDGET = 4096 ** 2
+MAX_BATCH = 32
+
+
+def est_tokens(text: str) -> int:
+    """Conservative token estimate (about 3 characters per token; English abstracts run nearer 4.5)."""
+    return len(text) // 3 + 1
+
+
+def token_batches(texts: list[str], budget: int = TOKEN_BUDGET, max_batch: int = MAX_BATCH) -> list[list[str]]:
+    """Group texts (sorted by length) so that batch size x (longest estimated tokens)^2 stays within `budget`;
+    a text over the budget on its own goes alone."""
+    out: list[list[str]] = []
+    cur: list[str] = []
+    for t in sorted(texts, key=len):
+        longest = max(est_tokens(t), *(est_tokens(x) for x in cur)) if cur else est_tokens(t)
+        if cur and (len(cur) + 1 > max_batch or (len(cur) + 1) * longest ** 2 > budget):
+            out.append(cur)
+            cur = []
+        cur.append(t)
+    if cur:
+        out.append(cur)
+    return out
+
+
+# Progress of long embedding passes (hours on CPU): the CLI sets PROGRESS to its stderr logger; silent otherwise.
+PROGRESS: Callable[[str], None] | None = None
+PROGRESS_EVERY_S = 120.0
+
+
+def _batch_embed(embedder: Embedder, texts: list[str]) -> dict[str, list[float]]:
     out: dict[str, list[float]] = {}
-    for i in range(0, len(unique), batch):
-        chunk = unique[i:i + batch]
+    unique = list(dict.fromkeys(texts))
+    t0 = last = time.monotonic()
+    for chunk in token_batches(unique):
         for t, v in zip(chunk, embedder.embed(chunk), strict=True):
             out[t] = v
+        now = time.monotonic()
+        if PROGRESS is not None and (now - last >= PROGRESS_EVERY_S or len(out) == len(unique)):
+            PROGRESS(f"embedded {len(out)}/{len(unique)} texts ({now - t0:.0f} s)")
+            last = now
     return out
+
+
+class MemoEmbedder:
+    """Wraps the real model so that a text is embedded once per process (the main run and the cold-network
+    run fingerprint the same texts); new texts are embedded in memory-bounded batches."""
+
+    def __init__(self, inner: Embedder) -> None:
+        self.inner = inner
+        self.dim = inner.dim
+        self.memo: dict[str, list[float]] = {}
+
+    def embed(self, texts: list[str]) -> list[list[float]]:
+        missing = [t for t in dict.fromkeys(texts) if t not in self.memo]
+        if missing:
+            self.memo.update(_batch_embed(self.inner, missing))
+        return [self.memo[t] for t in texts]
 
 
 def run_production(split: Split, embedder: Embedder, queries: list[str], ks: tuple[int, ...] = (10, 20),
