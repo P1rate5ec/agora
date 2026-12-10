@@ -138,3 +138,12 @@ def test_realm_json_has_no_duplicate_keys():
         return dict(pairs)
 
     json.loads((Path(__file__).resolve().parents[3] / "infra/keycloak/agora-realm.json").read_text(), object_pairs_hook=hook)
+
+
+def test_password_reset_mail_can_go_through_an_smtp_server_without_a_password(realm):
+    """Personas walk on the test server (2026-12-09): the realm's SMTP had "auth": "true" with an empty user, so every
+    Keycloak mail (password reset) failed ("Password based SMTP connect failed") against the test mail catcher. Auth
+    stays on by default (production SMTP needs it); SMTP_AUTH=false turns it off where the relay takes no password."""
+    smtp = realm["smtpServer"]
+    assert smtp["auth"] == "${SMTP_AUTH:true}"
+    assert smtp["user"] == "${SMTP_USER}" and smtp["password"] == "${SMTP_PASSWORD}"
