@@ -282,7 +282,7 @@ await flow("ask in a community", "desktop", async () => {
   await page.getByText(`Rules of a/${SLUG}`).waitFor({ timeout: 10000 });
   await gates(bea, "ask", "desktop");
   await page.getByRole("button", { name: "Post question" }).click();
-  await page.waitForURL(/\/questions\/[^/]+$/, { timeout: 20000 });
+  await page.waitForURL((u) => /^\/questions\/[^/]+$/.test(u.pathname) && !u.pathname.endsWith("/ask"), { timeout: 20000 });
   st.qid = page.url().split("/").pop();
   await page.getByRole("heading", { level: 1, name: TITLE }).waitFor({ timeout: 15000 });
   await page.getByRole("link", { name: `a/${SLUG}` }).first().waitFor();
