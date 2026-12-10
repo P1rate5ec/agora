@@ -88,3 +88,12 @@ def test_long_side_can_be_capped_and_compare_sample_limited():
     assert r["full_side_tokens"] == 8 and r["n_compared"] == 1 and r["tokens"]["max"] == 13
     assert r["cosine_full_vs_cut"]["min"] == pytest.approx(5 / math.hypot(5, 3))
     assert "first 8 tokens" in render_truncation(r)
+
+
+def test_share_over_cut_counts_every_text_not_only_the_compared_sample():
+    """Regression (test server, 2026-12-10): with `max_compare=40` the report said 40% of 100 texts were over 512
+    tokens while the median was ~7,600 tokens; the share was taken from the capped comparison list."""
+    long = " ".join(["a"] * 9)
+    r = truncation_report([long] * 4 + ["a"], FirstWordsEmbedder(), WordTok(), cut=5, max_compare=1)
+    assert r["n_compared"] == 1
+    assert r["share_over_cut"] == pytest.approx(4 / 5)

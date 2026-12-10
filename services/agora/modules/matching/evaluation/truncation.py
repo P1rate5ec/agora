@@ -67,6 +67,7 @@ def truncation_report(texts: list[str], embedder: Embedder, tokenizer: Tokenizer
     counts = [len(x) for x in ids]
     limit = tokenizer.max_length or None
     long_idx = [i for i, c in enumerate(counts) if c > cut]
+    n_over_cut = len(long_idx)
     cos: list[float] = []
     if long_idx:
         long_idx = long_idx[:max_compare] if max_compare else long_idx
@@ -80,7 +81,7 @@ def truncation_report(texts: list[str], embedder: Embedder, tokenizer: Tokenizer
         "n_texts": len(texts), "cut_tokens": cut, "full_side_tokens": full_cap, "model_max_length": limit,
         "tokens": {"median": statistics.median(counts), "p95": percentile([float(c) for c in counts], 0.95),
                    "max": max(counts)},
-        "share_over_cut": round(len(long_idx) / len(texts), 4),
+        "share_over_cut": round(n_over_cut / len(texts), 4),
         "share_over_model_max": round(sum(c > limit for c in counts) / len(texts), 4) if limit else None,
         "n_compared": len(cos),
         "cosine_full_vs_cut": ({"median": statistics.median(cos), "mean": statistics.fmean(cos), "min": min(cos),
