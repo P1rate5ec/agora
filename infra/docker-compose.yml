@@ -337,6 +337,7 @@ services:
       SMTP_USER: ${SMTP_USER}
       SMTP_PASSWORD: ${SMTP_PASSWORD}
       SMTP_FROM: ${SMTP_FROM}
+      SMTP_AUTH: ${SMTP_AUTH:-true}  # realm import: "false" for a relay without a login (the test server's mail catcher)
     volumes:
       - ./keycloak/agora-realm.json:/opt/keycloak/data/import/agora-realm.json:ro
     networks: [edge, app, data]

@@ -21,6 +21,9 @@ for i in 1 2 3 4 5 6; do
   kc create "authentication/executions/$first/raise-priority" -r $R >/dev/null 2>&1 || break
 done
 echo "member subflow: $(kc get $F -r $R | python3 -c 'import sys,json;print([(e.get("providerId") or e.get("displayName"),e["requirement"]) for e in json.load(sys.stdin)])')"
+# Realm mail: the import reads SMTP_AUTH only once; keep the running realm in step with .env (a relay without a
+# login, like the mail catcher, fails every password-reset mail with "Password based SMTP connect failed").
+smtp_auth="$(sudo sed -n 's/^SMTP_AUTH=//p' .env)"; [ -n "$smtp_auth" ] && kc update realms/$R -s "smtpServer.auth=$smtp_auth"
 kc create authentication/register-required-action -r $R -s providerId=webauthn-register-passwordless -s "name=Webauthn Register Passwordless" 2>/dev/null || true
 kc create authentication/register-required-action -r $R -s providerId=CONFIGURE_RECOVERY_AUTHN_CODES -s "name=Recovery Authentication Codes" 2>/dev/null || true
 for A in CONFIGURE_TOTP webauthn-register webauthn-register-passwordless CONFIGURE_RECOVERY_AUTHN_CODES UPDATE_PASSWORD; do

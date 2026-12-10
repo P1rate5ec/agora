@@ -12,6 +12,7 @@ set_kv SMTP_HOST mailpit
 set_kv SMTP_PORT 1025
 set_kv SMTP_USER ""
 set_kv SMTP_PASSWORD ""
+set_kv SMTP_AUTH false  # the mail catcher takes no login
 set_kv SMTP_FROM "no-reply@$domain"
 set_kv ZULIP_ADMIN_EMAIL "admin@$domain"
 ip="$(curl -fsS -H 'Metadata-Flavor: Google' http://metadata.google.internal/computeMetadata/v1/instance/network-interfaces/0/access-configs/0/external-ip || true)"
