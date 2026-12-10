@@ -25,7 +25,21 @@ echo "member subflow: $(kc get $F -r $R | python3 -c 'import sys,json;print([(e.
 # login, like the mail catcher, fails every password-reset mail with "Password based SMTP connect failed").
 # Pen test 2026-12-10 (finding 1): lock an account for a while after 5 failed passwords (was 30).
 kc update realms/$R -s bruteForceProtected=true -s failureFactor=5 -s waitIncrementSeconds=60 -s maxFailureWaitSeconds=900
-smtp_auth="$(sudo sed -n 's/^SMTP_AUTH=//p' .env)"; [ -n "$smtp_auth" ] && kc update realms/$R -s "smtpServer.auth=$smtp_auth"
+# The whole smtpServer map is sent: setting one key with -s replaces the map and drops host/port/from.
+smtp_auth="$(sudo sed -n 's/^SMTP_AUTH=//p' .env)"
+if [ -n "$smtp_auth" ]; then
+  ev() { sudo sed -n "s/^$1=//p" .env; }
+  python3 - "$(ev SMTP_HOST)" "$(ev SMTP_PORT)" "$(ev SMTP_FROM)" "$smtp_auth" "$(ev SMTP_USER)" "$(ev SMTP_PASSWORD)" >/tmp/agora-smtp.json <<'PY'
+import json, sys
+host, port, frm, auth, user, pw = sys.argv[1:7]
+s = {"host": host, "port": port, "from": frm, "auth": auth, "starttls": "false" if auth == "false" else "true"}
+if auth != "false":
+    s.update(user=user, password=pw)
+print(json.dumps({"smtpServer": s}))
+PY
+  sudo docker cp /tmp/agora-smtp.json agora-keycloak-1:/tmp/agora-smtp.json && rm -f /tmp/agora-smtp.json
+  kc update realms/$R -f /tmp/agora-smtp.json
+fi
 kc create authentication/register-required-action -r $R -s providerId=webauthn-register-passwordless -s "name=Webauthn Register Passwordless" 2>/dev/null || true
 kc create authentication/register-required-action -r $R -s providerId=CONFIGURE_RECOVERY_AUTHN_CODES -s "name=Recovery Authentication Codes" 2>/dev/null || true
 for A in CONFIGURE_TOTP webauthn-register webauthn-register-passwordless CONFIGURE_RECOVERY_AUTHN_CODES UPDATE_PASSWORD; do
