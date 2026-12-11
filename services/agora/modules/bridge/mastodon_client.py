@@ -253,16 +253,23 @@ class MastodonBridge:
         return [normalize_status(s, viewer=True, unwrap=True)
                 for s in self._call("GET", "/api/v1/timelines/home", self._user_token(account_id), params=params)]
 
-    def public_timeline(self, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
+    def _reader_token(self, as_account: str | None) -> str:
+        """The member's own token when Agora holds it, else the bridge admin's. Member-triggered reads go out on the
+        member's token: the engine rate-limits per token and per account, so reads on the one admin token would share a
+        single budget across every member (2026-12-11 walks: 429s on the admin token)."""
+        return (self.tokens.get(as_account) if as_account else None) or self.admin_token
+
+    def public_timeline(self, limit: int = 40, max_id: str | None = None,
+                        as_account: str | None = None) -> list[dict[str, Any]]:
         params: dict[str, Any] = {"limit": min(limit, 40), "local": "true"}
         if max_id:
             params["max_id"] = max_id
         # The stack sets DISALLOW_UNAUTHENTICATED_API_ACCESS=true, so an app (client-credentials) token gets 401 on
         # reads; the bridge reads as its admin user. Verified against a live Mastodon 4.7.3.
-        return [normalize_status(s, unwrap=True) for s in self._call("GET", "/api/v1/timelines/public", self.admin_token, params=params)]
+        return [normalize_status(s, unwrap=True) for s in self._call("GET", "/api/v1/timelines/public", self._reader_token(as_account), params=params)]
 
-    def get_status(self, status_id: str) -> dict[str, Any] | None:
-        out = self._call("GET", f"/api/v1/statuses/{status_id}", self.admin_token, ok_codes=(404,))
+    def get_status(self, status_id: str, as_account: str | None = None) -> dict[str, Any] | None:
+        out = self._call("GET", f"/api/v1/statuses/{status_id}", self._reader_token(as_account), ok_codes=(404,))
         return normalize_status(out) if out.get("id") else None
 
     def search_statuses(self, query: str, limit: int = 20, account_id: str | None = None) -> list[dict[str, Any]]:

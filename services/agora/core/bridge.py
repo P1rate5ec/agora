@@ -70,8 +70,9 @@ class SocialBridge(Protocol):
     def home_timeline(self, account_id: str, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
         """Each status: {"id", "account_id", "text", "created_at", "replies", "reblogs", "favourites", "url"}."""
         ...
-    def public_timeline(self, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]: ...
-    def get_status(self, status_id: str) -> dict[str, Any] | None: ...
+    def public_timeline(self, limit: int = 40, max_id: str | None = None,
+                        as_account: str | None = None) -> list[dict[str, Any]]: ...
+    def get_status(self, status_id: str, as_account: str | None = None) -> dict[str, Any] | None: ...
     # Added in wave 2 (integration).
     def unsuspend_account(self, account_id: str) -> None: ...
     def unblock(self, account_id: str, target_account_id: str) -> None: ...
@@ -323,10 +324,10 @@ class FakeSocialBridge:
         mine = self.follows.get(account_id, set()) | {account_id}
         return [s for s in reversed(self.statuses) if s["account_id"] in mine][:limit]
 
-    def public_timeline(self, limit=40, max_id=None):
+    def public_timeline(self, limit=40, max_id=None, as_account=None):
         return [s for s in reversed(self.statuses) if s.get("visibility", "public") == "public"][:limit]
 
-    def get_status(self, status_id):
+    def get_status(self, status_id, as_account=None):
         return next((s for s in self.statuses if s["id"] == status_id), None)
 
     def unsuspend_account(self, account_id):

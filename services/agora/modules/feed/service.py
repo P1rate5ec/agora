@@ -182,7 +182,7 @@ def rank_for_you(db: Session, viewer: User, limit: int = 40, weights: ranking.We
     social = get_social_bridge()
     home_tl = social.home_timeline(acct, limit=100)
     in_ids = {str(s["id"]) for s in home_tl}
-    cands = [(s, True) for s in home_tl] + [(s, False) for s in social.public_timeline(limit=100) if str(s["id"]) not in in_ids]
+    cands = [(s, True) for s in home_tl] + [(s, False) for s in social.public_timeline(limit=100, as_account=acct) if str(s["id"]) not in in_ids]
     ids = [str(s["id"]) for s, _ in cands]
     stored = {p.status_id: p.embedding for p in db.execute(select(FeedPost).where(FeedPost.status_id.in_(ids))).scalars().all()} if ids else {}
     vec = None
@@ -267,7 +267,7 @@ def follow(db: Session, viewer: User, target_id: str, on: bool = True) -> None:
 
 
 def discuss(db: Session, viewer: User, status_id: str) -> dict[str, Any]:
-    status = get_social_bridge().get_status(status_id)
+    status = get_social_bridge().get_status(status_id, as_account=viewer.mastodon_account_id)
     if status is None or status.get("visibility", "public") != "public":
         raise NotFound("post not found")
     author = user_for_account(db, str(status.get("account_id")))
