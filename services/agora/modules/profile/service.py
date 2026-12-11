@@ -214,8 +214,21 @@ def mirror(db: Session, row: Profile) -> None:
     _mirror.enqueue(db, row.user_id)
 
 
-def _viewer_relation(db: Session, owner_id: str, viewer_id: str) -> tuple[bool, bool]:
-    """(follows, connected). Both looked up lazily; missing modules mean False."""
+def _viewer_following(db: Session, viewer_account: str) -> set[str]:
+    """Feed accounts the viewer follows, read once per request (kept on the DB session). A list of profiles used to read
+    it once per profile, on the viewer's own engine token, and hit the engine's per-token rate limit (2026-12-11 walks)."""
+    cache: dict[str, set[str]] = db.info.setdefault("profile_viewer_following", {})
+    if viewer_account not in cache:
+        from agora.core.bridge import get_social_bridge
+
+        cache[viewer_account] = {str(a) for a in get_social_bridge().following(viewer_account)}
+    return cache[viewer_account]
+
+
+def _viewer_relation(db: Session, owner_id: str, viewer_id: str, need_follows: bool = True) -> tuple[bool, bool]:
+    """(follows, connected). Both looked up lazily; missing modules mean False. The feed engine is asked only when it
+    can change the answer: not for a connection (that already shows everything a follow would) and only when a field
+    is shown to followers (`need_follows`)."""
     connected = follows = False
     try:
         from agora.modules.requests import api as req
@@ -223,12 +236,12 @@ def _viewer_relation(db: Session, owner_id: str, viewer_id: str) -> tuple[bool, 
         connected = bool(req.are_connected(db, owner_id, viewer_id))
     except Exception:  # noqa: BLE001
         log.debug("requests module unavailable")
+    if connected or not need_follows:
+        return follows, connected
     try:
-        from agora.core.bridge import get_social_bridge
-
         owner, viewer = db.get(User, owner_id), db.get(User, viewer_id)
         if owner and viewer and owner.mastodon_account_id and viewer.mastodon_account_id:
-            follows = owner.mastodon_account_id in get_social_bridge().following(viewer.mastodon_account_id)
+            follows = str(owner.mastodon_account_id) in _viewer_following(db, viewer.mastodon_account_id)
     except Exception:  # noqa: BLE001
         log.debug("social lookup failed")
     if follows and not _teen_pair_ok(db, owner_id, viewer_id):
@@ -267,7 +280,8 @@ def visible(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, Any]
         return None
     follows = connected = False
     if viewer_id and any(level_of(row, f) in ("followers", "matches") for f in CONTENT_FIELDS):
-        follows, connected = _viewer_relation(db, owner_id, viewer_id)
+        need_follows = any(level_of(row, f) == "followers" for f in CONTENT_FIELDS)
+        follows, connected = _viewer_relation(db, owner_id, viewer_id, need_follows)
     return filtered(row, user, follows=follows, connected=connected)
 
 
