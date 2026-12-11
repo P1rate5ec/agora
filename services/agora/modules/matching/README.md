@@ -50,9 +50,28 @@ Younger members (`moderation.api.teen_pair_allowed`): suggestions and Collision 
 that share no group. `search_people(..., viewer_id=)` hides younger members from adults without a shared group; with no
 `viewer_id` younger members are left out (protective default for older callers).
 
+## Network ranker (`network.py`, OFF by default)
+`AGORA_MATCHING_RANKER=network` swaps `service.suggestions` for `network.suggestions` (anything else, or unset: the
+classic path above, unchanged). Design and measurements: `docs/matching-redesign.md`.
+- Two shelves bring their own candidates: `periphery_contact` (everyone who shares a verified co-author with the
+  viewer, Adamic/Adar weighted: `1 / log(1 + members who list that co-author)`) and `same_shelf` (nearest vectors,
+  up to `service.MAX_POOL` people in total).
+- Signals are standardised over the viewer's eligible pool (no raw cosines, no per-model floor); network shelf order
+  = `1.0 * z(network) + 0.25 * z(similarity)`; text shelf order = similarity. No cross-field bonus.
+- List = `NETWORK_SHARE` (0.6) of the places from the network shelf, spread through the list, the rest from the text
+  shelf; a short shelf gives its places to the other. Cards carry `shelf`.
+- Goals: collaborator / co-author / study group fit each other (`network.goals_compatible`); mentor <-> mentee as before.
+- Every hard rule of the classic path applies unchanged (blocks both ways, connected, pending, skipped/saved,
+  languages, younger-member rule, active humans), and cards go through the same `service.card` (audit N4).
+- In this mode `fingerprint.refresh` reads co-authors from every verified work (classic: the newest 30). After
+  switching modes, rebuild fingerprints (`api.reindex_stale` only rebuilds on an `INDEX_VERSION` change, so bump it
+  when this becomes the default).
+- Not yet: an index table for co-author keys (one scan per request today), "people you already publish with" row,
+  Missing Volume shelf, both-direction scoring, exposure caps (see the design doc).
+
 ## Routes (under `/v1/matching`)
 - `GET /suggestions?limit=10` -> `{items: [{user_id, display_name, score, why, headline (visible career stage + fields), fields, cross_field, shared_methods, shared_topics}]}`
-  (AI agents get an empty list)
+  (AI agents get an empty list; with the network ranker each item also has `shelf`)
 - `POST /suggestions/{user_id}/save` | `/skip` (humans only; 400 self, 404 unknown/blocked)
 - `GET /saved` -> `{items: [{user_id, display_name, saved_at, why, headline, fields}]}` (blocked people hidden)
 - `POST /collision/opt-in` | `/collision/opt-out` (humans only) -> `{opted_in}`

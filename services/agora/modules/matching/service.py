@@ -9,7 +9,7 @@ from agora.core.embeddings import embed_one, tokenize
 from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
 
-from . import deps, ranking
+from . import deps, network, ranking
 from .fingerprint import get_fingerprint, refresh
 from .models import Fingerprint, Outcome, Saved
 
@@ -70,6 +70,8 @@ def headline(visible: dict | None) -> str:
 
 
 def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
+    if network.enabled():  # AGORA_MATCHING_RANKER=network (off by default): see network.py
+        return network.suggestions(db, user_id, limit)
     viewer = get_fingerprint(db, user_id) or refresh(db, user_id)
     if viewer is None or not viewer.vector:
         return []  # cold start: nothing to match on until the profile or works exist
