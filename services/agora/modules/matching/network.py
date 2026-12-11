@@ -27,6 +27,8 @@ from __future__ import annotations
 
 import math
 import os
+from collections import deque
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
@@ -99,21 +101,32 @@ def _standardise(values: dict[str, float]) -> dict[str, float]:
     return {k: (v - mean) / std for k, v in values.items()}
 
 
-def interleave(network: list[str], text: list[str], limit: int, share: float | None = None) -> list[tuple[str, str]]:
+def interleave(network: list[str], text: list[str], limit: int, share: float | None = None,
+               allowed: Callable[[str], bool] | None = None) -> list[tuple[str, str]]:
     """Fill `limit` places from two ranked shelves: about `share` of them from the network shelf, spread through the
     list (not all on top), the rest from the text shelf; a shelf that runs out gives its places to the other.
-    Returns (user_id, shelf) in display order; nobody appears twice."""
+    Returns (user_id, shelf) in display order; nobody appears twice. `allowed` is asked once per person, only when
+    they are about to be placed (the per-pair rules cost a query each, so they run for as few people as possible)."""
     share = NETWORK_SHARE if share is None else share
     out: list[tuple[str, str]] = []
     used: set[str] = set()
-    queues = {"periphery_contact": list(network), "same_shelf": list(text)}
+    queues = {"periphery_contact": deque(network), "same_shelf": deque(text)}
     taken = {"periphery_contact": 0, "same_shelf": 0}
+
+    verdict: dict[str, bool] = {}
+
+    def ok(uid: str) -> bool:
+        if allowed is None:
+            return True
+        if uid not in verdict:
+            verdict[uid] = bool(allowed(uid))
+        return verdict[uid]
 
     def pop(shelf: str) -> str | None:
         q = queues[shelf]
         while q:
-            uid = q.pop(0)
-            if uid not in used:
+            uid = q.popleft()
+            if uid not in used and ok(uid):
                 return uid
         return None
 
@@ -146,10 +159,12 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     excluded = service.excluded_ids(db, user_id)
     aa, _ = network_candidates(db, viewer, excluded)
 
-    # Candidate pool: everyone sharing a co-author, plus the nearest vectors up to MAX_POOL people in total.
+    # Candidate pool: the strongest network links (at most half the pool when there is a vector, so the text shelf
+    # always has people of its own), plus the nearest vectors up to MAX_POOL people in total.
     pool: dict[str, tuple[Fingerprint, float]] = {}
     if aa:
-        ids = sorted(aa, key=lambda u: (-aa[u], u))[: service.MAX_POOL]
+        cap = service.MAX_POOL // 2 if viewer.vector else service.MAX_POOL
+        ids = sorted(aa, key=lambda u: (-aa[u], u))[:cap]
         for fp in db.execute(select(Fingerprint).where(Fingerprint.user_id.in_(ids))).scalars():
             sim = cosine(viewer.vector, fp.vector) if viewer.vector and fp.vector else 0.0
             pool[fp.user_id] = (fp, float(sim))
@@ -160,31 +175,31 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
         for fp, sim in near:
             pool[fp.user_id] = (fp, float(sim))
 
+    # Cheap rules first (active human, goals, languages): they define the pool the signals are standardised over.
     users = service._active_humans(db, list(pool))
-    eligible: dict[str, tuple[Fingerprint, User, float]] = {}
-    for uid, (other, sim) in pool.items():
-        user = users.get(uid)
-        if user is None or not pair_allowed(viewer, other):
-            continue
-        if deps.is_blocked(db, user_id, uid) or deps.has_pending(db, user_id, uid):
-            continue
-        if not deps.teen_pair_allowed(db, user_id, uid):  # adults and younger members meet through groups
-            continue
-        eligible[uid] = (other, user, sim)
-    if not eligible:
+    ranked: dict[str, tuple[Fingerprint, User, float]] = {
+        uid: (other, users[uid], sim) for uid, (other, sim) in pool.items()
+        if uid in users and pair_allowed(viewer, other)}
+    if not ranked:
         return []
+    z_sim = _standardise({uid: sim for uid, (_, _, sim) in ranked.items()})
+    z_net = _standardise({uid: aa.get(uid, 0.0) for uid in ranked})
+    fused = {uid: W_NETWORK * z_net[uid] + W_TEXT * z_sim[uid] for uid in ranked}
+    network_shelf = sorted((u for u in ranked if aa.get(u, 0.0) > 0.0), key=lambda u: (-fused[u], u))
+    text_shelf = sorted(ranked, key=lambda u: (-z_sim[u], u))
 
-    z_sim = _standardise({uid: sim for uid, (_, _, sim) in eligible.items()})
-    z_net = _standardise({uid: aa.get(uid, 0.0) for uid in eligible})
-    fused = {uid: W_NETWORK * z_net[uid] + W_TEXT * z_sim[uid] for uid in eligible}
-    network_shelf = sorted((u for u in eligible if aa.get(u, 0.0) > 0.0), key=lambda u: (-fused[u], u))
-    text_shelf = sorted(eligible, key=lambda u: (-z_sim[u], u))
-    picks = interleave(network_shelf, text_shelf, limit)
+    def reachable(uid: str) -> bool:
+        """Per-pair rules, one query each: blocked by the other side, pending request, younger-member rule."""
+        if deps.is_blocked(db, user_id, uid) or deps.has_pending(db, user_id, uid):
+            return False
+        return bool(deps.teen_pair_allowed(db, user_id, uid))  # adults and younger members meet through groups
+
+    picks = interleave(network_shelf, text_shelf, limit, allowed=reachable)
 
     w = ranking.get_weights(db)
     cards = []
     for uid, shelf in picks:
-        other, user, sim = eligible[uid]
+        other, user, sim = ranked[uid]
         feats = ranking.features(viewer, other, sim)
         card = service.card(db, viewer, other, user, feats, ranking.score(feats, w))
         card["score"] = round(fused[uid], 4)
