@@ -67,7 +67,7 @@ def test_rare_shared_co_author_outweighs_a_common_one(db, make_user, world, on):
     rare = _member(db, make_user, world, "Rare", ECONOMIST, [_work("p2", "r", "rare")])
     common = [_member(db, make_user, world, f"C{i}", ECONOMIST, [_work(f"c{i}", f"c{i}", "famous")]) for i in range(4)]
     _refresh(db, a, rare, *common)
-    scores, degree = network.network_candidates(db, get_fingerprint(db, a.id), {a.id})
+    scores, degree, _ = network.network_candidates(db, get_fingerprint(db, a.id), {a.id})
     assert degree == {"rare": 2, "famous": 5}
     assert scores[rare.id] > scores[common[0].id]
     assert _ids(db, a)[0] == rare.id
@@ -140,7 +140,7 @@ def test_card_names_nothing_the_viewer_may_not_see(db, make_user, world, on):
     world.visible[b.id] = {}  # the viewer may see nothing of Ben
     _refresh(db, a, b)
     card = service.suggestions(db, a.id)[0]
-    assert card["shelf"] == "periphery_contact"
+    assert card["shelf"] == "same_shelf"  # "picked for shared co-authors" is a fact about Ben's record: not named
     assert card["why"] == "Similar research profile" and card["shared_methods"] == [] and card["fields"] == []
 
 
@@ -161,3 +161,69 @@ def test_interleave_shares_places_spreads_shelves_and_never_repeats():
                                                             ("t1", "same_shelf")]
     assert network.interleave([], [], 5) == []
     assert [s for _, s in network.interleave(net, text, 4, share=1.0)] == ["periphery_contact"] * 4
+
+
+A_ID, B_ID = "0000-0001-0000-000a", "0000-0001-0000-000b"
+
+
+def test_people_the_viewer_already_publishes_with_are_set_aside(db, make_user, world, on):
+    """Ben co-wrote a paper with Ana (and so shares every co-author on it): he would top the network shelf. He is
+    recognised from Ana's sign-in ORCID iD and only fills a place nobody else can take."""
+    joint = _work("joint", A_ID, f"https://orcid.org/{B_ID.upper()}", "x1", "x2")
+    a = _member(db, make_user, world, "Ana", PHYSICIST, [joint], orcid=A_ID)
+    ben = _member(db, make_user, world, "Ben", BIOLOGIST, [joint], orcid=B_ID)
+    new = _member(db, make_user, world, "New", ECONOMIST, [_work("p3", "new", "x1")])
+    twin = _member(db, make_user, world, "Twin", PHYSICIST)
+    _refresh(db, a, ben, new, twin)
+    assert [(c["user_id"], c["shelf"]) for c in service.suggestions(db, a.id, limit=2)] == [
+        (new.id, "periphery_contact"), (twin.id, "same_shelf")]
+    cards = service.suggestions(db, a.id, limit=5)
+    assert [(c["user_id"], c["shelf"]) for c in cards][-1] == (ben.id, "known_colleague") and len(cards) == 3
+    world.visible[ben.id] = {}  # a hidden profile is never labelled as someone's colleague
+    assert service.suggestions(db, a.id, limit=5)[-1]["shelf"] == "same_shelf"
+
+
+def test_colleague_is_recognised_from_either_side(db, make_user, world, on, monkeypatch):
+    """Ana's own keys are unknown (no sign-in ORCID iD, no connected account), Ben's ORCID iD is in her record."""
+    monkeypatch.setattr("agora.modules.matching.deps.own_author_keys", lambda db, uid: None)
+    a = _member(db, make_user, world, "Ana", PHYSICIST, [_work("joint", "ana-key", B_ID, "x1"), _work("p2", "x9")])
+    ben = _member(db, make_user, world, "Ben", BIOLOGIST, [_work("joint", "ana-key", B_ID, "x1")], orcid=B_ID)
+    new = _member(db, make_user, world, "New", ECONOMIST, [_work("p3", "new", "x1")])
+    _refresh(db, a, ben, new)
+    assert [(c["user_id"], c["shelf"]) for c in service.suggestions(db, a.id)] == [
+        (new.id, "periphery_contact"), (ben.id, "known_colleague")]
+
+
+def test_guessed_own_keys_never_mark_a_colleague(db, make_user, world, on, monkeypatch):
+    """Ana's two works both list x1, so the own-key heuristic takes x1 for Ana herself. Ben also lists x1, but he
+    never wrote with Ana: he must not be set aside as a colleague."""
+    monkeypatch.setattr("agora.modules.matching.deps.own_author_keys", lambda db, uid: None)
+    a = _member(db, make_user, world, "Ana", PHYSICIST, [_work("p1", "ana-key", "x1", "x2"),
+                                                          _work("p2", "ana-key", "x1", "x2")])
+    ben = _member(db, make_user, world, "Ben", BIOLOGIST, [_work("p3", "ben-key", "x1", "x2")])
+    _refresh(db, a, ben)
+    assert network.identity_keys(db, a.id, None) == set()
+    assert all(c["shelf"] != "known_colleague" for c in service.suggestions(db, a.id))
+
+
+def test_colleagues_keep_the_hard_rules(db, make_user, world, on):
+    joint = _work("joint", A_ID, B_ID)
+    a = _member(db, make_user, world, "Ana", PHYSICIST, [joint], orcid=A_ID)
+    ben = _member(db, make_user, world, "Ben", BIOLOGIST, [joint], orcid=B_ID)
+    _refresh(db, a, ben)
+    assert _ids(db, a) == [ben.id]
+    world.blocks.add((ben.id, a.id))
+    assert _ids(db, a) == []
+
+
+def test_need_is_matched_on_the_whole_method_name(db, make_user, world, on):
+    """Classic: "statistical model" in a question matches anyone with a method containing "model"."""
+    asker = dict(PHYSICIST, open_questions=["Which statistical model fits sparse counts?"])
+    a = _member(db, make_user, world, "Ana", asker)
+    mouse = _member(db, make_user, world, "Mouse", dict(BIOLOGIST, methods=["mouse model"]))
+    stats = _member(db, make_user, world, "Stats", dict(BIOLOGIST, methods=["statistical model"]))
+    _refresh(db, a, mouse, stats)
+    fa, fm, fs = (get_fingerprint(db, u.id) for u in (a, mouse, stats))
+    assert network.complement_items(fa, fm) == [] and network.complement_items(fa, fs) == ["statistical model"]
+    why = {c["user_id"]: c["why"] for c in service.suggestions(db, a.id)}
+    assert "mouse model" not in why[mouse.id] and "statistical model, which you asked about" in why[stats.id]

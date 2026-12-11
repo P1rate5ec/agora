@@ -19,6 +19,17 @@ Goals: overlapping "peer" goals (collaborator, co-author, study group) are compa
 treats each as its own island, so a member who ticks only "collaborator" never sees one who ticks only "co-author".
 
 Card shelves: `periphery_contact` (picked for shared co-authors) and `same_shelf` (picked for similar work).
+A viewer who may see nothing of a person gets `same_shelf` whatever the reason (the label is a statement about the
+person's publication record, so it fails closed like the "you share N co-authors" line; audit N4).
+
+People the viewer has already published with (`known_colleague`): on a new server nobody is connected yet, and
+measured on the test data about half of a member's top ten were existing co-authors. They are recognised from the
+viewer's own known author keys (sign-in ORCID iD, connected accounts; never the guessing heuristic), kept out of
+both shelves and out of the statistics, and only fill places that would otherwise stay empty.
+
+Needs and offers on the card: classic says "they work with mouse model, which you asked about" when the viewer's
+question was about a statistical model (any shared word counts). Here every word of the method must be in the
+viewer's open questions.
 
 Scale note: network candidates come from one scan over the stored co-author lists (no index table yet). That is
 fine for thousands of members; before tens of thousands it needs a `(user_id, coauthor_key)` table with an index.
@@ -35,6 +46,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core.db import cosine, nearest
+from agora.core.embeddings import tokenize
 
 from . import ranking
 from .models import Fingerprint
@@ -67,17 +79,48 @@ def pair_allowed(viewer: Fingerprint, other: Fingerprint) -> bool:
         viewer.languages or [], other.languages or [])
 
 
-def network_candidates(db: Session, viewer: Fingerprint, excluded: set[str]) -> tuple[dict[str, float], dict[str, int]]:
-    """Members who share at least one co-author with the viewer -> Adamic/Adar score; and how many members list each
-    of the viewer's co-authors. One scan of the stored co-author lists (see the scale note in the module docstring)."""
+def complement_items(viewer: Fingerprint, other: Fingerprint) -> list[str]:
+    """The other person's methods that the viewer's open questions mention in full (every word of the method)."""
+    needs = set(viewer.needs or [])
+    own = set(viewer.methods or [])
+    out = []
+    for m in other.methods or []:
+        words = set(tokenize(m))
+        if words and words <= needs and m not in own:
+            out.append(m)
+    return out
+
+
+def identity_keys(db: Session, user_id: str, orcid: str | None) -> set[str]:
+    """The member's own author keys that are KNOWN (connected accounts, sign-in ORCID iD), normalised. The
+    `fingerprint.own_keys` heuristic is left out on purpose: it can take a frequent co-author for the member, and
+    everyone who lists that co-author would then be treated as an existing colleague."""
+    from . import deps
+    from .fingerprint import _key
+
+    known = deps.own_author_keys(db, user_id) or set()
+    return {_key(k) for k in [*known, orcid or ""] if str(k).strip()}
+
+
+def network_candidates(db: Session, viewer: Fingerprint, excluded: set[str],
+                       own: set[str] | None = None) -> tuple[dict[str, float], dict[str, int], set[str]]:
+    """Members who share at least one co-author with the viewer -> Adamic/Adar score; how many members list each
+    of the viewer's co-authors; and the members whose co-author list holds one of the viewer's `own` keys (people
+    the viewer has published with). One scan of the stored co-author lists (scale note in the module docstring)."""
+    from .fingerprint import _key
+
     mine = set(viewer.coauthors or [])
-    if not mine:
-        return {}, {}
+    own = own or set()
+    if not mine and not own:
+        return {}, {}, set()
     holders: dict[str, list[str]] = {}
+    colleagues: set[str] = set()
     rows = db.execute(select(Fingerprint.user_id, Fingerprint.coauthors).where(Fingerprint.user_id != viewer.user_id))
     for user_id, coauthors in rows:
         for key in mine.intersection(coauthors or ()):
             holders.setdefault(key, []).append(user_id)
+        if own and any(_key(k) in own for k in coauthors or ()):
+            colleagues.add(user_id)
     # Members who list the key, the viewer included (so the weight is finite when one other member shares it).
     degree = {key: len(ids) + 1 for key, ids in holders.items()}
     scores: dict[str, float] = {}
@@ -86,7 +129,7 @@ def network_candidates(db: Session, viewer: Fingerprint, excluded: set[str]) -> 
         for user_id in ids:
             if user_id not in excluded:
                 scores[user_id] = scores.get(user_id, 0.0) + weight
-    return scores, degree
+    return scores, degree, colleagues - excluded
 
 
 def _standardise(values: dict[str, float]) -> dict[str, float]:
@@ -149,39 +192,51 @@ def interleave(network: list[str], text: list[str], limit: int, share: float | N
     return out
 
 
+def _is_shown(visible: dict | None) -> bool:
+    """May the viewer see anything of this person? (Same test as the "you share N co-authors" line.)"""
+    return any(ranking.visible_terms(visible).values())
+
+
 def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     from . import deps, service  # lazy: service imports this module
-    from .fingerprint import get_fingerprint, refresh
+    from .fingerprint import _key, get_fingerprint, refresh
 
     viewer = get_fingerprint(db, user_id) or refresh(db, user_id)
     if viewer is None or not (viewer.vector or viewer.coauthors):
         return []
     excluded = service.excluded_ids(db, user_id)
-    aa, _ = network_candidates(db, viewer, excluded)
+    me = service._active_humans(db, [user_id]).get(user_id)
+    own = identity_keys(db, user_id, me.orcid if me is not None else None)
+    aa, _, colleagues = network_candidates(db, viewer, excluded, own)
+    wrote_with = {_key(k) for k in viewer.coauthors or []}  # the other direction: their sign-in ORCID iD in my record
 
     # Candidate pool: the strongest network links (at most half the pool when there is a vector, so the text shelf
-    # always has people of its own), plus the nearest vectors up to MAX_POOL people in total.
+    # always has people of its own), plus the nearest vectors up to MAX_POOL people in total. Existing colleagues
+    # take no place in it.
     pool: dict[str, tuple[Fingerprint, float]] = {}
-    if aa:
-        cap = service.MAX_POOL // 2 if viewer.vector else service.MAX_POOL
-        ids = sorted(aa, key=lambda u: (-aa[u], u))[:cap]
+
+    def load(ids: list[str]) -> None:
         for fp in db.execute(select(Fingerprint).where(Fingerprint.user_id.in_(ids))).scalars():
             sim = cosine(viewer.vector, fp.vector) if viewer.vector and fp.vector else 0.0
             pool[fp.user_id] = (fp, float(sim))
+
+    fresh = [u for u in aa if u not in colleagues]
+    if fresh:
+        cap = service.MAX_POOL // 2 if viewer.vector else service.MAX_POOL
+        load(sorted(fresh, key=lambda u: (-aa[u], u))[:cap])
     room = service.MAX_POOL - len(pool)
     if viewer.vector and room > 0:
         near = nearest(db, Fingerprint, Fingerprint.vector, viewer.vector, k=room,
-                       where=[Fingerprint.user_id.not_in(excluded | set(pool))])
+                       where=[Fingerprint.user_id.not_in(excluded | colleagues | set(pool))])
         for fp, sim in near:
             pool[fp.user_id] = (fp, float(sim))
 
     # Cheap rules first (active human, goals, languages): they define the pool the signals are standardised over.
     users = service._active_humans(db, list(pool))
+    colleagues |= {uid for uid, u in users.items() if u.orcid and _key(u.orcid) in wrote_with}
     ranked: dict[str, tuple[Fingerprint, User, float]] = {
         uid: (other, users[uid], sim) for uid, (other, sim) in pool.items()
-        if uid in users and pair_allowed(viewer, other)}
-    if not ranked:
-        return []
+        if uid in users and uid not in colleagues and pair_allowed(viewer, other)}
     z_sim = _standardise({uid: sim for uid, (_, _, sim) in ranked.items()})
     z_net = _standardise({uid: aa.get(uid, 0.0) for uid in ranked})
     fused = {uid: W_NETWORK * z_net[uid] + W_TEXT * z_sim[uid] for uid in ranked}
@@ -196,13 +251,28 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
 
     picks = interleave(network_shelf, text_shelf, limit, allowed=reachable)
 
+    if len(picks) < limit and colleagues:
+        # Places nobody else can fill go to people the viewer already publishes with (strongest record first).
+        order = sorted(colleagues, key=lambda u: (-aa.get(u, 0.0), u))[:service.MAX_POOL]
+        load([u for u in order if u not in pool])
+        users.update(service._active_humans(db, [u for u in order if u not in users]))
+        for uid in order:
+            if len(picks) >= limit:
+                break
+            if uid in pool and uid in users and pair_allowed(viewer, pool[uid][0]) and reachable(uid):
+                ranked[uid] = (pool[uid][0], users[uid], pool[uid][1])
+                fused[uid] = 0.0
+                picks.append((uid, "known_colleague"))
+
     w = ranking.get_weights(db)
     cards = []
     for uid, shelf in picks:
         other, user, sim = ranked[uid]
         feats = ranking.features(viewer, other, sim)
+        feats["_complement"] = complement_items(viewer, other)  # whole method names only (module docstring)
         card = service.card(db, viewer, other, user, feats, ranking.score(feats, w))
         card["score"] = round(fused[uid], 4)
-        card["shelf"] = shelf
+        # The shelf says something about the person's publication record: name it only to a viewer who may see them.
+        card["shelf"] = shelf if _is_shown(deps.visible_profile(db, uid, user_id)) else "same_shelf"
         cards.append(card)
     return cards

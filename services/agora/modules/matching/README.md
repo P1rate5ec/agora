@@ -59,15 +59,22 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
 - Signals are standardised over the viewer's eligible pool (no raw cosines, no per-model floor); network shelf order
   = `1.0 * z(network) + 0.25 * z(similarity)`; text shelf order = similarity. No cross-field bonus.
 - List = `NETWORK_SHARE` (0.6) of the places from the network shelf, spread through the list, the rest from the text
-  shelf; a short shelf gives its places to the other. Cards carry `shelf`.
+  shelf; a short shelf gives its places to the other. Cards carry `shelf`; a viewer who may see nothing of a person
+  always gets `same_shelf` (the label is a fact about the person's publication record: fails closed, audit N4).
+- People the viewer already publishes with (`known_colleague`): recognised from KNOWN author keys only (the viewer's
+  sign-in ORCID iD and connected accounts found in the other's co-author list, or the other's sign-in ORCID iD found
+  in the viewer's; never the `own_keys` guessing heuristic). They are kept out of both shelves and of the
+  statistics and only fill places nobody else can take.
+- Card `why`: a need matches a method only when every word of the method is in the viewer's open questions
+  (`network.complement_items`; classic matches on any shared word).
 - Goals: collaborator / co-author / study group fit each other (`network.goals_compatible`); mentor <-> mentee as before.
 - Every hard rule of the classic path applies unchanged (blocks both ways, connected, pending, skipped/saved,
   languages, younger-member rule, active humans), and cards go through the same `service.card` (audit N4).
 - In this mode `fingerprint.refresh` reads co-authors from every verified work (classic: the newest 30). After
   switching modes, rebuild fingerprints (`api.reindex_stale` only rebuilds on an `INDEX_VERSION` change, so bump it
   when this becomes the default).
-- Not yet: an index table for co-author keys (one scan per request today), "people you already publish with" row,
-  Missing Volume shelf, both-direction scoring, exposure caps (see the design doc).
+- Not yet: an index table for co-author keys (one scan per request today), a separate "people you already publish
+  with" row in the app, Missing Volume shelf, both-direction scoring, exposure caps (see the design doc).
 
 ## Routes (under `/v1/matching`)
 - `GET /suggestions?limit=10` -> `{items: [{user_id, display_name, score, why, headline (visible career stage + fields), fields, cross_field, shared_methods, shared_topics}]}`

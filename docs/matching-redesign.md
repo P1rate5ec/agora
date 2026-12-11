@@ -37,6 +37,25 @@ mixed although network-only scores higher on this test. 31% of positives have a 
 already published with: production only removes Agora connections, so a new member's list would be half old
 colleagues until a "people you already publish with" rule exists.
 
+### New server: nobody connected yet (added 2026-12-11, `lab5.py`)
+
+The tables above treat an author's earlier co-authors as existing Agora connections (never suggested). On a new
+server nobody is connected, so they compete for the ten places. Same 624 queries, production path, word-overlap
+embedder; recall@10 still counts only future first-time co-authors:
+
+| system | recall@10 | difference to classic | earlier co-authors in the top 10 |
+|---|---|---|---|
+| classic (today) | 0.144 [0.113, 0.186] | | 4.1 |
+| network ranker, author identity unknown | 0.114 [0.088, 0.149] | -0.030 [-0.065, +0.004] | 5.7 |
+| **network ranker, earlier co-authors set aside** | 0.288 [0.235, 0.350] | +0.145 [+0.092, +0.201] | 0.35 |
+
+So the network ranker is only better on a new server when it recognises the people a member already publishes
+with; without that rule it fills the list with them. The rule needs the member's own author key (sign-in ORCID iD
+or a connected account), which every member with verified works has. In this run each author's keys come from
+the dataset. The 0.35 that remain are probably pairs whose joint paper is in only one of the two authors' work
+lists (the dataset caps works per author); in production the other member's sign-in ORCID iD is checked too, which
+the harness users do not have. That cause is a guess, not checked.
+
 ## Reading it
 
 - The co-author record is the strongest signal stored, and classic ranking mostly discards it: a small capped
@@ -59,6 +78,9 @@ Off unless `AGORA_MATCHING_RANKER=network`. See the module README for the exact 
 (shared verified co-authors, rarer ones count more) and a text shelf (nearest vectors) each bring candidates;
 signals are standardised over the viewer's eligible pool; the list takes 60% of its places from the network shelf;
 overlapping peer goals are compatible; every hard rule and the card privacy filter are the classic ones.
+People the viewer already publishes with are set aside (they only fill places nobody else can take, shelf
+`known_colleague`); the shelf label fails closed for a viewer who may see nothing of the person; a need matches a
+method only on the whole method name.
 
 Run the harness with it: `AGORA_MATCHING_RANKER=network python -m agora.modules.matching.evaluation evaluate ...`.
 
@@ -77,7 +99,8 @@ Run the harness with it: `AGORA_MATCHING_RANKER=network python -m agora.modules.
 
 ## Next steps (design doc: project thread "Find a better way to match researchers")
 
-1. Index table for co-author keys; "people you already publish with" row; whole-term need/offer matching.
+1. Index table for co-author keys; a separate "people you already publish with" row in the app (the ranker already
+   sets them aside); whole-term need/offer matching in the score (today: card text only, network mode only).
 2. Missing Volume shelf from new offer/need questions with a shared vocabulary; per-answer privacy choice
    (shown / used for matching only / not used).
 3. Both-direction scoring, weekly exposure caps, newcomer slots.
@@ -87,7 +110,7 @@ Run the harness with it: `AGORA_MATCHING_RANKER=network python -m agora.modules.
 ## Reproduce
 
 `docs/matching-eval-results/2026-12-11-lab/`: `lab.py` (scorers), `lab2.py` (classic knobs, signals, learned mix),
-`lab3.py` (near/far analysis), `lab4.py` (network ranker through the production path), result summaries. They need
+`lab3.py` (near/far analysis), `lab4.py` (network ranker through the production path), `lab5.py` (new server: nobody connected), result summaries. They need
 `scikit-learn` and `scipy` on top of the dev install and the two dataset files (not in git; see
 `docs/matching-evaluation.md`). Example, from `services/`:
 `python ../docs/matching-eval-results/2026-12-11-lab/lab4.py 2020,2022,2024 <compbio.json> <compchem.json>`.
