@@ -45,7 +45,9 @@ colleagues until a "people you already publish with" rule exists.
 - The cross-field bonus costs recall here. Variety belongs in list slots, not in every pair's score.
 - No change to text comparison (cleaner word statistics, per-paper vectors, best-paper matching) beat the classic
   word overlap on this test. The earlier recommendation to move to per-paper vectors is not supported for word
-  matching. (Per-paper vectors of the real model: see the results folder when that run is added.)
+  matching. The real model (nomic-embed-text-v1.5, 256 dims, one vector per paper, first 512 tokens) was run on the
+  2022 cut-off only (174 queries; classic 0.236 on those): mean of paper vectors 0.206 (-0.030 [-0.101, +0.061]),
+  mean-centred 0.183, per-paper best match 0.176, words + model 0.207. It does not beat word overlap in any setup.
 - Co-authorship is a proxy for "worth meeting" and rewards people who are already close. It cannot see a good
   conversation that never became a paper, and it under-rates matches beyond the network, which are the product's
   point. Two paper-heavy slices are not all of science; members without papers are not represented. Authors were
