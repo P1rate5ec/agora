@@ -12,6 +12,7 @@ vi.mock("../oidc", () => ({ buildAuthorizeUrl: async () => "https://id.test/auth
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   window.sessionStorage.clear();
 });
 
@@ -37,7 +38,9 @@ describe("return path lifetime (review R10)", () => {
   });
 
   it("an invite link left behind expires and is removed", () => {
-    const now = Date.now();
+    // Pin the clock: if a millisecond passed between reading it here and saving, the entry would be exactly TTL old.
+    const now = 1_700_000_000_000;
+    vi.spyOn(Date, "now").mockReturnValue(now);
     saveReturnTo("/join/abc.defghijklmnopqrstu");
     expect(takeReturnTo("/home", now + RETURN_TO_TTL_MS + 1)).toBe("/home");
     expect(window.sessionStorage.getItem("agora.returnTo")).toBeNull();

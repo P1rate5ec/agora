@@ -172,8 +172,8 @@ describe("settings and shell", () => {
     render(<AuthProvider><SettingsPage /></AuthProvider>);
     expect(await screen.findByRole("heading", { name: "Confidentialité et visibilité" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Accessibilité" })).toBeInTheDocument();
-    await user.click(await screen.findByRole("button", { name: /Delete your account/ }));
-    await user.click(screen.getByRole("button", { name: /Delete now/ }));
+    await user.click(await screen.findByRole("button", { name: /Supprimer votre compte/ }));
+    await user.click(screen.getByRole("button", { name: /Supprimer maintenant/ }));
     await user.type(await screen.findByLabelText(/tapez SUPPRIMER/), "SUPPRIMER");
     expect(screen.getByRole("button", { name: "Supprimer mon compte maintenant" })).toBeEnabled();
   });
