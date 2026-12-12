@@ -5,6 +5,7 @@
 export const en = {
   // App shell
   "shell.skip": "Skip to content",
+  "shell.skipNav": "Skip links",
   "shell.skipSearch": "Skip to search",
   "shell.mainNav": "Main",
   "shell.allTools": "All tools",

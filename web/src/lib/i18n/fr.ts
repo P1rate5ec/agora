@@ -7,6 +7,7 @@ import type { MessageKey } from "./en";
 export const fr: Record<MessageKey, string> = {
   // App shell
   "shell.skip": "Passer au contenu",
+  "shell.skipNav": "Liens d’accès rapide",
   "shell.skipSearch": "Passer à la recherche",
   "shell.mainNav": "Principale",
   "shell.allTools": "Tous les outils",

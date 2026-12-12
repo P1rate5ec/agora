@@ -113,11 +113,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <TopBarTitleProvider>
     <div className={drawer ? "shell drawer-open" : "shell"} data-booting={booting || undefined}>
-      <a href="#content" className="skip-link">{t("shell.skip")}</a>
-      <Link href="/search" className="skip-link" onClick={(e) => {
-        const box = document.querySelector<HTMLInputElement>(".topbar .search-box input");
-        if (box && box.offsetParent) { e.preventDefault(); window.dispatchEvent(new Event(FOCUS_SEARCH_EVENT)); }
-      }}>{t("shell.skipSearch")}</Link>
+      {/* In a landmark so axe's "region" rule holds (the search link leaves the page when the top bar has no box). */}
+      <nav aria-label={t("shell.skipNav")} className="skip-nav">
+        <a href="#content" className="skip-link">{t("shell.skip")}</a>
+        <Link href="/search" className="skip-link" onClick={(e) => {
+          const box = document.querySelector<HTMLInputElement>(".topbar .search-box input");
+          if (box && box.offsetParent) { e.preventDefault(); window.dispatchEvent(new Event(FOCUS_SEARCH_EVENT)); }
+        }}>{t("shell.skipSearch")}</Link>
+      </nav>
       {session && <Shortcuts />}
       <MobileBar title={sectionHref ? navLabel(t, sectionHref, section?.label ?? "") : section?.label ?? otherTitle(t, pathname)}
         open={drawer} onMenu={() => setDrawer(!drawer)} menuRef={menuBtn} account={accountMenu} onSearch={pathname.startsWith("/search")} />
