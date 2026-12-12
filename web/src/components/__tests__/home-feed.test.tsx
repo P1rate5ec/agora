@@ -6,17 +6,19 @@ import { mockDb, resetMock } from "@/lib/api/mock/router";
 import { failNextFeedAction } from "@/lib/api/mock/feedsocial";
 import { feed } from "@/lib/api";
 import { moderation } from "@/lib/api/moderation";
+import { ApiError } from "@/lib/api/http";
 import HomePage from "@/app/(app)/home/page";
 import PostPage from "@/app/(app)/home/post/[id]/page";
 import { PostCard } from "../feed/PostCard";
 import { Toaster, clearToasts } from "../kit";
 
 let params: Record<string, string> = {};
+const nav = vi.hoisted(() => ({ push: vi.fn() }));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
 }));
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/home", useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: nav.push, replace: vi.fn() }), usePathname: () => "/home", useSearchParams: () => new URLSearchParams(),
   useParams: () => params,
 }));
 
@@ -89,6 +91,41 @@ describe("Post card", () => {
     await user.click(screen.getByRole("button", { name: "More options for this post" }));
     expect(await screen.findByText("Reported")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Report this post/ })).toBeNull();
+  });
+
+  // Moved from the retired StatusCard tests (wave 3): the same behaviour, now on PostCard.
+  it("renders post text as plain text and opens a discussion group from the menu", async () => {
+    const user = userEvent.setup();
+    render(<PostCard s={{ ...post, id: "s9", text: "<b>not html</b>" }} />);
+    expect(screen.getByText("<b>not html</b>")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "More options for this post" }));
+    await user.click(await screen.findByRole("button", { name: /Discuss/ }));
+    await vi.waitFor(() => expect(nav.push).toHaveBeenCalledWith(expect.stringMatching(/^\/chats\//)));
+  });
+
+  it("a failed report says so and keeps the form", async () => {
+    vi.spyOn(moderation, "report").mockRejectedValue(new ApiError(0, "Could not reach Agora."));
+    const user = userEvent.setup();
+    render(<><PostCard s={post} /><Toaster /></>);
+    await user.click(screen.getByRole("button", { name: "More options for this post" }));
+    await user.click(await screen.findByRole("button", { name: /Report this post by Lin/ }));
+    await user.click(screen.getByRole("button", { name: "Send report" }));
+    const sheet = screen.getByRole("dialog");
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(/Could not reach Agora/);
+    expect(within(sheet).getByRole("button", { name: "Send report" })).toBeInTheDocument();
+  });
+
+  it("a reply is posted from its sheet and counted on the card", async () => {
+    const spy = vi.spyOn(feed, "reply").mockResolvedValue({ status_id: "s43", visibility: "public" });
+    const user = userEvent.setup();
+    render(<><PostCard s={{ ...post, replies: 0 }} /><Toaster /></>);
+    await user.click(screen.getByRole("button", { name: /^Reply/ }));
+    const sheet = await screen.findByRole("dialog");
+    await user.type(within(sheet).getByRole("textbox"), "Which sites?");
+    await user.click(within(sheet).getByRole("button", { name: /^(Reply|Post)/ }));
+    await vi.waitFor(() => expect(spy).toHaveBeenCalledWith("s42", expect.objectContaining({ text: "Which sites?" })));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.getByRole("button", { name: /^Reply/ })).toHaveTextContent("1");
   });
 
   it("your own post offers Delete (after asking), never Report or Block", async () => {

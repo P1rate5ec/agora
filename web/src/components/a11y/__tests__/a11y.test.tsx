@@ -154,6 +154,13 @@ describe("settings and shell", () => {
     expect(screen.getByRole("region", { name: "Language" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Accessibility" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Delete my account now" })).toBeDisabled();
+    // One "Notifications" title in its group: the group label is not repeated above a card with the same title.
+    const notif = screen.getByRole("region", { name: "Notifications settings" });
+    expect(within(notif).getAllByText("Notifications")).toHaveLength(1);
+    expect(notif.querySelector(".st-group-h")).toBeNull();
+    expect(screen.getByRole("region", { name: "Privacy settings" }).querySelector(".st-group-h")).not.toBeNull();
+    const data = screen.getByRole("region", { name: "Your data settings" });
+    expect(within(data).getAllByText("Your data")).toHaveLength(1);
   });
 
   it("settings in French, with the localized confirm word for deletion", async () => {

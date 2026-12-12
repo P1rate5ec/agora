@@ -8,8 +8,6 @@ import { resetMock } from "@/lib/api/mock/router";
 import { moderation } from "@/lib/api/moderation";
 import { notifications, requests } from "@/lib/api";
 import { safety } from "@/lib/api/safety";
-import { feed } from "@/lib/api/feed";
-import { StatusCard } from "../StatusCard";
 import { BlockReport } from "../BlockReport";
 import RequestsPage from "@/app/(app)/requests/page";
 import NotificationsPage from "@/app/(app)/notifications/page";
@@ -26,51 +24,6 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 beforeEach(() => { setMockMode(true); resetMock(); });
 afterEach(() => { vi.restoreAllMocks(); });
 
-const post = { id: "s42", account_id: "m1", text: "A post by Lin", created_at: new Date().toISOString(), author: { user_id: "u_lin", display_name: "Lin" } };
-
-describe("report a post", () => {
-  it("someone else's post can be reported as a feed_status, without naming its author", async () => {
-    const spy = vi.spyOn(moderation, "report");
-    const user = userEvent.setup();
-    render(<StatusCard s={post} />);
-    await user.click(screen.getByRole("button", { name: /Report this post by Lin/ }));
-    await user.selectOptions(screen.getByLabelText("Reason"), "harassment");
-    await user.click(screen.getByRole("button", { name: "Send report" }));
-    expect(await screen.findByText(/moderators will review this post/)).toBeInTheDocument();
-    expect(spy).toHaveBeenCalledWith({ kind: "feed_status", target_id: "s42", reason: "harassment", details: undefined });
-    expect(screen.queryByRole("button", { name: /Report this post/ })).toBeNull();
-  });
-
-  it("your own post has no Report button", () => {
-    render(<StatusCard s={{ ...post, mine: true }} />);
-    expect(screen.queryByRole("button", { name: /Report this post/ })).toBeNull();
-  });
-
-  it("a failed report says so and keeps the form", async () => {
-    vi.spyOn(moderation, "report").mockRejectedValue(new ApiError(0, "Could not reach Agora."));
-    const user = userEvent.setup();
-    render(<StatusCard s={post} />);
-    await user.click(screen.getByRole("button", { name: /Report this post/ }));
-    await user.click(screen.getByRole("button", { name: "Send report" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not send the report. Could not reach Agora.");
-    expect(screen.getByRole("button", { name: "Send report" })).toBeInTheDocument();
-  });
-});
-
-describe("reply to a post", () => {
-  it("says the reply was posted after the reply box closes", async () => {
-    const spy = vi.spyOn(feed, "reply").mockResolvedValue({ status_id: "s43", visibility: "public" });
-    const user = userEvent.setup();
-    render(<StatusCard s={post} />);
-    await user.click(screen.getByRole("button", { name: /^Reply/ }));
-    await user.type(screen.getByLabelText("Your reply"), "Which sites?");
-    await user.click(screen.getByRole("button", { name: "Reply" }));
-    expect(await screen.findByText("Reply posted.")).toHaveAttribute("role", "status");
-    expect(screen.queryByLabelText("Your reply")).toBeNull();
-    expect(spy).toHaveBeenCalledWith("s42", expect.objectContaining({ text: "Which sites?" }));
-    expect(screen.getByRole("button", { name: /^Reply/ })).toHaveTextContent("1");
-  });
-});
 
 describe("failed actions are visible", () => {
   it("Requests: a refused accept shows why", async () => {

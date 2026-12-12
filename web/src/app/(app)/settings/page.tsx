@@ -38,12 +38,14 @@ const GROUPS: SettingsGroup[] = [
   { id: "set-help", label: "Help", glyph: "help" },
 ];
 
-function Group({ id, children, intro }: { id: string; children: ReactNode; intro?: string }) {
+function Group({ id, children, intro, cardTitled = false }: { id: string; children: ReactNode; intro?: string; cardTitled?: boolean }) {
   const g = GROUPS.find((x) => x.id === id)!;
   return (
-    // The group label is visual (each card has its own heading); the region is named "<label> settings".
+    // The group label is visual (each card has its own heading); the region is named "<label> settings". `cardTitled`:
+    // the group's first card already carries the same title (Notifications, Your data), so the label is not repeated
+    // above it (two "Notifications" titles in a row read as a duplicate heading).
     <section id={id} className="st-group" aria-label={`${g.label} settings`} tabIndex={-1}>
-      <p className="st-group-h" aria-hidden="true"><Glyph k={g.glyph} size="sm" />{g.label}</p>
+      {!cardTitled && <p className="st-group-h" aria-hidden="true"><Glyph k={g.glyph} size="sm" />{g.label}</p>}
       {intro && <p className="small muted st-group-intro">{intro}</p>}
       <div className="st-cards">{children}</div>
     </section>
@@ -86,7 +88,7 @@ export default function SettingsPage() {
             <FeedSettingsSection />
             <WhenEnabled module="agents"><AiSettingsCard /></WhenEnabled>
           </Group>
-          <Group id="set-notifications">
+          <Group id="set-notifications" cardTitled>
             <Async state={prefs} skeleton="field" skeletonCount={4}>{(s) => <NotifSection initial={s} enabled={(m) => isEnabled(features.data, m)} />}</Async>
             <NotificationExtrasSection />
           </Group>
@@ -107,7 +109,7 @@ export default function SettingsPage() {
                 <span className="small muted">Moderator decisions about your account, and what happened to your reports.</span></span><span aria-hidden="true">→</span></Link>
             </section>
           </Group>
-          <Group id="set-data" intro="Download everything, or delete your account. Deleting asks you to confirm again.">
+          <Group id="set-data" cardTitled intro="Download everything, or delete your account. Deleting asks you to confirm again.">
             <DataControlsSection />
           </Group>
           <Group id="set-help">

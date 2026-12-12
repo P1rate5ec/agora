@@ -7,7 +7,6 @@ import SignInPage from "@/app/signin/page";
 import RequestsPage from "@/app/(app)/requests/page";
 import DiscoverPage from "@/app/(app)/discover/page";
 import { Toaster } from "@/components/kit";
-import { StatusCard } from "../StatusCard";
 import { AppShell } from "../AppShell";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { setSession, devSession } from "@/lib/auth/session";
@@ -52,16 +51,6 @@ describe("Discover screen", () => {
     await user.click(screen.getAllByRole("button", { name: "Skip" })[0]!);
     expect(await screen.findByText(/Skipped/)).toBeInTheDocument();
     expect(screen.getAllByRole("article").length).toBe(2);
-  });
-});
-
-describe("StatusCard", () => {
-  it("renders post text as plain text and opens a discussion group", async () => {
-    const user = userEvent.setup();
-    render(<StatusCard s={{ id: "s9", account_id: "m1", text: "<b>not html</b>", created_at: new Date().toISOString(), author: { user_id: "u_lin", display_name: "Lin" } }} />);
-    expect(screen.getByText("<b>not html</b>")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Discuss/ }));
-    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/chats/g_bayes"));
   });
 });
 
