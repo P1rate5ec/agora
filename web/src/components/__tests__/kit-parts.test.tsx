@@ -15,7 +15,9 @@ import { fadeIn, pop, prefersReducedMotion } from "../kit/motion";
 import { Toaster, clearToasts, toast } from "../kit/Toast";
 import { ActionItem, ActionList, ActionNote } from "../kit/ActionSheet";
 import { useDragDismiss } from "../kit/useDragDismiss";
-import { TopBarTitleProvider, useTopBarTitle, useTopBarTitleValue } from "../kit/topBar";
+import { TopBarTitleProvider, useTopBarAction, useTopBarTitle, useTopBarTitleValue } from "../kit/topBar";
+import { MobileBar } from "../MobileNav";
+import { PageHeader } from "../ui";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
@@ -187,6 +189,28 @@ describe("top bar title", () => {
     expect(screen.getByTestId("bar")).toHaveTextContent("Question");
     rerender(<TopBarTitleProvider><Bar /></TopBarTitleProvider>);
     expect(screen.getByTestId("bar")).toHaveTextContent("none");
+  });
+
+  it("a screen's top-bar action takes the search button's place while mounted, and is not re-claimed every render", () => {
+    const bar = <MobileBar title="Agora" open={false} onMenu={() => {}} menuRef={{ current: null }} />;
+    let renders = 0;
+    function Editor({ label }: { label: string }) {
+      renders += 1;
+      useTopBarAction(<IconButton label={label} icon="done" />, label);
+      return null;
+    }
+    const { rerender } = render(<TopBarTitleProvider>{bar}</TopBarTitleProvider>);
+    expect(screen.getByRole("link", { name: "Search" })).toBeInTheDocument();
+    rerender(<TopBarTitleProvider>{bar}<Editor label="Save" /></TopBarTitleProvider>);
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Search" })).toBeNull();
+    expect(renders).toBeLessThan(5);  // no claim loop through the context
+    rerender(<TopBarTitleProvider>{bar}<Editor label="Saved" /></TopBarTitleProvider>);
+    expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
+    rerender(<TopBarTitleProvider>{bar}</TopBarTitleProvider>);
+    expect(screen.getByRole("link", { name: "Search" })).toBeInTheDocument();
+    rerender(<TopBarTitleProvider>{bar}<PageHeader title="Edit profile" topBarAction={<IconButton label="Done" icon="done" />} /></TopBarTitleProvider>);
+    expect(screen.getByRole("button", { name: "Done" })).toBeInTheDocument();
   });
 });
 

@@ -6,7 +6,7 @@ import { GROUP_GLYPHS, ROUTE_GLYPHS, glyphForPath, statusGlyph, type GlyphName }
 import { Glyph } from "./Glyph";
 import { EmptyState as KitEmpty, ErrorState, type StateAction } from "./kit/States";
 import { Skeleton, type SkeletonVariant } from "./kit/Skeleton";
-import { useTopBarBack, useTopBarTitle, type TopBarBack } from "./kit/topBar";
+import { useTopBarAction, useTopBarBack, useTopBarTitle, type TopBarBack } from "./kit/topBar";
 import { formatDate } from "@/lib/format";
 
 export function Tags({ items, label }: { items: string[]; label: string }) {
@@ -45,12 +45,15 @@ export function sectionFor(pathname: string, title?: string): Section | null {
  * `showTitleOnPhone` / `showSubtitleOnPhone` keep them visible (small) where the words matter, e.g. a question's title.
  * `back` (detail pages): a ‹ back button replaces the menu button in the phone top bar, and a quiet "‹ Label" link
  * sits at the left of the desktop top bar. */
-export function PageHeader({ title, subtitle, actions, topBarTitle, showTitleOnPhone = false, showSubtitleOnPhone = false, back }: {
+export function PageHeader({ title, subtitle, actions, topBarTitle, showTitleOnPhone = false, showSubtitleOnPhone = false, back, topBarAction, topBarActionKey }: {
   title: string; subtitle?: string; actions?: ReactNode; topBarTitle?: string; showTitleOnPhone?: boolean; showSubtitleOnPhone?: boolean;
   back?: TopBarBack;
+  /** One icon action for the right of the phone top bar (in place of search); see useTopBarAction. */
+  topBarAction?: ReactNode; topBarActionKey?: string;
 }) {
   useTopBarTitle(topBarTitle ?? title);
   useTopBarBack(back);
+  useTopBarAction(topBarAction ?? null, topBarActionKey);
   const cls = `page-header${showTitleOnPhone ? " keep-title" : ""}${showSubtitleOnPhone ? " keep-lead" : ""}`;
   return (
     <header className={cls}>

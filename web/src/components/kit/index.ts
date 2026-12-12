@@ -13,7 +13,8 @@ export { PageFade } from "./PageFade";
 export { pop, fadeIn, prefersReducedMotion, useReducedMotion } from "./motion";
 export { useFocusTrap, useScrollLock, focusables } from "./useFocusTrap";
 export { useDragDismiss, type DragDirection } from "./useDragDismiss";
-export { useTopBarTitle, useTopBarBack, useTopBarBackValue, TopBarTitleProvider, useTopBarTitleValue, type TopBarBack } from "./topBar";
+export { useTopBarTitle, useTopBarBack, useTopBarBackValue, useTopBarAction, useTopBarActionValue, TopBarTitleProvider, useTopBarTitleValue,
+  type TopBarBack } from "./topBar";
 export { Select, type SelectOption, type SelectProps } from "./Select";
 export { TimeField } from "./TimeField";
 export { Switch, SwitchRow, SegmentedControl, type SegmentOption } from "./Controls";

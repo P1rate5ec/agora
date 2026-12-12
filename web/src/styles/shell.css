@@ -242,3 +242,10 @@ details.nav-group .nav { padding-left: var(--space-2); }
 @media (max-width: 340px) {
   .bottom-nav .tab-label { letter-spacing: 0; font-size: 9.5px; }
 }
+
+/* Full-screen editors on phones (lib/layout isEditorRoute: /profile/edit, /profile/avatar, /questions/ask, new
+   community): no bottom nav, so the form and the keyboard get the room; the top bar's ‹ back is the way out. */
+@media (max-width: 699px) {
+  .shell[data-editor] { --bar-bottom: var(--safe-bottom); }
+  .shell[data-editor] .bottom-nav { display: none; }
+}

@@ -8,7 +8,7 @@
  */
 import Link from "next/link";
 import type { ReactNode, RefObject } from "react";
-import { useTopBarBackValue, useTopBarTitleValue } from "./kit/topBar";
+import { useTopBarActionValue, useTopBarBackValue, useTopBarTitleValue } from "./kit/topBar";
 import { Glyph } from "./Glyph";
 import { ROUTE_GLYPHS } from "@/lib/glyphs";
 import { isMessageKey, useT, type MessageKey } from "@/lib/i18n";
@@ -36,6 +36,7 @@ export function MobileBar({ title, open, onMenu, menuRef, account, onSearch = fa
   const t = useT();
   const claimed = useTopBarTitleValue();
   const back = useTopBarBackValue();
+  const action = useTopBarActionValue();
   return (
     <header className="mobile-bar">
       <div className="mobile-bar-side">
@@ -55,7 +56,8 @@ export function MobileBar({ title, open, onMenu, menuRef, account, onSearch = fa
       </div>
       <span className="mobile-title">{claimed ?? title}</span>
       <div className="mobile-bar-side mobile-bar-end">
-        {!onSearch && <Link href="/search" className="icon-btn" aria-label={t("nav./search")}>
+        {/* A screen's own action (useTopBarAction / PageHeader topBarAction) takes the search button's place. */}
+        {action ? <span className="mobile-bar-action">{action}</span> : !onSearch && <Link href="/search" className="icon-btn" aria-label={t("nav./search")}>
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
             <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2" />
             <path d="M12.5 12.5 L17 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />

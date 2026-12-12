@@ -29,7 +29,7 @@ import { NotAvailable } from "./NotAvailable";
 import { FeedReconnectPrompt } from "./FeedLink";
 import { useFeatures } from "@/lib/useFeatures";
 import { isEnabled, moduleForPath } from "@/lib/release";
-import { widthFor } from "@/lib/layout";
+import { isEditorRoute, widthFor } from "@/lib/layout";
 
 /** Phone top-bar title of a screen outside the navigation (else the app name). */
 function otherTitle(t: T, pathname: string): string {
@@ -112,7 +112,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <TopBarTitleProvider>
-    <div className={drawer ? "shell drawer-open" : "shell"} data-booting={booting || undefined}>
+    <div className={drawer ? "shell drawer-open" : "shell"} data-booting={booting || undefined} data-editor={isEditorRoute(pathname) || undefined}>
       {/* In a landmark so axe's "region" rule holds (the search link leaves the page when the top bar has no box). */}
       <nav aria-label={t("shell.skipNav")} className="skip-nav">
         <a href="#content" className="skip-link">{t("shell.skip")}</a>

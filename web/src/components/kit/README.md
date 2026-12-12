@@ -27,6 +27,7 @@ Every primitive keeps 44x44 targets, has an accessible name, works by keyboard a
 | `useFocusTrap`, `useScrollLock`, `focusables` | Building blocks for custom overlays. | `useFocusTrap(ref, open, { onEscape: close })` |
 | `useDragDismiss` | Finger-following drag that dismisses past a threshold (`down`/`left`/`right`, or `horizontal` both ways: `onDismiss(side)`, signed `offset`). | `const d = useDragDismiss({ direction: "horizontal", onDismiss: (side) => … })` |
 | `useTopBarTitle`, `useTopBarBack` | Set the phone top-bar title / a ‹ back link (also shown left of the desktop top bar) while mounted. PageHeader calls both (`topBarTitle`, `back`). | `useTopBarBack({ href: "/questions", label: "Q&A" })` |
+| `useTopBarAction` | One 44px icon action at the right of the phone top bar (in place of search) while mounted. Taken when it appears and when its `key` changes, not every render. PageHeader `topBarAction` / `topBarActionKey`. | `<PageHeader title="Edit profile" topBarAction={<IconButton label="Save" icon="done" onClick={save} />} />` |
 | `Select` | Replaces every native `<select>` (S11). `role="combobox"` button + listbox: bottom sheet (52px rows) on phones, popover above 680px. Controlled `value`/`onChange(value)` or uncontrolled `defaultValue` + `name` (hidden input for FormData); starts on the first enabled option like a native select. `options=[{value,label,text?,disabled?}]`, `look="chip"` for a compact filter pill. Label it with `<label htmlFor={id}>` or `aria-label`. Tests: `chooseOption(combobox, value)` from `@/test/select`. | `<Select id="vis" value={v} onChange={setV} options={OPTS} />` |
 | `TimeField` | Time of day as a Select (no native time input): `value`/`onChange` "HH:MM", `step` minutes (30). Labels via `formatHm` (9:30 PM / 21 h 30). | `<TimeField id="qh-from" value={from} onChange={setFrom} />` |
 | `Switch`, `SwitchRow` | On/off that applies at once (settings): real `<input type=checkbox role=switch>` (`.kit-switch`). `SwitchRow{label, hint}` is the full-width row with the label and hint wired by id. Keep checkboxes for consent and multi-select. | `<SwitchRow label="Use quiet hours" hint="…" checked={on} onChange={(e) => set(e.target.checked)} />` |
@@ -37,6 +38,9 @@ Every primitive keeps 44x44 targets, has an accessible name, works by keyboard a
 
 CSS helpers (no component): `.press` (scale on `:active`; `.btn`, `.kit-icon-btn`, `a.card`, nav items already have it),
 `.kit-fade-in` (CSS page enter), `.kit-pop` (what `pop()` adds), `.kit-decor` (decorative motion the "subtle" tier drops).
+
+Full-screen editors (`isEditorRoute` in `lib/layout.ts`: /profile/edit, /profile/avatar, /questions/ask, new community)
+hide the bottom nav below 700px (`.shell[data-editor]`); give them a PageHeader `back`.
 
 Page header on phones: `PageHeader` hides its big title and lead at <= 860px (the title moves to the top bar). Pass
 `topBarTitle` for a shorter bar title, `showTitleOnPhone` / `showSubtitleOnPhone` to keep them visible.

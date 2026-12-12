@@ -20,3 +20,10 @@ export function widthFor(pathname: string): ContentWidth {
   for (const [re, w] of RULES) if (re.test(pathname)) return w;
   return "wide";
 }
+
+/** Full-screen editors: on phones (< 700px) the shell hides the bottom nav there (`.shell[data-editor]`), so the form
+ * and the keyboard get the room; the top bar's ‹ back (PageHeader `back`, which each of these sets) is the way out. */
+const EDITORS = [/^\/profile\/(edit|avatar)$/, /^\/questions\/(ask|communities\/new)$/];
+export function isEditorRoute(pathname: string): boolean {
+  return EDITORS.some((re) => re.test(pathname));
+}
