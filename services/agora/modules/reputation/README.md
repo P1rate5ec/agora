@@ -77,11 +77,13 @@ The confirmed-help rules below still apply and add to the total.
 - `whisper_ship`: moderator or group admin; `target_id` must be help of the receiver that was accepted (a live
   `assists.accepted` or `missingpiece.resolved` credit with that source id).
 - Receiver can hide any award; moderators can revoke one (its Radiants are reversed).
-- **Contact rule (audit P2-1).** An award notifies the receiver and may carry a note, so it is contact.
-  `awards.may_contact` applies `moderation.api.may_reach` (no block either way + the rule for younger members), then
-  refuses when the receiver muted or restricted the giver, and, unless the two are connected, requires the receiver's
-  contact preferences (`can_request`) to answer "ok" ("filtered" refuses too: awards have no filtered folder). Every
-  refusal is the same 404 "receiver not found" as a block or a missing member, and no notification is created. A
+- **Contact rule (audit P2-1, review M2).** An award notifies the receiver and may carry a note, so it is contact.
+  `awards.contact_state` applies `moderation.api.may_reach` (no block either way + the rule for younger members):
+  failing it is a 404 "receiver not found" (their profile is already hidden from the giver). When the receiver muted
+  or restricted the giver, or (unless the two are connected) their contact preferences (`can_request`) do not answer
+  "ok", the award answers 200 with the normal shape but is stored with `delivered = false`: no notification, no
+  event, no Radiants for the receiver, never on their `/me`, profile or export. The giver's allowance and awarder
+  Radiants move as usual (so a refusal is never visible and the weekly limit still stops spam). A
   moderator's headline award is staff contact: only blocks apply. Notes go through `moderation.api.check_text`.
 
 ## Routes (/v1/reputation)

@@ -22,7 +22,7 @@ class Report(Base, IdMixin, TimestampMixin):
     __tablename__ = "moderation_reports"
 
     reporter_id: Mapped[str | None] = mapped_column(String(64), index=True)  # None = automatic flag
-    source: Mapped[str] = mapped_column(String(16), default="user")  # user | auto
+    source: Mapped[str] = mapped_column(String(16), default="user")  # user | auto | system
     target_kind: Mapped[str] = mapped_column(String(24), index=True)
     target_id: Mapped[str] = mapped_column(String(128), index=True)
     target_user_id: Mapped[str | None] = mapped_column(String(64), index=True)

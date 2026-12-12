@@ -197,8 +197,12 @@ def edit(db: Session, user_id: str, slug: str, name: str | None, description: st
     _rate(db, user_id, "admin")
     if name is not None and len(name.strip()) < 3:
         raise BadRequest("give the community a name of at least 3 characters")
-    text = {k: v.strip() for k, v in (("name", name), ("description", description), ("rules", rules)) if v is not None}
-    text = {k: v for k, v in text.items() if v != getattr(c, k)}
+    given = {k: v.strip() for k, v in (("name", name), ("description", description), ("rules", rules)) if v is not None}
+    text = {k: v for k, v in given.items() if v != getattr(c, k)}
+    if c.pending_edit and any(k in c.pending_edit for k in given if k not in text):
+        # Review L3: setting a field back to its live text withdraws that part of a change waiting for staff.
+        left = {k: v for k, v in c.pending_edit.items() if k not in given or k in text}
+        c.pending_edit = left if any(k in left for k in ("name", "description", "rules")) else None
     if text and c.status == "approved":
         # Audit P2-8: staff approved the text that is live; a change waits for them again (the old text stays live).
         c.pending_edit = {**(c.pending_edit or {}), **text, "by": user_id, "at": utcnow().isoformat()}

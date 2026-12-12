@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import ranking
+from . import ranking, shadow
 from .models import Question, QuestionFollow, QuestionPost, QuestionVote
 from .rules import Viewer, author_card, may_reach
 
@@ -89,8 +89,9 @@ def brief(db: Session, v: Viewer, q: Question, votes: dict[str, int], follows: s
         "community": community, "communities": [community] if community else [],
         "tags": list(q.tags or []), "audience": q.audience, "group": _group_label(db, v, q),
         "anonymous": bool(q.anonymous), "author": flair(db, v, author_card(db, v, q.author_id, q.anonymous)),
-        "status": q.status, "answer_count": q.answer_count, "score": q.score, "answered": bool(q.accepted_post_id),
-        "created_at": _iso(q.created_at), "last_activity_at": _iso(q.last_activity_at), "edited_at": _iso(q.edited_at),
+        "status": q.status, "answer_count": shadow.answer_count(v, q), "score": q.score,
+        "answered": bool(q.accepted_post_id), "created_at": _iso(q.created_at),
+        "last_activity_at": _iso(shadow.last_activity(v, q)), "edited_at": _iso(q.edited_at),
         "my_vote": votes.get(q.id, 0), "following": q.id in follows, "saved": q.id in (saved or set()), "mine": mine,
         "removed_reason": q.removed_reason if q.status == "removed" and (mine or v.is_admin(q.community)) else None,
     }
@@ -160,7 +161,8 @@ def full(db: Session, v: Viewer, q: Question, sort: str = "best") -> dict[str, A
         kids = [k for k in (subtree(c) for c in by_parent.get(p.id, [])) if k is not None]
         if not v.sees_post(p, q.community):
             # A deleted post with visible replies stays as a "[deleted]" placeholder; anything else hides its subtree.
-            if p.status == "deleted" and kids:
+            # A post shadowed for this viewer hides its subtree whatever its status (review L1).
+            if p.status == "deleted" and kids and not v.shadowed(p):
                 return _post(db, v, q, p, votes, kids, writable)
             return None
         return _post(db, v, q, p, votes, kids, writable)

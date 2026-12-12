@@ -12,7 +12,7 @@ from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.core.models import User
 
-from .. import paging, service
+from .. import paging, reconnect, service
 from . import feedback, params, pipeline, prefs
 
 router = APIRouter()
@@ -42,6 +42,7 @@ def timeline(db: Session, me: User, limit: int, seen: list[str] | None = None, m
 
 
 @router.get("/for-you")
+@reconnect.guarded({"items": [], "feed_linked": False})
 def for_you(limit: int = 40, max_id: str | None = None, db: Session = Depends(get_db),
             p: Principal = Depends(get_principal)):
     return timeline(db, _me(db, p), limit, None, max_id)
@@ -56,6 +57,7 @@ class ForYouIn(BaseModel):
 
 
 @router.post("/for-you")
+@reconnect.guarded({"items": [], "feed_linked": False})
 def for_you_seen(body: ForYouIn, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
     return timeline(db, _me(db, p), body.limit, body.seen, body.max_id)
 

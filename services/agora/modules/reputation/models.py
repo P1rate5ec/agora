@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Index, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, UniqueConstraint, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, TimestampMixin
@@ -45,6 +45,9 @@ class ReputationAward(Base, IdMixin):
     visible: Mapped[bool] = mapped_column(Boolean, default=True)
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+    # Review M2: False when the receiver muted or restricted the giver (or their contact preferences filter them).
+    # The giver sees a normal award; the receiver never sees it, is never told and gets no Radiants. Never in award_view.
+    delivered: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
 
 class ReputationSettings(Base, IdMixin, TimestampMixin):

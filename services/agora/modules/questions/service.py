@@ -15,6 +15,7 @@ from agora.core.ids import utcnow
 from . import notices, ranking
 from .models import Question, QuestionFollow, QuestionPost, QuestionVote
 from .rules import Viewer, shadow_for
+from .staffops import set_removed, staff_set_removed, staff_view  # noqa: F401 - re-exported (routes, communities)
 
 AUDIENCES = ("members", "connections", "group")
 MAX_DEPTH = 8  # Reddit-style deep threads; a reply to a depth-8 post attaches next to it (the app shows "continue thread")
@@ -222,14 +223,16 @@ def write_post(db: Session, user_id: str, question_id: str, body: str, parent_id
         raise BadRequest("replies are at most 2000 characters; post a full answer instead")
     _check_text(body)
     _rate(db, user_id, "post")
+    now = utcnow()
     p = QuestionPost(question_id=q.id, author_id=user_id, kind=kind, body=body, anonymous=anonymous,
                      parent_id=parent.id if parent else None, depth=(parent.depth + 1) if parent else 0,
-                     shadow_for=shadow)
+                     shadow_for=shadow, created_at=now)
     db.add(p)
-    if not shadow:  # a shadowed post moves no count or "active" sort the shadowed author could notice
-        if kind == "answer":
-            q.answer_count = (q.answer_count or 0) + 1
-        q.last_activity_at = utcnow()
+    # Review C1: counters and activity are the same for everyone, shadowed or not (a skipped bump was an oracle);
+    # only the shadowed person's own rendering leaves the post out (shadow.py).
+    if kind == "answer":
+        q.answer_count = (q.answer_count or 0) + 1
+    q.last_activity_at = now
     db.flush()
     notices.on_post(db, q, p, parent)
     return p
@@ -264,7 +267,7 @@ def delete_post(db: Session, user_id: str | None, post_id: str) -> None:
     if p is None:
         return
     q = db.get(Question, p.question_id)
-    if p.status == "visible" and p.kind == "answer" and not p.shadow_for and q is not None:
+    if p.status == "visible" and p.kind == "answer" and q is not None:
         q.answer_count = max(0, (q.answer_count or 0) - 1)
     if q is not None and q.accepted_post_id == p.id:
         q.accepted_post_id = None
@@ -368,47 +371,3 @@ def follow(db: Session, user_id: str, question_id: str, on: bool) -> bool:
         db.delete(row)
     db.flush()
     return on
-
-
-# ---------------------------------------------------------------- staff (legal floor only)
-def staff_set_removed(db: Session, kind: str, target_id: str, removed: bool, reason: str) -> dict[str, Any]:
-    """Moderators remove content that crosses the legal floor or Agora's one rule (direct incitement to violence).
-    Removal hides it from everyone but its author, who sees the reason. Restore undoes it."""
-    return set_removed(db, kind, target_id, removed, reason, "staff")
-
-
-def set_removed(db: Session, kind: str, target_id: str, removed: bool, reason: str, by: str) -> dict[str, Any]:
-    """Remove (by staff or a community's admins) or restore. Publishes questions.status_changed for Radiants."""
-    row = db.get(Question if kind == "question" else QuestionPost, target_id)
-    if row is None or row.status == "deleted":
-        raise NotFound("not found")
-    row.removed_by = by if removed else ""
-    if kind == "question":
-        row.status, row.removed_reason = ("removed", reason[:200]) if removed else ("open", "")
-    else:
-        q = db.get(Question, row.question_id)
-        was_visible = row.status == "visible"
-        row.status, row.removed_reason = ("removed", reason[:200]) if removed else ("visible", "")
-        if q is not None and row.kind == "answer" and not row.shadow_for and was_visible != (row.status == "visible"):
-            q.answer_count = max(0, (q.answer_count or 0) + (1 if row.status == "visible" else -1))
-        if q is not None and removed and q.accepted_post_id == row.id:
-            q.accepted_post_id = None
-    db.flush()
-    events.publish(db, "questions.status_changed", {"target_kind": "question" if kind == "question" else "post",
-                                                    "target_id": target_id, "status": "removed" if removed else "visible",
-                                                    "removed_by": by})
-    return {"id": target_id, "kind": kind, "status": row.status, "author_id": row.author_id}
-
-
-def staff_view(db: Session, kind: str, target_id: str) -> dict[str, Any]:
-    row = db.get(Question if kind == "question" else QuestionPost, target_id)
-    if row is None:
-        raise NotFound("not found")
-    out: dict[str, Any] = {"id": row.id, "kind": kind, "status": row.status, "author_id": row.author_id,
-                           "anonymous": row.anonymous, "body": row.body, "removed_reason": row.removed_reason,
-                           "created_at": row.created_at.isoformat() if row.created_at else None}
-    if isinstance(row, Question):
-        out.update({"title": row.title, "audience": row.audience, "group_id": row.group_id})
-    else:
-        out.update({"question_id": row.question_id, "parent_id": row.parent_id, "shadow_for": list(row.shadow_for or [])})
-    return out

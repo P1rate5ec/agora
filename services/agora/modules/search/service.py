@@ -1,6 +1,7 @@
 """One search across people, groups, posts, papers and the viewer's own chats."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -14,6 +15,9 @@ from .deps import log
 TYPES = ("people", "groups", "posts", "questions", "papers", "messages")
 # Pen test #3: three characters at least (two let a script walk every name pair "aa".."zz" in 676 calls).
 MIN_QUERY, MAX_QUERY = 3, 200
+# Review L2: a two-letter surname ("Li", "Wu", "Ng") is searchable, but only as an exact whole word of a member's name
+# (people only; no prefix, profile-text or meaning-based matching), so it can't be used to walk names.
+_SHORT_NAME = re.compile(r"\w{2}", re.UNICODE)
 PER_TYPE_IN_ALL = 5
 RATE_LIMIT, RATE_WINDOW_S = 60, 60
 # Totals per type (`totals`): exact up to the cap, then "more". People stay bucketed at 20 so a count can never be
@@ -66,11 +70,14 @@ def search(db: Session, viewer_id: str, q: str | None, kind: str = "all", limit:
     kinds = TYPES if kind == "all" else (kind,)
     out: dict[str, Any] = {"query": query, "type": kind, "results": [], "counts": {k: 0 for k in kinds},
                            "totals": {k: {"count": 0, "more": False} for k in kinds}, "unavailable": {}}
-    if len(query) < MIN_QUERY:
+    short = len(query) < MIN_QUERY and bool(_SHORT_NAME.fullmatch(query))
+    if len(query) < MIN_QUERY and not (short and "people" in kinds):
         return out
     per_type = min(limit, PER_TYPE_IN_ALL) if kind == "all" else limit
     results: list[dict[str, Any]] = []
     for k in kinds:
+        if short and k != "people":
+            continue
         try:
             if k == "people" and rate_limited:
                 try:
@@ -81,7 +88,8 @@ def search(db: Session, viewer_id: str, q: str | None, kind: str = "all", limit:
                     raise content.Unavailable(str(exc)) from exc
             # People search itself stops at people.MAX_PEOPLE (20): reaching it reads as "20+", never more exact.
             cap = PEOPLE_COUNT_CAP if k == "people" else COUNT_CAP
-            found = _run(db, viewer, k, query, max(per_type, cap if k == "people" else cap + 1))
+            found = (people.search_people(db, viewer.id, query, cap, whole_word_only=True) if short
+                     else _run(db, viewer, k, query, max(per_type, cap if k == "people" else cap + 1)))
         except content.Unavailable as exc:
             out["unavailable"][k] = str(exc)
             out["totals"].pop(k, None)

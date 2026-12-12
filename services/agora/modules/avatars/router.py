@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -27,10 +26,15 @@ def limit(db: Session, user_id: str, action: str, n: int, per_seconds: int) -> N
 _IMAGE_HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'"}
 
 
-def _image(db: Session, owner_id: str, data: bytes) -> Response:
+def _image(db: Session, owner_id: str, data: bytes, if_none_match: str | None = None) -> Response:
+    """`data` was read through the visibility check, so a 304 is only ever sent to a viewer still allowed to see it."""
     headers = {**_IMAGE_HEADERS, "Cache-Control": service.cache_control(db, owner_id)}
     if headers["Cache-Control"].endswith("no-store"):
         headers["Pragma"] = "no-cache"
+        return Response(data, media_type="image/webp", headers=headers)
+    headers["ETag"] = service.etag(db, owner_id)
+    if if_none_match and if_none_match == headers["ETag"]:
+        return Response(status_code=304, headers=headers)
     return Response(data, media_type="image/webp", headers=headers)
 
 
@@ -77,8 +81,13 @@ async def upload_photo(file: UploadFile = File(...), p: Principal = Depends(requ
                        db: Session = Depends(get_db)) -> dict[str, Any]:
     limit(db, p.user_id, "avatars.photo", 20, 3600)
     data = await file.read(service.MAX_BYTES + 1)
-    # Audit P2-6: decoding is CPU-heavy, so it runs in a worker thread (capped per process), never on the event loop.
-    clean = await run_in_threadpool(lambda: service.clean_picture_capped(data))
+    # Audit P2-6 / review M5: decoding is CPU-heavy, so it runs on the avatars' own small executor (never on the event
+    # loop, never on the worker threads every other route shares); when that is full the upload is refused at once.
+    try:
+        clean = await service.clean_picture_async(data)
+    except service.DecodeBusy:
+        raise HTTPException(status_code=503, detail="Agora is busy processing pictures; try again in a minute",
+                            headers={"Retry-After": str(service.RETRY_AFTER)}) from None
     return service.store_photo(db, p.user_id, clean)
 
 
@@ -122,8 +131,9 @@ def user_avatar(user_id: str, p: Principal = Depends(get_principal), db: Session
 
 
 @router.get("/user/{user_id}/photo")
-def user_photo(user_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> Response:
-    return _image(db, user_id, service.photo_bytes(db, user_id, p.user_id))
+def user_photo(user_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db),
+               if_none_match: str | None = Header(default=None, max_length=100)) -> Response:
+    return _image(db, user_id, service.photo_bytes(db, user_id, p.user_id), if_none_match)
 
 
 @router.post("/staff/{user_id}/remove-photo")

@@ -16,8 +16,9 @@ are fine) AND can upload their own picture. Launch core.
   the JPEG/PNG/WebP/GIF decoders allowed (never the file name or Content-Type), at most 16 MP read from the header
   (Pillow's `MAX_IMAGE_PIXELS` is set to the same), and pictures above 4 MP with more than 250 pixels per byte
   (decompression bombs such as a 40 KB 40 MP PNG) are refused. JPEGs decode at reduced scale (`draft`), others are
-  shrunk before the RGBA copy. The route decodes in a worker thread (`run_in_threadpool`), at most 2 at once per
-  process (`DECODE_SLOTS`); a request that waits more than 10 s gets 400 "busy".
+  shrunk before the RGBA copy. The route decodes on the avatars' own executor (2 threads per process,
+  `DECODE_SLOTS`, never the worker threads shared by every sync route; review M5), with at most `DECODE_QUEUE` (2)
+  more waiting; beyond that an upload gets 503 with `Retry-After: 30` at once.
 - Mode `builder` or `photo`; members switch freely. Deleting the picture falls back to the builder avatar.
 
 ## Privacy and safety
@@ -28,7 +29,7 @@ are fine) AND can upload their own picture. Launch core.
   stricter, never wider). Default `matches` for everyone, younger members included (who also stay under the teen
   rule whatever level they pick). Viewers below the level get the builder avatar (`mode: builder`, `photo_url: null`)
   and 404 on `/photo`, the same answer as when no picture exists. A restricted picture is served with
-  `Cache-Control: private, no-store`; only a public one may be cached (`private, max-age=86400`). Blocks: 404.
+  `Cache-Control: private, no-store`; a public one is `private, no-cache` with an `ETag` (a cached copy is revalidated on every use, 304 only after the visibility check; review L6), and changing the level bumps `?v=` in `photo_url`. Blocks: 404.
 - A picture of a younger member is shown only to viewers `moderation.api.teen_pair_allowed` allows; everyone else
   sees their builder avatar. Blocked pairs see nothing (404). Banned/deleted members' avatars are not served.
 - The picture route needs the member's token (`Cache-Control: private`), so the web fetches it as a blob.

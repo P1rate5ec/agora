@@ -51,7 +51,8 @@ def test_money_kinds_are_quarantined(client, db, make_user, monkeypatch):
     for kind in ("escrow.card_payout", "payments.credit", "custom.isolated"):
         rid = _dead(db, kind, key=kind)
         r = client.post(f"/v1/staffaudit/outbox/dead/{rid}/replay", headers=auth(admin, "admin"))
-        assert r.status_code == 409 and "quarantined" in r.json()["detail"]
+        assert r.status_code == 409
+        assert "quarantined" in r.json()["detail"] or kind == "custom.isolated"  # not on the replay allowlist
         db.expire_all()
         assert db.get(SideEffect, rid).status == "dead"
     assert db.execute(select(StaffAccess).where(StaffAccess.action == "staffaudit.outbox_replay")).first() is None
@@ -70,3 +71,31 @@ def test_watch_job_is_registered_and_counts(db, caplog):
     with caplog.at_level("WARNING", logger="agora.staffaudit"):
         assert api.dead_letter_watch(db) == {"dead": 1}
     assert "chat.add_members" in caplog.text and "do-not-show" not in caplog.text
+
+
+def test_only_idempotent_kinds_replay_and_never_twice(client, db, make_user):
+    """Review L9: an allowlist of state-setting kinds; a DM, event re-run or paid resource is never replayed, and a row
+    whose intent was queued again and ran is not replayed either."""
+    admin = make_user("A")
+    for kind in ("requests.intro_dm", "events.retry_handler", "workspaces.create_instance"):
+        rid = _dead(db, kind, key=kind)
+        r = client.post(f"/v1/staffaudit/outbox/dead/{rid}/replay", headers=auth(admin, "admin"))
+        assert r.status_code == 409, kind
+    kinds = {k["kind"]: k for k in client.get("/v1/staffaudit/outbox/dead", headers=auth(admin, "admin")).json()["kinds"]}
+    assert kinds["requests.intro_dm"]["replayable"] is False
+    rid = _dead(db, "moderation.chat_block", key="block:a:b")
+    db.add(SideEffect(kind="moderation.chat_block", key="block:a:b", payload={}, status="done", attempts=1))
+    db.commit()
+    r = client.post(f"/v1/staffaudit/outbox/dead/{rid}/replay", headers=auth(admin, "admin"))
+    assert r.status_code == 409 and "again" in r.json()["detail"]
+    db.expire_all()
+    assert db.get(SideEffect, rid).status == "dead"
+
+
+def test_no_core_private_names_are_used():
+    import inspect
+
+    from agora.modules.staffaudit import outbox_admin
+
+    src = inspect.getsource(outbox_admin)
+    assert "sideeffects._" not in src

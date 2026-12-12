@@ -1,11 +1,12 @@
 """Who may see and who may write what in Questions. The one place these rules live; every route goes through here.
 
 Seeing a question or post by author A, as viewer V (all must hold; V always sees their own):
-- A's account is active (banned, suspended, deleted or deactivated authors disappear for everyone else);
+- A's account is active (banned, suspended, deleted or deactivated authors disappear for everyone else; a
+  deactivated author's ANONYMOUS content stays, review L10);
 - for NAMED content: no block either way and V has not muted A. For ANONYMOUS content V's blocks and mutes are never
   consulted (audit P2-2: otherwise muting a suspect and reloading tells V who wrote it). Instead, a post written to
-  reach someone who blocked or muted its writer (or whom the teen rule keeps apart) is "shadowed" for that person
-  when it is written (`QuestionPost.shadow_for`): fixed at write time, so later blocks change nothing observable;
+  reach someone who blocked its writer or was blocked by them (or whom the teen rule keeps apart) is "shadowed" for
+  that person when it is written (`QuestionPost.shadow_for`): fixed at write time, so later blocks change nothing observable;
 - the text has none of V's muted words (only for V; text-based, so it says nothing about the author);
 - the rule for younger members: a 13 to 17 author's content is shown only to viewers that rule allows
   (`moderation.api.teen_pair_allowed`), the same rule the feed and search use. Younger members may read adults'
@@ -15,8 +16,9 @@ Seeing a question or post by author A, as viewer V (all must hold; V always sees
 Writing an answer or reply additionally needs `moderation.api.may_reach` with the question's author and with the
 author of the post being replied to, since both are notified (contact). When that author is NAMED, a failure refuses
 (403). When that author is ANONYMOUS, refusing would tell the writer something about who it is (audit P2-10), so the
-post is accepted the same way and shadowed for that author instead: they never see it, are never notified and it is
-not counted in `answer_count`. Voting is anonymous and needs only sight.
+post is accepted the same way and shadowed for that author instead: they never see it and are never notified. Every
+counter and timestamp is global (review C1: a counter that skipped shadowed posts was an oracle); only the shadowed
+person's own rendering subtracts what they cannot see (shadow.py). Voting is anonymous and needs only sight.
 
 Everything fails closed: a moderation lookup error is a 500, never an allow.
 """
@@ -46,13 +48,14 @@ class Viewer:
     muted: set[str] = field(default_factory=set)
     words: list[str] = field(default_factory=list)
     _teen: dict[str, bool] = field(default_factory=dict)
-    _active: dict[str, bool] = field(default_factory=dict)
     _connections: dict[str, set[str]] = field(default_factory=dict)
     _groups: set[str] | None = None
     _live: dict[str, bool] = field(default_factory=dict)
     community_names: dict[str, str] = field(default_factory=dict)
     admin_of: dict[str, bool] = field(default_factory=dict)
     flairs: dict[str, Any] = field(default_factory=dict)
+    shadow_index: dict[str, list[QuestionPost]] | None = None  # shadow.py: this viewer's shadowed posts by question
+    _status: dict[str, str] = field(default_factory=dict)
 
     @classmethod
     def load(cls, db: Session, user_id: str) -> Viewer:
@@ -62,13 +65,19 @@ class Viewer:
                    muted=set(mod.muted_ids(db, user_id)), words=list(mod.muted_words(db, user_id)))
 
     # ---------------------------------------------------------------- per-author facts
-    def author_active(self, author_id: str | None) -> bool:
+    def author_active(self, author_id: str | None, anonymous: bool = False) -> bool:
+        """Review L10: an ANONYMOUS item stays up when its author deactivates (a deactivation that made anonymous
+        posts vanish at the same moment would link them to the account). Banned, suspended and deleted authors'
+        content goes for everyone else, anonymous or not."""
         if not author_id:
             return False
-        if author_id not in self._active:
+        if author_id not in self._status:
             u = self.db.get(User, author_id)
-            self._active[author_id] = bool(u and u.status not in GONE)
-        return self._active[author_id]
+            self._status[author_id] = u.status if u else "deleted"
+        status = self._status[author_id]
+        if anonymous and status == "deactivated":
+            return True
+        return status not in GONE
 
     def teen_ok(self, author_id: str) -> bool:
         if author_id == self.user_id:
@@ -131,7 +140,7 @@ class Viewer:
         and the teen rule still apply (the viewer cannot toggle those)."""
         if author_id == self.user_id:
             return True
-        if not self.author_active(author_id):
+        if not self.author_active(author_id, anonymous):
             return False
         assert author_id is not None
         if not anonymous and (author_id in self.blocked or author_id in self.muted):
@@ -194,11 +203,10 @@ def may_reach(db: Session, a: str, b: str | None) -> bool:
 def shadow_for(db: Session, user_id: str, q: Question, parent: QuestionPost | None, anonymous: bool) -> list[str]:
     """Who this new post must never reach (rules.py, audit P2-2/P2-10). Answers and replies notify the question's
     author and the parent's author: that is contact. A NAMED author the writer may not reach refuses the post (403).
-    An ANONYMOUS author is never revealed by a refusal: the post is accepted and shadowed for them instead. An
-    anonymous post is also shadowed for a thread author who muted its writer (mutes no longer filter anonymous
-    content when it is read)."""
-    from agora.modules.moderation import api as mod
-
+    An ANONYMOUS author is never revealed by a refusal: the post is accepted and shadowed for them instead.
+    Review C1: mutes never shadow (a mute filters only the muter's reading of NAMED content and never changes what a
+    writer can observe), and a reply inherits its parent's shadow list, so a reply under a post hidden from someone
+    never reaches them either. Shadowing changes nothing anyone but the shadowed person sees (shadow.py)."""
     out: list[str] = []
     for author, anon in ((q.author_id, bool(q.anonymous)), (parent.author_id if parent else None,
                                                              bool(parent.anonymous) if parent else False)):
@@ -208,8 +216,9 @@ def shadow_for(db: Session, user_id: str, q: Question, parent: QuestionPost | No
             if not anon:
                 raise Forbidden("you can't post in this thread")
             out.append(author)
-        elif anonymous and user_id in mod.muted_ids(db, author):
-            out.append(author)
+    for inherited in (parent.shadow_for or []) if parent is not None else []:
+        if inherited != user_id and inherited not in out:
+            out.append(inherited)
     return out
 
 

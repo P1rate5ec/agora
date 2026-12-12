@@ -23,8 +23,13 @@ def _blocked(db: Session, a: str, b: str) -> bool:
         return False
 
 
-FEED_TITLES = {"follow": "New follower", "mention": "You were mentioned", "favourite": "Someone liked your post",
-               "reblog": "Someone reposted your post", "update": "New activity"}
+# Review L5: every Mastodon notification type keeps its own kind (`feed.<type>`), so per-kind push and filter
+# preferences keep matching; titles stay neutral and fixed (audit N12). A type outside this list is `feed.other`.
+FEED_TITLES = {"follow": "New follower", "follow_request": "New follow request", "mention": "You were mentioned",
+               "favourite": "Someone liked your post", "reblog": "Someone reposted your post",
+               "status": "New post from someone you follow", "poll": "A poll has ended",
+               "update": "A post you interacted with was edited", "quote": "Someone quoted your post",
+               "other": "New activity"}
 
 
 @subscribe("notify")
@@ -59,9 +64,9 @@ def on_feed_notification(db: Session, p: dict[str, Any]) -> None:
     actor = p.get("from_user_id") or p.get("actor_user_id")
     if actor and _blocked(db, uid, actor):
         return
-    typ = str(p.get("type") or "update")
+    typ = str(p.get("type") or "other")
     if typ not in FEED_TITLES:
-        typ = "update"
+        typ = "other"
     ref = f"feed:{p['id']}" if p.get("id") else None
     # Audit N12 (least data): a neutral title and a reference, never post text (nor a title taken from the payload).
     # The app opens the post from the feed (status_id / url) after unlock.

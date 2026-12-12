@@ -74,3 +74,14 @@ def test_result_depth_is_capped(client, db, make_user):
     for i in range(people.MAX_PEOPLE + 10):
         make_user(f"Kim {i}")
     assert len(_people(client, me, "kim", limit=50)) == people.MAX_PEOPLE
+
+
+def test_two_letter_surname_is_found_only_as_a_whole_word(client, db, make_user):
+    """Review L2: "Li", "Wu", "Ng" are searchable as exact whole name words, never as prefixes or substrings."""
+    me, li, wu, alice = make_user("Me"), make_user("Li"), make_user("Mei Wu"), make_user("Alice Lindqvist")
+    assert _people(client, me, "Li") == [li.id]
+    assert _people(client, me, "wu") == [wu.id]
+    assert _people(client, me, "al") == []  # a prefix of "Alice" is not a word
+    r = client.get("/v1/search", params={"q": "Li", "type": "all"}, headers=auth(me)).json()
+    assert [x["id"] for x in r["results"]] == [li.id]  # only people, only the whole word
+    assert alice.id not in _people(client, me, "Li")

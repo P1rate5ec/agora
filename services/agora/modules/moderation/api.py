@@ -46,6 +46,14 @@ def report(db: Session, reporter_id: str, kind: str, target_id: str, reason: str
     return service.create_report(db, reporter_id, kind, target_id, reason, details).id
 
 
+def system_report(db: Session, kind: str, target_id: str, reason: str, details: str = "",
+                  target_user_id: str | None = None) -> str:
+    """File a report on behalf of Agora itself (no member is the reporter: it never shows in anyone's "my reports" or
+    export). `target_user_id` is bound by the calling module on the server. `reason` must be one of service.REASONS."""
+    return service.create_report(db, None, kind, target_id, reason, details, target_user_id=target_user_id,
+                                 source="system").id
+
+
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     """This module's data about the user (GDPR export)."""
     return service.export_user_data(db, user_id)

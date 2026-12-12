@@ -18,6 +18,7 @@ import logging
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core.errors import Forbidden, NotFound
@@ -25,7 +26,7 @@ from agora.core.models import User
 from agora.core.notify import notify
 
 from .communities import _row_in, require_admin, role_of
-from .models import QuestionCommunityBan, QuestionCommunityBanHandle
+from .models import QuestionCommunity, QuestionCommunityBan, QuestionCommunityBanHandle
 
 log = logging.getLogger(__name__)
 ANON = "Anonymous member"
@@ -39,12 +40,16 @@ def admin_guard(db: Session, user_id: str, slug: str, *texts: str) -> None:
     _rate(db, user_id, "admin")
 
 
-def _escalate(db: Session, admin_id: str, kind: str, target_id: str, slug: str) -> None:
+def _escalate(db: Session, kind: str, target_id: str, slug: str, author_id: str) -> None:
+    """Review H1: tell staff an admin tried to ban another admin's anonymous writing. Filed as a SYSTEM report
+    (never under the acting admin's name: their "my reports" list or export would show that the anonymous writer is
+    an admin). The target is bound here, on the server."""
     try:
         from agora.modules.moderation import api as mod
 
-        mod.report(db, admin_id, "question" if kind == "question" else "question_post", target_id,
-                   "community_admin_ban", f"a/{slug}: an admin asked to ban the anonymous writer, who is an admin")
+        mod.system_report(db, "question" if kind == "question" else "question_post", target_id, "other",
+                          f"a/{slug}: a community admin asked to ban the writer of an anonymous item, who is an admin "
+                          "of that community (the ban was made inert)", target_user_id=author_id)
     except Exception:  # noqa: BLE001 - never change the answer the admin sees
         log.warning("could not escalate an inert community ban to staff")
 
@@ -58,10 +63,50 @@ def _notify_once_a_day(db: Session, user_id: str, slug: str, reason: str) -> Non
                {"slug": slug, "url": f"/questions?c={slug}"})
 
 
+def adopt_legacy(db: Session, slug: str) -> None:
+    """Review M1: a ban made before handles existed (migration c8e3f1a5d2b9) gets its own handle, with the ban's own
+    id, so it keeps its place in the list and keeps the member banned when a later handle for them is lifted.
+    Migration e7c3a9d5b1f2 does this for every community; this covers rows written by an older release since."""
+    handled = set(db.scalars(select(QuestionCommunityBanHandle.user_id).where(
+        QuestionCommunityBanHandle.slug == slug)))
+    for b in db.scalars(select(QuestionCommunityBan).where(QuestionCommunityBan.slug == slug)):
+        if b.user_id not in handled:
+            db.add(QuestionCommunityBanHandle(id=b.id, slug=slug, user_id=b.user_id, source_kind="legacy",
+                                              reason=b.reason, banned_by=b.banned_by, from_anonymous=b.from_anonymous,
+                                              inert=False, created_at=b.created_at))
+            handled.add(b.user_id)
+    db.flush()
+
+
+def _lock(db: Session, slug: str) -> None:
+    """Review M3: ban, unban and the legacy adoption run one at a time per community (a row lock on Postgres; SQLite
+    serializes writers). Without it two bans of the same person raced into the unique ban row (a 500 next to a 201
+    tells the admin two posts share a writer) and an unban racing a ban could lift the new ban."""
+    db.execute(select(QuestionCommunity.id).where(QuestionCommunity.slug == slug).with_for_update())
+
+
+def _ban_row(db: Session, slug: str, author: str, reason: str, by: str, anonymous: bool) -> bool:
+    """Insert the member's ban row unless it exists; True when this call created it. A savepoint absorbs a
+    duplicate that slipped past the lock (never a 500)."""
+    if db.scalar(select(QuestionCommunityBan.id).where(QuestionCommunityBan.slug == slug,
+                                                       QuestionCommunityBan.user_id == author)) is not None:
+        return False
+    try:
+        with db.begin_nested():
+            db.add(QuestionCommunityBan(slug=slug, user_id=author, reason=reason, banned_by=by,
+                                        from_anonymous=anonymous))
+            db.flush()
+    except IntegrityError:
+        return False
+    return True
+
+
 def ban(db: Session, user_id: str, slug: str, kind: str, target_id: str, reason: str) -> dict[str, Any]:
     c = require_admin(db, slug, user_id)
     reason = reason.strip()[:300]
-    admin_guard(db, user_id, c.slug, reason)
+    admin_guard(db, user_id, c.slug, reason)  # its rate-limit lock first, then the community's (same order as unban)
+    _lock(db, c.slug)
+    adopt_legacy(db, c.slug)
     row = _row_in(db, c.slug, kind, target_id)
     if not row.author_id:
         raise NotFound("not found")
@@ -75,14 +120,9 @@ def ban(db: Session, user_id: str, slug: str, kind: str, target_id: str, reason:
     db.flush()
     if is_admin:
         if author != user_id:
-            _escalate(db, user_id, kind, target_id, c.slug)
+            _escalate(db, kind, target_id, c.slug, author)
         return {"ban_id": handle.id, "slug": c.slug}
-    existing = db.scalar(select(QuestionCommunityBan).where(QuestionCommunityBan.slug == c.slug,
-                                                            QuestionCommunityBan.user_id == author))
-    if existing is None:
-        db.add(QuestionCommunityBan(slug=c.slug, user_id=author, reason=reason, banned_by=user_id,
-                                    from_anonymous=anonymous))
-        db.flush()
+    if _ban_row(db, c.slug, author, reason, user_id, anonymous):
         _notify_once_a_day(db, author, c.slug, reason)
     return {"ban_id": handle.id, "slug": c.slug}
 
@@ -96,25 +136,19 @@ def _name(db: Session, user_id: str, anonymous: bool) -> str:
 
 def bans(db: Session, user_id: str, slug: str) -> list[dict[str, Any]]:
     c = require_admin(db, slug, user_id)
-    out: list[dict[str, Any]] = []
-    handled: set[str] = set()
-    for h in db.scalars(select(QuestionCommunityBanHandle).where(QuestionCommunityBanHandle.slug == c.slug)
-                        .order_by(QuestionCommunityBanHandle.created_at.desc(), QuestionCommunityBanHandle.id)):
-        handled.add(h.user_id)
-        out.append({"ban_id": h.id, "display_name": _name(db, h.user_id, h.from_anonymous), "reason": h.reason,
-                    "created_at": h.created_at.isoformat()})
-    # Bans made before handles existed (migration c8e3f1a5d2b9) keep their old id.
-    for b in db.scalars(select(QuestionCommunityBan).where(QuestionCommunityBan.slug == c.slug)
-                        .order_by(QuestionCommunityBan.created_at.desc())):
-        if b.user_id not in handled:
-            out.append({"ban_id": b.id, "display_name": _name(db, b.user_id, b.from_anonymous), "reason": b.reason,
-                        "created_at": b.created_at.isoformat()})
-    return out
+    _lock(db, c.slug)
+    adopt_legacy(db, c.slug)
+    return [{"ban_id": h.id, "display_name": _name(db, h.user_id, h.from_anonymous), "reason": h.reason,
+             "created_at": h.created_at.isoformat()}
+            for h in db.scalars(select(QuestionCommunityBanHandle).where(QuestionCommunityBanHandle.slug == c.slug)
+                                .order_by(QuestionCommunityBanHandle.created_at.desc(), QuestionCommunityBanHandle.id))]
 
 
 def unban(db: Session, user_id: str, slug: str, ban_id: str) -> None:
     c = require_admin(db, slug, user_id)
     admin_guard(db, user_id, c.slug)
+    _lock(db, c.slug)
+    adopt_legacy(db, c.slug)
     h = db.get(QuestionCommunityBanHandle, ban_id)
     if h is not None and h.slug == c.slug:
         target = h.user_id
