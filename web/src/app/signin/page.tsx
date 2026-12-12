@@ -41,6 +41,7 @@ function SignIn() {
   // Signed in: the account says whether the one-time check is still needed. Until it answers, the form is not shown
   // (a returning member must not see, or start filling in, a check they already did).
   const [needsCheck, setNeedsCheck] = useState<boolean | null>(null);
+  const [paused, setPaused] = useState(false);
 
   // Already signed in and confirmed: skip the age step.
   useEffect(() => {
@@ -48,7 +49,7 @@ function SignIn() {
     account.me()
       .then((me) => {
         if (me.age_confirmed) router.replace(me.onboarded ? takeReturnTo("/home") : "/onboarding");
-        else setNeedsCheck(true);
+        else { setPaused(Boolean(me.paused)); setNeedsCheck(true); }
       })
       .catch(() => setNeedsCheck(true));
   }, [session, router]);
@@ -117,6 +118,12 @@ function SignIn() {
                 </>
               )}
             </>
+          ) : paused ? (
+            <div className="card stack entry-age" role="status">
+              <h2>{t("signin.pausedTitle")}</h2>
+              <p>{t("signin.paused")}</p>
+              <Link className="btn" href="/contact">{t("signin.pausedContact")}</Link>
+            </div>
           ) : (
             <form className="card stack entry-age" onSubmit={confirmAge}>
               <h2>{t("signin.checkTitle")}</h2>

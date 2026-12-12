@@ -20,6 +20,8 @@ export interface AccountWire {
   deactivated_at?: string | null;
   /** When a requested deletion happens (30 days after the request); null when none is scheduled. */
   deletion_scheduled_at?: string | null;
+  /** Paused because the minimum age changed (services/agora/modules/account/agehold.py). No age is ever sent. */
+  age_hold?: boolean;
 }
 
 export interface Me {
@@ -31,6 +33,8 @@ export interface Me {
   age_confirmed: boolean;
   /** 18 or older: may use paid, payment, escrow and contract features. */
   is_adult: boolean;
+  /** Paused by an age hold: the age check cannot be redone; the sign-in screen says so neutrally. */
+  paused?: boolean;
   /** Done with onboarding, or chose "I'll finish this later" (then `onboarding_deferred`): the app stops sending
    * them to /onboarding. */
   onboarded: boolean;
@@ -58,7 +62,7 @@ async function me(): Promise<Me> {
     user_id: a.user_id, display_name: a.display_name, email: a.email, roles: [...roles],
     age_confirmed: checked, is_adult: a.adult_confirmed, onboarded: ob ? (ob.needs_onboarding === undefined ? ob.completed : !ob.needs_onboarding) : false,
     onboarding_deferred: Boolean(ob?.deferred), zulip_user_id: a.zulip_user_id,
-    orcid: a.orcid,
+    orcid: a.orcid, paused: Boolean(a.age_hold),
   };
 }
 

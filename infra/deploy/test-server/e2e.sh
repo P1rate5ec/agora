@@ -50,7 +50,10 @@ if [ "$which" = escrow ]; then  # people's own wallets and the card processor's 
   extra=(--network agora_app -e LIVE_ESCROW_HELPER_URL=http://agora-e2e-helper:8099)
 fi
 if [ "$which" = personas ]; then  # the test mail catcher (Keycloak's SMTP on this server) for the password-reset mail
-  extra=(--network agora_app -e AGORA_LIVE_MAILPIT=http://mailpit:8025 -e AGORA_LIVE_PERSONA_PREFIX="$prefix")
+  # The walk checks the teen persona against the server's minimum age (AGORA_MIN_AGE in .env; unset = 18).
+  min_age="$(sudo sed -n 's/^AGORA_MIN_AGE=//p' .env)"
+  extra=(--network agora_app -e AGORA_LIVE_MAILPIT=http://mailpit:8025 -e AGORA_LIVE_PERSONA_PREFIX="$prefix"
+    -e AGORA_WALK_MIN_AGE="${min_age:-18}")
 fi
 if [ "$which" = questions ]; then  # stand-in for Agora staff on the review page (needs a staff account with two-step
   # sign-in): approve the walk's own pending communities (walk-*) while the walk waits, for up to 4 minutes

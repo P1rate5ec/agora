@@ -1,25 +1,39 @@
-import { h, p, ul } from "../help/types";
+import { config } from "@/lib/config";
+import { type Block, h, p, ul } from "../help/types";
 import { COMPANY, type LegalDoc } from "./types";
 
-export const TERMS: LegalDoc = {
+/** Who can use Agora. Adults-only (18+) for now (Bobby 2026-12-12); NEXT_PUBLIC_AGORA_MIN_AGE below 18 restores the
+ * open-from-13 wording (2026-12-06), which the lawyer still has to review before it is used again. */
+function eligibility(minAge: number): Block[] {
+  if (minAge >= 18) {
+    return [
+      p("You must be at least 18 years old to create an account. We check this once, when you sign up. We do not store your date of birth, only that the check was passed."),
+      p("You may not use Agora if we have previously terminated your account, or if the law forbids it."),
+    ];
+  }
+  return [
+    p(`You must be at least ${minAge} years old to create an account. We check this once, when you sign up. We do not store your date of birth, only that the check was passed.`),
+    p("If you are under 18:"),
+    ul(
+      "you can't use paid features, payments, escrow, deals, contracts or payouts;",
+      "adults who don't share a group with you can't send you connect requests;",
+      "your profile isn't shown to people who are signed out or to search engines.",
+    ),
+    p("If you are under the age of majority where you live, you confirm that a parent or guardian has agreed to these terms for you. [TBD by lawyer: parental consent wording for 13-17 by province, including Quebec.]"),
+    p("You may not use Agora if we have previously terminated your account, or if the law forbids it."),
+  ];
+}
+
+export function termsFor(minAge: number): LegalDoc {
+  return {
   slug: "terms",
   title: "Terms of Service",
-  updated: "2026-12-07",
+  updated: "2026-12-12",
   intro: [
     p(`These terms are an agreement between you and ${COMPANY} ("Agora", "we"). By creating an account or using Agora you agree to them. Please also read our [Privacy policy](/privacy) and [Community rules](/rules), which form part of these terms.`),
   ],
   sections: [
-    { id: "eligibility", heading: "1. Who can use Agora", body: [
-      p("You must be at least 13 years old to create an account. We check this once, when you sign up. We do not store your date of birth, only that the check was passed."),
-      p("If you are under 18:"),
-      ul(
-        "you can't use paid features, payments, escrow, deals, contracts or payouts;",
-        "adults who don't share a group with you can't send you connect requests;",
-        "your profile isn't shown to people who are signed out or to search engines.",
-      ),
-      p("If you are under the age of majority where you live, you confirm that a parent or guardian has agreed to these terms for you. [TBD by lawyer: parental consent wording for 13-17 by province, including Quebec.]"),
-      p("You may not use Agora if we have previously terminated your account, or if the law forbids it."),
-    ] },
+    { id: "eligibility", heading: "1. Who can use Agora", body: eligibility(minAge) },
     { id: "account", heading: "2. Your account", body: [
       p("Keep your sign-in details safe and tell us at once if you think someone else has used your account. You are responsible for what happens under your account, including what AI agents you connect do within the permissions you grant them."),
       p("Give accurate information. You may use a verified pen name where Agora offers one, but you may not impersonate another person or organization."),
@@ -67,4 +81,7 @@ export const TERMS: LegalDoc = {
       p("Write to us from the [contact page](/contact) (choose \"A privacy or legal request\") or at [TBD by lawyer: legal contact email and mailing address]."),
     ] },
   ],
-};
+  };
+}
+
+export const TERMS: LegalDoc = termsFor(config.minAge);
