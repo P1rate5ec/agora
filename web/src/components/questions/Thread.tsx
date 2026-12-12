@@ -6,6 +6,7 @@ import { useState } from "react";
 import { questions, type Post, type QuestionFull } from "@/lib/api/questions";
 import { IconButton } from "@/components/kit";
 import { AuthorLine, Body, VotePill } from "./parts";
+import { MoreIcon as More } from "@/components/kit/Buttons";
 
 /** Levels below the thread root at which a branch is opened on its own instead of indenting further. */
 export const CONTINUE_AT = 6;
@@ -25,7 +26,6 @@ export function findPost(list: Post[], id: string): Post | null {
   return null;
 }
 
-const More = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="4" cy="10" r="1.7" /><circle cx="10" cy="10" r="1.7" /><circle cx="16" cy="10" r="1.7" /></svg>;
 
 export function PostNode({ post, q, level, flash, onAction, onAccept, onContinue }: {
   post: Post; q: QuestionFull; level: number; flash?: string | null;

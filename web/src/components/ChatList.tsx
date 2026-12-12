@@ -8,6 +8,7 @@ import { ChatPrivacyNote } from "./ChatPrivacyNote";
 import { Glyph } from "./Glyph";
 import { ActionItem, ActionSheet, EmptyState, ErrorState, IconButton, PullToRefresh, Skeleton, TabPanel, Tabs, toast } from "./kit";
 import "@/styles/chats.css";
+import { MoreIcon } from "./kit/Buttons";
 
 /** Chat account set-up state: pending / failed with retry. Nothing is shown when the account is ready. */
 export function ChatSetupStatus({ account, onRetried }: { account: ChatAccount; onRetried: () => void }) {
@@ -50,7 +51,8 @@ function matches(c: ChatConversation, q: string): boolean {
   return hay.toLowerCase().includes(q.toLowerCase());
 }
 
-export const MoreIcon = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="4" cy="10" r="1.7" /><circle cx="10" cy="10" r="1.7" /><circle cx="16" cy="10" r="1.7" /></svg>;
+/** Kept for imports from here; the icon lives in the kit. */
+export { MoreIcon };
 
 /** Recent conversations (groups + DMs) as a messenger inbox: search, Direct / Groups tabs, previews, unread counts and
  * exact deep links. `focus` = a conversation id to land on (from a notification or another screen: `/chats?c=<id>`).

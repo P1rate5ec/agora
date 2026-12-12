@@ -4,7 +4,7 @@ import { requests } from "@/lib/api";
 import { useQuery } from "@/lib/useApi";
 import { invalidate } from "@/lib/queryCache";
 import { dmUrl } from "@/lib/chatLinks";
-import { BottomSheet, IconButton, toast } from "../kit";
+import { BottomSheet, IconButton, MoreIcon, toast } from "../kit";
 import { BlockReport } from "../BlockReport";
 import { Glyph } from "../Glyph";
 import { FollowButton } from "./FollowButton";
@@ -54,7 +54,7 @@ export function ProfileActions({ userId, name }: { userId: string; name: string 
           </button>
         )}
         <FollowButton userId={userId} name={name} />
-        <IconButton label={`More for ${name}`} icon={<span aria-hidden="true" className="pv-more">⋯</span>} variant="outline"
+        <IconButton label={`More for ${name}`} icon={MoreIcon} variant="outline"
           aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)} />
       </div>
       {err && <p role="alert" className="small alert alert-error pv-err">{err}</p>}

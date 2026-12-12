@@ -193,9 +193,9 @@ describe("top bar title", () => {
 
   it("a screen's top-bar action takes the search button's place while mounted, and is not re-claimed every render", () => {
     const bar = <MobileBar title="Agora" open={false} onMenu={() => {}} menuRef={{ current: null }} />;
-    let renders = 0;
+    const rendered = vi.fn();
     function Editor({ label }: { label: string }) {
-      renders += 1;
+      rendered();
       useTopBarAction(<IconButton label={label} icon="done" />, label);
       return null;
     }
@@ -204,7 +204,7 @@ describe("top bar title", () => {
     rerender(<TopBarTitleProvider>{bar}<Editor label="Save" /></TopBarTitleProvider>);
     expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Search" })).toBeNull();
-    expect(renders).toBeLessThan(5);  // no claim loop through the context
+    expect(rendered.mock.calls.length).toBeLessThan(5);  // no claim loop through the context
     rerender(<TopBarTitleProvider>{bar}<Editor label="Saved" /></TopBarTitleProvider>);
     expect(screen.getByRole("button", { name: "Saved" })).toBeInTheDocument();
     rerender(<TopBarTitleProvider>{bar}</TopBarTitleProvider>);

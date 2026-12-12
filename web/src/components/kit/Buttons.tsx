@@ -5,6 +5,8 @@ import { Glyph } from "../Glyph";
 import { GLYPHS, type GlyphName } from "@/lib/glyphs";
 
 type IconSpec = GlyphName | ReactNode;
+/** The one "More" (overflow) icon: three dots, used by every overflow button that opens a sheet of actions. */
+export const MoreIcon = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="4" cy="10" r="1.7" /><circle cx="10" cy="10" r="1.7" /><circle cx="16" cy="10" r="1.7" /></svg>;
 const isGlyphName = (s: string): s is GlyphName => Object.prototype.hasOwnProperty.call(GLYPHS, s);
 /** A glyph name renders as its kanji; any other string ("×", "⋯") or node renders as decorative text. */
 const renderIcon = (icon: IconSpec, size: "sm" | "md" | "lg" = "md") =>

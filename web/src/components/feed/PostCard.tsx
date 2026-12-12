@@ -7,7 +7,7 @@ import { feed } from "@/lib/api/feed";
 import type { FeedStatus } from "@/lib/api/feed";
 import { moderation } from "@/lib/api/moderation";
 import { useT } from "@/lib/i18n";
-import { Avatar, IconButton, pop, toast } from "@/components/kit";
+import { Avatar, IconButton, MoreIcon, pop, toast } from "@/components/kit";
 import { CodeText } from "@/components/CodeBlock";
 import { RankFlair } from "@/components/rank/RankFlair";
 import { Glyph } from "@/components/Glyph";
@@ -156,7 +156,7 @@ export function PostCard({ s: initial, onRemoved, onReplied, onBlocked, detail =
             <IconButton ref={saveRef} icon="shelf" className="pc-act pc-act-save" pressed={!!s.bookmarked} disabled={pending.has("bookmark")}
               label={s.bookmarked ? t("post.saved") : t("post.save")} title={t("post.bookmarkPrivate")} onClick={() => void save()} />
             <span className="pc-acts-gap" />
-            <IconButton icon={<span>⋯</span>} className="pc-act pc-act-more" label={t("feed.more")} aria-haspopup="dialog" onClick={() => setSheet("menu")} />
+            <IconButton icon={MoreIcon} className="pc-act pc-act-more" label={t("feed.more")} aria-haspopup="dialog" onClick={() => setSheet("menu")} />
           </div>
           {s.why && !s.mine && !detail && <WhyThisPost statusId={s.id} why={s.why} name={name} feedback={feedback} onFeedback={setFeedback} />}
           {!canRepost && <span id={`p-${s.id}-norepost`} className="sr-only">{t("post.noRepost")}</span>}

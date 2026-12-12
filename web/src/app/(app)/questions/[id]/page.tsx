@@ -16,6 +16,7 @@ import { MoreSheet } from "@/components/questions/QuestionSheets";
 import { SaveButton } from "@/components/questions/SaveButton";
 import { AskForm } from "@/components/questions/AskForm";
 import { withPending, type Pending } from "@/components/questions/pending";
+import { MoreIcon as More } from "@/components/kit/Buttons";
 
 /** /questions/{id}: the question, its answers (accepted one pinned) and Reddit-style threaded replies. */
 export default function QuestionPage() {
@@ -53,7 +54,6 @@ function QuestionSkeleton() {
 }
 
 type Sheet = { kind: "answer" } | { kind: "reply"; post: Post } | { kind: "edit"; post: Post } | { kind: "more"; post: Post | null };
-const More = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="4" cy="10" r="1.7" /><circle cx="10" cy="10" r="1.7" /><circle cx="16" cy="10" r="1.7" /></svg>;
 
 function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: CommentSort; onSort: (s: CommentSort) => void }) {
   const router = useRouter();

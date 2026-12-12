@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { CollisionState } from "@/lib/api/matching";
-import { ActionItem, ActionSheet, Avatar, IconButton } from "@/components/kit";
+import { ActionItem, ActionSheet, Avatar, IconButton, MoreIcon } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
 
 /** Collision of the Week: one opt-in weekly intro to someone in a distant field. A featured card with the sunset
@@ -32,7 +32,7 @@ export function CollisionCard({ st, busy, onToggle }: { st: CollisionState; busy
   return (
     <section className="dc-cotw" aria-labelledby="cotw">
       <p className="dc-eyebrow dc-cotw-eyebrow"><Glyph k="bridge" size="sm" /><span className="dc-eyebrow-text">Collision of the week</span></p>
-      <IconButton label="More about weekly intros" icon="⋯" className="dc-cotw-more" aria-haspopup="dialog" onClick={() => setMore(true)} />
+      <IconButton label="More about weekly intros" icon={MoreIcon} className="dc-cotw-more" aria-haspopup="dialog" onClick={() => setMore(true)} />
       <div className="dc-cotw-avatar"><Avatar name={c.display_name} userId={c.user_id} size="lg" ring /></div>
       <div className="dc-cotw-who">
         <h2 id="cotw" className="dc-name"><Link href={href} className="dc-stretch">{c.display_name}</Link></h2>
