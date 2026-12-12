@@ -13,7 +13,7 @@ import { VerifiedImportCard, VisibilityPreview } from "./OnboardingParts";
 import { UnverifiedImportCard } from "./UnverifiedImport";
 import { ChipsInput } from "./profile/ChipsInput";
 import { AutoTextarea } from "./profile/AutoTextarea";
-import { SkeletonGroup, SkeletonShape } from "./kit";
+import { ErrorState, SkeletonGroup, SkeletonShape } from "./kit";
 import { invalidate } from "@/lib/queryCache";
 import { useT, type MessageKey } from "@/lib/i18n";
 import "@/styles/profile.css";
@@ -31,7 +31,8 @@ function draftFrom(p: Profile): Draft {
   return {
     display_name: p.display_name ?? "", bio: p.bio ?? "", fields: p.fields, methods: p.methods, topics: p.topics,
     career_stage: p.career_stage ?? "", goals: p.goals, open_questions: p.open_questions, availability: p.availability ?? "",
-    visibility: Object.fromEntries(VIS_FIELDS.map((f) => [f, p.visibility?.[f] ?? (f === "open_questions" || f === "availability" ? "matches" : "public")])),
+    // Never assume "public" on the client: a field the server did not answer for stays at "matches" (review C4).
+    visibility: Object.fromEntries(VIS_FIELDS.map((f) => [f, p.visibility?.[f] ?? "matches"])),
   };
 }
 
@@ -65,6 +66,10 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
   const [resumed, setResumed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The profile could not be read: nothing is shown or saved (saving defaults would overwrite what the member has,
+  // visibility included) until a retry reads it.
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   const i = CHAPTERS.indexOf(chapter);
   const last = i === CHAPTERS.length - 1;
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
@@ -73,6 +78,7 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
     const ctrl = new AbortController();
     profile.me().then((p) => {
       if (ctrl.signal.aborted) return;
+      setLoadError(null);
       setDraft(draftFrom(p));
       const ob = (p as Profile & { onboarding?: { chapters?: { chapter: Chapter; saved: boolean }[]; resume_chapter?: Chapter | null } }).onboarding;
       const done = new Set((ob?.chapters ?? []).filter((c) => c.saved).map((c) => c.chapter));
@@ -82,13 +88,10 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
         setChapter(ob?.resume_chapter ?? "connect");
       }
     }).catch((e: unknown) => {
-      if (!ctrl.signal.aborted) {
-        setError(e instanceof Error ? e.message : t("ob.saveFailed"));
-        setDraft(draftFrom({ visibility: {}, fields: [], methods: [], topics: [], goals: [], open_questions: [] } as unknown as Profile));
-      }
+      if (!ctrl.signal.aborted) setLoadError(e instanceof Error && e.message ? e.message : t("common.error.load"));
     });
     return () => ctrl.abort();
-  }, [t]);
+  }, [t, attempt]);
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [chapter]);
 
@@ -163,7 +166,8 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
         {resumed && <p role="status" className="alert ob-resumed">{t("ob.resumed")}</p>}
         <p className="lbl">{t("ob.chapterOf", { i: i + 1, n: CHAPTERS.length })}</p>
         <h1 id="ob-title">{t(`ob.ch.${chapter}` as MessageKey)}</h1>
-        {!draft ? <Loading /> : (
+        {!draft ? (loadError ? <ErrorState message={loadError} retryLabel={t("common.retry")}
+          onRetry={() => { setLoadError(null); setAttempt((n) => n + 1); }} /> : <Loading />) : (
           <>
             {chapter === "you" && (
               <>
@@ -227,7 +231,7 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
                     <div className="st-vis">
                       {VIS_FIELDS.map((f) => (
                         <VisibilitySelect key={f} id={`vis-${f}`} label={t(`field.${f}` as MessageKey)}
-                          value={(draft.visibility[f] ?? "public") as Visibility}
+                          value={(draft.visibility[f] ?? "matches") as Visibility}
                           onChange={(v) => set({ visibility: { ...draft.visibility, [f]: v } })} />
                       ))}
                     </div>

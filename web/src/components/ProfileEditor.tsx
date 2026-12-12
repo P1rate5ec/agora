@@ -47,7 +47,7 @@ export function ProfileEditor({ initial, onSaved, onCancel, focus }: {
   const tax = useApi(() => Promise.all((["fields", "methods", "topics"] as const).map((k) => profile.taxonomy(k).then((r) => r.items).catch(() => []))));
   const dirty = useMemo(() => JSON.stringify(p) !== JSON.stringify(initial), [p, initial]);
   const set = (patch: Partial<Profile>) => setP((x) => ({ ...x, ...patch }));
-  const vis = (f: ProfileField): Visibility => p.visibility?.[f] ?? "public";
+  const vis = (f: ProfileField): Visibility => p.visibility?.[f] ?? "matches";
   const setVis = (f: ProfileField) => (v: Visibility) => set({ visibility: { ...p.visibility, [f]: v } });
   const V = (f: ProfileField, label: string) => (
     <VisibilitySelect compact id={`pe-vis-${f}`} label={label} value={vis(f)} onChange={setVis(f)} />

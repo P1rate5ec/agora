@@ -65,7 +65,7 @@ export function PrivacySection({ initial }: { initial: Profile }) {
       <p className="small muted">{t("settings.privacy.intro")}</p>
       <div className="st-vis">
         {VIS_FIELDS.map((f) => (
-          <VisibilitySelect key={f} id={`set-vis-${f}`} label={t(`field.${f}` as MessageKey)} value={vis[f] ?? "public"} onChange={(v) => setVis({ ...vis, [f]: v })} />
+          <VisibilitySelect key={f} id={`set-vis-${f}`} label={t(`field.${f}` as MessageKey)} value={vis[f] ?? "matches"} onChange={(v) => setVis({ ...vis, [f]: v })} />
         ))}
       </div>
       <div className="st-actions"><button className="btn btn-primary" type="submit" disabled={busy}>{t("settings.privacy.save")}</button></div>
