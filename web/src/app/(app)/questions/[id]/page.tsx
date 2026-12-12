@@ -2,14 +2,18 @@
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { communityLabel, COMMENT_SORTS, questions, type CommentSort, type Post, type QuestionFull } from "@/lib/api/questions";
+import { COMMENT_SORTS, questions, type CommentSort, type Post, type QuestionFull } from "@/lib/api/questions";
 import { useApi } from "@/lib/useApi";
 import { invalidate } from "@/lib/queryCache";
-import { EmptyState, ErrorState, IconButton, Skeleton, SkeletonGroup, SkeletonShape, toast, useTopBarTitle } from "@/components/kit";
+import {
+  Chips, EmptyState, ErrorState, IconButton, SectionHeading, Skeleton, SkeletonGroup, SkeletonShape, toast, useTopBarBack, useTopBarTitle,
+} from "@/components/kit";
+import { Glyph } from "@/components/Glyph";
 import { AuthorLine, Body, CommunityLinks, FieldLinks, StatusBadge, VotePill, errText } from "@/components/questions/parts";
 import { findPost, PostNode, type PostAction } from "@/components/questions/Thread";
 import { ComposerSheet, restoreDraft } from "@/components/questions/Composer";
-import { MoreSheet, shareLink } from "@/components/questions/QuestionSheets";
+import { MoreSheet } from "@/components/questions/QuestionSheets";
+import { SaveButton } from "@/components/questions/SaveButton";
 import { AskForm } from "@/components/questions/AskForm";
 import { withPending, type Pending } from "@/components/questions/pending";
 
@@ -18,7 +22,10 @@ export default function QuestionPage() {
   const { id } = useParams<{ id: string }>();
   const [sort, setSort] = useState<CommentSort>("best");
   const res = useApi(() => questions.get(id, sort), [id, sort]);
-  useTopBarTitle(res.data?.community ? communityLabel(res.data.community.slug) : "Question");
+  // M45: the community's name in sentence case (the bar sets its own case), never "a/slug"; back goes to where you came.
+  const c = res.data?.community;
+  useTopBarTitle(c?.name || "Question");
+  useTopBarBack(c ? { href: `/questions?c=${encodeURIComponent(c.slug)}`, label: c.name || "Community" } : { href: "/questions", label: "Q&A" });
   if (res.error) {
     if (res.error === "question not found") {
       return <EmptyState glyph="lack" title="Question not found" text="It does not exist, was deleted, or you can't see it."
@@ -46,7 +53,6 @@ function QuestionSkeleton() {
 }
 
 type Sheet = { kind: "answer" } | { kind: "reply"; post: Post } | { kind: "edit"; post: Post } | { kind: "more"; post: Post | null };
-const Share = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M10 3v10M6 7l4-4 4 4M4 12v4h12v-4" /></svg>;
 const More = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="4" cy="10" r="1.7" /><circle cx="10" cy="10" r="1.7" /><circle cx="16" cy="10" r="1.7" /></svg>;
 
 function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: CommentSort; onSort: (s: CommentSort) => void }) {
@@ -123,12 +129,9 @@ function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: Comm
 
   return (
     <div className="q-page">
-      <nav className="q-crumbs small" aria-label="Breadcrumb">
-        <Link href="/questions" className="q-back">← Q&A</Link>
-        {q.community && <><span aria-hidden="true">/</span><CommunityLinks items={[q.community]} /></>}
-      </nav>
       <article className="q-question" aria-labelledby="q-title">
         <div className="q-card-top small">
+          {q.community && <CommunityLinks items={[q.community]} />}
           <FieldLinks fields={q.fields} />
           {q.audience !== "members" && <span className="q-aud">{q.audience === "group" ? `Group: ${q.group?.name ?? ""}` : "Connections only"}</span>}
           <StatusBadge answered={q.answered} status={q.status} />
@@ -149,12 +152,13 @@ function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: Comm
           <div className="q-bar">
             <VotePill score={q.score} myVote={q.my_vote} disabled={!q.can.vote} label="this question" onVote={(v) => questions.vote(q.id, v)} />
             {q.can.follow && (
-              <button type="button" className={`q-act q-follow press${following ? " is-on" : ""}`} aria-pressed={following} onClick={follow}>
-                {following ? "Following" : "Follow"}
+              <button type="button" className={`q-act q-follow press${following ? " is-on" : ""}`} aria-pressed={following} onClick={follow}
+                aria-label="Follow this question" title={following ? "Following: you hear about new answers" : "Follow: hear about new answers"}>
+                <Glyph k="ear" size="sm" /><span className="q-follow-text">{following ? "Following" : "Follow"}</span>
               </button>
             )}
             <span className="q-bar-gap" />
-            <IconButton label="Share link" icon={Share} onClick={() => void shareLink(`/questions/${encodeURIComponent(q.id)}`, q.title)} />
+            {(q.can.save ?? q.saved !== undefined) && <SaveButton id={q.id} saved={!!q.saved} title={q.title} />}
             <IconButton label="More actions for this question" icon={More} aria-haspopup="dialog" onClick={() => setSheet({ kind: "more", post: null })} />
           </div>
         )}
@@ -169,20 +173,14 @@ function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: Comm
       ) : null}
 
       <section aria-label="Answers" className="q-answers">
-        <div className="q-answers-head">
-          <h2 className="section-h">{q.answer_count} answer{q.answer_count === 1 ? "" : "s"}</h2>
-          {total > 1 && (
-            <div className="q-chiprow q-fade" role="group" aria-label="Sort answers" data-scroll-x="">
-              {COMMENT_SORTS.map((s) => (
-                <button key={s.id} type="button" className={`q-chip q-chip-sm press${sort === s.id ? " is-on" : ""}`} aria-pressed={sort === s.id}
-                  onClick={() => onSort(s.id)}>{s.label}</button>
-              ))}
-            </div>
-          )}
-        </div>
+        <SectionHeading glyph="answer">{q.answer_count === 0 ? "Answers" : `${q.answer_count} answer${q.answer_count === 1 ? "" : "s"}`}</SectionHeading>
+        {total > 1 && (
+          <Chips className="q-answer-sort" label="Sort answers" value={sort} onChange={(id) => onSort(id as CommentSort)}
+            items={COMMENT_SORTS.map((s) => ({ id: s.id, label: s.label }))} />
+        )}
         {focused ? (
           <>
-            <button type="button" className="q-continue q-continue-back press" onClick={() => setFocus(null)}>← Back to the full thread</button>
+            <button type="button" className="q-continue q-continue-back press" onClick={() => setFocus(null)}><span aria-hidden="true">‹ </span>Back to the full thread</button>
             <ul className="q-tree q-root">
               <PostNode post={focused} q={q} level={0} flash={flash} onAction={onAction} onAccept={accept} onContinue={(p) => setFocus(p.id)} />
             </ul>

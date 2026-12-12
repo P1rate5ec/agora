@@ -1,0 +1,82 @@
+/* Reputation page (Radiants and the cosmic ladder), split out of questions.css. Imported by the reputation page. */
+/* ---------- reputation (Radiants and the cosmic ladder) ---------- */
+.rep-page { max-width: 820px; }
+.rep-body > .rep-hero + .rep-vis { margin-top: calc(var(--space-6) * -1 + var(--space-3)); }
+.rep-body { display: flex; flex-direction: column; gap: var(--space-6); }
+.rep-hero { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3) var(--space-5); align-items: center;
+  padding: var(--space-5); border: 1px solid var(--line-2); border-radius: var(--radius-card);
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--primary) 14%, transparent), transparent 55%); }
+.rep-hero-badge { display: grid; place-items: center; width: 132px; height: 132px; border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--primary) 16%, transparent), transparent 70%); }
+.rep-hero-text { min-width: 0; }
+.rep-kicker { margin: 0; font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); }
+.rep-rank { margin: 4px 0; font-size: 26px; line-height: 1.2; text-transform: none; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.rep-total { margin: 0; font-size: 14px; }
+.rep-total strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.rep-progress, .rep-plain { grid-column: 1 / -1; margin: 0; }
+.rep-bar { height: 10px; border-radius: 5px; background: var(--line-1); overflow: hidden; }
+.rep-bar-fill { display: block; height: 100%; width: 100%; transform-origin: left center; border-radius: 5px;
+  background: linear-gradient(90deg, var(--primary), var(--pink)); transition: transform 900ms var(--ease-out); }
+.rep-next { display: flex; justify-content: space-between; gap: var(--space-3); margin: 6px 0 0; }
+.rep-sec { display: flex; flex-direction: column; gap: var(--space-3); }
+.rep-sec .gh { margin: 0; }
+.rep-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-2); margin: 0; }
+.rep-tile { border: 1px solid var(--line-2); border-radius: var(--radius); padding: var(--space-3); display: flex; flex-direction: column; gap: 4px; }
+.rep-tile dt { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+.rep-tile dd { margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.rep-num { font-size: 22px; font-variant-numeric: tabular-nums; }
+.rep-help { line-height: 1.4; }
+.rep-list { display: flex; flex-direction: column; }
+.rep-row { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-bottom: 1px solid var(--line-1); }
+.rep-row:last-child { border-bottom: 0; }
+.rep-row-main { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--space-2); min-width: 0; }
+.rep-row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
+.rep-plus { color: var(--green); font-variant-numeric: tabular-nums; }
+.rep-minus { color: var(--pink); font-variant-numeric: tabular-nums; }
+.rep-awards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--space-3); }
+.rep-award { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: var(--space-4); border: 1px solid var(--line-2);
+  border-radius: var(--radius-card); background: linear-gradient(160deg, color-mix(in srgb, var(--orange) 9%, transparent), transparent 60%); }
+.rep-award.is-hidden { opacity: 0.7; background: none; border-style: dashed; }
+.rep-award-glyph { color: var(--orange); }
+.rep-award-name { font-size: 15px; }
+.rep-award-note { overflow-wrap: anywhere; }
+.rep-award .btn { margin-top: auto; margin-left: calc(var(--space-3) * -1); }
+.rep-ladder .ladder-row.is-tier .ladder-tier { color: var(--primary); font-weight: 600; }
+.rep-ladder .ladder-step.is-done { opacity: 0.9; }
+.rep-page .card { border-radius: var(--radius-card); }
+@media (max-width: 560px) {
+  .rep-hero { grid-template-columns: 1fr; justify-items: center; text-align: center; padding: var(--space-5) var(--space-4); }
+  .rep-hero-badge { width: 120px; height: 120px; }
+  .rep-progress, .rep-plain { text-align: left; justify-self: stretch; }
+  .rep-tiles { grid-template-columns: 1fr; gap: 0; border: 1px solid var(--line-2); border-radius: var(--radius-card); padding: 0 var(--space-4); }
+  .rep-tile { border: 0; border-bottom: 1px solid var(--line-1); border-radius: 0; padding: var(--space-3) 0; display: grid;
+    grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--space-3); }
+  .rep-tile:last-child { border-bottom: 0; }
+  .rep-tile dd { display: contents; }
+  .rep-tile .rep-num { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 20px; }
+  .rep-tile .rep-help { grid-column: 1; grid-row: 2; }
+  .rep-awards { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="allow"]) .rep-bar-fill { transition: none; } }
+:root[data-motion="reduce"] .rep-bar-fill { transition: none; }
+/* Who sees your rank: a settings row that leads to Settings > Privacy. */
+.rep-vis { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line-1); border-radius: var(--radius-card); color: var(--text); text-decoration: none; }
+.rep-vis > .glyph { color: var(--muted); }
+.rep-vis-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.rep-vis-chev { color: var(--muted); font-size: 18px; }
+@media (hover: hover) { .rep-vis:hover { border-color: var(--line-2); background: var(--surface); } }
+/* The ladder near you: this step and the next two; the whole ladder opens in a sheet. */
+.rep-link { min-height: 44px; padding: 0 var(--space-2); margin-right: calc(var(--space-2) * -1); border: 0; background: none;
+  color: var(--primary); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+@media (hover: hover) { .rep-link:hover { color: var(--text); } }
+.rep-near { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.rep-near-step { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-4) var(--space-2);
+  border: 1px solid var(--line-1); border-radius: var(--radius-card); text-align: center; min-width: 0; }
+.rep-near-step.is-here { border-color: color-mix(in srgb, var(--primary) 55%, transparent); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.rep-near-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+@media (max-width: 420px) {
+  .rep-near { grid-template-columns: minmax(0, 1fr); }
+  .rep-near-step { flex-direction: row; text-align: left; padding: var(--space-3); }
+}
+.rep-ladder .ladder-step .small { font-size: 11px; }

@@ -3,8 +3,7 @@
 // admin tools, clearly apart. Report opens in the same sheet.
 import { useState } from "react";
 import { questions, type Post, type QuestionFull } from "@/lib/api/questions";
-import { ConfirmButton } from "@/components/Confirm";
-import { ActionItem as Item, ActionList, BottomSheet, toast } from "@/components/kit";
+import { ActionItem as Item, ActionNote, ActionSheet, BottomSheet, toast } from "@/components/kit";
 import { ReportForm } from "./parts";
 import { ModTools } from "./ModTools";
 
@@ -25,20 +24,23 @@ export async function shareLink(path: string, title: string): Promise<void> {
 }
 
 
-/** More actions for the question (post = null) or one post. */
+/** More actions for the question (post = null) or one post: a kit ActionSheet (52px rows, kanji, destructive rows
+ * last). Delete asks once more in the same sheet; Report opens its form in the same sheet. Community admin tools sit
+ * below, set apart. Nothing here shows who wrote an anonymous post. */
 export function MoreSheet({ q, post, open, onClose, onEdit, onDeleted, onChanged }: {
   q: QuestionFull; post: Post | null; open: boolean; onClose: () => void;
   onEdit: () => void; onDeleted: () => Promise<void> | void; onChanged: (next: QuestionFull | null) => void;
 }) {
-  const [reporting, setReporting] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
+  const [mode, setMode] = useState<"menu" | "report" | "delete">("menu");
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
   const kind = post ? (post.kind === "answer" ? "answer" : "reply") : "question";
   const can = post ? post.can : q.can;
   const mine = post ? post.mine : q.mine;
   const removed = post ? post.status === "removed" : q.status === "removed";
   const gone = post ? post.status !== "visible" : q.status === "deleted";
-  const close = () => { setReporting(false); setNote(null); setErr(null); onClose(); };
+  const close = () => { setMode("menu"); setErr(null); setNote(null); onClose(); };
   const path = `/questions/${encodeURIComponent(q.id)}${post ? `#p-${post.id}` : ""}`;
 
   async function run(fn: () => Promise<QuestionFull | null>) {
@@ -49,40 +51,54 @@ export function MoreSheet({ q, post, open, onClose, onEdit, onDeleted, onChanged
       setErr(e instanceof Error && e.message ? e.message : "That did not work. Try again.");
     }
   }
+  async function del() {
+    setBusy(true);
+    setErr(null);
+    try { await onDeleted(); close(); } catch (e) { setErr(e instanceof Error ? e.message : "Could not delete."); } finally { setBusy(false); }
+  }
 
-  return (
-    <BottomSheet open={open} onClose={close} title={reporting ? `Report this ${kind}` : `This ${kind}`}
-      description={reporting ? "Moderators will look at it. The author is not told who reported." : undefined} width={440}>
-      {reporting ? (
+  const title = mode === "report" ? `Report this ${kind}` : mode === "delete" ? `Delete this ${kind}?` : `This ${kind}`;
+  const description = mode === "report" ? "Moderators will look at it. The author is not told who reported."
+    : mode === "delete" ? (post ? "The text is erased for good, not archived." : "Its text is erased for good.") : undefined;
+
+  if (mode === "report") {
+    return (
+      <BottomSheet open={open} onClose={close} title={title} description={description} width={440}>
         <ReportForm onSend={(r, d) => (post ? questions.reportPost(post.id, r, d) : questions.report(q.id, r, d))}
-          onDone={(m) => { setNote(m); setReporting(false); toast({ message: m, tone: "success" }); }} />
-      ) : (
-        <ActionList>
-          {!gone && <Item glyph="send" onClick={() => { close(); void shareLink(path, q.title); }}>Share link</Item>}
-          {can.edit && !gone && <Item glyph="write" onClick={() => { close(); onEdit(); }}>Edit</Item>}
-          {!post && q.can.close && (
-            <Item glyph={q.status === "open" ? "shut" : "open"} onClick={() => { void run(() => questions.close(q.id, q.status === "open")); close(); }}>
-              {q.status === "open" ? "Close to new answers" : "Reopen to new answers"}
-            </Item>
-          )}
-          {can.delete && post?.status !== "deleted" && (
-            <li className="q-sheet-confirm">
-              <ConfirmButton label="Delete" className="btn-sm"
-                question={post ? "Delete this for good? The text is erased, not archived." : "Delete this question? Its text is erased for good."}
-                yesLabel="Delete" onConfirm={async () => {
-                  try { await onDeleted(); close(); } catch (e) { setErr(e instanceof Error ? e.message : "Could not delete."); }
-                }} />
-            </li>
-          )}
-          {!mine && !gone && <Item glyph="report" danger onClick={() => setReporting(true)}>Report</Item>}
-          {note && <li><p role="status" className="small muted">{note}</p></li>}
-          {err && <li><p role="alert" className="alert alert-error small">{err}</p></li>}
-          {can.moderate && q.community && (
-            <li><ModTools slug={q.community.slug} kind={post ? "post" : "question"} targetId={post ? post.id : q.id} removed={removed}
-              onDone={() => void run(() => questions.get(q.id, q.comment_sort))} /></li>
-          )}
-        </ActionList>
+          onDone={(m) => { toast({ message: m, tone: "success" }); setNote(m); setMode("menu"); }} />
+      </BottomSheet>
+    );
+  }
+  if (mode === "delete") {
+    return (
+      <BottomSheet open={open} onClose={close} title={title} description={description} width={440}
+        footer={(
+          <div className="q-sheet-foot">
+            <button type="button" className="btn btn-ghost" onClick={() => setMode("menu")}>Cancel</button>
+            <button type="button" className="btn btn-danger" disabled={busy} onClick={() => void del()}>{busy ? "Deleting…" : "Delete"}</button>
+          </div>
+        )}>
+        {err && <p role="alert" className="alert alert-error small">{err}</p>}
+      </BottomSheet>
+    );
+  }
+  return (
+    <ActionSheet open={open} onClose={close} title={title} listLabel={`Actions for this ${kind}`}>
+      {!gone && <Item glyph="send" onClick={() => { close(); void shareLink(path, q.title); }}>Share link</Item>}
+      {can.edit && !gone && <Item glyph="write" onClick={() => { close(); onEdit(); }}>Edit</Item>}
+      {!post && q.can.close && (
+        <Item glyph={q.status === "open" ? "shut" : "open"} onClick={() => { void run(() => questions.close(q.id, q.status === "open")); close(); }}>
+          {q.status === "open" ? "Close to new answers" : "Reopen to new answers"}
+        </Item>
       )}
-    </BottomSheet>
+      {note && <ActionNote glyph="done"><span role="status">{note}</span></ActionNote>}
+      {!mine && !gone && !note && <Item glyph="report" danger onClick={() => setMode("report")}>Report</Item>}
+      {can.delete && post?.status !== "deleted" && <Item glyph="erase" danger onClick={() => setMode("delete")}>Delete</Item>}
+      {err && <li><p role="alert" className="alert alert-error small">{err}</p></li>}
+      {can.moderate && q.community && (
+        <li className="q-sheet-mod"><ModTools slug={q.community.slug} kind={post ? "post" : "question"} targetId={post ? post.id : q.id} removed={removed}
+          onDone={() => void run(() => questions.get(q.id, q.comment_sort))} /></li>
+      )}
+    </ActionSheet>
   );
 }

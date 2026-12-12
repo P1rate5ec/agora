@@ -5,8 +5,9 @@
 import { useEffect, useRef, useState } from "react";
 import { reputation, sourceLabel, type Award, type Credit, type MyReputation } from "@/lib/api/reputation";
 import { useApi } from "@/lib/useApi";
+import { formatNumber } from "@/lib/format";
 import { StatusTag, timeAgo } from "@/components/ui";
-import { EmptyState, pop, toast } from "@/components/kit";
+import { BottomSheet, EmptyState, SectionHeading, pop, toast } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
 import { CosmicBadge, LEVELS, TIERS } from "./CosmicBadge";
 
@@ -33,14 +34,14 @@ export function RankHero({ d }: { d: MyReputation }) {
       <div className="rep-hero-text">
         <p className="rep-kicker">Your rank · step {r.step} of {r.steps}</p>
         <h2 id="rank-h" className="rep-rank">{r.name}</h2>
-        <p className="rep-total"><strong>{r.radiants.toLocaleString()}</strong> Radiants
+        <p className="rep-total"><strong>{formatNumber(r.radiants)}</strong> Radiants
           {r.parsecs > 0 && <span className="muted"> · {r.parsecs} {r.parsecs === 1 ? "parsec" : "parsecs"}</span>}</p>
       </div>
       <div className="rep-progress">
         {r.next_at !== null ? (
           <>
             <ProgressBar pct={pct} label={`Progress to ${r.next_name}`} />
-            <p className="small rep-next"><span>{(r.next_at - r.radiants).toLocaleString()} Radiants to <strong>{r.next_name}</strong></span>
+            <p className="small rep-next"><span>{formatNumber(r.next_at - r.radiants)} Radiants to <strong>{r.next_name}</strong></span>
               <span className="muted" aria-hidden="true">{pct}%</span></p>
           </>
         ) : <p className="small">The top of the ladder. Finn salutes you.</p>}
@@ -69,12 +70,12 @@ export function Breakdown({ b }: { b: NonNullable<MyReputation["radiants"]> }) {
   ];
   return (
     <section aria-labelledby="rad-h" className="rep-sec">
-      <h2 id="rad-h" className="gh"><Glyph k="point" />Where your Radiants come from</h2>
+      <SectionHeading glyph="point" id="rad-h">Where Radiants come from</SectionHeading>
       <dl className="rep-tiles">
         {rows.map(([label, n, help]) => (
           <div key={label} className="rep-tile">
             <dt>{label}</dt>
-            <dd><strong className="rep-num">{n.toLocaleString()}</strong><span className="small muted rep-help">{help}</span></dd>
+            <dd><strong className="rep-num">{formatNumber(n)}</strong><span className="small muted rep-help">{help}</span></dd>
           </div>
         ))}
       </dl>
@@ -85,7 +86,7 @@ export function Breakdown({ b }: { b: NonNullable<MyReputation["radiants"]> }) {
 export function Recent({ items }: { items: Credit[] }) {
   return (
     <section className="rep-sec" aria-labelledby="recent-h">
-      <h2 id="recent-h" className="gh"><Glyph k="ledger" />Help and awards</h2>
+      <SectionHeading glyph="ledger" id="recent-h">Help and awards</SectionHeading>
       <p className="small muted rep-plain">Votes are counted live in the totals above; this list shows confirmed help and awards.</p>
       {items.length === 0 ? (
         <EmptyState compact glyph="help" title="Nothing here yet" text="Help someone and have it accepted, or receive an award."
@@ -114,7 +115,7 @@ export function Recent({ items }: { items: Credit[] }) {
 export function Awards({ awards, left, onChange }: { awards: Award[]; left: number; onChange: (a: Award) => void }) {
   return (
     <section className="rep-sec" aria-labelledby="awards-h">
-      <h2 id="awards-h" className="gh"><Glyph k="seal" />Awards</h2>
+      <SectionHeading glyph="seal" id="awards-h">Awards</SectionHeading>
       <p className="small muted rep-plain">You have {left} of 3 peer awards left to give this week. You choose which awards show on your profile.</p>
       {awards.length === 0 ? <EmptyState compact glyph="seal" title="No awards yet" text="Members and group staff can give you one for help that mattered." /> : (
         <ul className="plain rep-awards">{awards.map((a) => <AwardTile key={a.id} a={a} onChange={onChange} />)}</ul>
@@ -154,33 +155,52 @@ function AwardTile({ a, onChange }: { a: Award; onChange: (a: Award) => void }) 
   );
 }
 
-/** All 25 steps: moon, planet, star, nebula, galaxy, each with 0-4 orbit rings. */
+/** The cosmic ladder (M53): where you are and the next two steps, with the Radiants each needs; "See the whole ladder"
+ * opens all 25 steps in a sheet. */
 export function Ladder({ step }: { step: number }) {
   const lad = useApi(() => reputation.ladder());
+  const [all, setAll] = useState(false);
+  const need = (n: number) => lad.data?.steps[n - 1]?.radiants;
+  const near = [step, step + 1, step + 2].filter((n) => n >= 1 && n <= TIERS.length * LEVELS.length);
+  const name = (n: number) => `${TIERS[Math.floor((n - 1) / 5)]} · ${LEVELS[(n - 1) % 5]}`;
   return (
     <section className="rep-sec" aria-labelledby="ladder-h">
-      <h2 id="ladder-h" className="gh"><Glyph k="honor" />The cosmic ladder</h2>
-      <p className="small muted rep-plain">Each tier is a bigger thing in space. Each level adds an orbit ring.
-        Radiants can go down with downvotes, like karma, but your badge keeps the highest step you reached.</p>
-      <div className="ladder rep-ladder" role="list">
-        {TIERS.map((tier, t) => (
-          <div key={tier} className={`ladder-row${Math.floor((step - 1) / 5) === t ? " is-tier" : ""}`} role="listitem" aria-label={tier}>
-            <span className="ladder-tier">{tier}</span>
-            {LEVELS.map((level, l) => {
-              const n = t * 5 + l + 1;
-              const need = lad.data?.steps[n - 1]?.radiants;
-              return (
-                <span key={level} className={`ladder-step${n === step ? " is-here" : ""}${n > step ? " is-ahead" : ""}${n < step ? " is-done" : ""}`}
-                  aria-current={n === step ? "step" : undefined}>
-                  <CosmicBadge step={n} size={40} label={`${tier} · ${level}`} />
-                  <span className="small">{level}</span>
-                  {need !== undefined && <span className="small muted">{need.toLocaleString()}</span>}
-                </span>
-              );
-            })}
-          </div>
+      <SectionHeading glyph="honor" id="ladder-h"
+        action={<button type="button" className="rep-link press" aria-haspopup="dialog" onClick={() => setAll(true)}>See the whole ladder ›</button>}>
+        The cosmic ladder
+      </SectionHeading>
+      <ol className="rep-near" aria-label="Your step and the next two">
+        {near.map((n) => (
+          <li key={n} className={`rep-near-step${n === step ? " is-here" : ""}`} aria-current={n === step ? "step" : undefined}>
+            <CosmicBadge step={n} size={48} label="" />
+            <span className="rep-near-text">
+              <strong>{name(n)}</strong>
+              <span className="small muted">{n === step ? "You are here" : need(n) !== undefined ? `${formatNumber(need(n)!)} Radiants` : `Step ${n}`}</span>
+            </span>
+          </li>
         ))}
-      </div>
+      </ol>
+      <BottomSheet open={all} onClose={() => setAll(false)} title="The cosmic ladder" width={640}
+        description="Each tier is a bigger thing in space; each level adds an orbit ring. Your badge keeps the highest step you reached.">
+        <div className="ladder rep-ladder" role="list">
+          {TIERS.map((tier, t) => (
+            <div key={tier} className={`ladder-row${Math.floor((step - 1) / 5) === t ? " is-tier" : ""}`} role="listitem" aria-label={tier}>
+              <span className="ladder-tier">{tier}</span>
+              {LEVELS.map((level, l) => {
+                const n = t * 5 + l + 1;
+                return (
+                  <span key={level} className={`ladder-step${n === step ? " is-here" : ""}${n > step ? " is-ahead" : ""}${n < step ? " is-done" : ""}`}
+                    aria-current={n === step ? "step" : undefined}>
+                    <CosmicBadge step={n} size={40} label={`${tier} · ${level}`} />
+                    <span className="small">{level}</span>
+                    {need(n) !== undefined && <span className="small muted">{formatNumber(need(n)!)}</span>}
+                  </span>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </BottomSheet>
     </section>
   );
 }

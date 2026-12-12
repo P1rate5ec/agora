@@ -2,7 +2,7 @@
 // Writing answers and replies: a composer (with the anonymous toggle and what it means) that lives in a BottomSheet
 // on phones and a centred dialog on desktop.
 import { useState, type FormEvent } from "react";
-import { BottomSheet } from "@/components/kit";
+import { BottomSheet, SwitchRow } from "@/components/kit";
 import { errText } from "./parts";
 
 /** What "anonymous" means, said the same way everywhere a member can post anonymously. */
@@ -46,11 +46,7 @@ export function Composer({ placeholder, submitLabel, maxLength, allowAnonymous, 
         <span className={left < 100 ? "q-warn" : "muted"} aria-hidden="true">{left.toLocaleString()}</span>
       </div>
       {allowAnonymous && (
-        <label className="q-switch">
-          <input type="checkbox" role="switch" checked={anon} onChange={(e) => setAnon(e.target.checked)} />
-          <span className="q-switch-track" aria-hidden="true" />
-          <span className="q-switch-text"><span>Post anonymously</span><span className="small muted">{ANON_HINT}</span></span>
-        </label>
+        <SwitchRow className="q-anon-row" label="Post anonymously" hint={ANON_HINT} checked={anon} onChange={(e) => setAnon(e.target.checked)} />
       )}
       {err && <p role="alert" className="alert alert-error small">{err}</p>}
       <div className="q-composer-acts">

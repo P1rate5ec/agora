@@ -3,6 +3,7 @@ import Link from "next/link";
 import { questions, type QuestionBrief } from "@/lib/api/questions";
 import { SkeletonGroup, SkeletonShape } from "@/components/kit";
 import { AuthorLine, CommunityLinks, FieldLinks, StatusBadge, VotePill } from "./parts";
+import { SaveButton } from "./SaveButton";
 
 /** One row of the list: vote column, community, title (the hero), excerpt, author, age, answer count, status. The
  * whole card is tappable through the title link's stretched hit area; inner links and the vote pill sit above it. */
@@ -11,8 +12,11 @@ export function QuestionCard({ q }: { q: QuestionBrief }) {
   const n = q.answer_count;
   return (
     <article className={`q-card${q.answered ? " is-solved" : ""}`} aria-labelledby={`qt-${q.id}`}>
-      <VotePill vertical score={q.score} myVote={q.my_vote} disabled={q.mine || (q.status !== "open" && q.status !== "closed")}
-        label={`the question ${q.title}`} onVote={(v) => questions.vote(q.id, v)} />
+      <div className="q-card-side">
+        <VotePill vertical score={q.score} myVote={q.my_vote} disabled={q.mine || (q.status !== "open" && q.status !== "closed")}
+          label={`the question ${q.title}`} onVote={(v) => questions.vote(q.id, v)} />
+        {q.saved !== undefined && <SaveButton key={String(q.saved)} id={q.id} saved={q.saved} title={q.title} />}
+      </div>
       <div className="q-card-main">
         <div className="q-card-top small">
           <CommunityLinks items={q.communities} />
@@ -29,7 +33,7 @@ export function QuestionCard({ q }: { q: QuestionBrief }) {
           <AuthorLine author={q.author} at={q.created_at} edited={q.edited_at} />
           <span className="q-card-stats small">
             <StatusBadge answered={q.answered} status={q.status} />
-            <span className={`q-count${n === 0 ? " is-zero" : ""}`}>{n} answer{n === 1 ? "" : "s"}</span>
+            <span className={`q-count${n === 0 ? " is-zero" : ""}`}>{n === 0 ? "No answers yet" : `${n} answer${n === 1 ? "" : "s"}`}</span>
           </span>
         </div>
         {q.tags.length > 0 && (

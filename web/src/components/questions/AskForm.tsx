@@ -3,6 +3,7 @@
 // thread first. Audience and anonymity are fixed once asked (the server refuses to change them), so editing hides them.
 // A new question's draft is kept in memory (this tab only, never stored) until it is posted.
 import { Select } from "@/components/kit/Select";
+import { SwitchRow } from "@/components/kit";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { communityLabel, questions, type Audience, type QuestionFull, type Similar } from "@/lib/api/questions";
@@ -123,8 +124,8 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
       <div className="field">
         <label htmlFor="q-ask-body">Details (optional)</label>
         <textarea id="q-ask-body" rows={6} value={body} maxLength={10000} onChange={(e) => setBody(e.target.value)}
-          placeholder="Context, what you tried, what would count as an answer. Put code between ``` lines." />
-        <span className="hint">Don&apos;t paste anything you are not ready to share with the audience below. Edits replace the old text; no history is kept.</span>
+          placeholder="Context, what you tried, what would count as an answer." />
+        <span className="hint">Code goes between two lines of three backticks (```).</span>
       </div>
       <div className="field">
         <span className="q-label" id="q-ask-community-l">Community</span>
@@ -187,11 +188,8 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
             {show("group") && <span className="hint q-field-err">{show("group")}</span>}
             <span className="hint">This can&apos;t be changed later. Questions are never public on the web.</span>
           </fieldset>
-          <label className="q-switch">
-            <input type="checkbox" role="switch" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
-            <span className="q-switch-track" aria-hidden="true" />
-            <span className="q-switch-text"><span>Ask anonymously</span><span className="small muted">{ASK_ANON_HINT}</span></span>
-          </label>
+          <SwitchRow className="q-anon-row" label="Ask anonymously" hint={ASK_ANON_HINT} checked={anonymous}
+            onChange={(e) => setAnonymous(e.target.checked)} />
         </>
       )}
       {err && <p role="alert" className="alert alert-error">{err}</p>}

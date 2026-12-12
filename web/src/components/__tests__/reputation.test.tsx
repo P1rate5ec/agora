@@ -57,7 +57,13 @@ describe("Your reputation page", () => {
     expect(screen.getByText(/Radiants to/)).toHaveTextContent(/Radiants to Encyclopedist · Delta-V/);
     expect(screen.getByText("Post Radiants")).toBeInTheDocument();
     expect(screen.getByText("342")).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: "Bombadil · Parallax" })).toBeInTheDocument();  // the full ladder
+    // the ladder shows the next steps; the whole ladder opens in a sheet
+    expect(screen.queryByRole("img", { name: "Bombadil · Parallax" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /See the whole ladder/ }));
+    expect(await screen.findByRole("img", { name: "Bombadil · Parallax" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    // who sees the rank is set in Settings > Privacy
+    expect(screen.getByRole("link", { name: /Who sees your rank/ })).toHaveAttribute("href", "/settings/privacy");
     expect(screen.getByText("An assist you gave was accepted")).toBeInTheDocument();
     expect(screen.getByText("Rescued the cohort analysis.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Hide from profile/ }));

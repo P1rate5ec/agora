@@ -15,14 +15,18 @@ export function CommunityPicker({ value, options, onChange, loading }: {
   const choose = (slug: string) => { onChange(slug); setOpen(false); setFind(""); };
   return (
     <>
-      <button type="button" className="q-picker press" aria-haspopup="dialog" aria-labelledby="q-ask-community-l q-ask-community-v"
-        onClick={() => setOpen(true)} disabled={loading}>
-        <span id="q-ask-community-v" className="q-picker-value">
-          {value ? <><strong>{communityLabel(value)}</strong>{current && <span className="muted"> · {current.name}</span>}</>
-            : <span className="muted">No community (all members&apos; feed)</span>}
-        </span>
-        <span aria-hidden="true" className="q-picker-caret">▾</span>
-      </button>
+      {/* Looks like every kit Select (S11); it opens a searchable sheet because the list can be long. */}
+      <span className="kit-select">
+        <button type="button" className="kit-select-btn" aria-haspopup="dialog" aria-labelledby="q-ask-community-l q-ask-community-v"
+          onClick={() => setOpen(true)} disabled={loading}>
+          <span id="q-ask-community-v" className={`kit-select-value${value ? "" : " is-placeholder"}`}>
+            {value ? <>{communityLabel(value)}{current && <span className="muted"> · {current.name}</span>}</> : "No community (all members' feed)"}
+          </span>
+          <svg className="kit-select-chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+            <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      </span>
       <BottomSheet open={open} onClose={() => setOpen(false)} title="Post in" width={480}
         description="Only communities you joined or run. Questions without one go to all members' feed.">
         <input type="search" className="q-picker-find" aria-label="Find a community" placeholder="Find a community" value={find}

@@ -59,13 +59,50 @@ describe("forum list states", () => {
     expect(screen.getByRole("link", { name: "Browse all questions" })).toHaveAttribute("href", "/questions");
   });
 
-  it("Top adds a time-window chip that opens a sheet", async () => {
+  it("Top keeps one sort chip; its time range is chosen in the same sheet", async () => {
     nav.params = new URLSearchParams("sort=top");
     const user = userEvent.setup();
     render(<QuestionsPage />);
-    await user.click(await screen.findByRole("button", { name: "Time window: This week" }));
-    await user.click(within(screen.getByRole("dialog", { name: "Time window" })).getByRole("radio", { name: "This month" }));
+    await user.click(await screen.findByRole("button", { name: "Sort: Top · This week" }));
+    const sheet = screen.getByRole("dialog", { name: "Sort questions" });
+    expect(within(sheet).getByRole("radio", { name: "Top" })).toHaveAttribute("aria-checked", "true");
+    await user.click(within(within(sheet).getByRole("radiogroup", { name: "Time range" })).getByRole("radio", { name: "This month" }));
     expect(nav.replace).toHaveBeenLastCalledWith("/questions?sort=top&t=month");
+  });
+
+  it("an empty tab shows no sort or filter controls", async () => {
+    nav.params = new URLSearchParams("scope=mine");
+    render(<QuestionsPage />);
+    expect(await screen.findByText("You haven't asked anything yet")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Sort:/ })).toBeNull();
+    expect(screen.queryByRole("group", { name: "Communities" })).toBeNull();
+  });
+
+  it("Saved is a scope of its own; saving is optimistic and shows no counts", async () => {
+    const user = userEvent.setup();
+    const spy = vi.spyOn(questions, "save");
+    render(<><QuestionsPage /><Toaster /></>);
+    const card = (await screen.findByRole("heading", { name: /sensor drift/ })).closest("article")!;
+    const btn = within(card).getByRole("button", { name: /^Save for later/ });
+    expect(btn).toHaveAttribute("aria-pressed", "false");
+    await user.click(btn);
+    expect(btn).toHaveAttribute("aria-pressed", "true");
+    expect(spy).toHaveBeenCalledWith("q_bloom", true);
+    expect(btn.textContent ?? "").not.toMatch(/\d/);
+    expect(screen.getByRole("tab", { name: "Saved" })).toBeInTheDocument();
+    const saved = await questions.list({ scope: "saved" });
+    expect(saved.items.map((x) => x.id)).toEqual(["q_bloom"]);
+  });
+
+  it("a failed save rolls back", async () => {
+    vi.spyOn(questions, "save").mockRejectedValueOnce(new Error("saves are paused"));
+    const user = userEvent.setup();
+    render(<><QuestionsPage /><Toaster /></>);
+    const card = (await screen.findByRole("heading", { name: /sensor drift/ })).closest("article")!;
+    const btn = within(card).getByRole("button", { name: /^Save for later/ });
+    await user.click(btn);
+    expect(await screen.findByText("saves are paused")).toBeInTheDocument();
+    expect(btn).toHaveAttribute("aria-pressed", "false");
   });
 
   it("search starts as an icon and expands into a field", async () => {
@@ -94,6 +131,34 @@ describe("anonymity", () => {
     const { container } = render(<QuestionsPage />);
     await screen.findByRole("region", { name: "Questions" });
     expect(container.innerHTML).not.toContain("u_sofia");
+  });
+  it("nor the Saved list, after saving an anonymous question", async () => {
+    await questions.save("q_anon", true);
+    nav.params = new URLSearchParams("scope=saved");
+    const { container } = render(<QuestionsPage />);
+    const list = await screen.findByRole("region", { name: "Questions" });
+    expect(within(list).getByText("Anonymous member")).toBeInTheDocument();
+    const html = container.ownerDocument.body.innerHTML;
+    expect(html).not.toContain("u_sofia");
+    expect(html).not.toContain("Sofía");
+  });
+  it("nor the question's More sheet, its report form or the save button", async () => {
+    nav.id = "q_anon";
+    const user = userEvent.setup();
+    render(<><QuestionPage /><Toaster /></>);
+    await screen.findByRole("heading", { level: 1 });
+    await user.click(screen.getByRole("button", { name: /^Save for later/ }));
+    await user.click(screen.getByRole("button", { name: "More actions for this question" }));
+    let html = document.body.innerHTML;
+    expect(html).not.toContain("u_sofia");
+    expect(html).not.toContain("Sofía");
+    const report = within(screen.getByRole("dialog")).queryByRole("button", { name: "Report" });
+    if (report) {
+      await user.click(report);
+      html = document.body.innerHTML;
+      expect(html).not.toContain("u_sofia");
+      expect(html).not.toContain("Sofía");
+    }
   });
 });
 

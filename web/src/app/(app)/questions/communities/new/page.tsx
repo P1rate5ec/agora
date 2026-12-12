@@ -1,5 +1,4 @@
 "use client";
-import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { COMMUNITY_SLUG, communityLabel, questions, slugify } from "@/lib/api/questions";
 import { invalidate } from "@/lib/queryCache";
@@ -46,8 +45,7 @@ export default function RequestCommunityPage() {
 
   return (
     <div className="q-ask-page">
-      <Link href="/questions/communities" className="q-back small">← Communities</Link>
-      <PageHeader title="Request a community" topBarTitle="New community" subtitle="Communities gather questions on one subject so people find each other. Agora staff review every request before it goes live." />
+      <PageHeader title="Request a community" topBarTitle="New community" back={{ href: "/questions/communities", label: "Communities" }} subtitle="Communities gather questions on one subject so people find each other. Agora staff review every request before it goes live." />
       {sent && <p role="status" className="alert q-sent">Sent. {communityLabel(sent)} is waiting for review; you&apos;ll get a notification when staff decide. You will be its owner.</p>}
       <form className="q-ask" onSubmit={submit} aria-label="Request a community" noValidate>
         <div className="field">

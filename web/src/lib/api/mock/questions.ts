@@ -11,7 +11,7 @@ const err = (status: number, error: string): Res => ({ hit: true, out: null, sta
 
 interface MQ { id: string; author: string; anonymous: boolean; title: string; body: string; fields: string[]; tags: string[];
   created: number; score: number; votes: Record<string, Vote>; status: QuestionBrief["status"]; accepted: string | null;
-  following: Set<string>; community: string | null; removedReason?: string }
+  following: Set<string>; community: string | null; removedReason?: string; saved?: Set<string> }
 interface MP { id: string; q: string; author: string; anonymous: boolean; parent: string | null; depth: number; body: string;
   created: number; votes: Record<string, Vote>; status: Post["status"]; kind: Post["kind"]; removedReason?: string }
 
@@ -77,7 +77,7 @@ function brief(q: MQ, me: string): QuestionBrief {
     tags: q.tags, audience: "members", group: null, anonymous: q.anonymous, author: author(q.author, q.anonymous, me), status: q.status,
     answer_count: ps.filter((p) => p.q === q.id && p.kind === "answer" && p.status === "visible").length, score: q.score + (q.votes[me] ?? 0),
     answered: !!q.accepted, created_at: iso(q.created), last_activity_at: iso(q.created), edited_at: null, my_vote: q.votes[me] ?? 0,
-    following: q.following.has(me) || q.author === me, mine: q.author === me, removed_reason: q.status === "removed" ? q.removedReason ?? null : null,
+    following: q.following.has(me) || q.author === me, saved: !!q.saved?.has(me), mine: q.author === me, removed_reason: q.status === "removed" ? q.removedReason ?? null : null,
   };
 }
 
@@ -99,7 +99,7 @@ function full(q: MQ, me: string, extra: Partial<QuestionFull> = {}): QuestionFul
   const mine = q.author === me;
   return { ...brief(q, me), body: q.body, accepted_post_id: q.accepted, comment_sort: "best",
     answers: top.filter((p) => p.kind === "answer"), replies: top.filter((p) => p.kind === "reply"),
-    can: { answer: q.status === "open", reply: q.status === "open", edit: mine, close: mine, delete: mine, vote: !mine, accept: mine, follow: true,
+    can: { answer: q.status === "open", reply: q.status === "open", edit: mine, close: mine, delete: mine, vote: !mine, accept: mine, follow: true, save: true,
       moderate: isAdmin(communityOf(q.community), me) },
     ...extra };
 }
@@ -117,6 +117,7 @@ export function questionsMock(method: string, path: string, body: unknown, me: s
     let list = qs.filter((q) => q.status !== "deleted");
     const field = String(query.field ?? ""), tag = String(query.tag ?? ""), text = String(query.q ?? "").toLowerCase();
     if (query.scope === "mine") list = list.filter((q) => q.author === me);
+    if (query.scope === "saved") list = list.filter((q) => q.saved?.has(me));
     if (query.scope === "following") list = list.filter((q) => q.following.has(me) || q.author === me);
     list = list.filter((q) => q.status !== "removed" || q.author === me);
     if (query.scope === "home") list = list.filter((q) => (communityOf(q.community) ? joined(communityOf(q.community)!, me) : false) || q.fields.includes("Marine biology"));
@@ -181,7 +182,7 @@ export function questionsMock(method: string, path: string, body: unknown, me: s
     if (method === "PATCH") { p.body = String(b.body ?? ""); return ok(full(findQ(p.q)!, me)); }
     if (method === "DELETE") { p.status = "deleted"; return ok(null); }
   }
-  const qm = m(/^\/questions\/([^/]+)(?:\/(vote|accept|follow|posts|close|report))?$/);
+  const qm = m(/^\/questions\/([^/]+)(?:\/(vote|accept|follow|save|posts|close|report))?$/);
   if (!qm) return { hit: false };
   const q = findQ(qm[1]!);
   if (!q) return err(404, "question not found");
@@ -192,6 +193,7 @@ export function questionsMock(method: string, path: string, body: unknown, me: s
     case "PUT vote": if (opts.voteError) return err(503, opts.voteError); q.votes[me] = b.value as Vote; return ok({ target_id: q.id, score: brief(q, me).score, my_vote: b.value });
     case "PUT accept": q.accepted = (b.post_id as string | null) ?? null; return ok(full(q, me));
     case "PUT follow": if (b.on) q.following.add(me); else q.following.delete(me); return ok({ question_id: q.id, following: !!b.on });
+    case "PUT save": q.saved = q.saved ?? new Set(); if (b.on) q.saved.add(me); else q.saved.delete(me); return ok({ question_id: q.id, saved: !!b.on });
     case "POST close": q.status = b.on ? "closed" : "open"; return ok(full(q, me));
     case "POST report": return ok({ report_id: `rep_${++n}` });
     case "POST posts": {

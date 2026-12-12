@@ -37,14 +37,15 @@ describe("Questions list", () => {
     expect(titles[0]).toMatch(/replicate/); // 22 points two hours ago beats 14 points five hours ago
     expect(within(list).getAllByRole("link", { name: "a/ocean-color" }).length).toBeGreaterThan(0);
     expect(within(list).getByText("Anonymous member")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Hot" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Sort: Hot" })).toBeInTheDocument();
   });
 
   it("sort and scope controls write the URL (shareable, back button works)", async () => {
     const user = userEvent.setup();
     render(<QuestionsPage />);
     await screen.findByRole("region", { name: "Questions" });
-    await user.click(screen.getByRole("button", { name: "Top" }));
+    await user.click(screen.getByRole("button", { name: "Sort: Hot" }));
+    await user.click(within(screen.getByRole("dialog", { name: "Sort questions" })).getByRole("radio", { name: "Top" }));
     expect(nav.replace).toHaveBeenLastCalledWith("/questions?sort=top");
     await user.click(screen.getByRole("tab", { name: "Mine" }));
     expect(nav.replace).toHaveBeenLastCalledWith("/questions?scope=mine");

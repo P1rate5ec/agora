@@ -3,7 +3,7 @@
 import { http } from "./http";
 
 export type QuestionSort = "hot" | "new" | "top" | "controversial" | "active" | "unanswered";
-export type QuestionScope = "all" | "home" | "following" | "mine" | "group";
+export type QuestionScope = "all" | "home" | "following" | "saved" | "mine" | "group";
 export type TopWindow = "day" | "week" | "month" | "year" | "all";
 export type CommentSort = "best" | "top" | "new" | "old" | "controversial";
 export type Audience = "members" | "connections" | "group";
@@ -15,7 +15,7 @@ export const QUESTION_SORTS: { id: QuestionSort; label: string }[] = [
 ];
 export const QUESTION_SCOPES: { id: Exclude<QuestionScope, "group">; label: string }[] = [
   { id: "all", label: "All" }, { id: "home", label: "My communities" }, { id: "following", label: "Following" },
-  { id: "mine", label: "Mine" },
+  { id: "saved", label: "Saved" }, { id: "mine", label: "Mine" },
 ];
 export const TOP_WINDOWS: { id: TopWindow; label: string }[] = [
   { id: "day", label: "Today" }, { id: "week", label: "This week" }, { id: "month", label: "This month" },
@@ -50,6 +50,8 @@ export interface QuestionBrief {
   audience: Audience; group: { id: string; name: string } | null; anonymous: boolean; author: Author | null;
   status: "open" | "closed" | "removed" | "deleted"; answer_count: number; score: number; answered: boolean;
   created_at: string; last_activity_at: string; edited_at: string | null; my_vote: Vote; following: boolean;
+  /** Saved for later: private to the viewer (no count anywhere, never shown to the author). Older servers omit it. */
+  saved?: boolean;
   mine: boolean; removed_reason: string | null;
 }
 export interface Post {
@@ -61,7 +63,7 @@ export interface Post {
 }
 export interface QuestionFull extends QuestionBrief {
   body: string; accepted_post_id: string | null; comment_sort: CommentSort; answers: Post[]; replies: Post[];
-  can: { answer: boolean; reply: boolean; edit: boolean; close: boolean; delete: boolean; vote: boolean; accept: boolean; follow: boolean; moderate?: boolean };
+  can: { answer: boolean; reply: boolean; edit: boolean; close: boolean; delete: boolean; vote: boolean; accept: boolean; follow: boolean; save?: boolean; moderate?: boolean };
   /** Set by POST /{id}/posts: the new post's id (to scroll to it). */
   post_id?: string;
 }
@@ -153,6 +155,8 @@ export const questions = {
   votePost: (postId: string, value: Vote) => http.put<{ target_id: string; score: number; my_vote: Vote }>(`/questions/posts/${enc(postId)}/vote`, { value }),
   accept: (id: string, postId: string | null) => http.put<QuestionFull>(`/questions/${enc(id)}/accept`, { post_id: postId }),
   follow: (id: string, on: boolean) => http.put<{ question_id: string; following: boolean }>(`/questions/${enc(id)}/follow`, { on }),
+  /** Save for later (or unsave). Private: no event, no notification, no count. */
+  save: (id: string, on: boolean) => http.put<{ question_id: string; saved: boolean }>(`/questions/${enc(id)}/save`, { on }),
   report: (id: string, reason: string, details = "") => http.post<{ report_id: string }>(`/questions/${enc(id)}/report`, { reason, details }),
   reportPost: (postId: string, reason: string, details = "") =>
     http.post<{ report_id: string }>(`/questions/posts/${enc(postId)}/report`, { reason, details }),

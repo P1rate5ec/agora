@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Suspense, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  communityLabel, questions, QUESTION_SCOPES, QUESTION_SORTS, TOP_WINDOWS,
+  questions, QUESTION_SCOPES, QUESTION_SORTS, TOP_WINDOWS,
   type QuestionBrief, type QuestionScope, type QuestionSort, type TopWindow,
 } from "@/lib/api/questions";
 import { useQuery } from "@/lib/useApi";
@@ -74,6 +74,11 @@ function Forum() {
   const items = [...(page.data?.items ?? []), ...more.items].filter((x) => !seen.has(x.id) && seen.add(x.id));
   const askHref = community ? `/questions/ask?c=${encodeURIComponent(community)}` : "/questions/ask";
   const filtered = !!(community || field || tag || q);
+  // A community page says its name in the top bar (M51) and goes back to all of Q&A; its header card says the rest.
+  const cinfo = useQuery(["questions", "community", community || "-"], () => (community ? questions.community(community) : Promise.resolve(null)));
+  const [searching, setSearching] = useState(!!q);
+  // An empty tab with nothing to narrow shows no sort or filter controls (M42).
+  const bare = !!page.data && !page.error && items.length === 0 && !filtered && sort === "hot";
   const refresh = () => new Promise<void>((done) => { page.reload(); setExtra({ key: "", items: [], next: null }); setTimeout(done, 400); });
 
   return (
@@ -81,21 +86,25 @@ function Forum() {
       <div className="q-main">
         <div className="q-head">
           <PageHeader title="Q&A" subtitle="Ask the network anything open-ended. Vote up what helps, discuss in threads."
+            topBarTitle={community ? (cinfo.data?.name ?? "Community") : undefined}
+            back={community ? { href: "/questions", label: "Q&A" } : undefined}
             actions={<Link className="btn btn-primary q-ask-desk" href={askHref}>Ask a question</Link>} />
         </div>
         {community && <CommunityHeader key={community} slug={community} />}
         <Tabs base="qscope" label="Which questions" sticky className="q-scope"
           items={QUESTION_SCOPES.map((s) => ({ id: s.id, label: s.label }))} value={scope}
           onChange={(id) => go({ scope: id === "all" ? null : id })} />
-        <div className="q-toolbar">
-          <SortControl sort={sort} t={t} onSort={(s) => go({ sort: s === "hot" ? null : s, t: null })} onWindow={(w) => go({ t: w })} />
-          <SearchToggle initial={q} onSearch={(v) => go({ q: v || null })} />
-        </div>
-        {!community && <div className="q-chips-mobile"><CommunityChips active={community} onPick={(c) => go({ c: c || null })} /></div>}
-        {filtered && (
+        {!bare && (
+          <div className={`q-toolbar${searching ? " is-searching" : ""}`}>
+            {!searching && <SortControl sort={sort} t={t} onSort={(s) => go({ sort: s === "hot" ? null : s, t: null })} onWindow={(w) => go({ t: w })} />}
+            {!searching && !community && <div className="q-chips-mobile"><CommunityChips active={community} onPick={(c) => go({ c: c || null })} /></div>}
+            <SearchToggle initial={q} onSearch={(v) => go({ q: v || null })} onOpen={setSearching} />
+          </div>
+        )}
+        {(field || tag || q) && (
           <p className="q-filter small" aria-live="polite">
-            <span>Showing {community && <strong>{communityLabel(community)}</strong>} {field && <strong>{field.replace(/-/g, " ")}</strong>} {tag && <strong>#{tag}</strong>} {q && <>matching “{q}”</>}</span>
-            <button type="button" className="q-linkbtn" onClick={() => go({ c: null, field: null, tag: null, q: null })}>Clear</button>
+            <span>Showing {field && <strong>{field.replace(/-/g, " ")}</strong>} {tag && <strong>#{tag}</strong>} {q && <>matching “{q}”</>}</span>
+            <button type="button" className="q-linkbtn" onClick={() => go({ field: null, tag: null, q: null })}>Clear</button>
           </p>
         )}
         <TabPanel base="qscope" id={scope} className="q-panel">
@@ -121,7 +130,7 @@ function Forum() {
                   </>
                 )}
                 {moreErr && <ErrorState message={moreErr} onRetry={loadMore} compact />}
-                {more.next == null && items.length > 4 && <p className="q-end small muted">You are all caught up.</p>}
+                {more.next == null && items.length > 4 && <p className="q-end small muted">You are all caught up</p>}
               </section>
             )}
           </PullToRefresh>
@@ -151,6 +160,9 @@ function Empty({ scope, filtered, sort, askHref, onClear }: { scope: Scope; filt
         actions={[{ label: "Browse communities", href: "/questions/communities" }, ask]} />;
     case "following":
       return <EmptyState glyph="ear" title="You follow no questions yet" text="Follow a question to see it here when it gets new answers."
+        actions={[{ label: "Browse all questions", href: "/questions" }]} />;
+    case "saved":
+      return <EmptyState glyph="shelf" title="Nothing saved yet" text="Tap Save on a question to keep it here. Only you see what you save."
         actions={[{ label: "Browse all questions", href: "/questions" }]} />;
     case "mine":
       return <EmptyState glyph="question" title="You haven't asked anything yet" text="Open-ended is welcome. You can ask anonymously."

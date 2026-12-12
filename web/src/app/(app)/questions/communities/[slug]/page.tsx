@@ -1,14 +1,13 @@
 "use client";
-import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
 import { communityLabel, questions, type CommunityFull } from "@/lib/api/questions";
 import { invalidate } from "@/lib/queryCache";
 import { useApi } from "@/lib/useApi";
 import { PageHeader, timeAgo } from "@/components/ui";
 import { errText } from "@/components/questions/parts";
 import { ConfirmButton } from "@/components/Confirm";
-import { EmptyState, ErrorState, Skeleton, toast } from "@/components/kit";
+import { ErrorState, Skeleton, toast } from "@/components/kit";
 
 const EDITABLE = [["name", "Name"], ["description", "Description"], ["rules", "Rules"]] as const;
 
@@ -18,11 +17,16 @@ export default function ManageCommunityPage() {
   const c = useApi(() => questions.community(slug), [slug]);
   if (c.error) return <ErrorState message="This community is not available." onRetry={c.reload} />;
   if (!c.data) return <Skeleton variant="field" count={4} label="Loading community" />;
-  if (!c.data.role) {
-    return <EmptyState glyph="right" title="Admins only" text="Only this community's admins can manage it."
-      actions={[{ label: `Open ${communityLabel(slug)}`, href: `/questions?c=${encodeURIComponent(slug)}` }]} />;
-  }
+  // M50: a member who is not an admin is simply taken to the community itself.
+  if (!c.data.role) return <ToCommunity slug={slug} />;
   return <Manage key={c.data.slug} initial={c.data} />;
+}
+
+function ToCommunity({ slug }: { slug: string }) {
+  const router = useRouter();
+  const href = `/questions?c=${encodeURIComponent(slug)}`;
+  useEffect(() => { router.replace(href); }, [router, href]);
+  return <Skeleton variant="row" count={3} label="Opening the community" />;
 }
 
 function Manage({ initial }: { initial: CommunityFull }) {
@@ -66,8 +70,8 @@ function Manage({ initial }: { initial: CommunityFull }) {
 
   return (
     <div className="q-manage">
-      <Link href={`/questions?c=${encodeURIComponent(c.slug)}`} className="q-back small">← {communityLabel(c.slug)}</Link>
       <PageHeader title={`Manage ${communityLabel(c.slug)}`} topBarTitle="Manage" showTitleOnPhone
+        back={{ href: `/questions?c=${encodeURIComponent(c.slug)}`, label: c.name || "Community" }}
         subtitle={`You are ${c.role === "owner" ? "the owner" : "an admin"}. ${c.members ?? 0} members.`} />
       <p className="q-staff-note small"><span className="q-role">{c.role}</span> Community admin tools. Agora&apos;s own rules and staff decisions still apply.</p>
       {msg && <p role="status" className="small muted">{msg}</p>}
