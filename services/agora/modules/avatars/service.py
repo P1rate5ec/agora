@@ -96,14 +96,23 @@ def set_photo_visibility(db: Session, user_id: str, level: str) -> dict[str, Any
         raise BadRequest("photo_visibility must be one of: " + ", ".join(PHOTO_LEVELS))
     row = _row(db, user_id, create=True)
     assert row is not None
+    if photo_visibility(db, user_id) != level:
+        row.photo_version += 1  # review L6: a new URL, so no copy made under the old level is reused
     row.photo_visibility = level
     db.flush()
     return visibility_view(db, user_id)
 
 
 def cache_control(db: Session, owner_id: str) -> str:
-    """Browsers and proxies may keep only a public picture; a restricted one must be asked for again each time."""
-    return "private, max-age=86400" if photo_visibility(db, owner_id) == "public" else "private, no-store"
+    """Review L6: a picture is never served from a cache without asking Agora first, so making it private takes
+    effect at once. A public picture may be kept but must be revalidated each time (`no-cache` + ETag, answered 304
+    only after the viewer's right to see it is checked again); a restricted one is never stored."""
+    return "private, no-cache" if photo_visibility(db, owner_id) == "public" else "private, no-store"
+
+
+def etag(db: Session, owner_id: str) -> str:
+    row = _row(db, owner_id)
+    return f'"{row.photo_version if row else 0}-{photo_visibility(db, owner_id)}"'
 
 
 def _photo_url(row: AvatarsAvatar) -> str:

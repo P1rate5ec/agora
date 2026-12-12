@@ -29,7 +29,7 @@ are fine) AND can upload their own picture. Launch core.
   stricter, never wider). Default `matches` for everyone, younger members included (who also stay under the teen
   rule whatever level they pick). Viewers below the level get the builder avatar (`mode: builder`, `photo_url: null`)
   and 404 on `/photo`, the same answer as when no picture exists. A restricted picture is served with
-  `Cache-Control: private, no-store`; only a public one may be cached (`private, max-age=86400`). Blocks: 404.
+  `Cache-Control: private, no-store`; a public one is `private, no-cache` with an `ETag` (a cached copy is revalidated on every use, 304 only after the visibility check; review L6), and changing the level bumps `?v=` in `photo_url`. Blocks: 404.
 - A picture of a younger member is shown only to viewers `moderation.api.teen_pair_allowed` allows; everyone else
   sees their builder avatar. Blocked pairs see nothing (404). Banned/deleted members' avatars are not served.
 - The picture route needs the member's token (`Cache-Control: private`), so the web fetches it as a blob.

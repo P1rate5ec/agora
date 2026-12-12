@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -26,10 +26,15 @@ def limit(db: Session, user_id: str, action: str, n: int, per_seconds: int) -> N
 _IMAGE_HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'"}
 
 
-def _image(db: Session, owner_id: str, data: bytes) -> Response:
+def _image(db: Session, owner_id: str, data: bytes, if_none_match: str | None = None) -> Response:
+    """`data` was read through the visibility check, so a 304 is only ever sent to a viewer still allowed to see it."""
     headers = {**_IMAGE_HEADERS, "Cache-Control": service.cache_control(db, owner_id)}
     if headers["Cache-Control"].endswith("no-store"):
         headers["Pragma"] = "no-cache"
+        return Response(data, media_type="image/webp", headers=headers)
+    headers["ETag"] = service.etag(db, owner_id)
+    if if_none_match and if_none_match == headers["ETag"]:
+        return Response(status_code=304, headers=headers)
     return Response(data, media_type="image/webp", headers=headers)
 
 
@@ -126,8 +131,9 @@ def user_avatar(user_id: str, p: Principal = Depends(get_principal), db: Session
 
 
 @router.get("/user/{user_id}/photo")
-def user_photo(user_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> Response:
-    return _image(db, user_id, service.photo_bytes(db, user_id, p.user_id))
+def user_photo(user_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db),
+               if_none_match: str | None = Header(default=None, max_length=100)) -> Response:
+    return _image(db, user_id, service.photo_bytes(db, user_id, p.user_id), if_none_match)
 
 
 @router.post("/staff/{user_id}/remove-photo")
