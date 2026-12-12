@@ -19,9 +19,9 @@ Every package in `services/agora/modules/` has one entry in `services/agora/rele
 | `labs` | staff (admin, moderator) + the labs cohort ("staff and invited testers only") | run |
 | `off` | nobody, staff included | do not run (see exceptions) |
 
-Launch manifest: `core` = account, bridge, chatfilter, feed, governance (non-money), groups, integrations, matching,
-meet, moderation, notifications, profile, questions, reconcile, requests, search, security, staffaudit, support,
-tripwire, waitlist. Everything else is `off`. `questions` (the open-questions forum, Reddit style) was added to the core
+Launch manifest: `core` = account, avatars, bridge, chat, chatfilter, feed, governance (non-money), groups, integrations,
+matching, meet, moderation, notifications, profile, questions, reconcile, reputation, requests, search, security,
+staffaudit, support, tripwire, waitlist. Everything else is `off`. `questions` (the open-questions forum, Reddit style) was added to the core
 by the founder on 2026-12-10. `chatfilter` and `reconcile` were added after Kimi's matrix; both are core safety
 or infrastructure (teen chat filter, engine reconciliation). `waitlist` (the signed-out landing page's sign-up) is core
 so its public routes answer, but it is closed until `AGORA_WAITLIST_OPEN=true` (services/agora/modules/waitlist).
@@ -104,6 +104,18 @@ under the launch manifest: `AGORA_FEATURES_ENABLED=launch pytest tests/<folder>`
   (`AppShell` route guard, `src/lib/release.ts` maps paths to modules). The mock API serves `/v1/features` with the
   launch core (`setMockFeatures` in tests). The public Front Desk page answers "not found" while frontdesk is off.
 - Mobile: the Tools hub lists only tools whose module `GET /v1/features` returns, with the same labels.
+
+## Promotion records
+
+Kimi's promotion requirements ask for owners, a cohort and a review date. Modules promoted to core after Kimi's matrix:
+
+| Module | Decided | Owner | Cohort | Review date |
+|---|---|---|---|---|
+| questions | 2026-12-10, the founder | the founder | private test server, test accounts | to be set at the alpha gate |
+| reputation | 2026-12-10, the founder | the founder | private test server, test accounts | to be set at the alpha gate |
+| avatars | 2026-12-10, the founder | the founder | private test server, test accounts | to be set at the alpha gate |
+
+`chat`, `chatfilter`, `reconcile` and `waitlist` are core infrastructure or safety (see above), not feature promotions.
 
 ## Promoting a feature (one wave)
 
