@@ -33,6 +33,10 @@ describe("group AI policy at launch (agents module off)", () => {
     render(<ChatsPage />);
     await user.click(await screen.findByRole("button", { name: "New group" }));
     expect(screen.queryByLabelText("Let AI agents read this group")).toBeNull();
+    await user.type(screen.getByLabelText("Group name"), "Soil lab");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByRole("button", { name: "Create group" })).toBeInTheDocument(); // two steps: no AI step
+    expect(screen.queryByLabelText("Let AI agents read this group")).toBeNull();
     expect(screen.queryByText(/AI agents may post/)).toBeNull();
   });
 });
@@ -77,8 +81,12 @@ describe("group AI policy: reading and posting are separate opt-ins", () => {
     const create = vi.spyOn(groups, "create");
     render(<ChatsPage />);
     await user.click(await screen.findByRole("button", { name: "New group" }));
-    expect(screen.getByLabelText("Let AI agents read this group")).not.toBeChecked();
+    // Stepped sheet (Kimi 3.2): name, then people, then the AI policy, which starts off.
     await user.type(screen.getByLabelText("Group name"), "Soil lab");
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByLabelText("Let AI agents read this group")).not.toBeChecked();
+    expect(screen.getByLabelText("Also let AI agents post in this group")).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "Create group" }));
     await vi.waitFor(() => expect(create).toHaveBeenCalledWith(expect.objectContaining({ ai_policy: "humans_only" })));
   });
