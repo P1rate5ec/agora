@@ -1,13 +1,15 @@
 """Rate limits (audit H6; review findings 4 and 5), used by the HTTP middleware in agora.core.http."""
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
 import os
 import re
 import threading
 import time
 from collections import deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .config import Settings
@@ -15,8 +17,8 @@ from .config import Settings
 log = logging.getLogger("agora.http")
 
 
-# ---- rate limits (audit H6) ------------------------------------------------------------------------------------
-# Three limits, each a one-minute window:
+# ---- rate limits (audit H6, Kimi H7) ---------------------------------------------------------------------------
+# Three base limits, each a one-minute window:
 #   ip    every request, by client IP (uvicorn runs with --proxy-headers, so behind Caddy this is the real client),
 #         AGORA_IP_RATE_LIMIT_PER_MINUTE (default 600)
 #   anon  requests that carry no plausible credential (no Authorization header, or one that is not a dev token or a
@@ -24,8 +26,21 @@ log = logging.getLogger("agora.http")
 #         default 120). A junk Authorization header no longer skips it.
 #   user  per signed-in member, applied by the auth dependency after the token is verified,
 #         AGORA_USER_RATE_LIMIT_PER_MINUTE (default 600)
-# 0 disables a limit. With AGORA_REDIS_URL set the counters are shared across processes (fixed window in Redis);
-# AGORA_RATE_LIMIT_REDIS=0 keeps them in-process. If Redis fails, the in-process limiter answers.
+# plus per-class budgets for expensive routes (agora.core.costclasses, Kimi H7: search, auth, ai, external, upload,
+# messaging), and module limiters built with `shared_limiter`. 0 disables a limit.
+#
+# Store. With AGORA_REDIS_URL set every counter is shared by all API processes and survives a restart: a FIXED
+# one-minute window per key in Redis (bucket = epoch minute), counted with INCR + EXPIRE in one MULTI/EXEC pipeline
+# (atomic; redis-py's pipeline() is transactional by default). A fixed window lets a client send up to twice the
+# budget across a minute boundary; that is accepted. Redis keys are HMACs of the caller key with the server secret,
+# so no IP, member id, email or token is ever written to Redis. AGORA_RATE_LIMIT_REDIS=0 keeps every counter
+# in-process (a SLIDING 60 s window per process; the default without Redis, and what tests use).
+#
+# Failure (Kimi H7: chosen by risk). When Redis errors or times out, a FAIL-OPEN limiter (ip, anon, user, webhook,
+# read routes) answers from its in-process sliding window; a FAIL-CLOSED limiter (the expensive and security-
+# sensitive classes: search, auth, ai, external, upload, messaging, and module limiters of those classes) denies
+# (429) until Redis answers again. The outage is logged once per limiter (scope and exception type only, never a key)
+# and the recovery once; a circuit breaker stops calling a failing Redis for OPEN_SECONDS.
 DEFAULT_IP_PER_MINUTE = 600
 DEFAULT_USER_PER_MINUTE = 600
 DEFAULT_WEBHOOK_PER_MINUTE = 3000
@@ -96,20 +111,36 @@ class AnonRateLimiter:
             return q is not None and sum(1 for t in q if t > now - 60) >= self.per_minute
 
 
-class RedisRateLimiter:
-    """Fixed one-minute window shared by every process (INCR + EXPIRE). Falls back to `fallback` when Redis fails.
+def _key_secret() -> bytes:
+    from .config import get_settings
 
-    Circuit breaker (review finding 4): a failed call, or one slower than SLOW_SECONDS, opens the circuit for
-    OPEN_SECONDS; while it is open the in-process fallback answers without touching Redis, so a slow or dead Redis
-    costs at most one socket timeout per OPEN_SECONDS per process. The middleware calls Redis limiters through a
-    worker thread (`allow_async`), never on the event loop."""
+    s = get_settings()
+    return hashlib.sha256(b"agora.ratelimit.key:" + (s.secrets_key or s.internal_webhook_secret).encode()).digest()
+
+
+def hashed_key(key: str) -> str:
+    """The form a caller key takes in Redis: an HMAC with the server secret (no IP, id, email or token in Redis)."""
+    return hmac.new(_key_secret(), key.encode(), hashlib.sha256).hexdigest()[:32]
+
+
+class RedisRateLimiter:
+    """Fixed one-minute window shared by every process (INCR + EXPIRE in one MULTI/EXEC pipeline).
+
+    When Redis fails: `fail_closed=False` answers from `fallback` (in process); `fail_closed=True` denies (Kimi H7).
+    Circuit breaker (review finding 4): a failed call, or (fail-open limiters) one slower than SLOW_SECONDS, opens the
+    circuit for OPEN_SECONDS; while it is open Redis is not called, so a slow or dead Redis costs at most one socket
+    timeout per OPEN_SECONDS per process. The middleware calls Redis limiters through a worker thread
+    (`allow_async`), never on the event loop."""
 
     SLOW_SECONDS = 0.1
     OPEN_SECONDS = 30.0
 
-    def __init__(self, client: Any, scope: str, per_minute: int, fallback: AnonRateLimiter) -> None:
+    def __init__(self, client: Any, scope: str, per_minute: int, fallback: AnonRateLimiter,
+                 fail_closed: bool = False) -> None:
         self.client, self.scope, self.per_minute, self.fallback = client, scope, per_minute, fallback
+        self.fail_closed = fail_closed
         self._open_until = 0.0
+        self._degraded = False
         self.trips = 0
 
     def circuit_open(self) -> bool:
@@ -118,29 +149,41 @@ class RedisRateLimiter:
     def _trip(self, why: str) -> None:
         if not self.circuit_open():
             self.trips += 1
-            log.warning("rate limiter: redis %s, using the in-process limiter for %.0fs", why, self.OPEN_SECONDS)
+        if not self._degraded:  # log once per outage, not once per request or per circuit period
+            self._degraded = True
+            log.warning("rate limiter %s: redis %s; %s until it answers", self.scope, why,
+                        "denying" if self.fail_closed else "using the in-process limiter")
         self._open_until = time.monotonic() + self.OPEN_SECONDS
 
+    def _ok(self, t0: float) -> None:
+        if not self.fail_closed and time.monotonic() - t0 > self.SLOW_SECONDS:
+            self._trip("slow")  # fail-open only: a slow but working Redis never denies a fail-closed class
+        elif self._degraded:
+            self._degraded = False
+            log.info("rate limiter %s: redis answers again", self.scope)
+
     def _rkey(self, key: str, now: float | None) -> str:
-        return f"agora:rl:{self.scope}:{int((time.time() if now is None else now) // 60)}:{key}"
+        return f"agora:rl:{self.scope}:{int((time.time() if now is None else now) // 60)}:{hashed_key(key)}"
+
+    def _unavailable_allow(self, key: str) -> bool:
+        return False if self.fail_closed else self.fallback.allow(key)
 
     def allow(self, key: str, now: float | None = None) -> bool:
         if self.per_minute <= 0:
             return True
         if self.circuit_open():
-            return self.fallback.allow(key)
+            return self._unavailable_allow(key)
         rkey = self._rkey(key, now)
         t0 = time.monotonic()
         try:
-            pipe = self.client.pipeline()
+            pipe = self.client.pipeline()  # transaction=True by default in redis-py: MULTI/EXEC, atomic
             pipe.incr(rkey)
             pipe.expire(rkey, 120)
             count = int(pipe.execute()[0])
-        except Exception as exc:  # noqa: BLE001 - Redis down: limit in process instead of failing open or closed
+        except Exception as exc:  # noqa: BLE001 - Redis down: fail open (in process) or closed, by risk
             self._trip(f"unavailable ({type(exc).__name__})")
-            return self.fallback.allow(key)
-        if time.monotonic() - t0 > self.SLOW_SECONDS:
-            self._trip("slow")
+            return self._unavailable_allow(key)
+        self._ok(t0)
         return count <= self.per_minute
 
     def blocked(self, key: str, now: float | None = None) -> bool:
@@ -148,15 +191,14 @@ class RedisRateLimiter:
         if self.per_minute <= 0:
             return False
         if self.circuit_open():
-            return self.fallback.blocked(key)
+            return True if self.fail_closed else self.fallback.blocked(key)
         t0 = time.monotonic()
         try:
             raw = self.client.get(self._rkey(key, now))
         except Exception as exc:  # noqa: BLE001
             self._trip(f"unavailable ({type(exc).__name__})")
-            return self.fallback.blocked(key)
-        if time.monotonic() - t0 > self.SLOW_SECONDS:
-            self._trip("slow")
+            return True if self.fail_closed else self.fallback.blocked(key)
+        self._ok(t0)
         return int(raw or 0) >= self.per_minute
 
 
@@ -185,6 +227,9 @@ class RateLimits:
     user: Any
     webhook: Any = None  # signed engine/provider webhooks, by client IP (finding 5)
     webhook_fail: Any = None  # rejected webhook calls (bad signature), by client IP
+    classes: dict[str, Any] = field(default_factory=dict)  # cost-class budgets (agora.core.costclasses)
+    client: Any = None  # the shared Redis client, or None (in-process store)
+    shared: dict[str, Any] = field(default_factory=dict)  # module limiters built by `shared_limiter`, by scope
 
 
 def _redis_client(settings: Settings) -> Any:
@@ -199,18 +244,68 @@ def _redis_client(settings: Settings) -> Any:
         return None
 
 
+def make_limiter(client: Any, scope: str, per_minute: int, fail_closed: bool = False,
+                 local: AnonRateLimiter | None = None) -> Any:
+    """One limiter on the shared store: Redis when `client` is set, else the in-process `local` (made if None)."""
+    local = local if local is not None else AnonRateLimiter(per_minute)
+    return RedisRateLimiter(client, scope, per_minute, local, fail_closed) if client is not None else local
+
+
 def build_rate_limits(settings: Settings, redis_client: Any = None) -> RateLimits:
+    from .costclasses import class_budgets
+
     per = {"ip": _env_int("AGORA_IP_RATE_LIMIT_PER_MINUTE", DEFAULT_IP_PER_MINUTE),
            "anon": settings.anon_rate_limit_per_minute,
            "user": _env_int("AGORA_USER_RATE_LIMIT_PER_MINUTE", DEFAULT_USER_PER_MINUTE),
            "webhook": _env_int("AGORA_WEBHOOK_RATE_LIMIT_PER_MINUTE", DEFAULT_WEBHOOK_PER_MINUTE),
            "webhook_fail": settings.anon_rate_limit_per_minute}
     client = redis_client if redis_client is not None else _redis_client(settings)
-    built: dict[str, Any] = {}
-    for scope, n in per.items():
-        local = AnonRateLimiter(n)
-        built[scope] = RedisRateLimiter(client, scope, n, local) if client is not None else local
-    return RateLimits(**built)
+    built: dict[str, Any] = {scope: make_limiter(client, scope, n) for scope, n in per.items()}  # fail open
+    classes = {name: make_limiter(client, f"class_{name}", n, fail_closed)
+               for name, (n, fail_closed) in class_budgets().items()}
+    return RateLimits(**built, classes=classes, client=client)
+
+
+def _app_client(app_state: Any) -> Any:
+    limits = getattr(app_state, "rate_limits", None)
+    client = getattr(limits, "client", None)
+    if client is None:  # an app (or a test stub) built before `client` existed: take the anonymous limiter's
+        anon = getattr(limits, "anon", None)
+        client = anon.client if isinstance(anon, RedisRateLimiter) else None
+    return client
+
+
+def shared_limiter(app_state: Any, scope: str, per_minute: int, cost_class: str = "read",
+                   local: AnonRateLimiter | None = None) -> Any:
+    """The one way a module gets an extra limiter (Kimi H7). Built on the app's store: Redis-backed and shared by
+    every API process when the app has a Redis client, else `local` (or a new in-process limiter). `cost_class`
+    (agora.core.costclasses) decides what happens when Redis fails: an expensive or security-sensitive class denies,
+    "read" falls back to `local`. Cached per (app, scope); rebuilt when the budget or the client changes.
+    Callers count with `.allow(key)`; keys are hashed before they reach Redis, but should not carry raw emails or
+    tokens anyway (HMAC them, as the modules do)."""
+    from .costclasses import fails_closed
+
+    client = _app_client(app_state)
+    if client is None and local is not None:
+        local.per_minute = per_minute
+        return local
+    limits = getattr(app_state, "rate_limits", None)
+    cache: dict[str, Any] = getattr(limits, "shared", None) if isinstance(limits, RateLimits) else None  # type: ignore[assignment]
+    if cache is None:
+        cache = getattr(app_state, "agora_shared_limiters", None) or {}
+        try:
+            app_state.agora_shared_limiters = cache
+        except AttributeError:  # a state object that takes no attributes: no cache
+            pass
+    closed = fails_closed(cost_class)
+    lim = cache.get(scope)
+    if isinstance(lim, RedisRateLimiter):
+        stale = lim.client is not client or lim.per_minute != per_minute or lim.fail_closed != closed
+    else:
+        stale = lim is None or client is not None or lim.per_minute != per_minute
+    if stale:
+        lim = cache[scope] = make_limiter(client, scope, per_minute, closed, local)
+    return lim
 
 
 def has_plausible_credential(authorization: str | None) -> bool:
@@ -231,6 +326,17 @@ def has_plausible_credential(authorization: str | None) -> bool:
 
 
 def check_user_rate(request: Any, user_id: str) -> bool:
-    """Per-member limit, called by the auth dependency after the token is verified. True = allowed."""
+    """Per-member limits, called by the auth dependency after the token is verified. True = allowed.
+    The general per-member limit, then the budget of the route's cost class (Kimi H7), if it has one."""
     limits = getattr(getattr(getattr(request, "app", None), "state", None), "rate_limits", None)
-    return limits is None or limits.user.allow(f"u:{user_id}")
+    if limits is None:
+        return True
+    if not limits.user.allow(f"u:{user_id}"):
+        return False
+    from .costclasses import PER_IP_ALWAYS, classify
+
+    name = classify(getattr(request, "method", ""), getattr(getattr(request, "url", None), "path", "") or "")
+    if name in PER_IP_ALWAYS:  # counted per IP by the middleware
+        return True
+    lim = (getattr(limits, "classes", None) or {}).get(name or "")
+    return lim is None or lim.allow(f"u:{user_id}")

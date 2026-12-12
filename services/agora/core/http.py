@@ -14,6 +14,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .config import Settings
+from .costclasses import PER_IP_ALWAYS, classify
 from .ratelimit import (  # noqa: F401 - re-exported for existing imports
     DEFAULT_IP_PER_MINUTE,
     DEFAULT_USER_PER_MINUTE,
@@ -28,6 +29,7 @@ from .ratelimit import (  # noqa: F401 - re-exported for existing imports
     build_rate_limits,
     check_user_rate,
     has_plausible_credential,
+    shared_limiter,
 )
 
 log = logging.getLogger("agora.http")
@@ -139,8 +141,15 @@ def install_middleware(app: FastAPI, settings: Settings) -> None:
             else:
                 if not await allow_async(limits.ip, f"ip:{client}"):
                     return _too_many(rid, request.url.path)
-                if not has_plausible_credential(request.headers.get("authorization")) and not await allow_async(
-                        limits.anon, f"anon:{client}"):
+                anonymous = not has_plausible_credential(request.headers.get("authorization"))
+                if anonymous and not await allow_async(limits.anon, f"anon:{client}"):
+                    return _too_many(rid, request.url.path)
+                # Cost class budget (Kimi H7): per IP for anonymous callers and for the `auth` class; signed-in
+                # members are counted per member by the auth dependency (ratelimit.check_user_rate).
+                cls = classify(request.method, request.url.path)
+                cls_limiter = limits.classes.get(cls or "")
+                if cls_limiter is not None and (anonymous or cls in PER_IP_ALWAYS) and not await allow_async(
+                        cls_limiter, f"ip:{client}"):
                     return _too_many(rid, request.url.path)
         response = await call_next(request)
         if hook_client is not None and response.status_code in WEBHOOK_REJECTED:
