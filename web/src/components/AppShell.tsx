@@ -230,7 +230,7 @@ function NavLink({ n, pathname, features, label, unread }: {
         <NavGlyph href={n.href} />
         <span className="nav-label">{label}</span>
         {stage && <span className="tag tag-stage" data-stage={stage.toLowerCase()}>{stage}</span>}
-        {unread > 0 && <span className="badge" aria-label={t("shell.unread", { n: unread })}>{unread}</span>}
+        {unread > 0 && <><span className="badge" aria-hidden="true">{unread}</span><span className="sr-only">, {t("shell.unread", { n: unread })}</span></>}
       </Link>
     </li>
   );

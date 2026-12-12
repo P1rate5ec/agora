@@ -68,12 +68,12 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
         </div>
       )}
       <div className="dc-acts">
-        <button type="button" className="dc-act" onClick={() => onSkip(s)} aria-label="Skip" title={`Skip ${s.display_name}`}>
-          <Glyph k="forget" /><span aria-hidden="true">Skip</span>
+        <button type="button" className="dc-act" onClick={() => onSkip(s)} title={`Skip ${s.display_name}`}>
+          <Glyph k="forget" /><span>Skip</span>
         </button>
         <button type="button" className="btn btn-primary dc-connect-btn" onClick={() => setComposing(true)}>Connect</button>
-        <button type="button" className="dc-act" onClick={() => onSave(s)} aria-label="Save" title={`Save ${s.display_name} for later`}>
-          <Glyph k="shelf" /><span aria-hidden="true">Save</span>
+        <button type="button" className="dc-act" onClick={() => onSave(s)} title={`Save ${s.display_name} for later`}>
+          <Glyph k="shelf" /><span>Save</span>
         </button>
       </div>
       <ConnectSheet open={composing} name={s.display_name} userId={s.user_id} onClose={() => setComposing(false)}

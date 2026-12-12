@@ -46,7 +46,7 @@ export function SearchBox({ compact = false, initialQuery = "", type = "all", au
 
   return (
     <form role="search" onSubmit={submit} className={compact ? "search-box search-box-compact row" : "search-box row"}
-      aria-label="Search Agora" style={{ gap: 8, flexWrap: "nowrap", alignItems: "center" }}>
+      aria-label="Quick search" style={{ gap: 8, flexWrap: "nowrap", alignItems: "center" }}>
       <label htmlFor={id} className="sr-only">Search Agora</label>
       <input
         ref={input}

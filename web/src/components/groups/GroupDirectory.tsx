@@ -42,7 +42,7 @@ export function GroupDirectory({ initialQuery = "" }: { initialQuery?: string })
 
   return (
     <div className="stack">
-      <form role="search" className="gdir-search" onSubmit={(e) => { e.preventDefault(); setQ(text.trim()); }}>
+      <form role="search" aria-label="Search public groups" className="gdir-search" onSubmit={(e) => { e.preventDefault(); setQ(text.trim()); }}>
         <Glyph k="search" size="sm" />
         <label htmlFor="explore-q" className="sr-only">Search public groups</label>
         <input id="explore-q" type="search" value={text} onChange={(e) => setText(e.target.value)}
@@ -63,6 +63,7 @@ export function GroupDirectory({ initialQuery = "" }: { initialQuery?: string })
               actions={[{ label: "Start a group", href: "/chats" }]} />
       ) : (
         <>
+          <h2 className="sr-only">Public groups</h2>
           <p className="small muted flush" aria-live="polite">{res.data.total} {res.data.total === 1 ? "group" : "groups"}</p>
           <ul className="gdir-grid" aria-label="Public groups">
             {res.data.groups.map((g) => (

@@ -196,7 +196,7 @@ describe("public group directory", () => {
     render(<GroupDirectory />);
     const list = await screen.findByRole("list", { name: "Public groups" });
     expect(within(list).getAllByRole("article")).toHaveLength(2);
-    await userEvent.type(screen.getByLabelText("Search public groups"), "reef");
+    await userEvent.type(screen.getByRole("searchbox", { name: "Search public groups" }), "reef");
     await vi.waitFor(() => expect(explore).toHaveBeenLastCalledWith("reef"));
     expect(explore.mock.calls.filter((c) => c[0] === "r").length).toBe(0); // debounced: not one call per key
     const reef = await screen.findByRole("article", { name: "Reef Ecology Journal Club" });

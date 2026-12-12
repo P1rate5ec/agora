@@ -102,7 +102,7 @@ function MutedWords() {
           {words.data.map((w) => (
             <li key={w.id} className="spread">
               <span>{w.phrase} <span className="small muted">({expiry(w.expires_at)})</span></span>
-              <button type="button" className="btn btn-sm" aria-label={`Unmute word ${w.phrase}`} onClick={() => void remove(w.id, w.phrase)}>Remove</button>
+              <button type="button" className="btn btn-sm" onClick={() => void remove(w.id, w.phrase)}>Remove<span className="sr-only"> muted word {w.phrase}</span></button>
             </li>
           ))}
         </ul>

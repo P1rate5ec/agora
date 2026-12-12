@@ -69,7 +69,7 @@ export function ChatPreviewCard({ c, focused, onOpen }: { c: ChatConversation; f
   return (
     <article className={`inbox-row${c.unread ? " unread" : ""}${muted ? " is-muted" : ""}`} aria-labelledby={titleId}
       data-conversation={c.conversation_id} data-focused={focused ? "true" : undefined} tabIndex={focused ? -1 : undefined}>
-      {details ? <Link className="inbox-av" href={details.href} aria-label={details.label}>{avatar}</Link> : <span className="inbox-av">{avatar}</span>}
+      {details ? <Link className="inbox-av" href={details.href}>{avatar}<span className="sr-only">{details.label}</span></Link> : <span className="inbox-av">{avatar}</span>}
       <div className="inbox-main">
         <div className="inbox-top">
           <h3 id={titleId} className="inbox-name">{c.title}</h3>
@@ -87,7 +87,7 @@ export function ChatPreviewCard({ c, focused, onOpen }: { c: ChatConversation; f
             </p>
           )}
           {c.unread > 0 && (
-            <span className={`inbox-badge${muted ? " is-muted" : ""}`} aria-label={`${unreadLabel(c)} unread${muted ? " (muted)" : ""}`}>{unreadLabel(c)}</span>
+            <span className={`inbox-badge${muted ? " is-muted" : ""}`} >{unreadLabel(c)}<span className="sr-only"> unread{muted ? " (muted)" : ""}</span></span>
           )}
           {!ready && <span className="tag inbox-tag" role="status">{c.membership === "failed" ? "Needs retry" : "Setting up"}</span>}
         </div>
