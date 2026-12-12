@@ -164,7 +164,7 @@ def remember(db: Session, mem: AgentMemory, role: str, content: str) -> None:
 # ---------- prompt construction ----------
 
 def _clean(text: str) -> str:
-    return (text or "").replace("<untrusted", "&lt;untrusted").replace("</untrusted", "&lt;/untrusted")
+    return re.sub(r"<(/?\s*untrusted)", r"&lt;\1", text or "", flags=re.IGNORECASE)
 
 
 def untrusted(label: str, text: str) -> str:

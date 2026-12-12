@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, require_moderator
 from agora.core.db import get_db
 from agora.modules.account.api import MemberHuman
+from agora.modules.staffaudit import api as staffaudit
 
 from . import service
 from .service import CATEGORIES, PRIVACY_KINDS, STATUSES
@@ -98,13 +99,17 @@ def close(ticket_id: str, p: MemberHuman, db: Session = Depends(get_db)) -> dict
 
 @router.get("/queue")
 def staff_queue(status: Status | None = "open", category: Category | None = None,
-                _: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
-    return {"items": [service.to_dict(db, t, staff=True) for t in service.queue(db, status, category)]}
+                p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+    items = [service.to_dict(db, t, staff=True) for t in service.queue(db, status, category)]
+    staffaudit.record(db, p, "support.queue_view", [i.get("user_id") for i in items], ("support_queue", status or "all"))
+    return {"items": items}
 
 
 @router.get("/queue/{ticket_id}")
-def staff_view(ticket_id: str, _: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
-    return service.to_dict(db, service._get(db, ticket_id), staff=True, with_messages=True)
+def staff_view(ticket_id: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+    out = service.to_dict(db, service._get(db, ticket_id), staff=True, with_messages=True)
+    staffaudit.record(db, p, "support.ticket_view", [out.get("user_id")], ("support_ticket", ticket_id))
+    return out
 
 
 @router.post("/queue/{ticket_id}/reply")

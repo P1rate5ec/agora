@@ -116,3 +116,22 @@ def test_export_and_erase_on_delete(client, db, make_user):
 def test_categories_public(client):
     r = client.get("/v1/support/categories").json()
     assert "privacy" in r["categories"] and r["signed_out_categories"] == ["account"]
+
+
+def test_staff_queue_and_ticket_views_are_audited(client, db, make_user):
+    from sqlalchemy import select
+
+    from agora.modules.staffaudit.models import StaffAccess
+    m, staff = make_user("Member"), make_user("Staff")
+    r = client.post("/v1/support/tickets", headers=auth(m), json=T)
+    assert r.status_code == 201, r.text
+    tid = r.json()["id"]
+    assert client.get("/v1/support/queue", headers=auth(staff, MOD)).status_code == 200
+    assert client.get(f"/v1/support/queue/{tid}", headers=auth(staff, MOD)).status_code == 200
+    db.expire_all()
+    rows = {a.action: a for a in db.execute(select(StaffAccess)).scalars()}
+    assert {"support.queue_view", "support.ticket_view"} <= set(rows)
+    assert rows["support.ticket_view"].subject_user_ids == [m.id] and rows["support.ticket_view"].staff_user_id == staff.id
+    assert m.id in rows["support.queue_view"].subject_user_ids
+    seen = [a["action"] for a in client.get("/v1/staffaudit/me", headers=auth(m)).json()["accesses"]]
+    assert "support.ticket_view" in seen
