@@ -43,7 +43,7 @@ export default function GroupPage() {
   return (
     <>
       <header className="ghead">
-        <Avatar name={group.name} size="xl" className="inbox-tile" />
+        <Avatar name={group.name} size="xl" shape="square" />
         <div style={{ minWidth: 0 }}>
           <h1>{group.name}</h1>
           <div className="gcard-meta">

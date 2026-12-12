@@ -44,7 +44,7 @@ export function GroupInvitations({ onJoined }: { onJoined: () => void }) {
       <h2 id="invites-h">Invitations</h2>
       {inv.data.map((i) => (
         <div key={i.id} className="invite-card">
-          <Avatar name={i.group_name} size="md" className="inbox-tile" />
+          <Avatar name={i.group_name} size="md" shape="square" />
           <div className="inbox-main">
             <strong className="inbox-name">{i.group_name}</strong>
             <span className="small muted">invited you to join</span>

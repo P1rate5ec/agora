@@ -65,7 +65,7 @@ export function ChatPreviewCard({ c, focused, onOpen }: { c: ChatConversation; f
   const muted = isMuted(c);
   const details = detailsHref(c);
   const avatar = <Avatar name={c.title} size="lg" userId={c.kind === "dm" && c.user_ids.length === 1 ? c.user_ids[0] : null}
-    className={c.kind === "group" ? "inbox-tile" : undefined} />;
+    shape={c.kind === "group" ? "square" : "round"} />;
   return (
     <article className={`inbox-row${c.unread ? " unread" : ""}${muted ? " is-muted" : ""}`} aria-labelledby={titleId}
       data-conversation={c.conversation_id} data-focused={focused ? "true" : undefined} tabIndex={focused ? -1 : undefined}>

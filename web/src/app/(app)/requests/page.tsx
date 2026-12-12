@@ -40,7 +40,7 @@ export default function RequestsPage() {
   function later(r: ConnectRequest, action: "decline" | "withdraw", state: ApiState<ConnectRequest[]>) {
     const name = action === "decline" ? r.from_user.display_name : r.to_user.display_name;
     hide(r.id);
-    deferred.schedule(r.id, () => {
+    const commit = deferred.schedule(r.id, () => {
       requests[action](r.id)
         .then((updated) => state.setData((state.data ?? []).map((x) => (x.id === r.id ? updated : x))))
         .catch((e) => {
@@ -50,7 +50,7 @@ export default function RequestsPage() {
     });
     toast({
       message: action === "decline" ? `Declined ${name}'s request.` : `Withdrew your request to ${name}.`,
-      tone: "success", duration: UNDO_MS,
+      tone: "success", duration: UNDO_MS, onClose: commit,
       action: {
         label: "Undo",
         onAction: () => {

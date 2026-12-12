@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, buildUrl, http, setMockMode } from "../http";
+import { ApiError, buildUrl, errorMessage, http, setMockMode, withKeepalive } from "../http";
 import { matching, profile, requests, moderation, mastodon } from "..";
 import { setSession, devSession } from "@/lib/auth/session";
 
@@ -132,5 +132,33 @@ describe("adapters", () => {
     const p = normalizeProfile({ user_id: "x", display_name: "X" });
     expect(p.fields).toEqual([]);
     expect(p.links).toEqual({});
+  });
+});
+
+describe("wave 3 http details", () => {
+  beforeEach(() => { setMockMode(false); setSession(devSession("u_ada")); });
+  afterEach(() => { vi.unstubAllGlobals(); setMockMode(null); });
+
+  it("422 loc is [where, field]: the field is named, a bare [where] names none", () => {
+    expect(errorMessage(422, [{ loc: ["body", "title"], msg: "Field required" }])).toBe("Title: field required");
+    expect(errorMessage(422, [{ loc: ["query", "photo_visibility"], msg: "Input should be 'public'" }])).toBe("Photo visibility: input should be 'public'");
+    expect(errorMessage(422, [{ loc: ["path"], msg: "Bad id" }])).toBe("Bad id");
+    expect(errorMessage(422, [{ loc: ["path", "slug"], msg: "too long" }])).toBe("Slug: too long");
+  });
+
+  it("keeps the whole error body (feed_reconnect sits beside detail)", async () => {
+    mockFetch(409, { detail: "Connect your feed again.", code: "feed_reconnect", feed_linked: false });
+    const e = await http.post("/feed/posts", { text: "x" }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(ApiError);
+    expect((e as ApiError).body).toMatchObject({ code: "feed_reconnect" });
+    expect((e as ApiError).message).toBe("Connect your feed again.");
+  });
+
+  it("withKeepalive sends requests started inside it with fetch keepalive", async () => {
+    const f = mockFetch(200, { ok: true });
+    await withKeepalive(() => http.post("/matching/suggestions/u_lin/skip"));
+    await http.post("/matching/suggestions/u_lin/skip");
+    expect(f.mock.calls[0]![1]).toMatchObject({ keepalive: true });
+    expect(f.mock.calls[1]![1].keepalive).toBeUndefined();
   });
 });

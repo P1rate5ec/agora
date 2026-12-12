@@ -39,8 +39,7 @@
 .inbox-av { display: inline-flex; flex: none; border-radius: var(--radius-round); }
 .inbox-av:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 a.inbox-av { min-width: 48px; min-height: 48px; align-items: center; justify-content: center; }
-.inbox-tile.kit-avatar, .inbox-tile > .avatar, a.inbox-av:has(.inbox-tile) { border-radius: var(--radius-md); }
-.inbox-tile > .avatar { background: color-mix(in srgb, var(--primary) 18%, var(--surface-2)); color: var(--text); border: 0; }
+a.inbox-av:has(.kit-avatar-square) { border-radius: var(--radius-md); }
 .inbox-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .inbox-top, .inbox-bottom { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
 .inbox-name { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 500; line-height: 1.35; letter-spacing: 0;
@@ -101,8 +100,6 @@ a.inbox-av { min-width: 48px; min-height: 48px; align-items: center; justify-con
 .ghead { display: flex; align-items: center; gap: var(--space-4); margin-bottom: var(--space-4); }
 .ghead h1, .ghead h2 { margin: 0; font-size: 22px; line-height: 1.25; overflow-wrap: anywhere; }
 .ghead-desc { margin: var(--space-1) 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
-.ghead .kit-avatar-xl.inbox-tile { border-radius: var(--radius-xl); }
-.ghead .kit-avatar-xl.inbox-tile > .avatar { border-radius: var(--radius-xl); }
 .gacts { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-bottom: var(--space-5); }
 .gacts .btn { min-height: 44px; }
 .gstack { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); align-items: start; }

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, type CSSProperties, type PointerEvent as RPointerEvent } from "react";
+import { useState, type CSSProperties } from "react";
 import type { Suggestion } from "@/lib/api/matching";
 import { Avatar, useDragDismiss } from "@/components/kit";
 import { Glyph } from "./Glyph";
@@ -25,15 +25,13 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
   const [composing, setComposing] = useState(false);
   // Where the finger let go: the fly-out starts there instead of snapping back first.
   const [from, setFrom] = useState(0);
-  const skip = useDragDismiss({ direction: "left", onDismiss: () => { setFrom(-skip.offset); onSkip(s); }, threshold: SWIPE_AT, disabled: !swipe || !!leaving || composing });
-  const save = useDragDismiss({ direction: "right", onDismiss: () => { setFrom(save.offset); onSave(s); }, threshold: SWIPE_AT, disabled: !swipe || !!leaving || composing });
-  const dx = save.offset - skip.offset;
-  const both = (k: "onPointerDown" | "onPointerMove" | "onPointerUp" | "onPointerCancel") =>
-    (e: RPointerEvent<HTMLElement>) => { skip.handlers[k](e); save.handlers[k](e); };
-  const handlers = swipe ? {
-    onPointerDown: both("onPointerDown"), onPointerMove: both("onPointerMove"),
-    onPointerUp: both("onPointerUp"), onPointerCancel: both("onPointerCancel"),
-  } : {};
+  // One hook follows the finger both ways: right saves, left skips.
+  const drag = useDragDismiss({
+    direction: "horizontal", threshold: SWIPE_AT, disabled: !swipe || !!leaving || composing,
+    onDismiss: (side) => { setFrom(drag.offset); if (side === "right") onSave(s); else onSkip(s); },
+  });
+  const dx = drag.offset;
+  const handlers = swipe ? drag.handlers : {};
   const style: CSSProperties = dx
     ? { transform: `translateX(${dx}px) rotate(${dx / 24}deg)`, transition: "none" }
     : leaving ? { ["--dc-from" as string]: `${from}px` } : {};

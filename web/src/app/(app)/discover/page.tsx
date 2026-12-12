@@ -45,12 +45,12 @@ export default function DiscoverPage() {
     setTimeout(done, LEAVE_MS);
   }
 
-  // Skip and save cannot be undone on the server, so the call waits until the undo toast has closed.
+  // Skip and save cannot be undone on the server, so the call is sent when the undo toast closes (its onClose).
   function act(s: Suggestion, kind: "save" | "skip") {
     leave(s, kind === "save" ? "right" : "left", () => {
       if (kind === "save") setSavedExtra((x) => [s, ...x.filter((y) => y.user_id !== s.user_id)]);
       const dropExtra = () => setSavedExtra((x) => x.filter((y) => y.user_id !== s.user_id));
-      deferred.schedule(s.user_id, () => {
+      const commit = deferred.schedule(s.user_id, () => {
         (kind === "save" ? matching.save(s.user_id) : matching.skip(s.user_id))
           .then(() => { if (kind === "save") { invalidate(["matching", "saved"]); dropExtra(); } })
           .catch((e) => {
@@ -61,7 +61,7 @@ export default function DiscoverPage() {
       });
       toast({
         message: kind === "save" ? `Saved ${s.display_name} for later.` : `Skipped ${s.display_name}.`,
-        tone: "success", duration: UNDO_MS,
+        tone: "success", duration: UNDO_MS, onClose: commit,
         action: {
           label: "Undo",
           onAction: () => {

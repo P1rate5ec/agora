@@ -2,11 +2,14 @@
 import Link from "next/link";
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Glyph } from "../Glyph";
-import type { GlyphName } from "@/lib/glyphs";
+import { GLYPHS, type GlyphName } from "@/lib/glyphs";
 
 type IconSpec = GlyphName | ReactNode;
+const isGlyphName = (s: string): s is GlyphName => Object.prototype.hasOwnProperty.call(GLYPHS, s);
+/** A glyph name renders as its kanji; any other string ("×", "⋯") or node renders as decorative text. */
 const renderIcon = (icon: IconSpec, size: "sm" | "md" | "lg" = "md") =>
-  typeof icon === "string" ? <Glyph k={icon as GlyphName} size={size} /> : <span aria-hidden="true" className="kit-icon">{icon}</span>;
+  typeof icon === "string" && isGlyphName(icon) ? <Glyph k={icon} size={size} />
+    : <span aria-hidden="true" className={`kit-icon${typeof icon === "string" ? " kit-icon-text" : ""}`}>{icon}</span>;
 
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   /** Accessible name (required: the button shows only an icon). Also the hover tooltip. */

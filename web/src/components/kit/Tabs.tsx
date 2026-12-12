@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
-export interface TabItem { id: string; label: ReactNode; count?: number; disabled?: boolean }
+/** `count` shows a badge: `countTone` "accent" (default, pink: unread / needs you) or "neutral" (a plain total). */
+export interface TabItem { id: string; label: ReactNode; count?: number; countTone?: "accent" | "neutral"; disabled?: boolean }
 
 const tabId = (base: string, id: string) => `${base}-tab-${id}`;
 const panelId = (base: string, id: string) => `${base}-panel-${id}`;
@@ -54,7 +55,7 @@ export function Tabs({ items, value, onChange, label, sticky = false, base: base
             <button key={t.id} id={tabId(base, t.id)} type="button" role="tab" aria-selected={on} aria-controls={panelId(base, t.id)}
               tabIndex={on ? 0 : -1} disabled={t.disabled} className="kit-tab" onClick={() => onChange(t.id)}>
               <span>{t.label}</span>
-              {t.count !== undefined && t.count > 0 && <span className="kit-tab-count">{t.count}</span>}
+              {t.count !== undefined && t.count > 0 && <span className={`kit-tab-count${t.countTone === "neutral" ? " is-neutral" : ""}`}>{t.count}</span>}
             </button>
           );
         })}

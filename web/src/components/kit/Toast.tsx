@@ -9,10 +9,14 @@ export interface ToastOptions {
   action?: { label: string; onAction: () => void };
   /** Milliseconds before it closes by itself (default 4000; 6000 with an action; 0 = stays until closed). */
   duration?: number;
+  /** Runs once when the toast leaves for any reason except its action being pressed: timed out, closed, dismissed,
+   * pushed out by newer toasts, or cleared. Use it to send a deferred call exactly when the undo window ends. */
+  onClose?: () => void;
 }
 export interface ToastItem extends Required<Pick<ToastOptions, "message" | "tone" | "duration">> {
   id: number;
   action?: ToastOptions["action"];
+  onClose?: () => void;
 }
 
 // A tiny module store: toast() works from any component, event handler or async callback, with or without the
@@ -23,24 +27,38 @@ const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const MAX = 3;
 
+/** Calls each leaving toast's onClose once (never throws into the caller). */
+function closed(gone: ToastItem[]): void {
+  for (const t of gone) {
+    try { t.onClose?.(); } catch (e) { console.error(e); }
+  }
+}
+
 /** Shows a snackbar. Returns its id (for dismissToast). */
 export function toast(opts: ToastOptions | string): number {
-  const o = typeof opts === "string" ? { message: opts } : opts;
+  const o: ToastOptions = typeof opts === "string" ? { message: opts } : opts;
   const id = ++seq;
   const duration = o.duration ?? (o.action ? 6000 : 4000);
-  items = [...items, { id, message: o.message, tone: o.tone ?? "info", duration, action: o.action }].slice(-MAX);
+  const all = [...items, { id, message: o.message, tone: o.tone ?? "info", duration, action: o.action, onClose: o.onClose }];
+  const evicted = all.slice(0, Math.max(0, all.length - MAX));
+  items = all.slice(-MAX);
   emit();
+  closed(evicted);
   return id;
 }
 /** "Saved. [Undo]": a success toast whose Undo button calls `onUndo`. */
 toast.undo = (message: string, onUndo: () => void, label = "Undo") => toast({ message, tone: "success", action: { label, onAction: onUndo } });
-export function dismissToast(id: number): void {
-  if (!items.some((t) => t.id === id)) return;
-  items = items.filter((t) => t.id !== id);
+/** Closes a toast (its onClose runs). */
+export function dismissToast(id: number): void { remove(id, false); }
+function remove(id: number, byAction: boolean): void {
+  const t = items.find((x) => x.id === id);
+  if (!t) return;
+  items = items.filter((x) => x.id !== id);
   emit();
+  if (!byAction) closed([t]);
 }
-/** Test helper: drop every toast. */
-export function clearToasts(): void { items = []; emit(); }
+/** Drop every toast (their onClose callbacks run). Tests call it in afterEach. */
+export function clearToasts(): void { const gone = items; items = []; emit(); closed(gone); }
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 const snapshot = () => items;
@@ -85,7 +103,7 @@ function ToastView({ t, closeLabel }: { t: ToastItem; closeLabel: string }) {
     <div className={`kit-toast kit-toast-${t.tone}`} onPointerEnter={hold} onPointerLeave={release} onFocus={hold} onBlur={release}>
       <span className="kit-toast-msg">{t.message}</span>
       {t.action && (
-        <button type="button" className="kit-toast-action" onClick={() => { dismissToast(t.id); t.action!.onAction(); }}>
+        <button type="button" className="kit-toast-action" onClick={() => { remove(t.id, true); t.action!.onAction(); }}>
           {t.action.label}
         </button>
       )}

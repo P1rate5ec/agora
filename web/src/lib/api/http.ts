@@ -5,13 +5,17 @@
 import { config } from "@/lib/config";
 import { authHeader, isSessionExpired, type Session } from "@/lib/auth/session";
 import { endSession, freshSession, refreshSession } from "@/lib/auth/tokens";
-import { mockHandle } from "./mock/router";
+// The mock router (fixtures for every module) is loaded only in mock mode, so it is not in a real build's first load.
+const mockHandle = async <T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> =>
+  (await import("./mock/router")).mockHandle<T>(method, path, body, query);
 
 export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
     public detail?: unknown,
+    /** The whole JSON error body, for fields beside `detail` (e.g. `{code: "feed_reconnect"}`). */
+    public body?: unknown,
   ) {
     super(message);
     this.name = "ApiError";
@@ -26,6 +30,8 @@ export interface RequestOpts {
   baseUrl?: string;
   /** Cancels the request (audit Kimi M8). Defaults to the signal of the `withSignal` call it was started in. */
   signal?: AbortSignal;
+  /** Let the request outlive the page (fetch keepalive), for calls sent while the tab is being hidden or closed. */
+  keepalive?: boolean;
 }
 
 /** The signal of the `withSignal` call running right now. Requests started synchronously inside `fn` (the usual
@@ -40,6 +46,19 @@ export function withSignal<T>(signal: AbortSignal, fn: () => T): T {
     return fn();
   } finally {
     ambientSignal = prev;
+  }
+}
+
+/** Requests started synchronously inside `fn` are sent with fetch `keepalive`, so they still reach the server when
+ * the page is being hidden or unloaded (deferred undo actions flushed on `pagehide`). */
+let ambientKeepalive = false;
+export function withKeepalive<T>(fn: () => T): T {
+  const prev = ambientKeepalive;
+  ambientKeepalive = true;
+  try {
+    return fn();
+  } finally {
+    ambientKeepalive = prev;
   }
 }
 
@@ -87,6 +106,7 @@ async function send(method: string, path: string, opts: RequestOpts, session: Se
       headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
       signal: opts.signal,
+      ...(opts.keepalive ? { keepalive: true } : {}),
     });
   } catch (e) {
     if (opts.signal?.aborted || isAbortError(e)) throw abortError();
@@ -128,23 +148,41 @@ export async function authedFetch(method: string, path: string, opts: RequestOpt
 export async function request<T>(method: string, path: string, opts: RequestOpts = {}): Promise<T> {
   // Read the ambient signal before the first await: after it, another caller's signal may be current.
   const signal = opts.signal ?? ambientSignal;
+  const keepalive = opts.keepalive ?? ambientKeepalive;
   if (signal?.aborted) throw abortError();
   if (isMock()) {
     const out = await mockHandle<T>(method, path, opts.body, opts.query);
     if (signal?.aborted) throw abortError();
     return out;
   }
-  const res = await authedFetch(method, path, { ...opts, signal });
+  const res = await authedFetch(method, path, { ...opts, signal, keepalive });
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   const data: unknown = text ? safeJson(text) : undefined;
   if (!res.ok) {
     const detail = (data as { detail?: unknown } | undefined)?.detail;
     // Bodies without `detail` (e.g. a 402 with a checkout) are passed through as the error detail.
-    throw new ApiError(res.status, errorMessage(res.status, detail), detail ?? data);
+    const err = new ApiError(res.status, errorMessage(res.status, detail), detail ?? data, data);
+    reportApiError(err, method);
+    throw err;
   }
   return data as T;
 }
+
+type ApiErrorListener = (e: ApiError, method: string) => void;
+const errorListeners = new Set<ApiErrorListener>();
+/** Lets app-wide prompts react to a kind of refusal wherever it happens (e.g. the feed asking to be reconnected). */
+export function onApiError(l: ApiErrorListener): () => void {
+  errorListeners.add(l);
+  return () => { errorListeners.delete(l); };
+}
+export function reportApiError(e: ApiError, method: string): void {
+  for (const l of errorListeners) {
+    try { l(e, method); } catch { /* a listener never breaks the caller */ }
+  }
+}
+
+const LOC_WHERE = new Set(["body", "query", "path", "header", "cookie"]);
 
 /** A sentence a member can act on: FastAPI's string detail as is, its 422 list as "Field: problem", else by status. */
 export function errorMessage(status: number, detail: unknown): string {
@@ -152,7 +190,8 @@ export function errorMessage(status: number, detail: unknown): string {
   if (Array.isArray(detail) && detail.length) {
     const parts = detail.slice(0, 3).map((d) => {
       const o = (d ?? {}) as { loc?: unknown[]; msg?: string };
-      const field = (o.loc ?? []).filter((x) => x !== "body" && x !== "query" && typeof x === "string").pop();
+      // The API sends loc as [where, field] (pen test #5): drop the "where" part; a bare [where] names no field.
+      const field = (o.loc ?? []).filter((x) => typeof x === "string" && !LOC_WHERE.has(x)).pop();
       const name = typeof field === "string" ? field.replace(/_/g, " ") : "";
       const msg = (o.msg ?? "is not valid").replace(/^Value error, /, "");
       return name ? `${name[0]!.toUpperCase()}${name.slice(1)}: ${msg.charAt(0).toLowerCase()}${msg.slice(1)}` : msg;
@@ -206,7 +245,9 @@ export async function upload<T>(path: string, form: FormData, onProgress?: (frac
   const data: unknown = res.text ? safeJson(res.text) : undefined;
   if (res.status < 200 || res.status >= 300) {
     const detail = (data as { detail?: unknown } | undefined)?.detail;
-    throw new ApiError(res.status, errorMessage(res.status, detail), detail ?? data);
+    const err = new ApiError(res.status, errorMessage(res.status, detail), detail ?? data, data);
+    reportApiError(err, "POST");
+    throw err;
   }
   return data as T;
 }

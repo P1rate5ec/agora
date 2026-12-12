@@ -43,7 +43,7 @@ export function YourGroupRows({ state, conversations, query, agentsOn, onNew }: 
         return (
           <li key={g.id}>
             <article className={`inbox-row${c?.unread ? " unread" : ""}`} aria-labelledby={titleId}>
-              <span className="inbox-av"><Avatar name={g.name} size="lg" className="inbox-tile" /></span>
+              <span className="inbox-av"><Avatar name={g.name} size="lg" shape="square" /></span>
               <div className="inbox-main">
                 <div className="inbox-top">
                   <h3 id={titleId} className="inbox-name">{g.name}</h3>
