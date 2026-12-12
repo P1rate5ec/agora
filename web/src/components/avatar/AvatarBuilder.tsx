@@ -63,10 +63,15 @@ function Editor({ me: initial, cat }: { me: MyAvatar; cat: AvatarCatalogue }) {
           <AvatarArt spec={spec} size={176} label="Your avatar preview" />
         </div>
         <div className="row" style={{ justifyContent: "center" }}>
-          <button className="btn btn-primary btn-sm" disabled={busy || (!dirty && me.mode === "builder")}
-            onClick={() => void run(() => avatars.saveBuilder(spec, true), "Avatar saved. It now shows next to your name.")}>
-            {me.mode === "photo" ? "Use this avatar" : dirty ? "Save avatar" : "Saved"}
-          </button>
+          {!dirty && me.mode === "builder" ? (
+            // Nothing to save: a quiet status, not a disabled button that looks like an action (design review).
+            <span className="avb-saved small muted"><span aria-hidden="true">✓</span> Saved</span>
+          ) : (
+            <button className="btn btn-primary btn-sm" disabled={busy}
+              onClick={() => void run(() => avatars.saveBuilder(spec, true), "Avatar saved. It now shows next to your name.")}>
+              {me.mode === "photo" ? "Use this avatar" : "Save avatar"}
+            </button>
+          )}
           {dirty && <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setSpec(me.spec)}>Undo changes</button>}
         </div>
         <p role="status" className="small muted" style={{ margin: 0, textAlign: "center" }}>{msg}</p>
@@ -79,7 +84,7 @@ function Editor({ me: initial, cat }: { me: MyAvatar; cat: AvatarCatalogue }) {
           {cat.slots.map((s) => (
             <button key={s.id} role="tab" id={`avb-tab-${s.id}`} aria-selected={s.id === current.id}
               aria-controls="avb-panel" className={`btn btn-sm${s.id === current.id ? " btn-primary" : " btn-ghost"}`}
-              onClick={() => setSlot(s.id)}>{s.label}</button>
+              onClick={(e) => { setSlot(s.id); e.currentTarget.scrollIntoView?.({ block: "nearest", inline: "nearest" }); }}>{s.label}</button>
           ))}
         </div>
         <div id="avb-panel" role="tabpanel" aria-labelledby={`avb-tab-${current.id}`}>
