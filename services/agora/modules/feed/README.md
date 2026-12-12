@@ -18,6 +18,18 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
     before it is shown. Each item carries `why` `{lead, source, reasons: [{code, share, fields?, tie?}],
     adjustments: [{code, factor}]}`; the answer also carries `ranker`, `personalized`, `cold_start`. The `seen` list
     comes from the browser tab, only lowers rank, and is neither stored nor logged (hence the POST body).
+- Paging (`paging.py`): `GET /home?limit=&max_id=` and `GET /for-you?limit=&max_id=` (or `POST /for-you`
+  `{limit, seen, max_id}`) answer `{items, feed_linked, next_max_id}` (the not-linked empty state `{items: [], feed_linked: false}` has no `next_max_id`: treat missing as null); pass `next_max_id` back as `max_id`, `null` =
+  the end. `limit` 1-40 (the engine's page size). Home hands `max_id` to the engine as its own cursor (the last raw
+  item's `timeline_id` or `id`, taken before Agora hides blocked/muted posts, so nothing is skipped; a page may come
+  back with fewer items, even none, while `next_max_id` is still set; the end is one empty page). For you: the first
+  page ranks once and keeps the ranked ids with score/why (never post text) in `feed_foryou_snapshots` (one row per
+  member, replaced by each first page, deleted after the last page, expires after 15 minutes); `max_id` =
+  `fy1.<snapshot>.<offset>`. Later pages are re-read with the member's own token and filtered again (blocks, mutes,
+  muted words, deleted posts). An unknown, foreign or expired cursor: 410 `{detail: {code: "cursor_expired"}}`;
+  the web reloads from the first page. `/bookmarks` is NOT paged yet: the engine pages bookmarks by an internal
+  bookmark id it only sends in its `Link` header, which the bridge does not return (core change needed, see the
+  be4 handoff); `max_id` there is passed through unchanged as before.
 - `GET /for-you/about` every signal with its weight, every adjustment, and what is never used.
 - `GET|PUT /preferences` `{home_default: following|for_you, personalize, learn_from_activity, recommendable}` plus
   read-only `recommendable_locked` (younger members are never suggested), `ranker`, `signals` (row counts by kind).
@@ -55,6 +67,9 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
 
 ## api.py
 `index_status(db, status) -> FeedPost | None` (only public and quiet-public text gets an embedding), `rank_for_you(db, user_id, limit=40, weights=None) -> list[dict]` (the classic ranker), `export_user_data(db, user_id) -> dict` (includes `for_you`: preferences and feedback rows), `delete_user_data(db, user_id)`.
+
+## Tables added
+`feed_foryou_snapshots` (see Paging).
 
 ## Events
 Consumes `feed.status {status_id, account_id, text, created_at, visibility}` (indexes with an embedding) and `user.deleted {user_id}` (erases posts and dead ends). Publishes `feed.followed`, `feed.summary_shared`, `feed.posted`, `feed.replied`, `feed.deleted`.
