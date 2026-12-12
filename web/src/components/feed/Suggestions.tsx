@@ -41,6 +41,8 @@ export function Suggestions() {
 function SuggestedGroup({ g }: { g: { group_id: string; name: string; status_id?: string | null } }) {
   const t = useT();
   const router = useRouter();
+  // M18: a discussion group's name carries its channel kind ("Single-cell modelling (discuss)"); members see the name.
+  const name = g.name.replace(/\s*\((discuss|discussion)\)\s*$/i, "");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   async function join() {
@@ -62,13 +64,13 @@ function SuggestedGroup({ g }: { g: { group_id: string; name: string; status_id?
   }
   return (
     <li className="home-sugg-row home-sugg-group">
-      <Avatar name={g.name} size="sm" kind="group" />
+      <Avatar name={name} size="sm" kind="group" />
       <span className="home-sugg-text">
-        <span>{g.name}</span>
+        <span>{name}</span>
         <span className="home-sugg-why">{t("home.group")}</span>
         {err && <span className="home-sugg-why" role="status">{err}</span>}
       </span>
-      <button type="button" className="btn btn-sm" onClick={join} disabled={busy} aria-label={t("home.joinNamed", { name: g.name })}>{t("home.join")}</button>
+      <button type="button" className="btn btn-sm" onClick={join} disabled={busy} aria-label={t("home.joinNamed", { name })}>{t("home.join")}</button>
     </li>
   );
 }

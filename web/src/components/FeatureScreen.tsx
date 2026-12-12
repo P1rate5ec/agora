@@ -15,7 +15,7 @@ import { AnomalyMatches } from "./AnomalyMatches";
 /** Shown in mock mode so nothing looks connected when it is not. */
 export function PreviewTag() {
   if (!isMock()) return null;
-  return <span className="tag" title="Mock data: this screen is not talking to a backend">Preview: not connected</span>;
+  return <span className="tag" title="Sample data: this screen is not talking to a backend">Preview: not connected</span>;
 }
 
 export function Notices({ items }: { items?: string[] }) {

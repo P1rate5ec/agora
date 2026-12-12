@@ -1,11 +1,12 @@
 "use client";
 import { useState, type ReactNode } from "react";
+import { SwitchRow } from "@/components/kit/Controls";
 import { agents, notifications, profile } from "@/lib/api";
 import type { AiSettings } from "@/lib/api/agents";
 import type { ChannelFlags, NotificationPrefs } from "@/lib/api/notifications";
 import type { Profile, ProfileField } from "@/lib/api/profile";
 import { useApi } from "@/lib/useApi";
-import { useT, type MessageKey } from "@/lib/i18n";
+import { isMessageKey, useT, type MessageKey } from "@/lib/i18n";
 import { Async } from "../ui";
 import { toast } from "../kit";
 import { Glyph } from "../Glyph";
@@ -50,14 +51,7 @@ function useSave(): { msg: string | null; error: string | null; busy: boolean; s
 export function Switch({ checked, onChange, children, hint, id }: {
   checked: boolean; onChange: (v: boolean) => void; children: ReactNode; hint?: ReactNode; id: string;
 }) {
-  return (
-    <label className="sw" htmlFor={id}>
-      <span className="sw-text"><span id={`${id}-label`}>{children}</span>{hint && <span className="small muted" id={`${id}-hint`}>{hint}</span>}</span>
-      <input id={id} type="checkbox" role="switch" checked={checked} aria-labelledby={`${id}-label`} aria-describedby={hint ? `${id}-hint` : undefined}
-        onChange={(e) => onChange(e.target.checked)} />
-      <span className="sw-track" aria-hidden="true"><span className="sw-thumb" /></span>
-    </label>
-  );
+  return <SwitchRow id={id} label={children} hint={hint} checked={checked} onChange={(e) => onChange(e.target.checked)} />;
 }
 
 export function PrivacySection({ initial }: { initial: Profile }) {
@@ -130,9 +124,11 @@ export function NotifSection({ initial, enabled }: { initial: NotificationPrefs;
       <p className="small muted">{t("settings.notif.defaults")}</p>
       <div className="st-kinds">
         {[...COMMON_KINDS, ...Object.keys(kinds).filter((k) => !COMMON_KINDS.includes(k))]
+          // B2: only kinds with a member-facing label are listed (saved prefs for others are kept, never dropped).
+          .filter((k) => isMessageKey(`settings.notif.kind.${k}`))
           .filter((k) => !KIND_MODULE[k] || enabled(KIND_MODULE[k])).map((k) => (
           <fieldset key={k} className="st-kind">
-            <legend>{COMMON_KINDS.includes(k) ? t(`settings.notif.kind.${k}` as MessageKey) : k}</legend>
+            <legend>{t(`settings.notif.kind.${k}` as MessageKey)}</legend>
             <div className="st-chans">
               {CHANNELS.map((ch) => (
                 <label key={ch} className="st-chan">

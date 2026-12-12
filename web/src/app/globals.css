@@ -305,7 +305,7 @@ input[type="range"], progress { accent-color: var(--primary); }
 @media (max-width: 860px) {
   .page-header { margin-bottom: var(--space-4); }
   /* Nothing left to show: take the header out of the flow so a parent's flex/grid gap does not leave a hole. */
-  .page-header:not(:has(.page-actions)):not(.keep-title):not(.keep-lead) { position: absolute; width: 1px; height: 1px; margin: 0;
+  .page-header:not(:has(.page-actions > :not(.kit-narrow-hide))):not(.keep-title):not(.keep-lead) { position: absolute; width: 1px; height: 1px; margin: 0;
     overflow: hidden; clip-path: inset(50%); }
   .page-header .rule, .page-header .lead { display: none; }
   .page-header h1 { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
@@ -593,10 +593,14 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12p
 .avb-opt svg { border-radius: var(--radius); }
 .avb-swatch { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line-2); }
 .avb-photo-img { border-radius: var(--radius); border: 1px solid var(--line-2); object-fit: cover; }
+.avb > * { min-width: 0; }
+/* B1: one copy of the narrow rules. minmax(0, 1fr) lets the tab row scroll instead of widening the page. */
 @media (max-width: 720px) {
-  .avb { grid-template-columns: 1fr; }
+  .avb { grid-template-columns: minmax(0, 1fr); }
   .avb-preview { position: static; }
   .avb-stage svg { width: 140px; height: 140px; }
+  .avb-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--space-5)); padding: 0 var(--space-5); }
+  .avb-tabs .btn { flex: none; }
 }
 
 /* Phones (redesign 4.1, 6.2): slightly smaller type so a line holds a sentence, not a phrase; denser cards. */

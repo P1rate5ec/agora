@@ -133,12 +133,12 @@ describe("Settings: Home feed", () => {
     await user.click(forYou);
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
     expect((await feed.preferences()).home_default).toBe("for_you");
-    const learn = screen.getByRole("checkbox", { name: /Learn from my likes and saves/ });
+    const learn = screen.getByRole("switch", { name: /Learn from my likes and saves/ });
     expect(learn).not.toBeChecked();  // opt-in
     await user.click(learn);
     expect((await feed.preferences()).learn_from_activity).toBe(true);
     failNextFeedAction("preferences");
-    const suggest = screen.getByRole("checkbox", { name: /Let For you suggest my public posts/ });
+    const suggest = screen.getByRole("switch", { name: /Let For you suggest my public posts/ });
     await user.click(suggest);
     expect(await screen.findByText(/Agora had a problem/)).toBeInTheDocument();
     expect(suggest).toBeChecked();
@@ -169,7 +169,7 @@ describe("Settings: Home feed", () => {
     setMockRanker("classic");
     render(<FeedSettingsSection />);
     expect(await screen.findByRole("radio", { name: /^Following/ })).toBeChecked();
-    expect(screen.queryByRole("checkbox", { name: /Learn from my likes/ })).not.toBeInTheDocument();
-    expect(screen.getByRole("checkbox", { name: /Let For you suggest/ })).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: /Learn from my likes/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: /Let For you suggest/ })).toBeInTheDocument();
   });
 });

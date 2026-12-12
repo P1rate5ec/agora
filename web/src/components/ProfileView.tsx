@@ -56,12 +56,7 @@ export function ProfileView({ p, works, posts, actions, own = false, onEdit }: {
           <div className="pv-names">
             <h1 id="pv-name">{p.display_name}</h1>
             <RankFlair userId={p.user_id} />
-            {(career || p.mastodon_acct) && (
-              <p className="pv-meta">
-                {career && <span>{career}</span>}
-                {p.mastodon_acct && <span className="pv-acct">@{p.mastodon_acct}</span>}
-              </p>
-            )}
+            {career && <p className="pv-meta"><span>{career}</span></p>}
           </div>
         </div>
         {p.bio ? <p className="pv-bio">{p.bio}</p>

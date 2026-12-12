@@ -1,5 +1,6 @@
 "use client";
 import { Select } from "@/components/kit/Select";
+import { SwitchRow } from "@/components/kit/Controls";
 import { useCallback, useSyncExternalStore } from "react";
 import { Glyph } from "@/components/Glyph";
 import { useT } from "@/lib/i18n";
@@ -38,11 +39,7 @@ export function AccessibilitySection() {
   const t = useT();
   const [p, update] = useA11yPrefs();
   const check = (key: "contrast" | "underlineLinks" | "focusAlways" | "altReminder", label: string, hint?: string) => (
-    <label className="check">
-      <input type="checkbox" checked={p[key]} onChange={(e) => update({ [key]: e.target.checked })}
-        aria-describedby={hint ? `a11y-${key}-hint` : undefined} />
-      <span>{label}{hint && <><br /><span id={`a11y-${key}-hint`} className="small muted">{hint}</span></>}</span>
-    </label>
+    <SwitchRow id={`a11y-${key}`} label={label} hint={hint} checked={p[key]} onChange={(e) => update({ [key]: e.target.checked })} />
   );
   return (
     <section id="accessibility" className="card stack" aria-labelledby="a11y-h">

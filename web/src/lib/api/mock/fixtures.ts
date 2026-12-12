@@ -114,7 +114,7 @@ export function makeFixtures() {
     { id: "n3", kind: "feed.favourite", source: "feed", title: "Kwame liked your post", body: "Preprint out! Bloom timing...", data: { link: "/home" }, read: true, created_at: ago(20) },
   ];
   const prefs: NotificationPrefs = {
-    kinds: { "request.received": { push: true }, "matching.collision": { push: true, email_digest: true }, "feed.favourite": { push: false } },
+    kinds: { "connect_request": { push: true }, "matching.collision": { push: true, email_digest: true }, "feed.favourite": { push: false } },
     defaults: { in_app: true, push: true, email_digest: false }, quiet_start: null, quiet_end: null, timezone: "Europe/Zurich", push_include_body: false,
   };
   const groups: Group[] = [

@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useState } from "react";
 import { reputation, RANK_VISIBILITY, type RankVisibility } from "@/lib/api/reputation";
 import { useApi } from "@/lib/useApi";
+import { useT } from "@/lib/i18n";
+import { formatNumber } from "@/lib/format";
 import { Glyph } from "./Glyph";
 import { CosmicBadge } from "./rank/CosmicBadge";
 import { forgetMember } from "@/lib/members";
@@ -13,6 +15,7 @@ import { forgetMember } from "@/lib/members";
 /** Rank card for a profile, like the karma line on a Reddit profile: the cosmic ladder badge, rank name, post and comment
  * Radiants and visible awards. Renders nothing when the member hides their rank, is under review, or has none (agents). */
 export function RankBadge({ userId, own }: { userId: string; own?: boolean }) {
+  const t = useT();
   const r = useApi(() => reputation.user(userId).catch(() => null), [userId]);
   const mine = useApi(() => (own ? reputation.settings().catch(() => null) : Promise.resolve(null)), [own]);
   const d = r.data;
@@ -28,8 +31,12 @@ export function RankBadge({ userId, own }: { userId: string; own?: boolean }) {
             <strong title={`Step ${d.rank.step} of ${d.rank.steps}`}>{d.rank.name}</strong>
             {d.radiants && (
               <span className="small muted">
-                {d.radiants.total.toLocaleString()} Radiants · {d.radiants.post.toLocaleString()} post · {d.radiants.comment.toLocaleString()} comment
-                {d.rank.parsecs > 0 && ` · ${d.rank.parsecs} ${d.rank.parsecs === 1 ? "parsec" : "parsecs"}`}
+                {[
+                  t(d.radiants.total === 1 ? "rep.sum.total.one" : "rep.sum.total", { n: formatNumber(d.radiants.total) }),
+                  t("rep.sum.posts", { n: formatNumber(d.radiants.post) }),
+                  t("rep.sum.comments", { n: formatNumber(d.radiants.comment) }),
+                  ...(d.rank.parsecs > 0 ? [t(d.rank.parsecs === 1 ? "rep.sum.parsecs.one" : "rep.sum.parsecs", { n: formatNumber(d.rank.parsecs) })] : []),
+                ].join(" · ")}
               </span>
             )}
             {shown.length > 0 && <span className="row">{shown.map((a) => <span key={a.id} className="tag">{a.name}</span>)}</span>}
@@ -60,7 +67,7 @@ export function ReputationSettingsSection({ me }: { me?: string }) {
   return (
     <section className="card stack" aria-labelledby="rep-h">
       <h2 id="rep-h" className="gh"><Glyph k="honor" />Reputation</h2>
-      <p className="small muted">Like flair on Reddit, your rank badge shows next to your name and your post and comment
+      <p className="small muted">Your rank badge shows next to your name, and your post and comment
         Radiants show on your profile, to signed-in members. You can narrow that or hide it here. Who voted for what
         and your Radiant history are never shown to anyone. Awards can be hidden one by one on
         your <Link href="/reputation">reputation page</Link>. There is no public leaderboard.</p>

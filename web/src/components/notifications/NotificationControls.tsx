@@ -159,9 +159,8 @@ function EmailBlock({ c, merge }: BlockProps) {
           ? <button type="button" className="btn btn-sm" onClick={() => toggle({ email_opt_out: false }, "E-mail digests can be sent again.")}>Turn e-mail digests back on</button>
           : <button type="button" className="btn btn-sm" onClick={() => toggle({ email_opt_out: true }, "You will get no more e-mail digests.")}>Stop all e-mail digests</button>}
       </div>
-      <label className="check"><input type="checkbox" checked={!!c.email_include_body}
+      <SwitchRow label="Include message text in e-mail digests" hint="Off: titles only." checked={!!c.email_include_body}
         onChange={(ev) => toggle({ email_include_body: ev.target.checked }, ev.target.checked ? "Digests will include message text." : "Digests will show titles only.")} />
-        <span>Include message text in e-mail digests (off: titles only)</span></label>
       <Status msg={msg} />
     </fieldset>
   );

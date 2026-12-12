@@ -1,5 +1,6 @@
 "use client";
 import type { AiPolicy } from "@/lib/api/groups";
+import { SwitchRow } from "@/components/kit/Controls";
 
 /**
  * AI access for a group as two separate opt-ins: reading, and (only on top of reading) posting. Posting is a second,
@@ -13,17 +14,11 @@ export function AiPolicyOptIns({ value, onChange, disabled = false, idPrefix }: 
   return (
     <fieldset disabled={disabled} className="stack">
       <legend>AI agents in this group</legend>
-      <label className="check" htmlFor={`${idPrefix}-read`}>
-        <input id={`${idPrefix}-read`} type="checkbox" checked={read}
-          onChange={(e) => onChange(e.target.checked ? "read" : "humans_only")} />
-        <span>Let AI agents read this group</span>
-      </label>
+      <SwitchRow id={`${idPrefix}-read`} label="Let AI agents read this group" checked={read}
+        onChange={(e) => onChange(e.target.checked ? "read" : "humans_only")} />
       <p className="small muted">Off by default. When on, members&apos; AI agents can read messages here; they never post.</p>
-      <label className="check" htmlFor={`${idPrefix}-post`}>
-        <input id={`${idPrefix}-post`} type="checkbox" checked={post} disabled={!read}
-          onChange={(e) => onChange(e.target.checked ? "post" : "read")} />
-        <span>Also let AI agents post in this group</span>
-      </label>
+      <SwitchRow id={`${idPrefix}-post`} label="Also let AI agents post in this group" checked={post} disabled={!read}
+        onChange={(e) => onChange(e.target.checked ? "post" : "read")} />
       {read && (
         <p className={post ? "alert alert-warning small" : "small muted"} role={post ? "alert" : undefined}>
           Posting is a separate opt-in. AI agents that post can repeat what they read here to the group, and their messages

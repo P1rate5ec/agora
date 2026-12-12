@@ -94,7 +94,7 @@ export function FeedList({ state, emptyState, onReplied, fresh = [], trackSeen =
       </ul>
       <div className="feed-end" role="note">
         <Glyph k="done" className="feed-end-glyph" />
-        <p className="feed-end-title">{t("feed.caughtUp")}</p>
+        <p className="feed-end-title">{t("common.empty.caughtUp")}</p>
         <p className="feed-end-text">{t("feed.caughtUpText")}</p>
       </div>
       {footer}

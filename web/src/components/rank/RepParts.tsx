@@ -54,7 +54,6 @@ export function RankHero({ d }: { d: MyReputation }) {
         <p className="small muted rep-plain">Fields you helped: {d.vectors.map((v) => `${v.field} ${Math.round(v.share * 100)}%`).join(", ")}</p>
       )}
       {d.settings.under_review && <StatusTag status="under_review" label="Under review: hidden from others for now" />}
-      {d.proposal && <p className="small muted rep-plain">The ladder numbers are still a proposal and may change.</p>}
     </section>
   );
 }

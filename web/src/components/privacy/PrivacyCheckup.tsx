@@ -2,6 +2,7 @@
 // Privacy checkup: a five-step guided walk through the settings that decide who sees and finds you.
 // API: lib/api/privacy.ts (services/agora/modules/account/privacy_routes.py).
 import { useState, type ReactNode } from "react";
+import { SwitchRow } from "@/components/kit/Controls";
 import { privacy, type PrivacyPrefs } from "@/lib/api/privacy";
 import { useApi } from "@/lib/useApi";
 import { Async } from "@/components/ui";
@@ -23,11 +24,7 @@ function Toggle({ id, checked, onChange, children, hint }: {
   id: string; checked: boolean; onChange: (v: boolean) => void; children: ReactNode; hint: string;
 }) {
   return (
-    <div className="stack" style={{ gap: 2 }}>
-      <label className="check" htmlFor={id}><input id={id} type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-        <span>{children}</span></label>
-      <span className="small muted">{hint}</span>
-    </div>
+    <SwitchRow id={id} label={children} hint={hint} checked={checked} onChange={(e) => onChange(e.target.checked)} />
   );
 }
 
