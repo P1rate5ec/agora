@@ -101,7 +101,9 @@ export default function HomePage() {
           <Tabs base="feed" label={t("home.feedTabs")} sticky value={tab} onChange={(v) => pick(v as Tab)} className="home-tabs"
             items={[{ id: "following", label: t("home.following") }, { id: "foryou", label: t("home.forYou") }, { id: "saved", label: t("post.savedTab") }]} />
           <TabPanel base="feed" id={tab} className="home-panel">
-            {note && <p className="feed-note">{note}</p>}
+            {/* The note's line is always there (empty when there is no note), so the list never jumps when the
+                first-visit note appears after load or is gone on the next visit (D5). */}
+            <p className={`feed-note${note ? "" : " is-empty"}`} aria-hidden={note ? undefined : true}>{note}</p>
             <PullToRefresh onRefresh={refresh} refreshingLabel={t("feed.refreshing")}>
               {current.data?.feed_linked === false
                 ? <EmptyState glyph="voice" title={t("feed.notLinked.title")} text={t("home.notLinked")} />
