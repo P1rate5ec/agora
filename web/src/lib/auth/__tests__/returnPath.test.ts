@@ -2,6 +2,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RETURN_TO_TTL_MS, saveReturnTo, takeReturnTo } from "../returnTo";
 import { decodeRef } from "@/lib/groupLink";
+// Imported up front, not inside the tests: compiling these modules (next/server above all) on a loaded machine took
+// longer than a test's own time limit and made the tests flaky. stepUp and the proxy read nothing at import time.
+import { startFreshSignIn } from "../stepUp";
+import { config as proxyConfig, proxy } from "@/proxy";
+import { NextRequest } from "next/server";
 
 vi.mock("../oidc", () => ({ buildAuthorizeUrl: async () => "https://id.test/auth?client_id=web" }));
 
@@ -15,7 +20,6 @@ describe("startFreshSignIn (review R4)", () => {
     window.history.replaceState(null, "", "/settings?tab=data#data");
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, pathname: "/settings", search: "?tab=data", hash: "#data", assign });
-    const { startFreshSignIn } = await import("../stepUp");
     await startFreshSignIn();
     const target = new URL(assign.mock.calls[0]![0] as string);
     expect(target.searchParams.get("prompt")).toBe("login");
@@ -54,11 +58,9 @@ describe("join link decoding (review R8)", () => {
 });
 
 describe("invite link page sends no Referer (review R10)", () => {
-  it("the per-request proxy covers /join/<token> and sets Referrer-Policy: no-referrer", async () => {
-    const { config: proxyConfig, proxy } = await import("@/proxy");
+  it("the per-request proxy covers /join/<token> and sets Referrer-Policy: no-referrer", () => {
     const source = proxyConfig.matcher[0]!.source;
     expect(new RegExp(`^${source}$`).test("/join/abc.defghijklmnopqrstu")).toBe(true);
-    const { NextRequest } = await import("next/server");
     const res = proxy(new NextRequest("https://agora.test/join/abc.defghijklmnopqrstu"));
     expect(res.headers.get("Referrer-Policy")).toBe("no-referrer");
   });

@@ -25,13 +25,15 @@ vi.mock("next/navigation", () => ({
 beforeEach(() => { setMockMode(true); resetMock(); clearToasts(); params = {}; window.sessionStorage.clear(); window.localStorage.clear(); });
 afterEach(() => { vi.restoreAllMocks(); });
 
-/** Several mock pages in a row: generous under a loaded machine. */
+/** Several mock pages in a row: generous under a loaded machine. Every wait for a mock page uses SLOW (the default
+ * 1 s flaked under load), and a test that waits for several pages gets TEST_MS in all, not the default 5 s. */
 const SLOW = { timeout: 5000 };
+const TEST_MS = 30000;
 const RETRY = "The feed did not accept this request just now. Try again in a moment.";
 const s = (id: string, text: string): FeedStatus => ({ id, account_id: "m_u_lin", text, created_at: new Date().toISOString(),
   author: { user_id: "u_lin", display_name: "Lin Haoran" } });
 
-describe("Home paging", () => {
+describe("Home paging", { timeout: TEST_MS }, () => {
   it("loads older pages on request, reads through pages that come back empty, and ends with the caught-up marker", async () => {
     const spy = vi.spyOn(feed, "homeTimeline");
     const user = userEvent.setup();
@@ -59,9 +61,9 @@ describe("Home paging", () => {
       ? Promise.reject(new ApiError(503, RETRY, RETRY, { detail: RETRY, code: "feed_retry" })) : real(limit, maxId)));
     const user = userEvent.setup();
     render(<HomePage />);
-    await screen.findAllByRole("article");
+    await screen.findAllByRole("article", {}, SLOW);
     await user.click(screen.getByRole("button", { name: "Load more posts" }));
-    expect(await screen.findByText(RETRY)).toBeInTheDocument();
+    expect(await screen.findByText(RETRY, {}, SLOW)).toBeInTheDocument();
     expect(screen.getAllByRole("article")).toHaveLength(6);
     expect(screen.queryByText(/Connect your feed/)).toBeNull();  // a retry, not the reconnect step
     vi.mocked(feed.homeTimeline).mockImplementation(real);
@@ -77,30 +79,30 @@ describe("Home paging", () => {
       .mockResolvedValueOnce({ ...page1, items: [s("x2", "fresh first page")], next_max_id: null });
     const user = userEvent.setup();
     render(<HomePage />);
-    await user.click(await screen.findByRole("tab", { name: "For you" }));
-    await screen.findByText("first page post");
+    await user.click(await screen.findByRole("tab", { name: "For you" }, SLOW));
+    await screen.findByText("first page post", {}, SLOW);
     await user.click(screen.getByRole("button", { name: "Load more posts" }));
-    expect(await screen.findByText("fresh first page")).toBeInTheDocument();
+    expect(await screen.findByText("fresh first page", {}, SLOW)).toBeInTheDocument();
     expect(screen.queryByRole("alert")).toBeNull();
     expect(spy.mock.calls.map((c) => c[2] ?? null)).toEqual([null, "fy1.old.20", null]);
   });
 
   it("explains the Following tab once, not on every visit (review N10)", async () => {
     const { unmount } = render(<HomePage />);
-    expect(await screen.findByText(/Nothing here is ranked/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nothing here is ranked/, {}, SLOW)).toBeInTheDocument();
     unmount();
     render(<HomePage />);
-    await screen.findAllByRole("article");
+    await screen.findAllByRole("article", {}, SLOW);
     expect(screen.queryByText(/Nothing here is ranked/)).toBeNull();
   });
 });
 
-describe("Post page", () => {
+describe("Post page", { timeout: TEST_MS }, () => {
   it("has a ‹ Home top bar titled Post, explains replies it does not show, and keeps a reply bar", async () => {
     params = { id: "s1" };
     render(<PostPage />);
-    expect(await screen.findByRole("heading", { level: 1, name: "Post" })).toBeInTheDocument();
-    const replies = await screen.findByRole("region", { name: "Replies" });
+    expect(await screen.findByRole("heading", { level: 1, name: "Post" }, SLOW)).toBeInTheDocument();
+    const replies = await screen.findByRole("region", { name: "Replies" }, SLOW);
     expect(within(replies).getAllByRole("article")).toHaveLength(3);  // the count says 4: one is from a muted member
     expect(replies).toHaveTextContent("Not shown here (1)");
     expect(screen.queryByText(/No replies yet/)).toBeNull();
