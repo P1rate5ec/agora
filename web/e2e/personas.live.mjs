@@ -366,19 +366,25 @@ await step("c4", "stranger: password reset from the chat sign-in ends DENIED", a
   await tab.waitForLoadState("load");
   const cont = tab.getByRole("link", { name: /click here|proceed/i });
   if (await cont.count()) await cont.first().click();
-  await tab.locator("#password-new").waitFor({ timeout: 15000 }).catch(async (e) => {
-    // Say what the page shows instead (for example a required two-step setup before the new password).
-    ev.push(`no new-password field: ${tab.url().split("?")[0]} "${(await text(tab)).replace(/\s+/g, " ").slice(0, 200)}"`);
-    throw new Error(`reset link did not reach the new-password form: ${ev[ev.length - 1]} (${e.message.split("\n")[0]})`);
-  });
-  stranger.password = `${PASSWORD}Rs1!`;
-  await tab.fill("#password-new", stranger.password);
-  await tab.fill("#password-confirm", stranger.password);
-  await tab.locator("input[type=submit], button[type=submit]").first().click();
-  await tab.waitForLoadState("load");
-  await tab.waitForTimeout(2000);
-  const t = (await text(tab)).replace(/\s+/g, " ").slice(0, 160);
-  ev.push(`after new password: ${tab.url()} "${t}" (${await shot(tab, "stranger-reset-end")})`);
+  // Two safe endings. (a) The sign-in service refuses the reset link itself for an account the gate does not let in
+  // ("Access denied" at the action-token page; seen on the test server 2026-12-12). (b) It lets the stranger set a
+  // new password and the gate refuses them afterwards. Anything else fails.
+  const form = await tab.locator("#password-new").waitFor({ timeout: 15000 }).then(() => true, () => false);
+  let t;
+  if (form) {
+    stranger.password = `${PASSWORD}Rs1!`;
+    await tab.fill("#password-new", stranger.password);
+    await tab.fill("#password-confirm", stranger.password);
+    await tab.locator("input[type=submit], button[type=submit]").first().click();
+    await tab.waitForLoadState("load");
+    await tab.waitForTimeout(2000);
+    t = (await text(tab)).replace(/\s+/g, " ").slice(0, 160);
+    ev.push(`after new password: ${tab.url()} "${t}" (${await shot(tab, "stranger-reset-end")})`);
+  } else {
+    t = (await text(tab)).replace(/\s+/g, " ").slice(0, 200);
+    ev.push(`reset link refused before the new-password form: ${tab.url().split("?")[0]} "${t}" (${await shot(tab, "stranger-reset-end")})`);
+    check(/denied/i.test(t), `reset link reached neither the new-password form nor a refusal: "${t}"`);
+  }
   const strangerCtx = { ...stranger, context: ctx, role: "stranger-reset" };
   const chat = await engineSession(strangerCtx, "chat");
   ev.push(`chat session after reset: ${j(chat.status)}`);
