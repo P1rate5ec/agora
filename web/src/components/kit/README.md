@@ -17,19 +17,68 @@ Every primitive keeps 44x44 targets, has an accessible name, works by keyboard a
 | `useInfiniteScroll` | Callback ref for a sentinel after the last item; calls `onLoadMore` near the viewport. Keep a "Load more" button. | `const ref = useInfiniteScroll({ onLoadMore, hasMore, loading }); … <div ref={ref} />` |
 | `Fab` | 56px floating action button, above the phone bottom nav and safe area. One per screen; `href` or `onClick`. | `<Fab label="Write a post" icon="write" onClick={openComposer} />` |
 | `IconButton`, `IconLink` | Icon-only button/link, 44x44 min, `label` is the accessible name and tooltip. `icon` = glyph name, any other string (shown as text, e.g. "×") or node; `pressed`, `count`, `variant` (`ghost`/`outline`/`filled`). | `<IconButton label="Like, 37" icon="star" count={37} pressed={liked} onClick={toggle} />` |
-| `Avatar`, `initialsOf` | Circular avatar: member picture (`userId`), `src`, or initials. Sizes `xs` 24 / `sm` 32 / `md` 40 / `lg` 56 / `xl` 88; `shape="square"` (rounded tile, groups); `ring` (sunset ring), `status`. | `<Avatar name={p.display_name} userId={p.user_id} size="lg" ring />` |
+| `Avatar`, `initialsOf` | The only avatar (S4). Member picture (`userId`), `src`, or initials; a skeleton until the picture is known or loaded, never initials then a photo. `kind`: `person` (circle), `group` (rounded square), `agent` (ring, "AI" when no initials); `shape="square"` is a deprecated alias of `kind="group"`. Sizes `xs` 24 / `sm` 32 / `md` 40 / `lg` 56 / `xl` 88; `ring`, `status`. | `<Avatar name={g.name} kind="group" size="sm" />` |
 | `EmptyState` | Faint kanji, title, text, up to 2 actions (first is primary). | `<EmptyState glyph="voice" title="Your feed is quiet" text="…" actions={[{ label: "Discover people", href: "/discover" }]} />` |
 | `ErrorState` | `role="alert"` message + retry; after 3 retries links to support. | `<ErrorState message={state.error} onRetry={state.reload} />` |
-| `Tabs`, `TabPanel` | ARIA tabs: arrows/Home/End, roving tabindex, sliding underline, scrolls sideways; `sticky` pins under the phone top bar; item `count` badge (`countTone: "neutral"` for plain totals). | `<Tabs base="feed" label="Feed" items={[{id:"following",label:"Following"}]} value={v} onChange={setV} sticky /><TabPanel base="feed" id={v}>…</TabPanel>` |
+| `Tabs`, `TabPanel` | ARIA tabs: arrows/Home/End, roving tabindex, sliding underline, scrolls sideways with edge fades and keeps the active tab in view; `sticky` marks the screen's primary tabs (`data-primary`) and pins them under the phone top bar; item `count` badge (`countTone: "neutral"` for plain totals). S2: primary tabs are the first thing under the top bar on phones; page actions go below them (`.kit-tabs-after`) or in an overflow. | `<Tabs base="feed" label="Feed" items={[{id:"following",label:"Following"}]} value={v} onChange={setV} sticky /><TabPanel base="feed" id={v}>…</TabPanel>` |
 | `pop(el)` | One-shot "pop" on like/save (no-op under reduced motion). | `onClick={() => { like(); pop(ref.current); }}` |
 | `PageFade`, `fadeIn(el)` | Route fade + 8px lift (the shell already wraps every page). | — |
 | `useReducedMotion`, `prefersReducedMotion` | Reduced motion: member choice (`<html data-motion>`) or device setting. | `const still = useReducedMotion();` |
 | `useFocusTrap`, `useScrollLock`, `focusables` | Building blocks for custom overlays. | `useFocusTrap(ref, open, { onEscape: close })` |
 | `useDragDismiss` | Finger-following drag that dismisses past a threshold (`down`/`left`/`right`, or `horizontal` both ways: `onDismiss(side)`, signed `offset`). | `const d = useDragDismiss({ direction: "horizontal", onDismiss: (side) => … })` |
-| `useTopBarTitle` | Sets the phone top-bar title while mounted (PageHeader calls it for you). | `useTopBarTitle(question.title)` |
+| `useTopBarTitle`, `useTopBarBack` | Set the phone top-bar title / a ‹ back link (also shown left of the desktop top bar) while mounted. PageHeader calls both (`topBarTitle`, `back`). | `useTopBarBack({ href: "/questions", label: "Q&A" })` |
+| `Select` | Replaces every native `<select>` (S11). `role="combobox"` button + listbox: bottom sheet (52px rows) on phones, popover above 680px. Controlled `value`/`onChange(value)` or uncontrolled `defaultValue` + `name` (hidden input for FormData); starts on the first enabled option like a native select. `options=[{value,label,text?,disabled?}]`, `look="chip"` for a compact filter pill. Label it with `<label htmlFor={id}>` or `aria-label`. Tests: `chooseOption(combobox, value)` from `@/test/select`. | `<Select id="vis" value={v} onChange={setV} options={OPTS} />` |
+| `TimeField` | Time of day as a Select (no native time input): `value`/`onChange` "HH:MM", `step` minutes (30). Labels via `formatHm` (9:30 PM / 21 h 30). | `<TimeField id="qh-from" value={from} onChange={setFrom} />` |
+| `Switch`, `SwitchRow` | On/off that applies at once (settings): real `<input type=checkbox role=switch>` (`.kit-switch`). `SwitchRow{label, hint}` is the full-width row with the label and hint wired by id. Keep checkboxes for consent and multi-select. | `<SwitchRow label="Use quiet hours" hint="…" checked={on} onChange={(e) => set(e.target.checked)} />` |
+| `SegmentedControl` | 2 to 4 exclusive choices shown at once; `role="radiogroup"`, arrow keys. `options=[{value,label,name?}]`, `label`, `size` `sm`/`md`. | `<SegmentedControl label="Theme" value={t} onChange={setT} options={THEMES} />` |
+| `Chips`, `useEdgeFade` | Sentence-case filter chips (S2): `aria-pressed` buttons in a `role=group`, one row that scrolls sideways with edge fades. `items=[{id,label,count?,disabled?}]`, `value`, `onChange`, `label`, `trailing`. `useEdgeFade()` gives any scroller the same fades. | `<Chips label="Sort" items={SORTS} value={s} onChange={setS} />` |
+| `Page`, `SectionHeading`, `CardTitle` | Layout (S3, S10). `Page{width: feed|form|wide, rail?}` when the route default is wrong. `SectionHeading{glyph?, as?, action?, id?}` = 11px uppercase label with kanji (`.kit-section-h`; `.gh` and `.section-h` headings look the same). `CardTitle{as?}` = the one sentence-case 20px title a card may have (`.kit-card-title`). | `<SectionHeading glyph="search" action={<Link href="/discover">See all</Link>}>Suggestions</SectionHeading>` |
+| `RouteSkeleton` | Route-shaped loading placeholder (posts, rows, cards, fields, profile head) chosen from the pathname; every `loading.tsx` and the shell boot use it (S17). | `export default function Loading() { return <RouteSkeleton />; }` |
 
 CSS helpers (no component): `.press` (scale on `:active`; `.btn`, `.kit-icon-btn`, `a.card`, nav items already have it),
 `.kit-fade-in` (CSS page enter), `.kit-pop` (what `pop()` adds), `.kit-decor` (decorative motion the "subtle" tier drops).
 
-Page header on phones: `PageHeader` hides its section rule, big title and lead at <= 860px (the title moves to the top
-bar). Pass `topBarTitle` for a shorter bar title, `showTitleOnPhone` / `showSubtitleOnPhone` to keep them visible.
+Page header on phones: `PageHeader` hides its big title and lead at <= 860px (the title moves to the top bar). Pass
+`topBarTitle` for a shorter bar title, `showTitleOnPhone` / `showSubtitleOnPhone` to keep them visible.
+
+## Design rules (design review 2026-12-12, phase A)
+
+- **S1 header**: `PageHeader{title, subtitle?, actions?, back?, topBarTitle?}`. No breadcrumb or eyebrow; H1 at most 36px;
+  content starts by y=180 at 1280. `back={{ href, label }}` replaces in-page "← Back" links.
+- **S7 empty**: always kit `EmptyState`; titles in sentence case; shared strings `common.empty.*` (`title`, `caughtUp`,
+  `noResults`, `noResultsText`, `filtered`, `filteredText`, `seeAll`, `endOfList`), `common.error.load`, `common.retry`.
+- **S9 links**: links are not underlined by default; inline links in running text (`p`, `dd`, `.prose`, `.lead`, `.notice`,
+  `.alert`, `.hint`) are. Names (`strong > a`, `.mrow-name > a`, `.q-author`) and card titles are bold, no underline.
+  The accessibility "underline links" setting still underlines every link.
+- **S10 width**: `lib/layout.ts widthFor(pathname)` sets `.content[data-width]`: `feed` 640, `rail` 640 + 300 rail,
+  `form` 720, `wide` 1100. Tablets (700-860px) get an 80px icon rail and a centred 640 column.
+- **S12 focus**: one 2px `--focus` outline, offset 2px; on fields the border takes the colour, no second ring.
+- **S14 hover**: every `:hover` rule sits inside `@media (hover: hover)`.
+- **S15 dates**: `formatDate` ("now", "12m", "3h", "6d", then "Dec 5" / "Dec 5, 2025"), `formatDay`, `formatAbsolute`,
+  `formatClock`, `formatNumber`, `formatHm` from `@/lib/format`; `<When at day? prefix?/>` renders `<time>` with the
+  absolute time in `title`. No `toLocale*String()` or ISO dates in member text.
+- **S16 labels**: one label per destination (`nav.*` keys): Home, Discover, Requests, Q&A, Chats, Alerts, Profile,
+  Reputation, Settings, Help (fr: Accueil, Découvrir, Demandes, Q&R, Messages, Alertes, Profil, Réputation,
+  Paramètres, Aide). Page titles use the same words.
+- **Narrow helpers**: `.kit-narrow-hide` / `.kit-narrow-only` (<= 860px, where the phone top bar shows) pick between a
+  desktop header action and its copy under the tabs (`.kit-tabs-after`).
+
+## Toasts (M2, M3, N4)
+
+One toast at a time: a new one replaces the current one. While a sheet or dialog is open the toast moves above the
+sheet's top edge (`data-over-sheet="above"`, `--toast-bottom`) or, if there is no room, to the top of the screen
+(`"top"`). Surface: `--bg-3` (a raised dark tone in Dusk, not a light card), `--line-2` border, action in `--primary`.
+
+## Mock QA switch
+
+Mock mode only (`NEXT_PUBLIC_API_MOCK=1`): add `?mockState=error`, `slow` or `empty` to any URL to see every screen's
+ErrorState, Skeleton (3 s) or EmptyState; `?mockState=off` clears it. Kept per tab in sessionStorage; the shell's own
+requests are exempt. See `src/lib/api/mock/qaState.ts`.
+
+## Checks
+
+`e2e/consistency.mock.mjs` (run by `scripts/ci_local.sh e2e-mock`) fails a launch-core route at 390 or 1280 on: a native
+`<select>` / `<input type=time>`; member text with an ISO date or week, an enum key (`foo.bar`), `humans_only` or
+"mock" (except the MOCK DATA tag; "e.g." and e-mail/URL words are allowed); primary tabs more than 24px below the phone
+top bar; a photo avatar beside an initials tile; content starting below y=180 at 1280.
+`src/lib/__tests__/glyphs.test.tsx` keeps one kanji per meaning across nav, actions and settings sections.
