@@ -6,6 +6,8 @@ import { groups, type GroupCard, type LinkPreview } from "@/lib/api/groups";
 import { ApiError } from "@/lib/api/http";
 import { useApi } from "@/lib/useApi";
 import { MembershipBadge, STATE_HELP } from "./MembershipState";
+import { Avatar, Skeleton } from "@/components/kit";
+import "@/styles/chats.css";
 
 const LINK_PROBLEM: Record<string, string> = {
   expired: "This invite link has expired. Ask the person who sent it for a new one.",
@@ -54,7 +56,7 @@ export function JoinByLink({ token }: { token: string }) {
       </section>
     );
   }
-  if (pv.loading || pv.data === undefined) return <p className="muted" aria-live="polite">Opening the invite…</p>;
+  if (pv.loading || pv.data === undefined) return <div style={{ marginTop: 24 }}><Skeleton variant="card" count={1} /></div>;
   if (pv.data === null) {
     return (
       <section className="card stack" aria-labelledby="join-h" style={{ marginTop: 24 }}>
@@ -107,14 +109,20 @@ export function JoinByLink({ token }: { token: string }) {
 /** A group card for a public group (or one the viewer already has a state with), with the next step. */
 export function GroupPreviewCard({ card, onAsk, busy }: { card: GroupCard; onAsk: (id: string) => void; busy?: boolean }) {
   return (
-    <article className="card stack" aria-labelledby={`gp-${card.id}`}>
-      <div className="spread">
-        <h3 id={`gp-${card.id}`} style={{ margin: 0 }}>{card.name}</h3>
-        <MembershipBadge state={card.my_state} />
+    <article className="gcard" aria-labelledby={`gp-${card.id}`}>
+      <div className="gcard-head">
+        <Avatar name={card.name} size="lg" className="inbox-tile" />
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <h3 id={`gp-${card.id}`}>{card.name}</h3>
+          <div className="gcard-meta">
+            <Members n={card.member_count} />
+            <span className="chip">{card.visibility === "public" ? "Public" : "Private"}</span>
+            <MembershipBadge state={card.my_state} />
+          </div>
+        </div>
       </div>
-      <Members n={card.member_count} />
-      {card.description && <p className="flush">{card.description}</p>}
-      <div className="row">
+      {card.description && <p className="gcard-desc">{card.description}</p>}
+      <div className="gcard-foot">
         {card.my_state === "member" ? (
           <Link className="btn btn-sm" href={`/chats/${encodeURIComponent(card.id)}`} aria-label={`Open ${card.name}`}>Open</Link>
         ) : card.my_state === "none" ? (
@@ -122,7 +130,7 @@ export function GroupPreviewCard({ card, onAsk, busy }: { card: GroupCard; onAsk
         ) : card.my_state === "invited" ? (
           <Link className="btn btn-sm" href="/chats" aria-label={`See your invitation to ${card.name}`}>See your invitation</Link>
         ) : (
-          <span className="small muted">{STATE_HELP[card.my_state]}</span>
+          <p className="gcard-note">{STATE_HELP[card.my_state]}</p>
         )}
       </div>
     </article>

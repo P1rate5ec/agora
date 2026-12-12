@@ -4,6 +4,8 @@ import { useState, type FormEvent } from "react";
 import { groups, type GroupVisibility, type InviteLink } from "@/lib/api/groups";
 import { groupJoinLink, inviteLinkUrl } from "@/lib/groupLink";
 import { useApi } from "@/lib/useApi";
+import { Skeleton } from "@/components/kit";
+import { copyText } from "./GroupActions";
 
 const EXPIRY: { hours: number; label: string }[] = [
   { hours: 24, label: "1 day" },
@@ -20,21 +22,7 @@ function errText(e: unknown, fallback: string): string {
 }
 
 function CopyButton({ text, label }: { text: string; label: string }) {
-  const [copied, setCopied] = useState<boolean | null>(null);
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
-  return (
-    <>
-      <button type="button" className="btn btn-sm" onClick={copy} aria-label={`Copy ${label}`}>Copy</button>
-      {copied !== null && <span role="status" className="small">{copied ? "Copied." : "Copy failed: select the link and copy it."}</span>}
-    </>
-  );
+  return <button type="button" className="btn btn-sm" onClick={() => void copyText(text, "Link")} aria-label={`Copy ${label}`}>Copy</button>;
 }
 
 export function InviteLinks({ groupId }: { groupId: string }) {
@@ -95,7 +83,7 @@ export function InviteLinks({ groupId }: { groupId: string }) {
           <button type="button" className="btn btn-sm" onClick={list.reload}>Try again</button>
         </div>
       ) : list.loading ? (
-        <p className="small muted" aria-live="polite">Loading invite links…</p>
+        <Skeleton variant="line" count={2} />
       ) : (list.data ?? []).length === 0 ? (
         <p className="small muted">No invite links yet.</p>
       ) : (

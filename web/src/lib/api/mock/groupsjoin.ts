@@ -140,6 +140,14 @@ export function groupsJoinMock(method: string, path: string, body: unknown, _me:
     mockDb().members[gid] = (mockDb().members[gid] ?? []).filter((x) => x.user_id !== decodeURIComponent(m![2]!));
     return ok({ status: "removed" });
   }
+  if ((m = /^\/groups\/([^/]+)\/leave$/.exec(path)) && method === "POST") {
+    const gid = decodeURIComponent(m[1]!);
+    const db = mockDb();
+    if (!db.groups.some((g) => g.id === gid)) return fail(404, "group not found");
+    db.groups = db.groups.filter((g) => g.id !== gid);
+    db.members[gid] = (db.members[gid] ?? []).filter((x) => x.user_id !== db.me.user_id);
+    return ok({ status: "left" });
+  }
   if ((m = /^\/groups\/([^/]+)$/.exec(path)) && method === "PATCH") {
     const g = mockDb().groups.find((x) => x.id === decodeURIComponent(m![1]!));
     if (!g) return fail(404, "group not found");
