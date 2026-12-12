@@ -87,7 +87,7 @@ describe("notification kinds (M70)", () => {
     const sheet = screen.getByRole("dialog", { name: "Connect requests" });
     await user.click(within(sheet).getByRole("switch", { name: "Push to your devices" }));
     await waitFor(() => expect(set).toHaveBeenCalled());
-    expect(set.mock.calls[0]![0]!.kinds.connect_request?.push).toBe(false);
+    expect(set.mock.calls[0]![0]!.kinds?.connect_request?.push).toBe(false);
     expect(row).toHaveTextContent(/^Connect requestsIn app›?$/);
   });
 
