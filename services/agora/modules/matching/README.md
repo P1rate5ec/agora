@@ -51,6 +51,7 @@ that share no group. `search_people(..., viewer_id=)` hides younger members from
 `viewer_id` younger members are left out (protective default for older callers).
 
 ## Network ranker (`network.py`, OFF by default)
+
 `AGORA_MATCHING_RANKER=network` swaps `service.suggestions` for `network.suggestions` (anything else, or unset: the
 classic path above, unchanged). Design and measurements: `docs/matching-redesign.md`.
 - Two shelves bring their own candidates: `periphery_contact` (everyone who shares a verified co-author with the
@@ -87,6 +88,10 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
   when this becomes the default).
 - Not yet: an index table for co-author keys (one scan per request today), a separate "people you already publish
   with" row in the app, Missing Volume shelf, both-direction scoring, exposure caps (see the design doc).
+
+Names (audit B9, matching side): cards, the saved list and Collision of the Week show `service.shown_name(visible)`,
+the `display_name` of the profile as the viewer may see it ("Member" when unknown or absent), never `User.display_name`
+directly. The remaining gap is in `profile.service.filtered` (a hidden name falls back to the account name).
 
 ## Routes (under `/v1/matching`)
 - `GET /suggestions?limit=10` -> `{items: [{user_id, display_name, score (text similarity 0..1 in steps of 0.05; not

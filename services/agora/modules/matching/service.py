@@ -49,7 +49,7 @@ def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats
     fields = list((visible or {}).get("fields") or [])
     return {
         "user_id": other.user_id,
-        "display_name": user.display_name,
+        "display_name": shown_name(visible),
         "score": ranking.display_score(feats["sim"]),  # text similarity only, bucketed (audit P2-5)
         "why": ranking.why_line(viewer, other, feats, visible),
         "headline": headline(visible),
@@ -58,6 +58,13 @@ def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats
         "shared_methods": shown["methods"],
         "shared_topics": shown["topics"],
     }
+
+
+def shown_name(visible: dict | None) -> str:
+    """The name as the viewer may see it (audit B9): the profile's visible `display_name`, never `User.display_name`
+    directly; unknown or hidden -> "Member". profile.visible_profile decides the fallback for a hidden name."""
+    name = str((visible or {}).get("display_name") or "").strip()
+    return name or "Member"
 
 
 def headline(visible: dict | None) -> str:
@@ -177,7 +184,7 @@ def saved_list(db: Session, user_id: str) -> list[dict]:
         if u is None or r.other_id in blocked or deps.is_blocked(db, user_id, r.other_id):
             continue
         visible = deps.visible_profile(db, r.other_id, user_id)
-        item = {"user_id": r.other_id, "display_name": u.display_name, "saved_at": r.created_at.isoformat(), "why": "",
+        item = {"user_id": r.other_id, "display_name": shown_name(visible), "saved_at": r.created_at.isoformat(), "why": "",
                 "headline": headline(visible), "fields": list((visible or {}).get("fields") or [])}
         other = get_fingerprint(db, r.other_id)
         if viewer is not None and other is not None:
