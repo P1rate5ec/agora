@@ -281,7 +281,7 @@ def accept(db: Session, request_id: str, user_id: str) -> tuple[ConnectRequest, 
     for uid, other in ((req.from_user_id, req.to_user_id), (req.to_user_id, req.from_user_id)):
         notify(db, uid, "request_accepted", "You are connected",
                f"You and {_name(db, other)} are connected. Your intro chat is open.",
-               {"request_id": req.id, "interview_id": iv.id})
+               {"request_id": req.id, "interview_id": iv.id, "other_user_id": other})
     events.publish(db, "request.accepted", {"request_id": req.id, "from_user_id": req.from_user_id,
                                             "to_user_id": req.to_user_id, "interview_id": iv.id})
     return req, iv

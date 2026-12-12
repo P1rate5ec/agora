@@ -11,7 +11,7 @@ pause and quiet hours and are also e-mailed at once (when the member has an e-ma
 only to the devices that still failed); `unregistered` responses delete the device token.
 
 ## Routes (`/v1/notifications`, all need auth, scoped to the caller)
-- `GET /` merged list `{items, unread_count, next_cursor, next_before}` ordered by (created_at, id) desc; query `unread_only`, `limit`, `cursor` (opaque keyset cursor = `next_cursor`), `before` (accepts the same cursor, which `next_before` now carries, or a legacy ISO time)
+- `GET /` merged list `{items, unread_count, next_cursor, next_before}` ordered by (created_at, id) desc; query `unread_only`, `limit`, `cursor` (opaque keyset cursor = `next_cursor`), `before` (accepts the same cursor, which `next_before` now carries, or a legacy ISO time). Each item: `{id, kind, title, body, data, source, read, read_at, created_at, actor}`; `actor` is `{user_id, display_name}` only for kinds where naming a human actor is the point (`actors.ACTOR_KEYS`: `connect_request`, `request_accepted`, `group_invite`, `chat.message`; each producer checked), resolved at read time as the recipient may see them (`profile.api.visible_profile`; block either way, removed or hidden: null); every other kind (Questions, votes, feed likes/reposts, anonymous activity) is always `actor: null`
 - `GET /unread-count`, `POST /{id}/read`, `POST /read-all`
 - `GET|PUT /preferences`: `{kinds: {"<kind or prefix or *>": {in_app, push, email_digest}}, quiet_start "HH:MM", quiet_end, timezone, push_include_body, clear_quiet}`.
   Most specific kind wins (`chat.message` > `chat` > `*`). Defaults: in_app on, push on, email_digest off.

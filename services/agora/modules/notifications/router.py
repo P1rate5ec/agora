@@ -17,7 +17,7 @@ from agora.core.db import get_db
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import mail, providers, service, webpush
+from . import actors, mail, providers, service, webpush
 from .models import NotificationItem
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
@@ -29,10 +29,12 @@ ENDPOINT_Q = Query(min_length=8, max_length=2048)
 UNSUB_Q = Query(min_length=3, max_length=300)
 
 
-def _item(i: NotificationItem) -> dict:
+def _item(i: NotificationItem, db: Session | None = None, cache: dict | None = None) -> dict:
+    """`actor` {user_id, display_name} | null: only for the kinds in actors.ACTOR_KEYS, as the recipient sees them."""
     return {"id": i.id, "kind": i.kind, "title": i.title, "body": i.body, "data": i.data, "source": i.source,
             "read": i.read_at is not None, "read_at": i.read_at.isoformat() if i.read_at else None,
-            "created_at": i.created_at.isoformat()}
+            "created_at": i.created_at.isoformat(),
+            "actor": actors.resolve(db, i.user_id, i.kind, i.data, {} if cache is None else cache) if db else None}
 
 
 def _prefs(p) -> dict:
@@ -51,7 +53,8 @@ def list_notifications(unread_only: bool = False, limit: int = LIMIT, before: st
     cursor and is accepted back as `before` (older clients); a bare ISO timestamp in `before` still works too."""
     items = service.list_items(db, p.user_id, unread_only=unread_only, limit=limit, cursor=cursor or before)
     nxt = service.encode_cursor(items[-1]) if len(items) == limit else None
-    return {"items": [_item(i) for i in items], "unread_count": service.unread_count(db, p.user_id),
+    cache: dict = {}
+    return {"items": [_item(i, db, cache) for i in items], "unread_count": service.unread_count(db, p.user_id),
             "next_cursor": nxt, "next_before": nxt}
 
 
@@ -196,7 +199,7 @@ def delete_device(token: str = TOKEN_Q, p: Principal = CURRENT,
 
 @router.post("/{item_id}/read")
 def read_one(item_id: str, p: Principal = CURRENT, db: Session = DB):
-    return _item(service.mark_read(db, p.user_id, item_id))
+    return _item(service.mark_read(db, p.user_id, item_id), db)
 
 
 # ---- Zulip push bouncer compatibility (shape partly UNVERIFIED, see README) -------------------
