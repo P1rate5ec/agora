@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { MIN_QUERY, SEARCH_TYPES, type ResultType, type SearchResponse, type SearchResult, type SearchType } from "@/lib/api/search";
+import { MIN_QUERY, PEOPLE_RESTING, SEARCH_TYPES, type ResultType, type SearchResponse, type SearchResult, type SearchType } from "@/lib/api/search";
 import type { GlyphName } from "@/lib/glyphs";
 import { Avatar, EmptyState, Tabs } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
@@ -67,16 +67,31 @@ function ResultList({ items, label, query }: { items: SearchResult[]; label: str
 }
 
 /** The results for one response. "All" groups results by type, with a link to each type's own tab. */
-export function SearchResultsView({ data, onShowType }: { data: SearchResponse; onShowType: (t: SearchType) => void }) {
-  const unavailable = Object.entries(data.unavailable ?? {}) as [ResultType, string][];
-  const notes = unavailable.length > 0 && (
-    <ul className="small muted" aria-label="Not searched" style={{ paddingLeft: 18 }}>
-      {unavailable.map(([t, why]) => <li key={t}>{TYPE_LABELS[t]}: {why}</li>)}
-    </ul>
+export function SearchResultsView({ data, onShowType, onRetry }: {
+  data: SearchResponse; onShowType: (t: SearchType) => void; onRetry?: () => void;
+}) {
+  // People search has its own rate limit: when it is used up, a quiet row instead of an error (pen test #3).
+  const resting = data.unavailable?.people !== undefined;
+  const unavailable = (Object.entries(data.unavailable ?? {}) as [ResultType, string][]).filter(([t]) => t !== "people");
+  const notes = (resting || unavailable.length > 0) && (
+    <>
+      {resting && (
+        <p className="sr-resting" role="status">
+          <Glyph k="person" size="sm" /><span>{PEOPLE_RESTING}</span>
+          {onRetry && <button type="button" className="dc-quiet" onClick={onRetry}>Try again</button>}
+        </p>
+      )}
+      {unavailable.length > 0 && (
+        <ul className="small muted" aria-label="Not searched" style={{ paddingLeft: 18 }}>
+          {unavailable.map(([t, why]) => <li key={t}>{TYPE_LABELS[t]}: {why}</li>)}
+        </ul>
+      )}
+    </>
   );
   if (data.query.length < MIN_QUERY) {
     return <EmptyState glyph="search" compact text={`Type at least ${MIN_QUERY} characters to search.`} />;
   }
+  if (data.results.length === 0 && resting && data.type === "people") return <>{notes}</>;
   if (data.results.length === 0) {
     return (
       <>

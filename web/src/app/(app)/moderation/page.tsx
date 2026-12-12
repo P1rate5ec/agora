@@ -9,6 +9,7 @@ import { needsStaffStepUp } from "@/lib/auth/stepUp";
 import { StaffStepUp } from "@/components/StaffStepUp";
 import { Async, PageHeader, timeAgo } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
+import { DeliveryProblems } from "@/components/staff/DeliveryProblems";
 
 /** Kinds whose author the server cannot bind from the report itself (third-pass N11): a moderator names them. */
 const UNBOUND_KINDS = new Set(["chat_message", "group", "other"]);
@@ -36,6 +37,7 @@ export default function ModerationPage() {
     <>
       <PageHeader title="Moderation queue" subtitle="Reports from chat, feed and profiles in one place. Moderators only."
         actions={<Link className="btn btn-sm" href="/questions/review">Community review</Link>} />
+      <DeliveryProblems />
       <Async state={{ ...q, data: items }} empty={(d) => d.length === 0}>
         {(list) => list.map((r) => (
           <ReportCard key={r.id} report={r} onDone={(updated) => q.setData(

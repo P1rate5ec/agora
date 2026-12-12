@@ -77,6 +77,9 @@ export function reputationMock(method: string, path: string, body: unknown, me: 
       vectors: [{ field: "Ecology", share: 0.6 }, { field: "Statistics", share: 0.4 }], unlocks: [],
       peer_awards_left: 3 - st.given, settings: settings(), proposal: true });
   }
+  if (method === "GET" && path === "/reputation/me/export") {
+    return ok({ user_id: me, credits: st.credits, awards: st.awards, settings: settings() });
+  }
   if (path === "/reputation/settings") {
     if (method === "GET") return ok(settings());
     if (method === "PUT") {

@@ -113,10 +113,10 @@ describe("Search page", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
-  it("asks for two characters", () => {
+  it("asks for three characters", () => {
     nav.params = new URLSearchParams({ q: "a" });
     render(<SearchPage />);
-    expect(screen.getByText(/at least 2 characters/)).toBeInTheDocument();
+    expect(screen.getByText(/at least 3 characters/)).toBeInTheDocument();
   });
 });
 
@@ -139,7 +139,7 @@ describe("Search page: instant search", () => {
     render(<SearchPage />);
     const box = screen.getByRole("searchbox", { name: "Search Agora" });
     await user.type(box, "p");
-    expect(await screen.findByText(/at least 2 characters/)).toBeInTheDocument();
+    expect(await screen.findByText(/at least 3 characters/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     expect(box).toHaveValue("");
     expect(box).toHaveFocus();

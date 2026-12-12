@@ -226,6 +226,26 @@ describe("dedicated screens match the API", () => {
     }
   }
 
+  it("wave 3: picture visibility, community edit review, reputation export, delivery problems, search", async () => {
+    setMockMode(true);
+    resetMock();
+    const { avatars } = await import("@/lib/api/avatars");
+    const { questions } = await import("@/lib/api/questions");
+    const { reputation } = await import("@/lib/api/reputation");
+    const { staffaudit } = await import("@/lib/api/staffaudit");
+    const { search } = await import("@/lib/api/search");
+    check(await record(async () => {
+      await avatars.photoVisibility();
+      await avatars.setPhotoVisibility("followers");
+      await questions.staffCommunities("edits");
+      await questions.reviewCommunityEdit("julia-numerics", true, "");
+      await questions.editCommunity("replication", { description: "New text" });
+      await reputation.exportMine();
+      await staffaudit.deadOutbox();
+      await search.queryQuietly("busy plankton", "all");
+    }));
+  });
+
   it("surveys: every builder, answer, owner and moderator request", async () => {
     setMockMode(true);
     resetMock();

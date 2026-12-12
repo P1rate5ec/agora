@@ -9,7 +9,8 @@ import { Async } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { Glyph } from "@/components/Glyph";
 import { useT } from "@/lib/i18n";
-import { isReauthRequired, startReauth } from "@/lib/vault/keyChange";
+import { isReauthRequired } from "@/lib/vault/keyChange";
+import { REAUTH_ASK, ReauthAsk } from "./ReauthAsk";
 import { forgetWrappedIdentity } from "@/lib/vault/crypto";
 
 function day(iso: string): string {
@@ -39,7 +40,7 @@ function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle
     // (review R4): the member may want to finish something here first; sign-in brings them back to this page.
     setReauth(false);
     if (isReauthRequired(e)) {
-      setMsg("For your safety, please sign in again, then repeat this.");
+      setMsg(REAUTH_ASK);
       setReauth(true);
       return;
     }
@@ -138,12 +139,7 @@ function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle
         <div className="row"><button className="btn btn-danger btn-sm" type="submit" disabled={typed !== word}>{t("settings.data.delete")}</button></div>
       </form>
       <p role="status" className="small muted" style={{ margin: 0 }}>{msg}</p>
-      {reauth && (
-        <div className="row">
-          <button type="button" className="btn btn-sm btn-primary" onClick={() => void startReauth()}>Sign in again</button>
-          <button type="button" className="btn btn-sm" onClick={() => { setReauth(false); setMsg(null); }}>Not now</button>
-        </div>
-      )}
+      {reauth && <ReauthAsk onCancel={() => { setReauth(false); setMsg(null); }} />}
     </>
   );
 }

@@ -8,7 +8,8 @@ import { resetVault, vaultMock } from "./vault";
 import { resetVaultBackup, vaultBackupMock } from "./vaultbackup";
 import { escrowMock, resetEscrow } from "./escrow";
 import { resetWave3, wave3Mock } from "./wave3";
-import { feedlinkMock, resetFeedlink } from "./feedlink";
+import { staffauditMock } from "./staffaudit";
+import { FEED_RECONNECT_DETAIL, feedReconnectGate, feedlinkMock, resetFeedlink } from "./feedlink";
 import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
 import { resetSurveys, surveysMock } from "./surveys";
@@ -260,7 +261,14 @@ function updateMe(body: unknown) {
 }
 
 export async function mockHandle<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
-  const { ApiError } = await import("../http");
+  const { ApiError, reportApiError } = await import("../http");
+  const rc = feedReconnectGate(method, path);
+  if (rc) {
+    if (rc.read) return structuredClone(rc.read) as T;
+    const e = new ApiError(409, FEED_RECONNECT_DETAIL, FEED_RECONNECT_DETAIL, { detail: FEED_RECONNECT_DETAIL, code: "feed_reconnect", feed_linked: false });
+    reportApiError(e, method);
+    throw e;
+  }
   // Literal group paths (/groups/explore, /groups/links/...) first: the generic /groups/<id> route would take them.
   const gj = groupsJoinMock(method, path, body, me(), query ?? {});
   if (gj.hit) {
@@ -287,7 +295,7 @@ export async function mockHandle<T>(method: string, path: string, body?: unknown
     if (fs.status) throw new ApiError(fs.status, fs.error ?? "Error");
     return structuredClone(fs.out) as T;
   }
-  for (const special of [notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
+  for (const special of [staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

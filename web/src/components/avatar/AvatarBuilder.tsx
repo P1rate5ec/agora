@@ -10,6 +10,7 @@ import { ConfirmButton } from "../Confirm";
 import "@/styles/profile.css";
 import { AvatarArt } from "./AvatarArt";
 import { rankName } from "../rank/CosmicBadge";
+import { PhotoVisibilityControl } from "./PhotoVisibility";
 
 const ACCEPT = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -150,7 +151,7 @@ function PhotoSection({ me, busy, run }: { me: MyAvatar; busy: boolean; run: (fn
       <h2 id="avb-photo-h" className="gh">Your own picture</h2>
       <p className="small muted" style={{ margin: 0 }}>
         JPEG, PNG, WebP or GIF up to 8 MB. Agora crops it to a square and removes everything hidden in the file
-        (location, camera details and other metadata) before saving it. Only signed-in members can see it.
+        (location, camera details and other metadata) before saving it. Choose below who may see it.
       </p>
       {me.photo_removed_reason && (
         <p role="alert" className="alert small">A moderator removed your picture: {me.photo_removed_reason}</p>
@@ -176,6 +177,7 @@ function PhotoSection({ me, busy, run }: { me: MyAvatar; busy: boolean; run: (fn
           )}
         </div>
       </div>
+      <PhotoVisibilityControl userId={me.user_id} />
       {fileErr && <p role="alert" className="small alert alert-error" style={{ margin: 0 }}>{fileErr}</p>}
       {progress !== null && <progress value={Math.round(progress * 100)} max={100} aria-label="Upload progress" style={{ width: "100%" }} />}
       <p className="small muted" style={{ margin: 0 }}>

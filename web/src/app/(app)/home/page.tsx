@@ -68,7 +68,7 @@ export default function HomePage() {
       <OfflineNote />
       <div className="home-layout">
         <div className="home-main">
-          {unlinked ? <FeedLinkCard /> : (
+          {unlinked ? <FeedLinkCard unavailable /> : (
             <HomeComposer open={composing} onOpenChange={setComposing} onPosted={(_id, st) => {
               if (st) setFresh((f) => [st, ...f.filter((x) => x.id !== st.id)]);
               timeline.reload();

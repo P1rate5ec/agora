@@ -1,5 +1,5 @@
 // Matches services/agora/modules/search/router.py.
-import { http } from "./http";
+import { ApiError, http } from "./http";
 import type { MembershipState } from "./groups";
 
 export const SEARCH_TYPES = ["all", "people", "groups", "posts", "questions", "papers", "messages"] as const;
@@ -32,7 +32,10 @@ export interface SearchResponse {
   unavailable: Partial<Record<ResultType, string>>;
 }
 
-export const MIN_QUERY = 2;
+/** Shorter queries return nothing (server rule, pen test #3). */
+export const MIN_QUERY = 3;
+/** Shown when people search is rate limited: a 429 for type people, or `people` under `unavailable` for type all. */
+export const PEOPLE_RESTING = "People search is resting, try again in a minute.";
 
 export function isSearchType(v: string | null | undefined): v is SearchType {
   return !!v && (SEARCH_TYPES as readonly string[]).includes(v);
@@ -48,4 +51,15 @@ export function searchHref(q: string, type: SearchType = "all"): string {
 export const search = {
   query: (q: string, type: SearchType = "all", limit = 20) =>
     http.get<SearchResponse>("/search", { q, type, limit }),
+  /** Same, but a rate limit (429) comes back as an empty answer with the type listed under `unavailable`, so the
+   * screen can show a quiet "resting" row instead of an error. */
+  queryQuietly: async (q: string, type: SearchType = "all", limit = 20): Promise<SearchResponse> => {
+    try {
+      return await search.query(q, type, limit);
+    } catch (e) {
+      if (!(e instanceof ApiError) || e.status !== 429) throw e;
+      const kinds: ResultType[] = type === "all" ? ["people", "groups", "posts", "questions", "papers", "messages"] : [type];
+      return { query: q, type, results: [], counts: {}, unavailable: Object.fromEntries(kinds.map((k) => [k, e.message])) };
+    }
+  },
 };

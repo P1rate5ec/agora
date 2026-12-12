@@ -743,6 +743,21 @@
     "title": "Body_upload_media_v1_feed_media_post",
     "type": "object"
    },
+   "Body_upload_photo_v1_avatars_me_photo_post": {
+    "properties": {
+     "file": {
+      "contentMediaType": "application/octet-stream",
+      "format": "binary",
+      "title": "File",
+      "type": "string"
+     }
+    },
+    "required": [
+     "file"
+    ],
+    "title": "Body_upload_photo_v1_avatars_me_photo_post",
+    "type": "object"
+   },
    "BotIn": {
     "properties": {
      "commands": {
@@ -887,6 +902,24 @@
      }
     },
     "title": "BudgetIn",
+    "type": "object"
+   },
+   "BuilderIn": {
+    "properties": {
+     "spec": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Spec",
+      "type": "object"
+     },
+     "use": {
+      "default": true,
+      "title": "Use",
+      "type": "boolean"
+     }
+    },
+    "title": "BuilderIn",
     "type": "object"
    },
    "BundleIn": {
@@ -3538,6 +3571,23 @@
      }
     },
     "title": "ModIn",
+    "type": "object"
+   },
+   "ModeIn": {
+    "properties": {
+     "mode": {
+      "enum": [
+       "builder",
+       "photo"
+      ],
+      "title": "Mode",
+      "type": "string"
+     }
+    },
+    "required": [
+     "mode"
+    ],
+    "title": "ModeIn",
     "type": "object"
    },
    "ModelIn": {
@@ -6469,30 +6519,6 @@
     "title": "VetIn",
     "type": "object"
    },
-   "VisibilityIn": {
-    "properties": {
-     "group_id": {
-      "anyOf": [
-       {
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Group Id"
-     },
-     "visibility": {
-      "title": "Visibility",
-      "type": "string"
-     }
-    },
-    "required": [
-     "visibility"
-    ],
-    "title": "VisibilityIn",
-    "type": "object"
-   },
    "VisibleIn": {
     "properties": {
      "visible": {
@@ -6918,6 +6944,40 @@
      "accept"
     ],
     "title": "RespondIn",
+    "type": "object"
+   },
+   "agora__modules__avatars__router__ReasonIn": {
+    "properties": {
+     "reason": {
+      "maxLength": 300,
+      "minLength": 3,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "ReasonIn",
+    "type": "object"
+   },
+   "agora__modules__avatars__router__VisibilityIn": {
+    "properties": {
+     "photo_visibility": {
+      "enum": [
+       "public",
+       "followers",
+       "matches",
+       "private"
+      ],
+      "title": "Photo Visibility",
+      "type": "string"
+     }
+    },
+    "required": [
+     "photo_visibility"
+    ],
+    "title": "VisibilityIn",
     "type": "object"
    },
    "agora__modules__blindvalidation__router__LabIn": {
@@ -9097,6 +9157,30 @@
      "license"
     ],
     "title": "RecordIn",
+    "type": "object"
+   },
+   "agora__modules__ipregistry__router__VisibilityIn": {
+    "properties": {
+     "group_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Id"
+     },
+     "visibility": {
+      "title": "Visibility",
+      "type": "string"
+     }
+    },
+    "required": [
+     "visibility"
+    ],
+    "title": "VisibilityIn",
     "type": "object"
    },
    "agora__modules__ipregistry__title_routes__DisputeIn": {
@@ -16405,6 +16489,745 @@
     "summary": "Visibility",
     "tags": [
      "assists"
+    ]
+   }
+  },
+  "/v1/avatars/batch": {
+   "get": {
+    "description": "Avatars for up to 100 members at once (comma-separated ids), for lists that show names.",
+    "operationId": "batch_v1_avatars_batch_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "ids",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 6500,
+       "title": "Ids",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Batch V1 Avatars Batch Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Batch",
+    "tags": [
+     "avatars"
+    ]
+   }
+  },
+  "/v1/avatars/catalogue": {
+   "get": {
+    "operationId": "get_catalogue_v1_avatars_catalogue_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Catalogue V1 Avatars Catalogue Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Catalogue",
+    "tags": [
+     "avatars"
+    ]
+   }
+  },
+  "/v1/avatars/me": {
+   "get": {
+    "operationId": "me_v1_avatars_me_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Me V1 Avatars Me Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Me",
+    "tags": [
+     "avatars"
+    ]
+   }
+  },
+  "/v1/avatars/me/builder": {
+   "put": {
+    "operationId": "put_builder_v1_avatars_me_builder_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BuilderIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Put Builder V1 Avatars Me Builder Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Builder",
+    "tags": [
+     "avatars"
+    ]
+   }
+  },
+  "/v1/avatars/me/mode": {
+   "put": {
+    "operationId": "put_mode_v1_avatars_me_mode_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ModeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Put Mode V1 Avatars Me Mode Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Mode",
+    "tags": [
+     "avatars"
+    ]
+   }
+  },
+  "/v1/avatars/me/photo": {
+   "delete": {
+    "operationId": "delete_photo_v1_avatars_me_photo_delete",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Photo V1 Avatars Me Photo Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Photo",
+    "tags": [
+     "avatars"
+    ]
+   },
+   "get": {
+    "operationId": "my_photo_v1_avatars_me_photo_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Photo",
+    "tags": [
+     "avatars"
+    ]
+   },
+   "post": {
+    "operationId": "upload_photo_v1_avatars_me_photo_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "multipart/form-data": {
+       "schema": {
+        "$ref": "#/components/schemas/Body_upload_photo_v1_avatars_me_photo_post"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Upload Photo V1 Avatars Me Photo Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Upload Photo",
+    "tags": [
+     "avatars"
+    ]
+   }
+  },
+  "/v1/avatars/me/photo-visibility": {
+   "get": {
+    "description": "Who sees my uploaded picture (audit P2-7): {photo_visibility, levels, default}.",
+    "operationId": "get_photo_visibility_v1_avatars_me_photo_visibility_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Photo Visibility V1 Avatars Me Photo Visibility Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Photo Visibility",
+    "tags": [
+     "avatars"
+    ]
+   },
+   "put": {
+    "operationId": "put_photo_visibility_v1_avatars_me_photo_visibility_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__avatars__router__VisibilityIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Put Photo Visibility V1 Avatars Me Photo Visibility Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Photo Visibility",
+    "tags": [
+     "avatars"
+    ]
+   }
+  },
+  "/v1/avatars/staff/{user_id}/remove-photo": {
+   "post": {
+    "operationId": "staff_remove_v1_avatars_staff__user_id__remove_photo_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__avatars__router__ReasonIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Remove V1 Avatars Staff  User Id  Remove Photo Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Remove",
+    "tags": [
+     "avatars"
+    ]
+   }
+  },
+  "/v1/avatars/user/{user_id}": {
+   "get": {
+    "operationId": "user_avatar_v1_avatars_user__user_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response User Avatar V1 Avatars User  User Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "User Avatar",
+    "tags": [
+     "avatars"
+    ]
+   }
+  },
+  "/v1/avatars/user/{user_id}/photo": {
+   "get": {
+    "operationId": "user_photo_v1_avatars_user__user_id__photo_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "User Photo",
+    "tags": [
+     "avatars"
     ]
    }
   },
@@ -42119,7 +42942,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/VisibilityIn"
+        "$ref": "#/components/schemas/agora__modules__ipregistry__router__VisibilityIn"
        }
       }
      },
@@ -64392,7 +65215,8 @@
         "pending",
         "approved",
         "rejected",
-        "suspended"
+        "suspended",
+        "edits"
        ],
        "title": "Status",
        "type": "string"
@@ -64510,6 +65334,77 @@
      }
     },
     "summary": "Staff Review",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/v1/questions/staff/communities/{slug}/review-edit": {
+   "post": {
+    "description": "Accept or turn down an admin's change of name, description or rules (audit P2-8).",
+    "operationId": "staff_review_edit_v1_questions_staff_communities__slug__review_edit_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "slug",
+      "required": true,
+      "schema": {
+       "title": "Slug",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__questions__community_routes__ReviewIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Review Edit V1 Questions Staff Communities  Slug  Review Edit Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Review Edit",
     "tags": [
      "questions"
     ]
@@ -66936,6 +67831,69 @@
      }
     },
     "summary": "Award Visibility",
+    "tags": [
+     "reputation"
+    ]
+   }
+  },
+  "/v1/reputation/flair": {
+   "get": {
+    "description": "Badges for up to 100 members at once (comma-separated ids), for lists that show names.",
+    "operationId": "flair_v1_reputation_flair_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "ids",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 6500,
+       "title": "Ids",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Flair V1 Reputation Flair Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Flair",
     "tags": [
      "reputation"
     ]
@@ -74340,6 +75298,119 @@
      }
     },
     "summary": "My Accesses",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
+  "/v1/staffaudit/outbox/dead": {
+   "get": {
+    "description": "Dead side-effect rows by kind: count, oldest, whether replay is allowed. No payloads, no keys.",
+    "operationId": "dead_letters_v1_staffaudit_outbox_dead_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Dead Letters V1 Staffaudit Outbox Dead Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dead Letters",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
+  "/v1/staffaudit/outbox/dead/{item_id}/replay": {
+   "post": {
+    "description": "Put one dead item back to pending (audited). Money kinds answer 409: quarantined.",
+    "operationId": "replay_dead_v1_staffaudit_outbox_dead__item_id__replay_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "title": "Item Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Replay Dead V1 Staffaudit Outbox Dead  Item Id  Replay Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Replay Dead",
     "tags": [
      "staffaudit"
     ]

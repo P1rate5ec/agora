@@ -16,8 +16,8 @@ const STARTERS: Record<string, Record<string, string>> = {
   u_sofia: { bg: "sunset", skin: "s2", hair: "long", hair_color: "brown", eyes: "happy", top: "labcoat", top_color: "pink", cosmos: "moon" },
   u_mara: { bg: "moss", skin: "s5", hair: "curly", hair_color: "black", eyes: "dots", mouth: "grin", top: "hoodie", top_color: "orange", extra: "headphones", cosmos: "star" },
 };
-interface State { mode: "builder" | "photo"; spec: Record<string, string>; photo: Blob | null; version: number }
-const fresh = (): State => ({ mode: "builder", spec: { ...CAT.default, hair: "bun", hair_color: "violet", eyes: "round_glasses", top_color: "green", cosmos: "planet" }, photo: null, version: 0 });
+interface State { mode: "builder" | "photo"; spec: Record<string, string>; photo: Blob | null; version: number; vis: string }
+const fresh = (): State => ({ mode: "builder", spec: { ...CAT.default, hair: "bun", hair_color: "violet", eyes: "round_glasses", top_color: "green", cosmos: "planet" }, photo: null, version: 0, vis: "matches" });
 let st = fresh();
 export function resetAvatars(): void { st = fresh(); }
 
@@ -25,7 +25,7 @@ export function resetAvatars(): void { st = fresh(); }
 export function mockPhoto(): Blob | null { return st.photo; }
 
 const own = (me: string) => ({ user_id: me, mode: st.mode, spec: st.spec, has_photo: !!st.photo,
-  photo_url: st.photo ? `/v1/avatars/user/${me}/photo?v=${st.version}` : null, photo_removed_reason: null, step: MY_STEP });
+  photo_url: st.photo ? `/v1/avatars/user/${me}/photo?v=${st.version}` : null, photo_removed_reason: null, step: MY_STEP, photo_visibility: st.vis });
 const pub = (id: string, me: string) => id === me
   ? { user_id: id, mode: st.mode, spec: st.spec, photo_url: st.mode === "photo" && st.photo ? own(me).photo_url : null }
   : { user_id: id, mode: "builder", spec: { ...CAT.default, ...(STARTERS[id] ?? { skin: "lilac" }) }, photo_url: null };
@@ -37,6 +37,14 @@ export function avatarsMock(method: string, path: string, body: unknown, me: str
     return ok({ default: CAT.default, slots: CAT.slots.map((s) => ({ ...s, options: s.options.map((o) => ({ ...o, locked: (o.min_step ?? 1) > MY_STEP })) })) });
   }
   if (method === "GET" && path === "/avatars/me") return ok(own(me));
+  if (path === "/avatars/me/photo-visibility" && (method === "GET" || method === "PUT")) {
+    const levels = ["public", "followers", "matches", "private"];
+    if (method === "PUT") {
+      if (!levels.includes(String(b.photo_visibility))) return err(422, "photo_visibility: input should be 'public', 'followers', 'matches' or 'private'");
+      st.vis = String(b.photo_visibility);
+    }
+    return ok({ photo_visibility: st.vis, levels, default: "matches" });
+  }
   if (method === "PUT" && path === "/avatars/me/builder") {
     const spec = { ...st.spec, ...((b.spec ?? {}) as Record<string, string>) };
     for (const [k, v] of Object.entries(spec)) {

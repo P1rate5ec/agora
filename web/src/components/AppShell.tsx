@@ -30,6 +30,7 @@ import { TopBarTitleProvider } from "./kit/topBar";
 import { useFocusTrap } from "./kit/useFocusTrap";
 import { useDragDismiss } from "./kit/useDragDismiss";
 import { NotAvailable } from "./NotAvailable";
+import { FeedReconnectPrompt } from "./FeedLink";
 import { useFeatures } from "@/lib/useFeatures";
 import { channelOf, isEnabled, moduleForPath, releaseLabel, type FeatureSet } from "@/lib/release";
 
@@ -205,6 +206,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </main>
       <BottomNav pathname={pathname} unread={unread.data ?? 0} chatUnread={chatUnread} />
       <Toaster label={t("shell.toasts")} closeLabel={t("shell.dismiss")} />
+      <FeedReconnectPrompt />
     </div>
     </TopBarTitleProvider>
   );
