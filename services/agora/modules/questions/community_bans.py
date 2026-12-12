@@ -18,6 +18,7 @@ import logging
 from typing import Any
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core.errors import Forbidden, NotFound
@@ -25,7 +26,7 @@ from agora.core.models import User
 from agora.core.notify import notify
 
 from .communities import _row_in, require_admin, role_of
-from .models import QuestionCommunityBan, QuestionCommunityBanHandle
+from .models import QuestionCommunity, QuestionCommunityBan, QuestionCommunityBanHandle
 
 log = logging.getLogger(__name__)
 ANON = "Anonymous member"
@@ -77,11 +78,35 @@ def adopt_legacy(db: Session, slug: str) -> None:
     db.flush()
 
 
+def _lock(db: Session, slug: str) -> None:
+    """Review M3: ban, unban and the legacy adoption run one at a time per community (a row lock on Postgres; SQLite
+    serializes writers). Without it two bans of the same person raced into the unique ban row (a 500 next to a 201
+    tells the admin two posts share a writer) and an unban racing a ban could lift the new ban."""
+    db.execute(select(QuestionCommunity.id).where(QuestionCommunity.slug == slug).with_for_update())
+
+
+def _ban_row(db: Session, slug: str, author: str, reason: str, by: str, anonymous: bool) -> bool:
+    """Insert the member's ban row unless it exists; True when this call created it. A savepoint absorbs a
+    duplicate that slipped past the lock (never a 500)."""
+    if db.scalar(select(QuestionCommunityBan.id).where(QuestionCommunityBan.slug == slug,
+                                                       QuestionCommunityBan.user_id == author)) is not None:
+        return False
+    try:
+        with db.begin_nested():
+            db.add(QuestionCommunityBan(slug=slug, user_id=author, reason=reason, banned_by=by,
+                                        from_anonymous=anonymous))
+            db.flush()
+    except IntegrityError:
+        return False
+    return True
+
+
 def ban(db: Session, user_id: str, slug: str, kind: str, target_id: str, reason: str) -> dict[str, Any]:
     c = require_admin(db, slug, user_id)
-    adopt_legacy(db, c.slug)
     reason = reason.strip()[:300]
-    admin_guard(db, user_id, c.slug, reason)
+    admin_guard(db, user_id, c.slug, reason)  # its rate-limit lock first, then the community's (same order as unban)
+    _lock(db, c.slug)
+    adopt_legacy(db, c.slug)
     row = _row_in(db, c.slug, kind, target_id)
     if not row.author_id:
         raise NotFound("not found")
@@ -97,12 +122,7 @@ def ban(db: Session, user_id: str, slug: str, kind: str, target_id: str, reason:
         if author != user_id:
             _escalate(db, kind, target_id, c.slug, author)
         return {"ban_id": handle.id, "slug": c.slug}
-    existing = db.scalar(select(QuestionCommunityBan).where(QuestionCommunityBan.slug == c.slug,
-                                                            QuestionCommunityBan.user_id == author))
-    if existing is None:
-        db.add(QuestionCommunityBan(slug=c.slug, user_id=author, reason=reason, banned_by=user_id,
-                                    from_anonymous=anonymous))
-        db.flush()
+    if _ban_row(db, c.slug, author, reason, user_id, anonymous):
         _notify_once_a_day(db, author, c.slug, reason)
     return {"ban_id": handle.id, "slug": c.slug}
 
@@ -116,6 +136,7 @@ def _name(db: Session, user_id: str, anonymous: bool) -> str:
 
 def bans(db: Session, user_id: str, slug: str) -> list[dict[str, Any]]:
     c = require_admin(db, slug, user_id)
+    _lock(db, c.slug)
     adopt_legacy(db, c.slug)
     return [{"ban_id": h.id, "display_name": _name(db, h.user_id, h.from_anonymous), "reason": h.reason,
              "created_at": h.created_at.isoformat()}
@@ -126,6 +147,7 @@ def bans(db: Session, user_id: str, slug: str) -> list[dict[str, Any]]:
 def unban(db: Session, user_id: str, slug: str, ban_id: str) -> None:
     c = require_admin(db, slug, user_id)
     admin_guard(db, user_id, c.slug)
+    _lock(db, c.slug)
     adopt_legacy(db, c.slug)
     h = db.get(QuestionCommunityBanHandle, ban_id)
     if h is not None and h.slug == c.slug:
