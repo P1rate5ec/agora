@@ -55,8 +55,8 @@ export default function HomePage() {
   };
   const timeline = usePagedFeed((c) => feed.homeTimeline(PAGE, c));
   const forYou = usePagedFeed((c) => feed.forYouTimeline(PAGE, c ? [] : readSeen(), c));
-  // Saved posts are not paged by the API yet (services feed README): one list, read when the tab opens.
-  const saved = usePagedFeed(() => feed.bookmarks(), [], { enabled: tab === "saved" });
+  // Saved posts page like Home (`max_id` = the previous `next_max_id`), read when the tab opens.
+  const saved = usePagedFeed((c) => feed.bookmarks(PAGE, c), [], { enabled: tab === "saved" });
   const firstVisit = useFirstVisit();
   const current = tab === "following" ? timeline : tab === "foryou" ? forYou : saved;
   const refresh = useReloadPromise(current);

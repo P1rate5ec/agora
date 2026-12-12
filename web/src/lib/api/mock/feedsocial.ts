@@ -139,8 +139,14 @@ export function feedSocialMock(lists: { timeline: FeedStatus[]; forYou: FeedStat
     return ok({ status_id: id, feedback: b.kind });
   }
   if (path === "/feed/bookmarks" && method === "GET") {
-    const items = st.bookmarks.map((id) => find(id)[0]).filter((s): s is FeedStatus => !!s).reverse().map(view);
-    return ok({ items, feed_linked: true });
+    // Paged like the API: `limit` 1-50 (default 20; the mock pages in sixes), `max_id` = the previous page's last id, null at the end.
+    const savedAll = st.bookmarks.map((id) => find(id)[0]).filter((s): s is FeedStatus => !!s).reverse();
+    const size = Math.min(Math.max(Number(query.limit ?? 20) || 20, 1), 50, PAGE);  // sixes, like Home here
+    const maxId = query.max_id ? String(query.max_id) : null;
+    const start = maxId ? savedAll.findIndex((s) => s.id === maxId) + 1 : 0;
+    const page = start > 0 || !maxId ? savedAll.slice(start, start + size) : [];
+    const end = start + size >= savedAll.length || page.length === 0;
+    return ok({ items: page.map(view), feed_linked: true, next_max_id: end ? null : page[page.length - 1]!.id });
   }
   if (path === "/feed/media" && method === "POST") {
     if (failing("media")) return err(400, "that file is not a photo Agora can read");

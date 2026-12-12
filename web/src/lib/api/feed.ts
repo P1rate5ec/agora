@@ -161,7 +161,10 @@ export const feed = {
   /** Bookmarks are private: only you see them and the author is not told. */
   bookmark: (statusId: string, on: boolean) =>
     on ? http.post<FeedState>(`/feed/posts/${sid(statusId)}/bookmark`) : http.del<FeedState>(`/feed/posts/${sid(statusId)}/bookmark`),
-  bookmarks: (limit = 40) => http.get<Timeline>("/feed/bookmarks", { limit }),
+  /** One page of your saved posts, newest saved first. `maxId` = the previous page's `next_max_id` (null = the end).
+   * The API takes `limit` 1-50 (default 20). */
+  bookmarks: (limit = 20, maxId?: string | null) =>
+    http.get<Timeline>("/feed/bookmarks", { limit: Math.min(Math.max(limit, 1), 50), max_id: maxId ?? undefined }),
   /** Upload one photo with its ALT text; metadata is stripped by the API before it is stored. */
   uploadPhoto: (file: File, alt: string, onProgress?: (fraction: number) => void) => {
     const form = new FormData();
