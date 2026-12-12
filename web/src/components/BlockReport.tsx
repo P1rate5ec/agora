@@ -85,6 +85,10 @@ export function BlockReport({ targetType = "user", targetId, userId, name, layou
     return (
       <div className="stack">
         <ActionList>
+          {userId && <ActionItem glyph="quiet" pressed={muted} onClick={() => void toggleMute()}>{muted ? "Unmute" : "Mute"}</ActionItem>}
+          {userId && <ActionItem glyph="limit" pressed={restricted} onClick={() => void toggleRestrict()}>{restricted ? "Unrestrict" : "Restrict"}</ActionItem>}
+          <ActionItem glyph="report" expanded={open} onClick={() => setOpen((o) => !o)}>Report</ActionItem>
+          {/* S5: the destructive row is last. */}
           {userId && (askBlock ? (
             <li className="br-ask" role="group" aria-label={`Block ${name}?`}>
               <span className="small">Block {name}? They will not be able to see you or contact you.</span>
@@ -96,9 +100,6 @@ export function BlockReport({ targetType = "user", targetId, userId, name, layou
           ) : (
             <ActionItem glyph="block" danger disabled={blocked} onClick={() => setAskBlock(true)}>{blocked ? "Blocked" : "Block"}</ActionItem>
           ))}
-          {userId && <ActionItem glyph="quiet" pressed={muted} onClick={() => void toggleMute()}>{muted ? "Unmute" : "Mute"}</ActionItem>}
-          {userId && <ActionItem glyph="limit" pressed={restricted} onClick={() => void toggleRestrict()}>{restricted ? "Unrestrict" : "Restrict"}</ActionItem>}
-          <ActionItem glyph="report" expanded={open} onClick={() => setOpen((o) => !o)}>Report</ActionItem>
         </ActionList>
         {reportForm}
         {notes}
