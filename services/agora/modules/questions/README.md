@@ -43,7 +43,8 @@ subreddits): members request them, Agora staff approve them, and each has its ow
   - **Edits after approval (audit P2-8).** Once approved, a change of name, description or rules is stored in
     `pending_edit` and the approved text stays live until staff accept it (`POST /staff/communities/{slug}/review-edit`
     {approve, note}; queue `GET /staff/communities?status=edits`). Admins see `pending_edit` {name?, description?,
-    rules?, at} on the community; members never do. Fields (discovery tags) still apply at once.
+    rules?, at} on the community; members never do. Setting a field back to its live text withdraws that part of the
+    waiting change (review L3). Fields (discovery tags) still apply at once.
   - **Admin abuse limits (audit P2-9).** Moderate, ban, unban and edit share the `admin` limit (300 an hour); ban and
     removal reasons go through `check_text`; a banned member gets at most one ban notice per community a day. Joining is open; member counts are public as on Reddit,
   who joined is not. `GET /communities` gives the member's own (joined, admin of, own requests in review), popular

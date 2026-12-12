@@ -109,3 +109,17 @@ def test_admin_rate_limit(client, db, make_user, monkeypatch):
     assert _ban(client, owner, pid).status_code == 201
     assert _ban(client, owner, pid).status_code == 201
     assert _ban(client, owner, pid).status_code == 400
+
+
+def test_a_pending_edit_is_withdrawn_by_setting_the_text_back(client, db, make_user):
+    """Review L3."""
+    owner, mod = live(client, make_user)
+    r = client.patch(f"{C}/kelp-lab", json={"name": "Kelp lab renamed", "rules": "Be kind"}, headers=auth(owner))
+    assert r.json()["pending_edit"]["name"] == "Kelp lab renamed"
+    r = client.patch(f"{C}/kelp-lab", json={"name": "Kelp lab"}, headers=auth(owner))
+    assert "name" not in r.json()["pending_edit"] and r.json()["pending_edit"]["rules"] == "Be kind"
+    live_rules = r.json()["rules"]
+    r = client.patch(f"{C}/kelp-lab", json={"rules": live_rules}, headers=auth(owner))
+    assert not r.json().get("pending_edit")
+    queue = client.get(f"{BASE}/staff/communities", params={"status": "edits"}, headers=auth(mod, "moderator")).json()
+    assert queue["items"] == []
