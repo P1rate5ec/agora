@@ -8,7 +8,8 @@ import type { Profile, ProfileField } from "@/lib/api/profile";
 import { useApi } from "@/lib/useApi";
 import { isMessageKey, useT, type MessageKey } from "@/lib/i18n";
 import { Async } from "../ui";
-import { toast } from "../kit";
+import { BottomSheet, toast } from "../kit";
+import { SettingsRow } from "./Rows";
 import { Glyph } from "../Glyph";
 import { VisibilitySelect } from "../VisibilitySelect";
 
@@ -111,37 +112,57 @@ export function NotifSection({ initial, enabled }: { initial: NotificationPrefs;
   const t = useT();
   const [kinds, setKinds] = useState(initial.kinds);
   const [includeBody, setIncludeBody] = useState(initial.push_include_body);
-  const { msg, error, busy, save } = useSave();
+  const [open, setOpen] = useState<string | null>(null);
   const flag = (k: string, ch: keyof ChannelFlags) => kinds[k]?.[ch] ?? initial.defaults[ch];
-  const setFlag = (k: string, ch: keyof ChannelFlags, v: boolean) => setKinds({ ...kinds, [k]: { ...kinds[k], [ch]: v } });
+  // M70: every change applies at once (optimistic); a refused save puts the old choice back and says so.
+  async function apply(nextKinds: NotificationPrefs["kinds"], nextBody: boolean) {
+    const before = { kinds, includeBody };
+    setKinds(nextKinds);
+    setIncludeBody(nextBody);
+    try {
+      await notifications.setPrefs({ kinds: nextKinds, push_include_body: nextBody });
+    } catch {
+      setKinds(before.kinds);
+      setIncludeBody(before.includeBody);
+      toast({ message: t("settings.notif.saveFailed"), tone: "error" });
+    }
+  }
+  const setFlag = (k: string, ch: keyof ChannelFlags, v: boolean) => void apply({ ...kinds, [k]: { ...kinds[k], [ch]: v } }, includeBody);
+  const label = (k: string) => t(`settings.notif.kind.${k}` as MessageKey);
+  const summary = (k: string) => {
+    const on = CHANNELS.filter((ch) => flag(k, ch)).map((ch) => t(`settings.notif.short.${ch}`));
+    return on.length ? on.join(" · ") : t("settings.notif.off");
+  };
+  const list = [...COMMON_KINDS, ...Object.keys(kinds).filter((k) => !COMMON_KINDS.includes(k))]
+    // B2: only kinds with a member-facing label are listed (saved prefs for others are kept, never dropped).
+    .filter((k) => isMessageKey(`settings.notif.kind.${k}`))
+    .filter((k) => !KIND_MODULE[k] || enabled(KIND_MODULE[k]));
   return (
-    <form id="notifications" className="card stack" aria-labelledby="notif-h" onSubmit={(e) => {
-      e.preventDefault();
-      void save(() => notifications.setPrefs({ kinds, push_include_body: includeBody }), t("settings.notif.saved"));
-    }}>
-      <h2 id="notif-h" className="gh"><Glyph k="bell" />{t("settings.notif.title")}</h2>
-      <Switch id="notif-body" checked={includeBody} onChange={setIncludeBody}>{t("settings.notif.body")}</Switch>
+    <section id="notifications" className="card stack" aria-labelledby="notif-h">
+      <h2 id="notif-h" className="gh"><Glyph k="bell" />{t("settings.notif.kinds")}</h2>
       <p className="small muted">{t("settings.notif.defaults")}</p>
-      <div className="st-kinds">
-        {[...COMMON_KINDS, ...Object.keys(kinds).filter((k) => !COMMON_KINDS.includes(k))]
-          // B2: only kinds with a member-facing label are listed (saved prefs for others are kept, never dropped).
-          .filter((k) => isMessageKey(`settings.notif.kind.${k}`))
-          .filter((k) => !KIND_MODULE[k] || enabled(KIND_MODULE[k])).map((k) => (
-          <fieldset key={k} className="st-kind">
-            <legend>{t(`settings.notif.kind.${k}` as MessageKey)}</legend>
-            <div className="st-chans">
-              {CHANNELS.map((ch) => (
-                <label key={ch} className="st-chan">
-                  <input type="checkbox" checked={flag(k, ch)} onChange={(e) => setFlag(k, ch, e.target.checked)} />
-                  <span>{t(`settings.notif.ch.${ch}`)}</span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
+      <div className="st-inrows" role="list" aria-label={t("settings.notif.kinds")}>
+        {list.map((k) => (
+          <div role="listitem" key={k}>
+            <SettingsRow title={label(k)} summary={summary(k)} expanded={open === k} onClick={() => setOpen(k)} />
+          </div>
         ))}
       </div>
-      <div className="st-actions"><button className="btn btn-primary" type="submit" disabled={busy}>{t("settings.notif.save")}</button></div>
-      <Saved msg={msg} error={error} />
-    </form>
+      <div className="st-block">
+        <Switch id="notif-body" checked={includeBody} onChange={(v) => void apply(kinds, v)} hint={t("settings.notif.previews.hint")}>
+          {t("settings.notif.previews")}
+        </Switch>
+      </div>
+      <BottomSheet open={open !== null} onClose={() => setOpen(null)} title={open ? label(open) : ""} width={440}>
+        {open && (
+          <div className="st-switches">
+            {CHANNELS.map((ch) => (
+              <SwitchRow key={ch} id={`notif-${open}-${ch}`} label={t(`settings.notif.ch.${ch}.full`)} checked={flag(open, ch)}
+                onChange={(e) => setFlag(open, ch, e.target.checked)} />
+            ))}
+          </div>
+        )}
+      </BottomSheet>
+    </section>
   );
 }

@@ -2,22 +2,35 @@
 // Privacy checkup: a five-step guided walk through the settings that decide who sees and finds you.
 // API: lib/api/privacy.ts (services/agora/modules/account/privacy_routes.py).
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
+import { BottomSheet } from "@/components/kit";
+import { SettingsRow } from "@/components/settings/Rows";
 import { SwitchRow } from "@/components/kit/Controls";
 import { privacy, type PrivacyPrefs } from "@/lib/api/privacy";
 import { useApi } from "@/lib/useApi";
 import { Async } from "@/components/ui";
-import { Glyph } from "@/components/Glyph";
 
 const STEPS = ["Your profile", "How people find you", "Your activity", "AI and your content", "Security"] as const;
 
+/** M11: the checkup is a row on the Privacy screen ("Run checkup ›") that opens the five steps in a sheet; the
+ * field-by-field visibility list stays on the screen itself. */
 export function PrivacyCheckup() {
-  const state = useApi(() => privacy.get());
+  const [open, setOpen] = useState(false);
   return (
-    <section id="privacy-checkup" className="card stack" aria-labelledby="checkup-h">
-      <h2 id="checkup-h" className="gh"><Glyph k="protect" />Privacy checkup</h2>
-      <Async state={state}>{(p) => <Steps initial={p} />}</Async>
+    <section id="privacy-checkup" className="card st-rows" aria-labelledby="checkup-h">
+      <h2 id="checkup-h" className="sr-only">Privacy checkup</h2>
+      <SettingsRow glyph="diagnose" title="Run privacy checkup" summary="Five short steps through who sees and finds you"
+        expanded={open} onClick={() => setOpen(true)} />
+      <BottomSheet open={open} onClose={() => setOpen(false)} title="Privacy checkup" width={520}>
+        {open && <CheckupBody onLeave={() => setOpen(false)} />}
+      </BottomSheet>
     </section>
   );
+}
+
+function CheckupBody({ onLeave }: { onLeave: () => void }) {
+  const state = useApi(() => privacy.get());
+  return <Async state={state} skeleton="field" skeletonCount={2}>{(p) => <Steps initial={p} onLeave={onLeave} />}</Async>;
 }
 
 function Toggle({ id, checked, onChange, children, hint }: {
@@ -28,7 +41,7 @@ function Toggle({ id, checked, onChange, children, hint }: {
   );
 }
 
-function Steps({ initial }: { initial: PrivacyPrefs }) {
+function Steps({ initial, onLeave }: { initial: PrivacyPrefs; onLeave: () => void }) {
   const [step, setStep] = useState(0);
   const [prefs, setPrefs] = useState(initial);
   const [msg, setMsg] = useState<string | null>(null);
@@ -47,24 +60,24 @@ function Steps({ initial }: { initial: PrivacyPrefs }) {
   const last = step === STEPS.length - 1;
   return (
     <div className="stack">
-      <p className="small muted" aria-live="polite">Step {step + 1} of {STEPS.length}: {STEPS[step]}</p>
-      <ol className="row" aria-label="Checkup steps" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-        {STEPS.map((s, i) => (
-          <li key={s}><button type="button" className={`btn btn-sm${i === step ? " btn-primary" : " btn-ghost"}`}
-            aria-current={i === step ? "step" : undefined} onClick={() => { setStep(i); setMsg(null); }}>{i + 1}. {s}</button></li>
+      <p className="small muted pc-step" aria-live="polite">Step {step + 1} of {STEPS.length}: {STEPS[step]}</p>
+      <ol className="pc-dots" aria-label="Checkup steps">
+        {STEPS.map((st, i) => (
+          <li key={st}><button type="button" className="pc-dot" aria-current={i === step ? "step" : undefined}
+            aria-label={`${i + 1}. ${st}`} onClick={() => { setStep(i); setMsg(null); }}><span aria-hidden="true" /></button></li>
         ))}
       </ol>
       <div className="stack" role="group" aria-label={STEPS[step]}>
         {step === 0 && (
           <>
-            <h3 style={{ margin: 0 }}>Who sees your profile fields</h3>
+            <h3 className="pc-h">Who sees your profile fields</h3>
             <p className="small">Each field of your profile (bio, fields, topics, goals and more) can be public, for followers, for your matches only, or just for you.</p>
-            <p><a href="#privacy">Review who sees each field</a></p>
+            <p><Link href="/settings/privacy#privacy" onClick={onLeave}>Review who sees each field</Link></p>
           </>
         )}
         {step === 1 && (
           <>
-            <h3 style={{ margin: 0 }}>How people can find you</h3>
+            <h3 className="pc-h">How people can find you</h3>
             <Toggle id="pc-email" checked={prefs.discoverable_by_email} onChange={(v) => save({ discoverable_by_email: v })}
               hint="Off: someone who knows your e-mail address cannot use it to find your profile.">
               Let people who know my e-mail address find me</Toggle>
@@ -75,7 +88,7 @@ function Steps({ initial }: { initial: PrivacyPrefs }) {
         )}
         {step === 2 && (
           <>
-            <h3 style={{ margin: 0 }}>Your activity</h3>
+            <h3 className="pc-h">Your activity</h3>
             <Toggle id="pc-online" checked={prefs.show_online_status} onChange={(v) => save({ show_online_status: v })}
               hint="Off: others do not see when you are active in chat.">
               Show when I am online</Toggle>
@@ -86,23 +99,23 @@ function Steps({ initial }: { initial: PrivacyPrefs }) {
         )}
         {step === 3 && (
           <>
-            <h3 style={{ margin: 0 }}>AI and your content</h3>
+            <h3 className="pc-h">AI and your content</h3>
             <p className="small">AI is off by default for your private content, and Agora never trains AI on it. You decide what AI features and agents may read.</p>
-            <p><a href="#ai">Review AI settings</a></p>
+            <p><Link href="/settings/feed#ai" onClick={onLeave}>Review AI settings</Link></p>
           </>
         )}
         {step === 4 && (
           <>
-            <h3 style={{ margin: 0 }}>Keep your account safe</h3>
+            <h3 className="pc-h">Keep your account safe</h3>
             <p className="small">Check your sign-in methods, two-step sign-in, recovery codes and the devices signed in to your account.</p>
-            <p><a href="#security">Review security</a></p>
+            <p><Link href="/settings/account#security" onClick={onLeave}>Review security</Link></p>
           </>
         )}
       </div>
       <p role="status" className="small muted" style={{ margin: 0 }}>{msg}</p>
-      <div className="row">
-        <button type="button" className="btn btn-sm" disabled={step === 0} onClick={() => { setStep(step - 1); setMsg(null); }}>Back</button>
-        <button type="button" className="btn btn-sm btn-primary" onClick={() => { setStep(last ? 0 : step + 1); setMsg(last ? "Checkup done. You can run it again any time." : null); }}>
+      <div className="pc-nav">
+        <button type="button" className="btn btn-ghost" disabled={step === 0} onClick={() => { setStep(step - 1); setMsg(null); }}>Back</button>
+        <button type="button" className="btn btn-primary" onClick={() => { setStep(last ? 0 : step + 1); setMsg(last ? "Checkup done. You can run it again any time." : null); }}>
           {last ? "Finish" : "Next"}</button>
       </div>
     </div>

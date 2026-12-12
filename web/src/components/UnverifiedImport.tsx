@@ -10,6 +10,8 @@ import { useApi } from "@/lib/useApi";
 import { invalidate } from "@/lib/queryCache";
 import { useT } from "@/lib/i18n";
 import { ConfirmButton } from "./Confirm";
+import { Glyph } from "./Glyph";
+import { SegmentedControl } from "./kit";
 
 const TARGET = { minHeight: 44 } as const;
 type Mode = "orcid" | "search";
@@ -86,9 +88,13 @@ export function UnverifiedImportCard() {
 
   const linked = claim.data?.claim;
   return (
-    <section className="card stack" aria-labelledby={`${uid}-h`}>
-      <h2 id={`${uid}-h`}>{t("oi.title")}</h2>
-      <p className="small muted">{t("oi.note")}</p>
+    <section id="import" className="card stack" aria-labelledby={`${uid}-h`}>
+      <h2 id={`${uid}-h`} className="gh"><Glyph k="publish" /><span>{t("oi.titleShort")}</span></h2>
+      <p className="small muted">{t("oi.lead")}</p>
+      <details className="small st-details">
+        <summary>{t("oi.how")}</summary>
+        <p className="muted">{t("oi.note")}</p>
+      </details>
       {claim.error && !claim.data && (
         <div role="alert" className="alert alert-error stack">
           <span>{claim.error}</span>
@@ -110,19 +116,14 @@ export function UnverifiedImportCard() {
         </div>
       ) : (
         <form className="stack" onSubmit={onSubmit} aria-busy={busy !== null}>
-          <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
-            <legend className="small">{t("oi.mode")}</legend>
-            <label className="check" style={{ ...TARGET, display: "flex", alignItems: "center" }}>
-              <input type="radio" name={`${uid}-mode`} checked={mode === "search"} onChange={() => { setMode("search"); setError(null); }} />
-              <span>{t("oi.modeSearch")}</span>
-            </label>
-            <label className="check" style={{ ...TARGET, display: "flex", alignItems: "center" }}>
-              <input type="radio" name={`${uid}-mode`} checked={mode === "orcid"} onChange={() => { setMode("orcid"); setError(null); }} />
-              <span>{t("oi.modeOrcid")}</span>
-            </label>
-          </fieldset>
+          <div className="field">
+            <span className="lbl" id={`${uid}-mode`}>{t("oi.mode")}</span>
+            <SegmentedControl label={t("oi.mode")} value={mode} onChange={(v) => { setMode(v as Mode); setError(null); }}
+              options={[{ value: "search", label: t("oi.modeSearch.short"), name: t("oi.modeSearch") },
+                { value: "orcid", label: t("oi.modeOrcid.short"), name: t("oi.modeOrcid") }]} />
+          </div>
           {mode === "orcid" ? (
-            <div className="stack">
+            <div className="field">
               <label htmlFor={`${uid}-orcid`}>{t("oi.orcidLabel")}</label>
               <input id={`${uid}-orcid`} style={TARGET} value={orcid} inputMode="text" autoComplete="off" spellCheck={false}
                 maxLength={60} aria-invalid={orcidInvalid} aria-describedby={`${uid}-orcid-d`}
@@ -131,18 +132,18 @@ export function UnverifiedImportCard() {
                 {orcidInvalid ? t("oi.orcidBad") : t("oi.orcidHint")}
               </p>
               <div className="row">
-                <button type="submit" className="btn btn-lg" style={TARGET} disabled={busy !== null || !orcidOk}>
+                <button type="submit" className="btn btn-primary" style={TARGET} disabled={busy !== null || !orcidOk}>
                   {busy === "import" ? t("oi.importing") : t("oi.importOrcid")}
                 </button>
               </div>
             </div>
           ) : (
-            <div className="stack">
+            <div className="field">
               <label htmlFor={`${uid}-name`}>{t("oi.nameLabel")}</label>
               <input id={`${uid}-name`} style={TARGET} value={name} autoComplete="off" maxLength={100}
                 onChange={(e) => { setName(e.target.value); setError(null); }} />
               <div className="row">
-                <button type="submit" className="btn btn-lg" style={TARGET} disabled={busy !== null || name.trim().length < 2}>
+                <button type="submit" className="btn btn-primary" style={TARGET} disabled={busy !== null || name.trim().length < 2}>
                   {busy === "search" ? t("oi.searching") : t("oi.search")}
                 </button>
               </div>

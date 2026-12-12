@@ -1,0 +1,119 @@
+"use client";
+import { useState } from "react";
+import { notifications, profile } from "@/lib/api";
+import { useApi } from "@/lib/useApi";
+import { Async } from "@/components/ui";
+import { FeedLinkCard } from "@/components/FeedLink";
+import { FeedSettingsSection } from "@/components/feed/FeedSettings";
+import { CodePrefsSection } from "@/components/CodePrefs";
+import { Glyph } from "@/components/Glyph";
+import { ThemeToggle } from "@/components/ThemeToggle";
+import { ReputationSettingsSection } from "@/components/Reputation";
+import { AccessibilitySection } from "@/components/a11y/AccessibilitySection";
+import { LanguageSection } from "@/components/a11y/LanguageSection";
+import { SecuritySection } from "@/components/security/SecuritySection";
+import { VaultRecoverySection } from "@/components/vault/KeyBackup";
+import { SafetySection } from "@/components/safety/SafetySection";
+import { NotificationExtrasSection } from "@/components/notifications/NotificationControls";
+import { PrivacyCheckup } from "@/components/privacy/PrivacyCheckup";
+import { DataControlsSection } from "@/components/privacy/DataControls";
+import { SupportTicketsSection } from "@/components/help/SupportTicketsSection";
+import { UnverifiedImportCard } from "@/components/UnverifiedImport";
+import { WhenEnabled } from "@/components/WhenEnabled";
+import { useFeatures } from "@/lib/useFeatures";
+import { isEnabled } from "@/lib/release";
+import { useT } from "@/lib/i18n";
+import { AiSettingsCard, NotifSection, PrivacySection } from "./SettingsForms";
+import { RowList, SettingsRow } from "./Rows";
+import type { SectionId } from "./sections";
+
+/** The OAuth return of "Connect your feed" lands on /settings?feed=linked|error(&reason=). */
+function useFeedResult(): { feed: string; reason?: string } | null {
+  const [result] = useState(() => {
+    if (typeof window === "undefined") return null;
+    const q = new URLSearchParams(window.location.search);
+    const feed = q.get("feed");
+    return feed ? { feed, reason: q.get("reason") ?? undefined } : null;
+  });
+  return result;
+}
+
+function Account() {
+  const result = useFeedResult();
+  return (
+    <>
+      <SecuritySection />
+      <FeedLinkCard result={result} />
+      <WhenEnabled module="vault"><VaultRecoverySection /></WhenEnabled>
+    </>
+  );
+}
+
+function Privacy() {
+  const p = useApi(() => profile.me());
+  return (
+    <>
+      <PrivacyCheckup />
+      <Async state={p} skeleton="field" skeletonCount={4}>{(prof) => <PrivacySection initial={prof} />}</Async>
+      <WhenEnabled module="reputation"><ReputationSettingsSection /></WhenEnabled>
+    </>
+  );
+}
+
+function Notifications() {
+  const prefs = useApi(() => notifications.prefs());
+  const features = useFeatures();
+  return (
+    <>
+      <Async state={prefs} skeleton="row" skeletonCount={5}>
+        {(s) => <NotifSection initial={s} enabled={(m) => isEnabled(features.data, m)} />}
+      </Async>
+      <NotificationExtrasSection />
+    </>
+  );
+}
+
+function Appearance() {
+  const t = useT();
+  return (
+    <>
+      <section className="card stack" aria-labelledby="theme-h">
+        <h2 id="theme-h" className="gh"><Glyph k="colour" />{t("settings.theme.title")}</h2>
+        <p className="small muted">{t("settings.theme.intro")}</p>
+        <ThemeToggle variant="buttons" />
+      </section>
+      <LanguageSection />
+      <AccessibilitySection />
+      <CodePrefsSection />
+    </>
+  );
+}
+
+function Help() {
+  const t = useT();
+  return (
+    <>
+      <RowList label={t("settings.sec.help")}>
+        <SettingsRow href="/help" glyph="help" title={t("settings.help.centre")} summary={t("settings.help.centre.sum")} />
+        <SettingsRow href="/contact" glyph="send" title={t("settings.help.contact")} summary={t("settings.help.contact.sum")} />
+        <SettingsRow href="/status" glyph="verify" title={t("settings.help.status")} summary={t("settings.help.status.sum")} />
+      </RowList>
+      <SupportTicketsSection />
+    </>
+  );
+}
+
+/** The cards of one settings section. Every card keeps its own id, so old #anchors still land on it. */
+export function SettingsSectionBody({ id }: { id: SectionId }) {
+  switch (id) {
+    case "account": return <Account />;
+    case "papers": return <UnverifiedImportCard />;
+    case "privacy": return <Privacy />;
+    case "feed": return <><FeedSettingsSection /><WhenEnabled module="agents"><AiSettingsCard /></WhenEnabled></>;
+    case "notifications": return <Notifications />;
+    case "appearance": return <Appearance />;
+    case "safety": return <SafetySection />;
+    case "data": return <DataControlsSection />;
+    case "help": return <Help />;
+  }
+}

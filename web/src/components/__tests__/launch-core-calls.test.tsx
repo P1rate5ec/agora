@@ -57,7 +57,9 @@ const SCREENS: [string, () => Promise<{ default: React.ComponentType }>, Record<
   ["member profile", () => import("@/app/(app)/profile/[userId]/page"), { userId: "u_sofia" }],
   ["search", () => import("@/app/(app)/search/page")],
   ["notifications", () => import("@/app/(app)/notifications/page")],
-  ["settings", () => import("@/app/(app)/settings/page")],
+  // Settings (M10): one route per section; the index and Appearance call no API at all.
+  ...["account", "papers", "privacy", "feed", "notifications", "safety", "data", "help"].map((section) =>
+    [`settings: ${section}`, () => import("@/app/(app)/settings/[section]/page"), { section }] as [string, () => Promise<{ default: React.ComponentType }>, Record<string, string>]),
   ["groups directory", () => import("@/app/(app)/groups/explore/page")],
   ["onboarding", () => import("@/app/onboarding/page")],
   ["app shell", async () => {

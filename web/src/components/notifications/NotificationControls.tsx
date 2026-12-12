@@ -41,7 +41,7 @@ export function NotificationExtrasSection() {
   const state = useApi(() => notifyPrefs.controls());
   return (
     <section id="notification-extras" className="card stack" aria-labelledby="notif-extras-h">
-      <h2 id="notif-extras-h" className="gh"><Glyph k="bell" />Pause, quiet hours and delivery</h2>
+      <h2 id="notif-extras-h" className="gh"><Glyph k="quiet" />Pause, quiet hours and delivery</h2>
       <Async state={state}>{(c) => <Controls initial={c} onChange={state.setData} />}</Async>
     </section>
   );
@@ -52,7 +52,7 @@ function Controls({ initial, onChange }: { initial: NotificationControls; onChan
   const merge = (p: Partial<NotificationControls>) => onChange({ ...c, ...p });
   return (
     <>
-      <p className="small muted">Security notices about your account always reach you, even when notifications are paused or quiet.</p>
+      <p className="small muted st-lead">Security notices about your account always reach you, even when notifications are paused or quiet.</p>
       <PauseBlock c={c} merge={merge} />
       <QuietBlock c={c} merge={merge} />
       <EmailBlock c={c} merge={merge} />
@@ -74,8 +74,8 @@ function PauseBlock({ c, merge }: BlockProps) {
   const left = remaining(c.paused_until, now);
   const paused = c.paused_indefinitely || !!left;
   return (
-    <fieldset className="stack">
-      <legend>Pause all notifications</legend>
+    <div className="st-block" role="group" aria-labelledby="pause-h">
+      <h3 id="pause-h" className="st-sub">Pause all notifications</h3>
       {paused ? (
         <>
           <p className="small">{c.paused_indefinitely ? "Notifications are paused until you turn them back on." : `Notifications are paused for ${left} more.`}
@@ -87,18 +87,18 @@ function PauseBlock({ c, merge }: BlockProps) {
           </div>
         </>
       ) : (
-        <div className="row">
+        <div className="st-inline">
           <div className="field">
             <label htmlFor="pause-for">Pause for</label>
             <Select id="pause-for" value={choice} onChange={(v) => setChoice(v as PauseChoice)} options={PAUSES.map((p) => ({ value: String(p.v), label: p.label }))} />
           </div>
-          <button type="button" className="btn btn-sm" onClick={async () => {
+          <button type="button" className="btn" onClick={async () => {
             try { merge(await notifyPrefs.pause(choice)); setNow(Date.now()); setMsg("Notifications paused."); } catch (e) { setMsg(errText(e)); }
           }}>Pause</button>
         </div>
       )}
       <Status msg={msg} />
-    </fieldset>
+    </div>
   );
 }
 
@@ -109,17 +109,19 @@ function QuietBlock({ c, merge }: BlockProps) {
   const [tz, setTz] = useState(c.timezone || browserZone());
   const [msg, setMsg] = useState<string | null>(null);
   return (
-    <form className="stack" aria-labelledby="quiet-h" onSubmit={async (e) => {
+    <form className="st-block" aria-labelledby="quiet-h" onSubmit={async (e) => {
       e.preventDefault();
       try {
         merge(await notifyPrefs.setQuietHours(on ? start : null, on ? end : null, tz));
         setMsg(on ? `Quiet from ${formatHm(start)} to ${formatHm(end)} (${tz}).` : "Quiet hours are off.");
       } catch (err) { setMsg(errText(err)); }
     }}>
-      <h3 id="quiet-h" className="small" style={{ margin: 0 }}>Quiet hours</h3>
-      <p className="small muted">During quiet hours pushes wait until the quiet time ends.</p>
+      <div className="st-sub-block">
+        <h3 id="quiet-h" className="st-sub">Quiet hours</h3>
+        <p className="small muted">During quiet hours pushes wait until the quiet time ends.</p>
+      </div>
       <SwitchRow label="Use quiet hours" checked={on} onChange={(e) => setOn(e.target.checked)} />
-      <div className="row">
+      <div className="st-fields">
         <div className="field"><label htmlFor="quiet-start">From</label>
           <TimeField id="quiet-start" value={start} disabled={!on} onChange={setStart} required={on} /></div>
         <div className="field"><label htmlFor="quiet-end">Until</label>
@@ -145,14 +147,14 @@ function EmailBlock({ c, merge }: BlockProps) {
     } catch (err) { setMsg(errText(err)); }
   };
   return (
-    <fieldset className="stack">
-      <legend>E-mail</legend>
+    <div className="st-block" role="group" aria-labelledby="email-h">
+      <h3 id="email-h" className="st-sub">E-mail</h3>
       {e.address ? <p className="small">We send e-mail to <strong>{e.address}</strong>.</p>
         : <p className="small">Your account has no e-mail address, so Agora cannot e-mail you.</p>}
       <p className="small muted">
         {e.opted_out ? "You unsubscribed from e-mail digests."
-          : e.digest_on ? `Daily digest is on for ${e.digest_kinds.length} kind${e.digest_kinds.length === 1 ? "" : "s"} of notification. Choose them in the notification list in Settings.`
-            : "Daily digest is off. Tick \"email digest\" for any kind of notification in Settings to get one."}
+          : e.digest_on ? `Daily digest is on for ${e.digest_kinds.length} kind${e.digest_kinds.length === 1 ? "" : "s"} of notification. Choose them in the list above.`
+            : "Daily digest is off. Turn on \u201cDaily e-mail digest\u201d for any kind in the list above to get one."}
       </p>
       <div className="row">
         {e.opted_out
@@ -162,7 +164,7 @@ function EmailBlock({ c, merge }: BlockProps) {
       <SwitchRow label="Include message text in e-mail digests" hint="Off: titles only." checked={!!c.email_include_body}
         onChange={(ev) => toggle({ email_include_body: ev.target.checked }, ev.target.checked ? "Digests will include message text." : "Digests will show titles only.")} />
       <Status msg={msg} />
-    </fieldset>
+    </div>
   );
 }
 
@@ -174,8 +176,8 @@ function BrowserBlock({ c, merge }: BlockProps) {
     try { setMsg(await fn()); } catch (e) { setMsg(errText(e)); } finally { setBusy(false); }
   };
   return (
-    <fieldset className="stack">
-      <legend>Browser and devices</legend>
+    <div className="st-block" role="group" aria-labelledby="browser-h">
+      <h3 id="browser-h" className="st-sub">Browser and devices</h3>
       <p className="small muted">{c.webpush.subscriptions ? `Browser notifications are on in ${c.webpush.subscriptions} browser${c.webpush.subscriptions === 1 ? "" : "s"}.`
         : "Browser notifications are off. Your browser asks for permission only after you click the button."}</p>
       <div className="row">
@@ -197,6 +199,6 @@ function BrowserBlock({ c, merge }: BlockProps) {
         })}>Send a test notification</button>
       </div>
       <Status msg={msg} />
-    </fieldset>
+    </div>
   );
 }

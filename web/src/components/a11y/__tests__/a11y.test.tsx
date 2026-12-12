@@ -6,7 +6,11 @@ import { AccessibilitySection } from "../AccessibilitySection";
 import { FOCUS_SEARCH_EVENT, Shortcuts, isTyping } from "../Shortcuts";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
-import SettingsPage from "@/app/(app)/settings/page";
+import { SettingsSectionBody } from "@/components/settings/SettingsSection";
+import type { SectionId } from "@/components/settings/sections";
+
+const ALL: SectionId[] = ["account", "papers", "privacy", "feed", "notifications", "appearance", "safety", "data", "help"];
+const SettingsPage = () => <>{ALL.map((id) => <SettingsSectionBody key={id} id={id} />)}</>;
 import { AppShell } from "@/components/AppShell";
 import { setMockFeatures } from "@/lib/api/mock/features";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
@@ -150,18 +154,15 @@ describe("settings and shell", () => {
     render(<AuthProvider><SettingsPage /></AuthProvider>);
     expect(await screen.findByRole("heading", { name: "Privacy and visibility" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "AI" })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Notifications" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "What notifies you" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Your data" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Language" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Accessibility" })).toBeInTheDocument();
+    // Deleting is a staged flow behind one row (M69): the delete-now button is only in its sheet, disabled until typed.
+    expect(screen.queryByRole("button", { name: "Delete my account now" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Delete your account/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Delete now/ }));
     expect(screen.getByRole("button", { name: "Delete my account now" })).toBeDisabled();
-    // One "Notifications" title in its group: the group label is not repeated above a card with the same title.
-    const notif = screen.getByRole("region", { name: "Notifications settings" });
-    expect(within(notif).getAllByText("Notifications")).toHaveLength(1);
-    expect(notif.querySelector(".st-group-h")).toBeNull();
-    expect(screen.getByRole("region", { name: "Privacy settings" }).querySelector(".st-group-h")).not.toBeNull();
-    const data = screen.getByRole("region", { name: "Your data settings" });
-    expect(within(data).getAllByText("Your data")).toHaveLength(1);
   });
 
   it("settings in French, with the localized confirm word for deletion", async () => {
@@ -171,6 +172,8 @@ describe("settings and shell", () => {
     render(<AuthProvider><SettingsPage /></AuthProvider>);
     expect(await screen.findByRole("heading", { name: "Confidentialité et visibilité" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Accessibilité" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /Delete your account/ }));
+    await user.click(screen.getByRole("button", { name: /Delete now/ }));
     await user.type(await screen.findByLabelText(/tapez SUPPRIMER/), "SUPPRIMER");
     expect(screen.getByRole("button", { name: "Supprimer mon compte maintenant" })).toBeEnabled();
   });

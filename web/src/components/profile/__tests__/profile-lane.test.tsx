@@ -108,21 +108,12 @@ describe("ChipsInput and VisibilitySelect", () => {
   });
 });
 
-describe("Settings section navigation (C4)", () => {
-  it("jumps to a section and marks it current", async () => {
-    const scroll = vi.fn();
-    Element.prototype.scrollIntoView = scroll;
-    const user = userEvent.setup();
-    render(<>
-      <SettingsNav groups={[{ id: "g-a", label: "Account", glyph: "person" }, { id: "g-b", label: "Safety", glyph: "protect" }]} />
-      <section id="g-a" tabIndex={-1}>A</section><section id="g-b" tabIndex={-1}>B</section>
-    </>);
+describe("Settings section navigation (M10)", () => {
+  it("is a rail of one link per section, marking the open one (M10)", () => {
+    render(<SettingsNav />);
     const nav = screen.getByRole("navigation", { name: "Settings sections" });
-    await user.click(within(nav).getByRole("link", { name: "Safety" }));
-    expect(scroll).toHaveBeenCalled();
-    expect(within(nav).getByRole("link", { name: "Safety" })).toHaveAttribute("aria-current", "location");
-    expect(document.getElementById("g-b")).toHaveFocus();
-    expect(window.location.hash).toBe("#g-b");
+    expect(within(nav).getAllByRole("link")).toHaveLength(9);
+    expect(within(nav).getByRole("link", { name: "Safety" })).toHaveAttribute("href", "/settings/safety");
   });
 
   it("switches are labelled checkboxes with the switch role", async () => {

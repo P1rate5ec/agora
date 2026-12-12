@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { mockDb, resetMock } from "@/lib/api/mock/router";
@@ -13,10 +13,12 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePat
 beforeEach(() => { setMockMode(true); resetMock(); signOut.mockReset(); });
 
 describe("PrivacyCheckup", () => {
-  it("walks five steps with links and saves toggles", async () => {
+  it("is one row that opens five steps in a sheet, with links and saved toggles", async () => {
     render(<PrivacyCheckup />);
+    await userEvent.click(screen.getByRole("button", { name: /Run privacy checkup/ }));
+    expect(screen.getByRole("dialog", { name: "Privacy checkup" })).toBeInTheDocument();
     expect(await screen.findByText("Step 1 of 5: Your profile")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Review who sees each field" })).toHaveAttribute("href", "#privacy");
+    expect(screen.getByRole("link", { name: "Review who sees each field" })).toHaveAttribute("href", "/settings/privacy#privacy");
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
     const email = screen.getByLabelText("Let people who know my e-mail address find me");
     expect(email).not.toBeChecked();
@@ -30,9 +32,9 @@ describe("PrivacyCheckup", () => {
     await userEvent.click(receipts);
     expect((await privacy.get()).read_receipts).toBe(false);
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("link", { name: "Review AI settings" })).toHaveAttribute("href", "#ai");
+    expect(screen.getByRole("link", { name: "Review AI settings" })).toHaveAttribute("href", "/settings/feed#ai");
     await userEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("link", { name: "Review security" })).toHaveAttribute("href", "#security");
+    expect(screen.getByRole("link", { name: "Review security" })).toHaveAttribute("href", "/settings/account#security");
     await userEvent.click(screen.getByRole("button", { name: "Finish" }));
     expect(screen.getByText(/Checkup done/)).toBeInTheDocument();
   });
@@ -49,10 +51,27 @@ describe("DataControlsSection", () => {
     expect(create).toHaveBeenCalled();
   });
 
+  it("deleting is one row that opens a staged flow: choose, then confirm; nothing happens before the confirm", async () => {
+    render(<DataControlsSection />);
+    expect(screen.queryByRole("button", { name: "Delete my account now" })).toBeNull();
+    await userEvent.click(await screen.findByRole("button", { name: /Delete your account/ }));
+    const sheet = screen.getByRole("dialog", { name: "Delete your account" });
+    await userEvent.click(within(sheet).getByRole("button", { name: /Delete now/ }));
+    const now = screen.getByRole("button", { name: "Delete my account now" });
+    expect(now).toBeDisabled();
+    await userEvent.type(screen.getByLabelText(/type DELETE to confirm/), "DELET");
+    expect(now).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    await userEvent.click(screen.getByRole("button", { name: /Delete in 30 days/ }));
+    expect(mockDb().me.status).toBe("active");
+    expect(signOut).not.toHaveBeenCalled();
+  });
+
   it("schedules deletion with a grace period, then the banner cancels it", async () => {
     render(<DataControlsSection />);
-    await userEvent.click(await screen.findByRole("button", { name: "Delete my account in 30 days" }));
-    await userEvent.click(screen.getByRole("button", { name: "Delete in 30 days" }));
+    await userEvent.click(await screen.findByRole("button", { name: /Delete your account/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Delete in 30 days/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete my account in 30 days" }));
     expect(await screen.findByText(/will be deleted on/)).toBeInTheDocument();
     expect(signOut).toHaveBeenCalled();
     expect(mockDb().me.status).toBe("deactivated");
@@ -67,6 +86,8 @@ describe("DataControlsSection", () => {
     await userEvent.click(screen.getByRole("button", { name: "Deactivate" }));
     expect(mockDb().me.status).toBe("deactivated");
     expect(signOut).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole("button", { name: /Delete your account/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Delete now/ }));
     const now = screen.getByRole("button", { name: "Delete my account now" });
     expect(now).toBeDisabled();
     await userEvent.type(screen.getByLabelText(/type DELETE to confirm/), "DELETE");
