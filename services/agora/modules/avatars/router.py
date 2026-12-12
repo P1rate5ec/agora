@@ -3,6 +3,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -66,7 +67,9 @@ async def upload_photo(file: UploadFile = File(...), p: Principal = Depends(requ
                        db: Session = Depends(get_db)) -> dict[str, Any]:
     limit(db, p.user_id, "avatars.photo", 20, 3600)
     data = await file.read(service.MAX_BYTES + 1)
-    return service.upload_photo(db, p.user_id, data)
+    # Audit P2-6: decoding is CPU-heavy, so it runs in a worker thread (capped per process), never on the event loop.
+    clean = await run_in_threadpool(lambda: service.clean_picture_capped(data))
+    return service.store_photo(db, p.user_id, clean)
 
 
 @router.get("/me/photo")

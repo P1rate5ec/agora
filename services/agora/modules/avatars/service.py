@@ -8,6 +8,7 @@ never sent to an AI model.
 from __future__ import annotations
 
 import io
+import threading
 import warnings
 from typing import Any
 
@@ -22,7 +23,14 @@ from . import catalogue
 from .models import AvatarsAvatar
 
 MAX_BYTES = 8 * 1024 * 1024
-MAX_PIXELS = 40_000_000
+# Audit P2-6: a 512x512 avatar never needs more than this; checked from the header before any pixel is decoded.
+MAX_PIXELS = 16_000_000
+# Pixels per byte of file above which a large picture is refused (a flat 40 MP PNG is ~1000 px/byte; photos are <20).
+MAX_RATIO = 250
+RATIO_FROM = 4_000_000  # the ratio rule applies only to pictures above this many pixels
+DECODE_SLOTS = 2  # decodes at once per process; the rest wait DECODE_WAIT seconds, then get "busy"
+DECODE_WAIT = 10.0
+_DECODE = threading.BoundedSemaphore(DECODE_SLOTS)
 SIZE = 512
 FORMATS = {"JPEG", "PNG", "WEBP", "GIF"}
 
@@ -80,36 +88,67 @@ def set_mode(db: Session, user_id: str, mode: str) -> dict[str, Any]:
     return own_view(db, user_id)
 
 
-def clean_picture(data: bytes) -> bytes:
-    """A square 512x512 WebP rebuilt from pixels only. The type comes from the content, never the file name."""
+def _open_checked(data: bytes) -> Image.Image:
+    """Open lazily (header only) and refuse anything too big before a pixel is decoded."""
     if not data:
         raise BadRequest("the file is empty")
     if len(data) > MAX_BYTES:
         raise BadRequest("pictures can be at most 8 MB")
+    Image.MAX_IMAGE_PIXELS = MAX_PIXELS  # Pillow's own bomb limit (warning above it, error above twice it)
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
-            img = Image.open(io.BytesIO(data))
-            if (img.format or "") not in FORMATS:
-                raise BadRequest("use a JPEG, PNG, WebP or GIF picture")
-            if img.width * img.height > MAX_PIXELS:
-                raise BadRequest("that picture is too large")
+            # The type comes from the content (magic bytes), never the file name or Content-Type, and only these
+            # four decoders are even tried.
+            img = Image.open(io.BytesIO(data), formats=sorted(FORMATS))
+    except Exception as exc:
+        raise BadRequest("that file is not a picture Agora can read, or it is too large") from exc
+    if (img.format or "") not in FORMATS:
+        raise BadRequest("use a JPEG, PNG, WebP or GIF picture")
+    pixels = img.width * img.height
+    if pixels > MAX_PIXELS or pixels <= 0:
+        raise BadRequest("that picture is too large")
+    if pixels > RATIO_FROM and pixels / len(data) > MAX_RATIO:
+        raise BadRequest("that picture is too large")
+    return img
+
+
+def clean_picture(data: bytes) -> bytes:
+    """A square 512x512 WebP rebuilt from pixels only. Size limits come first (header only), JPEGs decode at a
+    reduced scale (draft), and every other picture is shrunk before the RGBA copy is made."""
+    img = _open_checked(data)
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", Image.DecompressionBombWarning)
             img.seek(0)  # an animated GIF keeps its first frame only
+            if img.format == "JPEG":
+                img.draft("RGB", (SIZE * 2, SIZE * 2))
             img.load()
     except BadRequest:
         raise
     except Exception as exc:
         raise BadRequest("that file is not a picture Agora can read") from exc
-    img = ImageOps.exif_transpose(img).convert("RGBA")  # upright, then the EXIF that said how is dropped
-    img = ImageOps.fit(img, (SIZE, SIZE), method=Image.Resampling.LANCZOS)
+    img = ImageOps.exif_transpose(img)  # upright, then the EXIF that said how is dropped
+    img.thumbnail((SIZE * 2, SIZE * 2), Image.Resampling.BOX)
+    img = ImageOps.fit(img.convert("RGBA"), (SIZE, SIZE), method=Image.Resampling.LANCZOS)
     pixels = Image.frombytes(img.mode, img.size, img.tobytes())  # nothing from img.info can ride along
     out = io.BytesIO()
     pixels.save(out, "WEBP", quality=88)
     return out.getvalue()
 
 
-def upload_photo(db: Session, user_id: str, data: bytes) -> dict[str, Any]:
-    clean = clean_picture(data)
+def clean_picture_capped(data: bytes) -> bytes:
+    """clean_picture with at most DECODE_SLOTS running at once in this process. Call from a worker thread."""
+    if not _DECODE.acquire(timeout=DECODE_WAIT):
+        raise BadRequest("Agora is busy processing pictures; try again in a minute")
+    try:
+        return clean_picture(data)
+    finally:
+        _DECODE.release()
+
+
+def store_photo(db: Session, user_id: str, clean: bytes) -> dict[str, Any]:
+    """Save an already cleaned picture (from clean_picture)."""
     row = _row(db, user_id, create=True)
     assert row is not None
     row.photo, row.photo_removed, row.photo_removed_reason = clean, False, ""
@@ -117,6 +156,11 @@ def upload_photo(db: Session, user_id: str, data: bytes) -> dict[str, Any]:
     row.mode = "photo"
     db.flush()
     return own_view(db, user_id)
+
+
+def upload_photo(db: Session, user_id: str, data: bytes) -> dict[str, Any]:
+    """Synchronous path (scripts, tests). The route decodes in a worker thread and then calls store_photo."""
+    return store_photo(db, user_id, clean_picture_capped(data))
 
 
 def delete_photo(db: Session, user_id: str) -> dict[str, Any]:
