@@ -17,10 +17,16 @@ export function useEdgeFade<T extends HTMLElement>() {
   useLayoutEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- measure the scroller once it is laid out
     update();
-    if (typeof ResizeObserver === "undefined" || !el) return;
+    if (!el) return;
+    // The row's own box rarely changes when its content does (a web font arriving, a count badge appearing): watch
+    // the children too, and measure again once the fonts are in, so the fade shows whenever something is hidden.
+    let live = true;
+    void document.fonts?.ready?.then(() => { if (live) update(); });
+    if (typeof ResizeObserver === "undefined") return () => { live = false; };
     const ro = new ResizeObserver(update);
     ro.observe(el);
-    return () => ro.disconnect();
+    for (const child of el.children) ro.observe(child);
+    return () => { live = false; ro.disconnect(); };
   }, [el, update]);
   return { ref: setEl, el, fade: fade || undefined, onScroll: update, update };
 }

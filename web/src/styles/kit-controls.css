@@ -8,12 +8,14 @@
   scroll-padding-inline: var(--space-4); }
 .kit-hscroll::-webkit-scrollbar { display: none; }
 .kit-hscroll > * { scroll-snap-align: start; }
-.kit-hscroll[data-fade="end"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
-.kit-hscroll[data-fade="start"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(to left, #000 calc(100% - 24px), transparent); }
-.kit-hscroll[data-fade="both"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
+/* A trailing spacer the width of the fade, so the last item can scroll fully clear of the faded edge (D3, tabs). */
+.kit-hscroll::after { content: ""; flex: none; width: 16px; }
+.kit-hscroll[data-fade="end"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.kit-hscroll[data-fade="start"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); }
+.kit-hscroll[data-fade="both"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
 
 /* ---- Filter chips (S2): sentence case, 36px pill (44px hit area on touch), the chosen one filled ---- */
 .kit-chips { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin-bottom: var(--space-3); }
@@ -125,6 +127,12 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: 0.5; cu
 .content[data-width="rail"] > * { max-width: calc(640px + 300px + var(--space-6)); }
 .content[data-width="form"] > * { max-width: 720px; }
 .content[data-width="wide"] > * { max-width: 1100px; }
+/* One column anchor on desktop (design review): where Home and Q&A show their side rail, a single-column page puts its
+   640px column on the same left edge (inside the same frame) instead of centring it, so titles line up page to page. */
+@media (min-width: 1100px) {
+  .content[data-width="feed"] > * { max-width: calc(640px + 300px + var(--space-6)); }
+  .content[data-width="feed"] > * > * { max-width: 640px; }
+}
 .kit-page { width: 100%; margin-inline: auto; }
 .kit-page-feed { max-width: 640px; }
 .kit-page-form { max-width: 720px; }

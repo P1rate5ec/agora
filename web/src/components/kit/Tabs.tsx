@@ -31,7 +31,7 @@ export function Tabs({ items, value, onChange, label, sticky = false, base: base
     // Keep the chosen tab in view, clear of the faded edge (M23/M24).
     const box = list.current;
     if (box && box.scrollWidth > box.clientWidth) {
-      const pad = 24;
+      const pad = 40;  // clear of the 32px fade
       if (el.offsetLeft - pad < box.scrollLeft) box.scrollLeft = Math.max(0, el.offsetLeft - pad);
       else if (el.offsetLeft + el.offsetWidth + pad > box.scrollLeft + box.clientWidth) box.scrollLeft = el.offsetLeft + el.offsetWidth + pad - box.clientWidth;
     }
