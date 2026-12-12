@@ -58,7 +58,8 @@ def _run(db):
 
 
 # ---- sign-in role -------------------------------------------------------------------------------------------------
-def test_age_check_grants_the_role_and_a_refusal_never_does(db, make_user, kc):
+def test_age_check_grants_the_role_and_a_refusal_never_does(db, make_user, kc, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # the open-from-13 rule (kept for when the minimum goes back)
     teen = make_user(keycloak_sub="kc-teen", status="pending", adult_confirmed=False)
     child = make_user(keycloak_sub="kc-child", status="pending", adult_confirmed=False)
     today = utcnow().date()

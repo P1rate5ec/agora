@@ -1,14 +1,15 @@
 """The one-time sign-up age check (audit C1). Callers own the transaction (flush only).
 
-Rules (the founder 2026-12-06): open from 13; paid, payment, escrow, deal, contract and payout features need 18+.
-- The birth date is used once to work out `age_checked` (13+) and `adult_confirmed` (18+), then dropped: never stored,
-  never logged, never echoed.
+Rules: adults-only (18+) for now (Bobby 2026-12-12), reversible with AGORA_MIN_AGE (13..18, default 18; anything else
+means 18). At 13 (the 2026-12-06 rule) paid, payment, escrow, deal, contract and payout features still need 18+.
+- The birth date is used once to work out `age_checked` (minimum age or older) and `adult_confirmed` (18+), then
+  dropped: never stored, never logged, never echoed. With the minimum at 18, everyone who passes is both.
 - Write-once: after the check, a second call with the same outcome answers the same result; a different outcome is
   refused (409). Only staff can reset the check (`staff_reset`, audited by the router), and a reset never grants
   anything: the member enters their date again.
 - `adult_confirmed` comes ONLY from the birth-date check. The old `/confirm-adult` route reports the derived status
   and never upgrades anyone.
-- An under-13 refusal stores a keyed hash of the sign-in subject, and one of the verified e-mail (review safety #10:
+- A refusal (under the minimum age) stores a keyed hash of the sign-in subject, and one of the verified e-mail (review safety #10:
   deleting the account and signing up again gets a new subject), with an expiry (AGORA_AGE_REFUSAL_COOLDOWN_HOURS,
   default 168), so the check cannot be retried right away with another date. No date, age, email or user id is kept;
   the row is deleted when it expires (`purge_refusals`, a worker job) or when staff reset the check.
@@ -31,7 +32,8 @@ from agora.core.models import User
 
 from .models import AccountAgeRefusal
 
-MIN_AGE, ADULT_AGE = 13, 18  # decided by the founder 2026-12-06
+ADULT_AGE = 18
+LOWEST_MIN_AGE = 13  # the law's floor without parental consent; the 2026-12-06 rule (open from 13)
 REFUSED_DETAIL = "We can't create an Agora account for you right now."
 ALREADY_DONE_DETAIL = "The age check is already done for this account. If it is wrong, contact support."
 
@@ -40,6 +42,21 @@ class AgeCheckError(Exception):
     def __init__(self, status: int, detail: str) -> None:
         super().__init__(detail)
         self.status, self.detail = status, detail
+
+
+def min_age() -> int:
+    """The minimum age to join: AGORA_MIN_AGE, 13..18, default 18 (adults-only, Bobby 2026-12-12). Anything else
+    (unset, not a number, out of range) means 18, so a typo can only make Agora stricter."""
+    try:
+        value = int(os.environ.get("AGORA_MIN_AGE", str(ADULT_AGE)).strip())
+    except ValueError:
+        return ADULT_AGE
+    return value if LOWEST_MIN_AGE <= value <= ADULT_AGE else ADULT_AGE
+
+
+def younger_members_open() -> bool:
+    """Does Agora currently admit members under 18 (AGORA_MIN_AGE below 18)?"""
+    return min_age() < ADULT_AGE
 
 
 def cooldown() -> timedelta:
@@ -115,17 +132,21 @@ def _activate(db: Session, user: User) -> None:
 def confirm_age(db: Session, user: User, birth_date: date, now: datetime | None = None) -> dict[str, bool]:
     now = now or utcnow()
     today = now.astimezone(UTC).date()
+    from . import agehold
+
+    if agehold.is_held(db, user.id):  # an earlier 13-17 check while Agora is 18+: paused, not re-checkable
+        raise AgeCheckError(403, agehold.HELD_DETAIL)
     if birth_date > today or birth_date.year < today.year - 120:
         raise AgeCheckError(400, "enter a real date of birth")
     age = age_on(birth_date, today)
-    adult = age >= ADULT_AGE
+    adult, minimum = age >= ADULT_AGE, min_age()
     if user.age_checked:  # write-once: the same answer again is fine, a different one is not
-        if age >= MIN_AGE and adult == bool(user.adult_confirmed):
+        if age >= minimum and adult == bool(user.adult_confirmed):
             return status(user)
         raise AgeCheckError(409, ALREADY_DONE_DETAIL)
     if _refusal(db, user, now) is not None:
         raise AgeCheckError(403, REFUSED_DETAIL)  # same neutral answer as the refusal itself
-    if age < MIN_AGE:
+    if age < minimum:
         for h in _marker_hashes(user):
             db.add(AccountAgeRefusal(subject_hash=h, expires_at=now + cooldown()))
         db.flush()
@@ -156,8 +177,12 @@ def confirm_adult_legacy(user: User) -> dict[str, bool]:
 
 def staff_reset(db: Session, user: User) -> dict[str, Any]:
     """Staff correction for a genuine typo: clear both flags and any refusal marker, so the member enters their date
-    once more. Grants nothing by itself. The router requires a moderator and records it in the staff audit log."""
+    once more. Grants nothing by itself (an age hold is cleared too: the new date decides, under today's minimum age).
+    The router requires a moderator and records it in the staff audit log."""
+    from . import agehold
+
     before = status(user)
+    agehold.forget(db, user.id)
     user.age_checked, user.adult_confirmed = False, False
     db.execute(delete(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash.in_(_marker_hashes(user))))
     db.flush()

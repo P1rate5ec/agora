@@ -1,0 +1,172 @@
+"""Adults-only for now (Bobby 2026-12-12): AGORA_MIN_AGE, default 18, reversible. Members who passed the check as
+13-17 under the earlier rule are held (paused, nothing deleted) and released when the minimum goes back below 18."""
+from __future__ import annotations
+
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+from sqlalchemy import select
+
+from agora.core import sideeffects
+from agora.core.ids import utcnow
+from agora.modules.account import agegate, agehold, api, lifecycle, membership, service
+from agora.modules.account.models import AccountAgeHold, AccountAgeRefusal
+from agora.modules.security import keycloak
+from tests.conftest import auth
+
+AGE = "/v1/account/confirm-age"
+NOON = datetime(2026, 12, 12, 12, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def kc():
+    fake = keycloak.FakeKeycloakAdmin(seed=False)
+    keycloak.set_admin(fake)
+    yield fake
+    keycloak.set_admin(None)
+
+
+def _run(db):
+    return sideeffects.run_pending(db, due_before=utcnow() + timedelta(days=3650))
+
+
+@pytest.mark.parametrize(("raw", "want"), [(None, 18), ("18", 18), ("13", 13), ("16", 16), (" 13 ", 13),
+                                           ("12", 18), ("19", 18), ("0", 18), ("", 18), ("thirteen", 18)])
+def test_min_age_setting_falls_back_to_18(monkeypatch, raw, want):
+    if raw is None:
+        monkeypatch.delenv("AGORA_MIN_AGE", raising=False)
+    else:
+        monkeypatch.setenv("AGORA_MIN_AGE", raw)
+    assert agegate.min_age() == want
+    assert agegate.younger_members_open() is (want < 18)
+
+
+@pytest.fixture
+def adults_only(monkeypatch):
+    monkeypatch.delenv("AGORA_MIN_AGE", raising=False)  # the default
+
+
+def test_one_day_before_the_18th_birthday_is_refused_with_the_neutral_answer(db, make_user, adults_only):
+    u = make_user("Almost", adult_confirmed=False, status="pending", keycloak_sub="kc-almost")
+    with pytest.raises(agegate.AgeCheckError) as e:
+        agegate.confirm_age(db, u, date(2008, 12, 13), now=NOON)  # 17 years and 364 days
+    assert (e.value.status, e.value.detail) == (403, agegate.REFUSED_DETAIL)
+    assert not u.age_checked and not u.adult_confirmed and u.status == "pending"
+    assert db.scalars(select(AccountAgeRefusal)).all()  # the cooldown marker (keyed hashes only)
+
+
+def test_the_18th_birthday_is_accepted_as_member_and_adult(db, make_user, adults_only):
+    u = make_user("Today", adult_confirmed=False, status="pending")
+    assert agegate.confirm_age(db, u, date(2008, 12, 12), now=NOON) == {"age_checked": True, "adult_confirmed": True}
+    assert u.status == "active" and api.is_member(db, u.id) and api.is_adult(db, u.id)
+
+
+def test_leap_day_birthday(db, make_user, adults_only):
+    early = make_user("Leap1", adult_confirmed=False, keycloak_sub="kc-leap1")
+    with pytest.raises(agegate.AgeCheckError):  # on 28 February 2026 a 29 February 2008 birthday is still 17
+        agegate.confirm_age(db, early, date(2008, 2, 29), now=datetime(2026, 2, 28, 12, tzinfo=UTC))
+    later = make_user("Leap2", adult_confirmed=False, keycloak_sub="kc-leap2")
+    out = agegate.confirm_age(db, later, date(2008, 2, 29), now=datetime(2026, 3, 1, 12, tzinfo=UTC))
+    assert out == {"age_checked": True, "adult_confirmed": True}
+
+
+def test_a_refusal_cannot_be_retried_with_another_date_until_the_cooldown_ends(db, make_user, adults_only):
+    u = make_user("Retry", adult_confirmed=False, keycloak_sub="kc-retry")
+    with pytest.raises(agegate.AgeCheckError):
+        agegate.confirm_age(db, u, date(2010, 5, 5), now=NOON)
+    with pytest.raises(agegate.AgeCheckError) as e:
+        agegate.confirm_age(db, u, date(1990, 5, 5), now=NOON + timedelta(hours=1))
+    assert e.value.detail == agegate.REFUSED_DETAIL  # same neutral answer
+    later = NOON + agegate.cooldown() + timedelta(minutes=1)
+    assert agegate.confirm_age(db, u, date(1990, 5, 5), now=later)["adult_confirmed"] is True
+
+
+def test_same_outcome_is_idempotent_and_a_different_one_is_409(client, db, make_user, adults_only):
+    u = make_user("Once", adult_confirmed=False, status="pending")
+    first = client.post(AGE, json={"birth_date": "1990-01-01"}, headers=auth(u))
+    assert first.status_code == 200 and first.json() == {"age_checked": True, "adult_confirmed": True}
+    again = client.post(AGE, json={"birth_date": "1985-06-06"}, headers=auth(u))
+    assert again.status_code == 200 and again.json() == first.json()
+    younger = date.today().replace(year=date.today().year - 15, day=1).isoformat()
+    assert client.post(AGE, json={"birth_date": younger}, headers=auth(u)).status_code == 409
+    db.refresh(u)
+    assert u.age_checked and u.adult_confirmed
+
+
+def test_minimum_13_still_admits_a_younger_member(db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
+    u = make_user("Teen", adult_confirmed=False, status="pending")
+    assert agegate.confirm_age(db, u, date(2011, 1, 1), now=NOON) == {"age_checked": True, "adult_confirmed": False}
+
+
+# ---- existing 13-17 accounts ----------------------------------------------------------------------------------------
+
+def _teen(make_user, **kw):
+    return make_user("Teen", adult_confirmed=False, age_checked=True, status="active", **kw)
+
+
+def test_hold_pauses_a_younger_account_and_release_restores_it(client, db, make_user, monkeypatch, kc):
+    teen = _teen(make_user, keycloak_sub="kc-teen")
+    adult = make_user("Adult", age_checked=True)
+    membership.sync_role(db, teen.id)
+    _run(db)
+    assert kc.has_realm_role("kc-teen", membership.MEMBER_ROLE)
+
+    monkeypatch.delenv("AGORA_MIN_AGE", raising=False)
+    assert api.apply_age_holds(db) == {"min_age": 18, "held": 1, "released": 0}
+    db.commit()
+    db.refresh(teen)
+    assert not teen.age_checked and teen.status == "pending" and agehold.is_held(db, teen.id)
+    assert adult.age_checked and adult.status == "active" and not agehold.is_held(db, adult.id)
+    _run(db)
+    assert not kc.has_realm_role("kc-teen", membership.MEMBER_ROLE)  # no chat or feed sign-in
+    me = client.get("/v1/account/me", headers=auth(teen))
+    assert me.status_code == 200 and me.json()["age_hold"] is True and me.json()["age_checked"] is False
+    assert client.get("/v1/account/privacy", headers=auth(teen)).status_code == 403  # every other route
+    r = client.post(AGE, json={"birth_date": "1990-01-01"}, headers=auth(teen))
+    assert r.status_code == 403 and r.json()["detail"] == agehold.HELD_DETAIL
+    assert "age" not in agehold.HELD_DETAIL.lower() and "18" not in agehold.HELD_DETAIL
+    assert api.apply_age_holds(db)["held"] == 0  # idempotent
+
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
+    assert api.apply_age_holds(db) == {"min_age": 13, "held": 0, "released": 1}
+    db.commit()
+    db.refresh(teen)
+    assert teen.age_checked and not teen.adult_confirmed and teen.status == "active"
+    assert not agehold.is_held(db, teen.id)
+    _run(db)
+    assert kc.has_realm_role("kc-teen", membership.MEMBER_ROLE)
+    assert client.get("/v1/account/me", headers=auth(teen)).json()["age_hold"] is False
+
+
+def test_hold_keeps_banned_and_deactivated_status(db, make_user, adults_only):
+    banned = _teen(make_user)
+    banned.status = "banned"
+    gone = _teen(make_user)
+    lifecycle.deactivate(db, gone.id)
+    db.commit()
+    assert api.apply_age_holds(db)["held"] == 2
+    assert banned.status == "banned" and gone.status == "deactivated"
+    lifecycle.reactivate(db, gone.id)  # comes back paused, not active
+    assert gone.status == "pending" and not gone.age_checked
+
+
+def test_staff_reset_clears_the_hold_and_the_new_date_decides(db, make_user, adults_only):
+    teen = _teen(make_user)
+    agehold.apply(db)
+    agegate.staff_reset(db, teen)
+    assert not agehold.is_held(db, teen.id)
+    assert agegate.confirm_age(db, teen, date(2008, 1, 1), now=NOON)["adult_confirmed"] is True  # turned 18 since
+    assert teen.status == "active"
+
+
+def test_account_deletion_drops_the_hold(db, make_user, adults_only):
+    teen = _teen(make_user)
+    agehold.apply(db)
+    assert agehold.is_held(db, teen.id)
+    service.delete_account(db, teen.id)
+    assert db.scalars(select(AccountAgeHold).where(AccountAgeHold.user_id == teen.id)).first() is None
+
+
+def test_the_hold_job_is_scheduled():
+    assert "account.apply_age_holds" in {name for name, _fn, _every in api.PERIODIC_JOBS}

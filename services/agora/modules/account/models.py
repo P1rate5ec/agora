@@ -69,6 +69,18 @@ class AccountAgeRefusal(Base, IdMixin):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
 
 
+class AccountAgeHold(Base, IdMixin, TimestampMixin):
+    """A 13-17 member paused because Agora's minimum age is now 18 (Bobby 2026-12-12; agehold.py). Reversible: the
+    row is what lets the release (AGORA_MIN_AGE back to 13..17) restore the earlier age-check outcome and status.
+
+    Holds only the user id and the account status before the hold: never a date or an age. Nothing else is deleted."""
+
+    __tablename__ = "account_age_holds"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    prior_status: Mapped[str] = mapped_column(String(16), default="active")
+
+
 class AccountErasure(Base, IdMixin, TimestampMixin):
     """One tracked account deletion (audit H4). `status` is "complete" only when every step is done."""
 

@@ -29,7 +29,7 @@ from agora.core.models import User
 from agora.modules.staffaudit import api as staffaudit
 from agora.modules.tripwire.api import exports_open
 
-from . import agegate, erasure, feedlink, lifecycle, remote, service, webhook
+from . import agegate, agehold, erasure, feedlink, lifecycle, remote, service, webhook
 from . import export as bundle
 from .admin_routes import register as register_admin_routes
 from .privacy_routes import register as register_privacy_routes
@@ -145,6 +145,7 @@ def me(p: Principal = PRINCIPAL, db: Session = DB) -> dict[str, Any]:
     out = service.user_summary(user)
     out["provisioning"] = {"zulip": prov.zulip_status, "mastodon": prov.mastodon_status}
     out.update(lifecycle.state(db, user.id))  # deactivated_at, deletion_scheduled_at
+    out["age_hold"] = agehold.is_held(db, user.id)  # paused while the minimum age is 18 (agehold.py); no age shown
     return out
 
 

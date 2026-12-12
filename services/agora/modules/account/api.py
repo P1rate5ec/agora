@@ -54,6 +54,13 @@ def purge_age_refusals(db: Session, now=None) -> dict[str, int]:
     return agegate.purge_refusals(db, now)
 
 
+def apply_age_holds(db: Session, now=None) -> dict:
+    """Job: hold 13-17 accounts while the minimum age is 18; release them when it goes back below 18 (agehold.py)."""
+    from . import agehold
+
+    return agehold.apply(db)
+
+
 def erasure_status(db: Session, user_id: str) -> dict | None:
     """The tracked erasure of `user_id` ({erasure_id, status, deleted, steps...}), or None if none was started."""
     from . import erasure
@@ -145,6 +152,7 @@ def retry_chat_provisioning(db: Session, user_id: str) -> dict:
 PERIODIC_JOBS = [("account.perform_due_deletions", perform_due_deletions, 3600),
                  ("account.retry_erasures", retry_erasures, 900),
                  ("account.purge_age_refusals", purge_age_refusals, 3600),
+                 ("account.apply_age_holds", apply_age_holds, 300),
                  ("account.reconcile_engines", reconcile_engines, 900),
                  ("account.reconcile_member_roles", reconcile_member_roles, 3600),
                  ("account.reconcile_feed_privacy", reconcile_feed_privacy, 86400),

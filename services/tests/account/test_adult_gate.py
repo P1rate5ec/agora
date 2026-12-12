@@ -195,7 +195,8 @@ def _birth(years_ago: int) -> str:
     return date(t.year - years_ago, t.month, min(t.day, 28)).isoformat()
 
 
-def test_confirm_age_teen_is_member_not_adult(client, db, make_user):
+def test_confirm_age_teen_is_member_not_adult(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # the open-from-13 rule (kept for when the minimum goes back)
     u = make_user("Teen", adult_confirmed=False, status="pending")
     r = client.post("/v1/account/confirm-age", json={"birth_date": _birth(15)}, headers=auth(u))
     assert r.status_code == 200 and r.json() == {"age_checked": True, "adult_confirmed": False}

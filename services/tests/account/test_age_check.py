@@ -22,8 +22,9 @@ def _birth(years_ago: int) -> str:
     return date(t.year - years_ago, t.month, min(t.day, 28)).isoformat()
 
 
-def test_teen_cannot_upgrade_with_confirm_adult(client, db, make_user):
+def test_teen_cannot_upgrade_with_confirm_adult(client, db, make_user, monkeypatch):
     """The audit's proof of concept: a 14-year-old called /confirm-adult and became an adult."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # the open-from-13 rule (kept for when the minimum goes back)
     teen = make_user("Teen", adult_confirmed=False, status="pending")
     assert client.post(AGE, json={"birth_date": _birth(14)}, headers=auth(teen)).json() == \
         {"age_checked": True, "adult_confirmed": False}
@@ -34,7 +35,8 @@ def test_teen_cannot_upgrade_with_confirm_adult(client, db, make_user):
     assert not is_adult(db, teen.id)
 
 
-def test_age_check_is_write_once(client, db, make_user):
+def test_age_check_is_write_once(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # the open-from-13 rule (kept for when the minimum goes back)
     teen = make_user("Teen", adult_confirmed=False)
     assert client.post(AGE, json={"birth_date": _birth(15)}, headers=auth(teen)).status_code == 200
     # the same outcome again is answered the same; a different (older) date is refused
@@ -54,7 +56,8 @@ def test_adult_cannot_be_downgraded_by_a_second_call(client, db, make_user):
     assert grown.adult_confirmed
 
 
-def test_legacy_self_declared_flag_is_replaced_by_the_check(client, db, make_user):
+def test_legacy_self_declared_flag_is_replaced_by_the_check(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # the open-from-13 rule (kept for when the minimum goes back)
     legacy = make_user("Legacy", adult_confirmed=True, age_checked=False)  # old bare /confirm-adult
     assert client.post(AGE, json={"birth_date": _birth(15)}, headers=auth(legacy)).json()["adult_confirmed"] is False
     db.refresh(legacy)
