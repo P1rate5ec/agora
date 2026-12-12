@@ -6,7 +6,7 @@
   letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
 .dc-quiet { background: none; border: 0; padding: 0 var(--space-1); min-height: var(--touch-min); font: inherit; font-size: 12px;
   color: var(--muted); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; cursor: pointer; }
-.dc-quiet:hover { color: var(--text); }
+@media (hover: hover) { .dc-quiet:hover { color: var(--text); } }
 .dc-quiet:disabled { opacity: 0.5; cursor: default; }
 .dc-quiet:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-xs); }
 .dc-eyebrow { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 11px; font-weight: 600;
@@ -39,12 +39,12 @@
 .dc-card { position: relative; display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; padding: var(--space-5);
   border: 1px solid var(--line-1); border-radius: var(--radius-card); background: var(--surface);
   transition: transform var(--dur-medium) var(--ease-spring), opacity var(--dur-medium) var(--ease-out), border-color var(--dur-fast); }
-.dc-card:hover { border-color: var(--line-2); }
+@media (hover: hover) { .dc-card:hover { border-color: var(--line-2); } }
 .dc-head { display: flex; gap: var(--space-4); align-items: center; min-width: 0; }
 .dc-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .dc-name { margin: 0; font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
 .dc-name a { color: var(--text); text-decoration: none; }
-.dc-name a:hover { text-decoration: underline; text-decoration-color: var(--primary); }
+@media (hover: hover) { .dc-name a:hover { text-decoration: underline; text-decoration-color: var(--primary); } }
 .dc-headline { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* The differentiator: why you match, set large. */
@@ -65,7 +65,7 @@
   background: transparent; color: var(--text); font: inherit; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer;
   transition: border-color var(--dur-fast), background var(--dur-fast), transform var(--dur-fast); }
 .dc-act .glyph { font-size: 18px; line-height: 1; }
-.dc-act:hover { border-color: var(--line-3); background: var(--surface-2); }
+@media (hover: hover) { .dc-act:hover { border-color: var(--line-3); background: var(--surface-2); } }
 .dc-act:active { transform: scale(0.94); }
 .dc-act:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
@@ -166,7 +166,7 @@
 .sr-recent ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .sr-chip { min-height: 44px; padding: 4px 14px; border: 1px solid var(--line-2); border-radius: var(--radius-pill); background: transparent;
   color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
-.sr-chip:hover { border-color: var(--line-3); background: var(--surface-2); }
+@media (hover: hover) { .sr-chip:hover { border-color: var(--line-3); background: var(--surface-2); } }
 .sr-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .sr-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .sr-row { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) var(--space-1); border-bottom: 1px solid var(--line-1); }
@@ -176,7 +176,7 @@
 .sr-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .sr-title { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: baseline; }
 .sr-title a, .sr-title > span:first-child { font-weight: 600; color: var(--text); overflow-wrap: anywhere; text-decoration: none; }
-.sr-title a:hover { text-decoration: underline; text-decoration-color: var(--primary); }
+@media (hover: hover) { .sr-title a:hover { text-decoration: underline; text-decoration-color: var(--primary); } }
 .sr-snippet { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .sr-page mark { background: color-mix(in srgb, var(--primary) 22%, transparent); color: inherit; border-radius: 2px; padding: 0 1px; }

@@ -123,12 +123,13 @@ html:root[data-theme="dusk"] {
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 html, body { margin: 0; padding: 0; }
 body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.6;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-wrap: break-word; }
 :lang(ja) { font-family: var(--jp); font-style: normal; }
 a { color: inherit; text-decoration-color: var(--line-3); text-underline-offset: 3px; }
-a:hover { text-decoration-color: var(--primary); }
+@media (hover: hover) { a:hover { text-decoration-color: var(--primary); } }
 h1, h2, h3 { margin: 0 0 var(--space-3); font-weight: 400; }
 h1 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.1; letter-spacing: -0.04em; }
 h2 { font-size: clamp(19px, 1.8vw, 22px); line-height: 1.25; letter-spacing: -0.03em; }
@@ -136,7 +137,9 @@ h3 { font-size: 17px; line-height: 1.3; letter-spacing: -0.02em; }
 p { margin: 0 0 var(--space-3); }
 strong { font-weight: 500; }
 code { font-family: var(--mono); }
-:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius); }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* One focus ring everywhere (S12): 2px --focus, 2px offset. Text links get softly rounded corners on it. */
+a:focus-visible { border-radius: var(--radius-xs); }
 
 .skip-link { position: absolute; left: -9999px; top: 0; background: var(--bg); border: 1px solid var(--line-2); padding: var(--space-2) var(--space-3); z-index: 100; }
 .skip-link:focus { left: var(--space-3); top: var(--space-3); }
@@ -161,15 +164,15 @@ code { font-family: var(--mono); }
   text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none;
   transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard),
     color var(--dur-fast) var(--ease-standard), transform var(--dur-instant) var(--ease-out); }
-.btn:hover { border-color: var(--text); background: var(--wash); }
+@media (hover: hover) { .btn:hover { border-color: var(--text); background: var(--wash); } }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
-.btn:disabled:hover { border-color: var(--border-strong); background: transparent; }
+@media (hover: hover) { .btn:disabled:hover { border-color: var(--border-strong); background: transparent; } }
 .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--primary-contrast); }
-.btn-primary:hover, .btn-primary:disabled:hover { background: var(--primary-strong); border-color: var(--primary-strong); }
+@media (hover: hover) { .btn-primary:hover, .btn-primary:disabled:hover { background: var(--primary-strong); border-color: var(--primary-strong); } }
 .btn-danger { color: var(--danger); border-color: var(--danger); }
-.btn-danger:hover { border-color: var(--danger); }
+@media (hover: hover) { .btn-danger:hover { border-color: var(--danger); } }
 .btn-ghost { border-color: transparent; background: transparent; }
-.btn-ghost:hover { border-color: var(--line-2); }
+@media (hover: hover) { .btn-ghost:hover { border-color: var(--line-2); } }
 .btn-sm { min-height: 36px; padding: 4px 12px; font-size: 10.5px; }
 .btn-lg { min-height: 48px; padding: 8px 24px; }
 .btn .arrow { font-size: 13px; letter-spacing: 0; }
@@ -177,7 +180,7 @@ code { font-family: var(--mono); }
 /* Cards and layout helpers: hairline frames, no fills, no shadows. */
 .card { background: transparent; border: 1px solid var(--line-1); border-radius: var(--radius-card); padding: var(--space-5);
   transition: border-color var(--dur-fast) var(--ease-standard), transform var(--dur-fast) var(--ease-standard); }
-.card:hover { border-color: var(--line-2); }
+@media (hover: hover) { .card:hover { border-color: var(--line-2); } }
 .card + .card { margin-top: var(--space-4); }
 :is(.grid, .stack, .row, .spread) > .card + .card { margin-top: 0; }
 .card h2 { font-size: 19px; }
@@ -217,11 +220,11 @@ input[type="password"], input:not([type]), textarea, select {
   font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--border-strong);
   border-radius: var(--radius-control); padding: 8px 12px; min-height: var(--touch-min); width: 100%;
   transition: border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard); }
-input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; border-color: var(--primary);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 45%, transparent); }
+input:focus-visible, textarea:focus-visible, select:focus-visible, .kit-select-btn:focus-visible { outline: 2px solid var(--focus);
+  outline-offset: 2px; border-color: var(--focus); box-shadow: none; }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
-input:hover, textarea:hover, select:hover { border-color: var(--text); }
-textarea { min-height: 90px; resize: vertical; }
+@media (hover: hover) { input:hover, textarea:hover, select:hover { border-color: var(--text); } }
+textarea { min-height: 90px; resize: none; }
 fieldset { border: 1px solid var(--line-1); border-radius: var(--radius-card); padding: var(--space-3) var(--space-4); margin: 0; }
 legend { padding: 0 var(--space-2); font-size: 11px; line-height: 1.4; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 500; color: var(--text); }
 .check { display: flex; gap: var(--space-2); align-items: flex-start; }
@@ -229,7 +232,7 @@ legend { padding: 0 var(--space-2); font-size: 11px; line-height: 1.4; letter-sp
 .choice-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-2) var(--space-4); }
 .inline-ask { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .inline-ask input { min-width: 220px; }
-input[type="checkbox"], input[type="radio"], input[type="range"], progress { accent-color: var(--primary); }
+input[type="range"], progress { accent-color: var(--primary); }
 
 /* Agora mark: strokes on primary, dots on pink (overrides AgoraMark's fixed Dusk colours). */
 .mark { flex: none; display: inline-block; }
@@ -254,7 +257,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 .gcol-title { margin: 0; font-size: 15px; font-weight: 500; letter-spacing: -0.01em; line-height: 1.35; }
 .gcol-title a { text-decoration: none; }
 .gcol-title a::after { content: ""; position: absolute; inset: 0; }
-.gcol:hover .gcol-title a { text-decoration: underline; text-decoration-color: var(--primary); }
+@media (hover: hover) { .gcol:hover .gcol-title a { text-decoration: underline; text-decoration-color: var(--primary); } }
 .gcol-body { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); }
 .gcol .tag { align-self: flex-start; margin-top: var(--space-2); }
 .tools-search { max-width: 560px; margin-bottom: var(--space-7); }
@@ -290,7 +293,11 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 .rule .line { flex: 1; height: 1px; background: var(--line-2); }
 .rule-glyph { flex: none; color: var(--text); line-height: 1; }
 .rule-glyph .glyph { font-size: 22px; }
-.page-header { margin-bottom: var(--space-7); }
+.page-header { margin-bottom: var(--space-5); }
+/* S1: one H1 at most 40px (36px here), a one-line subtitle, actions on the right; no eyebrow, no breadcrumb. */
+.page-header h1 { font-size: clamp(28px, 2.6vw, 36px); line-height: 1.15; }
+.page-header .lead { margin-top: var(--space-1); font-size: 15px; max-width: 64ch; }
+.page-titles { min-width: 0; }
 /* Phones: the top app bar carries the page title, so the section rule, the large title and the lead collapse. The
    h1 stays in the document (visually hidden) for screen readers; header actions stay, as one compact row. */
 @media (max-width: 860px) {
@@ -307,9 +314,9 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
     clip: auto; clip-path: none; white-space: normal; font-size: 22px; letter-spacing: -0.03em; }
   .page-header.keep-lead .lead { display: block; font-size: 13px; margin-top: 0; }
 }
-.page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-5); align-items: end; }
+.page-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-5); align-items: center; }
 .page-head h1 { margin: 0; overflow-wrap: anywhere; }
-.page-head .lead { margin: var(--space-3) 0 0; }
+.page-head .lead { margin: var(--space-1) 0 0; }
 .page-actions { display: flex; gap: var(--space-3); flex-wrap: wrap; align-items: center; }
 
 /* App shell, top bar, bottom nav, drawer and account menu: styles/shell.css. */
@@ -317,7 +324,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 .tabs { display: flex; gap: var(--space-5); border-bottom: 1px solid var(--line-1); margin-bottom: var(--space-5); overflow-x: auto; }
 .tabs button { background: none; border: none; border-bottom: 2px solid transparent; padding: 10px 0; cursor: pointer; color: var(--muted);
   font: 500 11px/1.4 var(--font); letter-spacing: 0.18em; text-transform: uppercase; white-space: nowrap; }
-.tabs button:hover { color: var(--text); }
+@media (hover: hover) { .tabs button:hover { color: var(--text); } }
 .tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--primary); }
 .centered { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--space-4); }
 .onboarding-page { flex-direction: column; gap: var(--space-5); }
@@ -363,22 +370,23 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 .post-head .who { display: flex; gap: var(--space-3); align-items: center; min-width: 0; }
 .post-head .name { font-weight: 500; }
 .post-head .name a { text-decoration: none; }
-.post-head .name a:hover { text-decoration: underline; text-decoration-color: var(--primary); }
+@media (hover: hover) { .post-head .name a:hover { text-decoration: underline; text-decoration-color: var(--primary); } }
 .post-body { margin: var(--space-3) 0 0; }
 .post-body .agora-code { margin: var(--space-3) 0; }
 .post-acts { display: flex; gap: var(--space-2) var(--space-5); align-items: center; flex-wrap: wrap; margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px dotted var(--line-2); }
 .post-acts a { text-decoration: none; color: var(--muted); }
-.post-acts a:hover { color: var(--text); }
+@media (hover: hover) { .post-acts a:hover { color: var(--text); } }
 .post-acts .btn { letter-spacing: 0.18em; padding: 0; min-height: 24px; border: 0; color: var(--text); text-decoration: underline; text-decoration-color: var(--line-3); text-underline-offset: 3px; }
-.post-acts .btn:hover { color: var(--text); background: none; }
+@media (hover: hover) { .post-acts .btn:hover { color: var(--text); background: none; } }
 /* "Why this post?" on For you cards, and "How For you works" in settings: a quiet disclosure. */
 .fy-why { margin-top: var(--space-2); border-top: 1px dotted var(--line-2); }
 .fy-why > summary { cursor: pointer; min-height: 44px; display: grid; grid-template-columns: auto minmax(0, 1fr) 1em; align-items: center; gap: var(--space-3); color: var(--muted); list-style: none; }
 .fy-why > summary::-webkit-details-marker { display: none; }
 .fy-why > summary::after { content: "+"; justify-self: end; }
 .fy-why[open] > summary::after { content: "−"; }
-.fy-why > summary:hover, .fy-why[open] > summary { color: var(--text); }
-.fy-why > summary:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.fy-why[open] > summary { color: var(--text); }
+@media (hover: hover) { .fy-why > summary:hover { color: var(--text); } }
+.fy-why > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .fy-why-body { padding-bottom: var(--space-3); }
 .fy-why-body .btn, .fy-less .btn { min-height: 44px; }
 .fy-why-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
@@ -390,7 +398,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 .post-acts .act { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 var(--space-2);
   background: none; border: 1px solid transparent; border-radius: var(--radius); color: var(--muted); font: inherit;
   font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; text-decoration: none; }
-.post-acts .act:hover { color: var(--text); border-color: var(--line-2); }
+@media (hover: hover) { .post-acts .act:hover { color: var(--text); border-color: var(--line-2); } }
 .post-acts .act:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .post-acts .act:disabled { cursor: default; opacity: 0.6; }
 .post-acts .act .n { color: var(--text); letter-spacing: 0; }
@@ -436,7 +444,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
 .sg-head { display: flex; gap: var(--space-3); align-items: center; }
 .sg-head h3 { margin: 0; }
 .sg-head h3 a { text-decoration: none; }
-.sg-head h3 a:hover { text-decoration: underline; text-decoration-color: var(--primary); }
+@media (hover: hover) { .sg-head h3 a:hover { text-decoration: underline; text-decoration-color: var(--primary); } }
 .sg-meta { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2) var(--space-3); flex-wrap: wrap;
   border-top: 1px dotted var(--line-2); padding-top: var(--space-3); }
 .sg .why { flex: 1; }
@@ -452,7 +460,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
   h1 { font-size: 28px; }
   .gcols { --gcol-pad: var(--space-4); }
   .gcol { padding-bottom: var(--space-5); }
-  .page-header { margin-bottom: var(--space-6); }
+  .page-header { margin-bottom: var(--space-4); }
   .page-head { grid-template-columns: minmax(0, 1fr); }
   .card { padding: var(--space-4); }
   .landing { padding: 0 var(--space-4); }
@@ -489,7 +497,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"], progress { acc
    pop or hover lift. Kit classes opt in with .kit-decor. */
 :root[data-motion="subtle"] .kit-decor, :root[data-motion="subtle"] .kit-decor::before, :root[data-motion="subtle"] .kit-decor::after {
   animation: none !important; }
-:root[data-motion="subtle"] .card:hover { transform: none; }
+@media (hover: hover) { :root[data-motion="subtle"] .card:hover { transform: none; } }
 
 /* Higher contrast: ink goes to near white / near black per theme, muted text and hairlines get much closer to ink
    (tokens.json text already passes AA 4.5:1; this pushes text toward AAA and borders well past 3:1). */
@@ -518,12 +526,10 @@ html:root[data-contrast="more"] :focus-visible { outline-width: 3px; }
 .a11y-backdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: var(--space-4);
   background: color-mix(in srgb, var(--bg) 78%, transparent); }
 .a11y-dialog { background: var(--bg); border-color: var(--line-3); width: 100%; max-width: 520px; max-height: 90vh; overflow-y: auto; }
-.a11y-dialog:hover { border-color: var(--line-3); }
+@media (hover: hover) { .a11y-dialog:hover { border-color: var(--line-3); } }
 kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12px/1.4 var(--mono); letter-spacing: 0; text-transform: none;
   color: var(--text); border: 1px solid var(--line-3); border-radius: var(--radius); padding: 1px 6px; }
-/* Help and legal links at the foot of the signed-in shell. */
-.main > .legal-footer { padding: 0 var(--space-7) var(--space-7); border-top: 1px solid var(--line-1); padding-top: var(--space-5); }
-@media (max-width: 860px) { .main > .legal-footer { padding-left: var(--space-5); padding-right: var(--space-5); } }
+/* Help and legal links: public pages (components/help/LegalFooter) and the drawer (S13). */
 .settings-jump { gap: var(--space-3); flex-wrap: wrap; }
 
 /* Public landing page and waitlist (components/waitlist). 44px touch targets at every width, not only on phones. */
@@ -579,7 +585,7 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12p
 .avb-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: var(--space-2); }
 .avb-opt { display: grid; justify-items: center; gap: 4px; padding: var(--space-2); background: transparent; color: var(--text);
   border: 1px solid var(--line-1); border-radius: var(--radius); cursor: pointer; font: inherit; min-height: 44px; }
-.avb-opt:hover:not(:disabled) { border-color: var(--line-3); }
+@media (hover: hover) { .avb-opt:hover:not(:disabled) { border-color: var(--line-3); } }
 .avb-opt.is-on { border-color: var(--primary); background: var(--wash); box-shadow: inset 0 0 0 1px var(--primary); }
 .avb-opt.is-locked { opacity: 0.5; cursor: not-allowed; }
 .avb-opt svg { border-radius: var(--radius); }
