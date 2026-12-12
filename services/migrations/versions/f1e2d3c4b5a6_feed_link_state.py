@@ -1,7 +1,7 @@
 """feed: link state (a member's engine token was refused, reconnect needed)
 
 Revision ID: f1e2d3c4b5a6
-Revises: e5a1c9d3b7f2
+Revises: d4a6b8c0e2f1
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "f1e2d3c4b5a6"
-down_revision = "e5a1c9d3b7f2"
+down_revision = "d4a6b8c0e2f1"
 branch_labels = None
 depends_on = None
 
