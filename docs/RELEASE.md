@@ -76,6 +76,13 @@ neutralground; lookthenpay requires escrow and neutralground).
 | `AGORA_FEATURE_COHORT_<MODULE>` | user ids admitted to that one module while it is labs/alpha/beta |
 | `AGORA_RELEASE_SHA` | commit shown in the staff manifest (else `git rev-parse HEAD`, else `unknown`) |
 
+Behaviour switches set only on the private test server (`infra/deploy/test-server/setup.sh`, written into
+`env/api-transitional.env` and `env/worker-transitional.env`; production defaults are unchanged):
+
+| Variable | Test server | Default elsewhere | Turn off |
+|---|---|---|---|
+| `AGORA_MATCHING_RANKER` | `network` (co-author network ranker, fail-safe per viewer; services/agora/modules/matching/README.md) | `classic` | set `AGORA_MATCHING_RANKER=classic` (or delete the line) in both files, restart api and worker |
+
 Keycloak realm roles `agora-labs`, `agora-alpha`, `agora-beta` also place a member in a cohort (create them in the
 realm before use; see docs/NEEDS_HUMAN.md). Values are read from the process environment on every call: changing
 them needs a restart of the API and the worker in deployments (that restart is the emergency kill switch; the

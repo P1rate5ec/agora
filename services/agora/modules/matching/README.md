@@ -50,7 +50,13 @@ Younger members (`moderation.api.teen_pair_allowed`): suggestions and Collision 
 that share no group. `search_people(..., viewer_id=)` hides younger members from adults without a shared group; with no
 `viewer_id` younger members are left out (protective default for older callers).
 
-## Network ranker (`network.py`, OFF by default)
+## Network ranker (`network.py`, OFF by default; ON on the private test server only)
+Test server: `infra/deploy/test-server/setup.sh` writes `AGORA_MATCHING_RANKER=network` into
+`env/api-transitional.env` and `env/worker-transitional.env` (reversible default approved by the project coordinator,
+2026-12-12). Production defaults and `infra/env/*.example` stay `classic`. To turn it off there: set
+`AGORA_MATCHING_RANKER=classic` (or delete the line) in both files and restart api and worker; nothing else changes
+(fingerprints made in network mode only hold more co-authors, which classic reads the same way). After turning it on,
+existing fingerprints keep the classic 30-work co-author list until each member's profile or works change.
 
 `AGORA_MATCHING_RANKER=network` swaps `service.suggestions` for `network.suggestions` (anything else, or unset: the
 classic path above, unchanged). Design and measurements: `docs/matching-redesign.md`.
