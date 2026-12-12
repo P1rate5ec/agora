@@ -48,7 +48,7 @@ export function AiConsentPrompt() {
   return (
     <p className="small muted" data-testid="ai-consent-prompt">
       AI in this group does not read your messages, because you have not turned AI features on.{" "}
-      <Link href="/settings#ai">Turn AI features on in Settings</Link> if you want it to.
+      <Link href="/settings/feed#ai-h">Turn AI features on in Settings</Link> if you want it to.
     </p>
   );
 }

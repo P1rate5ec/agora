@@ -37,7 +37,7 @@ export function BlindSpotCard() {
       <section className="card" aria-label="Blind Spot Report" style={{ marginBottom: 16 }}>
         <h2>Your blind spots <span className="tag tag-ai">AI</span></h2>
         <p className="small muted">Ideas from other fields that already solve problems like yours. This reads your profile with AI, so it is off until you allow AI features.</p>
-        <Link href="/settings#ai-h" className="btn btn-sm">Turn on AI features</Link>
+        <Link href="/settings/feed#ai-h" className="btn btn-sm">Turn on AI features</Link>
       </section>
     );
   }

@@ -296,7 +296,7 @@ describe("notifications", () => {
     mockDb().notifications = [];
     render(<NotificationsPage />);
     expect(await screen.findByText("You're all caught up")).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Notification settings" })[0]).toHaveAttribute("href", "/settings#notifications");
+    expect(screen.getAllByRole("link", { name: "Notification settings" })[0]).toHaveAttribute("href", "/settings/notifications");
   });
 });
 

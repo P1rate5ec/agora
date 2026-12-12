@@ -42,7 +42,7 @@ describe("Blind Spot card (review 736d350 #4)", () => {
   it("asks for AI opt-in instead of showing blank bullets", async () => {
     vi.spyOn(tools, "get").mockResolvedValue({ items: [], needs_ai_opt_in: true });
     render(<BlindSpotCard />);
-    expect(await screen.findByRole("link", { name: "Turn on AI features" })).toHaveAttribute("href", "/settings#ai-h");
+    expect(await screen.findByRole("link", { name: "Turn on AI features" })).toHaveAttribute("href", "/settings/feed#ai-h");
   });
 });
 

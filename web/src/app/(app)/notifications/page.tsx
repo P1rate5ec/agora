@@ -107,7 +107,7 @@ export default function NotificationsPage() {
         </span>
       </div>
       <ActionSheet open={more} onClose={close} title={t("notif.title")}>
-        <ActionItem glyph="bell" href="/settings#notifications">{t("notif.settings")}</ActionItem>
+        <ActionItem glyph="bell" href="/settings/notifications">{t("notif.settings")}</ActionItem>
         <ActionItem glyph="again" onClick={() => { close(); void list.reload(); }}>{t("notif.refresh")}</ActionItem>
       </ActionSheet>
       {err && <p role="alert" className="alert alert-error">{err}</p>}
@@ -119,7 +119,7 @@ export default function NotificationsPage() {
                 {shown.length === 0 ? (
                   filter === "all"
                     ? <EmptyState glyph="done" title={t("common.empty.caughtUp")} text={t("notif.empty.text")}
-                        actions={[{ label: t("notif.settings"), href: "/settings#notifications" }]} />
+                        actions={[{ label: t("notif.settings"), href: "/settings/notifications" }]} />
                     : <EmptyState glyph={EMPTY[filter].glyph} title={t(EMPTY[filter].title)} text={t(EMPTY[filter].text)}
                         actions={[{ label: t("notif.seeAll"), onClick: () => setFilter("all") }]} />
                 ) : (<>

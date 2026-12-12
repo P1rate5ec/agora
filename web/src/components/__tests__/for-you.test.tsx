@@ -60,7 +60,7 @@ describe("Why this post?", () => {
     ]);
     expect(within(first!).getByText("From someone you don't follow, so it ranks a little lower.")).toBeInTheDocument();
     expect(within(first!).getByText(/Your feedback is private: the author is never told\./)).toBeInTheDocument();
-    expect(within(first!).getByRole("link", { name: "How For you works" })).toHaveAttribute("href", "/settings#feed");
+    expect(within(first!).getByRole("link", { name: "How For you works" })).toHaveAttribute("href", "/settings/feed");
   });
 
   it("Show less hides the post at once, can be undone, and stays hidden after a reload", async () => {

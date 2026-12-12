@@ -135,7 +135,7 @@ describe("AI consent prompt (review safety #5)", () => {
     const { unmount } = render(<GroupPage />);
     const prompt = await screen.findByTestId("ai-consent-prompt");
     expect(prompt).toHaveTextContent(/does not read your messages/);
-    expect(screen.getByRole("link", { name: /Turn AI features on/ })).toHaveAttribute("href", "/settings#ai");
+    expect(screen.getByRole("link", { name: /Turn AI features on/ })).toHaveAttribute("href", "/settings/feed#ai-h");
     unmount();
     await agents.update({ ai_opt_in: true });
     render(<GroupPage />);

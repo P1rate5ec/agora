@@ -67,8 +67,8 @@ export default function HomePage() {
   const note = tab === "saved" ? t("post.savedPrivate")
     : tab === "following" ? (firstVisit ? t("home.followingNote") : null)
     : forYou.data?.ranker === "personal" && forYou.data.feed_linked !== false ? (
-      forYou.data.cold_start ? <>{t("fy.cold")} <Link href="/profile">{t("fy.coldLink")}</Link>{" "}<Link href="/settings#feed">{t("fy.settingsLink")}</Link></>
-        : <>{forYou.data.personalized === false ? t("fy.off") : t("fy.note")}{" "}<Link href="/settings#feed">{t("fy.settingsLink")}</Link></>
+      forYou.data.cold_start ? <>{t("fy.cold")} <Link href="/profile">{t("fy.coldLink")}</Link>{" "}<Link href="/settings/feed">{t("fy.settingsLink")}</Link></>
+        : <>{forYou.data.personalized === false ? t("fy.off") : t("fy.note")}{" "}<Link href="/settings/feed">{t("fy.settingsLink")}</Link></>
     ) : null;
 
   const empty = tab === "following" ? (
@@ -76,7 +76,7 @@ export default function HomePage() {
       actions={[{ label: t("feed.empty.discover"), href: "/discover" }, ...(unlinked ? [] : [{ label: t("feed.empty.write"), onClick: () => setComposing(true) }])]} />
   ) : tab === "foryou" ? (
     <EmptyState glyph="recommend" title={t("feed.empty.foryou.title")} text={t("feed.empty.foryou.text")}
-      actions={[{ label: t("feed.empty.foryou.profile"), href: "/profile" }, { label: t("feed.empty.foryou.settings"), href: "/settings#feed" }]} />
+      actions={[{ label: t("feed.empty.foryou.profile"), href: "/profile" }, { label: t("feed.empty.foryou.settings"), href: "/settings/feed" }]} />
   ) : (
     <EmptyState glyph="shelf" title={t("feed.empty.saved.title")} text={t("feed.empty.saved.text")}
       actions={[{ label: t("feed.empty.saved.browse"), onClick: () => pick("following") }, { label: t("feed.empty.discover"), href: "/discover" }]} />
