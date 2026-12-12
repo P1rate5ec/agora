@@ -6,8 +6,8 @@ import { config } from "@/lib/config";
 import { authHeader, isSessionExpired, type Session } from "@/lib/auth/session";
 import { endSession, freshSession, refreshSession } from "@/lib/auth/tokens";
 // The mock router (fixtures for every module) is loaded only in mock mode, so it is not in a real build's first load.
-const mockHandle = async <T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> =>
-  (await import("./mock/router")).mockHandle<T>(method, path, body, query);
+const mockHandle = async <T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>, boot?: boolean): Promise<T> =>
+  (await import("./mock/router")).mockHandle<T>(method, path, body, query, boot);
 
 export class ApiError extends Error {
   constructor(
@@ -32,6 +32,8 @@ export interface RequestOpts {
   signal?: AbortSignal;
   /** Let the request outlive the page (fetch keepalive), for calls sent while the tab is being hidden or closed. */
   keepalive?: boolean;
+  /** A shell boot request (who am I, onboarding state): mock mode's design-QA states (`?mockState=`) leave it alone. */
+  boot?: boolean;
 }
 
 /** The signal of the `withSignal` call running right now. Requests started synchronously inside `fn` (the usual
@@ -151,7 +153,7 @@ export async function request<T>(method: string, path: string, opts: RequestOpts
   const keepalive = opts.keepalive ?? ambientKeepalive;
   if (signal?.aborted) throw abortError();
   if (isMock()) {
-    const out = await mockHandle<T>(method, path, opts.body, opts.query);
+    const out = await mockHandle<T>(method, path, opts.body, opts.query, opts.boot);
     if (signal?.aborted) throw abortError();
     return out;
   }

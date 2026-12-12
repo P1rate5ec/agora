@@ -275,10 +275,10 @@ function updateMe(body: unknown) {
   return next;
 }
 
-export async function mockHandle<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
+export async function mockHandle<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>, boot = false): Promise<T> {
   const { ApiError, reportApiError } = await import("../http");
   // Design QA (?mockState=error|slow|empty, mock mode only; see ./qaState).
-  const qa = qaApplies(method, path) ? qaState() : "off";
+  const qa = !boot && qaApplies(method, path) ? qaState() : "off";
   if (qa === "slow") await new Promise((r) => setTimeout(r, QA_SLOW_MS));
   if (qa === "error") {
     const e = new ApiError(503, "Agora is not reachable right now. Try again in a moment.");

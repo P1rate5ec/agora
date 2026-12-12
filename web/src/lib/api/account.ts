@@ -1,6 +1,6 @@
 // Matches services/agora/modules/account/router.py. `onboarded` comes from GET /profile/me (onboarding.completed);
 // roles come from the token (the API reads them from the token too) plus is_admin.
-import { http } from "./http";
+import { http, request } from "./http";
 import { getSession, sessionRoles } from "@/lib/auth/session";
 
 export interface AccountWire {
@@ -48,8 +48,8 @@ async function me(): Promise<Me> {
   // The profile routes refuse (403) a member who has not done the one-time age check yet, so do not ask: they are
   // not onboarded either way, and the refused request only showed up as a failed request on the sign-in screen.
   const prof = checked
-    ? await http.get<{ onboarding?: { completed: boolean; needs_onboarding?: boolean; deferred?: boolean } }>("/profile/me")
-      .catch(() => undefined)
+    ? await request<{ onboarding?: { completed: boolean; needs_onboarding?: boolean; deferred?: boolean } }>("GET", "/profile/me",
+      { boot: true }).catch(() => undefined)
     : undefined;
   const ob = prof?.onboarding;
   const roles = new Set(sessionRoles(getSession()));
