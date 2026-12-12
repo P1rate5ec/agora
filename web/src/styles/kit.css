@@ -158,28 +158,30 @@
 }
 @keyframes kit-dialog-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } }
 
-/* ---- Toasts ---- */
+/* ---- Toasts (M2, M3, N4): one at a time; the --bg-3 surface with a subtle border in every theme; never over an
+   open sheet's content (Toast.tsx moves the stack above the sheet's top edge while a sheet or dialog is open). ---- */
 .kit-toaster { position: fixed; z-index: var(--z-toast); left: 0; right: 0; bottom: calc(var(--space-4) + var(--safe-bottom));
   display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: 0 var(--space-3); pointer-events: none; }
 .kit-toast-list { display: contents; }
 @media (max-width: 860px) { .kit-toaster { bottom: calc(var(--bar-bottom) + var(--space-3)); } }
+.kit-toaster[data-over-sheet] { bottom: var(--toast-bottom); }
+.kit-toaster[data-over-sheet="top"] { bottom: auto; top: calc(var(--safe-top) + var(--space-2)); }
 .kit-toast { pointer-events: auto; display: flex; align-items: center; gap: var(--space-2); width: min(100%, 480px); min-height: 48px;
   padding: var(--space-1) var(--space-1) var(--space-1) var(--space-4); border-radius: var(--radius-lg);
-  background: var(--text); color: var(--bg); box-shadow: var(--elev-2); font-size: 14px;
+  background: var(--bg-3); color: var(--text); border: 1px solid var(--line-2); box-shadow: var(--elev-2); font-size: 14px;
   animation: kit-toast-in var(--dur-medium) var(--ease-out); }
 .kit-toast-msg { flex: 1; min-width: 0; padding: var(--space-2) 0; }
 .kit-toast-action { flex: none; min-height: var(--touch-min); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-control);
-  background: transparent; color: var(--bg); cursor: pointer; font: 700 11px/1 var(--font); letter-spacing: 0.16em; text-transform: uppercase; }
-@media (hover: hover) { .kit-toast-action:hover { background: color-mix(in srgb, var(--bg) 12%, transparent); } }
-.kit-toast .kit-toast-close { color: color-mix(in srgb, var(--bg) 70%, transparent); }
-@media (hover: hover) { .kit-toast .kit-toast-close:hover { color: var(--bg); background: color-mix(in srgb, var(--bg) 12%, transparent); } }
-.kit-toast :focus-visible { outline-color: var(--bg); }
+  background: transparent; color: var(--primary); cursor: pointer; font: 700 11px/1 var(--font); letter-spacing: 0.16em; text-transform: uppercase; }
+@media (hover: hover) { .kit-toast-action:hover { background: var(--wash); } }
+.kit-toast .kit-toast-close { color: var(--muted); }
+@media (hover: hover) { .kit-toast .kit-toast-close:hover { color: var(--text); background: var(--wash); } }
 .kit-toast-success { border-left: 4px solid var(--green); }
 .kit-toast-warning { border-left: 4px solid var(--warning); }
 .kit-toast-error { border-left: 4px solid var(--danger); }
 @keyframes kit-toast-in { from { opacity: 0; transform: translateY(12px); } }
 @media (min-width: 861px) {
-  .kit-toaster { left: auto; right: var(--space-5); bottom: var(--space-5); align-items: flex-end; width: 420px; padding: 0; }
+  .kit-toaster:not([data-over-sheet]) { left: auto; right: var(--space-5); bottom: var(--space-5); align-items: flex-end; width: 420px; padding: 0; }
 }
 
 /* ---- Pull to refresh ---- */

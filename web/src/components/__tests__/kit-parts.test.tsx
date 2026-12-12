@@ -217,10 +217,10 @@ describe("wave 3 kit additions", () => {
     render(<Toaster />);
     const closedA = vi.fn(), closedB = vi.fn(), undo = vi.fn();
     act(() => { toast({ message: "A", action: { label: "Undo", onAction: undo }, onClose: closedA }); });
-    act(() => { toast({ message: "B", onClose: closedB }); });
     await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(undo).toHaveBeenCalledOnce();
     expect(closedA).not.toHaveBeenCalled();
+    act(() => { toast({ message: "B", onClose: closedB }); });
     await user.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(closedB).toHaveBeenCalledOnce();
     act(() => { clearToasts(); });
@@ -237,6 +237,8 @@ describe("wave 3 kit additions", () => {
       expect(timed).toHaveBeenCalledOnce();
       act(() => { toast({ message: "P", duration: 0, onClose: pushed }); toast("1"); toast("2"); toast("3"); });
       expect(pushed).toHaveBeenCalledOnce();
+      // One at a time (M2): the newest replaced the others.
+      expect(screen.getAllByText(/^[123P]$/).map((n) => n.textContent)).toEqual(["3"]);
       act(() => { clearToasts(); });
     } finally {
       vi.useRealTimers();

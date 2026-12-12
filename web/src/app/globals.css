@@ -103,6 +103,8 @@ html:root[data-theme="dusk"] {
   --shadow-raised: var(--elev-2);
   --scrim: color-mix(in srgb, var(--bg) 55%, #000 30%);
   --surface-raised: color-mix(in srgb, var(--surface-2) 96%, var(--text));
+  /* Third surface: toasts and other small floating notes (N4), a step above the raised surface in every theme. */
+  --bg-3: color-mix(in srgb, var(--surface-2) 90%, var(--text));
   /* Motion (redesign 6.4). Everything collapses under reduced motion (see the a11y block at the end). */
   --dur-instant: 100ms; --dur-fast: 150ms; --dur-medium: 250ms; --dur-slow: 300ms; --dur-pulse: 1500ms;
   --ease-standard: cubic-bezier(0.4, 0, 0.2, 1); --ease-out: cubic-bezier(0.2, 0, 0, 1); --ease-in: cubic-bezier(0.4, 0, 1, 1);

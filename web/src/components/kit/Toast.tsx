@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export type ToastTone = "info" | "success" | "warning" | "error";
 export interface ToastOptions {
@@ -25,7 +25,8 @@ let items: ToastItem[] = [];
 let seq = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
-const MAX = 3;
+/** One toast at a time (M2): a newer one replaces the current one (whose onClose still runs). */
+const MAX = 1;
 
 /** Calls each leaving toast's onClose once (never throws into the caller). */
 function closed(gone: ToastItem[]): void {
@@ -71,8 +72,10 @@ export function useToast(): typeof toast { return toast; }
  * assertive. Timers pause while the pointer or keyboard focus is on a toast. */
 export function Toaster({ label = "Notifications", closeLabel = "Dismiss" }: { label?: string; closeLabel?: string }) {
   const list = useSyncExternalStore(subscribe, snapshot, () => empty);
+  const place = useSheetAvoidance(list.length > 0);
   return (
-    <section className="kit-toaster" aria-label={label}>
+    <section className="kit-toaster" aria-label={label} data-over-sheet={place?.mode}
+      style={place?.mode === "above" ? { ["--toast-bottom" as string]: `${place.bottom}px` } : undefined}>
       <div role="status" aria-live="polite" className="kit-toast-list">
         {list.filter((t) => t.tone !== "error").map((t) => <ToastView key={t.id} t={t} closeLabel={closeLabel} />)}
       </div>
@@ -81,6 +84,31 @@ export function Toaster({ label = "Notifications", closeLabel = "Dismiss" }: { l
       </div>
     </section>
   );
+}
+
+/** While a sheet or dialog is open, toasts must not cover its content (M3): they sit just above its top edge, or at
+ * the top of the screen when the sheet fills it. Watches <body> for sheets coming and going while a toast shows. */
+function useSheetAvoidance(active: boolean): { mode: "above" | "top"; bottom: number } | null {
+  const [place, setPlace] = useState<{ mode: "above" | "top"; bottom: number } | null>(null);
+  useEffect(() => {
+    if (!active || typeof MutationObserver === "undefined") return;
+    const measure = () => {
+      const sheets = [...document.querySelectorAll<HTMLElement>(".kit-sheet")];
+      const sheet = sheets[sheets.length - 1];
+      if (!sheet) { setPlace(null); return; }
+      const r = sheet.getBoundingClientRect();
+      const room = 72;
+      if (window.innerHeight - r.bottom >= room) setPlace(null);
+      else if (r.top >= room) setPlace({ mode: "above", bottom: Math.round(window.innerHeight - r.top + 8) });
+      else setPlace({ mode: "top", bottom: 0 });
+    };
+    const first = requestAnimationFrame(measure);
+    const mo = new MutationObserver(measure);
+    mo.observe(document.body, { childList: true });
+    window.addEventListener("resize", measure);
+    return () => { cancelAnimationFrame(first); mo.disconnect(); window.removeEventListener("resize", measure); setPlace(null); };
+  }, [active]);
+  return active ? place : null;
 }
 
 function ToastView({ t, closeLabel }: { t: ToastItem; closeLabel: string }) {
