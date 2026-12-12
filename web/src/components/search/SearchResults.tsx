@@ -44,6 +44,7 @@ function ResultItem({ r, query }: { r: SearchResult; query: string }) {
     <li className="sr-row">
       {r.type === "people"
         ? <Avatar name={r.title} userId={r.id} size="md" />
+        : r.type === "groups" ? <Avatar name={r.title} size="md" kind="group" />
         : <span className="sr-icon" aria-hidden="true"><Glyph k={ICON[r.type]} /></span>}
       <div className="sr-body">
         <div className="sr-title">

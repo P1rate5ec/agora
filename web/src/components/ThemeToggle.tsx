@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useEffect, useState } from "react";
 import { useT, type MessageKey } from "@/lib/i18n";
 
@@ -51,9 +52,7 @@ export function ThemeToggle({ variant = "select" }: { variant?: "select" | "butt
   return (
     <div className="field">
       <label htmlFor="theme" className="small">{t("theme.label")}</label>
-      <select id="theme" value={theme ?? "system"} onChange={(e) => setTheme(readTheme(e.target.value))}>
-        {THEMES.map((th) => <option key={th.id} value={th.id}>{t(th.label)}</option>)}
-      </select>
+      <Select id="theme" value={theme ?? "system"} onChange={(v) => setTheme(readTheme(v))} options={THEMES.map((th) => ({ value: String(th.id), label: t(th.label) }))} />
     </div>
   );
 }

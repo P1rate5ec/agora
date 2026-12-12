@@ -1,4 +1,5 @@
 "use client";
+import { formatAbsolute } from "@/lib/format";
 import { useState } from "react";
 import { vault } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
@@ -39,7 +40,7 @@ export function SharedWithMe({ identity }: { identity: Identity }) {
           : list.data.length === 0 ? <EmptyState text="Nothing has been shared with you." />
           : list.data.map((s) => (
             <div key={s.id} className="spread">
-              <span>From {s.owner_id} <span className="small muted">until {new Date(s.expires_at).toLocaleString()}</span></span>
+              <span>From {s.owner_id} <span className="small muted">until {formatAbsolute(s.expires_at)}</span></span>
               <button className="btn btn-sm" onClick={() => open(s.id)}>Open (view-only)</button>
             </div>
           ))}

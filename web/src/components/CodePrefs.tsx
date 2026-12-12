@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { CODE_FONTS, CODE_SCHEMES, DEFAULT_CODE_PREFS, setCodePrefs, useCodePrefs } from "@/lib/codePrefs";
 import type { CodeFontId, CodeSchemeId } from "@/lib/codePrefs";
 import { CodeBlock } from "./CodeBlock";
@@ -24,15 +25,11 @@ export function CodePrefsSection() {
       <p className="small muted">How code snippets look to you in posts and messages. Saved in this browser only.</p>
       <div className="field">
         <label htmlFor="code-scheme">Colour scheme</label>
-        <select id="code-scheme" value={prefs.scheme} onChange={(e) => setCodePrefs({ scheme: e.target.value as CodeSchemeId })}>
-          {CODE_SCHEMES.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-        </select>
+        <Select id="code-scheme" value={prefs.scheme} onChange={(v) => setCodePrefs({ scheme: v as CodeSchemeId })} options={CODE_SCHEMES.map((s) => ({ value: String(s.id), label: s.label }))} />
       </div>
       <div className="field">
         <label htmlFor="code-font">Code font</label>
-        <select id="code-font" value={prefs.font} onChange={(e) => setCodePrefs({ font: e.target.value as CodeFontId })}>
-          {CODE_FONTS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
-        </select>
+        <Select id="code-font" value={prefs.font} onChange={(v) => setCodePrefs({ font: v as CodeFontId })} options={CODE_FONTS.map((f) => ({ value: String(f.id), label: f.label }))} />
       </div>
       <CodeBlock code={SAMPLE} language="python" label="Preview of your code settings" />
       <div className="row">

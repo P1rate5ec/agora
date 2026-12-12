@@ -1,4 +1,5 @@
 "use client";
+import { formatAbsolute } from "@/lib/format";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -125,8 +126,8 @@ export function PostCard({ s: initial, onRemoved, onReplied, onBlocked, detail =
             <span className="pc-meta">
               {s.in_network === false && <span className="pc-tag">{t("post.suggested")}</span>}
               {s.visibility && s.visibility !== "public" && <span className="pc-tag" title={t(`post.audHelp.${s.visibility}`)}>{t(`post.aud.${s.visibility}`)}</span>}
-              {detail ? <time className="pc-time" dateTime={s.created_at} title={new Date(s.created_at).toLocaleString()}>{shortAgo(s.created_at)}</time>
-                : <Link className="pc-time" href={threadHref} title={new Date(s.created_at).toLocaleString()}>
+              {detail ? <time className="pc-time" dateTime={s.created_at} title={formatAbsolute(s.created_at)}>{shortAgo(s.created_at)}</time>
+                : <Link className="pc-time" href={threadHref} title={formatAbsolute(s.created_at)}>
                   <time dateTime={s.created_at}>{shortAgo(s.created_at)}</time><span className="sr-only"> {t("post.openThread")}</span></Link>}
             </span>
           </header>

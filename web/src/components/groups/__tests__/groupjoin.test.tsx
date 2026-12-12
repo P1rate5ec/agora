@@ -12,6 +12,7 @@ import { ApiError, setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import { SearchResultsView } from "@/components/search/SearchResults";
 import type { LinkPreview } from "@/lib/api/groups";
+import { chooseOption } from "@/test/select";
 
 const TOKEN = "0123456789abcdef0123456789abcdef.AbCdEfGhIjKlMnOpQrStUvWxYz012345";
 const ACTIVE: LinkPreview = {
@@ -132,8 +133,8 @@ describe("admin: invite links, visibility, bans", () => {
   it("creates a multi-use link with a chosen expiry", async () => {
     const create = vi.spyOn(groups, "createLink");
     render(<GroupAdminPanel groupId="g_bayes" members={[]} onChange={() => {}} />);
-    await userEvent.selectOptions(await screen.findByLabelText(/Uses/), "10");
-    await userEvent.selectOptions(screen.getByLabelText(/Expires after/), "24");
+    await chooseOption(await screen.findByLabelText(/Uses/), "10", userEvent);
+    await chooseOption(screen.getByLabelText(/Expires after/), "24", userEvent);
     await userEvent.click(screen.getByRole("button", { name: "Create link" }));
     expect(create).toHaveBeenCalledWith("g_bayes", { max_uses: 10, expires_in_hours: 24 });
   });
@@ -152,7 +153,7 @@ describe("admin: invite links, visibility, bans", () => {
     const changed = vi.fn();
     const members = [{ user_id: "u_lin", display_name: "Xan", role: "member" as const, is_agent: false }];
     render(<GroupBans groupId="g_bayes" members={members} onChange={changed} />);
-    await userEvent.selectOptions(screen.getByLabelText("Member"), "u_lin");
+    await chooseOption(screen.getByLabelText("Member"), "u_lin", userEvent);
     await userEvent.click(screen.getByRole("button", { name: "Ban" }));
     expect(ban).toHaveBeenCalledWith("g_bayes", "u_lin");
     expect(changed).toHaveBeenCalled();

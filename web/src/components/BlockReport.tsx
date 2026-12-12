@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useState } from "react";
 import { moderation, REPORT_REASONS, type ReportReason, type ReportTarget } from "@/lib/api/moderation";
 import { safety } from "@/lib/api/safety";
@@ -64,9 +65,7 @@ export function BlockReport({ targetType = "user", targetId, userId, name, layou
     <form className="card stack" onSubmit={submit} aria-label={`Report ${name}`}>
       <div className="field">
         <label htmlFor={`reason-${targetId}`}>Reason</label>
-        <select id={`reason-${targetId}`} value={reason} onChange={(e) => setReason(e.target.value as ReportReason)}>
-          {REPORT_REASONS.map((r) => <option key={r} value={r}>{r.replace("_", " ")}</option>)}
-        </select>
+        <Select id={`reason-${targetId}`} value={reason} onChange={(v) => setReason(v as ReportReason)} options={REPORT_REASONS.map((r) => ({ value: String(r), label: r.replace("_", " ") }))} />
       </div>
       <div className="field">
         <label htmlFor={`details-${targetId}`}>Details (optional)</label>

@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { isReauthRequired } from "@/lib/vault/keyChange";
 import { REAUTH_ASK, ReauthAsk } from "./privacy/ReauthAsk";
 import Link from "next/link";
@@ -65,9 +66,7 @@ export function ReputationSettingsSection({ me }: { me?: string }) {
         your <Link href="/reputation">reputation page</Link>. There is no public leaderboard.</p>
       <div className="spread">
         <label htmlFor="set-rank-vis">Who sees your rank and Radiants</label>
-        <select id="set-rank-vis" value={value} disabled={!s.data} onChange={(e) => void change(e.target.value as RankVisibility)} style={{ width: "auto" }}>
-          {RANK_VISIBILITY.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
-        </select>
+        <Select id="set-rank-vis" value={value} disabled={!s.data} onChange={(v) => void change(v as RankVisibility)} options={RANK_VISIBILITY.map((l) => ({ value: String(l.value), label: l.label }))} />
       </div>
       <p role="status" className="small muted" style={{ margin: 0 }}>{msg}</p>
       <ReputationExport />

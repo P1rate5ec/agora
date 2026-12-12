@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { profile, type Profile, type ProfileField } from "@/lib/api/profile";
 import type { Visibility } from "@/lib/api/types";
@@ -110,11 +111,7 @@ export function ProfileEditor({ initial, onSaved, onCancel, focus }: {
         {V("topics", "Topics")}
         <div className="field">
           <label htmlFor="pe-career">Career stage</label>
-          <select id="pe-career" value={p.career_stage ?? ""} onChange={(e) => set({ career_stage: e.target.value || null })}>
-            <option value="">Not set</option>
-            {CAREER.map((c) => <option key={c} value={c}>{t(`ob.career.${c}` as never)}</option>)}
-            {p.career_stage && !CAREER.includes(p.career_stage) && <option value={p.career_stage}>{p.career_stage}</option>}
-          </select>
+          <Select id="pe-career" value={p.career_stage ?? ""} onChange={(v) => set({ career_stage: v || null })} options={[{ value: "", label: "Not set" }, ...CAREER.map((c) => ({ value: String(c), label: t(`ob.career.${c}` as never) })), ...(p.career_stage && !CAREER.includes(p.career_stage) ? [{ value: String(p.career_stage), label: p.career_stage }] : [])]} />
           {V("career_stage", "Career stage")}
         </div>
       </Group>

@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useState, type FormEvent } from "react";
 import { moderation, REPORT_REASONS, type ReportReason } from "@/lib/api/moderation";
 import { useT } from "@/lib/i18n";
@@ -31,9 +32,7 @@ export function ReportPostForm({ statusId, onDone, className = "card stack" }: {
     <form className={className} onSubmit={submit} aria-label={t("post.reportHeading")}>
       <div className="field">
         <label htmlFor={`${id}-reason`}>{t("post.reportReason")}</label>
-        <select id={`${id}-reason`} value={reason} onChange={(e) => setReason(e.target.value as ReportReason)}>
-          {REPORT_REASONS.map((r) => <option key={r} value={r}>{r.replace("_", " ")}</option>)}
-        </select>
+        <Select id={`${id}-reason`} value={reason} onChange={(v) => setReason(v as ReportReason)} options={REPORT_REASONS.map((r) => ({ value: String(r), label: r.replace("_", " ") }))} />
       </div>
       <div className="field">
         <label htmlFor={`${id}-details`}>{t("post.reportDetails")}</label>

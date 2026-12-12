@@ -1,6 +1,7 @@
 "use client";
 // "Your data": download everything, deactivate, delete with a 30-day grace period (and cancel), or delete now.
 // API: lib/api/privacy.ts (services/agora/modules/account).
+import { formatDay } from "@/lib/format";
 import { useState } from "react";
 import { privacy, type Lifecycle } from "@/lib/api/privacy";
 import { useApi } from "@/lib/useApi";
@@ -14,7 +15,7 @@ import { REAUTH_ASK, ReauthAsk } from "./ReauthAsk";
 import { forgetWrappedIdentity } from "@/lib/vault/crypto";
 
 function day(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+  return formatDay(iso);
 }
 
 export function DataControlsSection() {

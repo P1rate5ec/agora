@@ -2,6 +2,7 @@
 // Ask a question (or edit one). While the title is typed, similar questions are shown so people find an existing
 // thread first. Audience and anonymity are fixed once asked (the server refuses to change them), so editing hides them.
 // A new question's draft is kept in memory (this tab only, never stored) until it is posted.
+import { Select } from "@/components/kit/Select";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { communityLabel, questions, type Audience, type QuestionFull, type Similar } from "@/lib/api/questions";
@@ -181,10 +182,7 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
               )}
             </div>
             {audience === "group" && groups.length > 0 && (
-              <select aria-label="Group" value={groupId} onChange={(e) => setGroupId(e.target.value)} aria-invalid={show("group") ? true : undefined}>
-                <option value="">Choose…</option>
-                {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
+              <Select aria-label="Group" value={groupId} onChange={(v) => setGroupId(v)} aria-invalid={show("group") ? true : undefined} options={[{ value: "", label: "Choose…" }, ...groups.map((g) => ({ value: String(g.id), label: g.name }))]} />
             )}
             {show("group") && <span className="hint q-field-err">{show("group")}</span>}
             <span className="hint">This can&apos;t be changed later. Questions are never public on the web.</span>

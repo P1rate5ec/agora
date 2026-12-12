@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useCallback, useSyncExternalStore } from "react";
 import { Glyph } from "@/components/Glyph";
 import { useT } from "@/lib/i18n";
@@ -60,9 +61,7 @@ export function AccessibilitySection() {
       </fieldset>
       <div className="field">
         <label htmlFor="a11y-motion">{t("a11y.motion")}</label>
-        <select id="a11y-motion" value={p.motion} onChange={(e) => update({ motion: e.target.value as A11yPrefs["motion"] })}>
-          {MOTIONS.map((m) => <option key={m} value={m}>{t(`a11y.motion.${m}`)}</option>)}
-        </select>
+        <Select id="a11y-motion" value={p.motion} onChange={(v) => update({ motion: v as A11yPrefs["motion"] })} options={MOTIONS.map((m) => ({ value: String(m), label: t(`a11y.motion.${m}`) }))} />
       </div>
       {check("contrast", t("a11y.contrast"))}
       {check("underlineLinks", t("a11y.underline"))}

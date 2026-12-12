@@ -11,6 +11,7 @@ import HomePage from "@/app/(app)/home/page";
 import PostPage from "@/app/(app)/home/post/[id]/page";
 import { PostCard } from "../feed/PostCard";
 import { Toaster, clearToasts } from "../kit";
+import { chooseOption } from "@/test/select";
 
 let params: Record<string, string> = {};
 const nav = vi.hoisted(() => ({ push: vi.fn() }));
@@ -84,7 +85,7 @@ describe("Post card", () => {
     render(<><PostCard s={post} /><Toaster /></>);
     await user.click(screen.getByRole("button", { name: "More options for this post" }));
     await user.click(await screen.findByRole("button", { name: /Report this post by Lin/ }));
-    await user.selectOptions(screen.getByLabelText("Reason"), "harassment");
+    await chooseOption(screen.getByLabelText("Reason"), "harassment", user);
     await user.click(screen.getByRole("button", { name: "Send report" }));
     expect(await screen.findByText(/moderators will review this post/)).toBeInTheDocument();
     expect(spy).toHaveBeenCalledWith({ kind: "feed_status", target_id: "s42", reason: "harassment", details: undefined });

@@ -3,6 +3,7 @@
  * saved on the server when the member moves on, so a reload, closing the tab or signing out and back in resumes at
  * the first part not saved yet. "I'll finish this later" keeps what is saved and lets the member into the app. The
  * last part previews what other people see and offers an optional, verified-only works import. */
+import { Select } from "@/components/kit/Select";
 import { useEffect, useState, type ReactNode } from "react";
 import { FeedLinkCard } from "./FeedLink";
 import { CHAPTERS, profile, type Chapter, type Profile, type ProfileField, type ProfileIn } from "@/lib/api/profile";
@@ -185,10 +186,7 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
                 <Q>
                   <div className="field">
                     <label htmlFor="career">{t("field.career_stage")}</label>
-                    <select id="career" value={draft.career_stage} onChange={(e) => set({ career_stage: e.target.value })}>
-                      <option value="">{t("ob.choose")}</option>
-                      {CAREER.map((c) => <option key={c} value={c}>{t(`ob.career.${c}` as MessageKey)}</option>)}
-                    </select>
+                    <Select id="career" value={draft.career_stage} onChange={(v) => set({ career_stage: v })} options={[{ value: "", label: t("ob.choose") }, ...CAREER.map((c) => ({ value: String(c), label: t(`ob.career.${c}` as MessageKey) }))]} />
                   </div>
                 </Q>
               </>

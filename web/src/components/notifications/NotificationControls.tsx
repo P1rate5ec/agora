@@ -1,6 +1,10 @@
 "use client";
 // Notification extras for Settings: pause all, quiet hours, e-mail in use, browser notifications, test.
 // API: lib/api/notifyprefs.ts (services/agora/modules/notifications/router.py).
+import { Select } from "@/components/kit/Select";
+import { TimeField } from "@/components/kit/TimeField";
+import { SwitchRow } from "@/components/kit/Controls";
+import { formatHm } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { disableBrowserPush, enableBrowserPush, notifyPrefs, remaining, type NotificationControls, type PauseChoice } from "@/lib/api/notifyprefs";
 import { useApi } from "@/lib/useApi";
@@ -86,9 +90,7 @@ function PauseBlock({ c, merge }: BlockProps) {
         <div className="row">
           <div className="field">
             <label htmlFor="pause-for">Pause for</label>
-            <select id="pause-for" value={choice} onChange={(e) => setChoice(e.target.value as PauseChoice)}>
-              {PAUSES.map((p) => <option key={p.v} value={p.v}>{p.label}</option>)}
-            </select>
+            <Select id="pause-for" value={choice} onChange={(v) => setChoice(v as PauseChoice)} options={PAUSES.map((p) => ({ value: String(p.v), label: p.label }))} />
           </div>
           <button type="button" className="btn btn-sm" onClick={async () => {
             try { merge(await notifyPrefs.pause(choice)); setNow(Date.now()); setMsg("Notifications paused."); } catch (e) { setMsg(errText(e)); }
@@ -111,21 +113,19 @@ function QuietBlock({ c, merge }: BlockProps) {
       e.preventDefault();
       try {
         merge(await notifyPrefs.setQuietHours(on ? start : null, on ? end : null, tz));
-        setMsg(on ? `Quiet from ${start} to ${end} (${tz}).` : "Quiet hours are off.");
+        setMsg(on ? `Quiet from ${formatHm(start)} to ${formatHm(end)} (${tz}).` : "Quiet hours are off.");
       } catch (err) { setMsg(errText(err)); }
     }}>
       <h3 id="quiet-h" className="small" style={{ margin: 0 }}>Quiet hours</h3>
       <p className="small muted">During quiet hours pushes wait until the quiet time ends.</p>
-      <label className="check"><input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} /><span>Use quiet hours</span></label>
+      <SwitchRow label="Use quiet hours" checked={on} onChange={(e) => setOn(e.target.checked)} />
       <div className="row">
         <div className="field"><label htmlFor="quiet-start">From</label>
-          <input id="quiet-start" type="time" value={start} disabled={!on} onChange={(e) => setStart(e.target.value)} required={on} /></div>
+          <TimeField id="quiet-start" value={start} disabled={!on} onChange={setStart} required={on} /></div>
         <div className="field"><label htmlFor="quiet-end">Until</label>
-          <input id="quiet-end" type="time" value={end} disabled={!on} onChange={(e) => setEnd(e.target.value)} required={on} /></div>
+          <TimeField id="quiet-end" value={end} disabled={!on} onChange={setEnd} required={on} /></div>
         <div className="field"><label htmlFor="quiet-tz">Time zone</label>
-          <select id="quiet-tz" value={tz} onChange={(e) => setTz(e.target.value)}>
-            {zones(tz).map((z) => <option key={z} value={z}>{z}</option>)}
-          </select></div>
+          <Select id="quiet-tz" value={tz} onChange={(v) => setTz(v)} options={zones(tz).map((z) => ({ value: String(z), label: z }))} /></div>
       </div>
       <div className="row"><button type="submit" className="btn btn-sm btn-primary">Save quiet hours</button></div>
       <Status msg={msg} />

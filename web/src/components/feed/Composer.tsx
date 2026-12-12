@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { feed, type Audience, type FeedMedia, type FeedStatus } from "@/lib/api/feed";
@@ -242,11 +243,7 @@ export function Composer({ replyTo, parentAudience, onPosted, onCancel, autoFocu
       <div className="cmp-tools">
         <span className="cmp-aud">
           <label htmlFor={`${uid}-aud`} className="sr-only">{t("post.audience")}</label>
-          <select id={`${uid}-aud`} value={visibility} onChange={(e) => setVisibility(e.target.value as Audience)} className="audience">
-            {AUDIENCES.map((a, i) => (
-              <option key={a} value={a} disabled={i < minAudience}>{t(`post.aud.${a}`)}</option>
-            ))}
-          </select>
+          <Select id={`${uid}-aud`} value={visibility} onChange={(v) => setVisibility(v as Audience)} look="chip" className="audience" options={AUDIENCES.map((a, i) => ({ value: String(a), label: t(`post.aud.${a}`), disabled: i < minAudience }))} />
         </span>
         <input ref={fileRef} id={`${uid}-file`} type="file" accept={PHOTO_TYPES.join(",")} multiple className="sr-only"
           aria-label={t("post.addPhoto")} onChange={(e) => addFiles(e.target.files)} disabled={busy || photos.length >= MAX_PHOTOS} />

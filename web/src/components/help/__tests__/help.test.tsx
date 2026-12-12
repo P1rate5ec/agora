@@ -23,6 +23,7 @@ import { SupportTicketsSection } from "../SupportTicketsSection";
 import { SupportQueue } from "../SupportQueue";
 import HelpArticlePage from "@/app/help/[slug]/page";
 import TermsPage from "@/app/terms/page";
+import { chooseOption } from "@/test/select";
 
 const auth = vi.hoisted(() => ({ session: null as null | object }));
 vi.mock("@/lib/auth/AuthProvider", () => ({ useAuth: () => ({ session: auth.session, ready: true, signInDev: vi.fn(), signOut: vi.fn() }) }));
@@ -199,7 +200,7 @@ describe("components", () => {
   it("ContactForm signed in sends a privacy request", async () => {
     auth.session = { kind: "dev", userId: "u_ada" };
     render(<ContactForm />);
-    await userEvent.selectOptions(screen.getByLabelText("Topic"), "privacy");
+    await chooseOption(screen.getByLabelText("Topic"), "privacy", userEvent);
     await userEvent.click(screen.getByLabelText("Delete my personal information"));
     await userEvent.type(screen.getByLabelText("Subject"), "Delete my data");
     await userEvent.type(screen.getByLabelText("What happened?"), "Please delete everything about me.");

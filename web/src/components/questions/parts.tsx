@@ -1,5 +1,6 @@
 "use client";
 // Small shared pieces of the Questions forum: the vote pill, plain-text bodies, author line, community links, report form.
+import { formatAbsolute } from "@/lib/format";
 import Link from "next/link";
 import { Fragment, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { communityLabel, REPORT_REASONS, type Author, type Community, type Vote } from "@/lib/api/questions";
@@ -92,8 +93,8 @@ export function AuthorLine({ author, at, edited, children, avatar = true }: {
       {author?.flair?.label && !anon && <span className="q-flair" title="Rank on Agora">{author.flair.label}</span>}
       {author?.mine && anon && <span className="q-you-anon" title="Only you see that this is yours">yours · anonymous</span>}
       <span aria-hidden="true" className="q-dot">·</span>
-      <time dateTime={at} title={new Date(at).toLocaleString()}>{timeAgo(at)}</time>
-      {edited && <span className="q-edited" title={`Edited ${new Date(edited).toLocaleString()}`}>· edited</span>}
+      <time dateTime={at} title={formatAbsolute(at)}>{timeAgo(at)}</time>
+      {edited && <span className="q-edited" title={`Edited ${formatAbsolute(edited)}`}>· edited</span>}
       {children}
     </span>
   );

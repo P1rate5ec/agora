@@ -1,4 +1,5 @@
 "use client";
+import { formatDate } from "@/lib/format";
 import { useRef, useState } from "react";
 import { feed } from "@/lib/api/feed";
 import type { FeedState, FeedStatus } from "@/lib/api/feed";
@@ -56,12 +57,5 @@ export function usePostState(initial: FeedStatus) {
   return { s, setS, pending, set };
 }
 
-/** Short relative time for the card header ("now", "5m", "3h", "6d", then a date). */
-export function shortAgo(iso: string, now = Date.now()): string {
-  const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-  if (s < 60) return "now";
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  if (s < 7 * 86400) return `${Math.floor(s / 86400)}d`;
-  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-}
+/** Short relative time for the card header (the shared formatter, S15). */
+export function shortAgo(iso: string, now = Date.now()): string { return formatDate(iso, { now }); }

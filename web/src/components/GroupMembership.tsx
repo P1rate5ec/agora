@@ -1,5 +1,6 @@
 "use client";
 // Group invitations, join requests and inviting connections (services/agora/modules/groups/router.py).
+import { Select } from "@/components/kit/Select";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { groups, requests } from "@/lib/api";
@@ -44,7 +45,7 @@ export function GroupInvitations({ onJoined }: { onJoined: () => void }) {
       <h2 id="invites-h">Invitations</h2>
       {inv.data.map((i) => (
         <div key={i.id} className="invite-card">
-          <Avatar name={i.group_name} size="md" shape="square" />
+          <Avatar name={i.group_name} size="md" kind="group" />
           <div className="inbox-main">
             <strong className="inbox-name">{i.group_name}</strong>
             <span className="small muted">invited you to join</span>
@@ -205,10 +206,7 @@ export function GroupAdminPanel({ groupId, members, onChange, visibility = "priv
       <h3 style={{ margin: 0 }}>Invite a connection</h3>
       <form className="row" onSubmit={invite} aria-label="Invite a connection">
         <label htmlFor="invite-pick" className="sr-only">Connection to invite</label>
-        <select id="invite-pick" value={pick} onChange={(e) => setPick(e.target.value)} required>
-          <option value="">{candidates.length ? "Choose a connection" : "No connections to invite"}</option>
-          {candidates.map((c) => <option key={c.user_id} value={c.user_id}>{c.display_name}</option>)}
-        </select>
+        <Select id="invite-pick" value={pick} onChange={(v) => setPick(v)} required options={[{ value: "", label: candidates.length ? "Choose a connection" : "No connections to invite" }, ...candidates.map((c) => ({ value: String(c.user_id), label: c.display_name }))]} />
         <button className="btn btn-sm btn-primary" type="submit" disabled={!pick}>Invite</button>
       </form>
       {(reqs.data ?? []).length > 0 && (

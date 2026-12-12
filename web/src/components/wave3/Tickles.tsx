@@ -1,4 +1,6 @@
 "use client";
+import { Select } from "@/components/kit/Select";
+import { formatDay } from "@/lib/format";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { tickles, type Proposal, type Tickle, type TickleKind } from "@/lib/api/wave3";
@@ -35,11 +37,9 @@ export function TickleCreate({ onDone }: { onDone: () => void }) {
       <div className="field"><label htmlFor="tk-title">Title</label><input id="tk-title" name="title" required /></div>
       <div className="field"><label htmlFor="tk-premise">Premise</label><textarea id="tk-premise" name="premise" rows={3} required /></div>
       <div className="field"><label htmlFor="tk-kind">Kind</label>
-        <select id="tk-kind" name="kind" defaultValue="hypothetical">
-          {Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select></div>
+        <Select id="tk-kind" name="kind" defaultValue="hypothetical" options={Object.entries(KINDS).map(([k, v]) => ({ value: String(k), label: v }))} /></div>
       <div className="field"><label htmlFor="tk-vis">Visibility</label>
-        <select id="tk-vis" name="visibility" defaultValue="private"><option value="private">Private to the group</option><option value="public">Public</option></select></div>
+        <Select id="tk-vis" name="visibility" defaultValue="private" options={[{ value: "private", label: "Private to the group" }, { value: "public", label: "Public" }]} /></div>
       {err && <ApiProblem error={err} what="Tickles" />}
       <div><button className="btn btn-primary" type="submit" disabled={busy || !groupId}>{busy ? "Creating…" : "Create tickle"}</button></div>
     </form>
@@ -90,7 +90,7 @@ export function ProposalCard({ p, threshold, canVote = true, onVoted }: { p: Pro
         {p.status !== "open" && <> · <StatusTag status={p.status} label={`${p.status}${p.close_reason ? `: ${REASONS[p.close_reason] ?? p.close_reason}` : ""}`} /></>}
       </p>
       {need ? <progress max={need} value={Math.min(p.yes, need)} aria-label="Progress to acceptance" /> : null}
-      {p.status === "open" && p.expires_at && <p className="muted">Closes {new Date(p.expires_at).toLocaleDateString()} if not accepted.</p>}
+      {p.status === "open" && p.expires_at && <p className="muted">Closes {formatDay(p.expires_at)} if not accepted.</p>}
       {p.status === "open" && canVote && (
         <div className="row">{btn("yes")}{btn("no")}</div>)}
       {err && <p role="alert" className="alert alert-error">{err}</p>}

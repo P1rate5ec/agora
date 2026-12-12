@@ -5,6 +5,7 @@ import { setMockMode } from "@/lib/api/http";
 import { mockDb, resetMock } from "@/lib/api/mock/router";
 import { enableBrowserPush, notifyPrefs, remaining, urlBase64ToBytes } from "@/lib/api/notifyprefs";
 import { NotificationExtrasSection } from "../NotificationControls";
+import { chooseOption } from "@/test/select";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/settings", useSearchParams: () => new URLSearchParams() }));
 beforeEach(() => { setMockMode(true); resetMock(); });
@@ -37,12 +38,12 @@ describe("NotificationExtrasSection", () => {
     expect(container.querySelector("section#notification-extras.card")).not.toBeNull();
     expect(await screen.findByText(mockDb().me.email!)).toBeInTheDocument();
     expect(screen.getByText(/Daily digest is on for 1 kind/)).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText("Pause for"), "8h");
+    await chooseOption(screen.getByLabelText("Pause for"), "8h", userEvent);
     await userEvent.click(screen.getByRole("button", { name: "Pause" }));
     expect(await screen.findByText(/paused for (8 h|7 h 59 min) more/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Turn notifications back on" }));
     expect(await screen.findByText("Notifications are back on.")).toBeInTheDocument();
-    await userEvent.selectOptions(screen.getByLabelText("Pause for"), "forever");
+    await chooseOption(screen.getByLabelText("Pause for"), "forever", userEvent);
     await userEvent.click(screen.getByRole("button", { name: "Pause" }));
     expect(await screen.findByText(/paused until you turn them back on/)).toBeInTheDocument();
   });
@@ -50,11 +51,9 @@ describe("NotificationExtrasSection", () => {
   it("saves quiet hours with a time zone", async () => {
     render(<NotificationExtrasSection />);
     await userEvent.click(await screen.findByLabelText("Use quiet hours"));
-    const start = screen.getByLabelText("From");
-    await userEvent.clear(start);
-    await userEvent.type(start, "21:30");
+    await chooseOption(screen.getByLabelText("From"), "21:30", userEvent);
     await userEvent.click(screen.getByRole("button", { name: "Save quiet hours" }));
-    expect(await screen.findByText(/Quiet from 21:30 to 07:00/)).toBeInTheDocument();
+    expect(await screen.findByText(/Quiet from 9:30\sPM to 7:00\sAM/)).toBeInTheDocument();
     expect(mockDb().prefs.quiet_start).toBe("21:30");
     expect(mockDb().prefs.timezone).toBe("Europe/Zurich");
   });

@@ -10,6 +10,7 @@ import { MAIN_NAV } from "@/lib/nav";
 import { ROUTE_GLYPHS } from "@/lib/glyphs";
 import { RankBadge, ReputationSettingsSection } from "../Reputation";
 import ReputationPage from "@/app/(app)/reputation/page";
+import { chooseOption } from "@/test/select";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/reputation", useSearchParams: () => new URLSearchParams() }));
 beforeEach(() => { setMockMode(true); resetMock(); });
@@ -68,8 +69,8 @@ describe("Your reputation page", () => {
     render(<ReputationSettingsSection />);
     const select = await screen.findByLabelText("Who sees your rank and Radiants");
     await vi.waitFor(() => expect(select).not.toBeDisabled());
-    expect(select).toHaveValue("public");
-    await user.selectOptions(select, "private");
+    expect(select).toHaveAttribute("data-value", "public");
+    await chooseOption(select, "private", user);
     expect(await screen.findByText("Rank visibility saved.")).toBeInTheDocument();
     expect((await reputation.settings()).rank_visibility).toBe("private");
   });

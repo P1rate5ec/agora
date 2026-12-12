@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
@@ -12,6 +12,7 @@ import { memoryStore } from "@/lib/securemsg/localStore";
 import { DeviceSetup } from "../securemsg/DeviceSetup";
 import { expiryText } from "../securemsg/SecureInbox";
 import SecureMessagesPage from "@/app/(app)/secure/page";
+import { chooseOption } from "@/test/select";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/secure", useSearchParams: () => new URLSearchParams() }));
 beforeEach(() => { vi.restoreAllMocks(); setMockMode(true); resetMock(); });
@@ -43,7 +44,8 @@ describe("Secure messages: device setup", () => {
   it("offers the post-quantum mode when the API says it is enabled", () => {
     render(<DeviceSetup userId="u_ada" config={{ ...CFG, suites: ["agora-e2e/v1", "openpgp"], pq_enabled: true }} store={memoryStore()} onReady={vi.fn()} />);
     const sel = screen.getByLabelText("Encryption");
-    expect(within(sel).getAllByRole("option").map((o) => o.textContent)).toEqual(["Post-quantum (preview)", "Standard (OpenPGP)"]);
+    fireEvent.click(sel);
+    expect(screen.getAllByRole("option").map((o) => o.querySelector(".kit-option-text")?.textContent)).toEqual(["Post-quantum (preview)", "Standard (OpenPGP)"]);
   });
 });
 
@@ -59,7 +61,7 @@ describe("Secure messages: full screen with two simulated devices", () => {
     const user = userEvent.setup();
     render(<AuthProvider><SecureMessagesPage /></AuthProvider>);
     expect(screen.getByText(/Agora cannot read/)).toBeInTheDocument();
-    await user.selectOptions(await screen.findByLabelText("Encryption"), "agora-e2e/v1");
+    await chooseOption(await screen.findByLabelText("Encryption"), "agora-e2e/v1", user);
     await user.type(screen.getByLabelText(/Passphrase \(at least/), "ada passphrase 456");
     await user.type(screen.getByLabelText("Passphrase again"), "ada passphrase 456");
     await user.click(screen.getByRole("button", { name: /Create keys/ }));

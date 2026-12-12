@@ -1,4 +1,5 @@
 "use client";
+import { formatAbsolute, formatDate } from "@/lib/format";
 import Link from "next/link";
 import type { ChatConversation } from "@/lib/api/chat";
 import { narrowUrl } from "@/lib/chatLinks";
@@ -11,32 +12,9 @@ const MEMBERSHIP_NOTE: Record<string, string> = {
   unavailable: "Chat unavailable",
 };
 
-/** "3 min ago" style time; the exact time stays in the title and the dateTime attribute. */
-export function relativeTime(iso: string, now = Date.now()): string {
-  const s = Math.round((new Date(iso).getTime() - now) / 1000);
-  const rtf = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
-  const abs = Math.abs(s);
-  if (abs < 60) return rtf.format(s, "second");
-  if (abs < 3600) return rtf.format(Math.round(s / 60), "minute");
-  if (abs < 86400) return rtf.format(Math.round(s / 3600), "hour");
-  if (abs < 86400 * 30) return rtf.format(Math.round(s / 86400), "day");
-  return new Date(iso).toLocaleDateString();
-}
-
-/** Inbox-style short time: "now", "12m", "3h", "Yesterday", a weekday within a week, else a short date. */
-export function shortTime(iso: string, now = Date.now()): string {
-  const t = new Date(iso);
-  const s = Math.max(0, Math.round((now - t.getTime()) / 1000));
-  if (s < 60) return "now";
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  const today = new Date(now);
-  const sameDay = t.toDateString() === today.toDateString();
-  if (sameDay || s < 6 * 3600) return `${Math.floor(s / 3600)}h`;
-  const y = new Date(now - 86400_000);
-  if (t.toDateString() === y.toDateString()) return "Yesterday";
-  if (s < 6 * 86400) return t.toLocaleDateString(undefined, { weekday: "short" });
-  return t.toLocaleDateString(undefined, { day: "numeric", month: "short", ...(t.getFullYear() !== today.getFullYear() ? { year: "2-digit" } : {}) });
-}
+/** Short time for lists (S15): the shared formatter (lib/format). Kept as names other files import. */
+export function relativeTime(iso: string, now = Date.now()): string { return formatDate(iso, { now }); }
+export function shortTime(iso: string, now = Date.now()): string { return formatDate(iso, { now }); }
 
 export function unreadLabel(c: Pick<ChatConversation, "unread" | "unread_capped">): string {
   return `${c.unread}${c.unread_capped ? "+" : ""}`;
@@ -65,7 +43,7 @@ export function ChatPreviewCard({ c, focused, onOpen }: { c: ChatConversation; f
   const muted = isMuted(c);
   const details = detailsHref(c);
   const avatar = <Avatar name={c.title} size="lg" userId={c.kind === "dm" && c.user_ids.length === 1 ? c.user_ids[0] : null}
-    shape={c.kind === "group" ? "square" : "round"} />;
+    kind={c.kind === "group" ? "group" : "person"} />;
   return (
     <article className={`inbox-row${c.unread ? " unread" : ""}${muted ? " is-muted" : ""}`} aria-labelledby={titleId}
       data-conversation={c.conversation_id} data-focused={focused ? "true" : undefined} tabIndex={focused ? -1 : undefined}>
@@ -73,7 +51,7 @@ export function ChatPreviewCard({ c, focused, onOpen }: { c: ChatConversation; f
       <div className="inbox-main">
         <div className="inbox-top">
           <h3 id={titleId} className="inbox-name">{c.title}</h3>
-          {last?.at && <time className="inbox-time" dateTime={last.at} title={new Date(last.at).toLocaleString()}>{shortTime(last.at)}</time>}
+          {last?.at && <time className="inbox-time" dateTime={last.at} title={formatAbsolute(last.at)}>{shortTime(last.at)}</time>}
         </div>
         <div className="inbox-bottom">
           {last ? (

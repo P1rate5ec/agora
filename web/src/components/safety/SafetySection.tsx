@@ -1,4 +1,6 @@
 "use client";
+import { Select } from "@/components/kit/Select";
+import { formatDay } from "@/lib/format";
 import { useState } from "react";
 import Link from "next/link";
 import { ConfirmButton } from "@/components/Confirm";
@@ -68,7 +70,7 @@ function PeopleList({ title, empty, load, remove, action, note, question }: {
 
 function expiry(iso: string | null): string {
   if (!iso) return "until you remove it";
-  return `until ${new Date(iso).toLocaleDateString()}`;
+  return `until ${formatDay(iso)}`;
 }
 
 function MutedWords() {
@@ -114,9 +116,7 @@ function MutedWords() {
         </div>
         <div className="field">
           <label htmlFor="mw-duration">For how long</label>
-          <select id="mw-duration" value={duration} onChange={(e) => setDuration(e.target.value as MuteDuration)}>
-            {DURATIONS.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
-          </select>
+          <Select id="mw-duration" value={duration} onChange={(v) => setDuration(v as MuteDuration)} options={DURATIONS.map((d) => ({ value: String(d.value), label: d.label }))} />
         </div>
         <button type="submit" className="btn btn-sm btn-primary" disabled={!phrase.trim()}>Mute word</button>
       </form>
@@ -151,10 +151,7 @@ function ContactPrefsForm() {
       )}
       <div className="field">
         <label htmlFor="contact-outside">Requests from anyone else</label>
-        <select id="contact-outside" value={p?.outside ?? "filter"} onChange={(e) => void save({ outside: e.target.value as ContactOutside })}>
-          <option value="filter">Put them in my filtered requests</option>
-          <option value="refuse">Don&apos;t let them send one</option>
-        </select>
+        <Select id="contact-outside" value={p?.outside ?? "filter"} onChange={(v) => void save({ outside: v as ContactOutside })} options={[{ value: "filter", label: "Put them in my filtered requests" }, { value: "refuse", label: <>Don&apos;t let them send one</> }]} />
       </div>
       <p role="status" className="small muted" style={{ margin: 0 }}>{msg}</p>
     </fieldset>

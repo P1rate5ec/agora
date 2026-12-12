@@ -12,6 +12,7 @@ import { ProfileEditor } from "../../ProfileEditor";
 import { VisibilitySelect } from "../../VisibilitySelect";
 import { SettingsNav } from "../../settings/SettingsNav";
 import { Switch } from "../../settings/SettingsForms";
+import { chooseOption } from "@/test/select";
 
 const replace = vi.hoisted(() => vi.fn());
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace }), usePathname: () => "/profile", useSearchParams: () => new URLSearchParams(), useParams: () => ({}) }));
@@ -62,7 +63,7 @@ describe("ProfileEditor", () => {
     render(<><Toaster /><ProfileEditor initial={me} onSaved={onSaved} onCancel={() => undefined} /></>);
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     await user.type(screen.getByLabelText("Bio"), " Hello.");
-    await user.selectOptions(screen.getByLabelText("Who can see Bio"), "private");
+    await chooseOption(screen.getByLabelText("Who can see Bio"), "private", user);
     expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());

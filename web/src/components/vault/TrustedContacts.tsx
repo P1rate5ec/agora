@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useEffect, useState, type FormEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { requests, type Connection } from "@/lib/api/requests";
@@ -100,9 +101,7 @@ export function TrustedContacts({ backup, recoveryKey, userId }: { backup: Store
           {picked.length >= MIN && (
             <div className="field">
               <label htmlFor="vr-threshold">How many must approve</label>
-              <select id="vr-threshold" value={t} onChange={(e) => setThreshold(Number(e.target.value))}>
-                {Array.from({ length: picked.length - 1 }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{n} of {picked.length}</option>)}
-              </select>
+              <Select id="vr-threshold" value={String(t)} onChange={(v) => setThreshold(Number(v))} options={Array.from({ length: picked.length - 1 }, (_, i) => i + 2).map((n) => ({ value: String(n), label: <>{n} of {picked.length}</> }))} />
             </div>
           )}
           {!recoveryKey && (

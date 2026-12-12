@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api/http";
@@ -29,7 +30,7 @@ export function WaitlistForm() {
   const [emailHint, setEmailHint] = useState(false);
   const doneRef = useRef<HTMLHeadingElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
-  const fieldRef = useRef<HTMLSelectElement>(null);
+  const fieldRef = useRef<HTMLButtonElement>(null);
   const otherRef = useRef<HTMLInputElement>(null);
   const consentRef = useRef<HTMLInputElement>(null);
 
@@ -131,11 +132,7 @@ export function WaitlistForm() {
       </div>
       <div className="field">
         <label htmlFor="wl-field">{w.field}</label>
-        <select id="wl-field" ref={fieldRef} value={field} onChange={(e) => setField(e.target.value)} required
-          aria-invalid={err("field") || undefined} aria-describedby={describedBy("field")}>
-          <option value="">{w.fieldChoose}</option>
-          {s.fields.map((f) => <option key={f.key} value={f.key}>{f.label[lang]}</option>)}
-        </select>
+        <Select id="wl-field" ref={fieldRef} value={field} onChange={(v) => setField(v)} required aria-invalid={err("field") || undefined} aria-describedby={describedBy("field")} options={[{ value: "", label: w.fieldChoose }, ...s.fields.map((f) => ({ value: String(f.key), label: f.label[lang] }))]} />
       </div>
       {field === "other" && (
         <div className="field">

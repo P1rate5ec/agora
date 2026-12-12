@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useState, type FormEvent } from "react";
 import { securemsg, type SecureConfig, type Suite } from "@/lib/api/securemsg";
 import { SecureDevice, hasDevice } from "@/lib/securemsg/client";
@@ -79,9 +80,7 @@ export function DeviceSetup({ userId, config, store, onReady }: {
         Choose a passphrase you will remember: if you lose it, messages on this device cannot be recovered by anyone, including Agora.</p>
       {modes.length > 1 && (
         <div className="field"><label htmlFor="sm-mode">Encryption</label>
-          <select id="sm-mode" value={mode} onChange={(e) => setMode(e.target.value as Suite)}>
-            {modes.map((m) => <option key={m} value={m}>{MODE_LABELS[m]}</option>)}
-          </select>
+          <Select id="sm-mode" value={mode} onChange={(v) => setMode(v as Suite)} options={modes.map((m) => ({ value: String(m), label: MODE_LABELS[m] }))} />
           <span className="small muted">You can only message people whose devices use the same kind of encryption.</span>
         </div>
       )}

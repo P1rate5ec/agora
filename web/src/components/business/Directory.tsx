@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import Link from "next/link";
 import { useState } from "react";
 import { Async } from "@/components/ui";
@@ -15,16 +16,11 @@ export function Directory() {
     <>
       <div className={s.filters}>
         <div className="field"><label htmlFor="biz-kind">Type</label>
-          <select id="biz-kind" value={kind} onChange={(e) => setKind(e.target.value)}>
-            <option value="">All</option><option value="startup">Startups</option><option value="business">Businesses</option>
-          </select></div>
+          <Select id="biz-kind" value={kind} onChange={(v) => setKind(v)} options={[{ value: "", label: "All" }, { value: "startup", label: "Startups" }, { value: "business", label: "Businesses" }]} /></div>
         <div className="field"><label htmlFor="biz-field">Field</label>
           <input id="biz-field" type="search" value={field} onChange={(e) => setField(e.target.value)} placeholder="e.g. Ecology" /></div>
         <div className="field"><label htmlFor="biz-looking">Looking for</label>
-          <select id="biz-looking" value={lookingFor} onChange={(e) => setLookingFor(e.target.value)}>
-            <option value="">Anything</option>
-            {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
-          </select></div>
+          <Select id="biz-looking" value={lookingFor} onChange={(v) => setLookingFor(v)} options={[{ value: "", label: "Anything" }, ...(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => ({ value: String(c), label: CATEGORY_LABEL[c] }))]} /></div>
       </div>
       <Async state={st} empty={(d) => d.length === 0}>
         {(orgs) => (

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { CodeBlock, CodeText, splitFences, loadHighlighter, highlightToHtml } from "@/components/CodeBlock";
 import { CodePrefsSection } from "@/components/CodePrefs";
 import { DEFAULT_CODE_PREFS, getCodePrefs, setCodePrefs } from "@/lib/codePrefs";
+import { chooseOption, selectValue } from "@/test/select";
 
 describe("codePrefs", () => {
   it("defaults to Agora Dusk and JetBrains Mono, and ignores unknown or broken values", () => {
@@ -76,13 +77,13 @@ describe("Settings > Code", () => {
     const user = userEvent.setup();
     const { container } = render(<CodePrefsSection />);
     expect(screen.getByRole("heading", { name: "Code" })).toBeInTheDocument();
-    const scheme = screen.getByLabelText("Colour scheme") as HTMLSelectElement;
-    const font = screen.getByLabelText("Code font") as HTMLSelectElement;
-    expect(scheme.value).toBe("agora-dusk-auto");
-    expect(font.value).toBe("jetbrains-mono");
+    const scheme = screen.getByLabelText("Colour scheme");
+    const font = screen.getByLabelText("Code font");
+    expect(selectValue(scheme)).toBe("agora-dusk-auto");
+    expect(selectValue(font)).toBe("jetbrains-mono");
 
-    await user.selectOptions(scheme, "catppuccin-mocha");
-    await user.selectOptions(font, "ibm-plex-mono");
+    await chooseOption(scheme, "catppuccin-mocha", user);
+    await chooseOption(font, "ibm-plex-mono", user);
     expect(getCodePrefs()).toEqual({ scheme: "catppuccin-mocha", font: "ibm-plex-mono" });
     const preview = container.querySelector("figure.agora-code") as HTMLElement;
     expect(preview.getAttribute("data-code-theme")).toBe("catppuccin-mocha");
@@ -90,6 +91,6 @@ describe("Settings > Code", () => {
 
     await user.click(screen.getByRole("button", { name: "Reset to Agora Dusk" }));
     expect(getCodePrefs()).toEqual(DEFAULT_CODE_PREFS);
-    expect(scheme.value).toBe("agora-dusk-auto");
+    expect(selectValue(scheme)).toBe("agora-dusk-auto");
   });
 });

@@ -1,4 +1,5 @@
 "use client";
+import { formatClock } from "@/lib/format";
 import { useCallback, useEffect, useState } from "react";
 import { checkHealth, type HealthReport, type PartState } from "@/lib/api/support";
 
@@ -47,7 +48,7 @@ export function StatusBoard() {
             ))}
           </ul>
           <div className="row">
-            <span className="small muted">Last checked <time dateTime={report.checkedAt}>{new Date(report.checkedAt).toLocaleTimeString()}</time></span>
+            <span className="small muted">Last checked <time dateTime={report.checkedAt}>{formatClock(report.checkedAt)}</time></span>
             <button type="button" className="btn btn-sm" onClick={() => void load()} disabled={busy}>Check again</button>
           </div>
         </>

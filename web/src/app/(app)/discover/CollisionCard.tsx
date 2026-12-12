@@ -30,7 +30,7 @@ export function CollisionCard({ st, busy, onToggle }: { st: CollisionState; busy
   const href = `/profile/${encodeURIComponent(c.user_id)}`;
   return (
     <section className="dc-cotw" aria-labelledby="cotw">
-      <p className="dc-eyebrow"><Glyph k="bridge" size="sm" />Collision of the Week<span className="dc-week">{c.week}</span></p>
+      <p className="dc-eyebrow"><Glyph k="bridge" size="sm" />Collision of the Week<span className="dc-week">This week</span></p>
       <div className="dc-cotw-body">
         <Avatar name={c.display_name} userId={c.user_id} size={phone ? "md" : "lg"} ring />
         <div className="dc-who">

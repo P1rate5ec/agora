@@ -6,6 +6,7 @@ import { groups, requests } from "@/lib/api";
 import { search } from "@/lib/api/search";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
+import { chooseOption } from "@/test/select";
 
 beforeEach(() => { setMockMode(true); resetMock(); });
 afterEach(() => { setMockMode(null); vi.restoreAllMocks(); });
@@ -82,8 +83,7 @@ describe("group membership", () => {
     const invite = vi.spyOn(groups, "invite").mockResolvedValue({});
     const decide = vi.spyOn(groups, "decideJoin").mockResolvedValue({});
     render(<GroupAdminPanel groupId="g1" members={[]} onChange={() => {}} />);
-    await screen.findByRole("option", { name: "Bea" });
-    await userEvent.selectOptions(screen.getByLabelText("Connection to invite"), "u_bea");
+    await vi.waitFor(() => chooseOption(screen.getByLabelText("Connection to invite"), "u_bea"));
     await userEvent.click(screen.getByRole("button", { name: "Invite" }));
     expect(invite).toHaveBeenCalledWith("g1", "u_bea");
     await userEvent.click(await screen.findByRole("button", { name: "Approve" }));

@@ -1,4 +1,6 @@
 "use client";
+import { Select } from "@/components/kit/Select";
+import { formatDay } from "@/lib/format";
 import { useState } from "react";
 import { Async, timeAgo } from "@/components/ui";
 import { useApi } from "@/lib/useApi";
@@ -46,16 +48,11 @@ export function SupportQueue() {
       <div className="row">
         <div className="field">
           <label htmlFor="sq-status">Show</label>
-          <select id="sq-status" value={status} onChange={(e) => setStatus(e.target.value as TicketStatus | "")} style={{ width: "auto" }}>
-            {STATUS_FILTERS.map((s) => <option key={s.label} value={s.value}>{s.label}</option>)}
-          </select>
+          <Select id="sq-status" value={status} onChange={(v) => setStatus(v as TicketStatus | "")} options={STATUS_FILTERS.map((s) => ({ value: String(s.value), label: s.label }))} />
         </div>
         <div className="field">
           <label htmlFor="sq-cat">Topic</label>
-          <select id="sq-cat" value={category} onChange={(e) => setCategory(e.target.value as SupportCategory | "")} style={{ width: "auto" }}>
-            <option value="">All topics</option>
-            {SUPPORT_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c].split(" (")[0]}</option>)}
-          </select>
+          <Select id="sq-cat" value={category} onChange={(v) => setCategory(v as SupportCategory | "")} options={[{ value: "", label: "All topics" }, ...SUPPORT_CATEGORIES.map((c) => ({ value: String(c), label: CATEGORY_LABELS[c].split(" (")[0] }))]} />
         </div>
       </div>
       {stepUp ? <StaffStepUp /> : <Async state={q} empty={(d) => d.length === 0}>
@@ -70,7 +67,7 @@ export function SupportQueue() {
               </div>
               <span className="row small muted">
                 <span>{STATUS_LABELS[t.status]}</span>
-                {t.due_by && <span>Due {new Date(t.due_by).toLocaleDateString()}</span>}
+                {t.due_by && <span>Due {formatDay(t.due_by)}</span>}
                 {t.last_activity_at && <span>{timeAgo(t.last_activity_at)}</span>}
               </span>
             </div>
@@ -82,11 +79,7 @@ export function SupportQueue() {
                 <TicketThread ticket={open} staff onReply={async (b) => update(await support.staffReply(t.id, b, replyStatus))} />
                 <div className="row">
                   <label htmlFor={`sq-after-${t.id}`} className="small">After replying, mark as</label>
-                  <select id={`sq-after-${t.id}`} value={replyStatus} onChange={(e) => setReplyStatus(e.target.value as TicketStatus)} style={{ width: "auto" }}>
-                    <option value="waiting">Waiting on member</option>
-                    <option value="closed">Closed</option>
-                    <option value="open">Still waiting on staff</option>
-                  </select>
+                  <Select id={`sq-after-${t.id}`} value={replyStatus} onChange={(v) => setReplyStatus(v as TicketStatus)} options={[{ value: "waiting", label: "Waiting on member" }, { value: "closed", label: "Closed" }, { value: "open", label: "Still waiting on staff" }]} />
                   {open.status !== "closed" && (
                     <button type="button" className="btn btn-sm" onClick={async () => update(await support.setStatus(t.id, "closed"))}>Close without reply</button>
                   )}

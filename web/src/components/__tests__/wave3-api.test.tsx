@@ -22,6 +22,7 @@ import { DeliveryProblems } from "../staff/DeliveryProblems";
 import { SearchResultsView } from "../search/SearchResults";
 import CommunityReviewPage from "@/app/(app)/questions/review/page";
 import ManageCommunityPage from "@/app/(app)/questions/communities/[slug]/page";
+import { chooseOption } from "@/test/select";
 
 const nav = { slug: "replication" };
 vi.mock("next/navigation", () => ({
@@ -42,7 +43,7 @@ describe("profile picture visibility", () => {
     const select = await screen.findByRole("combobox", { name: "Who can see your picture" });
     expect(select).toHaveValue("matches");
     expect(screen.getByText(/New pictures are visible to your connections only until you change this/)).toBeInTheDocument();
-    await user.selectOptions(select, "public");
+    await chooseOption(select, "public", user);
     expect(select).toHaveValue("public");
     expect((await avatars.photoVisibility()).photo_visibility).toBe("public");
     await user.click(screen.getByRole("button", { name: /What the levels mean/ }));
@@ -55,7 +56,7 @@ describe("profile picture visibility", () => {
     const user = userEvent.setup();
     render(<><Toaster /><PhotoVisibilityControl userId="u_ada" /></>);
     const select = await screen.findByRole("combobox", { name: "Who can see your picture" });
-    await user.selectOptions(select, "private");
+    await chooseOption(select, "private", user);
     expect(await screen.findByText("Too many changes. Wait a moment.")).toBeInTheDocument();
     expect(select).toHaveValue("matches");
   });

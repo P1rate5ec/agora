@@ -14,7 +14,7 @@ const PREVIEW = 6;
 function MemberRow({ m }: { m: GroupMember }) {
   return (
     <li className="mrow">
-      <Avatar name={m.display_name} userId={m.is_agent ? null : m.user_id} size="md" />
+      <Avatar name={m.display_name} userId={m.is_agent ? null : m.user_id} kind={m.is_agent ? "agent" : "person"} size="md" />
       <span className="mrow-name">
         {m.is_agent ? m.display_name : <Link href={`/profile/${encodeURIComponent(m.user_id)}`}>{m.display_name}</Link>}
       </span>
@@ -32,7 +32,7 @@ export function GroupMembers({ state }: { state: ApiState<GroupMember[]> }) {
         <h2 id="members-h" style={{ margin: 0 }}>Members</h2>
         {state.data && state.data.length > 0 && (
           <span className="faces" aria-hidden="true">
-            {state.data.slice(0, 4).map((m) => <Avatar key={m.user_id} name={m.display_name} userId={m.is_agent ? null : m.user_id} size="sm" />)}
+            {state.data.slice(0, 4).map((m) => <Avatar key={m.user_id} name={m.display_name} userId={m.is_agent ? null : m.user_id} kind={m.is_agent ? "agent" : "person"} size="sm" />)}
             {state.data.length > 4 && <span className="faces-more">+{state.data.length - 4}</span>}
           </span>
         )}

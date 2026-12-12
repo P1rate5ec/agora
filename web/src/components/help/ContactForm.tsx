@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import Link from "next/link";
 import { useState } from "react";
 import { Skeleton } from "@/components/kit";
@@ -57,10 +58,7 @@ export function ContactForm() {
       {signedIn ? (
         <div className="field">
           <label htmlFor="ct-cat">Topic</label>
-          <select id="ct-cat" value={category} onChange={(e) => setCategory(e.target.value as SupportCategory)} required>
-            <option value="">Choose a topic</option>
-            {SUPPORT_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
-          </select>
+          <Select id="ct-cat" value={category} onChange={(v) => setCategory(v as SupportCategory)} required options={[{ value: "", label: "Choose a topic" }, ...SUPPORT_CATEGORIES.map((c) => ({ value: String(c), label: CATEGORY_LABELS[c] }))]} />
           {category === "safety" && (
             <span className="hint">To report a specific person or post, use the report button next to it. If you’re in danger, contact local emergency services.</span>
           )}

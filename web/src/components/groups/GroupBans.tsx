@@ -1,5 +1,6 @@
 "use client";
 // Admin: remove or ban a member, and lift bans (third-pass N14: the group remembers removals and bans).
+import { Select } from "@/components/kit/Select";
 import { useState, type FormEvent } from "react";
 import { groups, type GroupMember } from "@/lib/api/groups";
 import { useApi } from "@/lib/useApi";
@@ -43,10 +44,7 @@ export function GroupBans({ groupId, members, onChange }: { groupId: string; mem
       <h3 id="bans-h" style={{ margin: 0 }}>Remove or ban</h3>
       <form className="row" onSubmit={(e) => act("remove", e)} aria-label="Remove or ban a member">
         <label htmlFor={`ban-pick-${groupId}`} className="sr-only">Member</label>
-        <select id={`ban-pick-${groupId}`} value={pick} onChange={(e) => setPick(e.target.value)}>
-          <option value="">{candidates.length ? "Choose a member" : "No members to remove"}</option>
-          {candidates.map((m) => <option key={m.user_id} value={m.user_id}>{m.display_name}</option>)}
-        </select>
+        <Select id={`ban-pick-${groupId}`} value={pick} onChange={(v) => setPick(v)} options={[{ value: "", label: candidates.length ? "Choose a member" : "No members to remove" }, ...candidates.map((m) => ({ value: String(m.user_id), label: m.display_name }))]} />
         <button type="submit" className="btn btn-sm" disabled={!pick}>Remove</button>
         <button type="button" className="btn btn-sm btn-danger" disabled={!pick} onClick={() => act("ban")}>Ban</button>
       </form>

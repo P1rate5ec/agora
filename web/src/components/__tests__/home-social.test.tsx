@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { mockDb, resetMock } from "@/lib/api/mock/router";
@@ -9,6 +9,7 @@ import HomePage from "@/app/(app)/home/page";
 import PostPage from "@/app/(app)/home/post/[id]/page";
 import { Composer } from "../feed/Composer";
 import { Toaster, clearToasts } from "../kit";
+import { chooseOption } from "@/test/select";
 
 const push = vi.fn();
 let params: Record<string, string> = {};
@@ -122,7 +123,7 @@ describe("Composer", () => {
     expect(screen.getByRole("button", { name: "Post" })).toBeDisabled();
     expect(screen.getByText(/Every photo needs a description/)).toBeInTheDocument();
     await user.type(screen.getByLabelText("Describe photo 1 (ALT text, required)"), "Agarose gel, six lanes");
-    await user.selectOptions(screen.getByLabelText("Who can see this"), "private");
+    await chooseOption(screen.getByLabelText("Who can see this"), "private", user);
     expect(screen.getByText(/Only your followers and the people you mention/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Post" }));
     await vi.waitFor(() => expect(posted).toHaveBeenCalled());
@@ -157,8 +158,9 @@ describe("Composer", () => {
   it("a reply cannot pick a wider audience than its parent", () => {
     render(<Composer replyTo="s1" parentAudience="private" onPosted={vi.fn()} />);
     const sel = screen.getByLabelText("Who can see this");
-    expect(within(sel).getByRole("option", { name: "Public" })).toBeDisabled();
-    expect(sel).toHaveValue("private");
+    expect(sel).toHaveAttribute("data-value", "private");
+    fireEvent.click(sel);
+    expect(screen.getByRole("option", { name: "Public" })).toHaveAttribute("aria-disabled", "true");
   });
 });
 

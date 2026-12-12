@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useState, type FormEvent } from "react";
 import { probePath, type Feature, type ItemAction, type Section } from "@/lib/features";
 import { buildBody, fillBody, fillPath, isFeatureDisabled, toItems, tools, type Item } from "@/lib/api/tools";
@@ -33,10 +34,7 @@ export function GroupPicker({ value, onChange }: { value: string; onChange: (id:
   return (
     <div className="field" style={{ maxWidth: 360, marginBottom: 16 }}>
       <label htmlFor="group-picker">Group</label>
-      <select id="group-picker" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{state.loading ? "Loading…" : "Choose a group"}</option>
-        {list.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-      </select>
+      <Select id="group-picker" value={value} onChange={(v) => onChange(v)} options={[{ value: "", label: state.loading ? "Loading…" : "Choose a group" }, ...list.map((g) => ({ value: String(g.id), label: g.name }))]} />
     </div>
   );
 }

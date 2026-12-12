@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useState } from "react";
 import { Async } from "@/components/ui";
 import { business, CATEGORY_LABEL, STAGE_LABEL, type Category, type Org } from "@/lib/api/business";
@@ -25,9 +26,7 @@ function NewBrief({ slug, onDone }: { slug: string; onDone: () => void }) {
   return (
     <form className="stack" onSubmit={submit} aria-label="Post a brief">
       <div className="field"><label htmlFor="brief-cat">Kind</label>
-        <select id="brief-cat" value={category} onChange={(e) => setCategory(e.target.value as Category)}>
-          {(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>)}
-        </select></div>
+        <Select id="brief-cat" value={category} onChange={(v) => setCategory(v as Category)} options={(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => ({ value: String(c), label: CATEGORY_LABEL[c] }))} /></div>
       <div className="field"><label htmlFor="brief-title">Title</label>
         <input id="brief-title" type="text" required minLength={4} maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} /></div>
       <div className="field"><label htmlFor="brief-body">What you need</label>

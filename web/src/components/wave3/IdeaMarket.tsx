@@ -1,4 +1,6 @@
 "use client";
+import { Select } from "@/components/kit/Select";
+import { formatDay } from "@/lib/format";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { DEFAULT_TERMS, ideaMarket, type Idea, type IdeaMatch, type PriorArtResult } from "@/lib/api/wave3";
@@ -159,8 +161,7 @@ function ScoreForm({ id, onDone }: { id: string; onDone: () => void }) {
       <p className="muted">You must be a human expert sharing one of the idea&apos;s fields. Re-submitting replaces your score.</p>
       {(["novelty", "specificity", "feasibility"] as const).map((k) => (
         <div className="field" key={k}><label htmlFor={`sc-${k}`}>{k} (1 to 5)</label>
-          <select id={`sc-${k}`} value={v[k]} onChange={(e) => setV({ ...v, [k]: Number(e.target.value) })}>
-            {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}</select></div>))}
+          <Select id={`sc-${k}`} value={String(v[k])} onChange={(n) => setV({ ...v, [k]: Number(n) })} options={[1, 2, 3, 4, 5].map((n) => ({ value: String(n), label: n }))} /></div>))}
       <div className="field"><label htmlFor="sc-note">Note (optional)</label><textarea id="sc-note" rows={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} /></div>
       {err && <ApiProblem error={err} what="Scoring" />}
       {ok && <p role="status" className="notice">Score saved.</p>}
@@ -181,7 +182,7 @@ function PriorArtBox({ id, current, onDone }: { id: string; current?: Idea["prio
       {err && <ApiProblem error={err} what="Prior art" />}
       {pa && pa.novelty !== undefined && (
         <div>
-          <p>Novelty {Math.round(pa.novelty * 100)}%{pa.checked_at ? `, checked ${new Date(pa.checked_at).toLocaleDateString()}` : ""}.</p>
+          <p>Novelty {Math.round(pa.novelty * 100)}%{pa.checked_at ? `, checked ${formatDay(pa.checked_at)}` : ""}.</p>
           {pa.basis && <p className="muted">{pa.basis}</p>}
           {pa.similar?.length ? <ul>{pa.similar.map((x, i) => <li key={i}>{x.title} ({x.source}, similarity {x.score})</li>)}</ul> : <p className="muted">Nothing similar found.</p>}
         </div>)}

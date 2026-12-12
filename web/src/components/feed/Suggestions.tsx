@@ -62,7 +62,7 @@ function SuggestedGroup({ g }: { g: { group_id: string; name: string; status_id?
   }
   return (
     <li className="home-sugg-row home-sugg-group">
-      <Avatar name={g.name} size="sm" />
+      <Avatar name={g.name} size="sm" kind="group" />
       <span className="home-sugg-text">
         <span>{g.name}</span>
         <span className="home-sugg-why">{t("home.group")}</span>

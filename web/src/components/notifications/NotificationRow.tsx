@@ -1,4 +1,5 @@
 "use client";
+import { formatAbsolute } from "@/lib/format";
 import Link from "next/link";
 import { notificationLink, type Notification } from "@/lib/api/notifications";
 import { Glyph } from "@/components/Glyph";
@@ -30,7 +31,7 @@ export function NotificationRow({ n, onOpen, onRead }: { n: Notification; onOpen
         <p className="notif-title" id={`nt-${n.id}`}>{n.title}{!n.read && <span className="sr-only">{t("notif.unread")}</span>}</p>
         {n.body && <p className="notif-body note-body">{n.body}</p>}
         <p className="notif-meta">
-          {t(SOURCE_LABEL[n.source])} · <time dateTime={n.created_at} title={new Date(n.created_at).toLocaleString()}>{shortTime(n.created_at)}</time>
+          {t(SOURCE_LABEL[n.source])} · <time dateTime={n.created_at} title={formatAbsolute(n.created_at)}>{shortTime(n.created_at)}</time>
         </p>
       </div>
       {!n.read && (

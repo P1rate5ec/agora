@@ -1,5 +1,7 @@
 "use client";
 // Admin: signed, expiring, revocable invite links (Kimi M10, plan Phase 2 item 5) and the group's visibility.
+import { Select } from "@/components/kit/Select";
+import { formatDay } from "@/lib/format";
 import { useState, type FormEvent } from "react";
 import { groups, type GroupVisibility, type InviteLink } from "@/lib/api/groups";
 import { groupJoinLink, inviteLinkUrl } from "@/lib/groupLink";
@@ -65,14 +67,10 @@ export function InviteLinks({ groupId }: { groupId: string }) {
       </p>
       <form className="row" onSubmit={create} aria-label="Create an invite link">
         <label className="small">Uses{" "}
-          <select value={uses} onChange={(e) => setUses(Number(e.target.value))}>
-            {USES.map((u) => <option key={u} value={u}>{u === 1 ? "Single use" : `Up to ${u} people`}</option>)}
-          </select>
+          <Select value={String(uses)} onChange={(v) => setUses(Number(v))} options={USES.map((u) => ({ value: String(u), label: u === 1 ? "Single use" : `Up to ${u} people` }))} />
         </label>
         <label className="small">Expires after{" "}
-          <select value={hours} onChange={(e) => setHours(Number(e.target.value))}>
-            {EXPIRY.map((x) => <option key={x.hours} value={x.hours}>{x.label}</option>)}
-          </select>
+          <Select value={String(hours)} onChange={(v) => setHours(Number(v))} options={EXPIRY.map((x) => ({ value: String(x.hours), label: x.label }))} />
         </label>
         <button className="btn btn-sm btn-primary" type="submit" disabled={busy}>{busy ? "Creating…" : "Create link"}</button>
       </form>
@@ -96,7 +94,7 @@ export function InviteLinks({ groupId }: { groupId: string }) {
                 <div className="row">
                   <span className="tag" data-status={l.status}>{STATUS_TEXT[l.status]}</span>
                   <span className="small muted">
-                    {l.uses} of {l.max_uses} {l.max_uses === 1 ? "use" : "uses"} · expires {new Date(l.expires_at).toLocaleDateString()}
+                    {l.uses} of {l.max_uses} {l.max_uses === 1 ? "use" : "uses"} · expires {formatDay(l.expires_at)}
                   </span>
                 </div>
                 {l.status === "active" && (
