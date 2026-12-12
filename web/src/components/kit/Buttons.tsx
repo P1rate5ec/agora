@@ -1,0 +1,54 @@
+"use client";
+import Link from "next/link";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Glyph } from "../Glyph";
+import type { GlyphName } from "@/lib/glyphs";
+
+type IconSpec = GlyphName | ReactNode;
+const renderIcon = (icon: IconSpec, size: "sm" | "md" | "lg" = "md") =>
+  typeof icon === "string" ? <Glyph k={icon as GlyphName} size={size} /> : <span aria-hidden="true" className="kit-icon">{icon}</span>;
+
+export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
+  /** Accessible name (required: the button shows only an icon). Also the hover tooltip. */
+  label: string;
+  /** A glyph name from lib/glyphs (rendered as the kanji) or any decorative node (an inline SVG, "×"). */
+  icon: IconSpec;
+  variant?: "ghost" | "outline" | "filled";
+  /** Toggle buttons: sets aria-pressed. */
+  pressed?: boolean;
+  /** Optional count shown beside the icon (likes, replies); the label should include it for screen readers. */
+  count?: number;
+}
+
+/** Icon-only button with a 44x44 minimum target, an accessible name and press feedback. */
+export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
+  { label, icon, variant = "ghost", pressed, count, className, type = "button", ...rest }, ref,
+) {
+  return (
+    <button ref={ref} type={type} aria-label={label} title={label} aria-pressed={pressed}
+      className={`kit-icon-btn kit-icon-btn-${variant}${count !== undefined ? " has-count" : ""}${className ? ` ${className}` : ""}`} {...rest}>
+      {renderIcon(icon)}
+      {count !== undefined && <span className="kit-count" aria-hidden="true">{count}</span>}
+    </button>
+  );
+});
+
+/** Link styled as an icon button (same 44x44 target and accessible name). */
+export function IconLink({ href, label, icon, className }: { href: string; label: string; icon: IconSpec; className?: string }) {
+  return (
+    <Link href={href} aria-label={label} title={label} className={`kit-icon-btn kit-icon-btn-ghost${className ? ` ${className}` : ""}`}>
+      {renderIcon(icon)}
+    </Link>
+  );
+}
+
+/** Floating action button (redesign 3.1): a 56px circle bottom-right, above the phone bottom nav and the safe area.
+ * `extended` also shows the label as text. Pass `href` for a link, else `onClick`. One per screen. */
+export function Fab({ label, icon = "voice", onClick, href, extended = false, className }: {
+  label: string; icon?: IconSpec; onClick?: () => void; href?: string; extended?: boolean; className?: string;
+}) {
+  const cls = `kit-fab${extended ? " kit-fab-extended" : ""}${className ? ` ${className}` : ""}`;
+  const inner = <>{renderIcon(icon, "lg")}{extended && <span className="kit-fab-label">{label}</span>}</>;
+  if (href) return <Link href={href} className={cls} aria-label={extended ? undefined : label} title={label}>{inner}</Link>;
+  return <button type="button" className={cls} onClick={onClick} aria-label={extended ? undefined : label} title={label}>{inner}</button>;
+}
