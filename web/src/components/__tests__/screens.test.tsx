@@ -6,6 +6,7 @@ import { mockDb, resetMock } from "@/lib/api/mock/router";
 import SignInPage from "@/app/signin/page";
 import RequestsPage from "@/app/(app)/requests/page";
 import DiscoverPage from "@/app/(app)/discover/page";
+import { Toaster } from "@/components/kit";
 import { StatusCard } from "../StatusCard";
 import { AppShell } from "../AppShell";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
@@ -44,7 +45,7 @@ describe("Requests screen", () => {
 describe("Discover screen", () => {
   it("shows the Collision of the Week and removes a skipped card", async () => {
     const user = userEvent.setup();
-    render(<DiscoverPage />);
+    render(<><Toaster /><DiscoverPage /></>);  // skip feedback is an undo toast
     expect(await screen.findByText(/Collision of the Week/)).toBeInTheDocument();
     const cards = await screen.findAllByRole("article");
     expect(cards.length).toBe(3);
