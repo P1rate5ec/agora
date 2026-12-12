@@ -163,3 +163,14 @@ class QuestionCommunityBanHandle(Base, IdMixin, TimestampMixin):
     banned_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     from_anonymous: Mapped[bool] = mapped_column(Boolean, default=False)
     inert: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class QuestionSave(Base, IdMixin, TimestampMixin):
+    """A member saved (bookmarked) a question for later. Private to that member: never counted, never shown to the
+    author or anyone else, no event or notification. In the member's export; erased with the account."""
+
+    __tablename__ = "questions_saves"
+    __table_args__ = (UniqueConstraint("question_id", "user_id", name="uq_questions_save"),)
+
+    question_id: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)

@@ -80,7 +80,8 @@ def flair(db: Session, v: Viewer, author: dict[str, Any] | None) -> dict[str, An
     return author
 
 
-def brief(db: Session, v: Viewer, q: Question, votes: dict[str, int], follows: set[str]) -> dict[str, Any]:
+def brief(db: Session, v: Viewer, q: Question, votes: dict[str, int], follows: set[str],
+          saved: set[str] | None = None) -> dict[str, Any]:
     mine = q.author_id == v.user_id
     community = _community(db, v, q.community)
     return {
@@ -90,7 +91,7 @@ def brief(db: Session, v: Viewer, q: Question, votes: dict[str, int], follows: s
         "anonymous": bool(q.anonymous), "author": flair(db, v, author_card(db, v, q.author_id, q.anonymous)),
         "status": q.status, "answer_count": q.answer_count, "score": q.score, "answered": bool(q.accepted_post_id),
         "created_at": _iso(q.created_at), "last_activity_at": _iso(q.last_activity_at), "edited_at": _iso(q.edited_at),
-        "my_vote": votes.get(q.id, 0), "following": q.id in follows, "mine": mine,
+        "my_vote": votes.get(q.id, 0), "following": q.id in follows, "saved": q.id in (saved or set()), "mine": mine,
         "removed_reason": q.removed_reason if q.status == "removed" and (mine or v.is_admin(q.community)) else None,
     }
 
@@ -167,7 +168,9 @@ def full(db: Session, v: Viewer, q: Question, sort: str = "best") -> dict[str, A
     top = [t for t in (subtree(p) for p in by_parent.get(None, [])) if t is not None]
     answers = _sort_tree([t for t in top if t["kind"] == "answer"], sort, accepted_first=True)
     replies = _sort_tree([t for t in top if t["kind"] == "reply"], sort, accepted_first=False)
-    out = brief(db, v, q, votes, follows)
+    from .saves import saved_ids
+
+    out = brief(db, v, q, votes, follows, saved_ids(db, v.user_id, [q.id]))
     mine = out["mine"]
     out.update({
         "body": q.body, "accepted_post_id": q.accepted_post_id, "answers": answers,
@@ -175,7 +178,7 @@ def full(db: Session, v: Viewer, q: Question, sort: str = "best") -> dict[str, A
         "can": {"answer": writable, "reply": writable, "edit": mine and q.status in ("open", "closed"),
                 "close": mine and q.status in ("open", "closed"), "delete": mine and q.status != "deleted",
                 "vote": not mine and q.status in ("open", "closed"), "accept": mine and q.status in ("open", "closed"),
-                "follow": q.status in ("open", "closed"),
+                "follow": q.status in ("open", "closed"), "save": q.status in ("open", "closed"),
                 "moderate": q.status != "deleted" and q.removed_by != "staff" and is_community_admin(db, v, q.community)},
     })
     return out

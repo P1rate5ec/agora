@@ -17,6 +17,7 @@ from .models import (
     QuestionCommunityRole,
     QuestionFollow,
     QuestionPost,
+    QuestionSave,
     QuestionVote,
 )
 
@@ -44,7 +45,7 @@ def author_of(db: Session, kind: str, target_id: str) -> str | None:
 
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
-    """Everything this member wrote here, with anonymity flags, plus their own votes and follows."""
+    """Everything this member wrote here, with anonymity flags, plus their own votes, follows and saves."""
     qs = db.scalars(select(Question).where(Question.author_id == user_id).order_by(Question.created_at))
     ps = db.scalars(select(QuestionPost).where(QuestionPost.author_id == user_id).order_by(QuestionPost.created_at))
     votes = db.scalars(select(QuestionVote).where(QuestionVote.user_id == user_id))
@@ -58,6 +59,7 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
                    "created_at": p.created_at.isoformat() if p.created_at else None} for p in ps],
         "votes": [{"target_kind": v.target_kind, "target_id": v.target_id, "value": v.value} for v in votes],
         "following": list(follows),
+        "saved": list(db.scalars(select(QuestionSave.question_id).where(QuestionSave.user_id == user_id))),
         "communities_joined": list(db.scalars(select(QuestionCommunityJoin.slug).where(
             QuestionCommunityJoin.user_id == user_id))),
         "community_roles": [{"slug": r.slug, "role": r.role} for r in db.scalars(
@@ -77,6 +79,8 @@ def delete_user_data(db: Session, user_id: str) -> None:
         db.delete(v)
     for f in list(db.scalars(select(QuestionFollow).where(QuestionFollow.user_id == user_id))):
         db.delete(f)
+    for s in list(db.scalars(select(QuestionSave).where(QuestionSave.user_id == user_id))):
+        db.delete(s)
     _leave_communities(db, user_id)
     db.flush()
     for kind, tid in touched:

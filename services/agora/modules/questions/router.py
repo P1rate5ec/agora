@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, require_member_human, require_moderator
 from agora.core.db import get_db
 
-from . import community_routes, listing, views
+from . import community_routes, listing, saves, views
 from . import service as svc
 from .rules import Viewer
 
@@ -168,6 +168,12 @@ def accept(question_id: str, body: AcceptIn, p: Member, db: DB) -> dict:
 @router.put("/{question_id}/follow")
 def follow(question_id: str, body: OnIn, p: Member, db: DB) -> dict:
     return {"question_id": question_id, "following": svc.follow(db, p.user_id, question_id, body.on)}
+
+
+@router.put("/{question_id}/save")
+def save(question_id: str, body: OnIn, p: Member, db: DB) -> dict:
+    """Save for later (`{on: true}`) or unsave (`{on: false}`). Private: no count, the author is never told."""
+    return {"question_id": question_id, "saved": saves.set_saved(db, p.user_id, question_id, body.on)}
 
 
 @router.post("/{question_id}/report", status_code=201)

@@ -17,12 +17,12 @@ from agora.core.ids import utcnow
 
 from . import communities as communities_mod
 from . import ranking, views
-from .models import Question, QuestionFollow
+from .models import Question, QuestionFollow, QuestionSave
 from .rules import Viewer
 
 # home = questions in communities the member joined, plus questions tagged with their profile fields (Reddit's Home);
 # my_fields = old name of home
-SCOPES = ("all", "home", "my_fields", "following", "mine", "group")
+SCOPES = ("all", "home", "my_fields", "following", "saved", "mine", "group")
 SORTS = ("hot", "new", "top", "active", "unanswered", "controversial")
 WINDOWS = {"day": timedelta(days=1), "week": timedelta(days=7), "month": timedelta(days=30),
            "year": timedelta(days=365), "all": None}
@@ -79,6 +79,8 @@ def _base(db: Session, v: Viewer, scope: str, sort: str, group_id: str | None, t
         stmt = stmt.where(Question.status.in_(("open", "closed")))
     if scope == "following":
         stmt = stmt.where(Question.id.in_(select(QuestionFollow.question_id).where(QuestionFollow.user_id == v.user_id)))
+    if scope == "saved":  # the member's own saves; rules.py still filters what they may see now
+        stmt = stmt.where(Question.id.in_(select(QuestionSave.question_id).where(QuestionSave.user_id == v.user_id)))
     if scope == "group" or group_id:
         if not group_id or not v.in_group(group_id):
             raise NotFound("group not found")
@@ -147,7 +149,10 @@ def list_questions(db: Session, user_id: str, scope: str = "all", sort: str = "h
     picked = picked[:limit]
     ids = [q.id for q in picked]
     votes, follows = views.my_votes(db, user_id, ids), views.following(db, user_id, ids)
-    return {"items": [views.brief(db, v, q, votes, follows) for q in picked],
+    from .saves import saved_ids
+
+    saved = saved_ids(db, user_id, ids)
+    return {"items": [views.brief(db, v, q, votes, follows, saved) for q in picked],
             "next_cursor": cursor + limit if more else None}
 
 

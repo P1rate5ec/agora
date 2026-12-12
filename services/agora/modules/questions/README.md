@@ -15,9 +15,12 @@ subreddits): members request them, Agora staff approve them, and each has its ow
   Replies are at most 2,000 chars. Up/down votes (one per member, never on your own), shown only as a net score.
 - The asker can mark one answer as the accepted answer ("solved"); it is pinned on top whatever the sort.
 - Follow a question (the asker follows automatically): notified of new answers. Replies notify the parent's author.
+- Save a question for later (`saves.py`, `PUT /{id}/save {on}`, list with `GET /?scope=saved`): private to the member.
+  No count anywhere, never visible to the author, no event or notification; 300/hour; in the export (`saved`) and
+  erased with the account. Saving needs a question the member may see (else 404).
 - Lists: sort `hot` (default; Reddit's formula, ranking.py), `new`, `top` and `controversial` (with `t` =
   day|week|month|year|all), `active`, `unanswered`. Scopes: `all`, `home` (questions in joined communities +
-  questions tagged with the member's profile fields; `my_fields` is an alias), `following`, `mine`, `group` (with
+  questions tagged with the member's profile fields; `my_fields` is an alias), `following`, `saved`, `mine`, `group` (with
   `group_id`). Filters `c` (a community slug), `field` (a field slug or name), `tag`, `q` (every word in title or
   body). Comment sorts: `best` (Wilson lower bound,
   default), `top`, `new`, `old`, `controversial`.
@@ -99,7 +102,7 @@ bans` ({kind, target_id, reason}) · `DELETE /communities/{slug}/bans/{ban_id}` 
 `GET /{id}?sort=` full · `PATCH /{id}` {title, body, fields, tags} · `DELETE /{id}` · `POST /{id}/close {on}` ·
 `POST /{id}/posts` {body, parent_id?, kind: answer|reply, anonymous} -> full + `post_id` · `PATCH /posts/{id}` {body} ·
 `DELETE /posts/{id}` · `PUT /{id}/vote` and `PUT /posts/{id}/vote` {value: -1|0|1} -> {target_id, score, my_vote} ·
-`PUT /{id}/accept` {post_id|null} · `PUT /{id}/follow` {on} · `POST /{id}/report`, `POST /posts/{id}/report`
+`PUT /{id}/accept` {post_id|null} · `PUT /{id}/follow` {on} · `PUT /{id}/save` {on} -> `{question_id, saved}` · `POST /{id}/report`, `POST /posts/{id}/report`
 {reason, details} · staff: `GET|POST /staff/{question|post}/{id}`.
 
 Community: `slug, name, description, fields, status, members, joined, questions, role (owner|admin|null),
@@ -108,9 +111,9 @@ for admins, `admins [{user_id, role, display_name}]`.
 
 Brief: `id, title, excerpt, fields, community {slug, name}|null, communities (same, as a list; older clients), tags, audience, group {id, name}|null, anonymous,
 author {user_id|null, display_name, anonymous, mine, career_stage?, fields?, flair?}, status (open|closed|removed|deleted),
-answer_count, score, answered, created_at, last_activity_at, edited_at, my_vote, following, mine, removed_reason`.
+answer_count, score, answered, created_at, last_activity_at, edited_at, my_vote, following, saved, mine, removed_reason`.
 Full adds `body, accepted_post_id, comment_sort, answers [post], replies [post] (on the question itself), can {answer,
-reply, edit, close, delete, vote, accept, follow, moderate}` (moderate = the viewer is an admin of its community). Post: `id, kind, parent_id, depth, body, status
+reply, edit, close, delete, vote, accept, follow, save, moderate}` (moderate = the viewer is an admin of its community). Post: `id, kind, parent_id, depth, body, status
 (visible|removed|deleted), author|null, score, my_vote, accepted, created_at, edited_at, mine, removed_reason,
 can {reply, edit, delete, vote, accept, moderate}, replies [post]`. `flair` comes from Radiants
 (`reputation.api.flair_for(db, user_ids, viewer_id)`, lazily; none when that is missing) and never on anonymous posts.
@@ -130,7 +133,7 @@ Consumes `user.deleted` (erasure). Publishes, for Radiants (Agora's karma):
 Notification kinds: `questions.answer`, `questions.reply`, `questions.accepted`, `questions.community`.
 
 ## Tables
-`questions_questions`, `questions_posts`, `questions_votes`, `questions_follows`, `questions_community_joins`,
+`questions_questions`, `questions_posts`, `questions_votes`, `questions_follows`, `questions_saves`, `questions_community_joins`,
 `questions_communities`, `questions_community_roles`, `questions_community_bans` (migration 611a8323bde3);
 `questions_posts.shadow_for` (b7d2e9a4c1f0); `questions_community_ban_handles` and
 `questions_communities.pending_edit` (c8e3f1a5d2b9).
