@@ -58,7 +58,8 @@
 .kit-fab:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: var(--radius-pill); }
 @media (max-width: 860px) { .kit-fab { bottom: calc(var(--bar-bottom) + var(--space-4)); right: calc(var(--space-4) + var(--safe-right)); } }
 /* Room so the last item of a list never ends under a FAB. */
-.content:has(.kit-fab) { padding-bottom: calc(var(--space-8) + 56px); }
+.content:has(.kit-fab:not(.home-fab)) { padding-bottom: calc(var(--space-8) + 56px); }
+@media (max-width: 860px) { .content:has(.home-fab) { padding-bottom: calc(var(--space-8) + 56px); } }
 @keyframes kit-rise { from { opacity: 0; transform: translateY(12px) scale(0.9); } }
 
 /* ---- Avatar ---- */

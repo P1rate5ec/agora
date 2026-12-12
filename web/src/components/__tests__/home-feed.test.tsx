@@ -179,9 +179,10 @@ describe("Home feed", () => {
     vi.spyOn(feed, "homeTimeline").mockResolvedValue({ items: [], feed_linked: true });
     const user = userEvent.setup();
     render(<HomePage />);
-    expect(await screen.findByText("Your feed is quiet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Discover people" })).toHaveAttribute("href", "/discover");
-    expect(screen.getByRole("button", { name: "Write a post" })).toBeInTheDocument();
+    const quiet = (await screen.findByText("Your feed is quiet")).parentElement!;
+    expect(within(quiet).getByRole("link", { name: "Discover people" })).toHaveAttribute("href", "/discover");
+    // (the phone Fab with the same name is in the DOM too, hidden by CSS above 860px)
+    expect(within(quiet).getByRole("button", { name: "Write a post" })).toBeInTheDocument();
     await user.click(screen.getByRole("tab", { name: "Saved" }));
     expect(await screen.findByText("No saved posts yet")).toBeInTheDocument();
     expect(screen.getByText(/Only you see what you save/)).toBeInTheDocument();

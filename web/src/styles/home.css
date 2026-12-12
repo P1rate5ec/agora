@@ -14,8 +14,9 @@
 .home-anchor { scroll-margin-top: var(--space-5); }
 @media (max-width: 860px) { .home-anchor { scroll-margin-top: var(--bar-top); } }
 /* Phones: the tabs sit right under the top bar (the page title already moved into it). */
-@media (max-width: 860px) { .home-main > .home-tabs:first-child, .home-main > .kit-fab:first-child + .home-anchor + .home-tabs { margin-top: calc(var(--space-4) * -1); } }
+@media (max-width: 860px) { .home-main > .home-tabs:first-child, .home-main > .kit-fab:first-child + .home-anchor + .home-tabs, .home-main > .home-compose:first-child + .kit-fab + .home-anchor + .home-tabs { margin-top: calc(var(--space-4) * -1); } }
 .home-panel { outline: none; }
+.home-panel:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
 
 /* The plain-language line under the tabs: quiet helper text, with the refresh control for mouse and keyboard. */
 .feed-note { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; margin: var(--space-1) 0 var(--space-2); }
@@ -149,7 +150,7 @@ a.pc-time:hover { color: var(--text); text-decoration: underline; }
 .cmp-text::placeholder { color: var(--muted); }
 .cmp-sheet .cmp-text { min-height: 96px; font-size: 16px; }
 .cmp:focus-within .cmp-text:focus-visible { outline: none; }
-.cmp-inline:focus-within { border-color: var(--primary); }
+.cmp-inline:focus-within { border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 35%, transparent); }
 .cmp-note { margin: 0; font-size: 12px; color: var(--muted); }
 .cmp-cw { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) var(--space-3);
   border: 1px dashed color-mix(in srgb, var(--warning) 55%, transparent); border-radius: var(--radius-md); }
@@ -229,3 +230,9 @@ a.pc-time:hover { color: var(--text); text-decoration: underline; }
   :root:not([data-motion="allow"]) :is(.feed-refresh.is-busy .kit-icon, .cmp-spin) { animation: none; }
 }
 :root[data-motion="reduce"] :is(.feed-refresh.is-busy .kit-icon, .cmp-spin) { animation: none; }
+@media (max-width: 860px) {
+  .pc .fy-why > summary, .cmp-aud select.audience, .home-sugg-row .btn { min-height: 44px; }
+}
+/* Composer placement by breakpoint (no matchMedia flash): the Fab on phones, the inline row on wider screens. */
+@media (min-width: 861px) { .home-fab { display: none; } }
+@media (max-width: 860px) { .home-compose { display: none; } }
