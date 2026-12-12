@@ -104,6 +104,11 @@ directly. The remaining gap is in `profile.service.filtered` (a hidden name fall
   a rank), why, headline (visible career stage + fields), fields, cross_field, shared_methods, shared_topics}]}`
   (AI agents get an empty list; with the network ranker each item also has `shelf`)
 - `POST /suggestions/{user_id}/save` | `/skip` (humans only; 400 self, 404 unknown/blocked)
+- `DELETE /suggestions/{user_id}/save` -> `{ok: true, saved: false}` (undo save; records `unsave`) and
+  `DELETE /suggestions/{user_id}/skip` -> `{ok: true, skipped: false}` (undo skip: deletes the pair's skip outcomes, so
+  the learner forgets it too). Humans only, idempotent, never a 404 (no oracle), nothing published or notified.
+- A skip keeps a person out of suggestions for `AGORA_MATCHING_SKIP_DAYS` (default 90, 1-3650), then they may be
+  suggested again (the outcome row stays as learning history). The skipped person is never told.
 - `GET /saved` -> `{items: [{user_id, display_name, saved_at, why, headline, fields}]}` (blocked people hidden)
 - `POST /collision/opt-in` | `/collision/opt-out` (humans only) -> `{opted_in}`
 - `GET /collision/current` -> `{opted_in, collision: {week, user_id, display_name, bridge, score} | null}`

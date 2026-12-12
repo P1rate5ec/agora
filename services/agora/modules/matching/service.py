@@ -1,12 +1,16 @@
 """Suggestions, save/skip, outcomes, people search."""
 from __future__ import annotations
 
+import os
+from datetime import timedelta
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core.db import nearest
 from agora.core.embeddings import embed_one, tokenize
 from agora.core.errors import BadRequest, NotFound
+from agora.core.ids import utcnow
 from agora.core.models import User
 
 from . import deps, network, ranking
@@ -26,9 +30,21 @@ def _active_humans(db: Session, ids: list[str]) -> dict[str, User]:
     return {u.id: u for u in rows}
 
 
+SKIP_DAYS_ENV = "AGORA_MATCHING_SKIP_DAYS"
+
+
+def skip_days() -> int:
+    """How long a skip keeps someone out of the member's suggestions (default 90 days; 1-3650)."""
+    try:
+        return min(max(int(os.environ.get(SKIP_DAYS_ENV, "90")), 1), 3650)
+    except ValueError:
+        return 90
+
+
 def _skipped_and_saved(db: Session, user_id: str) -> set[str]:
+    since = utcnow() - timedelta(days=skip_days())
     skipped = db.execute(
-        select(Outcome.other_id).where(Outcome.user_id == user_id, Outcome.kind == "skip")
+        select(Outcome.other_id).where(Outcome.user_id == user_id, Outcome.kind == "skip", Outcome.created_at >= since)
     ).scalars()
     saved = db.execute(select(Saved.other_id).where(Saved.user_id == user_id)).scalars()
     return set(skipped) | set(saved)
@@ -169,6 +185,28 @@ def skip(db: Session, user_id: str, other_id: str) -> None:
     for row in db.execute(select(Saved).where(Saved.user_id == user_id, Saved.other_id == other_id)).scalars():
         db.delete(row)
     record_outcome(db, user_id, other_id, "skip")
+
+
+def unsave(db: Session, user_id: str, other_id: str) -> bool:
+    """Remove from saved. Idempotent; no check on the other person (nothing about them is revealed or changed)."""
+    rows = list(db.execute(select(Saved).where(Saved.user_id == user_id, Saved.other_id == other_id)).scalars())
+    for row in rows:
+        db.delete(row)
+    if rows:
+        record_outcome(db, user_id, other_id, "unsave")
+    db.flush()
+    return bool(rows)
+
+
+def unskip(db: Session, user_id: str, other_id: str) -> bool:
+    """Undo a skip: the skip outcomes for this pair are deleted (the learner forgets the mistake too), so the person
+    can be suggested again. Idempotent. The skipped person is never told, either way."""
+    rows = list(db.execute(select(Outcome).where(
+        Outcome.user_id == user_id, Outcome.other_id == other_id, Outcome.kind == "skip")).scalars())
+    for row in rows:
+        db.delete(row)
+    db.flush()
+    return bool(rows)
 
 
 def saved_list(db: Session, user_id: str) -> list[dict]:

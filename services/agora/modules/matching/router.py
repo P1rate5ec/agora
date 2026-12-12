@@ -37,6 +37,20 @@ def skip_suggestion(user_id: str, p: Human, db: DB) -> dict:
     return {"ok": True}
 
 
+@router.delete("/suggestions/{user_id}/save")
+def unsave_suggestion(user_id: str, p: Human, db: DB) -> dict:
+    """Undo save. Always `{ok: true, saved: false}` (idempotent)."""
+    service.unsave(db, p.user_id, user_id)
+    return {"ok": True, "saved": False}
+
+
+@router.delete("/suggestions/{user_id}/skip")
+def unskip_suggestion(user_id: str, p: Human, db: DB) -> dict:
+    """Undo skip. Always `{ok: true, skipped: false}` (idempotent; the other person is never told)."""
+    service.unskip(db, p.user_id, user_id)
+    return {"ok": True, "skipped": False}
+
+
 @router.get("/saved")
 def get_saved(p: Anyone, db: DB) -> dict:
     return {"items": service.saved_list(db, p.user_id)}
