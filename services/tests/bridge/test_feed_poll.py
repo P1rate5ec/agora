@@ -43,7 +43,8 @@ def test_follow_and_mention_become_agora_notifications(db, make_user):
     assert [a for a, *_ in soc.asked] == ["101"]  # only members whose token Agora holds
     items = {i.kind: i for i in db.query(NotificationItem).filter_by(user_id=ann.id)}
     assert set(items) == {"feed.follow", "feed.mention"}
-    assert items["feed.mention"].body == "@ann see this" and items["feed.mention"].data["status_id"] == "s1"
+    # N12: no post text is kept in a notification, only the id to open it
+    assert items["feed.mention"].body == "" and items["feed.mention"].data["status_id"] == "s1"
     assert items["feed.follow"].title == "New follower"
     soc.inbox["101"].append(note(8, "mention", "102", at="2026-01-01T00:00:00Z", text="later"))
     assert feed_poll.poll_feed_notifications(db, now=NOW) == 1  # after the first poll, the cursor decides
