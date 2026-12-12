@@ -155,3 +155,11 @@ textarea { resize: none; field-sizing: content; max-height: 60vh; }
 @media (min-width: 861px) { .kit-narrow-only { display: none !important; } }
 .kit-tabs-after { display: flex; align-items: center; gap: var(--space-2) var(--space-3); flex-wrap: wrap; margin: var(--space-3) 0; }
 .kit-tabs-after .kit-grow { flex: 1 1 auto; }
+
+/* S17: phones show feed rows edge to edge, so the post skeleton matches: no card box, a hairline between rows. */
+@media (max-width: 680px) {
+  .kit-sk-post { border: 0; border-radius: 0; background: transparent; padding-inline: 0; border-bottom: 1px solid var(--line-1); }
+}
+/* Reduced motion: the select popover appears without movement. */
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="allow"]) .kit-select-pop { animation: none; } }
+:root[data-motion="reduce"] .kit-select-pop { animation: none; }

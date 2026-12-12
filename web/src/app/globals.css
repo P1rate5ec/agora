@@ -130,7 +130,13 @@ html, body { margin: 0; padding: 0; }
 body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 15px; line-height: 1.6;
   -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; overflow-wrap: break-word; }
 :lang(ja) { font-family: var(--jp); font-style: normal; }
-a { color: inherit; text-decoration-color: var(--line-3); text-underline-offset: 3px; }
+/* S9: names and card titles are links without underline (bold where they name someone); only inline links in running
+   text are underlined. The "underline links" accessibility setting underlines every link again. */
+a { color: inherit; text-decoration-line: none; text-decoration-color: var(--line-3); text-underline-offset: 3px; }
+:is(p, dd, blockquote, figcaption, .prose, .lead, .notice, .alert, .hint, .kit-switch-hint) a:not(.btn, .kit-icon-btn, .tag, .chip, .kit-chip),
+:where(.prose, .help-body, article) li > a:not([class]) { text-decoration-line: underline; }
+:is(strong, b, h1, h2, h3, h4, .mrow-name, .q-author, .kit-card-title) > a, a.q-author { font-weight: 600; text-decoration-line: none; }
+@media (hover: hover) { :is(strong, b, h1, h2, h3, h4, .mrow-name, .kit-card-title) > a:hover, a.q-author:hover { text-decoration-line: underline; } }
 @media (hover: hover) { a:hover { text-decoration-color: var(--primary); } }
 h1, h2, h3 { margin: 0 0 var(--space-3); font-weight: 400; }
 h1 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.1; letter-spacing: -0.04em; }

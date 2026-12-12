@@ -238,3 +238,7 @@ details.nav-group .nav { padding-left: var(--space-2); }
 @media (max-width: 360px) {
   .bottom-nav .tab-label { letter-spacing: 0.04em; }
 }
+/* N23: at 320 the six labels ran 2px apart; no tracking keeps at least 6px between them. */
+@media (max-width: 340px) {
+  .bottom-nav .tab-label { letter-spacing: 0; font-size: 9.5px; }
+}

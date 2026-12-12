@@ -52,7 +52,7 @@ function SkeletonItem({ variant, lines, size, i }: { variant: SkeletonVariant; l
       );
     case "post":
       return (
-        <div className="kit-sk-card">
+        <div className="kit-sk-card kit-sk-post">
           <div className="kit-sk-row">
             <SkeletonShape variant="avatar" width={size} height={size} />
             <div className="kit-sk-lines"><SkeletonShape width="38%" /><SkeletonShape width="22%" /></div>

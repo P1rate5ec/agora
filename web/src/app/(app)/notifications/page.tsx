@@ -4,7 +4,8 @@ import { notifications } from "@/lib/api";
 import type { Notification } from "@/lib/api/notifications";
 import { useApi } from "@/lib/useApi";
 import { PageHeader } from "@/components/ui";
-import { EmptyState, ErrorState, IconLink, PullToRefresh, Skeleton, TabPanel, Tabs, toast, useInfiniteScroll } from "@/components/kit";
+import Link from "next/link";
+import { EmptyState, ErrorState, PullToRefresh, Skeleton, TabPanel, Tabs, toast, useInfiniteScroll } from "@/components/kit";
 import { NotificationRow } from "@/components/notifications/NotificationRow";
 import { byDay, matchesFilter, type NotifFilter } from "@/components/notifications/notifKinds";
 import { useT } from "@/lib/i18n";
@@ -91,7 +92,7 @@ export default function NotificationsPage() {
       <div className="kit-tabs-after">
         <span className="kit-grow" />
         <button type="button" className="btn btn-sm btn-ghost" onClick={readAll} disabled={!list.data || unread.length === 0}>{t("notif.markAll")}</button>
-        <IconLink href="/settings#notifications" label={t("notif.settings")} icon="setup" />
+        <Link className="btn btn-sm btn-ghost" href="/settings#notifications">{t("notif.settings")}</Link>
       </div>
       {err && <p role="alert" className="alert alert-error">{err}</p>}
       {list.error ? <ErrorState message={t("notif.loadError", { error: list.error })} onRetry={list.reload} />
