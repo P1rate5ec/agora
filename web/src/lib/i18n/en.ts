@@ -299,6 +299,18 @@ export const en = {
   "notif.markRead": "Mark read",
   "notif.older": "Load older",
   "notif.failed": "Could not update your notifications. Try again.",
+  "notif.tab.all": "All",
+  "notif.tab.mentions": "Mentions",
+  "notif.tab.requests": "Requests",
+  "notif.tab.groups": "Groups",
+  "notif.today": "Today",
+  "notif.earlier": "Earlier",
+  "notif.empty.title": "You're all caught up",
+  "notif.empty.text": "New requests, mentions and group news show up here.",
+  "notif.empty.filtered": "Nothing of this kind yet.",
+  "notif.settings": "Notification settings",
+  "notif.allRead": "All notifications marked read",
+  "notif.loadError": "Could not load your notifications: {error}",
 
   // Settings
   // For you and Home feed settings

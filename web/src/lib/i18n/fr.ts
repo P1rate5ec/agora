@@ -301,6 +301,18 @@ export const fr: Record<MessageKey, string> = {
   "notif.markRead": "Marquer comme lue",
   "notif.older": "Afficher les plus anciennes",
   "notif.failed": "Impossible de mettre à jour vos notifications. Réessayez.",
+  "notif.tab.all": "Toutes",
+  "notif.tab.mentions": "Mentions",
+  "notif.tab.requests": "Demandes",
+  "notif.tab.groups": "Groupes",
+  "notif.today": "Aujourd'hui",
+  "notif.earlier": "Plus tôt",
+  "notif.empty.title": "Vous êtes à jour",
+  "notif.empty.text": "Les nouvelles demandes, mentions et nouvelles des groupes apparaissent ici.",
+  "notif.empty.filtered": "Rien de ce type pour l'instant.",
+  "notif.settings": "Réglages des notifications",
+  "notif.allRead": "Toutes les notifications sont marquées comme lues",
+  "notif.loadError": "Impossible de charger vos notifications : {error}",
 
   // Settings
   // For you and Home feed settings
