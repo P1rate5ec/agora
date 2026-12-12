@@ -366,7 +366,11 @@ await step("c4", "stranger: password reset from the chat sign-in ends DENIED", a
   await tab.waitForLoadState("load");
   const cont = tab.getByRole("link", { name: /click here|proceed/i });
   if (await cont.count()) await cont.first().click();
-  await tab.locator("#password-new").waitFor({ timeout: 15000 });
+  await tab.locator("#password-new").waitFor({ timeout: 15000 }).catch(async (e) => {
+    // Say what the page shows instead (for example a required two-step setup before the new password).
+    ev.push(`no new-password field: ${tab.url().split("?")[0]} "${(await text(tab)).replace(/\s+/g, " ").slice(0, 200)}"`);
+    throw new Error(`reset link did not reach the new-password form: ${ev[ev.length - 1]} (${e.message.split("\n")[0]})`);
+  });
   stranger.password = `${PASSWORD}Rs1!`;
   await tab.fill("#password-new", stranger.password);
   await tab.fill("#password-confirm", stranger.password);
@@ -489,9 +493,11 @@ await step("d6", "chat: no direct message adult -> teen (or teen -> adult); teen
   } else ev.push("adult group has no chat channel: mention not tried");
   S.teenListed = listed;
 });
-await step("d6b", "chat: the teen is not listed in an unconnected adult's chat member directory", async (ev) => {
-  ev.push(`listed: ${S.teenListed}`);
-  check(S.teenListed === false, "the teen's name is in the chat directory of every member");
+// Decided by the founder on 2026-12-10: members see the full chat member list and can find each other by name, younger
+// members included. So this step records what the directory shows and no longer fails on a listed name.
+await step("d6b", "chat: the member directory lists every member (decided 2026-12-10); recorded, not judged", async (ev) => {
+  ev.push(`younger member listed for an unconnected adult: ${S.teenListed}`);
+  check(typeof S.teenListed === "boolean", "the directory lookup did not run");
 });
 await step("d7", "feed: a teen who opens the feed site directly (not linked in Agora) is held within one sweep", async (ev) => {
   const tf = await engineSignIn(teen, "feed", "d");

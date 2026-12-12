@@ -379,7 +379,10 @@ await both(ada, "group page and chat link", null, "group", async (page) => {
   await page.goto(`${WEB}${st.groupPath}`);
   await page.getByRole("heading", { name: "Members", exact: true }).waitFor({ timeout: 15000 });
   const open = await page.getByRole("link", { name: /^Open chat/ }).first().getAttribute("href");
-  check(open === st.groupHref, `group page chat link ${open} != ${st.groupHref}`);
+  // The chat app opens a channel by its id; the name part after the id ("53-reading-group") is optional, and the
+  // Chats list and the group page may or may not carry it. Same channel id = same conversation.
+  const chan = (h) => /#narrow\/channel\/(\d+)/.exec(h ?? "")?.[1];
+  check(chan(open) && chan(open) === chan(st.groupHref), `group page chat link ${open} is not the channel of ${st.groupHref}`);
 });
 await flow("invite by link", "desktop", async () => {
   const { page } = ada;
