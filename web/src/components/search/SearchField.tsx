@@ -1,5 +1,6 @@
 "use client";
-import { forwardRef, type FormEvent } from "react";
+import { forwardRef, useImperativeHandle, useRef, type FormEvent } from "react";
+import { useDesktopAutoFocus } from "@/lib/autoFocus";
 import { IconButton } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
 
@@ -8,6 +9,10 @@ import { Glyph } from "@/components/Glyph";
 export const SearchField = forwardRef<HTMLInputElement, {
   value: string; onChange: (v: string) => void; onSubmit: () => void; onClear: () => void; autoFocus?: boolean;
 }>(function SearchField({ value, onChange, onSubmit, onClear, autoFocus }, ref) {
+  const own = useRef<HTMLInputElement>(null);
+  useImperativeHandle(ref, () => own.current!, []);
+  // `autoFocus` focuses on desktops only: on a phone it would open the keyboard on arrival (D2).
+  useDesktopAutoFocus(own, !!autoFocus);
   function submit(e: FormEvent) {
     e.preventDefault();
     onSubmit();
@@ -16,7 +21,7 @@ export const SearchField = forwardRef<HTMLInputElement, {
     <form role="search" aria-label="Search Agora" className="sr-field" onSubmit={submit}>
       <Glyph k="search" />
       <label htmlFor="search-page-q" className="sr-only">Search Agora</label>
-      <input ref={ref} id="search-page-q" type="search" name="q" value={value} autoFocus={autoFocus}
+      <input ref={own} id="search-page-q" type="search" name="q" value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Escape" && value) { e.preventDefault(); onClear(); } }}
         placeholder="Search Agora" autoComplete="off" enterKeyHint="search" maxLength={200} />

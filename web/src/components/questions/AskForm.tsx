@@ -5,7 +5,8 @@
 import { Select } from "@/components/kit/Select";
 import { SwitchRow } from "@/components/kit";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useDesktopAutoFocus } from "@/lib/autoFocus";
 import { communityLabel, questions, type Audience, type QuestionFull, type Similar } from "@/lib/api/questions";
 import { useQuery } from "@/lib/useApi";
 import { Body, errText } from "./parts";
@@ -25,6 +26,9 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
   onSaved: (q: QuestionFull) => void; onCancel?: () => void;
 }) {
   const d = editing ? null : saved;
+  // A new question starts in its title on desktops; phones wait for a tap (no keyboard on arrival, D2).
+  const titleRef = useRef<HTMLTextAreaElement>(null);
+  useDesktopAutoFocus(titleRef, !editing);
   const [title, setTitle] = useState(editing?.title ?? d?.title ?? "");
   const [body, setBody] = useState(editing?.body ?? d?.body ?? "");
   const [fields, setFields] = useState<string[]>(editing?.fields ?? d?.fields ?? []);
@@ -103,7 +107,7 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
     <form className="q-ask" onSubmit={submit} aria-label={editing ? "Edit question" : "Ask a question"} noValidate>
       <div className="field">
         <label htmlFor="q-ask-title">Question</label>
-        <textarea id="q-ask-title" className="q-ask-title" rows={2} value={title} maxLength={200} required autoFocus={!editing}
+        <textarea ref={titleRef} id="q-ask-title" className="q-ask-title" rows={2} value={title} maxLength={200} required
           aria-invalid={show("title") ? true : undefined} aria-describedby="q-ask-title-hint"
           placeholder="What do you want to know? Be specific." onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))} />
         <span id="q-ask-title-hint" className={`hint q-hint-row${show("title") ? " q-field-err" : ""}`}>
