@@ -83,6 +83,16 @@ def groups_of(db: Session, user_id: str) -> list[Group]:
     return list(db.scalars(q).all())
 
 
+def _muted(db: Session, user_id: str) -> set[str]:
+    """People the member muted in Agora (moderation.api.muted_ids); none when that cannot be read (display only)."""
+    try:
+        from agora.modules.moderation import api as moderation
+
+        return set(moderation.muted_ids(db, user_id))
+    except Exception:  # noqa: BLE001 - the flag is cosmetic; never fail the list for it
+        return set()
+
+
 def _blocked(db: Session, user_id: str) -> set[str]:
     try:
         from agora.modules.moderation import api as moderation
@@ -154,6 +164,7 @@ def list_conversations(db: Session, user_id: str, only: str | None = None) -> di
             log.warning("chat overview unavailable (%s)", type(exc).__name__)
             engine = "unreachable"
     blocked = _blocked(db, user_id)
+    muted = _muted(db, user_id)
     markers = markers_for(db, user_id)
     zids = {str(s.get("sender_id")) for c in convs.values() for s in c.get("messages", [])}
     zids |= {str(z) for c in convs.values() for z in c.get("member_ids", [])}
@@ -162,13 +173,14 @@ def list_conversations(db: Session, user_id: str, only: str | None = None) -> di
     for cid, g in by_channel.items():
         if only is not None and cid != only:
             continue
-        c = convs.get(cid, {})
+        # Previews only for channels the member is actually in (an engine answer for any other channel is ignored).
+        c = convs.get(cid, {}) if states.get(cid) == "ready" else {}
         msgs = c.get("messages", [])
         n, capped = _unread(msgs, markers.get(cid), me)
         last = _last(msgs, me, users, blocked)
         items.append({"conversation_id": cid, "kind": "group", "title": g.name, "group_id": g.id, "user_ids": [],
                       "membership": {"ready": "member"}.get(states[cid], states[cid]),
-                      "available": bool(c) and not c.get("error"), "last_message": last, "unread": n,
+                      "available": bool(c) and not c.get("error"), "last_message": last, "unread": n, "muted": False,
                       "unread_capped": capped,
                       "narrow": links.channel_narrow(cid, c.get("name")),
                       "latest_narrow": links.channel_narrow(cid, c.get("name"), last["topic"], last["id"]) if last and last["topic"] else None})
@@ -176,6 +188,8 @@ def list_conversations(db: Session, user_id: str, only: str | None = None) -> di
         if c.get("kind") != "dm" or (only is not None and cid != only):
             continue
         members = [str(z) for z in c.get("member_ids", [])]
+        if not me or me not in members:
+            continue  # never a preview of a DM the member is not in, whatever the engine answered
         humans = [users[z] for z in members if z != me and z in users and not users[z].is_agent]
         if any(u.id in blocked for u in humans):
             continue  # a DM with someone blocked either way is not listed
@@ -187,6 +201,7 @@ def list_conversations(db: Session, user_id: str, only: str | None = None) -> di
         items.append({"conversation_id": cid, "kind": "dm", "title": ", ".join(names) or "Agora", "group_id": None,
                       "user_ids": [u.id for u in humans], "membership": "member", "available": True,
                       "last_message": last, "unread": n, "unread_capped": capped,
+                      "muted": bool(humans) and all(u.id in muted for u in humans),
                       "narrow": links.dm_narrow(members, me),
                       "latest_narrow": links.dm_narrow(members, me, last["id"]) if last else None})
     for it in items:

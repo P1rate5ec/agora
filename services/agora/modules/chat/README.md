@@ -36,8 +36,11 @@ it, e.g. `https://chat.example.org`), else null and the client prefixes its own 
 - `GET /chat/conversations` -> `{account, engine: ok|unreachable|no_account|unsupported, unread_source: agora|engine+agora,
   chat_url, total_unread, conversations: [{conversation_id, kind: group|dm, title, group_id, user_ids,
   membership: member|pending|failed, available, last_message: {id, at, topic, sender_name, sender_is_me, preview,
-  hidden}|null, unread, unread_capped, narrow, url, latest_narrow, latest_url}]}`. An unreachable engine still lists
-  the groups (no previews) so the screen can show a retry.
+  hidden}|null, unread, unread_capped, muted, narrow, url, latest_narrow, latest_url}]}`. An unreachable engine still
+  lists the groups (no previews) so the screen can show a retry. `muted`: a DM whose other people the member all muted
+  in Agora (`moderation.api.muted_ids`); always false for groups (the chat bridge exposes no per-channel mute; adding
+  one needs a bridge method). Previews come only from channels whose membership is `member` and DMs whose engine
+  member list includes the member, whatever else the engine answers.
 - `GET /chat/conversation?id=` -> the same plus `conversation`; 404 unless the member is in it.
 - `GET /chat/unread` -> `{total, conversations, engine}` (navigation badge).
 - `POST /chat/conversations/read` `{conversation_id, message_id}` (403 unless the member is in it); `POST /chat/read-all`.
