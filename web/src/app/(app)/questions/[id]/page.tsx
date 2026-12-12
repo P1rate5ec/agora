@@ -186,8 +186,8 @@ function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: Comm
             </ul>
           </>
         ) : roots.length === 0 ? (
-          <EmptyState compact glyph="answer" title="No answers yet" text={q.can.answer ? "Be the first to help." : undefined}
-            actions={q.can.answer ? [{ label: "Write an answer", onClick: () => setSheet({ kind: "answer" }) }] : []} />
+          // One way to answer (design review): the "Write an answer…" bar above already opens the sheet.
+          <EmptyState compact glyph="answer" title="No answers yet" text={q.can.answer ? "Be the first to help." : undefined} />
         ) : (
           <ul className="q-tree q-root">
             {roots.map((p) => <PostNode key={p.id} post={p} q={q} level={0} flash={flash} onAction={onAction} onAccept={accept} onContinue={(x) => setFocus(x.id)} />)}

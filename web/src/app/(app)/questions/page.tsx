@@ -8,13 +8,21 @@ import {
 } from "@/lib/api/questions";
 import { useQuery } from "@/lib/useApi";
 import { PageHeader } from "@/components/ui";
-import { EmptyState, ErrorState, Fab, PullToRefresh, Tabs, TabPanel, useInfiniteScroll, type StateAction } from "@/components/kit";
+import { EmptyState, ErrorState, Fab, IconButton, PullToRefresh, Tabs, TabPanel, useInfiniteScroll, useTopBarAction, type StateAction } from "@/components/kit";
 import { QuestionCard, QuestionCardSkeleton } from "@/components/questions/QuestionCard";
 import { CommunityHeader, CommunityRail } from "@/components/questions/Community";
 import { CommunityChips, SearchToggle, SortControl } from "@/components/questions/ListControls";
 import { errText } from "@/components/questions/parts";
 
 /** /questions?scope=&sort=&t=&c=&tag=&q= : Agora's open-questions forum, Reddit style. */
+/** The top bar's own search icon (MobileNav), so the Q&A search looks like search everywhere else. */
+const SEARCH_ICON = (
+  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2" />
+    <path d="M12.5 12.5 L17 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+  </svg>
+);
+
 export default function QuestionsPage() {
   return (
     <Suspense fallback={<QuestionCardSkeleton />}>
@@ -77,6 +85,8 @@ function Forum() {
   // A community page says its name in the top bar (M51) and goes back to all of Q&A; its header card says the rest.
   const cinfo = useQuery(["questions", "community", community || "-"], () => (community ? questions.community(community) : Promise.resolve(null)));
   const [searching, setSearching] = useState(!!q);
+  // Phones: search sits in the top bar's action slot (D3), so the chip row below the tabs has the full width.
+  useTopBarAction(<IconButton label="Search questions" icon={SEARCH_ICON} onClick={() => setSearching(true)} />, "q-search");
   // An empty tab with nothing to narrow shows no sort or filter controls (M42).
   const bare = !!page.data && !page.error && items.length === 0 && !filtered && sort === "hot";
   const refresh = () => new Promise<void>((done) => { page.reload(); setExtra({ key: "", items: [], next: null }); setTimeout(done, 400); });
@@ -94,11 +104,11 @@ function Forum() {
         <Tabs base="qscope" label="Which questions" sticky className="q-scope"
           items={QUESTION_SCOPES.map((s) => ({ id: s.id, label: s.label }))} value={scope}
           onChange={(id) => go({ scope: id === "all" ? null : id })} />
-        {!bare && (
+        {(!bare || searching) && (
           <div className={`q-toolbar${searching ? " is-searching" : ""}`}>
             {!searching && <SortControl sort={sort} t={t} onSort={(s) => go({ sort: s === "hot" ? null : s, t: null })} onWindow={(w) => go({ t: w })} />}
             {!searching && !community && <div className="q-chips-mobile"><CommunityChips active={community} onPick={(c) => go({ c: c || null })} /></div>}
-            <SearchToggle initial={q} onSearch={(v) => go({ q: v || null })} onOpen={setSearching} />
+            <SearchToggle initial={q} onSearch={(v) => go({ q: v || null })} open={searching} onOpen={setSearching} />
           </div>
         )}
         {(field || tag || q) && (

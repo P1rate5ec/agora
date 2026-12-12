@@ -15,7 +15,6 @@ export function QuestionCard({ q }: { q: QuestionBrief }) {
       <div className="q-card-side">
         <VotePill vertical score={q.score} myVote={q.my_vote} disabled={q.mine || (q.status !== "open" && q.status !== "closed")}
           label={`the question ${q.title}`} onVote={(v) => questions.vote(q.id, v)} />
-        {q.saved !== undefined && <SaveButton key={String(q.saved)} id={q.id} saved={q.saved} title={q.title} />}
       </div>
       <div className="q-card-main">
         <div className="q-card-top small">
@@ -34,6 +33,8 @@ export function QuestionCard({ q }: { q: QuestionBrief }) {
           <span className="q-card-stats small">
             <StatusBadge answered={q.answered} status={q.status} />
             <span className={`q-count${n === 0 ? " is-zero" : ""}`}>{n === 0 ? "No answers yet" : `${n} answer${n === 1 ? "" : "s"}`}</span>
+            {/* Save sits in the meta row, not stranded under the vote pill (D3). */}
+            {q.saved !== undefined && <SaveButton key={String(q.saved)} id={q.id} saved={q.saved} title={q.title} />}
           </span>
         </div>
         {q.tags.length > 0 && (

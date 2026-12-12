@@ -12,16 +12,17 @@ import { ActionItem, ActionList, BottomSheet, Chips, IconButton } from "@/compon
 
 const ALL_COMMUNITIES = "__all";
 
-/** Search icon that expands into a field. Open from the start when a search is active. */
-export function SearchToggle({ initial, onSearch, onOpen }: { initial: string; onSearch: (q: string) => void; onOpen?: (open: boolean) => void }) {
-  const [open, setOpenState] = useState(!!initial);
+/** Search icon that expands into a field. Controlled: `open` lives in the page, so the phone top bar's search action
+ * (useTopBarAction, D3) opens the same field. The in-row icon shows on wider screens only (`kit-narrow-hide`). */
+export function SearchToggle({ initial, onSearch, open, onOpen }: {
+  initial: string; onSearch: (q: string) => void; open: boolean; onOpen: (open: boolean) => void;
+}) {
   const [v, setV] = useState(initial);
   const input = useRef<HTMLInputElement>(null);
-  const setOpen = (o: boolean) => { setOpenState(o); onOpen?.(o); };
   useEffect(() => { if (open && !initial) input.current?.focus(); }, [open, initial]);
   const submit = (e: FormEvent) => { e.preventDefault(); onSearch(v.trim()); };
-  const close = () => { setOpen(false); setV(""); if (initial) onSearch(""); };
-  if (!open) return <IconButton label="Search questions" icon="search" className="q-search-btn" onClick={() => setOpen(true)} />;
+  const close = () => { onOpen(false); setV(""); if (initial) onSearch(""); };
+  if (!open) return <IconButton label="Search questions" icon="search" className="q-search-btn kit-narrow-hide" onClick={() => onOpen(true)} />;
   return (
     <form role="search" onSubmit={submit} className="q-search">
       <input ref={input} type="search" aria-label="Search questions" placeholder="Search questions" value={v} maxLength={200}
