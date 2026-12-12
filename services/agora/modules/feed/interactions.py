@@ -223,6 +223,12 @@ def like(db: Session, viewer: User, status_id: str, on: bool) -> dict[str, Any]:
         _rate(db, viewer.id, "feed.react", 600, 3600)
     out = _state(_engine(_bridge("favourite").favourite, _acct(viewer), status_id, on))
     _for_you_activity(db, viewer, status_id, "liked", on, seen)
+    # Reddit-style Radiants: a like is an upvote (reputation/karma.py). An unlike needs no author: reputation
+    # remembers the vote. Nothing about the post's text leaves this module.
+    author = (seen or {}).get("_author")
+    events.publish(db, "feed.like_changed", {
+        "status_id": status_id, "voter_id": viewer.id, "on": bool(on),
+        **({"author_id": author.id, "is_reply": bool((seen or {}).get("in_reply_to_id"))} if author is not None else {})})
     return out
 
 

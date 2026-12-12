@@ -78,6 +78,8 @@ def give(db: Session, giver_id: str, kind: str, receiver_id: str, *, giver_is_mo
     db.flush()
     svc.credit(db, receiver_id, rule.get("radiants", 0), f"award.{kind}", a.id, from_user_id=giver_id,
                group_id=group_id, capped=bool(rule.get("capped", False)))
+    if rule.get("awarder_radiants"):  # Reddit's awarder karma: giving recognition earns a little too
+        svc.credit(db, giver_id, rule["awarder_radiants"], f"awarder.{kind}", a.id, group_id=group_id, capped=False)
     events.publish(db, "reputation.award_given", {"award_id": a.id, "kind": kind, "receiver_id": receiver_id,
                                                   "group_id": group_id})
     notify(db, receiver_id, "reputation.award", f"You received {R.AWARD_NAMES.get(kind, kind)}",
@@ -127,7 +129,10 @@ def revoke(db: Session, award_id: str, reason: str) -> dict[str, Any]:
     if a.revoked_at is None:
         a.revoked_at = utcnow()
         svc.reverse_source(db, f"award.{a.kind}", a.id, reason or "award revoked", user_id=a.receiver_id)
+        svc.reverse_source(db, f"awarder.{a.kind}", a.id, reason or "award revoked", user_id=a.giver_id)
         db.flush()
+        svc.reset_peak(db, a.receiver_id)
+        svc.reset_peak(db, a.giver_id)
     return award_view(a)
 
 
@@ -182,7 +187,22 @@ def public_view(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, 
     if s["under_review"]:
         return {"user_id": owner_id, "visible": True, "under_review": True, "rank": None, "awards": []}
     r = svc.rank(db, owner_id)
+    b = svc.breakdown(db, owner_id)
     return {"user_id": owner_id, "visible": True, "under_review": False,
             "rank": {k: r[k] for k in ("tier", "level", "name", "step", "steps", "parsecs")},
+            # Like a Reddit profile: post and comment Radiants and the total. Never the ledger or who voted.
+            "radiants": {"post": b["post"], "comment": b["comment"], "total": b["total"]},
             "awards": [award_view(a, include_people=False) for a in awards_for(db, owner_id, visible_only=True)
                        if a.kind != "peer"]}
+
+
+def flair_for(db: Session, user_ids: list[str], viewer_id: str | None) -> dict[str, dict[str, Any] | None]:
+    """Reddit-flair-style badge for each member, as `viewer_id` may see it: {tier, level, step, name, label} or None
+    (`label` == `name`, the text the forum shows)."""
+    out: dict[str, dict[str, Any] | None] = {}
+    for uid in dict.fromkeys(u for u in user_ids if u):
+        v = public_view(db, uid, viewer_id)
+        r = (v or {}).get("rank")
+        out[uid] = ({k: r[k] for k in ("tier", "level", "step", "name")} | {"label": r["name"]}
+                    if v and v.get("visible") and r else None)
+    return out

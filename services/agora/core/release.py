@@ -61,9 +61,9 @@ ALWAYS_API_PREFIXES = ("export_user", "delete_user", "erase_user", "revoke")
 
 
 # Used only when the manifest cannot be read (dev; production refuses to start): the launch core stays on.
-CORE_FALLBACK = frozenset({"account", "bridge", "chat", "chatfilter", "feed", "governance", "groups", "integrations",
-                           "matching", "meet", "moderation", "notifications", "profile", "reconcile", "requests",
-                           "questions", "search", "security", "staffaudit", "support", "tripwire", "waitlist"})
+CORE_FALLBACK = frozenset({"account", "avatars", "bridge", "chat", "chatfilter", "feed", "governance", "groups", "integrations",
+                           "matching", "meet", "moderation", "notifications", "profile", "questions", "reconcile", "reputation",
+                           "requests", "search", "security", "staffaudit", "support", "tripwire", "waitlist"})
 
 
 class ReleaseConfigError(RuntimeError):

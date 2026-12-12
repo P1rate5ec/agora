@@ -1,6 +1,30 @@
 # reputation: ranks, Radiants, awards (and Finn)
 
-Spec: `docs/spec/reputation.md`. Rewards **help that someone else confirmed**, never volume.
+Spec: `docs/spec/reputation.md`. **the founder 2026-12-10: Radiants work the same way Reddit karma does** (karma.py), on
+top of the confirmed-help ledger. Launch core since 2026-12-10.
+
+## Reddit-style Radiants (karma.py, numbers in `data/rules.json` "karma", proposal)
+- Forum questions and Home posts are **posts**; forum answers/replies and Home replies are **comments**. A Home like
+  is an upvote (Home has no downvote). Post Radiants = sum over the member's posts of `item_radiants(net votes)`,
+  likewise comments. One for one up to 50 net votes per item, then `50 + 25*log2(net/50)` (diminishing returns, like
+  Reddit); one item's downvotes cost at most 15; each total stops at -100.
+- Awards add Radiants: **awardee** (receiver, per award rule) and **awarder** (1 for giving a peer award).
+- Total Radiants = post + comment + awardee + awarder + confirmed help. Radiants go down with downvotes; the **badge
+  never drops** (rank shows the highest step reached; `bombadil_requires_nod` still applies). Moderator undo
+  (credit reversal, award revoke, content removal) may lower the badge to what is really earned.
+- Anti-abuse: no self votes; AI agents never vote or earn; voters younger than 24 h, blocked pairs, inactive voters,
+  and more than 10 counted votes from one member to one author in 30 days are stored but not counted (a flip never
+  turns an uncounted vote into a counted one); anonymous items earn nothing; groups with recognition off earn nothing.
+- Visibility (the founder 2026-12-10): **default `public` = every signed-in member** sees the badge and post/comment/total
+  Radiants; members can choose connections or just me. The ledger and who voted are never shown.
+- Events consumed: `questions.vote_changed` {target_kind question|post, target_id, author_id (null when anonymous),
+  voter_id, value, ...}, `questions.status_changed` {target_kind, target_id, status visible|removed},
+  `feed.like_changed` {status_id, voter_id, on, author_id?, is_reply?} (published by feed on like/unlike).
+- Routes added: `GET /flair?ids=a,b` (<=100, visibility-filtered badges for lists); `/me` and `/user/{id}` carry
+  `radiants` (`/me`: post, comment, awardee, awarder, help, total; others: post, comment, total).
+- api.py adds `flair_for(db, user_ids, viewer_id)` and `breakdown(db, user_id)`.
+
+The confirmed-help rules below still apply and add to the total.
 
 ## Locked vs proposed
 - **Locked (the founder, 2026-12-06), code constants in `rules.py`:** tiers Scholar, Encyclopedist, Psychohistorian,
@@ -26,7 +50,8 @@ Spec: `docs/spec/reputation.md`. Rewards **help that someone else confirmed**, n
   `source_key = "<event>:<source id>"`, one live (unreversed) credit per user and key, so a re-delivered event credits
   once. `requested` keeps the amount before caps (cap excess is dropped, not queued).
 - Rank-up publishes `reputation.rank_changed` and notifies once per new highest step (Finn waves).
-- Privacy: `rank_visibility` public | connections | private, **default private** (spec 2.6). Others see tier,
+- Privacy: `rank_visibility` public | connections | private, **default public (all signed-in members)** since
+  the founder's 2026-12-10 decision. Others see tier,
   level, step and parsecs only (never the exact Radiants, the ledger or who gave what) and visible headline awards
   without giver ids. "Under review" (moderator flag) hides the rank. No leaderboard exists.
 

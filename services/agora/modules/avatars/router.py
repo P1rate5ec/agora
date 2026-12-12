@@ -1,0 +1,110 @@
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from agora.core.auth import Principal, get_principal, require_member_human, require_moderator
+from agora.core.db import get_db
+from agora.core.errors import BadRequest, NotFound
+
+from . import catalogue, service
+
+router = APIRouter(prefix="/avatars", tags=["avatars"])
+
+
+def limit(db: Session, user_id: str, action: str, n: int, per_seconds: int) -> None:
+    try:
+        from agora.modules.moderation.api import allow_action
+    except ImportError:
+        return
+    if not allow_action(db, user_id, action, n, per_seconds):
+        raise BadRequest("slow down: too many changes in a short time, try again later")
+
+_IMAGE_HEADERS = {"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff",
+                  "Content-Security-Policy": "default-src 'none'"}
+
+
+class BuilderIn(BaseModel):
+    spec: dict[str, str] = Field(default_factory=dict)
+    use: bool = True
+
+
+class ModeIn(BaseModel):
+    mode: Literal["builder", "photo"]
+
+
+class ReasonIn(BaseModel):
+    reason: str = Field(min_length=3, max_length=300)
+
+
+@router.get("/catalogue")
+def get_catalogue(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict[str, Any]:
+    return catalogue.view(service.rank_step(db, p.user_id))
+
+
+@router.get("/me")
+def me(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict[str, Any]:
+    return service.own_view(db, p.user_id)
+
+
+@router.put("/me/builder")
+def put_builder(body: BuilderIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict[str, Any]:
+    limit(db, p.user_id, "avatars.save", 120, 3600)
+    return service.set_builder(db, p.user_id, body.spec, body.use)
+
+
+@router.put("/me/mode")
+def put_mode(body: ModeIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict[str, Any]:
+    return service.set_mode(db, p.user_id, body.mode)
+
+
+@router.post("/me/photo")
+async def upload_photo(file: UploadFile = File(...), p: Principal = Depends(require_member_human),
+                       db: Session = Depends(get_db)) -> dict[str, Any]:
+    limit(db, p.user_id, "avatars.photo", 20, 3600)
+    data = await file.read(service.MAX_BYTES + 1)
+    return service.upload_photo(db, p.user_id, data)
+
+
+@router.get("/me/photo")
+def my_photo(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> Response:
+    return Response(service.photo_bytes(db, p.user_id, p.user_id), media_type="image/webp", headers=_IMAGE_HEADERS)
+
+
+@router.delete("/me/photo")
+def delete_photo(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict[str, Any]:
+    return service.delete_photo(db, p.user_id)
+
+
+@router.get("/batch")
+def batch(ids: str = Query(default="", max_length=6500), p: Principal = Depends(get_principal),
+          db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Avatars for up to 100 members at once (comma-separated ids), for lists that show names."""
+    wanted = [i.strip() for i in ids.split(",") if i.strip()][:100]
+    return {"items": service.many(db, wanted, p.user_id)}
+
+
+@router.get("/user/{user_id}")
+def user_avatar(user_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict[str, Any]:
+    out = service.public_view(db, user_id, p.user_id)
+    if out is None:
+        raise NotFound("member not found")
+    return out
+
+
+@router.get("/user/{user_id}/photo")
+def user_photo(user_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> Response:
+    return Response(service.photo_bytes(db, user_id, p.user_id), media_type="image/webp", headers=_IMAGE_HEADERS)
+
+
+@router.post("/staff/{user_id}/remove-photo")
+def staff_remove(user_id: str, body: ReasonIn, p: Principal = Depends(require_moderator),
+                 db: Session = Depends(get_db)) -> dict[str, Any]:
+    from agora.modules.staffaudit import api as audit
+
+    out = service.staff_remove_photo(db, user_id, body.reason)
+    audit.record(db, p, "avatars.remove_photo", [user_id], ("avatar", user_id), body.reason)
+    return out

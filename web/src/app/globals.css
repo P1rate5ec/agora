@@ -575,3 +575,49 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12p
   .landing-how .cells { grid-template-columns: 1fr; }
   .landing-how .cells > li + li { border-left: 0; padding-left: 0; border-top: 1px solid var(--line-1); }
 }
+
+/* Member avatars (builder art or uploaded picture) fill the avatar box edge to edge. */
+.avatar-art { overflow: hidden; padding: 0; background: transparent; }
+.avatar-art > svg, .avatar-art > img { width: 100%; height: 100%; display: block; object-fit: cover; }
+/* Rank flair next to a name, Reddit style: tiny badge + "Tier · Level". */
+.flair { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.flair-text { overflow: hidden; text-overflow: ellipsis; }
+.who-name { display: inline-flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); row-gap: 0; min-width: 0; }
+.rad-grid > div { display: grid; grid-template-columns: minmax(120px, 180px) 1fr; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--line-1); }
+.rad-grid dt { color: var(--muted); }
+.rad-grid dd { margin: 0; }
+.ladder { display: grid; gap: var(--space-3); overflow-x: auto; }
+.ladder-row { display: grid; grid-template-columns: 120px repeat(5, minmax(56px, 1fr)); align-items: center; gap: var(--space-2); min-width: 420px; }
+.ladder-tier { font-size: 13px; }
+.ladder-step { display: grid; justify-items: center; gap: 2px; padding: var(--space-1); border: 1px solid transparent; border-radius: var(--radius); }
+.ladder-step.is-here { border-color: var(--primary); background: var(--wash); }
+.ladder-step.is-ahead { opacity: 0.55; }
+@media (max-width: 560px) {
+  .rad-grid > div { grid-template-columns: 1fr; gap: 0; }
+  .ladder-row { grid-template-columns: repeat(5, minmax(52px, 1fr)); min-width: 0; }
+  .ladder-tier { grid-column: 1 / -1; }
+  .ladder-step { padding: 2px 0; }
+  .ladder-step .small { font-size: 10px; letter-spacing: 0; white-space: nowrap; }
+}
+/* Avatar builder */
+.avb { display: grid; gap: var(--space-4); grid-template-columns: minmax(220px, 280px) 1fr; align-items: start; }
+.avb-preview { position: sticky; top: var(--space-4); }
+.avb-photo { grid-column: 1 / -1; }
+.avb-stage { display: grid; place-items: center; }
+.avb-stage svg { border-radius: var(--radius); border: 1px solid var(--line-2); }
+.avb-tabs { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.avb-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--space-2); }
+.avb-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: var(--space-2); }
+.avb-opt { display: grid; justify-items: center; gap: 4px; padding: var(--space-2); background: transparent; color: var(--text);
+  border: 1px solid var(--line-1); border-radius: var(--radius); cursor: pointer; font: inherit; min-height: 44px; }
+.avb-opt:hover:not(:disabled) { border-color: var(--line-3); }
+.avb-opt.is-on { border-color: var(--primary); background: var(--wash); box-shadow: inset 0 0 0 1px var(--primary); }
+.avb-opt.is-locked { opacity: 0.5; cursor: not-allowed; }
+.avb-opt svg { border-radius: var(--radius); }
+.avb-swatch { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line-2); }
+.avb-photo-img { border-radius: var(--radius); border: 1px solid var(--line-2); object-fit: cover; }
+@media (max-width: 720px) {
+  .avb { grid-template-columns: 1fr; }
+  .avb-preview { position: static; }
+  .avb-stage svg { width: 140px; height: 140px; }
+}

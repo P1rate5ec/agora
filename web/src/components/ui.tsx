@@ -5,9 +5,12 @@ import { usePathname } from "next/navigation";
 import { MAIN_NAV, TOOL_NAV } from "@/lib/nav";
 import { GLYPHS, GROUP_GLYPHS, ROUTE_GLYPHS, glyphForPath, statusGlyph, type GlyphName } from "@/lib/glyphs";
 import { Glyph } from "./Glyph";
+import { MemberAvatar } from "./avatar/MemberAvatar";
 
-export function Avatar({ name, large }: { name: string; large?: boolean }) {
+/** Initials, or with `userId` the member's picture or builder avatar (falls back to initials). */
+export function Avatar({ name, large, userId }: { name: string; large?: boolean; userId?: string | null }) {
   const initials = name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
+  if (userId) return <MemberAvatar userId={userId} initials={initials} large={large} />;
   return (
     <span className={`avatar${large ? " avatar-lg" : ""}`} aria-hidden="true">
       {initials || "?"}

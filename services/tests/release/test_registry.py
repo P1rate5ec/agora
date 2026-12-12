@@ -11,6 +11,8 @@ KIMI_CORE = {"account", "bridge", "feed", "governance", "groups", "integrations"
 INFRA_CORE = {"chat", "chatfilter", "reconcile", "waitlist"}
 # added by the founder 2026-12-10: the open-questions forum is part of the launch core
 INFRA_CORE |= {"questions"}
+# added by the founder 2026-12-10: Reddit-style Radiants with cosmic ladder badges, and the avatar builder / profile picture
+INFRA_CORE |= {"reputation", "avatars"}
 MONEY = {"payments", "escrow", "lookthenpay"}
 
 

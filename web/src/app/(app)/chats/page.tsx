@@ -62,7 +62,7 @@ function Chats() {
         <Async state={dms} empty={(d) => d.length === 0}>
           {(items) => items.map((c) => (
             <article key={c.user_id} className="card spread">
-              <div className="row"><Avatar name={c.display_name} /><Link href={`/profile/${encodeURIComponent(c.user_id)}`}>{c.display_name}</Link></div>
+              <div className="row"><Avatar name={c.display_name} userId={c.user_id} /><Link href={`/profile/${encodeURIComponent(c.user_id)}`}>{c.display_name}</Link></div>
               <a className="btn btn-sm" href={dmUrl(c.conversation_id)} target="_blank" rel="noreferrer">Message<span className="sr-only"> {c.display_name}</span></a>
             </article>
           ))}

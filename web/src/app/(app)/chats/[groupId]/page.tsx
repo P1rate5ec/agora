@@ -41,7 +41,7 @@ export default function GroupPage() {
                   <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
                     {ms.map((m) => (
                       <li key={m.user_id} className="row">
-                        <Avatar name={m.display_name} />
+                        <Avatar name={m.display_name} userId={m.is_agent ? null : m.user_id} />
                         {m.is_agent ? <span>{m.display_name}</span> : <Link href={`/profile/${encodeURIComponent(m.user_id)}`}>{m.display_name}</Link>}
                         {m.is_agent && <AiLabel />}
                         {m.role !== "member" && <span className="tag">{m.role}</span>}
