@@ -154,6 +154,22 @@ def visible_terms(visible: dict | None) -> dict[str, set[str]]:
     return out
 
 
+def is_shown(visible: dict | None) -> bool:
+    """May the viewer see anything of this person? (Same test as the "you share N co-authors" line.)"""
+    return any(visible_terms(visible).values())
+
+
+SCORE_STEP = 0.05
+
+
+def display_score(x: float) -> float:
+    """The `score` a client sees on a match card or people-search hit (audit P2-5): a TEXT similarity in [0, 1],
+    rounded to SCORE_STEP. It never carries the co-author signal (which a hidden profile or a hidden shelf label
+    would otherwise give away) and is never an exact marker for a kind of card (known colleagues got 0.0)."""
+    x = min(1.0, max(0.0, float(x)))
+    return round(round(x / SCORE_STEP) * SCORE_STEP, 2)
+
+
 def shown_features(feats: dict, visible: dict | None) -> dict:
     """The parts of `feats` that may be named to the viewer: shared methods/topics/complement the other person shows."""
     t = visible_terms(visible)

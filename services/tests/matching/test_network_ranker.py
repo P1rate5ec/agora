@@ -20,7 +20,14 @@ def _work(title: str, *keys: str, unverified: bool = False) -> dict:
             "unverified": unverified}
 
 
+_N = [0]
+
+
 def _member(db, make_user, world, name: str, profile: dict, works: list[dict] | None = None, **kw):
+    """Every member gets a sign-in ORCID iD unless the test passes one (or None): the network ranker is used only
+    between members with a known author identity (audit P2-4, test_network_failsafe.py)."""
+    _N[0] += 1
+    kw.setdefault("orcid", f"0000-0003-{_N[0] // 10000:04d}-{_N[0] % 10000:04d}")
     u = make_user(name, **kw)
     world.profiles[u.id] = dict(profile)
     world.works[u.id] = works or []
@@ -179,14 +186,16 @@ def test_people_the_viewer_already_publishes_with_are_set_aside(db, make_user, w
         (new.id, "periphery_contact"), (twin.id, "same_shelf")]
     cards = service.suggestions(db, a.id, limit=5)
     assert [(c["user_id"], c["shelf"]) for c in cards][-1] == (ben.id, "known_colleague") and len(cards) == 3
-    world.visible[ben.id] = {}  # a hidden profile is never labelled as someone's colleague
-    assert service.suggestions(db, a.id, limit=5)[-1]["shelf"] == "same_shelf"
+    world.visible[ben.id] = {}  # a hidden profile is never linked to the viewer as a colleague (audit P2-5)
+    assert ben.id not in [c["user_id"] for c in service.suggestions(db, a.id, limit=5)]
 
 
 def test_colleague_is_recognised_from_either_side(db, make_user, world, on, monkeypatch):
-    """Ana's own keys are unknown (no sign-in ORCID iD, no connected account), Ben's ORCID iD is in her record."""
-    monkeypatch.setattr("agora.modules.matching.deps.own_author_keys", lambda db, uid: None)
-    a = _member(db, make_user, world, "Ana", PHYSICIST, [_work("joint", "ana-key", B_ID, "x1"), _work("p2", "x9")])
+    """Ana's record lists her under another key (not her ORCID iD), so Ben's record does not show her; Ben's ORCID iD
+    is in her record."""
+    monkeypatch.setattr("agora.modules.matching.deps.own_author_keys", lambda db, uid: set())
+    a = _member(db, make_user, world, "Ana", PHYSICIST, [_work("joint", "ana-key", B_ID, "x1"), _work("p2", "x9")],
+                orcid=A_ID)
     ben = _member(db, make_user, world, "Ben", BIOLOGIST, [_work("joint", "ana-key", B_ID, "x1")], orcid=B_ID)
     new = _member(db, make_user, world, "New", ECONOMIST, [_work("p3", "new", "x1")])
     _refresh(db, a, ben, new)
@@ -197,13 +206,13 @@ def test_colleague_is_recognised_from_either_side(db, make_user, world, on, monk
 def test_guessed_own_keys_never_mark_a_colleague(db, make_user, world, on, monkeypatch):
     """Ana's two works both list x1, so the own-key heuristic takes x1 for Ana herself. Ben also lists x1, but he
     never wrote with Ana: he must not be set aside as a colleague."""
-    monkeypatch.setattr("agora.modules.matching.deps.own_author_keys", lambda db, uid: None)
+    monkeypatch.setattr("agora.modules.matching.deps.own_author_keys", lambda db, uid: set())
     a = _member(db, make_user, world, "Ana", PHYSICIST, [_work("p1", "ana-key", "x1", "x2"),
-                                                          _work("p2", "ana-key", "x1", "x2")])
+                                                          _work("p2", "ana-key", "x1", "x2")], orcid=A_ID)
     ben = _member(db, make_user, world, "Ben", BIOLOGIST, [_work("p3", "ben-key", "x1", "x2")])
     _refresh(db, a, ben)
     assert network.identity_keys(db, a.id, None) == set()
-    assert all(c["shelf"] != "known_colleague" for c in service.suggestions(db, a.id))
+    assert [(c["user_id"], c["shelf"] != "known_colleague") for c in service.suggestions(db, a.id)] == [(ben.id, True)]
 
 
 def test_colleagues_keep_the_hard_rules(db, make_user, world, on):

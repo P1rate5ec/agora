@@ -42,8 +42,9 @@ Digest: unread, non-security items since the last digest whose kind has `email_d
 
 ## Events
 Consumes: `notify`; `chat.message` {message_id, user_id (sender), recipient_user_ids, text, ...} -> kind `chat.message`, de-duplicated by
-message_id, skips the sender and blocked pairs (`moderation.api.is_blocked`, lazy); `feed.notification` {user_id, type, id, from_user_id?, title?, text?}
--> kind `feed.<type>` (produced by the bridge's `poll_feed_notifications` job for follows and mentions; verified live
+message_id, skips the sender and blocked pairs (`moderation.api.is_blocked`, lazy); `feed.notification` {user_id, type, id, from_user_id?, status_id?, url?}
+-> kind `feed.<type>` with a fixed neutral title, an empty body and `data` {status_id, url, id} (payload `title`/`text`
+are ignored, audit N12) (produced by the bridge's `poll_feed_notifications` job for follows and mentions; verified live
 on Mastodon 4.7.3 by `tests/live/test_engine_events_live.py`); `user.deleted` -> purges all rows. Publishes nothing.
 
 ## Push providers (`providers.py`)
@@ -72,7 +73,8 @@ Real network transports untested (SMTP server, browser push services).
 - Push title is generic by default ("New message on Agora", "New activity on Agora", "New notification on Agora"); no
   body. The member's `push_include_body` setting ("Show previews") sends the real title and body. The member's own test
   notification keeps its fixed title.
-- Chat notifications store no message text (reference only). Job `notifications.prune_items` (daily): deletes items older
-  than 180 days and clears chat text stored before this change.
+- Chat and feed notifications store no message or post text (reference only: `ref`, `status_id`/`url`). Job
+  `notifications.prune_items` (daily): deletes items older than 180 days and clears the body of chat and feed items
+  stored before this change (returns `chat_text_cleared` and `feed_text_cleared`; idempotent, keeps title and link).
 - Chat-engine relay: the iOS `aps.alert` is replaced by a generic line unless the device's member allows previews
   (Android payloads are app-rendered data; content is already redacted by the engine setting).

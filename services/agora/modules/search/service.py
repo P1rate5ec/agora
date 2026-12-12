@@ -1,8 +1,6 @@
 """One search across people, groups, posts, papers and the viewer's own chats."""
 from __future__ import annotations
 
-import time
-from collections import defaultdict, deque
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -10,34 +8,20 @@ from sqlalchemy.orm import Session
 from agora.core.errors import NotFound
 from agora.core.models import User
 
-from . import content, people
-from .deps import lazy, log
+from . import content, limits, people
+from .deps import log
 
 TYPES = ("people", "groups", "posts", "questions", "papers", "messages")
-MIN_QUERY, MAX_QUERY = 2, 200
+# Pen test #3: three characters at least (two let a script walk every name pair "aa".."zz" in 676 calls).
+MIN_QUERY, MAX_QUERY = 3, 200
 PER_TYPE_IN_ALL = 5
 RATE_LIMIT, RATE_WINDOW_S = 60, 60
-
-_local_hits: dict[str, deque[float]] = defaultdict(deque)
+RateLimited = limits.RateLimited
 
 
 def allow(db: Session, user_id: str) -> bool:
-    """Gentle per-member limit: moderation's DB-backed window when present, else an in-process one."""
-    mod = lazy("moderation.api")
-    fn = getattr(mod, "allow_action", None) if mod else None
-    if fn is not None:
-        try:
-            return bool(fn(db, user_id, "search", RATE_LIMIT, RATE_WINDOW_S))
-        except Exception:  # noqa: BLE001
-            log.warning("search: shared rate limit unavailable, using the local one")
-    now = time.monotonic()
-    hits = _local_hits[user_id]
-    while hits and hits[0] < now - RATE_WINDOW_S:
-        hits.popleft()
-    if len(hits) >= RATE_LIMIT:
-        return False
-    hits.append(now)
-    return True
+    """Gentle per-member limit on every search (limits.py)."""
+    return limits.allow(db, user_id, RATE_LIMIT, RATE_WINDOW_S)
 
 
 def _run(db: Session, viewer: User, kind: str, q: str, limit: int) -> list[dict[str, Any]]:
@@ -64,9 +48,12 @@ def normalize_query(q: str | None) -> str:
     return " ".join((q or "").split())[:MAX_QUERY]
 
 
-def search(db: Session, viewer_id: str, q: str | None, kind: str = "all", limit: int = 20) -> dict[str, Any]:
+def search(db: Session, viewer_id: str, q: str | None, kind: str = "all", limit: int = 20,
+           app_state: Any = None, rate_limited: bool = False) -> dict[str, Any]:
     """{query, type, results: [{type, id, title, snippet, url, score, ...}], counts: {type: n}, unavailable: {type: why}}.
-    For type "all" each type contributes at most PER_TYPE_IN_ALL results, best first."""
+    For type "all" each type contributes at most PER_TYPE_IN_ALL results, best first. `rate_limited` (the route)
+    counts people searches against limits.take_people: over it, type people raises RateLimited and type all lists
+    people as unavailable."""
     viewer = db.get(User, viewer_id)
     if viewer is None:
         raise NotFound("user not found")
@@ -79,6 +66,13 @@ def search(db: Session, viewer_id: str, q: str | None, kind: str = "all", limit:
     results: list[dict[str, Any]] = []
     for k in kinds:
         try:
+            if k == "people" and rate_limited:
+                try:
+                    limits.take_people(db, app_state, viewer_id)
+                except RateLimited as exc:
+                    if kind == "people":
+                        raise
+                    raise content.Unavailable(str(exc)) from exc
             found = _run(db, viewer, k, query, per_type)
         except content.Unavailable as exc:
             out["unavailable"][k] = str(exc)

@@ -13,7 +13,7 @@ from agora.core.notify import notify
 from . import deps, ranking
 from .fingerprint import get_fingerprint
 from .models import Collision, CollisionOptIn, Fingerprint
-from .service import _active_humans
+from .service import _active_humans, shown_name
 
 MIN_SIMILARITY = 0.08  # "quietly overlaps": some textual overlap is required
 NEIGHBOURS = 25
@@ -60,13 +60,14 @@ def current(db: Session, user_id: str) -> dict:
     fm, fo = get_fingerprint(db, user_id), get_fingerprint(db, other_id)
     if fm is None or fo is None:
         return out
-    bridge = bridge_line(fm, fo, ranking.features(fm, fo), deps.visible_profile(db, other_id, user_id))
+    visible = deps.visible_profile(db, other_id, user_id)
+    bridge = bridge_line(fm, fo, ranking.features(fm, fo), visible)
     out["collision"] = {
         "week": row.week,
         "user_id": other_id,
-        "display_name": users[other_id].display_name,
+        "display_name": shown_name(visible),  # audit B9
         "bridge": bridge,
-        "score": round(row.score, 4),
+        "score": ranking.display_score(row.score),
     }
     return out
 
@@ -142,14 +143,14 @@ def run_weekly_collisions(db: Session, now: datetime) -> list[Collision]:
         taken |= {a, b}
         created.append(row)
     db.flush()
-    users = _active_humans(db, sorted(taken))
     for row in created:
         for me, other in ((row.user_a, row.user_b), (row.user_b, row.user_a)):
             fm, fo = get_fingerprint(db, me), get_fingerprint(db, other)
             if fm is None or fo is None:
                 continue
-            line = bridge_line(fm, fo, ranking.features(fm, fo), deps.visible_profile(db, other, me))
-            notify(db, me, "matching.collision", f"Collision of the Week: {users[other].display_name}", line,
+            visible = deps.visible_profile(db, other, me)
+            line = bridge_line(fm, fo, ranking.features(fm, fo), visible)
+            notify(db, me, "matching.collision", f"Collision of the Week: {shown_name(visible)}", line,
                    {"user_id": other, "week": row.week})
         events.publish(db, "matching.collision_created", {"user_a": row.user_a, "user_b": row.user_b, "week": week})
     return created

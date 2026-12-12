@@ -15,6 +15,10 @@ from .text import contains, like_pattern, result, snippet, title_score
 
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 CANDIDATES = 200
+MAX_PEOPLE = 20  # pen test #3: at most this many people per query, whatever `limit` asks (no paging past it)
+# A profile is "discoverable" by the viewer when they may see at least one of these research fields. For anyone
+# else a name produces a hit only on whole words (no prefix walk: "lov", "love", ... never reveal "Lovelace").
+DISCOVERABLE_FIELDS = ("bio", "fields", "methods", "topics", "open_questions", "goals")
 SNIPPET_FIELDS = ("bio", "topics", "fields", "methods", "open_questions", "goals", "career_stage")
 
 
@@ -66,6 +70,26 @@ def _person(vis: dict[str, Any], q: str, score: float) -> dict[str, Any]:
     return result("people", vis["user_id"], name, snip, f"/profile/{vis['user_id']}", score)
 
 
+def discoverable(vis: dict[str, Any]) -> bool:
+    return any(vis.get(f) for f in DISCOVERABLE_FIELDS)
+
+
+def whole_word_name(name: str, q: str) -> bool:
+    """Every word of the query is a whole word of the name (case-insensitive)."""
+    words = set(re.findall(r"\w+", name.lower()))
+    qwords = re.findall(r"\w+", q.lower())
+    return bool(qwords) and all(w in words for w in qwords)
+
+
+def name_score(vis: dict[str, Any], q: str) -> float:
+    """title_score on the name, limited to whole-word hits for a profile the viewer may not discover (pen test #3)."""
+    name = vis.get("display_name") or ""
+    score = title_score(name, q)
+    if score and not discoverable(vis) and not whole_word_name(name, q):
+        return 0.0
+    return score
+
+
 def _by_email(db: Session, viewer_id: str, q: str, hidden: set[str]) -> list[dict[str, Any]]:
     user = db.execute(select(User).where(func.lower(User.email) == q.lower(), User.status == "active",
                                          User.is_agent.is_(False))).scalars().first()
@@ -78,6 +102,7 @@ def _by_email(db: Session, viewer_id: str, q: str, hidden: set[str]) -> list[dic
 
 
 def search_people(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[str, Any]]:
+    limit = min(limit, MAX_PEOPLE)
     hidden = blocked(db, viewer_id)
     if EMAIL.match(q):  # an address is looked up exactly, and only for members who opted in
         return _by_email(db, viewer_id, q, hidden)
@@ -91,7 +116,7 @@ def search_people(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[
         vis = _visible(db, user, viewer_id)
         if not vis:
             continue
-        text = title_score(vis.get("display_name") or "", q)
+        text = name_score(vis, q)
         if not text and any(contains(vis.get(f), q) for f in SNIPPET_FIELDS):
             text = 0.5
         score = max(text, 0.6 * sem.get(uid, 0.0))

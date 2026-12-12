@@ -112,6 +112,7 @@ def create_app() -> FastAPI:
     app.add_middleware(ReleaseGateMiddleware)
     install_middleware(app, settings)
     _install_engine_busy_handler(app)
+    _install_validation_handler(app)
 
     @app.get("/healthz", tags=["meta"])
     def healthz():
@@ -163,6 +164,36 @@ def _install_engine_busy_handler(app: FastAPI) -> None:
                                 content={"detail": "Busy right now. Try again in a minute."})
         log.error("engine call failed: %s", exc)
         return JSONResponse(status_code=502, content={"detail": "Something went wrong. Try again."})
+
+
+def safe_validation_errors(errors: list[dict]) -> list[dict]:
+    """Pen test #5: 422 bodies keep only {loc: [where, field name], msg, type}. FastAPI's default echoes the submitted
+    value (`input`), validator context (`ctx`), docs links (`url`) and the full model path (nested indexes and model
+    names). A message that quotes the submitted value is replaced by a generic one. The web app reads `loc` and `msg`
+    (web/src/lib/api/http.ts errorMessage), so the shape stays compatible."""
+    out: list[dict] = []
+    for e in errors[:20]:
+        loc = [x for x in e.get("loc") or () if isinstance(x, str)]
+        where = loc[0] if loc and loc[0] in ("body", "query", "path", "header", "cookie") else "body"
+        names = [x for x in loc[1:] if x != where] if loc and loc[0] == where else loc
+        field = names[-1] if names else ""
+        msg = str(e.get("msg") or "is not valid")
+        value = e.get("input")
+        if isinstance(value, (str, int, float)) and not isinstance(value, bool) and len(str(value)) >= 3 \
+                and str(value) in msg:
+            msg = "Value is not valid"
+        out.append({"loc": [where, field] if field else [where], "msg": msg[:200], "type": str(e.get("type") or "")[:64]})
+    return out
+
+
+def _install_validation_handler(app: FastAPI) -> None:
+    from fastapi import Request
+    from fastapi.exceptions import RequestValidationError
+    from fastapi.responses import JSONResponse
+
+    @app.exception_handler(RequestValidationError)
+    async def _validation_error(_: Request, exc: RequestValidationError):
+        return JSONResponse(status_code=422, content={"detail": safe_validation_errors(list(exc.errors()))})
 
 
 def __getattr__(name: str) -> FastAPI:
