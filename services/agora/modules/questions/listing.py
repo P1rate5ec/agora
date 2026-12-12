@@ -16,7 +16,7 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 
 from . import communities as communities_mod
-from . import ranking, views
+from . import ranking, shadow, views
 from .models import Question, QuestionFollow, QuestionSave
 from .rules import Viewer
 
@@ -93,8 +93,10 @@ def _base(db: Session, v: Viewer, scope: str, sort: str, group_id: str | None, t
         raise BadRequest(f"t must be one of {', '.join(WINDOWS)}")
     if sort in ("top", "controversial") and WINDOWS[window] is not None:
         stmt = stmt.where(Question.created_at >= utcnow() - WINDOWS[window])
-    if sort == "unanswered":
-        stmt = stmt.where(Question.answer_count == 0)
+    if sort == "unanswered":  # global count; the viewer's own corrections are applied in list_questions
+        affected = shadow.affected(v)
+        stmt = stmt.where(or_(Question.answer_count == 0, Question.id.in_(affected)) if affected
+                          else Question.answer_count == 0)
     if sort == "controversial":
         stmt = stmt.where(Question.ups > 0, Question.downs > 0)
     order = {"hot": (Question.hot.desc(),), "active": (Question.last_activity_at.desc(),),
@@ -132,10 +134,17 @@ def list_questions(db: Session, user_id: str, scope: str = "all", sort: str = "h
                 continue
             if tag_l and tag_l not in (q.tags or []):
                 continue
+            if sort == "unanswered" and shadow.answer_count(v, q) != 0:
+                continue
             yield q
 
     if sort == "controversial":  # needs every candidate's ratio, so it is ranked here rather than in SQL
         ranked = sorted(matches(), key=lambda q: -ranking.controversial(q.ups or 0, q.downs or 0))
+        picked = ranked[cursor: cursor + limit + 1]
+    elif sort == "active" and shadow.affected(v):
+        # Review C1: this viewer has posts hidden from them, so their "last activity" differs from the global one on
+        # those questions; rank by their own view (nobody else's order changes).
+        ranked = sorted(matches(), key=lambda q: (-(shadow.last_activity(v, q) or q.created_at).timestamp(), q.id))
         picked = ranked[cursor: cursor + limit + 1]
     else:
         picked = []
@@ -172,7 +181,7 @@ def similar(db: Session, user_id: str, title: str, limit: int = 5) -> list[dict[
             if overlap >= min(2, len(terms)):
                 scored.append((overlap, q))
     scored.sort(key=lambda s: (-s[0], -(s[1].score or 0)))
-    return [{"id": q.id, "title": q.title, "answer_count": q.answer_count, "answered": bool(q.accepted_post_id)}
+    return [{"id": q.id, "title": q.title, "answer_count": shadow.answer_count(v, q), "answered": bool(q.accepted_post_id)}
             for _, q in scored[:limit]]
 
 

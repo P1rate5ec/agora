@@ -89,6 +89,9 @@ def delete_user_data(db: Session, user_id: str) -> None:
         svc.delete_post(db, None, pid)
     for qid in list(db.scalars(select(Question.id).where(Question.author_id == user_id))):
         svc.delete_question(db, None, qid)
+    from .shadow import forget_user
+
+    forget_user(db, user_id)
     db.flush()
 
 

@@ -67,11 +67,21 @@ subreddits): members request them, Agora staff approve them, and each has its ow
   (not reversible by the viewer), the audience and the viewer's muted *words* apply. A block must still stop contact,
   so it is enforced at **write time** instead of read time:
   - Answering or replying to a NAMED author you may not reach (`moderation.api.may_reach`) is refused (403), as before.
-  - Answering or replying to an ANONYMOUS author you may not reach (block either way, teen rule), or writing
-    anonymously to someone who muted you, is accepted exactly like any other post (refusing would reveal who the
-    anonymous author is), but the post is **shadowed** for that person (`questions_posts.shadow_for`): they never see
-    it or its replies, are never notified, and it does not change `answer_count` or the "active" sort. Everyone else
-    sees it normally.
+  - Answering or replying to an ANONYMOUS author you may not reach (block either way, teen rule) is accepted exactly
+    like any other post (refusing would reveal who the anonymous author is), but the post is **shadowed** for that
+    person (`questions_posts.shadow_for`): they never see it or its replies (a reply inherits its parent's shadow
+    list; a deleted shadowed post never turns into a "[deleted]" placeholder for them), and are never notified.
+    Everyone else sees it normally. Mutes never shadow: a mute only filters the muter's reading of NAMED content.
+  - **No oracle (review C1, shadow.py).** `answer_count`, `last_activity_at`, the `active` sort, the `unanswered`
+    filter, similar, search, notifications to third parties, edit/delete answers, export and moderation views are
+    exactly the same whether or not a post is shadowed, for the writer and for every third party. Only the shadowed
+    person's own rendering differs, and it is self-consistent: their `answer_count` leaves out visible answers hidden
+    from them, their `last_activity_at` ignores the moment a hidden post was written, and their `active`/`unanswered`
+    lists use those corrected values. Residual: someone who compares the shadowed person's view with another account's
+    view of the same thread learns that a hidden post exists; that is inherent to any write-time shadow.
+  - A deactivated author's ANONYMOUS content stays up (review L10; it vanishing at the moment of deactivation would
+    link it to the account). Named content of deactivated authors and all content of banned, suspended or deleted
+    authors disappears. Erasure removes the member's id from every `shadow_for` list.
   - The shadow list is fixed when the post is written. Blocking someone later never makes an anonymous post vanish
     (that would be the oracle again); new posts from them are shadowed from then on.
   - `can.reply` / `can.answer` on anonymous items are the same for every viewer who can see them.
