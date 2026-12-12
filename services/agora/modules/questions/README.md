@@ -146,7 +146,8 @@ Notification kinds: `questions.answer`, `questions.reply`, `questions.accepted`,
 `questions_questions`, `questions_posts`, `questions_votes`, `questions_follows`, `questions_saves`, `questions_community_joins`,
 `questions_communities`, `questions_community_roles`, `questions_community_bans` (migration 611a8323bde3);
 `questions_posts.shadow_for` (b7d2e9a4c1f0); `questions_community_ban_handles` and
-`questions_communities.pending_edit` (c8e3f1a5d2b9).
+`questions_communities.pending_edit` (c8e3f1a5d2b9); handles for bans made before them, id = the ban's id, `source_kind` legacy
+(e7c3a9d5b1f2, review M1; `community_bans.adopt_legacy` also adopts any such row on the next list, ban or unban).
 
 ## Not done yet
 Lists scan at most 3,000 rows per request (fine at launch scale; add a search index later). No images or code

@@ -62,8 +62,24 @@ def _notify_once_a_day(db: Session, user_id: str, slug: str, reason: str) -> Non
                {"slug": slug, "url": f"/questions?c={slug}"})
 
 
+def adopt_legacy(db: Session, slug: str) -> None:
+    """Review M1: a ban made before handles existed (migration c8e3f1a5d2b9) gets its own handle, with the ban's own
+    id, so it keeps its place in the list and keeps the member banned when a later handle for them is lifted.
+    Migration e7c3a9d5b1f2 does this for every community; this covers rows written by an older release since."""
+    handled = set(db.scalars(select(QuestionCommunityBanHandle.user_id).where(
+        QuestionCommunityBanHandle.slug == slug)))
+    for b in db.scalars(select(QuestionCommunityBan).where(QuestionCommunityBan.slug == slug)):
+        if b.user_id not in handled:
+            db.add(QuestionCommunityBanHandle(id=b.id, slug=slug, user_id=b.user_id, source_kind="legacy",
+                                              reason=b.reason, banned_by=b.banned_by, from_anonymous=b.from_anonymous,
+                                              inert=False, created_at=b.created_at))
+            handled.add(b.user_id)
+    db.flush()
+
+
 def ban(db: Session, user_id: str, slug: str, kind: str, target_id: str, reason: str) -> dict[str, Any]:
     c = require_admin(db, slug, user_id)
+    adopt_legacy(db, c.slug)
     reason = reason.strip()[:300]
     admin_guard(db, user_id, c.slug, reason)
     row = _row_in(db, c.slug, kind, target_id)
@@ -100,25 +116,17 @@ def _name(db: Session, user_id: str, anonymous: bool) -> str:
 
 def bans(db: Session, user_id: str, slug: str) -> list[dict[str, Any]]:
     c = require_admin(db, slug, user_id)
-    out: list[dict[str, Any]] = []
-    handled: set[str] = set()
-    for h in db.scalars(select(QuestionCommunityBanHandle).where(QuestionCommunityBanHandle.slug == c.slug)
-                        .order_by(QuestionCommunityBanHandle.created_at.desc(), QuestionCommunityBanHandle.id)):
-        handled.add(h.user_id)
-        out.append({"ban_id": h.id, "display_name": _name(db, h.user_id, h.from_anonymous), "reason": h.reason,
-                    "created_at": h.created_at.isoformat()})
-    # Bans made before handles existed (migration c8e3f1a5d2b9) keep their old id.
-    for b in db.scalars(select(QuestionCommunityBan).where(QuestionCommunityBan.slug == c.slug)
-                        .order_by(QuestionCommunityBan.created_at.desc())):
-        if b.user_id not in handled:
-            out.append({"ban_id": b.id, "display_name": _name(db, b.user_id, b.from_anonymous), "reason": b.reason,
-                        "created_at": b.created_at.isoformat()})
-    return out
+    adopt_legacy(db, c.slug)
+    return [{"ban_id": h.id, "display_name": _name(db, h.user_id, h.from_anonymous), "reason": h.reason,
+             "created_at": h.created_at.isoformat()}
+            for h in db.scalars(select(QuestionCommunityBanHandle).where(QuestionCommunityBanHandle.slug == c.slug)
+                                .order_by(QuestionCommunityBanHandle.created_at.desc(), QuestionCommunityBanHandle.id))]
 
 
 def unban(db: Session, user_id: str, slug: str, ban_id: str) -> None:
     c = require_admin(db, slug, user_id)
     admin_guard(db, user_id, c.slug)
+    adopt_legacy(db, c.slug)
     h = db.get(QuestionCommunityBanHandle, ban_id)
     if h is not None and h.slug == c.slug:
         target = h.user_id
