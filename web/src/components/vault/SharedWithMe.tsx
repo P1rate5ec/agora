@@ -6,6 +6,7 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { decryptEntry, decryptMeta, unwrapKey, type Identity } from "@/lib/vault/crypto";
 import { Watermarked } from "./Watermarked";
 import { EmptyState } from "@/components/ui";
+import { Skeleton, ErrorState } from "@/components/kit";
 
 export function SharedWithMe({ identity }: { identity: Identity }) {
   const { session } = useAuth();
@@ -33,8 +34,8 @@ export function SharedWithMe({ identity }: { identity: Identity }) {
       {opened && <Watermarked text={opened.text} watermark={opened.watermark} viewer={session?.userId ?? "you"} onClose={() => setOpened(null)} />}
       <section className="card" aria-label="Shared with me">
         <h2>Shared with me</h2>
-        {list.error ? <p role="alert" className="alert alert-error">{list.error}</p>
-          : list.loading || !list.data ? <p className="muted">Loading…</p>
+        {list.error ? <ErrorState message={list.error} onRetry={list.reload} />
+          : list.loading || !list.data ? <Skeleton variant="row" count={2} label="Loading shared entries" />
           : list.data.length === 0 ? <EmptyState text="Nothing has been shared with you." />
           : list.data.map((s) => (
             <div key={s.id} className="spread">

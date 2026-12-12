@@ -9,6 +9,7 @@ import { Async, PageHeader } from "@/components/ui";
 import { Notices, PreviewTag } from "@/components/FeatureScreen";
 import { DeviceSetup } from "@/components/securemsg/DeviceSetup";
 import { SecureInbox } from "@/components/securemsg/SecureInbox";
+import { Skeleton } from "@/components/kit";
 
 const NOTICES = [
   "Encrypted on your device: messages are encrypted in this browser and only your recipients' devices can open them. Agora stores ciphertext until it is picked up, then deletes it.",
@@ -26,7 +27,7 @@ export default function SecureMessagesPage() {
     <>
       <PageHeader title="Secure messages" subtitle="Private one-to-one and small-group messages that Agora cannot read." actions={<PreviewTag />} />
       <Notices items={NOTICES} />
-      {!ready || (session && me.loading) ? <p className="muted">Loading…</p> : !userId ? <p className="muted">Sign in to use secure messages.</p> : (
+      {!ready || (session && me.loading) ? <Skeleton variant="card" count={2} label="Loading secure messages" /> : !userId ? <p className="muted">Sign in to use secure messages.</p> : (
         <Async state={config}>
           {(cfg) => device
             ? <SecureInbox device={device} onLock={() => setDevice(null)} />

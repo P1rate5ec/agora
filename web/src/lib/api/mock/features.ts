@@ -14,7 +14,17 @@ export function setMockFeatures(modules: Record<string, Channel>): void {
 export function resetFeatures(): void {
   extra = {};
 }
+/** Mock mode in a browser only: localStorage "agora.mockFeatures" = {"vault":"labs",...} switches modules on for a
+ * demo or screenshot walk (never read outside the mock). */
+function fromStorage(): Record<string, Channel> {
+  try {
+    const raw = typeof window !== "undefined" ? window.localStorage.getItem("agora.mockFeatures") : null;
+    return raw ? (JSON.parse(raw) as Record<string, Channel>) : {};
+  } catch {
+    return {};
+  }
+}
 export function mockFeatures(roles: string[] = sessionRoles(getSession())): FeatureSet {
   const modules: Record<string, Channel> = Object.fromEntries(LAUNCH_CORE.map((m) => [m, "core" as Channel]));
-  return { modules: { ...modules, ...extra }, staff: roles.some((r) => r === "admin" || r === "moderator") };
+  return { modules: { ...modules, ...fromStorage(), ...extra }, staff: roles.some((r) => r === "admin" || r === "moderator") };
 }

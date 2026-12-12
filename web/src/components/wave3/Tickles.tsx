@@ -6,6 +6,7 @@ import { useApi } from "@/lib/useApi";
 import { AiLabel, EmptyState, StatusTag } from "@/components/ui";
 import { GroupPicker } from "@/components/FeatureScreen";
 import { ApiProblem } from "./NotEnabled";
+import { Skeleton } from "@/components/kit";
 
 const KINDS: Record<TickleKind, string> = { hypothetical: "Hypothetical", worldbuilding: "World-building", scifi_real: "Is sci-fi becoming real?" };
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
@@ -53,7 +54,7 @@ export function TickleList() {
       <section aria-labelledby="tk-list" style={{ marginTop: 16 }}>
         <h2 id="tk-list">Tickles</h2>
         {state.error ? <ApiProblem error={state.error} what="Tickles" />
-          : state.loading || !state.data ? <p className="muted" aria-live="polite">Loading…</p>
+          : state.loading || !state.data ? <Skeleton variant="card" count={2} label="Loading tickles" />
           : state.data.items.length === 0 ? <EmptyState k="imagine" text="No tickles yet." />
           : <ul className="stack" style={{ listStyle: "none", padding: 0 }}>
             {state.data.items.map((t) => (
@@ -120,7 +121,7 @@ export function TickleDetail({ id }: { id: string }) {
   const [err, setErr] = useState<string | null>(null);
   const reload = () => { t.reload(); open.reload(); };
   if (t.error) return <ApiProblem error={t.error} what="This tickle" />;
-  if (t.loading || !t.data) return <p className="muted" aria-live="polite">Loading…</p>;
+  if (t.loading || !t.data) return <Skeleton variant="post" count={1} label="Loading this tickle" />;
   const d = t.data;
   async function propose(ev: FormEvent) {
     ev.preventDefault(); setErr(null);
@@ -139,7 +140,7 @@ export function TickleDetail({ id }: { id: string }) {
       <section aria-labelledby="open-h">
         <h2 id="open-h">Open proposals</h2>
         {open.error ? <ApiProblem error={open.error} what="Proposals" />
-          : !open.data?.items.length ? <p className="muted">No open proposals.</p>
+          : !open.data?.items.length ? <p className="muted small">No open proposals yet. Write the first one below.</p>
           : <ul className="stack" style={{ listStyle: "none", padding: 0 }}>{open.data.items.map((p) => <ProposalCard key={p.id} p={p} threshold={d.threshold} canVote={d.is_member !== false} onVoted={reload} />)}</ul>}
       </section>
       <form className="card stack" onSubmit={(e) => void propose(e)} aria-label="Propose an addition">

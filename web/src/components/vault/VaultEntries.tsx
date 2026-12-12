@@ -10,6 +10,7 @@ import { downloadJson } from "./download";
 import { Watermarked } from "./Watermarked";
 import { ConfirmButton } from "@/components/Confirm";
 import { KeyCheck, type KeyState } from "./KeyCheck";
+import { Skeleton, ErrorState } from "@/components/kit";
 
 interface Opened { id: string; title: string; text: string }
 
@@ -80,8 +81,8 @@ export function VaultEntries({ identity }: { identity: Identity }) {
       {opened && <Watermarked text={`${opened.title ? `${opened.title}\n\n` : ""}${opened.text}`} watermark="owner copy" viewer={session?.userId ?? "you"} onClose={() => setOpened(null)} />}
       <section className="card" aria-label="My entries">
         <h2>My entries</h2>
-        {list.error ? <p role="alert" className="alert alert-error">{list.error}</p>
-          : list.loading || !list.data ? <p className="muted">Loading…</p>
+        {list.error ? <ErrorState message={list.error} onRetry={list.reload} />
+          : list.loading || !list.data ? <Skeleton variant="row" count={3} label="Loading vault entries" />
           : list.data.length === 0 ? <EmptyState k="storehouse" text="Nothing here yet. Your first entry is sealed with a timestamp when you save it." />
           : (
             <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>

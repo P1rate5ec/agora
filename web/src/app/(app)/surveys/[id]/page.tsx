@@ -5,6 +5,7 @@ import { surveys } from "@/lib/api/surveys";
 import { useApi } from "@/lib/useApi";
 import { PreviewTag } from "@/components/FeatureScreen";
 import { SurveyManage } from "@/components/surveys/SurveyManage";
+import { Skeleton, ErrorState } from "@/components/kit";
 
 export default function SurveyOwnerPage() {
   const { id } = useParams<{ id: string }>();
@@ -12,8 +13,8 @@ export default function SurveyOwnerPage() {
   return (
     <>
       <div className="spread" style={{ marginBottom: 16 }}><Link href="/surveys">← Surveys</Link><PreviewTag /></div>
-      {s.error ? <p role="alert" className="alert alert-error">{s.error}</p>
-        : s.loading || !s.data ? <p className="muted">Loading…</p>
+      {s.error ? <ErrorState message={s.error} onRetry={s.reload} />
+        : s.loading || !s.data ? <Skeleton variant="card" count={2} label="Loading survey" />
         : <SurveyManage survey={s.data} onChange={s.setData} />}
     </>
   );

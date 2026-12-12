@@ -7,6 +7,7 @@ import { PageHeader, EmptyState, StatusTag } from "@/components/ui";
 import { Notices, PreviewTag } from "@/components/FeatureScreen";
 import { money } from "@/components/escrow/DealCard";
 import { featureBySlug } from "@/lib/features";
+import { Skeleton, ErrorState } from "@/components/kit";
 
 export default function EscrowPage() {
   const f = featureBySlug("escrow")!;
@@ -60,8 +61,8 @@ export default function EscrowPage() {
       )}
       <section className="card" aria-label="Deals">
         <h2>Your deals</h2>
-        {deals.error ? <p role="alert" className="alert alert-error">{deals.error}</p>
-          : deals.loading || !deals.data ? <p className="muted">Loading…</p>
+        {deals.error ? <ErrorState message={deals.error} onRetry={deals.reload} />
+          : deals.loading || !deals.data ? <Skeleton variant="row" count={3} label="Loading deals" />
           : deals.data.length === 0 ? <EmptyState />
           : (
             <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
