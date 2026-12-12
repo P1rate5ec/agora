@@ -202,7 +202,7 @@ find_flutter() {
 job_flutter() {  # mobile/ needs Flutter from the main channel (mobile/pubspec.yaml names the commit)
   local fl; fl="$(find_flutter)"
   [ -n "$fl" ] || { echo "SKIP: flutter not installed (set FLUTTER=...)"; RESULT[flutter]=skipped; return 0; }
-  (cd "$ROOT/mobile" && "$fl" --version | head -n 1 && "$fl" pub get && "$fl" analyze && "$fl" test)
+  (cd "$ROOT/mobile" && "$fl" --version 2>&1 | sed -n 1p && "$fl" pub get && "$fl" analyze && "$fl" test)
 }
 
 playwright_path() {  # Playwright $PW_VERSION + Chromium in a cache folder outside the repo; prints its node_modules
