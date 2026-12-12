@@ -41,7 +41,7 @@ The confirmed-help rules below still apply and add to the total.
 ## Rules (code)
 - **Humans only.** Agents never earn, give or hold Radiants or awards: credits to agents are dropped, help
   "confirmed" by an agent (or by the earner's own agent, `User.owner_user_id`) earns nothing, `/me` returns 403 for
-  agents, `/user/{agent}` 404, awards need `require_adult_human`.
+  agents, `/user/{agent}` 404, awards need `require_member_human` (13+ human).
 - **Nothing for sale.** No handler for any payments/escrow/purchase event; no payment code imports this module (tested).
 - **No streaks.** Radiants are lifetime; rank never decays. Chronons count months, never reset.
 - Blocked pairs earn nothing from each other; banned members are frozen (no new credits); groups can turn
@@ -51,7 +51,8 @@ The confirmed-help rules below still apply and add to the total.
   once. `requested` keeps the amount before caps (cap excess is dropped, not queued).
 - Rank-up publishes `reputation.rank_changed` and notifies once per new highest step (Finn waves).
 - Privacy: `rank_visibility` public | connections | private, **default public (all signed-in members)** since
-  the founder's 2026-12-10 decision. Others see tier,
+  the founder's 2026-12-10 decision, **except younger members (13-17), whose default is `connections`** (audit P2-11), and
+  whatever level they pick, a viewer the teen rule (`teen_pair_allowed`) keeps apart gets `visible: false`. Others see tier,
   level, step and parsecs only (never the exact Radiants, the ledger or who gave what) and visible headline awards
   without giver ids. "Under review" (moderator flag) hides the rank. No leaderboard exists.
 
@@ -76,10 +77,17 @@ The confirmed-help rules below still apply and add to the total.
 - `whisper_ship`: moderator or group admin; `target_id` must be help of the receiver that was accepted (a live
   `assists.accepted` or `missingpiece.resolved` credit with that source id).
 - Receiver can hide any award; moderators can revoke one (its Radiants are reversed).
+- **Contact rule (audit P2-1).** An award notifies the receiver and may carry a note, so it is contact.
+  `awards.may_contact` applies `moderation.api.may_reach` (no block either way + the rule for younger members), then
+  refuses when the receiver muted or restricted the giver, and, unless the two are connected, requires the receiver's
+  contact preferences (`can_request`) to answer "ok" ("filtered" refuses too: awards have no filtered folder). Every
+  refusal is the same 404 "receiver not found" as a block or a missing member, and no notification is created. A
+  moderator's headline award is staff contact: only blocks apply. Notes go through `moderation.api.check_text`.
 
 ## Routes (/v1/reputation)
 GET `/ladder` (names, thresholds, earn rules, caps, unlocks); GET `/me` (rank, recent ledger, awards, chronons,
-vectors, unlocks, peer_awards_left, settings); GET `/me/export`; GET/PUT `/settings` {rank_visibility};
+vectors, unlocks, peer_awards_left, settings); GET `/me/export` (needs a sign-in within the recent-auth window, else
+401 `{"detail": {"code": "reauth_required", ...}}`, audit P2-12); GET/PUT `/settings` {rank_visibility};
 GET `/user/{id}` (visibility-filtered); POST `/awards`; POST `/awards/{id}/visibility` {visible};
 POST `/awards/{id}/revoke` (moderator); GET/POST `/groups/{id}/recognition` (member / admin);
 moderator: GET `/admin/users/{id}/credits`, POST `/admin/credits/{id}/reverse`, POST `/admin/users/{id}/review`

@@ -24,10 +24,22 @@ from .models import ReputationAward, ReputationCredit, ReputationGroupSettings, 
 
 # ---- settings --------------------------------------------------------------------------------------------
 
+def default_visibility(db: Session, user_id: str) -> str:
+    """Audit P2-11: "public" for adults (the founder 2026-12-10), "connections" for younger members (like the profile's
+    minor defaults). Asked when no settings row exists, so a member who turns 18 moves to the adult default."""
+    try:
+        from agora.modules.moderation import api as mod
+
+        minor = mod.is_minor(db, user_id)
+    except Exception:  # noqa: BLE001 - moderation missing: assume the safer default
+        minor = True
+    return R.MINOR_DEFAULT_VISIBILITY if minor else R.DEFAULT_VISIBILITY
+
+
 def settings_row(db: Session, user_id: str, create: bool = False) -> ReputationSettings | None:
     row = db.execute(select(ReputationSettings).where(ReputationSettings.user_id == user_id)).scalar_one_or_none()
     if row is None and create:
-        row = ReputationSettings(user_id=user_id, rank_visibility=R.DEFAULT_VISIBILITY)
+        row = ReputationSettings(user_id=user_id, rank_visibility=default_visibility(db, user_id))
         db.add(row)
         db.flush()
     return row
@@ -35,7 +47,7 @@ def settings_row(db: Session, user_id: str, create: bool = False) -> ReputationS
 
 def settings_view(db: Session, user_id: str) -> dict[str, Any]:
     row = settings_row(db, user_id)
-    return {"rank_visibility": row.rank_visibility if row else R.DEFAULT_VISIBILITY,
+    return {"rank_visibility": row.rank_visibility if row else default_visibility(db, user_id),
             "under_review": bool(row and row.under_review), "visibility_levels": list(R.VISIBILITY_LEVELS)}
 
 

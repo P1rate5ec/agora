@@ -56,8 +56,10 @@ def give(db: Session, giver_id: str, kind: str, receiver_id: str, *, giver_is_mo
     giver, receiver = db.get(User, giver_id), db.get(User, receiver_id)
     if not svc.is_human_member(giver):
         raise Forbidden("only human members can give awards")
-    if not svc.is_human_member(receiver) or svc._blocked(db, giver_id, receiver_id):
-        raise NotFound("receiver not found")  # agents hold no awards; blocked pairs look the same as missing
+    if not svc.is_human_member(receiver) or not may_contact(db, giver_id, receiver_id,
+                                                            staff=giver_is_moderator and kind != "peer"):
+        # agents hold no awards; blocks, the teen rule, mutes, restricts and contact preferences look like "missing"
+        raise NotFound("receiver not found")
     if target_kind is not None and target_kind not in TARGET_KINDS:
         raise BadRequest("unknown target_kind")
     note = (note or "").strip()
@@ -85,6 +87,28 @@ def give(db: Session, giver_id: str, kind: str, receiver_id: str, *, giver_is_mo
     notify(db, receiver_id, "reputation.award", f"You received {R.AWARD_NAMES.get(kind, kind)}",
            "You can hide any award from your profile.", {"award_id": a.id})
     return award_view(a)
+
+
+def may_contact(db: Session, giver_id: str, receiver_id: str, *, staff: bool = False) -> bool:
+    """Audit P2-1: an award is a notification plus an optional note, so it is contact. One rule, owned by moderation:
+    `may_reach` (no block either way + the rule for younger members), then the receiver's own controls: not muted
+    or restricted by the receiver, and (unless connected) the receiver's contact preferences say "ok" (a "filtered" answer refuses too:
+    awards have no filtered folder). A moderator giving a headline award is official staff contact: blocks still
+    apply, the rest does not. Fails closed when moderation is missing."""
+    try:
+        from agora.modules.moderation import api as mod
+    except ImportError:
+        return False
+    if staff:
+        return not mod.is_blocked(db, giver_id, receiver_id)
+    if not mod.may_reach(db, giver_id, receiver_id):
+        return False
+    if giver_id in mod.muted_ids(db, receiver_id) or giver_id in mod.restricted_ids(db, receiver_id):
+        return False
+    if _connected(db, giver_id, receiver_id):
+        return True  # contact preferences govern people outside one's connections
+    ok, where = mod.can_request(db, giver_id, receiver_id)
+    return ok and where == "ok"
 
 
 def _check_peer(db: Session, giver_id: str, group_id: str | None, rule: dict[str, Any]) -> None:
@@ -171,6 +195,16 @@ def _connected(db: Session, a: str, b: str) -> bool:
         return False
 
 
+def _teen_pair_ok(db: Session, owner_id: str, viewer_id: str | None) -> bool:
+    try:
+        from agora.modules.moderation import api as mod
+    except ImportError:
+        return True
+    if not viewer_id:
+        return not mod.is_minor(db, owner_id)
+    return mod.teen_pair_allowed(db, owner_id, viewer_id)
+
+
 def public_view(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, Any] | None:
     """Rank as a viewer may see it, or None (404) for agents, unknown, inactive or blocked members."""
     owner = db.get(User, owner_id)
@@ -178,6 +212,8 @@ def public_view(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, 
         return None
     if viewer_id and viewer_id != owner_id and svc._blocked(db, owner_id, viewer_id):
         return None
+    if viewer_id != owner_id and not _teen_pair_ok(db, owner_id, viewer_id):
+        return {"user_id": owner_id, "visible": False}  # audit P2-11: whatever level a younger member picked
     s = svc.settings_view(db, owner_id)
     level = s["rank_visibility"]
     ok = viewer_id == owner_id or level == "public" or (
