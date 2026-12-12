@@ -279,10 +279,14 @@ input[type="range"], progress { accent-color: var(--primary); }
 .note-body { margin: var(--space-1) 0 0; }
 
 /* Headings marked with a glyph: "鍵 Privacy and visibility". */
-.gh { display: flex; align-items: baseline; gap: var(--space-3); flex-wrap: wrap; }
-.gh > .glyph { font-size: 0.95em; }
+/* S3: a heading with a kanji is a section label, the same look as kit SectionHeading (.kit-section-h): 11px, 0.16em,
+   uppercase, kanji in text colour. Sentence-case 20px titles are for card titles only (kit CardTitle, .kit-card-title). */
+.gh { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin: 0 0 var(--space-3); font: 500 11px/1.4 var(--font);
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.card .gh, h2.gh, h3.gh { font-size: 11px; }
+.gh > .glyph { color: var(--text); font-size: 13px; }
 .flush { margin: 0; }
-.section-h { margin-top: var(--space-5); }
+.section-h { margin: var(--space-5) 0 var(--space-3); font: 500 11px/1.4 var(--font); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
 
 /* Empty state: a large faint kanji above one line of text. */
 .empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3); padding: var(--space-5) 0; }
