@@ -66,7 +66,7 @@ def current(db: Session, user_id: str) -> dict:
         "user_id": other_id,
         "display_name": users[other_id].display_name,
         "bridge": bridge,
-        "score": round(row.score, 4),
+        "score": ranking.display_score(row.score),
     }
     return out
 

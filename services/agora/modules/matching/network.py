@@ -22,6 +22,19 @@ Card shelves: `periphery_contact` (picked for shared co-authors) and `same_shelf
 A viewer who may see nothing of a person gets `same_shelf` whatever the reason (the label is a statement about the
 person's publication record, so it fails closed like the "you share N co-authors" line; audit N4).
 
+Fail-safe rule (audit P2-4; the "set aside colleagues" rule is what makes this ranker better than classic, so it
+never runs without it):
+- Viewer: the network signal is used only for a viewer with a KNOWN author identity, i.e. `identity_keys` is not
+  empty AND integrations could answer (`deps.own_author_keys` is not None). Otherwise that viewer gets the classic
+  ranking (`service.classic_suggestions`) and a count is logged (no ids, no names).
+- Candidate: a person goes on the network shelf (`periphery_contact`), and their co-author signal counts, only when
+  they too have a known author identity, none of their keys is in the viewer's record, none of the viewer's keys is
+  in theirs, AND the viewer may see something of their profile. Everyone else is ranked on text alone (`same_shelf`).
+
+Scores and positions (audit P2-5): the card `score` is `ranking.display_score` of the text similarity (never the
+fused network number), and a person the viewer may see nothing of is never retrieved, ranked or placed through
+co-authors (nor offered as a `known_colleague`), so neither the score nor the slot reveals shared co-authors.
+
 People the viewer has already published with (`known_colleague`): on a new server nobody is connected yet, and
 measured on the test data about half of a member's top ten were existing co-authors. They are recognised from the
 viewer's own known author keys (sign-in ORCID iD, connected accounts; never the guessing heuristic), kept out of
@@ -36,6 +49,7 @@ fine for thousands of members; before tens of thousands it needs a `(user_id, co
 """
 from __future__ import annotations
 
+import logging
 import math
 import os
 from collections import deque
@@ -54,7 +68,10 @@ from .models import Fingerprint
 if TYPE_CHECKING:
     from agora.core.models import User
 
+log = logging.getLogger("agora.matching")
+
 MODE_ENV = "AGORA_MATCHING_RANKER"
+FALLBACKS = {"no_identity": 0}  # process-wide count of viewers sent to the classic ranking (logged, no ids)
 NETWORK_SHARE = 0.6  # share of the list taken from the network shelf when it has enough people
 W_NETWORK = 1.0  # weights on standardised signals inside the network shelf
 W_TEXT = 0.25
@@ -100,6 +117,25 @@ def identity_keys(db: Session, user_id: str, orcid: str | None) -> set[str]:
 
     known = deps.own_author_keys(db, user_id) or set()
     return {_key(k) for k in [*known, orcid or ""] if str(k).strip()}
+
+
+def viewer_identity(db: Session, user_id: str, orcid: str | None) -> set[str]:
+    """The viewer's known author keys, or an empty set when they are unknown. Unknown includes integrations not
+    answering (None): then connected-account keys may be missing and colleagues could pass as new contacts."""
+    from . import deps
+
+    if deps.own_author_keys(db, user_id) is None:
+        return set()
+    return identity_keys(db, user_id, orcid)
+
+
+def _fallback(db: Session, user_id: str, limit: int) -> list[dict]:
+    from . import service
+
+    FALLBACKS["no_identity"] += 1
+    log.info("matching: network ranker fell back to classic (viewer without known author identity; total %d)",
+             FALLBACKS["no_identity"])
+    return service.classic_suggestions(db, user_id, limit)
 
 
 def network_candidates(db: Session, viewer: Fingerprint, excluded: set[str],
@@ -193,8 +229,7 @@ def interleave(network: list[str], text: list[str], limit: int, share: float | N
 
 
 def _is_shown(visible: dict | None) -> bool:
-    """May the viewer see anything of this person? (Same test as the "you share N co-authors" line.)"""
-    return any(ranking.visible_terms(visible).values())
+    return ranking.is_shown(visible)
 
 
 def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
@@ -204,15 +239,35 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     viewer = get_fingerprint(db, user_id) or refresh(db, user_id)
     if viewer is None or not (viewer.vector or viewer.coauthors):
         return []
-    excluded = service.excluded_ids(db, user_id)
     me = service._active_humans(db, [user_id]).get(user_id)
-    own = identity_keys(db, user_id, me.orcid if me is not None else None)
+    own = viewer_identity(db, user_id, me.orcid if me is not None else None)
+    if not own:
+        return _fallback(db, user_id, limit)  # fail safe (module docstring, audit P2-4)
+    excluded = service.excluded_ids(db, user_id)
     aa, _, colleagues = network_candidates(db, viewer, excluded, own)
-    wrote_with = {_key(k) for k in viewer.coauthors or []}  # the other direction: their sign-in ORCID iD in my record
+    wrote_with = {_key(k) for k in viewer.coauthors or []}  # the other direction: their keys in my record
+    users: dict[str, User] = {}
+    verdict: dict[str, bool] = {}
+    shown: dict[str, bool] = {}
 
-    # Candidate pool: the strongest network links (at most half the pool when there is a vector, so the text shelf
-    # always has people of its own), plus the nearest vectors up to MAX_POOL people in total. Existing colleagues
-    # take no place in it.
+    def is_shown(uid: str) -> bool:
+        if uid not in shown:
+            shown[uid] = _is_shown(deps.visible_profile(db, uid, user_id))
+        return shown[uid]
+
+    def networkable(uid: str) -> bool:
+        """May this person's co-author signal count and put them on the network shelf? (module docstring)"""
+        if uid not in verdict:
+            u = users.get(uid) or service._active_humans(db, [uid]).get(uid)
+            keys = identity_keys(db, uid, u.orcid) if u is not None else set()
+            if keys & wrote_with:
+                colleagues.add(uid)  # they are in the viewer's own record: an existing colleague
+            verdict[uid] = bool(keys) and uid not in colleagues and is_shown(uid)
+        return verdict[uid]
+
+    # Candidate pool: the strongest network links that may count (at most half the pool when there is a vector, so
+    # the text shelf always has people of its own), plus the nearest vectors up to MAX_POOL people in total.
+    # Existing colleagues take no place in it.
     pool: dict[str, tuple[Fingerprint, float]] = {}
 
     def load(ids: list[str]) -> None:
@@ -220,10 +275,10 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
             sim = cosine(viewer.vector, fp.vector) if viewer.vector and fp.vector else 0.0
             pool[fp.user_id] = (fp, float(sim))
 
-    fresh = [u for u in aa if u not in colleagues]
-    if fresh:
-        cap = service.MAX_POOL // 2 if viewer.vector else service.MAX_POOL
-        load(sorted(fresh, key=lambda u: (-aa[u], u))[:cap])
+    cap = service.MAX_POOL // 2 if viewer.vector else service.MAX_POOL
+    fresh = sorted((u for u in aa if u not in colleagues), key=lambda u: (-aa[u], u))[:cap * 2]
+    users.update(service._active_humans(db, fresh))
+    load([u for u in fresh if networkable(u)][:cap])
     room = service.MAX_POOL - len(pool)
     if viewer.vector and room > 0:
         near = nearest(db, Fingerprint, Fingerprint.vector, viewer.vector, k=room,
@@ -232,15 +287,16 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
             pool[fp.user_id] = (fp, float(sim))
 
     # Cheap rules first (active human, goals, languages): they define the pool the signals are standardised over.
-    users = service._active_humans(db, list(pool))
+    users.update(service._active_humans(db, [u for u in pool if u not in users]))
     colleagues |= {uid for uid, u in users.items() if u.orcid and _key(u.orcid) in wrote_with}
+    net = {uid: aa[uid] for uid in pool if aa.get(uid, 0.0) > 0.0 and uid in users and networkable(uid)}
     ranked: dict[str, tuple[Fingerprint, User, float]] = {
         uid: (other, users[uid], sim) for uid, (other, sim) in pool.items()
         if uid in users and uid not in colleagues and pair_allowed(viewer, other)}
     z_sim = _standardise({uid: sim for uid, (_, _, sim) in ranked.items()})
-    z_net = _standardise({uid: aa.get(uid, 0.0) for uid in ranked})
+    z_net = _standardise({uid: net.get(uid, 0.0) for uid in ranked})
     fused = {uid: W_NETWORK * z_net[uid] + W_TEXT * z_sim[uid] for uid in ranked}
-    network_shelf = sorted((u for u in ranked if aa.get(u, 0.0) > 0.0), key=lambda u: (-fused[u], u))
+    network_shelf = sorted((u for u in ranked if u in net), key=lambda u: (-fused[u], u))
     text_shelf = sorted(ranked, key=lambda u: (-z_sim[u], u))
 
     def reachable(uid: str) -> bool:
@@ -252,16 +308,17 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     picks = interleave(network_shelf, text_shelf, limit, allowed=reachable)
 
     if len(picks) < limit and colleagues:
-        # Places nobody else can fill go to people the viewer already publishes with (strongest record first).
-        order = sorted(colleagues, key=lambda u: (-aa.get(u, 0.0), u))[:service.MAX_POOL]
+        # Places nobody else can fill go to people the viewer already publishes with (strongest record first), and
+        # only to those the viewer may see something of (a hidden profile is never linked to the viewer; P2-5).
+        order = sorted(colleagues - excluded, key=lambda u: (-aa.get(u, 0.0), u))[:service.MAX_POOL]
         load([u for u in order if u not in pool])
         users.update(service._active_humans(db, [u for u in order if u not in users]))
         for uid in order:
             if len(picks) >= limit:
                 break
-            if uid in pool and uid in users and pair_allowed(viewer, pool[uid][0]) and reachable(uid):
+            if (uid in pool and uid in users and pair_allowed(viewer, pool[uid][0]) and is_shown(uid)
+                    and reachable(uid)):
                 ranked[uid] = (pool[uid][0], users[uid], pool[uid][1])
-                fused[uid] = 0.0
                 picks.append((uid, "known_colleague"))
 
     w = ranking.get_weights(db)
@@ -270,9 +327,8 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
         other, user, sim = ranked[uid]
         feats = ranking.features(viewer, other, sim)
         feats["_complement"] = complement_items(viewer, other)  # whole method names only (module docstring)
-        card = service.card(db, viewer, other, user, feats, ranking.score(feats, w))
-        card["score"] = round(fused[uid], 4)
+        card = service.card(db, viewer, other, user, feats, ranking.score(feats, w))  # score: text only (P2-5)
         # The shelf says something about the person's publication record: name it only to a viewer who may see them.
-        card["shelf"] = shelf if _is_shown(deps.visible_profile(db, uid, user_id)) else "same_shelf"
+        card["shelf"] = shelf if is_shown(uid) else "same_shelf"
         cards.append(card)
     return cards

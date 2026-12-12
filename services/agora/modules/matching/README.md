@@ -64,7 +64,19 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
 - People the viewer already publishes with (`known_colleague`): recognised from KNOWN author keys only (the viewer's
   sign-in ORCID iD and connected accounts found in the other's co-author list, or the other's sign-in ORCID iD found
   in the viewer's; never the `own_keys` guessing heuristic). They are kept out of both shelves and of the
-  statistics and only fill places nobody else can take.
+  statistics and only fill places nobody else can take, and only when the viewer may see something of them.
+- **Fail-safe rule (audit P2-4).** Known author identity = `integrations.own_author_keys` answered (not None) and
+  the member's known keys (connected accounts + sign-in ORCID iD; never a name or the guessing heuristic) are not
+  empty. (1) A viewer without a known identity gets the classic ranking (`service.classic_suggestions`, cards
+  without `shelf`); each fallback adds 1 to `network.FALLBACKS["no_identity"]` and logs that total (no ids or
+  names). (2) A candidate goes on the network shelf, and their co-author signal counts, only if they have a known
+  identity, none of their keys is in the viewer's co-author list (else they are a `known_colleague`), and the viewer
+  may see something of their profile; otherwise they are ranked on text alone (`same_shelf`) or not at all.
+- **Scores (audit P2-5).** In every route that returns match cards (`/suggestions` in both modes, `/collision/current`)
+  and in `api.search_people`, `score` is `ranking.display_score`: a text similarity in [0, 1] rounded to 0.05. It
+  never contains the co-author signal (fused network number or the classic `coauthors` feature) and is not 0.0 by
+  rule for known colleagues. Order and place never use co-authors of a person the viewer may see nothing of (classic
+  drops the `coauthors` feature for them; network never retrieves, ranks or fills with them through co-authors).
 - Card `why`: a need matches a method only when every word of the method is in the viewer's open questions
   (`network.complement_items`; classic matches on any shared word).
 - Goals: collaborator / co-author / study group fit each other (`network.goals_compatible`); mentor <-> mentee as before.
@@ -77,7 +89,8 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
   with" row in the app, Missing Volume shelf, both-direction scoring, exposure caps (see the design doc).
 
 ## Routes (under `/v1/matching`)
-- `GET /suggestions?limit=10` -> `{items: [{user_id, display_name, score, why, headline (visible career stage + fields), fields, cross_field, shared_methods, shared_topics}]}`
+- `GET /suggestions?limit=10` -> `{items: [{user_id, display_name, score (text similarity 0..1 in steps of 0.05; not
+  a rank), why, headline (visible career stage + fields), fields, cross_field, shared_methods, shared_topics}]}`
   (AI agents get an empty list; with the network ranker each item also has `shelf`)
 - `POST /suggestions/{user_id}/save` | `/skip` (humans only; 400 self, 404 unknown/blocked)
 - `GET /saved` -> `{items: [{user_id, display_name, saved_at, why, headline, fields}]}` (blocked people hidden)

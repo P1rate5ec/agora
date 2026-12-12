@@ -50,7 +50,7 @@ def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats
     return {
         "user_id": other.user_id,
         "display_name": user.display_name,
-        "score": round(s, 4),
+        "score": ranking.display_score(feats["sim"]),  # text similarity only, bucketed (audit P2-5)
         "why": ranking.why_line(viewer, other, feats, visible),
         "headline": headline(visible),
         "fields": fields,
@@ -72,6 +72,11 @@ def headline(visible: dict | None) -> str:
 def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     if network.enabled():  # AGORA_MATCHING_RANKER=network (off by default): see network.py
         return network.suggestions(db, user_id, limit)
+    return classic_suggestions(db, user_id, limit)
+
+
+def classic_suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
+    """The classic ranking (also the network ranker's fail-safe fallback, network.py)."""
     viewer = get_fingerprint(db, user_id) or refresh(db, user_id)
     if viewer is None or not viewer.vector:
         return []  # cold start: nothing to match on until the profile or works exist
@@ -110,6 +115,9 @@ def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, fl
         if not deps.teen_pair_allowed(db, user_id, other.user_id):  # adults and younger members meet through groups
             continue
         feats = ranking.features(viewer, other, sim)
+        if feats["coauthors"] and not ranking.is_shown(deps.visible_profile(db, other.user_id, user_id)):
+            # Audit P2-5: the place in the list must not reveal co-authors of someone the viewer may see nothing of.
+            feats = {**feats, "coauthors": 0.0, "_n_coauthors": 0}
         out.append((ranking.score(feats, w), other, user, feats))
     return out
 
@@ -218,5 +226,5 @@ def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, 
         if not hits:
             hits = [k for k in (fp.keywords or []) if k in qtoks and k in t["tokens"]]
         why = f"Works with {', '.join(hits[:3])}" if hits else "Similar research description"
-        out.append({"user_id": fp.user_id, "score": round(float(sim), 4), "why": why})
+        out.append({"user_id": fp.user_id, "score": ranking.display_score(float(sim)), "why": why})
     return out[:limit]
