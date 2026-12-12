@@ -102,7 +102,7 @@ async function gates(m, screenName, vw) {
       const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
         return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && !e.closest(".sr-only,[hidden],[aria-hidden=true]"); };
       const clipped = [...document.querySelectorAll("main *, header *, nav.bottom-nav *")].filter((e) => {
-        if (!vis(e) || e.closest("[data-scroll-x], .tabs, pre, code, table")) return false;
+        if (!vis(e) || e.closest("[data-scroll-x], .kit-hscroll, .tabs, pre, code, table")) return false;
         const r = e.getBoundingClientRect();
         return r.right > W + 1 && r.left < W;
       }).slice(0, 4).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(" ")[0]} "${(e.textContent || "").trim().slice(0, 30)}" right=${Math.round(e.getBoundingClientRect().right)}`);
