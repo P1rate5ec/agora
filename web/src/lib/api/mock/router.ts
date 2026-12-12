@@ -222,7 +222,11 @@ const routes: [string, RegExp, Handler][] = [
     return { ok: true };
   }],
   ["GET", /^\/notifications\/preferences$/, () => db.prefs],
-  ["PUT", /^\/notifications\/preferences$/, (_m, body) => (db.prefs = { ...db.prefs, ...(body as object) })],
+  ["PUT", /^\/notifications\/preferences$/, (_m, body) => {
+    // Like the API: `clear_quiet` turns quiet hours off (it is a command, not a stored field).
+    const { clear_quiet: clear, ...rest } = body as { clear_quiet?: boolean };
+    return (db.prefs = { ...db.prefs, ...rest, ...(clear ? { quiet_start: null, quiet_end: null } : {}) });
+  }],
   ["GET", /^\/groups$/, () => db.groups],
   ["POST", /^\/groups$/, (_m, body) => {
     const b = body as { name: string; description?: string; ai_policy?: Group["ai_policy"]; member_ids?: string[]; confirm_post?: boolean };

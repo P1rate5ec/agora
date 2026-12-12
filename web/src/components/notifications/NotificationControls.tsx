@@ -120,7 +120,15 @@ function QuietBlock({ c, merge }: BlockProps) {
         <h3 id="quiet-h" className="st-sub">Quiet hours</h3>
         <p className="small muted">During quiet hours pushes wait until the quiet time ends.</p>
       </div>
-      <SwitchRow label="Use quiet hours" checked={on} onChange={(e) => setOn(e.target.checked)} />
+      {/* The switch applies at once when it turns quiet hours off (nothing else to fill in); turning it on opens the
+          times, which the button saves. The button is only offered while quiet hours are on (design review). */}
+      <SwitchRow label="Use quiet hours" checked={on} onChange={async (e) => {
+        const v = e.target.checked;
+        setOn(v);
+        if (v || !(c.quiet_start && c.quiet_end)) return;
+        try { merge(await notifyPrefs.setQuietHours(null, null, tz)); setMsg("Quiet hours are off."); }
+        catch (err) { setOn(true); setMsg(errText(err)); }
+      }} />
       <div className="st-fields">
         <div className="field"><label htmlFor="quiet-start">From</label>
           <TimeField id="quiet-start" value={start} disabled={!on} onChange={setStart} required={on} /></div>
@@ -129,7 +137,7 @@ function QuietBlock({ c, merge }: BlockProps) {
         <div className="field"><label htmlFor="quiet-tz">Time zone</label>
           <Select id="quiet-tz" value={tz} onChange={(v) => setTz(v)} options={zones(tz).map((z) => ({ value: String(z), label: z }))} /></div>
       </div>
-      <div className="row"><button type="submit" className="btn btn-sm btn-primary">Save quiet hours</button></div>
+      <div className="row"><button type="submit" className="btn btn-sm btn-primary" disabled={!on}>Save quiet hours</button></div>
       <Status msg={msg} />
     </form>
   );

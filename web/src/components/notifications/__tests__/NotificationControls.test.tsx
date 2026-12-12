@@ -58,6 +58,20 @@ describe("NotificationExtrasSection", () => {
     expect(mockDb().prefs.timezone).toBe("Europe/Zurich");
   });
 
+  it("offers Save quiet hours only while quiet hours are on, and turning them off applies at once", async () => {
+    render(<NotificationExtrasSection />);
+    const sw = await screen.findByLabelText("Use quiet hours");
+    expect(screen.getByRole("button", { name: "Save quiet hours" })).toBeDisabled();
+    await userEvent.click(sw);
+    expect(screen.getByRole("button", { name: "Save quiet hours" })).toBeEnabled();
+    await userEvent.click(screen.getByRole("button", { name: "Save quiet hours" }));
+    await vi.waitFor(() => expect(mockDb().prefs.quiet_start).toBe("22:00"));
+    await userEvent.click(sw);
+    expect(await screen.findByText("Quiet hours are off.")).toBeInTheDocument();
+    expect(mockDb().prefs.quiet_start).toBeNull();
+    expect(screen.getByRole("button", { name: "Save quiet hours" })).toBeDisabled();
+  });
+
   it("stops e-mail digests, sends a test, and asks nothing before the click", async () => {
     const perm = vi.fn();
     vi.stubGlobal("Notification", Object.assign(function N() {}, { requestPermission: perm }));
