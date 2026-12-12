@@ -123,3 +123,7 @@
 .entry-hero.is-compact .entry-mark { width: 48px; }
 .entry-hero.is-compact .entry-title { font-size: clamp(36px, 9vw, 56px); }
 .entry-hero.is-compact .entry-lead { display: none; }
+/* Phones: the waitlist button spans the form, like the sign-in button above it. */
+@media (max-width: 680px) {
+  .waitlist-form > .btn-lg, .waitlist-form > button[type="submit"] { width: 100%; }
+}

@@ -12,6 +12,7 @@ import Link from "next/link";
 import { Skeleton } from "@/components/kit";
 import "@/styles/entry.css";
 import { takeReturnTo } from "@/lib/auth/returnTo";
+import { endMockSignedOut } from "@/lib/auth/mockSwitch";
 import { useT } from "@/lib/i18n";
 import { LanguageSwitch } from "@/components/a11y/LanguageSwitch";
 
@@ -51,6 +52,16 @@ function SignIn() {
       })
       .catch(() => setNeedsCheck(true));
   }, [session, router]);
+
+  /** Mock mode (QA, `?mock=signedout`): signs the fixture member in; otherwise the real sign-in. */
+  async function start() {
+    if (config.mock) {
+      endMockSignedOut();
+      signInDev("u_ada:moderator");
+      return;
+    }
+    await oidc();
+  }
 
   async function oidc(idpHint?: string) {
     window.location.assign(await buildAuthorizeUrl({ idpHint }));
@@ -98,7 +109,8 @@ function SignIn() {
                 </form>
               ) : (
                 <>
-                  <button className="btn btn-primary btn-lg" type="button" onClick={() => oidc()}>{t("signin.submit")}<span className="arrow" aria-hidden="true">→</span></button>
+                  <button className="btn btn-primary btn-lg" type="button"
+                    onClick={() => void start()}>{t("signin.submit")}<span className="arrow" aria-hidden="true">→</span></button>
                   {config.orcidSignin && (
                     <button className="btn btn-lg" type="button" onClick={() => oidc("orcid")}>{t("signin.orcid")}</button>
                   )}
