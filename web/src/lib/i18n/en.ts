@@ -653,6 +653,7 @@ export const en = {
   "oi.modeOrcid.short": "ORCID iD",
   "settings.notif.previews": "Previews in push notifications",
   "settings.notif.previews.hint": "Names and message text. Off: only “New message on Agora”.",
+  "oi.titleShort": "Import your papers",
 } as const;
 
 export type MessageKey = keyof typeof en;

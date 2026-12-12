@@ -655,4 +655,5 @@ export const fr: Record<MessageKey, string> = {
   "oi.modeOrcid.short": "Identifiant ORCID",
   "settings.notif.previews": "Aperçus dans les notifications poussées",
   "settings.notif.previews.hint": "Noms et texte des messages. Désactivé : seulement « Nouveau message sur Agora ».",
+  "oi.titleShort": "Importer vos publications",
 };
