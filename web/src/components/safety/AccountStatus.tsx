@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Async, StatusTag, timeAgo } from "@/components/ui";
 import { Glyph } from "@/components/Glyph";
+import "@/styles/settings.css";
 import { useApi } from "@/lib/useApi";
 import {
   ACTION_LABELS, APPEAL_LABELS, OUTCOME_LABELS, REASON_LABELS, REPORT_STATUS_LABELS, safety, type MyAction, type MyReport,
@@ -33,7 +34,7 @@ export function AccountStatus() {
         <Async state={reports}>{(list) => list.length === 0
           ? <p className="small muted">You haven&apos;t reported anything.</p>
           : (
-            <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+            <ul style={{ listStyle: "none", padding: 0, margin: 0 }}>
               {list.map((r) => <ReportItem key={r.id} r={r} />)}
             </ul>
           )}</Async>
@@ -95,10 +96,11 @@ function ActionItem({ a, onChange }: { a: MyAction; onChange: (a: MyAction) => v
 
 function ReportItem({ r }: { r: MyReport }) {
   return (
-    <li className="spread">
-      <span>
-        {REASON_LABELS[r.reason] ?? r.reason} <span className="small muted">· {timeAgo(r.created_at)}</span>
-        {r.outcome && <span className="small"> · {OUTCOME_LABELS[r.outcome]}</span>}
+    <li className="as-report">
+      {/* M66: the text wraps in its own column; the status badge always sits at the right, top-aligned. */}
+      <span className="as-report-text">
+        <span>{REASON_LABELS[r.reason] ?? r.reason} <span className="small muted">· {timeAgo(r.created_at)}</span></span>
+        {r.outcome && <span className="small muted">{OUTCOME_LABELS[r.outcome]}</span>}
       </span>
       <StatusTag status={r.status === "resolved" ? "resolved" : "pending"} label={REPORT_STATUS_LABELS[r.status] ?? r.status} />
     </li>

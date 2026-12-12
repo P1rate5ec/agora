@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { AgoraMark } from "@/components/AgoraMark";
 import { MOTTO, MOTTO_EN } from "@/components/ui";
 import { LegalFooter } from "./LegalFooter";
+import { PublicBack, PublicNav } from "./PublicNav";
 import "@/styles/entry.css";
 
 /**
@@ -19,14 +20,10 @@ export function PublicPage({ label, children, back = { href: "/", label: "Agora"
         <Link href="/" className="brand" aria-label="Agora home">
           <AgoraMark size={26} title="" className="mark" /><span className="word">Agora</span>
         </Link>
-        <nav aria-label="Help">
-          <Link href="/help">Help</Link>
-          <Link href="/status">Status</Link>
-          <Link href="/signin" className="btn btn-sm">Sign in</Link>
-        </nav>
+        <PublicNav />
       </header>
       <main id="public-main" className="pub-main">
-        <Link href={back.href} className="pub-back"><span aria-hidden="true">←</span> {back.label}</Link>
+        <PublicBack href={back.href} label={back.label} />
         <span className="lbl">{label}</span>
         {children}
       </main>

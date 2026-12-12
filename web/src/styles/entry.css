@@ -127,3 +127,19 @@
 @media (max-width: 680px) {
   .waitlist-form > .btn-lg, .waitlist-form > button[type="submit"] { width: 100%; }
 }
+/* M56: one calm line while the legal text is being finalised (no warning colours, no placeholders). */
+.legal-pending { margin: 0; padding: var(--space-3) var(--space-4); border-left: 2px solid var(--primary); background: var(--wash);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--muted); font-size: 14px; }
+/* Help centre list (M73, N14): one card of rows, the same width as the search field. */
+.help-list { list-style: none; margin: 0; padding: var(--space-1) 0 !important; display: flex; flex-direction: column; }
+.help-list li + li { border-top: 1px solid var(--line-1); }
+.pub-main .help-list li { max-width: none; margin: 0; }
+.help-row { display: flex; width: 100%; box-sizing: border-box; align-items: center; gap: var(--space-3); min-height: 64px; padding: var(--space-3) var(--space-5);
+  color: var(--text); text-decoration: none !important; }
+@media (hover: hover) { .help-row:hover { background: var(--wash); } }
+.help-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--radius-md); }
+.help-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.pub-main .help-row-title { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.35; }
+.help-row-sum { font-size: 13px; line-height: 1.5; color: var(--muted); }
+.help-row-chev { flex: none; font-size: 20px; color: var(--muted); }
+@media (max-width: 680px) { .help-row { padding-inline: var(--space-4); } }

@@ -13,6 +13,7 @@ import { TERMS } from "@/content/legal/terms";
 import { PRIVACY } from "@/content/legal/privacy";
 import { RULES } from "@/content/legal/rules";
 import { DRAFT_NOTICE, type LegalDoc } from "@/content/legal/types";
+import { finalText } from "../legalText";
 import { FEED_ENGINE } from "@/content/legal/licences";
 import { LegalFooter } from "../LegalFooter";
 import { LegalDocument } from "../LegalDocument";
@@ -62,15 +63,25 @@ describe("help content", () => {
 });
 
 describe("legal drafts", () => {
-  it("each starts with the draft notice and highlights placeholders", () => {
+  it("each starts with one calm notice and never shows the lawyer's placeholders (M56)", () => {
     for (const d of [TERMS, PRIVACY, RULES]) {
       const { unmount, container } = render(<LegalDocument doc={d} />);
       const first = container.querySelector("article")!.firstElementChild!;
-      expect(first.textContent).toBe(DRAFT_NOTICE);
+      expect(first.textContent).toMatch(/being finalised before Agora opens\.$/);
+      expect(first.textContent).not.toBe(DRAFT_NOTICE);
+      expect(container.textContent).not.toMatch(/TBD|lawyer|\[|\]/);
+      expect(container.querySelectorAll("mark.tbd")).toHaveLength(0);
       unmount();
     }
-    const { container } = render(<LegalDocument doc={TERMS} />);
-    expect(container.querySelectorAll("mark.tbd").length).toBeGreaterThan(3);
+    // The source keeps every placeholder for the lawyer.
+    expect(JSON.stringify(TERMS)).toMatch(/\[TBD by lawyer/);
+  });
+
+  it("drops a placeholder cleanly, and a sentence that needs the missing value", () => {
+    expect(finalText("Governed by the laws of Ontario [TBD by lawyer: confirm province] and Canada.")).toBe("Governed by the laws of Ontario and Canada.");
+    expect(finalText("Done here. [TBD by lawyer: more.]")).toBe("Done here.");
+    expect(finalText("A rule. Limited to [TBD: x] or at most [TBD by lawyer: amount] dollars. Next.")).toBe("A rule. Next.");
+    expect(finalText("Write from the [contact page](/contact) or at [TBD by lawyer: email].")).toBe("Write from the [contact page](/contact).");
   });
 
   it("states the agreed terms", () => {

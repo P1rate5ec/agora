@@ -126,3 +126,7 @@
 .st-details summary::before { content: "+"; width: 16px; text-align: center; color: var(--primary); }
 .st-details[open] summary::before { content: "–"; }
 @media (hover: hover) { .st-details summary:hover { color: var(--text); } }
+/* Account status (M66) */
+.as-report { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; padding: var(--space-2) 0; }
+.as-report + .as-report { border-top: 1px solid var(--line-1); padding-top: var(--space-3); }
+.as-report-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
