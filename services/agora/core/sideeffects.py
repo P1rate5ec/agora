@@ -103,6 +103,11 @@ def registered_kinds() -> list[str]:
     return sorted(_handlers)
 
 
+def is_isolated(kind: str) -> bool:
+    """True for kinds registered `isolated=True` (money side effects): public, so staff tools need no privates."""
+    return kind in _isolated
+
+
 def enqueue(db: Session, kind: str, payload: dict[str, Any] | None = None, *, key: str = "") -> str | None:
     """Record an intent in the caller's transaction. Returns the row id, or None if `key` is already pending.
     A keyed insert runs in a SAVEPOINT: if a concurrent transaction committed the same pending key first, the

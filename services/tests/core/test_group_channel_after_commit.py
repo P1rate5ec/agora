@@ -83,3 +83,12 @@ def test_http_create_answers_pending_then_the_channel_is_ready(client, make_user
     gid = r.json()["id"]
     assert _creates(chat) == 1  # made after the route's commit
     assert client.get(f"/v1/groups/{gid}", headers=auth(a)).json()["chat_channel_id"]
+
+
+def test_is_isolated_is_public():
+    sideeffects.handler("test.iso_kind", isolated=True)(lambda db, p: None)
+    try:
+        assert sideeffects.is_isolated("test.iso_kind") and not sideeffects.is_isolated(groups.CHAT_CREATE)
+    finally:
+        sideeffects._handlers.pop("test.iso_kind", None)
+        sideeffects._isolated.discard("test.iso_kind")
