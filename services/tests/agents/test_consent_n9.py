@@ -6,6 +6,7 @@ from __future__ import annotations
 import time
 
 from agora.core import groups as core_groups
+from agora.core.sideeffects import drain as drain_side_effects
 from agora.modules.agents import consent, personal
 from agora.modules.agents import runtime as rt
 from agora.modules.agents.models import AgentSettings, GroupAiWindow
@@ -27,6 +28,7 @@ def _prompt(fake_llm) -> str:
 def test_switching_a_humans_only_group_to_ai_is_forward_only_and_per_sender(client, db, make_user, chat, fake_llm):
     admin, alice, minor = make_user("Admin"), make_user("Alice"), make_user("Teen", adult_confirmed=False)
     g = core_groups.create_group(db, "Lab", admin.id, [alice.id, minor.id])  # humans_only by default
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     old = time.time() - 60
     post(chat, g.zulip_channel_id, "general", alice, "OLD-SECRET written under the humans-only promise", ts=old)
@@ -60,6 +62,7 @@ def test_joining_an_ai_group_is_not_consent_only_the_opt_in_is(db, make_user, ch
     owner, later = make_user("Owner"), make_user("Later")
     kid = make_user("Kid", age_checked=True, adult_confirmed=False)
     g = core_groups.create_group(db, "AI lab", owner.id, ai_policy="read")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     core_groups.add_member(db, g.id, later.id)
     core_groups.add_member(db, g.id, kid.id)
@@ -81,6 +84,7 @@ def test_private_question_never_reaches_another_members_answer(client, db, make_
     """PoC F3: shared per-group memory echoed Alice's private question into Bob's answer."""
     admin, alice, bob = make_user("Admin"), make_user("Alice"), make_user("Bob")
     g = core_groups.create_group(db, "Lab", admin.id, [alice.id, bob.id], ai_policy="read")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     assert client.post(f"/v1/agents/groups/{g.id}/assistant", json={"enabled": True}, headers=auth(admin)).status_code == 200
     fake_llm.responder = lambda s, m: m[-1]["content"]
@@ -118,6 +122,7 @@ def test_edited_approval_is_screened_and_sent_as_the_member(client, db, make_use
     """PoC F4: an approved AI draft could be edited to anything, skipped moderation and posted with no author."""
     adult, teen = make_user("Adult Real Name"), make_user("Teen")
     g = core_groups.create_group(db, "G", adult.id, [teen.id], ai_policy="read")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     _opt_in(db, adult)
     agent = personal.create_personal(db, adult.id)
     appr = personal._create_approval(db, agent, "post", {"text": "Hello team", "group_id": g.id, "topic": "general"})

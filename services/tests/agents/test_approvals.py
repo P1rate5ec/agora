@@ -14,6 +14,7 @@ from agora.core import groups
 from agora.core.errors import Conflict, Forbidden
 from agora.core.ids import utcnow
 from agora.core.models import Group, User
+from agora.core.sideeffects import drain as drain_side_effects
 from agora.modules.agents import approvals, personal
 from agora.modules.agents import runtime as rt
 from agora.modules.agents.gateway import Paused
@@ -24,6 +25,7 @@ def _setup(db, make_user, text: str = "Hello team"):
     owner = make_user("Ann")
     # Groups default to ai_policy "humans_only" (no AI-drafted posts); these tests need a group that allows them.
     g = groups.create_group(db, "G", owner.id, ai_policy="post")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     rt.get_settings_row(db, owner.id).ai_opt_in = True
     agent = personal.create_personal(db, owner.id)
     appr = personal._create_approval(db, agent, "post", {"text": text, "group_id": g.id, "topic": "general"})
@@ -69,6 +71,7 @@ def test_tampered_params_fail(db, make_user, chat):
     owner, g, _, appr = _setup(db, make_user)
     approvals.approve(db, owner.id, appr.id)
     other = groups.create_group(db, "Other", owner.id)
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.execute(update(Approval).where(Approval.id == appr.id)
                .values(payload={"text": "Different text", "group_id": g.id, "topic": "general"}))
     with pytest.raises(Conflict, match="changed"):
@@ -133,6 +136,7 @@ def test_policy_version_bump_invalidates(db, make_user, chat):
 def test_external_agent_grant_checked(db, make_user, chat, monkeypatch):
     owner = make_user("Ann")
     g = groups.create_group(db, "G", owner.id, ai_policy="post")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     appr = Approval(owner_id=owner.id, agent_id="byo-agent-1", action="post", status="pending",
                     payload={"text": "hi", "group_id": g.id})
     db.add(appr)
@@ -170,6 +174,7 @@ def test_interleaved_sessions_on_file_db(tmp_path, chat):
         s0.add(owner)
         s0.flush()
         g = groups.create_group(s0, "G", owner.id, ai_policy="post")
+        drain_side_effects(s0)  # the channel is made after commit (Kimi M5)
         rt.get_settings_row(s0, owner.id).ai_opt_in = True
         agent = personal.create_personal(s0, owner.id)
         appr = personal._create_approval(s0, agent, "post", {"text": "hi", "group_id": g.id})

@@ -77,6 +77,10 @@ def create(body: GroupIn, p: Principal = Depends(require_member_human), db: Sess
     g = svc.create_group(db, p.user_id, body.name, body.description, body.kind, body.ai_policy, body.member_ids, body.max_members)
     if body.visibility != "private":
         discovery.set_visibility(g, body.visibility)
+    # Commit first (Kimi M5): the chat channel is created by the after-commit side effect, so the answer carries
+    # `chat_channel_id` when the engine is up, and null ("not ready yet", retried by the worker) when it is not.
+    db.commit()
+    db.refresh(g)
     return svc.describe(db, g, p.user_id)
 
 

@@ -50,6 +50,7 @@ MAX_ATTEMPTS = 10
 _PENDING = "agora_sideeffects_pending"
 _handlers: dict[str, SideEffectHandler] = {}
 _isolated: set[str] = set()
+_scrub: set[str] = set()
 ISOLATED_SESSION = "agora_sideeffects_isolated"
 LEASE_SECONDS = 300
 
@@ -73,12 +74,21 @@ class SideEffect(Base, IdMixin):
                             sqlite_where=text("status = 'pending' AND key <> ''")),)
 
 
-def handler(kind: str, *, isolated: bool = False) -> Callable[[SideEffectHandler], SideEffectHandler]:
+def handler(kind: str, *, isolated: bool = False, scrub: bool = False) -> Callable[[SideEffectHandler], SideEffectHandler]:
+    """`scrub=True`: the row's payload is emptied once it is done (a payload that carries message text must not be
+    kept for the retention period)."""
     def deco(fn: SideEffectHandler) -> SideEffectHandler:
         _handlers[kind] = fn
         (_isolated.add if isolated else _isolated.discard)(kind)
+        (_scrub.add if scrub else _scrub.discard)(kind)
         return fn
     return deco
+
+
+def _done(row: SideEffect, now: datetime) -> None:
+    row.status, row.done_at, row.last_error = "done", now, ""
+    if row.kind in _scrub:
+        row.payload = {}
 
 
 def checkpoint(db: Session) -> None:
@@ -164,7 +174,7 @@ def _run_one(db: Session, row: SideEffect, now: datetime) -> str:
             row.status = "dead"
         log.error("side effect %s failed (%s), attempt %s", row.kind, row.last_error, row.attempts)
         return "dead" if row.status == "dead" else "retry"
-    row.status, row.done_at, row.last_error = "done", now, ""
+    _done(row, now)
     return "done"
 
 
@@ -211,7 +221,7 @@ def _run_isolated(bind: Any, row_id: str, now: datetime, due: datetime) -> str |
             log.error("side effect %s failed (%s), attempt %s", row.kind, row.last_error, row.attempts)
             s.commit()
             return "dead" if row.status == "dead" else "retry"
-        row.status, row.done_at, row.last_error = "done", now, ""
+        _done(row, now)
         s.commit()
         return "done"
 

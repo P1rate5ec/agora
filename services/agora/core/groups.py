@@ -21,17 +21,87 @@ def create_group(
     db: Session, name: str, creator_id: str, member_ids: list[str] | None = None, description: str = "",
     kind: str = "study", ai_policy: str = "humans_only", meta: dict | None = None,
 ) -> Group:
+    """The group's chat channel is created AFTER this transaction commits (Kimi M5), by the side effect CHAT_CREATE:
+    a rolled-back create leaves no engine channel, and a crash leaves the row queued for the worker to retry. Until
+    it runs `zulip_channel_id` is None ("channel pending"); `post_to_group` queues messages behind it."""
     members = list(dict.fromkeys([creator_id, *(member_ids or [])]))
-    channel_id = get_chat_bridge().create_private_channel(name, _zulip_ids(db, members), description)
-    group = Group(name=name, description=description, zulip_channel_id=channel_id, created_by=creator_id,
+    group = Group(name=name, description=description, zulip_channel_id=None, created_by=creator_id,
                   kind=kind, ai_policy=ai_policy, meta=meta or {})
     db.add(group)
     db.flush()
     for uid in members:
         db.add(GroupMember(group_id=group.id, user_id=uid, role="admin" if uid == creator_id else "member"))
     db.flush()
+    sideeffects.enqueue(db, CHAT_CREATE, {"group_id": group.id}, key=channel_key(group.id))
     events.publish(db, "group.created", {"group_id": group.id, "member_ids": members, "kind": kind})
     return group
+
+
+# ---- the group's chat channel, after commit (Kimi M5) ---------------------------------------------------------
+CHAT_CREATE = "chat.create_group_channel"
+CHAT_POST = "chat.post_to_new_group"
+
+
+def channel_key(group_id: str) -> str:
+    return f"chat.group_channel:{group_id}"
+
+
+def _channel_idem_key(group_id: str) -> str:
+    """8 hex of an HMAC of the group id with the server secret: the engine channel's name suffix, so a retry finds
+    the channel an earlier attempt made, and nobody can guess the name to pre-create it."""
+    import hashlib
+    import hmac
+
+    from .config import get_settings
+
+    s = get_settings()
+    secret = hashlib.sha256(b"agora.groups.channel:" + (s.secrets_key or s.internal_webhook_secret).encode()).digest()
+    return hmac.new(secret, group_id.encode(), hashlib.sha256).hexdigest()[:8]
+
+
+def channel_pending(db: Session, group_id: str) -> bool:
+    """True while the group's channel is queued (or dead-lettered) and not yet made."""
+    return db.scalar(select(sideeffects.SideEffect.id).where(
+        sideeffects.SideEffect.key == channel_key(group_id),
+        sideeffects.SideEffect.status.in_(("pending", "dead")))) is not None
+
+
+def ensure_group_channel(db: Session, group_id: str) -> str | None:
+    """Create the group's chat channel if it has none; idempotent (safe to run twice or after a crash). Members are
+    taken from Agora's membership when it RUNS, so joins and leaves before it ran are reflected. Engine errors
+    propagate (the side-effect runner retries with backoff). Only call it from a side effect, never in a request."""
+    q = select(Group).where(Group.id == group_id)
+    if db.get_bind().dialect.name == "postgresql":
+        q = q.with_for_update()  # the after-commit run and a worker run never both create
+    group = db.scalars(q).first()
+    if group is None:  # deleted since (a rolled-back create leaves no row and no side effect)
+        return None
+    if group.zulip_channel_id:
+        return group.zulip_channel_id
+    chat = get_chat_bridge()
+    zulip_ids = _zulip_ids(db, member_ids(db, group_id))
+    ensure = getattr(chat, "ensure_private_channel", None)
+    if ensure is not None:
+        cid = ensure(group.name, zulip_ids, group.description, idem_key=_channel_idem_key(group_id))
+    else:  # a bridge without idempotent create: the DB update right after narrows the double-create window
+        cid = chat.create_private_channel(group.name, zulip_ids, group.description)
+    group.zulip_channel_id = str(cid)
+    db.flush()
+    events.publish(db, "group.channel_ready", {"group_id": group_id, "channel_id": group.zulip_channel_id})
+    return group.zulip_channel_id
+
+
+@sideeffects.handler(CHAT_CREATE)
+def _chat_create(db: Session, payload: dict) -> None:
+    ensure_group_channel(db, payload["group_id"])
+
+
+@sideeffects.handler(CHAT_POST, scrub=True)  # the payload carries the message text
+def _chat_post(db: Session, payload: dict) -> None:
+    channel_id = ensure_group_channel(db, payload["group_id"])
+    if channel_id:
+        get_chat_bridge().send_channel_message(channel_id, payload.get("topic") or "general", payload["content"],
+                                               as_bot=payload.get("as_bot"))
 
 
 def get_group(db: Session, group_id: str) -> Group:
@@ -178,8 +248,13 @@ def _chat_remove(db: Session, payload: dict) -> None:
 
 
 def post_to_group(db: Session, group_id: str, content: str, topic: str = "general", as_bot: str | None = None) -> str | None:
+    """Post now when the group has a channel. While its channel is pending (a group created in this transaction, or
+    one whose create is still retrying) the message is queued after the channel and None is returned."""
     group = get_group(db, group_id)
     if not group.zulip_channel_id:
+        if channel_pending(db, group_id):
+            sideeffects.enqueue(db, CHAT_POST, {"group_id": group_id, "topic": topic, "content": content,
+                                                "as_bot": as_bot})
         return None
     return get_chat_bridge().send_channel_message(group.zulip_channel_id, topic, content, as_bot=as_bot)
 

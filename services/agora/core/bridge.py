@@ -126,6 +126,16 @@ class FakeChatBridge:
         self.channels[cid] = {"kind": "channel", "name": name, "members": list(member_zulip_user_ids), "description": description}
         return cid
 
+    def ensure_private_channel(self, name, member_zulip_user_ids, description="", idem_key=""):
+        """Idempotent create (Kimi M5): the same `idem_key` returns the same channel, with the members added."""
+        for cid, ch in self.channels.items():
+            if idem_key and ch.get("idem_key") == idem_key:
+                ch["members"].extend(z for z in member_zulip_user_ids if z not in ch["members"])
+                return cid
+        cid = self.create_private_channel(name, member_zulip_user_ids, description)
+        self.channels[cid]["idem_key"] = idem_key
+        return cid
+
     def add_channel_members(self, channel_id, zulip_user_ids):
         self._rec("add_channel_members", channel_id, zulip_user_ids)
         self.channels.setdefault(channel_id, {"members": []})["members"].extend(zulip_user_ids)

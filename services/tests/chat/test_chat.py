@@ -7,6 +7,7 @@ from agora.core import events, sideeffects
 from agora.core.groups import CHAT_ADD, add_member, create_group
 from agora.core.models import User
 from agora.core.sideeffects import SideEffect
+from agora.core.sideeffects import drain as drain_side_effects
 from agora.modules.chat.models import ReadMarker
 from tests.conftest import auth
 
@@ -14,6 +15,7 @@ from tests.conftest import auth
 def _world(db, make_user, chat):
     ann, bo, cy = make_user("Ann"), make_user("Bo"), make_user("Cy")
     g = create_group(db, "Soil lab (2026)", ann.id, [bo.id])
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     cid = g.zulip_channel_id
     chat.send_as_user(bo.zulip_user_id, cid, "Hello **Ann**, see [the draft](https://x.org/d)", topic="drafts")
@@ -187,7 +189,9 @@ def test_retry_cooldown(client, db, make_user):
 def test_channel_membership_failed_then_retried_only_for_current_groups(client, db, make_user, chat):
     ann, bo = make_user("Ann"), make_user("Bo")
     g1 = create_group(db, "One", ann.id)
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     g2 = create_group(db, "Two", ann.id)
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     add_member(db, g1.id, bo.id)
     add_member(db, g2.id, bo.id)
