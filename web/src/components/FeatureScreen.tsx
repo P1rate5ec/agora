@@ -7,6 +7,7 @@ import { ApiError, isMock } from "@/lib/api/http";
 import { collectValues, FieldInput, isRendered } from "./FormFields";
 import { useApi } from "@/lib/useApi";
 import { PageHeader, EmptyState, StatusTag } from "./ui";
+import { Skeleton } from "./kit/Skeleton";
 import { SecondOpinionButton } from "./SecondOpinion";
 import { AnomalyMatches } from "./AnomalyMatches";
 
@@ -213,7 +214,7 @@ function ListSection({ section, vars }: { section: Section; vars: Record<string,
         : !section.list ? null
         : state.error ? <p role="alert" className="alert alert-error">{state.error}</p>
                 // null: the placeholder from before a group was picked, while the real list loads (useApi keeps old data).
-        : state.loading || state.data == null ? <p className="muted" aria-live="polite">Loading…</p>
+        : state.loading || state.data == null ? <Skeleton variant="row" count={3} />
         : section.single ? <Record data={state.data} />
         : (state.data as Item[]).length === 0 ? <EmptyState />
         : (

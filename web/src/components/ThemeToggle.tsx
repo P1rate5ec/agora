@@ -19,8 +19,9 @@ export function readTheme(v: string | null): Theme {
 }
 
 /** Theme switch (System / Dusk / Light / Sumi); stored locally, applied as <html data-theme>. The root layout
- * applies the stored value before first paint, so there is no flash. */
-export function ThemeToggle() {
+ * applies the stored value before first paint, so there is no flash. `variant="buttons"` is the compact segmented
+ * control of the account menu (redesign 2.3): four toggle buttons, the current one pressed. */
+export function ThemeToggle({ variant = "select" }: { variant?: "select" | "buttons" }) {
   const t = useT();
   const [theme, setTheme] = useState<Theme | null>(null);
   useEffect(() => {
@@ -34,6 +35,19 @@ export function ThemeToggle() {
     else root.setAttribute("data-theme", theme);
     window.localStorage.setItem(KEY, theme);
   }, [theme]);
+  if (variant === "buttons") {
+    const current = theme ?? "system";
+    return (
+      <div className="theme-seg" role="group" aria-label={t("theme.label")}>
+        {THEMES.map((th) => (
+          <button key={th.id} type="button" className="theme-seg-btn" aria-pressed={current === th.id} data-theme-id={th.id}
+            onClick={() => setTheme(th.id)}>
+            <span className="theme-swatch" aria-hidden="true" />{t(th.label)}
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="field">
       <label htmlFor="theme" className="small">{t("theme.label")}</label>

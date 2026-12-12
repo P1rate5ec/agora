@@ -7,7 +7,7 @@ import { MAIN_NAV, visibleMainNav, visibleToolNav, type NavItem } from "@/lib/na
 import { featureBySlug, probePath } from "@/lib/features";
 import { tools } from "@/lib/api/tools";
 import { account, notifications } from "@/lib/api";
-import { ThemeToggle } from "./ThemeToggle";
+import { AccountMenu } from "./AccountMenu";
 import { AgoraMark } from "./AgoraMark";
 import { MOTTO, MOTTO_EN, sectionFor } from "./ui";
 import { Glyph } from "./Glyph";
@@ -22,6 +22,13 @@ import { Shortcuts, OPEN_SHORTCUTS_EVENT } from "./a11y/Shortcuts";
 import { SearchBox } from "./search/SearchBox";
 import { LegalFooter } from "./help/LegalFooter";
 import { BottomNav, MobileBar } from "./MobileNav";
+import { Avatar } from "./kit/Avatar";
+import { PageFade } from "./kit/PageFade";
+import { Skeleton } from "./kit/Skeleton";
+import { Toaster } from "./kit/Toast";
+import { TopBarTitleProvider } from "./kit/topBar";
+import { useFocusTrap } from "./kit/useFocusTrap";
+import { useDragDismiss } from "./kit/useDragDismiss";
 import { NotAvailable } from "./NotAvailable";
 import { useFeatures } from "@/lib/useFeatures";
 import { channelOf, isEnabled, moduleForPath, releaseLabel, type FeatureSet } from "@/lib/release";
@@ -53,10 +60,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const setDrawer = useCallback((open: boolean) => setDrawerOn(open ? pathname : null), [pathname]);
   const menuBtn = useRef<HTMLButtonElement>(null);
   const closeBtn = useRef<HTMLButtonElement>(null);
-  const closeDrawer = useCallback((restoreFocus = true) => {
-    setDrawer(false);
-    if (restoreFocus) menuBtn.current?.focus();
-  }, [setDrawer]);
+  const drawerRef = useRef<HTMLElement>(null);
+  const closeDrawer = useCallback(() => setDrawer(false), [setDrawer]);
+  // Open drawer: focus starts on its close button, Tab stays inside, Escape closes, focus returns to the menu button.
+  useFocusTrap(drawerRef, drawer, { onEscape: closeDrawer, initial: closeBtn });
+  // Swipe left on the open drawer to close it (it follows the finger until released).
+  const swipe = useDragDismiss({ direction: "left", onDismiss: closeDrawer, disabled: !drawer, threshold: 64 });
   const me = useApi(() => (session ? account.me() : Promise.resolve(undefined)), [session?.userId]);
   const unread = useApi(() => (session ? notifications.unreadCount().catch(() => 0) : Promise.resolve(0)), [session?.userId, pathname]);
   const chatUnread = useChatUnread(session?.userId, pathname);
@@ -93,15 +102,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     router.replace(m.age_confirmed ? "/onboarding" : "/signin?step=age");
   }, [me.data, router]);
 
-  useEffect(() => {
-    if (!drawer) return;
-    closeBtn.current?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") closeDrawer(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [drawer, closeDrawer]);
-
-  if (!ready || !session) return <p className="centered muted">{t("shell.loading")}</p>;
+  if (!ready || !session) {
+    return <div className="centered shell-boot"><Skeleton variant="card" count={2} label={t("shell.loading")} /></div>;
+  }
   const isStaff = me.data?.roles.some((r) => r === "moderator" || r === "admin") ?? false;
   const section = sectionFor(pathname);
   // Route guard: a non-core screen opened directly (bookmark, typed URL) shows "not available yet" unless the
@@ -109,15 +112,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pageModule = moduleForPath(pathname);
   const routeAllowed = !pageModule || isEnabled(features.data, pageModule);
   const sectionHref = MAIN_NAV.find((n) => n.label === section?.label)?.href;
+  const myName = me.data?.display_name ?? session.userId;
+  const accountMenu = <AccountMenu name={myName} userId={session.userId} pathname={pathname} onSignOut={signOut} />;
 
   return (
+    <TopBarTitleProvider>
     <div className={drawer ? "shell drawer-open" : "shell"}>
       <a href="#main" className="skip-link">{t("shell.skip")}</a>
       <Shortcuts />
       <MobileBar title={sectionHref ? navLabel(t, sectionHref, section?.label ?? "") : section?.label ?? otherTitle(t, pathname)}
-        open={drawer} onMenu={() => setDrawer(!drawer)} menuRef={menuBtn} />
-      {drawer && <div className="drawer-backdrop" aria-hidden="true" onClick={() => closeDrawer()} />}
-      <nav id="app-drawer" className="sidebar" aria-label={t("shell.mainNav")}>
+        open={drawer} onMenu={() => setDrawer(!drawer)} menuRef={menuBtn} account={accountMenu} />
+      {drawer && <div className="drawer-backdrop" aria-hidden="true" onClick={closeDrawer} />}
+      <nav id="app-drawer" ref={drawerRef} className="sidebar" aria-label={t("shell.mainNav")} {...swipe.handlers}
+        style={swipe.offset ? { transform: `translateX(${-swipe.offset}px)`, transition: "none" } : undefined}>
         <div className="side-head">
           <button ref={closeBtn} type="button" className="icon-btn drawer-close" aria-label={t("shell.closeMenu")}
             onClick={() => closeDrawer()}>
@@ -129,6 +136,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <span className="motto-sm muted" lang="ja">{MOTTO}</span>
         </div>
+        <Link href="/profile" className="drawer-me drawer-only">
+          <Avatar name={myName} userId={session.userId} size="md" />
+          <span className="drawer-me-name">{myName}<span className="lbl">{t("shell.viewProfile")}</span></span>
+        </Link>
         {(["primary", "secondary", "account", "staff"] as const).map((tier) => {
           const items = visibleMainNav(features.data, isStaff).filter((n) => (n.tier ?? "secondary") === tier);
           if (!items.length) return null;
@@ -166,8 +177,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="motto-sm" lang="ja">{MOTTO}</span>
           <span className="small en">{MOTTO_EN}</span>
           {isMock() && <span className="tag drawer-only">{t("shell.mockData")}</span>}
-          <span className="small muted signed-in">{t("shell.signedInAs", { name: me.data?.display_name ?? session.userId })}</span>
-          <ThemeToggle />
+          <span className="small muted signed-in">{t("shell.signedInAs", { name: myName })}</span>
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT))}>{t("shell.shortcuts")}</button>
           <button type="button" className="btn btn-sm" onClick={signOut}>{t("shell.signOut")}</button>
         </div>
@@ -178,18 +188,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span>Agora</span>
             {section && <><span aria-hidden="true">/</span><span className="lbl-ink">{sectionHref ? navLabel(t, sectionHref, section.label) : section.label}</span></>}
           </div>
-          <SearchBox compact />
-          {isMock() && <span className="tag">{t("shell.mockData")}</span>}
+          <div className="topbar-end">
+            <SearchBox compact />
+            {isMock() && <span className="tag">{t("shell.mockData")}</span>}
+            {accountMenu}
+          </div>
         </div>
         <div className="content">
           <OnboardingReminder show={Boolean(me.data?.onboarding_deferred)} />
-          {routeAllowed ? children : pageModule && !features.data && !features.error
-            ? <p className="centered muted">{t("shell.loading")}</p> : <NotAvailable />}
+          <PageFade routeKey={pathname}>
+            {routeAllowed ? children : pageModule && !features.data && !features.error
+              ? <Skeleton variant="card" count={3} label={t("shell.loading")} /> : <NotAvailable />}
+          </PageFade>
         </div>
         <LegalFooter />
       </main>
       <BottomNav pathname={pathname} unread={unread.data ?? 0} chatUnread={chatUnread} />
+      <Toaster label={t("shell.toasts")} closeLabel={t("shell.dismiss")} />
     </div>
+    </TopBarTitleProvider>
   );
 }
 

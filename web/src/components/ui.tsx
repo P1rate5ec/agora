@@ -6,6 +6,9 @@ import { MAIN_NAV, TOOL_NAV } from "@/lib/nav";
 import { GLYPHS, GROUP_GLYPHS, ROUTE_GLYPHS, glyphForPath, statusGlyph, type GlyphName } from "@/lib/glyphs";
 import { Glyph } from "./Glyph";
 import { MemberAvatar } from "./avatar/MemberAvatar";
+import { EmptyState as KitEmpty, ErrorState, type StateAction } from "./kit/States";
+import { Skeleton, type SkeletonVariant } from "./kit/Skeleton";
+import { useTopBarTitle } from "./kit/topBar";
 
 /** Initials, or with `userId` the member's picture or builder avatar (falls back to initials). */
 export function Avatar({ name, large, userId }: { name: string; large?: boolean; userId?: string | null }) {
@@ -48,11 +51,18 @@ export function sectionFor(pathname: string, title?: string): Section | null {
   return g ? { n: "·", label: g.group, glyph: glyphForPath(pathname) ?? GROUP_GLYPHS[g.group] } : null;
 }
 
-/** Page title block: a section rule ("02 · DISCOVER ——— 探"), a light large title, the lead line and actions. */
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
+/** Page title block: a section rule ("02 · DISCOVER ——— 探"), a light large title, the lead line and actions.
+ * On phones (<= 860px) the rule, title and lead collapse: the title moves into the top app bar (`topBarTitle` when the
+ * bar needs a shorter one) and the h1 stays for screen readers; actions stay as one row. `showTitleOnPhone` /
+ * `showSubtitleOnPhone` keep them visible (small) for screens where the words matter, e.g. a question's title. */
+export function PageHeader({ title, subtitle, actions, topBarTitle, showTitleOnPhone = false, showSubtitleOnPhone = false }: {
+  title: string; subtitle?: string; actions?: ReactNode; topBarTitle?: string; showTitleOnPhone?: boolean; showSubtitleOnPhone?: boolean;
+}) {
   const section = sectionFor(usePathname() ?? "", title);
+  useTopBarTitle(topBarTitle ?? title);
+  const cls = `page-header${showTitleOnPhone ? " keep-title" : ""}${showSubtitleOnPhone ? " keep-lead" : ""}`;
   return (
-    <header className="page-header">
+    <header className={cls}>
       {section && (
         <div className="rule" aria-hidden="true">
           <span className="rule-label" data-n={section.n} data-label={section.label} />
@@ -71,15 +81,12 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-/** Empty state: a large faint kanji (空, empty, unless the caller picks one) above a short line of text. */
-export function EmptyState({ text = "Nothing here yet.", k = "empty", children }: { text?: string; k?: GlyphName; children?: ReactNode }) {
-  return (
-    <div className="empty">
-      <Glyph k={k} size="xl" className="empty-glyph" />
-      <p className="muted">{text}</p>
-      {children}
-    </div>
-  );
+/** Empty state: a large faint kanji (空, empty, unless the caller picks one), an optional title, a short line of
+ * text and up to two actions (redesign 5.1). The kit's EmptyState (components/kit) with the old prop names. */
+export function EmptyState({ text = "Nothing here yet.", k = "empty", title, actions, compact, children }: {
+  text?: string; k?: GlyphName; title?: ReactNode; actions?: StateAction[]; compact?: boolean; children?: ReactNode;
+}) {
+  return <KitEmpty glyph={k} title={title} text={text} actions={actions} compact={compact}>{children}</KitEmpty>;
 }
 
 /** A status chip with a small glyph prefix when the status is a known word (pending 待, accepted 承, declined 否...). */
@@ -103,23 +110,20 @@ export function GlyphColumns({ items, label }: { items: { k: GlyphName; title: R
   );
 }
 
-/** Loading / error / empty wrapper for API-backed sections. */
-export function Async<T>({ state, empty, children }: {
+/** Loading / error / empty wrapper for API-backed sections. Loading shows a skeleton (`skeleton` picks the shape,
+ * `skeletonCount` how many); errors show a retry when the state can reload (Kimi UI gate 6); `emptyState` replaces
+ * the default empty message. */
+export function Async<T>({ state, empty, emptyState, skeleton = "card", skeletonCount = 2, children }: {
   state: { data: T | undefined; error: string | null; loading: boolean; reload?: () => void };
   empty?: (d: T) => boolean;
+  emptyState?: ReactNode;
+  skeleton?: SkeletonVariant;
+  skeletonCount?: number;
   children: (d: T) => ReactNode;
 }) {
-  if (state.error) {
-    // Every network surface needs a way back from an error (Kimi UI gate 6): a retry when the state can reload.
-    return (
-      <div role="alert" className="alert alert-error spread">
-        <span>{state.error}</span>
-        {state.reload && <button type="button" className="btn btn-sm" onClick={state.reload}>Try again</button>}
-      </div>
-    );
-  }
-  if (state.loading || state.data === undefined) return <p className="muted" aria-live="polite">Loading…</p>;
-  if (empty?.(state.data)) return <EmptyState />;
+  if (state.error) return <ErrorState message={state.error} onRetry={state.reload} compact />;
+  if (state.loading || state.data === undefined) return <Skeleton variant={skeleton} count={skeletonCount} />;
+  if (empty?.(state.data)) return <>{emptyState ?? <EmptyState />}</>;
   return <>{children(state.data)}</>;
 }
 

@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import "../styles/shell.css";
+import "../styles/kit.css";
 import "../styles/questions.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { headers } from "next/headers";
@@ -26,6 +28,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#15111e",
+  // Lets the shell pad the fixed bars with env(safe-area-inset-*) on notched phones (redesign 4.4).
+  viewportFit: "cover",
 };
 
 /** Applies the stored theme (ThemeToggle, key "agora.theme") before first paint, so the page never flashes Dusk. */
