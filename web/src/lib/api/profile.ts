@@ -1,6 +1,7 @@
 // Matches services/agora/modules/profile/{router,schemas}.py.
 import { http } from "./http";
 import type { Visibility } from "./types";
+import type { FeedStatus } from "./feed";
 
 export const PROFILE_FIELDS = [
   "display_name", "bio", "fields", "methods", "topics", "career_stage", "goals",
@@ -82,7 +83,13 @@ export function normalizeProfile(raw: Partial<Profile> & { user_id: string }): P
 
 type Wire = Partial<Profile> & { user_id: string; onboarding?: OnboardingState };
 
+/** GET /feed/users/{user_id}/posts (feed module, userposts.py): one member's posts the viewer may see. */
+export interface UserPosts { items: FeedStatus[]; feed_linked: boolean; muted: boolean; next_max_id: string | null }
+
 export const profile = {
+  /** A member's posts, newest first; pass the previous page's `next_max_id` as `maxId`. 404 when you may not see them. */
+  posts: (userId: string, opts: { limit?: number; maxId?: string | null } = {}) =>
+    http.get<UserPosts>(`/feed/users/${encodeURIComponent(userId)}/posts`, { limit: opts.limit ?? 20, ...(opts.maxId ? { max_id: opts.maxId } : {}) }),
   me: async () => normalizeProfile(await http.get<Wire>("/profile/me")),
   get: async (userId: string) => normalizeProfile(await http.get<Wire>(`/profile/${encodeURIComponent(userId)}`)),
   update: async (data: ProfileIn) => normalizeProfile(await http.patch<Wire>("/profile/me", data)),

@@ -1,19 +1,23 @@
 "use client";
 // The public group directory (plan Phase 2 item 6). Only groups their admins made public are listed; private groups
-// are reached through an invite. Asking to join sends a request that an admin approves.
+// are reached through an invite. Asking to join sends a request that an admin approves; the card shows "Request
+// pending" at once and goes back if the request fails.
 import { useEffect, useState } from "react";
-import { groups, type ExploreResult } from "@/lib/api/groups";
+import { groups, type ExploreResult, type MembershipState } from "@/lib/api/groups";
 import { useApi } from "@/lib/useApi";
-import { EmptyState } from "@/components/ui";
+import { EmptyState, ErrorState, Skeleton, toast } from "@/components/kit";
+import { Glyph } from "@/components/Glyph";
 import { GroupPreviewCard } from "./JoinPreview";
+import "@/styles/chats.css";
 
 export const DEBOUNCE_MS = 150;
 
 export function GroupDirectory({ initialQuery = "" }: { initialQuery?: string }) {
   const [text, setText] = useState(initialQuery);
   const [q, setQ] = useState(initialQuery.trim());
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [mine, setMine] = useState<Record<string, MembershipState>>({});
+  const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     const t = setTimeout(() => setQ(text.trim()), DEBOUNCE_MS);
     return () => clearTimeout(t);
@@ -21,44 +25,50 @@ export function GroupDirectory({ initialQuery = "" }: { initialQuery?: string })
   const res = useApi<ExploreResult>(() => groups.explore(q), [q]);
 
   async function ask(id: string) {
-    setBusy(true);
-    setMsg(null);
+    const name = res.data?.groups.find((g) => g.id === id)?.name ?? "the group";
+    setBusy(id);
+    setErr(null);
+    setMine((m) => ({ ...m, [id]: "pending" }));
     try {
       await groups.requestJoin(id, "");
-      setMsg({ ok: true, text: "Request sent. A group admin will answer." });
-      res.reload();
-    } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : "Could not send the request" });
+      toast({ message: `Request sent to ${name}. A group admin will answer.`, tone: "success" });
+    } catch (e) {
+      setMine((m) => { const n = { ...m }; delete n[id]; return n; });
+      setErr(e instanceof Error ? e.message : "Could not send the request");
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
   return (
     <div className="stack">
-      <form role="search" onSubmit={(e) => { e.preventDefault(); setQ(text.trim()); }}>
-        <label htmlFor="explore-q">Search public groups</label>
+      <form role="search" aria-label="Search public groups" className="gdir-search" onSubmit={(e) => { e.preventDefault(); setQ(text.trim()); }}>
+        <Glyph k="search" size="sm" />
+        <label htmlFor="explore-q" className="sr-only">Search public groups</label>
         <input id="explore-q" type="search" value={text} onChange={(e) => setText(e.target.value)}
-          placeholder="A topic, a method or a group name" autoComplete="off" />
+          placeholder="Topic, method or name" autoComplete="off" />
       </form>
       <p className="small muted flush">
         Only groups whose admins chose to list them appear here. Private groups never do: you join those with an invite.
       </p>
-      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</p>}
+      {err && <p role="alert" className="alert alert-error">Could not send the request: {err}</p>}
       {res.error ? (
-        <div className="stack" style={{ gap: 8 }}>
-          <p role="alert" className="alert alert-error">Could not load groups: {res.error}</p>
-          <button type="button" className="btn btn-sm" style={{ alignSelf: "flex-start" }} onClick={res.reload}>Try again</button>
-        </div>
+        <ErrorState message={`Could not load groups: ${res.error}`} onRetry={res.reload} />
       ) : res.loading || !res.data ? (
-        <p className="muted" aria-live="polite">Loading groups…</p>
+        <Skeleton variant="card" count={3} />
       ) : res.data.groups.length === 0 ? (
-        <EmptyState text={q ? `No public group matches “${q}”.` : "No public groups yet. Start one from Chats & groups and make it public."} />
+        q ? <EmptyState glyph="search" title="No match" text={`No public group matches “${q}”.`}
+              actions={[{ label: "Clear search", onClick: () => { setText(""); setQ(""); } }, { label: "Start a group", href: "/chats" }]} />
+          : <EmptyState glyph="group" title="No public groups yet" text="Start one from Chats and make it public."
+              actions={[{ label: "Start a group", href: "/chats" }]} />
       ) : (
         <>
-          <p className="sr-only" aria-live="polite">{res.data.total} groups</p>
-          <ul className="stack" aria-label="Public groups" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {res.data.groups.map((g) => <li key={g.id}><GroupPreviewCard card={g} onAsk={ask} busy={busy} /></li>)}
+          <h2 className="sr-only">Public groups</h2>
+          <p className="small muted flush" aria-live="polite">{res.data.total} {res.data.total === 1 ? "group" : "groups"}</p>
+          <ul className="gdir-grid" aria-label="Public groups">
+            {res.data.groups.map((g) => (
+              <li key={g.id}><GroupPreviewCard card={{ ...g, my_state: mine[g.id] ?? g.my_state }} onAsk={ask} busy={busy === g.id} /></li>
+            ))}
           </ul>
         </>
       )}

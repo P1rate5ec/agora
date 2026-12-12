@@ -10,7 +10,7 @@ from agora.core import events
 from agora.core.embeddings import embed_one, tokenize
 from agora.core.models import User
 
-from . import deps
+from . import deps, network
 from .models import Fingerprint
 
 MAX_WORKS = 30
@@ -86,7 +86,8 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
     hidden = deps.hidden_from_matching(db, user_id)
     profile = {} if hidden else (deps.matchable_profile(db, user_id) or {})
     text = "" if hidden else deps.profile_text(db, user_id)
-    works = [] if hidden else deps.works_for(db, user_id)[:MAX_WORKS]
+    all_works = [] if hidden else deps.works_for(db, user_id)
+    works = all_works[:MAX_WORKS]
     public_text = "" if hidden else deps.public_profile_text(db, user_id)
 
     fields = _norm_list(profile.get("fields"))
@@ -109,6 +110,11 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
                 if t.get("name") and norm(t["name"]) not in topics:
                     topics.append(norm(t["name"]))
         coauthors |= {str(k) for k in (w.get("coauthor_keys") or [])}
+    if network.enabled():
+        # The network ranker reads the co-author record from every verified work, not only the newest MAX_WORKS
+        # (text and labels still come from the newest ones). Classic mode is unchanged.
+        verified = [w for w in all_works if w.get("unverified") is not True]
+        coauthors = {str(k) for w in verified for k in (w.get("coauthor_keys") or [])}
     # A work lists all its authors, the member included: drop the member's own key, so two people who co-wrote a
     # paper alone are not told they "share 2 co-authors" (each keeps the other's key; once both own keys are known,
     # the pair's intersection holds only third people).

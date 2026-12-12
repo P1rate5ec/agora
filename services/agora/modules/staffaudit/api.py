@@ -47,3 +47,20 @@ def break_glass(db: Session, principal: Principal, action: str, subject_ids: Ite
 def accesses_for(db: Session, user_id: str) -> list[dict[str, Any]]:
     """What GET /v1/staffaudit/me returns (for the account export)."""
     return service.for_member(db, user_id)
+
+
+def dead_letter_watch(db: Session) -> dict[str, Any]:
+    """Job: warn in the log (kinds and counts only) while dead side-effect rows exist; alert on this log line.
+    The admin view is GET /v1/staffaudit/outbox/dead."""
+    import logging
+
+    from . import outbox_admin
+
+    kinds = outbox_admin.dead_counts(db)
+    if kinds:
+        logging.getLogger("agora.staffaudit").warning("dead side-effect rows: %s",
+                                                      {k["kind"]: k["dead"] for k in kinds})
+    return {"dead": sum(k["dead"] for k in kinds)}
+
+
+PERIODIC_JOBS = [("staffaudit.dead_letter_watch", dead_letter_watch, 900)]

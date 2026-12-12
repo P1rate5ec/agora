@@ -58,7 +58,7 @@ async function walk(browser, vp) {
     await email.waitFor();
     check(!FORBIDDEN.test(await page.locator("body").innerText()), "copy rule broken on the landing page");
     await noSideways(page, "landing");
-    await targets(page, ".waitlist-form button, .waitlist-form input:not([type=checkbox]), .waitlist-form select, .waitlist-form label.check", "form");
+    await targets(page, ".waitlist-form button, .waitlist-form input:not([type=checkbox]), .waitlist-form .kit-select-btn, .waitlist-form label.check", "form");
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/waitlist-${vp.name}-landing.png`, fullPage: true });
 
     // Keyboard: the skip link is the first stop and lands on the waitlist; the form is reachable with a visible ring.
@@ -78,7 +78,8 @@ async function walk(browser, vp) {
     await page.getByRole("button", { name: "Join the waitlist" }).click();
     check((await page.locator(".alert[role=alert]").innerText()).includes("Enter your e-mail address"), "empty form not explained");
     await email.fill("ada@example.org");
-    await page.getByLabel("Field of research").selectOption("other");
+    await page.getByLabel("Field of research").click();  // kit Select: a listbox (popover or sheet)
+    await page.locator('[role=option][data-value="other"]').click();
     await page.getByLabel("Your field, in a few words").fill("History of science");
     await page.getByRole("checkbox", { name: /may e-mail me at this address about Agora/ }).check();
     await page.getByRole("button", { name: "Join the waitlist" }).click();

@@ -177,6 +177,7 @@ def test_two_unverified_rows_stay_unverified(client, make_user, db):
     u = make_user()
     service.connect(db, u.id, "crossref", True, "")
     service.sync(db, u.id, "crossref", dois=["10.1/a"])
+    db.commit()  # the HTTP call below uses its own session: on Postgres it would wait forever on the uncommitted sync-quota row
     assert claim(client, u).status_code == 200
     assert [w["unverified"] for w in api.works_for(db, u.id)] == [True]
 

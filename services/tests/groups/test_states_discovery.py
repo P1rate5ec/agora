@@ -110,8 +110,8 @@ def test_explore_lists_public_groups_only(client, db, make_user):
     body = client.get("/v1/groups/explore", params={"q": "soil"}, headers=auth(viewer)).json()
     assert [g["id"] for g in body["groups"]] == [pub] and body["total"] == 1
     card = body["groups"][0]
-    assert set(card) == {"id", "name", "description", "kind", "member_count", "visibility", "my_state"}
-    assert card["my_state"] == "none" and card["member_count"] == 1
+    assert set(card) == {"id", "name", "description", "kind", "member_count", "visibility", "ai_policy", "my_state"}
+    assert card["my_state"] == "none" and card["member_count"] == 1 and card["ai_policy"] == "humans_only"
     assert blocked not in [g["id"] for g in client.get("/v1/groups/explore", headers=auth(viewer)).json()["groups"]]
 
 

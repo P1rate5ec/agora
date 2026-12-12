@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const src = JSON.parse(readFileSync(join(root, "infra/branding/glyphs.json"), "utf8"));
-const { glyphs, routes, groups, status } = src;
+const { glyphs, routes, groups, status, actions } = src;
 
 // Sanity: one kanji per name, every pointer resolves.
 const seen = new Map();
@@ -16,7 +16,7 @@ for (const [name, g] of Object.entries(glyphs)) {
   if (seen.has(g.kanji)) throw new Error(`${g.kanji} used by both ${seen.get(g.kanji)} and ${name}`);
   seen.set(g.kanji, name);
 }
-for (const [table, map] of Object.entries({ routes, groups, status })) {
+for (const [table, map] of Object.entries({ routes, groups, status, actions })) {
   for (const [k, v] of Object.entries(map)) if (!glyphs[v]) throw new Error(`${table}.${k} -> unknown glyph ${v}`);
 }
 
@@ -43,6 +43,11 @@ ${Object.entries(groups).map(([k, v]) => `  ${q(k)}: ${q(v)},`).join("\n")}
 /** Status word (pending, accepted, ...) to glyph. */
 export const STATUS_GLYPHS: Record<string, GlyphName> = {
 ${Object.entries(status).map(([k, v]) => `  ${q(k)}: ${q(v)},`).join("\n")}
+};
+
+/** Action or screen section (like, report, block, settings.privacy...) to glyph: one glyph per meaning. */
+export const ACTION_GLYPHS: Record<string, GlyphName> = {
+${Object.entries(actions).map(([k, v]) => `  ${q(k)}: ${q(v)},`).join("\n")}
 };
 
 /** Glyph for a path: the longest route that equals it or is a parent of it. */
@@ -85,6 +90,10 @@ ${Object.entries(groups).map(([k, v]) => `  ${dq(k)}: ${dq(v)},`).join("\n")}
 
 const Map<String, String> agoraStatusGlyphs = {
 ${Object.entries(status).map(([k, v]) => `  ${dq(k)}: ${dq(v)},`).join("\n")}
+};
+
+const Map<String, String> agoraActionGlyphs = {
+${Object.entries(actions).map(([k, v]) => `  ${dq(k)}: ${dq(v)},`).join("\n")}
 };
 `;
 

@@ -9,6 +9,7 @@ import { ResultsView } from "../surveys/ResultsView";
 import { TakeSurvey } from "../surveys/TakeSurvey";
 import { AnswerTab, ReviewQueue } from "../surveys/SurveyLists";
 import { SurveyManage } from "../surveys/SurveyManage";
+import { chooseOption } from "@/test/select";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => "/surveys", useSearchParams: () => new URLSearchParams() }));
@@ -20,14 +21,14 @@ describe("Survey builder", () => {
     const onCreated = vi.fn();
     const user = userEvent.setup();
     render(<SurveyBuilder onCreated={onCreated} />);
-    await screen.findByRole("option", { name: "Bayesian Methods Reading Group" });
+    await vi.waitFor(() => expect(screen.getByLabelText("Group")).toHaveAttribute("data-value", "g_bayes"));
     await user.type(screen.getByLabelText("Title"), "Which paper next?");
     const q1 = screen.getByRole("group", { name: "Question 1" });
     await user.type(within(q1).getByLabelText("Question text"), "Pick one");
     await user.type(within(q1).getByLabelText(/Options/), "Paper A\nPaper B");
     await user.click(screen.getByRole("button", { name: /Add a question/ }));
     const q2 = screen.getByRole("group", { name: "Question 2" });
-    await user.selectOptions(within(q2).getByLabelText("Type"), "scale");
+    await chooseOption(within(q2).getByLabelText("Type"), "scale", user);
     await user.type(within(q2).getByLabelText("Question text"), "How keen are you?");
     await user.click(screen.getByRole("button", { name: "Save draft" }));
     await vi.waitFor(() => expect(onCreated).toHaveBeenCalled());
@@ -45,8 +46,8 @@ describe("Survey builder", () => {
     const create = vi.spyOn(surveys, "create");
     const user = userEvent.setup();
     render(<SurveyBuilder onCreated={vi.fn()} />);
-    await user.selectOptions(screen.getByLabelText("Who answers"), "agora");
-    expect(await screen.findByRole("option", { name: /CAD 5\.00/ })).toBeInTheDocument();
+    await chooseOption(screen.getByLabelText("Who answers"), "agora", user);
+    expect(await screen.findByRole("combobox", { name: "Who answers" })).toHaveTextContent(/CAD 5\.00/);
     await user.type(screen.getByLabelText("Title"), "Null results");
     await user.type(within(screen.getByRole("group", { name: "Question 1" })).getByLabelText("Question text"), "Ever published one?");
     await user.type(within(screen.getByRole("group", { name: "Question 1" })).getByLabelText(/Options/), "Yes\nNo");
@@ -128,7 +129,9 @@ describe("Ad review queue", () => {
     expect(await screen.findByText("Lab notebook software in 2027")).toBeInTheDocument();
     expect(screen.getByText(/not a reason to refuse/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Refuse…" }));
-    expect(within(screen.getByLabelText("Reason")).getAllByRole("option").map((o) => o.getAttribute("value"))).toEqual(["incites_violence", "illegal"]);
+    await user.click(screen.getByLabelText("Reason"));
+    expect(screen.getAllByRole("option").map((o) => o.dataset.value)).toEqual(["incites_violence", "illegal"]);
+    await user.keyboard("{Escape}");
     await user.type(screen.getByLabelText(/breaks the rule/), "Calls for attacks on a named lab.");
     await user.click(screen.getByRole("button", { name: "Refuse and refund" }));
     await vi.waitFor(() => expect(review).toHaveBeenCalledWith(expect.any(String), "reject", "incites_violence", "Calls for attacks on a named lab."));

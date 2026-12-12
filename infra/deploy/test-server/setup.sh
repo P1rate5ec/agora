@@ -43,7 +43,11 @@ for f in env/api-transitional.env env/worker-transitional.env; do
   for kv in AGORA_WORKSPACE_S3_ENDPOINT=http://minio:9000 "AGORA_WORKSPACE_S3_PUBLIC_ENDPOINT=https://media.$domain" \
             "AGORA_WORKSPACE_S3_ACCESS_KEY=$mkey" "AGORA_WORKSPACE_S3_SECRET_KEY=$msec"; do
     k="${kv%%=*}"; if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$kv|" "$f"; else echo "$kv" >>"$f"; fi; done
-  for kv in AGORA_SEAL_ALLOW_SELF_ATTESTED=true AGORA_PUSH_DISABLED=true AGORA_INTEGRATIONS_LIVE=1 AGORA_WORKSPACES_ACCESS=public AGORA_KEY_SERVICE=local_file AGORA_KEY_DIR=/app/.cache/agora-keys; do
+  # AGORA_MATCHING_RANKER=network: the co-author network ranker, on for this private test server only (reversible
+  # default approved by the project coordinator, 2026-12-12; production and infra/env examples stay classic). It
+  # fails safe per viewer (matching README, audit P2-4). Turn off: set it to classic in both files, restart api + worker.
+  for kv in AGORA_SEAL_ALLOW_SELF_ATTESTED=true AGORA_PUSH_DISABLED=true AGORA_INTEGRATIONS_LIVE=1 AGORA_WORKSPACES_ACCESS=public AGORA_KEY_SERVICE=local_file AGORA_KEY_DIR=/app/.cache/agora-keys \
+            AGORA_MATCHING_RANKER=network; do
     k="${kv%%=*}"; if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$kv|" "$f"; else echo "$kv" >>"$f"; fi
   done
 done

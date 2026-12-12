@@ -24,12 +24,12 @@ export async function setupDestination(method: SetupMethod): Promise<{ url: stri
 
 function StatusRow({ title, status, on, children }: { title: string; status: string; on: boolean; children?: ReactNode }) {
   return (
-    <li className="row" style={{ justifyContent: "space-between" }}>
-      <div>
-        <strong>{title}</strong>
-        <div className="small"><span className={on ? "" : "muted"}>{status}</span></div>
-      </div>
-      {children && <div className="row">{children}</div>}
+    <li>
+      <span className="st-person">
+        <strong className="st-row-title">{title}</strong>
+        <span className={`small${on ? "" : " muted"}`}>{status}</span>
+      </span>
+      {children}
     </li>
   );
 }
@@ -49,21 +49,21 @@ function Devices({ sessions, onChange }: { sessions: SignedInSession[]; onChange
     }
   }
   return (
-    <div className="stack">
-      <h3>Signed-in devices</h3>
+    <div className="st-block">
+      <h3 className="st-sub">Signed-in devices</h3>
       {msg && <p role="status" className="alert">{msg}</p>}
       {err && <p role="alert" className="alert alert-error">{err}</p>}
       {sessions.length === 0 ? <p className="small muted">No other signed-in devices.</p> : (
-        <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }} aria-label="Signed-in devices">
+        <ul className="st-people" aria-label="Signed-in devices">
           {sessions.map((s) => (
-            <li key={s.id} className="row" style={{ justifyContent: "space-between" }}>
-              <div>
-                <strong>{s.device}</strong>{s.current && <span className="tag" style={{ marginLeft: 8 }}>This device</span>}
-                <div className="small muted">
+            <li key={s.id}>
+              <span className="st-person">
+                <span><strong className="st-row-title">{s.device}</strong>{s.current && <span className="tag st-tag">This device</span>}</span>
+                <span className="small muted">
                   {s.last_active_at ? `Last active ${timeAgo(s.last_active_at)}` : "Last active: unknown"}
                   {s.started_at ? ` · signed in ${timeAgo(s.started_at)}` : ""}
-                </div>
-              </div>
+                </span>
+              </span>
               {!s.current && (
                 <button type="button" className="btn btn-sm" aria-label={`Sign out ${s.device}`}
                   onClick={() => void run(() => security.endSession(s.id), `Signed out of ${s.device}.`)}>Sign out</button>
@@ -122,7 +122,7 @@ function Body({ o, sessions, reload }: { o: SecurityOverview; sessions: SignedIn
     <>
       {msg && <p role="status" className="alert">{msg}</p>}
       {err && <p role="alert" className="alert alert-error">{err}</p>}
-      <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }} aria-label="Sign-in methods">
+      <ul className="st-people" aria-label="Sign-in methods">
         <StatusRow title="Password" on={o.password}
           status={o.password ? (o.password_set_at ? `Set ${timeAgo(o.password_set_at)}` : "Set") : "You sign in with another account"}>
           {btn("password", o.password ? "Change" : "Set a password")}
@@ -139,7 +139,7 @@ function Body({ o, sessions, reload }: { o: SecurityOverview; sessions: SignedIn
           {btn("recovery-codes", o.recovery_codes ? "Regenerate" : "Set up", { disabled: !o.two_factor && !o.recovery_codes })}
         </StatusRow>
       </ul>
-      <details className="small">
+      <details className="small st-details">
         <summary>What are recovery codes?</summary>
         <p>
           Recovery codes let you sign in if you lose your phone or authenticator app. You get about 10 one-time codes.
@@ -149,13 +149,13 @@ function Body({ o, sessions, reload }: { o: SecurityOverview; sessions: SignedIn
         </p>
       </details>
       <Devices sessions={sessions} onChange={reload} />
-      <div className="stack">
-        <h3>Security checkup</h3>
+      <div className="st-block">
+        <h3 className="st-sub">Security checkup</h3>
         {open.length === 0 ? <p className="small">All done. Your account is well protected.</p> : (
-          <ul aria-label="Security checkup" className="small">
+          <ul aria-label="Security checkup" className="small st-checks">
             {o.checkup.map((i) => (
               <li key={i.key}>
-                <span aria-hidden="true">{i.done ? "✓ " : "○ "}</span>
+                <span aria-hidden="true" className={i.done ? "st-check is-done" : "st-check"}>{i.done ? "✓" : "○"}</span>
                 <span className="sr-only">{i.done ? "Done: " : "To do: "}</span>
                 {i.title}
               </li>

@@ -65,9 +65,11 @@ def listable(group: Group, hidden_creators: set[str]) -> bool:
 
 
 def card(db: Session, group: Group, viewer_id: str) -> dict[str, Any]:
-    """Directory/preview card: name, description, size and the viewer's own state. Never members or the channel."""
+    """Directory/preview card: name, description, size, AI policy and the viewer's own state. Never members or the
+    channel."""
     return {"id": group.id, "name": group.name, "description": group.description, "kind": group.kind,
             "member_count": len(core.member_ids(db, group.id)), "visibility": visibility_of(group),
+            "ai_policy": group.ai_policy,
             "my_state": states.state_of(db, group.id, viewer_id)}
 
 

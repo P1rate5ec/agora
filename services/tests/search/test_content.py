@@ -89,14 +89,14 @@ def test_messages_unavailable_without_bridge_search(client, make_user, monkeypat
 
 
 def test_all_types_short_query_and_logs(client, db, make_user, social, caplog):
-    me, ann = make_user("Me"), make_user("Kelpie Ann")
+    me, ann = make_user("Me"), make_user("Kelp Ann")  # whole word: no prefix walk of names (pen test #3)
     social.post_status(ann.mastodon_account_id, "kelp post")
     groups.create_group(db, "Kelp lab", me.id)
     db.commit()
     with caplog.at_level(logging.INFO, logger="agora"):
         body = _search(client, me, "kelp", "all")
     assert {r["type"] for r in body["results"]} == {"people", "groups", "posts"}
-    assert set(body["counts"]) == {"people", "groups", "posts", "papers", "messages"}
+    assert set(body["counts"]) == {"people", "groups", "posts", "questions", "papers", "messages"}
     assert all("kelp" not in rec.getMessage().lower() for rec in caplog.records)
     assert _search(client, me, "k", "all")["results"] == []
 

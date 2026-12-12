@@ -2,6 +2,7 @@
 import { http } from "./http";
 import { FEATURES } from "../features";
 import { chatsHref } from "../chatLinks";
+import { safeAppPath } from "../auth/returnTo";
 
 export interface Notification {
   id: string;
@@ -12,7 +13,11 @@ export interface Notification {
   data: Record<string, unknown>;
   read: boolean;
   created_at: string;
+  /** Who did it, only for kinds where naming a human is the point (connect request, accepted, group invite, chat
+   * message), as the recipient may see them; null otherwise (never guess one from `data`). */
+  actor?: NotificationActor | null;
 }
+export interface NotificationActor { user_id: string; display_name: string }
 export type ChannelFlags = { in_app: boolean; push: boolean; email_digest: boolean };
 export interface NotificationPrefs {
   kinds: Record<string, Partial<ChannelFlags>>;
@@ -45,11 +50,11 @@ const CUSTOM: Record<string, string> = {
 };
 
 /** In-app link for a notification (review 736d350 #14: no notifier sets `data.link`, so derive it from the kind and
- * the ids in `data`). A `data.link` starting with "/" still wins. Unknown kinds: null (title without a link). */
+ * the ids in `data`). A same-site `data.link` ("/x", not "//host") still wins. Unknown kinds: null (title without a link). */
 export function notificationLink(n: Notification): string | null {
   const d = n.data ?? {};
-  const explicit = str(d.link);
-  if (explicit?.startsWith("/")) return explicit;
+  const explicit = safeAppPath(str(d.link));  // same-site only: "//host" would leave Agora
+  if (explicit) return explicit;
   const prefix = n.kind.includes(".") ? n.kind.split(".")[0]! : n.kind.startsWith("escrow_") ? "escrow" : "";
   const deal = str(d.deal_id);
   if (deal) return `/escrow/${e(deal)}`;

@@ -1,4 +1,6 @@
 "use client";
+import { Select } from "@/components/kit/Select";
+import { formatDay } from "@/lib/format";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { tickles, type Proposal, type Tickle, type TickleKind } from "@/lib/api/wave3";
@@ -6,6 +8,7 @@ import { useApi } from "@/lib/useApi";
 import { AiLabel, EmptyState, StatusTag } from "@/components/ui";
 import { GroupPicker } from "@/components/FeatureScreen";
 import { ApiProblem } from "./NotEnabled";
+import { Skeleton } from "@/components/kit";
 
 const KINDS: Record<TickleKind, string> = { hypothetical: "Hypothetical", worldbuilding: "World-building", scifi_real: "Is sci-fi becoming real?" };
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
@@ -34,11 +37,9 @@ export function TickleCreate({ onDone }: { onDone: () => void }) {
       <div className="field"><label htmlFor="tk-title">Title</label><input id="tk-title" name="title" required /></div>
       <div className="field"><label htmlFor="tk-premise">Premise</label><textarea id="tk-premise" name="premise" rows={3} required /></div>
       <div className="field"><label htmlFor="tk-kind">Kind</label>
-        <select id="tk-kind" name="kind" defaultValue="hypothetical">
-          {Object.entries(KINDS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select></div>
+        <Select id="tk-kind" name="kind" defaultValue="hypothetical" options={Object.entries(KINDS).map(([k, v]) => ({ value: String(k), label: v }))} /></div>
       <div className="field"><label htmlFor="tk-vis">Visibility</label>
-        <select id="tk-vis" name="visibility" defaultValue="private"><option value="private">Private to the group</option><option value="public">Public</option></select></div>
+        <Select id="tk-vis" name="visibility" defaultValue="private" options={[{ value: "private", label: "Private to the group" }, { value: "public", label: "Public" }]} /></div>
       {err && <ApiProblem error={err} what="Tickles" />}
       <div><button className="btn btn-primary" type="submit" disabled={busy || !groupId}>{busy ? "Creating…" : "Create tickle"}</button></div>
     </form>
@@ -53,7 +54,7 @@ export function TickleList() {
       <section aria-labelledby="tk-list" style={{ marginTop: 16 }}>
         <h2 id="tk-list">Tickles</h2>
         {state.error ? <ApiProblem error={state.error} what="Tickles" />
-          : state.loading || !state.data ? <p className="muted" aria-live="polite">Loading…</p>
+          : state.loading || !state.data ? <Skeleton variant="card" count={2} label="Loading tickles" />
           : state.data.items.length === 0 ? <EmptyState k="imagine" text="No tickles yet." />
           : <ul className="stack" style={{ listStyle: "none", padding: 0 }}>
             {state.data.items.map((t) => (
@@ -89,7 +90,7 @@ export function ProposalCard({ p, threshold, canVote = true, onVoted }: { p: Pro
         {p.status !== "open" && <> · <StatusTag status={p.status} label={`${p.status}${p.close_reason ? `: ${REASONS[p.close_reason] ?? p.close_reason}` : ""}`} /></>}
       </p>
       {need ? <progress max={need} value={Math.min(p.yes, need)} aria-label="Progress to acceptance" /> : null}
-      {p.status === "open" && p.expires_at && <p className="muted">Closes {new Date(p.expires_at).toLocaleDateString()} if not accepted.</p>}
+      {p.status === "open" && p.expires_at && <p className="muted">Closes {formatDay(p.expires_at)} if not accepted.</p>}
       {p.status === "open" && canVote && (
         <div className="row">{btn("yes")}{btn("no")}</div>)}
       {err && <p role="alert" className="alert alert-error">{err}</p>}
@@ -120,7 +121,7 @@ export function TickleDetail({ id }: { id: string }) {
   const [err, setErr] = useState<string | null>(null);
   const reload = () => { t.reload(); open.reload(); };
   if (t.error) return <ApiProblem error={t.error} what="This tickle" />;
-  if (t.loading || !t.data) return <p className="muted" aria-live="polite">Loading…</p>;
+  if (t.loading || !t.data) return <Skeleton variant="post" count={1} label="Loading this tickle" />;
   const d = t.data;
   async function propose(ev: FormEvent) {
     ev.preventDefault(); setErr(null);
@@ -139,7 +140,7 @@ export function TickleDetail({ id }: { id: string }) {
       <section aria-labelledby="open-h">
         <h2 id="open-h">Open proposals</h2>
         {open.error ? <ApiProblem error={open.error} what="Proposals" />
-          : !open.data?.items.length ? <p className="muted">No open proposals.</p>
+          : !open.data?.items.length ? <p className="muted small">No open proposals yet. Write the first one below.</p>
           : <ul className="stack" style={{ listStyle: "none", padding: 0 }}>{open.data.items.map((p) => <ProposalCard key={p.id} p={p} threshold={d.threshold} canVote={d.is_member !== false} onVoted={reload} />)}</ul>}
       </section>
       <form className="card stack" onSubmit={(e) => void propose(e)} aria-label="Propose an addition">

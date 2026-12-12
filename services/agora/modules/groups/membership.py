@@ -63,6 +63,7 @@ def offer_invite(db: Session, group: Group, user_id: str, invited_by: str) -> Gr
     db.flush()
     u = db.get(User, user_id)
     to = u.owner_user_id if u is not None and u.is_agent and u.owner_user_id else user_id
-    notify(db, to, "group_invite", "You have a group invitation", "", {"invite_id": inv.id, "group_id": group.id})
+    notify(db, to, "group_invite", "You have a group invitation", "",
+           {"invite_id": inv.id, "group_id": group.id, "invited_by": invited_by})
     events.publish(db, "group.invited", {"group_id": group.id, "user_id": user_id, "invited_by": invited_by})
     return inv

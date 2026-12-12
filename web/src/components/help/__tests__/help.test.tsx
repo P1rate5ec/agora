@@ -13,6 +13,7 @@ import { TERMS } from "@/content/legal/terms";
 import { PRIVACY } from "@/content/legal/privacy";
 import { RULES } from "@/content/legal/rules";
 import { DRAFT_NOTICE, type LegalDoc } from "@/content/legal/types";
+import { finalText } from "../legalText";
 import { FEED_ENGINE } from "@/content/legal/licences";
 import { LegalFooter } from "../LegalFooter";
 import { LegalDocument } from "../LegalDocument";
@@ -23,6 +24,7 @@ import { SupportTicketsSection } from "../SupportTicketsSection";
 import { SupportQueue } from "../SupportQueue";
 import HelpArticlePage from "@/app/help/[slug]/page";
 import TermsPage from "@/app/terms/page";
+import { chooseOption } from "@/test/select";
 
 const auth = vi.hoisted(() => ({ session: null as null | object }));
 vi.mock("@/lib/auth/AuthProvider", () => ({ useAuth: () => ({ session: auth.session, ready: true, signInDev: vi.fn(), signOut: vi.fn() }) }));
@@ -61,15 +63,25 @@ describe("help content", () => {
 });
 
 describe("legal drafts", () => {
-  it("each starts with the draft notice and highlights placeholders", () => {
+  it("each starts with one calm notice and never shows the lawyer's placeholders (M56)", () => {
     for (const d of [TERMS, PRIVACY, RULES]) {
       const { unmount, container } = render(<LegalDocument doc={d} />);
       const first = container.querySelector("article")!.firstElementChild!;
-      expect(first.textContent).toBe(DRAFT_NOTICE);
+      expect(first.textContent).toMatch(/being finalised before Agora opens\.$/);
+      expect(first.textContent).not.toBe(DRAFT_NOTICE);
+      expect(container.textContent).not.toMatch(/TBD|lawyer|\[|\]/);
+      expect(container.querySelectorAll("mark.tbd")).toHaveLength(0);
       unmount();
     }
-    const { container } = render(<LegalDocument doc={TERMS} />);
-    expect(container.querySelectorAll("mark.tbd").length).toBeGreaterThan(3);
+    // The source keeps every placeholder for the lawyer.
+    expect(JSON.stringify(TERMS)).toMatch(/\[TBD by lawyer/);
+  });
+
+  it("drops a placeholder cleanly, and a sentence that needs the missing value", () => {
+    expect(finalText("Governed by the laws of Ontario [TBD by lawyer: confirm province] and Canada.")).toBe("Governed by the laws of Ontario and Canada.");
+    expect(finalText("Done here. [TBD by lawyer: more.]")).toBe("Done here.");
+    expect(finalText("A rule. Limited to [TBD: x] or at most [TBD by lawyer: amount] dollars. Next.")).toBe("A rule. Next.");
+    expect(finalText("Write from the [contact page](/contact) or at [TBD by lawyer: email].")).toBe("Write from the [contact page](/contact).");
   });
 
   it("states the agreed terms", () => {
@@ -160,7 +172,7 @@ describe("components", () => {
     render(<WhatsNewPage />);
     await screen.findByRole("heading", { name: "Help, safety and account tools" });
     await new Promise((r) => setTimeout(r, 50));
-    expect(document.body.textContent).not.toMatch(/vault|secure messages|reputation|surveys|AI assistant/i);
+    expect(document.body.textContent).not.toMatch(/vault|secure messages|surveys|AI assistant/i);
   });
 
   it("renders an article page and 404s unknown slugs", async () => {
@@ -199,7 +211,7 @@ describe("components", () => {
   it("ContactForm signed in sends a privacy request", async () => {
     auth.session = { kind: "dev", userId: "u_ada" };
     render(<ContactForm />);
-    await userEvent.selectOptions(screen.getByLabelText("Topic"), "privacy");
+    await chooseOption(screen.getByLabelText("Topic"), "privacy", userEvent);
     await userEvent.click(screen.getByLabelText("Delete my personal information"));
     await userEvent.type(screen.getByLabelText("Subject"), "Delete my data");
     await userEvent.type(screen.getByLabelText("What happened?"), "Please delete everything about me.");

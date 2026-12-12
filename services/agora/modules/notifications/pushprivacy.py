@@ -63,12 +63,16 @@ CHAT_TEXT_KINDS = ("chat.",)
 
 
 def prune_items(db: Session, now: datetime | None = None) -> dict[str, int]:
-    """Retention (audit N12): drop in-app items older than RETENTION_DAYS and clear any chat text stored before chat
-    notifications became reference-only. Idempotent."""
+    """Retention (audit N12): drop in-app items older than RETENTION_DAYS and clear any chat or feed text stored
+    before those notifications became reference-only (feed mentions kept up to 200 characters of the post).
+    Idempotent: only the body is cleared; title, reference and link stay, so the item still opens the post."""
     now = now or utcnow()
     old = db.execute(delete(NotificationItem).where(NotificationItem.created_at < now - timedelta(days=RETENTION_DAYS))
                      .execution_options(synchronize_session=False)).rowcount or 0
-    cleared = db.execute(update(NotificationItem).where(NotificationItem.source == "chat", NotificationItem.body != "")
-                         .values(body="").execution_options(synchronize_session=False)).rowcount or 0
+    cleared = {}
+    for source in ("chat", "feed"):
+        cleared[source] = db.execute(
+            update(NotificationItem).where(NotificationItem.source == source, NotificationItem.body != "")
+            .values(body="").execution_options(synchronize_session=False)).rowcount or 0
     db.flush()
-    return {"deleted": int(old), "chat_text_cleared": int(cleared)}
+    return {"deleted": int(old), "chat_text_cleared": int(cleared["chat"]), "feed_text_cleared": int(cleared["feed"])}

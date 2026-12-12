@@ -1,4 +1,5 @@
 "use client";
+import { formatAbsolute } from "@/lib/format";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { vaultBackup, type HeldShare, type IncomingRequest } from "@/lib/api/vaultbackup";
@@ -60,7 +61,7 @@ function IncomingItem({ r, userId, onDone }: { r: IncomingRequest; userId: strin
 
   return (
     <article className="card stack" aria-label={`Recovery request from ${name}`}>
-      <p><strong>{name}</strong> asks for help getting back into their vault (asked {new Date(r.created_at).toLocaleString()}).</p>
+      <p><strong>{name}</strong> asks for help getting back into their vault (asked {formatAbsolute(r.created_at)}).</p>
       <p role="note" className="alert alert-warning">Only approve after you have called {name} or met them in person and they told you
         the safety code themselves. Never approve because of a message, email or post alone: if their account was taken over,
         that could be the attacker.</p>

@@ -50,13 +50,69 @@ Younger members (`moderation.api.teen_pair_allowed`): suggestions and Collision 
 that share no group. `search_people(..., viewer_id=)` hides younger members from adults without a shared group; with no
 `viewer_id` younger members are left out (protective default for older callers).
 
+## Network ranker (`network.py`, OFF by default; ON on the private test server only)
+Test server: `infra/deploy/test-server/setup.sh` writes `AGORA_MATCHING_RANKER=network` into
+`env/api-transitional.env` and `env/worker-transitional.env` (reversible default approved by the project coordinator,
+2026-12-12). Production defaults and `infra/env/*.example` stay `classic`. To turn it off there: set
+`AGORA_MATCHING_RANKER=classic` (or delete the line) in both files and restart api and worker; nothing else changes
+(fingerprints made in network mode only hold more co-authors, which classic reads the same way). After turning it on,
+existing fingerprints keep the classic 30-work co-author list until each member's profile or works change.
+
+`AGORA_MATCHING_RANKER=network` swaps `service.suggestions` for `network.suggestions` (anything else, or unset: the
+classic path above, unchanged). Design and measurements: `docs/matching-redesign.md`.
+- Two shelves bring their own candidates: `periphery_contact` (everyone who shares a verified co-author with the
+  viewer, Adamic/Adar weighted: `1 / log(1 + members who list that co-author)`) and `same_shelf` (nearest vectors,
+  up to `service.MAX_POOL` people in total).
+- Signals are standardised over the viewer's eligible pool (no raw cosines, no per-model floor); network shelf order
+  = `1.0 * z(network) + 0.25 * z(similarity)`; text shelf order = similarity. No cross-field bonus.
+- List = `NETWORK_SHARE` (0.6) of the places from the network shelf, spread through the list, the rest from the text
+  shelf; a short shelf gives its places to the other. Cards carry `shelf`; a viewer who may see nothing of a person
+  always gets `same_shelf` (the label is a fact about the person's publication record: fails closed, audit N4).
+- People the viewer already publishes with (`known_colleague`): recognised from KNOWN author keys only (the viewer's
+  sign-in ORCID iD and connected accounts found in the other's co-author list, or the other's sign-in ORCID iD found
+  in the viewer's; never the `own_keys` guessing heuristic). They are kept out of both shelves and of the
+  statistics and only fill places nobody else can take, and only when the viewer may see something of them.
+- **Fail-safe rule (audit P2-4).** Known author identity = `integrations.own_author_keys` answered (not None) and
+  the member's known keys (connected accounts + sign-in ORCID iD; never a name or the guessing heuristic) are not
+  empty. (1) A viewer without a known identity gets the classic ranking (`service.classic_suggestions`, cards
+  without `shelf`); each fallback adds 1 to `network.FALLBACKS["no_identity"]` and logs that total (no ids or
+  names). (2) A candidate goes on the network shelf, and their co-author signal counts, only if they have a known
+  identity, none of their keys is in the viewer's co-author list (else they are a `known_colleague`), and the viewer
+  may see something of their profile; otherwise they are ranked on text alone (`same_shelf`) or not at all.
+- **Scores (audit P2-5).** In every route that returns match cards (`/suggestions` in both modes, `/collision/current`)
+  and in `api.search_people`, `score` is `ranking.display_score`: a text similarity in [0, 1] rounded to 0.05. It
+  never contains the co-author signal (fused network number or the classic `coauthors` feature) and is not 0.0 by
+  rule for known colleagues. Order and place never use co-authors of a person the viewer may see nothing of (classic
+  drops the `coauthors` feature for them; network never retrieves, ranks or fills with them through co-authors).
+- Card `why`: a need matches a method only when every word of the method is in the viewer's open questions
+  (`network.complement_items`; classic matches on any shared word).
+- Goals: collaborator / co-author / study group fit each other (`network.goals_compatible`); mentor <-> mentee as before.
+- Every hard rule of the classic path applies unchanged (blocks both ways, connected, pending, skipped/saved,
+  languages, younger-member rule, active humans), and cards go through the same `service.card` (audit N4).
+- In this mode `fingerprint.refresh` reads co-authors from every verified work (classic: the newest 30). After
+  switching modes, rebuild fingerprints (`api.reindex_stale` only rebuilds on an `INDEX_VERSION` change, so bump it
+  when this becomes the default).
+- Not yet: an index table for co-author keys (one scan per request today), a separate "people you already publish
+  with" row in the app, Missing Volume shelf, both-direction scoring, exposure caps (see the design doc).
+
+Names (audit B9, matching side): cards, the saved list and Collision of the Week show `service.shown_name(visible)`,
+the `display_name` of the profile as the viewer may see it ("Member" when unknown or absent), never `User.display_name`
+directly. The remaining gap is in `profile.service.filtered` (a hidden name falls back to the account name).
+
 ## Routes (under `/v1/matching`)
-- `GET /suggestions?limit=10` -> `{items: [{user_id, display_name, score, why, headline (visible career stage + fields), fields, cross_field, shared_methods, shared_topics}]}`
-  (AI agents get an empty list)
+- `GET /suggestions?limit=10` -> `{items: [{user_id, display_name, score (text similarity 0..1 in steps of 0.05; not
+  a rank), why, headline (visible career stage + fields), fields, cross_field, shared_methods, shared_topics}]}`
+  (AI agents get an empty list; with the network ranker each item also has `shelf`)
 - `POST /suggestions/{user_id}/save` | `/skip` (humans only; 400 self, 404 unknown/blocked)
+- `DELETE /suggestions/{user_id}/save` -> `{ok: true, saved: false}` (undo save; records `unsave`) and
+  `DELETE /suggestions/{user_id}/skip` -> `{ok: true, skipped: false}` (undo skip: deletes the pair's skip outcomes, so
+  the learner forgets it too). Humans only, idempotent, never a 404 (no oracle), nothing published or notified.
+- A skip keeps a person out of suggestions for `AGORA_MATCHING_SKIP_DAYS` (default 90, 1-3650), then they may be
+  suggested again (the outcome row stays as learning history). The skipped person is never told.
 - `GET /saved` -> `{items: [{user_id, display_name, saved_at, why, headline, fields}]}` (blocked people hidden)
+- `/suggestions` leaves out the member's Collision of the Week partner for THIS ISO week (they are shown in the collision card); the list is refilled with the next candidate. Partners from earlier weeks can be suggested again (review 2 finding 5; `collision.current_row` / `current_partner` is the one rule for both).
 - `POST /collision/opt-in` | `/collision/opt-out` (humans only) -> `{opted_in}`
-- `GET /collision/current` -> `{opted_in, collision: {week, user_id, display_name, bridge, score} | null}`
+- `GET /collision/current` -> `{opted_in, collision: {week, user_id, display_name, bridge, score} | null}`: only this ISO week's Collision (null once the week is over and until the next run pairs the member).
 
 ## Collision of the Week (`collision.py`)
 `run_weekly_collisions(db, now) -> list[Collision]`: among opted-in active humans, pairs with disjoint field labels

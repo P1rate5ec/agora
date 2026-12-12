@@ -71,3 +71,28 @@ class FeedSignal(Base, IdMixin):
     author_user_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     kind: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class FeedLinkState(Base, IdMixin, TimestampMixin):
+    """A member whose engine token the engine refused (expired or revoked): no feed call is made with it until they
+    connect again (reconnect.py). No row, or `needs_reconnect` false = nothing wrong."""
+
+    __tablename__ = "feed_link_state"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    needs_reconnect: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    reason: Mapped[str] = mapped_column(String(24), default="")  # token_rejected | token_missing
+    marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class FeedForYouSnapshot(Base, IdMixin):
+    """The ranked For you list one member is paging through: status ids with their score and "why", nothing else (no
+    post text). One row per member, replaced by every first-page request, deleted after the last page and purged once
+    `expires_at` passes (minutes, see paging.SNAPSHOT_TTL). Keeps the order stable across pages."""
+
+    __tablename__ = "feed_foryou_snapshots"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    items: Mapped[list] = mapped_column(JSONType, default=list)
+    meta: Mapped[dict] = mapped_column(JSONType, default=dict)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)

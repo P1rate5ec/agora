@@ -1,4 +1,6 @@
 "use client";
+import { Select } from "@/components/kit/Select";
+import { formatDay } from "@/lib/format";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { REJECT_LABELS, REJECT_REASONS, money, surveys, type OwnedSurvey, type QueueItem } from "@/lib/api/surveys";
@@ -46,7 +48,7 @@ export function AnswerTab() {
                 <div className="spread">
                   <div>
                     <h3><Link href={`/surveys/${encodeURIComponent(s.id)}/take`}>{s.title}</Link></h3>
-                    <p className="small muted">By {s.by} · {s.questions} question{s.questions === 1 ? "" : "s"}{s.closes_at ? ` · closes ${new Date(s.closes_at).toLocaleDateString()}` : ""}</p>
+                    <p className="small muted">By {s.by} · {s.questions} question{s.questions === 1 ? "" : "s"}{s.closes_at ? ` · closes ${formatDay(s.closes_at)}` : ""}</p>
                   </div>
                   <div className="row">
                     {s.label && <span className="tag tag-accent">{s.label}</span>}
@@ -122,7 +124,7 @@ function ReviewCard({ item, onDone }: { item: QueueItem; onDone: () => void }) {
       {rejecting ? (
         <form className="stack" onSubmit={reject} aria-label="Refuse ad">
           <div className="field"><label htmlFor={`rr-${item.id}`}>Reason</label>
-            <select id={`rr-${item.id}`} name="reason">{REJECT_REASONS.map((r) => <option key={r} value={r}>{REJECT_LABELS[r]}</option>)}</select></div>
+            <Select id={`rr-${item.id}`} name="reason" options={REJECT_REASONS.map((r) => ({ value: String(r), label: REJECT_LABELS[r] }))} /></div>
           <div className="field"><label htmlFor={`rn-${item.id}`}>What in the ad breaks the rule (sent to the owner)</label>
             <textarea id={`rn-${item.id}`} name="note" minLength={10} maxLength={2000} required /></div>
           <div className="row"><button className="btn btn-danger btn-sm">Refuse and refund</button><button type="button" className="btn btn-sm btn-ghost" onClick={() => setRejecting(false)}>Cancel</button></div>

@@ -32,6 +32,8 @@ export interface ChatConversation {
   unread: number;
   /** More unread than the engine window shows ("50+"). */
   unread_capped: boolean;
+  /** A direct chat whose other people the member all muted in Agora (always false for groups). */
+  muted?: boolean;
   /** The chat engine's hash route (`#narrow/...`); `url` is absolute when the server knows the public chat URL. */
   narrow: string;
   url: string | null;

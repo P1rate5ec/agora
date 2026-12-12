@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import '../api/agora_client.dart';
 
 /// Tabs of the Agora shell, in bottom-bar order.
-enum AgoraTab { home, discover, chats, notifications, profile }
+enum AgoraTab { home, discover, questions, chats, notifications, profile }
 
 /// Which tab a tapped push opens. `kind` is the relay's `kind` field
 /// (notifications module: `chat.message`, `feed.<type>`, `requests.*`, ...).
@@ -14,6 +14,7 @@ AgoraTab tabForNotificationKind(String? kind) {
   final k = kind ?? '';
   if (k.startsWith('chat') || k.startsWith('zulip')) return AgoraTab.chats;
   if (k.startsWith('feed')) return AgoraTab.home;
+  if (k.startsWith('questions.')) return AgoraTab.questions;
   if (k.startsWith('request') || k.startsWith('match') || k.startsWith('interview')) {
     return AgoraTab.discover;
   }

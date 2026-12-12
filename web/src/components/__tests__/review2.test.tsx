@@ -7,6 +7,7 @@ import { feed } from "@/lib/api/feed";
 import { notificationLink, type Notification } from "@/lib/api/notifications";
 import { BlindSpotCard, bridgeText } from "../Wave2Cards";
 import HomePage from "@/app/(app)/home/page";
+import { chooseOption } from "@/test/select";
 
 const params = vi.hoisted(() => ({ userId: "u_ada" }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/home",
@@ -41,7 +42,7 @@ describe("Blind Spot card (review 736d350 #4)", () => {
   it("asks for AI opt-in instead of showing blank bullets", async () => {
     vi.spyOn(tools, "get").mockResolvedValue({ items: [], needs_ai_opt_in: true });
     render(<BlindSpotCard />);
-    expect(await screen.findByRole("link", { name: "Turn on AI features" })).toHaveAttribute("href", "/settings#ai-h");
+    expect(await screen.findByRole("link", { name: "Turn on AI features" })).toHaveAttribute("href", "/settings/feed#ai-h");
   });
 });
 
@@ -112,7 +113,7 @@ describe("profile pages (review 736d350 #19)", () => {
     const { default: UserProfilePage } = await import("@/app/(app)/profile/[userId]/page");
     params.userId = "u_ada";
     render(<UserProfilePage />);
-    expect(await screen.findByRole("link", { name: "Edit profile" })).toHaveAttribute("href", "/profile");
+    expect(await screen.findByRole("link", { name: "Edit profile" })).toHaveAttribute("href", "/profile/edit");
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
   it("someone else's profile offers Connect", async () => {
@@ -131,8 +132,8 @@ describe("Discover saved list (review 736d350 #19)", () => {
     const save = (await screen.findAllByRole("button", { name: /^Save/ }))[0]!;
     fireEvent.click(save);
     const list = await screen.findByRole("region", { name: "Saved for later" });
-    expect(await within(list).findByRole("link", { name: "Lin Haoran" })).toBeInTheDocument();
-    expect(within(list).getByText(/Applied mathematician/)).toBeInTheDocument();
+    expect(await within(list).findByRole("link", { name: "Sofía Ramírez" })).toBeInTheDocument();
+    expect(within(list).getByText(/single-cell biology/)).toBeInTheDocument();
   });
 });
 
@@ -167,12 +168,14 @@ describe("escrow web flow (review 736d350 #3)", async () => {
     const user = userEvent.setup();
     render(<EscrowPage />);
     await user.click(await screen.findByRole("button", { name: "New deal" }));
-    expect(screen.getByLabelText("Currency")).toHaveValue("USD");
-    expect([...screen.getByLabelText("Currency").querySelectorAll("option")].map((o) => o.textContent)).not.toContain("CAD");
+    expect(screen.getByLabelText("Currency")).toHaveAttribute("data-value", "USD");
+    await user.click(screen.getByLabelText("Currency"));
+    expect(screen.getAllByRole("option").map((o) => o.dataset.value)).not.toContain("CAD");
+    await user.keyboard("{Escape}");
     await user.type(screen.getByLabelText("Title"), "Re-run");
     await user.type(screen.getByLabelText("Seller (user id)"), "u_grace");
     await user.type(screen.getByLabelText("Deliverable"), "notebook");
-    await user.selectOptions(screen.getByLabelText("Payment"), "crypto");
+    await chooseOption(screen.getByLabelText("Payment"), "crypto", user);
     await user.click(screen.getByRole("button", { name: "Create draft deal" }));
     await vi.waitFor(() => expect(create).toHaveBeenCalled());
     const body = create.mock.calls[0]![0];

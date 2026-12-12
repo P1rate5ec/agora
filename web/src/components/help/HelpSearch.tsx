@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useId, useMemo, useState } from "react";
 import { searchArticles } from "@/content/help";
 import { releasedArticles, useModuleOn } from "./Released";
+import { EmptyState } from "@/components/kit";
 
 /** Search box over the help articles (all client-side; nothing is sent anywhere). */
 export function HelpSearch() {
@@ -15,20 +16,28 @@ export function HelpSearch() {
     <section className="stack" aria-label="Help articles">
       <div className="field">
         <label htmlFor={id}>Search help</label>
-        <input id={id} type="search" value={q} placeholder="For example: passkey, delete account, block"
+        <input id={id} type="search" value={q} placeholder="Passkeys, blocking, deleting…"
           onChange={(e) => setQ(e.target.value)} autoComplete="off" />
       </div>
       <p className="small muted" role="status" aria-live="polite">
         {q.trim() ? `${results.length} ${results.length === 1 ? "article" : "articles"} found` : `${articles.length} articles`}
       </p>
       {results.length === 0 ? (
-        <p>No articles match. Try other words, or <Link href="/contact">contact us</Link>.</p>
+        <EmptyState compact glyph="search" title="No articles match" text="Try other words, or write to us."
+          actions={[{ label: "Contact us", href: "/contact" }]} />
       ) : (
-        <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        <ul className="card help-list">
           {results.map((a) => (
-            <li key={a.slug} className="card">
-              <h2 style={{ margin: 0, fontSize: 17 }}><Link href={`/help/${a.slug}`}>{a.title}</Link></h2>
-              <p className="small muted" style={{ margin: "var(--space-2) 0 0" }}>{a.summary}</p>
+            <li key={a.slug}>
+              {/* M73: the title is the link (its name is the title alone), bold and not underlined (S9); its ::after
+                  stretches over the row, so the whole row is the target. */}
+              <div className="help-row press">
+                <span className="help-row-text">
+                  <h2 className="help-row-title"><Link href={`/help/${a.slug}`} className="help-row-link">{a.title}</Link></h2>
+                  <span className="help-row-sum">{a.summary}</span>
+                </span>
+                <span className="help-row-chev" aria-hidden="true">›</span>
+              </div>
             </li>
           ))}
         </ul>

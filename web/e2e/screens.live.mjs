@@ -104,6 +104,17 @@ async function signIn(m) {
   m.id = (await apiAs(page, "GET", "/account/me")).body.user_id;
 }
 
+/** Picks an option of a kit Select (a role=combobox button that opens a listbox; no native <select> in the app):
+ * by value, by visible label ({ label }), or by position among the enabled options (a number). */
+async function choose(page, combo, value) {
+  const c = typeof combo === "string" ? page.locator(combo) : combo;
+  await c.click();
+  const list = page.locator(`[id="${await c.getAttribute("aria-controls")}"]`);
+  const opt = typeof value === "number" ? list.locator("[role=option]:not([aria-disabled=true])").nth(value)
+    : typeof value === "object" ? list.getByRole("option", { name: value.label, exact: true })
+      : list.locator(`[role=option][data-value="${value}"]`);
+  await opt.click();
+}
 async function setUpDevice(m, pass) {
   const { page } = m;
   await page.goto(`${WEB}/secure`);
@@ -151,7 +162,7 @@ await gated("securemsg", "secure: ada sends a disappearing message; the mailbox 
   await page.getByRole("button", { name: "Start" }).click();
   const thread = page.getByRole("region", { name: /Conversation with/ });
   await thread.getByLabel("Message", { exact: true }).fill(`soil samples arrive Tuesday ${RUN}`);
-  await thread.getByLabel("Disappear after").selectOption("3600");
+  await choose(page, thread.getByLabel("Disappear after"), "3600");
   const sent = page.waitForResponse((r) => r.url() === `${API}/v1/securemsg/messages`);
   await thread.getByRole("button", { name: "Send encrypted" }).click();
   check((await sent).status() === 200, "send not 200");
@@ -208,14 +219,14 @@ await gated("surveys", "surveys: ada builds and publishes a free group poll", as
   const { page } = ada;
   await page.goto(`${WEB}/surveys`);
   await page.getByRole("tab", { name: "New survey" }).click();
-  await page.getByLabel("Group").selectOption({ label: `Poll group ${RUN}` });
+  await choose(page, page.getByLabel("Group", { exact: true }), { label: `Poll group ${RUN}` });
   await page.getByLabel("Title").fill(`Which paper next ${RUN}`);
   const q1 = page.getByRole("group", { name: "Question 1" });
   await q1.getByLabel("Question text").fill("Pick one");
   await q1.getByLabel(/Options/).fill("Paper A\nPaper B");
   await page.getByRole("button", { name: /Add a question/ }).click();
   const q2 = page.getByRole("group", { name: "Question 2" });
-  await q2.getByLabel("Type").selectOption("scale");
+  await choose(page, q2.getByLabel("Type"), "scale");
   await q2.getByLabel("Question text").fill("How keen are you?");
   const created = page.waitForResponse((r) => r.url() === `${API}/v1/surveys` && r.request().method() === "POST");
   await page.getByRole("button", { name: "Save draft" }).click();

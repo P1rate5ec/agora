@@ -1,4 +1,5 @@
 "use client";
+import { formatDay } from "@/lib/format";
 import { useState, type FormEvent } from "react";
 import { surveys, type AnswerValue, type PublicSurvey, type Question } from "@/lib/api/surveys";
 import { useApi } from "@/lib/useApi";
@@ -129,7 +130,7 @@ export function TakeSurvey({ survey }: { survey: PublicSurvey }) {
       <div className="stack">
         <section className="card stack" aria-label="Thank you">
           <h2>Thank you. Your answers were recorded anonymously.</h2>
-          <p className="small muted">{done.until ? `You can withdraw them until ${new Date(done.until).toLocaleDateString()}.` : "You can withdraw them while the survey is open."}</p>
+          <p className="small muted">{done.until ? `You can withdraw them until ${formatDay(done.until)}.` : "You can withdraw them while the survey is open."}</p>
           <div><button type="button" className="btn btn-sm btn-danger" onClick={async () => {
             try { await surveys.withdraw(survey.id); setWithdrawn(true); } catch (x) { setErr(x instanceof Error ? x.message : "Could not withdraw"); }
           }}>Withdraw my answers</button></div>

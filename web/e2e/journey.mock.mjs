@@ -70,8 +70,9 @@ async function walk(browser, vp) {
     await page.getByLabel("collaborator").check();
     await page.getByRole("button", { name: "Save and continue" }).click();
     await page.getByRole("heading", { name: "Privacy and papers" }).waitFor();
-    await page.getByRole("article", { name: "Any member" }).waitFor();
-    await page.getByRole("article", { name: "A connection" }).waitFor();
+    // The who-sees-what preview is a compact list: one row per kind of viewer.
+    await page.getByRole("listitem", { name: "Any member", exact: true }).waitFor();
+    await page.getByRole("listitem", { name: "A connection", exact: true }).waitFor();
     await page.getByRole("button", { name: "Import verified works" }).click();
     await page.getByText("Works imported: 1.").waitFor();
     await shot(page, vp, "2-preview");
@@ -79,12 +80,19 @@ async function walk(browser, vp) {
     await page.waitForURL("**/discover");
 
     // 4. Discovery -> connect request.
+    // Lin Haoran is this week's Collision card (not repeated in the queue), so connect with a queue suggestion.
+    // Phones show the queue as a card stack: switch to the list to reach any card.
     await page.getByRole("heading", { name: "Suggestions" }).waitFor();
-    const card = page.getByRole("article").filter({ hasText: "Lin Haoran" }).first();
+    await page.getByRole("article").first().waitFor();
+    const asList = page.getByRole("button", { name: "Show as list" });
+    if (await asList.isVisible()) await asList.click();
+    const card = page.getByRole("article").filter({ hasText: "Kwame Mensah" })
+      .filter({ has: page.getByRole("button", { name: "Connect", exact: true }) }).first();
     await card.getByRole("button", { name: "Connect", exact: true }).click();
-    await page.getByLabel("Short note").fill("Your travelling waves look like my bloom fronts.");
-    await page.getByRole("button", { name: "Send request" }).click();
-    await page.getByText("Request sent to Lin Haoran.").waitFor();
+    const connect = page.getByRole("dialog", { name: "Connect with Kwame Mensah" });
+    await connect.getByLabel("Short note").fill("Your extremes data could test my bloom-front model.");
+    await connect.getByRole("button", { name: "Send request" }).click();
+    await page.getByText("Request sent to Kwame Mensah.").first().waitFor();
     await shot(page, vp, "3-discover");
 
     // 5. Requests: accept the incoming one -> a connection.
@@ -95,21 +103,32 @@ async function walk(browser, vp) {
 
     // 6. Chats: the DM with the new connection, and a group with her.
     await nav(page, "/chats");
+    // A new connection without messages yet is listed under the Direct tab.
+    await page.getByRole("tab", { name: /^Direct/ }).click();
     await page.getByRole("link", { name: /Message\s+Sofía Ramírez/ }).waitFor();
     await page.getByRole("button", { name: "New group" }).click();
-    const form = page.locator("form").filter({ has: page.getByRole("heading", { name: "New group" }) });
-    await form.getByLabel("Group name", { exact: true }).fill("Sparse counts and blooms");
-    await form.getByLabel("Sofía Ramírez").check();
-    await form.getByRole("button", { name: "Create group" }).click();
-    const groupLink = page.getByRole("link", { name: "Sparse counts and blooms", exact: true });
-    await groupLink.waitFor();
-    await shot(page, vp, "4-chats");
-    await groupLink.click();
+    // The new-group sheet is stepped: about, people, then (when assistants are on) the AI policy.
+    const sheet = page.getByRole("dialog", { name: "New group" });
+    await sheet.getByLabel("Group name", { exact: true }).fill("Sparse counts and blooms");
+    await sheet.getByRole("button", { name: "Next" }).click();
+    await sheet.getByLabel("Sofía Ramírez").check();
+    for (let k = 0; k < 3 && !(await sheet.getByRole("button", { name: "Create group" }).isVisible()); k += 1) {
+      await sheet.getByRole("button", { name: "Next" }).click();
+    }
+    await sheet.getByRole("button", { name: "Create group" }).click();
+    // Creating a group opens its page.
     await page.waitForURL("**/chats/g_*");
     await page.getByRole("heading", { name: "Sparse counts and blooms" }).waitFor();
-    await page.getByRole("region", { name: "Members" }).or(page.getByRole("heading", { name: "Members" })).first().waitFor();
+    await page.getByRole("heading", { name: "Members", exact: true }).waitFor();
     check(await page.getByText("Sofía Ramírez").first().isVisible(), "new group does not list the connection");
-    check(await page.getByRole("link", { name: "Open in chat" }).first().isVisible(), "no chat link on the group");
+    // One "Open chat" action: a link to the chat once it is set up, a disabled button while it is being set up.
+    const openChat = page.getByRole("link", { name: /^Open chat/ }).or(page.getByRole("button", { name: "Open chat" }));
+    check(await openChat.first().isVisible(), "no Open chat action on the group");
+    // ...and the inbox lists it under Groups.
+    await nav(page, "/chats");
+    await page.getByRole("tab", { name: /^Groups/ }).click();
+    await page.getByRole("link", { name: /^Open (group|chat): Sparse counts and blooms/ }).first().waitFor();
+    await shot(page, vp, "4-chats");
 
     // 7. Feed.
     await nav(page, "/home");

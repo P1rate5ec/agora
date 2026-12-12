@@ -1,64 +1,105 @@
 "use client";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { agents, bots, groups } from "@/lib/api";
-import type { AiPolicy } from "@/lib/api/groups";
-import { useApi, useQuery } from "@/lib/useApi";
-import { AiLabel, Async, Avatar, PageHeader, StatusTag } from "@/components/ui";
+import { bots, groups } from "@/lib/api";
+import { useQuery } from "@/lib/useApi";
+import { StatusTag } from "@/components/ui";
+import { ActionItem, ActionSheet, Avatar, EmptyState, ErrorState, IconButton, SectionHeading, Skeleton, SkeletonGroup, SkeletonShape,
+  useTopBarBack, useTopBarTitle } from "@/components/kit";
+import { GroupMembers } from "@/components/groups/GroupMembers";
+import { copyGroupLink, LeaveGroupSheet } from "@/components/groups/GroupActions";
+import { AI_POLICY_CHIP, AiPolicyBadge, members as memberCount } from "@/components/groups/InboxRows";
+import { AiConsentPrompt } from "@/components/groups/GroupAi";
 import { channelUrl } from "@/lib/chatLinks";
 import { SecondOpinionButton } from "@/components/SecondOpinion";
-import { GroupAdminPanel } from "@/components/GroupMembership";
-import { AiPolicyOptIns } from "@/components/AiPolicyOptIns";
 import { ChatPrivacyNote } from "@/components/ChatPrivacyNote";
 import { BotDmButton } from "@/components/BotDmButton";
+import { MoreIcon } from "@/components/ChatList";
 import { WhenEnabled } from "@/components/WhenEnabled";
 import { useFeatures } from "@/lib/useFeatures";
 import { isEnabled } from "@/lib/release";
+import "@/styles/chats.css";
 
+/** A group (B4): header, one "Open chat" button with an overflow menu, About, Members (five, then a sheet) and Bots.
+ * Everything administrative lives behind "Manage group" (/chats/<id>/manage). The chat itself is a separate,
+ * Agora-themed web app: "Open chat" opens the group's channel there in a new tab. */
 export default function GroupPage() {
   const { groupId } = useParams<{ groupId: string }>();
   const g = useQuery(["groups", groupId], () => groups.get(groupId));
   const members = useQuery(["groups", groupId, "members"], () => groups.members(groupId));
   const features = useFeatures();
   const agentsOn = isEnabled(features.data, "agents");
+  const [menu, setMenu] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  useTopBarTitle("Group");
+  useTopBarBack({ href: "/chats", label: "Chats" });
 
+  if (g.error) return <ErrorState message={`Could not open this group: ${g.error}`} onRetry={g.reload} />;
+  if (g.loading || !g.data) {
+    return (
+      <SkeletonGroup>
+        <div className="ghead"><SkeletonShape variant="avatar" width={72} height={72} /><div style={{ flex: 1 }}><SkeletonShape width="60%" /><SkeletonShape width="40%" /></div></div>
+        <SkeletonShape width="100%" height={48} />
+        <Skeleton variant="row" count={4} />
+      </SkeletonGroup>
+    );
+  }
+  const group = g.data;
+  const admin = group.my_role === "admin";
+  const manage = `/chats/${encodeURIComponent(group.id)}/manage`;
+  const close = () => setMenu(false);
   return (
-    <Async state={g}>
-      {(group) => (
-        <>
-          <PageHeader title={group.name} subtitle={group.description}
-            actions={<div className="row">
-              <WhenEnabled module="secondopinion"><SecondOpinionButton contextKind="group" contextId={group.id} groupId={group.id} /></WhenEnabled>
-              {group.chat_channel_id && <a className="btn btn-primary" href={channelUrl(group.chat_channel_id)} target="_blank" rel="noreferrer">Open in chat</a>}
-            </div>} />
-          <ChatPrivacyNote />
-          <div className="grid">
-            <section className="card" aria-labelledby="members-h">
-              <h2 id="members-h">Members</h2>
-              <Async state={members} empty={(d) => d.length === 0}>
-                {(ms) => (
-                  <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-                    {ms.map((m) => (
-                      <li key={m.user_id} className="row">
-                        <Avatar name={m.display_name} />
-                        {m.is_agent ? <span>{m.display_name}</span> : <Link href={`/profile/${encodeURIComponent(m.user_id)}`}>{m.display_name}</Link>}
-                        {m.is_agent && <AiLabel />}
-                        {m.role !== "member" && <span className="tag">{m.role}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </Async>
-            </section>
-            <WhenEnabled module="bots"><BotsSection groupId={group.id} /></WhenEnabled>
+    <>
+      <header className="ghead">
+        <Avatar name={group.name} size="xl" kind="group" />
+        <div className="ghead-main">
+          <h1>{group.name}</h1>
+          <div className="gcard-meta">
+            <span className="small muted">{memberCount(group.member_count)}</span>
+            <span className="chip">{group.visibility === "public" ? "Public" : "Private"}</span>
+            {agentsOn && <AiPolicyBadge policy={group.ai_policy} />}
+            {admin && <span className="chip">Admin</span>}
           </div>
-          {group.my_role === "admin" && <GroupAdminPanel groupId={group.id} members={members.data ?? []} onChange={members.reload} visibility={group.visibility ?? "private"} />}
-          {/* AI agents in groups are the agents module: no AI policy to set while it is off. */}
-          {agentsOn && <AiPolicyForm groupId={group.id} initial={group.ai_policy} canEdit={group.my_role === "admin"} />}
-        </>
+        </div>
+      </header>
+
+      <div className="gprimary">
+        {group.chat_channel_id ? (
+          <a className="btn btn-primary gopen" href={channelUrl(group.chat_channel_id)} target="_blank" rel="noreferrer">
+            Open chat<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        ) : (
+          <button type="button" className="btn btn-primary gopen" disabled aria-describedby="gchat-state">Open chat</button>
+        )}
+        <IconButton label="More for this group" icon={MoreIcon} variant="outline" aria-haspopup="dialog" onClick={() => setMenu(true)} />
+      </div>
+      <div className="gprimary-meta">
+        {group.chat_channel_id ? <ChatPrivacyNote compact />
+          : <p id="gchat-state" className="gchat-state" role="status">This group&apos;s chat is not ready yet. Try again in a minute.</p>}
+      </div>
+
+      <ActionSheet open={menu} onClose={close} title={group.name}>
+        {group.visibility === "public" && <ActionItem glyph="send" onClick={() => { close(); void copyGroupLink(group); }}>Copy group link</ActionItem>}
+        {admin && <ActionItem glyph="send" href={`${manage}?open=links`}>Invite people</ActionItem>}
+        <WhenEnabled module="governance"><ActionItem glyph="govern" href="/governance">Rules and governance</ActionItem></WhenEnabled>
+        {admin && <ActionItem glyph="setup" href={manage}>Manage group</ActionItem>}
+        <ActionItem glyph="withdraw" danger onClick={() => { close(); setLeaving(true); }}>Leave group</ActionItem>
+      </ActionSheet>
+      <LeaveGroupSheet group={group} open={leaving} onClose={() => setLeaving(false)} />
+
+      {(group.description || group.size_note || agentsOn) && (
+        <section className="gsection" aria-labelledby="about-h">
+          <SectionHeading id="about-h" glyph="know">About</SectionHeading>
+          {group.description && <p className="gabout">{group.description}</p>}
+          {group.size_note && <p className="small muted">{group.size_note}</p>}
+          {agentsOn && <p className="small muted">{AI_POLICY_CHIP[group.ai_policy].help}</p>}
+          {agentsOn && group.ai_policy !== "humans_only" && <AiConsentPrompt />}
+          <WhenEnabled module="secondopinion"><div className="row"><SecondOpinionButton contextKind="group" contextId={group.id} groupId={group.id} /></div></WhenEnabled>
+        </section>
       )}
-    </Async>
+      <GroupMembers state={members} groupId={group.id} canManage={admin} onChange={() => g.reload()} />
+      <WhenEnabled module="bots"><BotsSection groupId={group.id} /></WhenEnabled>
+    </>
   );
 }
 
@@ -66,58 +107,25 @@ export default function GroupPage() {
 function BotsSection({ groupId }: { groupId: string }) {
   const bs = useQuery(["bots", groupId], () => bots.forGroup(groupId));
   return (
-    <section className="card" aria-labelledby="bots-h">
-      <h2 id="bots-h">Bots</h2>
-      <Async state={bs} empty={(d) => d.length === 0}>
-        {(list) => (
-          <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {list.map((b) => (
-              <li key={b.id}>
-                <div className="row"><strong>{b.name}</strong><span className="tag">{b.label}</span>{b.status !== "active" ? <StatusTag status={b.status} /> : <BotDmButton botId={b.id} botName={b.name} />}</div>
-                <span className="small muted">{b.description}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Async>
+    <section className="gsection" aria-labelledby="bots-h">
+      <SectionHeading id="bots-h" glyph="auto">Bots</SectionHeading>
+      {bs.error ? <ErrorState compact message={bs.error} onRetry={bs.reload} />
+        : bs.loading || !bs.data ? <Skeleton variant="row" count={2} />
+          : bs.data.length === 0 ? <EmptyState compact glyph="auto" title="No bots in this group" />
+            : (
+              <ul className="mlist">
+                {bs.data.map((b) => (
+                  <li key={b.id} className="mrow gbot">
+                    <Avatar name="" kind="agent" size="md" />
+                    <div className="gbot-main">
+                      <strong>{b.name}</strong> <span className="tag">{b.label}</span>
+                      <p className="small muted flush">{b.description}</p>
+                    </div>
+                    {b.status !== "active" ? <StatusTag status={b.status} /> : <BotDmButton botId={b.id} botName={b.name} />}
+                  </li>
+                ))}
+              </ul>
+            )}
     </section>
-  );
-}
-
-function AiPolicyForm({ groupId, initial, canEdit }: { groupId: string; initial: AiPolicy; canEdit: boolean }) {
-  const [p, setP] = useState<AiPolicy>(initial);
-  const [msg, setMsg] = useState<string | null>(null);
-  async function save(e: React.FormEvent) {
-    e.preventDefault();
-    try {
-      await groups.setAiPolicy(groupId, p);
-      setMsg("AI policy saved.");
-    } catch (err) {
-      setMsg(err instanceof Error ? err.message : "Could not save");
-    }
-  }
-  return (
-    <form className="card stack" style={{ marginTop: 16 }} onSubmit={save} aria-labelledby="ai-h">
-      <h2 id="ai-h">AI policy</h2>
-      <p className="small muted">AI agents are always labelled and never act for a person without approval.</p>
-      <AiPolicyOptIns idPrefix="ai" value={p} onChange={setP} disabled={!canEdit} />
-      {initial !== "humans_only" && <AiConsentPrompt />}
-      {canEdit ? <div className="row"><button className="btn btn-primary btn-sm" type="submit">Save policy</button></div>
-        : <p className="small muted">Only group admins can change this.</p>}
-      {msg && <p role="status" className="small muted">{msg}</p>}
-    </form>
-  );
-}
-
-/** Review safety #5: joining a group that allows AI is not consent. AI reads a member's messages only after they
- * turn AI features on themselves, so members who have not are told here and pointed to the switch. */
-function AiConsentPrompt() {
-  const st = useApi(() => agents.settings(), []);  // not cached: reflects a change made in Settings
-  if (st.loading || st.error || !st.data || st.data.ai_opt_in) return null;
-  return (
-    <p className="small muted" data-testid="ai-consent-prompt">
-      AI in this group does not read your messages, because you have not turned AI features on.{" "}
-      <Link href="/settings#ai">Turn AI features on in Settings</Link> if you want it to.
-    </p>
   );
 }

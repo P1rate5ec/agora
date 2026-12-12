@@ -1,6 +1,7 @@
 /** Mock of the Home interaction routes (services/agora/modules/feed/router.py: likes, reposts, bookmarks, replies,
  * threads, photos). Works on the shared mock timeline so a like shows on Home and in the thread alike. */
 import type { FeedMedia, FeedPrefs, FeedStatus } from "../feed";
+import { MOCK_HIDDEN_AUTHOR, followingArchive, forYouArchive, seedReplies } from "./feedfixtures";
 
 type Res = { hit: false } | { hit: true; out: unknown; status?: number; error?: string };
 const ok = (out: unknown): Res => ({ hit: true, out });
@@ -11,9 +12,14 @@ type Prefs = Pick<FeedPrefs, "home_default" | "personalize" | "learn_from_activi
 interface St {
   bookmarks: string[]; media: Record<string, FeedMedia>; extra: FeedStatus[]; failNext: string | null;
   prefs: Prefs; signals: Record<string, "less" | "more">; ranker: "classic" | "personal";
+  /** Older pages (feedfixtures.ts) and the people this member follows. */
+  archive: FeedStatus[]; fyArchive: FeedStatus[]; seeds: FeedStatus[]; follows: Set<string>; fySnapshot: number; fyOrder: string[];
 }
 const fresh = (): St => ({ bookmarks: [], media: {}, extra: [], failNext: null, signals: {}, ranker: "personal",
-  prefs: { home_default: "following", personalize: true, learn_from_activity: false, recommendable: true } });
+  prefs: { home_default: "following", personalize: true, learn_from_activity: false, recommendable: true },
+  archive: followingArchive(), fyArchive: forYouArchive(), seeds: seedReplies(), follows: new Set(["u_lin", "u_kwame"]), fySnapshot: 0, fyOrder: [] });
+/** The mock engine pages in sixes (the real one in up to 40s), so paging shows with a handful of fixtures. */
+const PAGE = 6;
 let st = fresh();
 export function resetFeedSocial(): void {
   st = fresh();
@@ -33,16 +39,43 @@ function failing(kind: string): boolean {
 }
 
 const ORDER = ["public", "unlisted", "private", "direct"] as const;
+const b0 = (body: unknown) => (body ?? {}) as Record<string, unknown>;
 
-export function feedSocialMock(lists: { timeline: FeedStatus[]; forYou: FeedStatus[] }, method: string, path: string,
-  body: unknown, me: string, author: { user_id: string; display_name: string }): Res {
-  const all = () => [...lists.timeline, ...lists.forYou, ...st.extra];
+export function feedSocialMock(lists: { timeline: FeedStatus[]; forYou: FeedStatus[]; blocks?: string[] }, method: string, path: string,
+  body: unknown, me: string, author: { user_id: string; display_name: string }, query: Record<string, unknown> = {}): Res {
+  const all = () => [...lists.timeline, ...lists.forYou, ...st.archive, ...st.fyArchive, ...st.seeds, ...st.extra];
   const find = (id: string) => all().filter((s) => s.id === id);
-  const view = (s: FeedStatus): FeedStatus => ({ ...s, bookmarked: st.bookmarks.includes(s.id), mine: s.account_id === `m_${me}`,
-    replies: all().filter((x) => x.in_reply_to_id === s.id && x.id !== s.id).length + (s.replies ?? 0) });
+  // Like the API (feed/interactions.py decorate): every item says whether it is the viewer's own (review M1).
+  const view = (s: FeedStatus): FeedStatus => ({ ...s, bookmarked: st.bookmarks.includes(s.id), mine: s.account_id === `m_${me}` });
+  /** What the API drops for this viewer after paging: blocked authors and (in the mock) one "muted" author. */
+  const visible = (s: FeedStatus) => !s.author || (s.author.user_id !== MOCK_HIDDEN_AUTHOR && !(lists.blocks ?? []).includes(s.author.user_id));
+  const limit = Math.min(Math.max(Number(query.limit ?? b0(body).limit ?? 40) || 40, 1), 40, PAGE);
   const state = (s: FeedStatus) => ({ status_id: s.id, favourited: !!s.favourited, reblogged: !!s.reblogged,
     bookmarked: st.bookmarks.includes(s.id), favourites: s.favourites ?? 0, reblogs: s.reblogs ?? 0, replies: s.replies ?? 0 });
   const b = (body ?? {}) as Record<string, unknown>;
+
+  // ---- Home, paged like services/agora/modules/feed/paging.py: the cursor is the last RAW item's id, taken before
+  // hidden posts are dropped, so a page can come back short or empty while `next_max_id` is still set.
+  if (path === "/feed/home" && method === "GET") {
+    const raw = [...lists.timeline, ...st.archive];
+    const maxId = query.max_id ? String(query.max_id) : null;
+    const start = maxId ? raw.findIndex((s) => (s.timeline_id ?? s.id) === maxId) + 1 : 0;
+    const page = start > 0 || !maxId ? raw.slice(start, start + limit) : [];
+    const last = page[page.length - 1];
+    return ok({ items: page.filter(visible).map(view), feed_linked: true, next_max_id: last ? (last.timeline_id ?? last.id) : null });
+  }
+  if (path === "/feed/following" && method === "GET") {
+    const ids = String(query.user_ids ?? "").split(",").filter(Boolean).slice(0, 100);
+    return ok({ following: Object.fromEntries(ids.map((id) => [id, st.follows.has(id)])) });
+  }
+  const fo = /^\/feed\/follow\/([^/]+)$/.exec(path);
+  if (fo) {
+    const uid = decodeURIComponent(fo[1]!);
+    if (method === "GET") return ok({ user_id: uid, following: st.follows.has(uid) });
+    if (failing("follow")) return err(500, "Agora had a problem on its side. Try again in a moment.");
+    if (method === "POST") { st.follows.add(uid); return ok({ following: true }); }
+    if (method === "DELETE") { st.follows.delete(uid); return ok({ following: false }); }
+  }
 
   // ---- For you (services/agora/modules/feed/foryou/routes.py)
   const prefsView = (): FeedPrefs => {
@@ -52,14 +85,27 @@ export function feedSocialMock(lists: { timeline: FeedStatus[]; forYou: FeedStat
   };
   if (path === "/feed/for-you" && (method === "GET" || method === "POST")) {
     const seen = new Set(((b.seen as string[]) ?? []));
-    let items = lists.forYou.filter((s) => st.signals[s.id] !== "less");
+    const cursor = String(query.max_id ?? b.max_id ?? "");
+    let offset = 0;
+    if (cursor) {
+      // fy1.<snapshot>.<offset>; a cursor from an older first page has expired (410, the web starts again).
+      const m = /^fy1\.(\d+)\.(\d+)$/.exec(cursor);
+      if (!m || Number(m[1]) !== st.fySnapshot) return err(410, "This list changed. Reload For you to start again.");
+      offset = Number(m[2]);
+    } else st.fySnapshot += 1;
+    let items = [...lists.forYou, ...st.fyArchive].filter((s) => st.signals[s.id] !== "less" && visible(s));
     if (st.ranker === "classic") items = items.map((s) => ({ ...s, why: undefined }));
     else if (!st.prefs.personalize) {
       items = items.map((s) => (s.why ? { ...s, why: { ...s.why, lead: s.in_network ? "following" as const : "recent" as const,
         reasons: s.why.reasons.filter((r) => !["answers", "asks", "match", "topic", "taste", "field"].includes(r.code)) } } : s));
     }
     items = [...items.filter((s) => !seen.has(s.id)), ...items.filter((s) => seen.has(s.id))];  // seen posts sink
-    return ok({ items: items.map(view), feed_linked: true, ranker: st.ranker,
+    // Later pages read the first page's order (the snapshot), filtered again: nothing repeats, nothing is skipped.
+    if (cursor) { const byId = new Map(items.map((s) => [s.id, s])); items = st.fyOrder.map((id) => byId.get(id)).filter((s): s is FeedStatus => !!s); }
+    else st.fyOrder = items.map((s) => s.id);
+    const end = offset + limit >= items.length;
+    return ok({ items: items.slice(offset, offset + limit).map(view), feed_linked: true, ranker: st.ranker,
+      next_max_id: end ? null : `fy1.${st.fySnapshot}.${offset + limit}`,
       ...(st.ranker === "personal" ? { personalized: st.prefs.personalize, cold_start: false } : {}) });
   }
   if (path === "/feed/for-you/about" && method === "GET") {
@@ -93,8 +139,14 @@ export function feedSocialMock(lists: { timeline: FeedStatus[]; forYou: FeedStat
     return ok({ status_id: id, feedback: b.kind });
   }
   if (path === "/feed/bookmarks" && method === "GET") {
-    const items = st.bookmarks.map((id) => find(id)[0]).filter((s): s is FeedStatus => !!s).reverse().map(view);
-    return ok({ items, feed_linked: true });
+    // Paged like the API: `limit` 1-50 (default 20; the mock pages in sixes), `max_id` = the previous page's last id, null at the end.
+    const savedAll = st.bookmarks.map((id) => find(id)[0]).filter((s): s is FeedStatus => !!s).reverse();
+    const size = Math.min(Math.max(Number(query.limit ?? 20) || 20, 1), 50, PAGE);  // sixes, like Home here
+    const maxId = query.max_id ? String(query.max_id) : null;
+    const start = maxId ? savedAll.findIndex((s) => s.id === maxId) + 1 : 0;
+    const page = start > 0 || !maxId ? savedAll.slice(start, start + size) : [];
+    const end = start + size >= savedAll.length || page.length === 0;
+    return ok({ items: page.map(view), feed_linked: true, next_max_id: end ? null : page[page.length - 1]!.id });
   }
   if (path === "/feed/media" && method === "POST") {
     if (failing("media")) return err(400, "that file is not a photo Agora can read");
@@ -118,7 +170,7 @@ export function feedSocialMock(lists: { timeline: FeedStatus[]; forYou: FeedStat
     const todo = [s.id];
     while (todo.length) {
       const pid = todo.shift();
-      for (const x of st.extra) if (x.in_reply_to_id === pid) { descendants.push(view(x)); todo.push(x.id); }
+      for (const x of [...st.seeds, ...st.extra]) if (x.in_reply_to_id === pid) { if (visible(x)) descendants.push(view(x)); todo.push(x.id); }
     }
     return ok({ status: view(s), ancestors, descendants });
   }
@@ -128,6 +180,7 @@ export function feedSocialMock(lists: { timeline: FeedStatus[]; forYou: FeedStat
     if (s.account_id !== `m_${me}`) return err(403, "you can only delete your own posts");
     lists.timeline.splice(0, lists.timeline.length, ...lists.timeline.filter((x) => x.id !== id));
     st.extra = st.extra.filter((x) => x.id !== id);
+    st.archive = st.archive.filter((x) => x.id !== id);
     return ok({ deleted: true });
   }
   if (!targets.length) return err(404, "post not found");

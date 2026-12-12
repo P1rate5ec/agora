@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { mockDb, resetMock } from "@/lib/api/mock/router";
@@ -7,8 +7,9 @@ import { failNextFeedAction } from "@/lib/api/mock/feedsocial";
 import { feed } from "@/lib/api";
 import HomePage from "@/app/(app)/home/page";
 import PostPage from "@/app/(app)/home/post/[id]/page";
-import { StatusCard } from "../StatusCard";
 import { Composer } from "../feed/Composer";
+import { Toaster, clearToasts } from "../kit";
+import { chooseOption } from "@/test/select";
 
 const push = vi.fn();
 let params: Record<string, string> = {};
@@ -20,7 +21,7 @@ vi.mock("next/navigation", () => ({
   useParams: () => params,
 }));
 
-beforeEach(() => { setMockMode(true); resetMock(); push.mockReset(); window.sessionStorage.clear(); params = {}; });
+beforeEach(() => { setMockMode(true); resetMock(); push.mockReset(); window.sessionStorage.clear(); params = {}; clearToasts(); });
 
 const firstPost = async () => (await screen.findAllByRole("article"))[0]!;
 
@@ -29,33 +30,42 @@ describe("Home post actions", () => {
     const user = userEvent.setup();
     const { unmount } = render(<HomePage />);
     const post = await firstPost();
-    const like = within(post).getByRole("button", { name: /^Like 37$/ });
+    // Review D4: the name is "Like" (state in aria-pressed), the count is read once, as the description.
+    const like = within(post).getByRole("button", { name: "Like", description: "37" });
+    expect(like).toHaveAttribute("aria-pressed", "false");
     await user.click(like);
-    expect(within(post).getByRole("button", { name: /^Liked 38$/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(post).getByRole("button", { name: "Like", description: "38" })).toHaveAttribute("aria-pressed", "true");
     unmount();
     render(<HomePage />);  // reload: the state comes from the server, not the component
     const again = await firstPost();
-    const liked = await within(again).findByRole("button", { name: /^Liked 38$/ });
+    const liked = await within(again).findByRole("button", { name: "Like", description: "38" });
+    expect(liked).toHaveAttribute("aria-pressed", "true");
     await user.click(liked);
-    expect(await within(again).findByRole("button", { name: /^Like 37$/ })).toHaveAttribute("aria-pressed", "false");
+    expect(await within(again).findByRole("button", { name: "Like", description: "37" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("rolls back and says so when the server refuses", async () => {
     const user = userEvent.setup();
     render(<HomePage />);
     const post = await firstPost();
+    render(<Toaster />);
     failNextFeedAction("repost");
-    await user.click(within(post).getByRole("button", { name: /^Repost 11$/ }));
-    expect(await within(post).findByRole("alert")).toHaveTextContent("Could not update the repost.");
-    expect(within(post).getByRole("button", { name: /^Repost 11$/ })).toHaveAttribute("aria-pressed", "false");
+    // A repost reaches other people, so it is confirmed in a sheet first.
+    await user.click(within(post).getByRole("button", { name: "Repost", description: "11" }));
+    const ask = await screen.findByRole("dialog", { name: "Repost to your followers?" });
+    await user.click(within(ask).getByRole("button", { name: "Repost" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not update the repost.");
+    expect(within(post).getByRole("button", { name: "Repost", description: "11" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("saves a post privately and lists it under Saved", async () => {
     const user = userEvent.setup();
     render(<HomePage />);
     const post = await firstPost();
-    await user.click(within(post).getByRole("button", { name: "Save" }));
-    expect(await within(post).findByRole("button", { name: "Saved" })).toHaveAttribute("aria-pressed", "true");
+    const save = within(post).getByRole("button", { name: "Save" });
+    expect(save).toHaveAttribute("aria-pressed", "false");
+    await user.click(save);
+    await vi.waitFor(() => expect(within(post).getByRole("button", { name: "Save" })).toHaveAttribute("aria-pressed", "true"));
     await user.click(screen.getByRole("tab", { name: "Saved" }));
     expect(await screen.findByText("Only you can see your saved posts.")).toBeInTheDocument();
     const saved = await screen.findAllByRole("article");
@@ -63,14 +73,17 @@ describe("Home post actions", () => {
     expect(saved[0]).toHaveTextContent("Preprint out!");
   });
 
-  it("replies inline, and the reply shows in the conversation", async () => {
+  it("replies in a sheet, and the reply shows in the conversation", async () => {
     const user = userEvent.setup();
     render(<HomePage />);
     const post = await firstPost();
-    await user.click(within(post).getByRole("button", { name: /^Reply 4$/ }));
-    await user.type(within(post).getByLabelText("Your reply"), "Which warming scenario?");
-    await user.click(within(post).getByRole("button", { name: "Reply" }));
-    expect(await within(post).findByRole("button", { name: /^Reply 5$/ })).toBeInTheDocument();
+    await user.click(within(post).getByRole("button", { name: "Reply", description: "4" }));
+    const sheet = await screen.findByRole("dialog", { name: "Write a reply" });
+    expect(sheet).toHaveTextContent("Replying to Ada Okafor");
+    await user.type(within(sheet).getByLabelText("Your reply"), "Which warming scenario?");
+    await user.click(within(sheet).getByRole("button", { name: "Reply" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await within(post).findByRole("button", { name: "Reply", description: "5" })).toBeInTheDocument();
     params = { id: "s1" };
     render(<PostPage />);
     expect(await screen.findByText("Which warming scenario?")).toBeInTheDocument();
@@ -81,7 +94,7 @@ describe("Home post actions", () => {
 describe("Home new post", () => {
   it("shows your new post at once, even when the timeline has not caught up yet", async () => {
     const user = userEvent.setup();
-    render(<HomePage />);
+    render(<><HomePage /><Toaster /></>);
     await firstPost();
     // The feed engine adds a post to timelines in a background job: the reload right after posting misses it.
     const stale = { items: mockDb().timeline.slice(), feed_linked: true };
@@ -115,7 +128,7 @@ describe("Composer", () => {
     expect(screen.getByRole("button", { name: "Post" })).toBeDisabled();
     expect(screen.getByText(/Every photo needs a description/)).toBeInTheDocument();
     await user.type(screen.getByLabelText("Describe photo 1 (ALT text, required)"), "Agarose gel, six lanes");
-    await user.selectOptions(screen.getByLabelText("Who can see this"), "private");
+    await chooseOption(screen.getByLabelText("Who can see this"), "private", user);
     expect(screen.getByText(/Only your followers and the people you mention/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Post" }));
     await vi.waitFor(() => expect(posted).toHaveBeenCalled());
@@ -150,29 +163,9 @@ describe("Composer", () => {
   it("a reply cannot pick a wider audience than its parent", () => {
     render(<Composer replyTo="s1" parentAudience="private" onPosted={vi.fn()} />);
     const sel = screen.getByLabelText("Who can see this");
-    expect(within(sel).getByRole("option", { name: "Public" })).toBeDisabled();
-    expect(sel).toHaveValue("private");
+    expect(sel).toHaveAttribute("data-value", "private");
+    fireEvent.click(sel);
+    expect(screen.getByRole("option", { name: "Public" })).toHaveAttribute("aria-disabled", "true");
   });
 });
 
-describe("StatusCard", () => {
-  it("folds a post behind its content warning, and shows photos with their ALT text", async () => {
-    const user = userEvent.setup();
-    render(<StatusCard s={{ id: "s_cw", account_id: "m1", text: "the hidden result", created_at: new Date().toISOString(),
-      author: { user_id: "u_lin", display_name: "Lin" }, spoiler_text: "unpublished data",
-      media: [{ id: "m1", type: "image", url: "https://social.example/a.png", preview_url: "https://social.example/a_s.png", description: "A plot" }] }} />);
-    expect(screen.getByText("unpublished data")).toBeInTheDocument();
-    expect(screen.getByText("the hidden result")).not.toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Show post" }));
-    expect(screen.getByText("the hidden result")).toBeVisible();
-    expect(screen.getByRole("img", { name: "A plot" })).toHaveAttribute("referrerpolicy", "no-referrer");
-  });
-
-  it("does not offer repost for a followers-only post, and names who reposted", () => {
-    render(<StatusCard s={{ id: "s_p", account_id: "m1", text: "x", created_at: new Date().toISOString(), author: null,
-      visibility: "private", boosted_by: { user_id: "u_ada", display_name: "Ada" }, timeline_id: "w1" }} />);
-    expect(screen.getByRole("button", { name: /^Repost/ })).toBeDisabled();
-    expect(screen.getByText("Reposted by Ada")).toBeInTheDocument();
-    expect(screen.getByText("Followers only")).toBeInTheDocument();
-  });
-});

@@ -211,7 +211,7 @@ def invite(db: Session, group: Group, inviter_id: str, user_id: str) -> GroupInv
     db.add(inv)
     db.flush()
     notify(db, u.owner_user_id if u.is_agent and u.owner_user_id else user_id, "group_invite",
-           f"Invitation to {group.name}", "", {"invite_id": inv.id, "group_id": group.id})
+           f"Invitation to {group.name}", "", {"invite_id": inv.id, "group_id": group.id, "invited_by": inviter_id})
     events.publish(db, "group.invited", {"group_id": group.id, "user_id": user_id, "invited_by": inviter_id})
     return inv
 

@@ -117,7 +117,7 @@ async function signIn(m, name) {
 async function joinFromRequests(m, box) {
   const { page, context } = m;
   await page.goto(`${WEB}/requests`);
-  if (box === "outgoing") await page.getByRole("tab", { name: "Outgoing" }).click();
+  if (box === "outgoing") await page.getByRole("tab", { name: /^Sent/ }).click();
   const link = page.getByRole("link", { name: "Join the video call" }).first();
   await link.waitFor({ timeout: 20000 });
   const href = await link.getAttribute("href");

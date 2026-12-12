@@ -7,6 +7,7 @@ import { I18nProvider, useT, pickLang, setLang, translate, currentLang, LANG_KEY
 import { LANG_BOOT_SCRIPT } from "../lang";
 import { LanguageSection } from "@/components/a11y/LanguageSection";
 import { LanguageSwitch } from "@/components/a11y/LanguageSwitch";
+import { chooseOption } from "@/test/select";
 
 afterEach(() => { document.documentElement.lang = "en"; });
 
@@ -31,7 +32,7 @@ describe("dictionaries", () => {
   });
 
   it("uses Canadian French vocabulary", () => {
-    expect(fr["nav./chats"]).toMatch(/Clavardage/);
+    expect(fr["nav./chats"]).toBe("Messages");
     expect(fr["settings.notif.ch.email_digest"]).toMatch(/courriel/);
   });
 });
@@ -68,7 +69,7 @@ describe("I18nProvider and useT", () => {
   it("switches every mounted component and <html lang> when the language changes", async () => {
     render(<I18nProvider><Probe /><LanguageSection /></I18nProvider>);
     expect(screen.getByText("Sign out")).toBeInTheDocument();
-    await userEvent.setup().selectOptions(screen.getByLabelText("Interface language"), "fr");
+    await chooseOption(screen.getByLabelText("Interface language"), "fr", userEvent.setup());
     expect(screen.getByText("Se déconnecter")).toBeInTheDocument();
     expect(screen.getByLabelText("Langue de l'interface")).toHaveValue("fr");
     expect(document.documentElement.lang).toBe("fr");

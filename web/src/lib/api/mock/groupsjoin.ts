@@ -6,8 +6,8 @@ import { mockDb } from "./router";
 type Res = { hit: false } | { hit: true; out: unknown; status?: number; error?: string };
 
 const PUBLIC: GroupCard[] = [
-  { id: "g_open_climate", name: "Open Climate Data Circle", description: "Sharing cleaned climate datasets and scripts.", kind: "study", member_count: 7, visibility: "public", my_state: "none" },
-  { id: "g_reef", name: "Reef Ecology Journal Club", description: "Fortnightly paper on reef ecology.", kind: "study", member_count: 5, visibility: "public", my_state: "none" },
+  { id: "g_open_climate", name: "Open Climate Data Circle", description: "Sharing cleaned climate datasets and scripts.", kind: "study", member_count: 7, visibility: "public", my_state: "none", ai_policy: "humans_only" },
+  { id: "g_reef", name: "Reef Ecology Journal Club", description: "Fortnightly paper on reef ecology.", kind: "study", member_count: 5, visibility: "public", my_state: "none", ai_policy: "read" },
 ];
 
 let links: Record<string, InviteLink[]> = {};
@@ -88,7 +88,7 @@ export function groupsJoinMock(method: string, path: string, body: unknown, _me:
     const gid = decodeURIComponent(m[1]!);
     const pub = PUBLIC.find((g) => g.id === gid);
     const g = mockDb().groups.find((x) => x.id === gid);
-    if (g) return ok({ id: g.id, name: g.name, description: g.description, kind: g.kind, member_count: g.member_count, visibility: g.visibility ?? "private", my_state: "member" });
+    if (g) return ok({ id: g.id, name: g.name, description: g.description, kind: g.kind, member_count: g.member_count, visibility: g.visibility ?? "private", my_state: "member", ai_policy: g.ai_policy });
     if (pub) return ok({ ...pub, my_state: stateOf(gid) });
     return fail(404, "group not found");
   }
@@ -139,6 +139,14 @@ export function groupsJoinMock(method: string, path: string, body: unknown, _me:
     const gid = decodeURIComponent(m[1]!);
     mockDb().members[gid] = (mockDb().members[gid] ?? []).filter((x) => x.user_id !== decodeURIComponent(m![2]!));
     return ok({ status: "removed" });
+  }
+  if ((m = /^\/groups\/([^/]+)\/leave$/.exec(path)) && method === "POST") {
+    const gid = decodeURIComponent(m[1]!);
+    const db = mockDb();
+    if (!db.groups.some((g) => g.id === gid)) return fail(404, "group not found");
+    db.groups = db.groups.filter((g) => g.id !== gid);
+    db.members[gid] = (db.members[gid] ?? []).filter((x) => x.user_id !== db.me.user_id);
+    return ok({ status: "left" });
   }
   if ((m = /^\/groups\/([^/]+)$/.exec(path)) && method === "PATCH") {
     const g = mockDb().groups.find((x) => x.id === decodeURIComponent(m![1]!));

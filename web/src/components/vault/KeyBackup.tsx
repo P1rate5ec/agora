@@ -8,6 +8,7 @@ import { IncomingRecovery } from "./IncomingRecovery";
 import { RecoveryKeySetup } from "./RecoveryKeySetup";
 import { RecoveryRestore } from "./RecoveryRestore";
 import { TrustedContacts } from "./TrustedContacts";
+import { Skeleton } from "@/components/kit";
 
 /**
  * Settings > Vault recovery (card id "vault-recovery"). Recovery key backup, trusted contacts, restore on a new
@@ -41,7 +42,7 @@ export function VaultRecoverySection({ iterations }: { iterations?: number } = {
         <p role="alert" className="alert alert-error">A vault recovery request for your account is open. If you did not start it,
           cancel it under &quot;Lost your device?&quot; below and change your sign-in details.</p>
       )}
-      {backup === undefined ? <p className="small muted" aria-busy="true">Loading…</p> : (
+      {backup === undefined ? <Skeleton variant="line" count={2} label="Loading key backup" /> : (
         <>
           <h3>Recovery key</h3>
           <RecoveryKeySetup userId={userId} backup={backup}

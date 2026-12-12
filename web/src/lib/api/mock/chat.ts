@@ -9,7 +9,7 @@ const ago = (min: number) => new Date(Date.now() - min * 60_000).toISOString();
 
 function conv(c: Partial<ChatConversation> & Pick<ChatConversation, "conversation_id" | "kind" | "title" | "narrow">): ChatConversation {
   return { group_id: null, user_ids: [], membership: "member", available: true, last_message: null, unread: 0,
-    unread_capped: false, url: null, latest_narrow: null, latest_url: null, ...c };
+    unread_capped: false, muted: false, url: null, latest_narrow: null, latest_url: null, ...c };
 }
 
 const fresh = () => ({
@@ -24,6 +24,11 @@ const fresh = () => ({
       narrow: "#narrow/channel/31-bayesian-methods-ab12cd34", latest_narrow: "#narrow/channel/31-bayesian-methods-ab12cd34/topic/week.205/near/880",
       last_message: { id: "880", at: ago(60), topic: "week 5", sender_name: "Sofia Reyes", sender_is_me: false,
         preview: "Chapter 5 notes are up; who wants to lead Thursday?", hidden: null } }),
+    // A direct chat with someone the member muted in Agora: shown quietly, never counted in the badges.
+    conv({ conversation_id: "dm:12,44,99", kind: "dm", title: "Kwame Mensah", user_ids: ["u_kwame"], unread: 0, muted: true,
+      narrow: "#narrow/dm/12,44-group", latest_narrow: "#narrow/dm/12,44-group/near/870",
+      last_message: { id: "870", at: ago(60 * 26), topic: null, sender_name: "Kwame Mensah", sender_is_me: false,
+        preview: "Did the extremes paper go out?", hidden: null } }),
   ] as ChatConversation[],
 });
 let st = fresh();

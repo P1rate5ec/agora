@@ -1,19 +1,13 @@
 "use client";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { MAIN_NAV, TOOL_NAV } from "@/lib/nav";
-import { GLYPHS, GROUP_GLYPHS, ROUTE_GLYPHS, glyphForPath, statusGlyph, type GlyphName } from "@/lib/glyphs";
+import { GROUP_GLYPHS, ROUTE_GLYPHS, glyphForPath, statusGlyph, type GlyphName } from "@/lib/glyphs";
 import { Glyph } from "./Glyph";
-
-export function Avatar({ name, large }: { name: string; large?: boolean }) {
-  const initials = name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
-  return (
-    <span className={`avatar${large ? " avatar-lg" : ""}`} aria-hidden="true">
-      {initials || "?"}
-    </span>
-  );
-}
+import { EmptyState as KitEmpty, ErrorState, type StateAction } from "./kit/States";
+import { Skeleton, type SkeletonVariant } from "./kit/Skeleton";
+import { useTopBarAction, useTopBarBack, useTopBarTitle, type TopBarBack } from "./kit/topBar";
+import { formatDate } from "@/lib/format";
 
 export function Tags({ items, label }: { items: string[]; label: string }) {
   if (!items.length) return null;
@@ -45,20 +39,26 @@ export function sectionFor(pathname: string, title?: string): Section | null {
   return g ? { n: "·", label: g.group, glyph: glyphForPath(pathname) ?? GROUP_GLYPHS[g.group] } : null;
 }
 
-/** Page title block: a section rule ("02 · DISCOVER ——— 探"), a light large title, the lead line and actions. */
-export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
-  const section = sectionFor(usePathname() ?? "", title);
+/** Page header (design rule S1). Desktop: one H1 (<= 40px), an optional one-line subtitle, actions at the right; no
+ * breadcrumb and no numbered eyebrow, so content starts by y=180. Phones (<= 860px): the top app bar carries the title
+ * (`topBarTitle` when the bar needs a shorter one) and the h1 stays for screen readers; actions stay as one row.
+ * `showTitleOnPhone` / `showSubtitleOnPhone` keep them visible (small) where the words matter, e.g. a question's title.
+ * `back` (detail pages): a ‹ back button replaces the menu button in the phone top bar, and a quiet "‹ Label" link
+ * sits at the left of the desktop top bar. */
+export function PageHeader({ title, subtitle, actions, topBarTitle, showTitleOnPhone = false, showSubtitleOnPhone = false, back, topBarAction, topBarActionKey }: {
+  title: string; subtitle?: string; actions?: ReactNode; topBarTitle?: string; showTitleOnPhone?: boolean; showSubtitleOnPhone?: boolean;
+  back?: TopBarBack;
+  /** One icon action for the right of the phone top bar (in place of search); see useTopBarAction. */
+  topBarAction?: ReactNode; topBarActionKey?: string;
+}) {
+  useTopBarTitle(topBarTitle ?? title);
+  useTopBarBack(back);
+  useTopBarAction(topBarAction ?? null, topBarActionKey);
+  const cls = `page-header${showTitleOnPhone ? " keep-title" : ""}${showSubtitleOnPhone ? " keep-lead" : ""}`;
   return (
-    <header className="page-header">
-      {section && (
-        <div className="rule" aria-hidden="true">
-          <span className="rule-label" data-n={section.n} data-label={section.label} />
-          <span className="line" />
-          {section.glyph && <span className="rule-glyph" title={`${GLYPHS[section.glyph].kanji}: ${GLYPHS[section.glyph].en}`}><Glyph k={section.glyph} size="lg" /></span>}
-        </div>
-      )}
+    <header className={cls}>
       <div className="page-head">
-        <div>
+        <div className="page-titles">
           <h1>{title}</h1>
           {subtitle && <p className="lead">{subtitle}</p>}
         </div>
@@ -68,15 +68,12 @@ export function PageHeader({ title, subtitle, actions }: { title: string; subtit
   );
 }
 
-/** Empty state: a large faint kanji (空, empty, unless the caller picks one) above a short line of text. */
-export function EmptyState({ text = "Nothing here yet.", k = "empty", children }: { text?: string; k?: GlyphName; children?: ReactNode }) {
-  return (
-    <div className="empty">
-      <Glyph k={k} size="xl" className="empty-glyph" />
-      <p className="muted">{text}</p>
-      {children}
-    </div>
-  );
+/** Empty state: a large faint kanji (空, empty, unless the caller picks one), an optional title, a short line of
+ * text and up to two actions (redesign 5.1). The kit's EmptyState (components/kit) with the old prop names. */
+export function EmptyState({ text = "Nothing here yet.", k = "empty", title, actions, compact, children }: {
+  text?: string; k?: GlyphName; title?: ReactNode; actions?: StateAction[]; compact?: boolean; children?: ReactNode;
+}) {
+  return <KitEmpty glyph={k} title={title} text={text} actions={actions} compact={compact}>{children}</KitEmpty>;
 }
 
 /** A status chip with a small glyph prefix when the status is a known word (pending 待, accepted 承, declined 否...). */
@@ -100,23 +97,20 @@ export function GlyphColumns({ items, label }: { items: { k: GlyphName; title: R
   );
 }
 
-/** Loading / error / empty wrapper for API-backed sections. */
-export function Async<T>({ state, empty, children }: {
+/** Loading / error / empty wrapper for API-backed sections. Loading shows a skeleton (`skeleton` picks the shape,
+ * `skeletonCount` how many); errors show a retry when the state can reload (Kimi UI gate 6); `emptyState` replaces
+ * the default empty message. */
+export function Async<T>({ state, empty, emptyState, skeleton = "card", skeletonCount = 2, children }: {
   state: { data: T | undefined; error: string | null; loading: boolean; reload?: () => void };
   empty?: (d: T) => boolean;
+  emptyState?: ReactNode;
+  skeleton?: SkeletonVariant;
+  skeletonCount?: number;
   children: (d: T) => ReactNode;
 }) {
-  if (state.error) {
-    // Every network surface needs a way back from an error (Kimi UI gate 6): a retry when the state can reload.
-    return (
-      <div role="alert" className="alert alert-error spread">
-        <span>{state.error}</span>
-        {state.reload && <button type="button" className="btn btn-sm" onClick={state.reload}>Try again</button>}
-      </div>
-    );
-  }
-  if (state.loading || state.data === undefined) return <p className="muted" aria-live="polite">Loading…</p>;
-  if (empty?.(state.data)) return <EmptyState />;
+  if (state.error) return <ErrorState message={state.error} onRetry={state.reload} compact />;
+  if (state.loading || state.data === undefined) return <Skeleton variant={skeleton} count={skeletonCount} />;
+  if (empty?.(state.data)) return <>{emptyState ?? <EmptyState />}</>;
   return <>{children(state.data)}</>;
 }
 
@@ -124,10 +118,5 @@ export function AiLabel() {
   return <span className="tag tag-ai" title="This is an AI agent, not a person">AI</span>;
 }
 
-export function timeAgo(iso: string, now = Date.now()): string {
-  const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
-}
+/** Short list date ("now", "5m", "3h", "6d", "Dec 5", "Dec 5, 2025"): the shared formatter (lib/format, S15). */
+export function timeAgo(iso: string, now = Date.now()): string { return formatDate(iso, { now }); }

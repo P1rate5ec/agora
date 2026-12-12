@@ -8,12 +8,13 @@ from sqlalchemy.orm import Session
 
 from agora.core import events
 from agora.core.db import nearest
+from agora.core.ids import utcnow
 from agora.core.notify import notify
 
 from . import deps, ranking
 from .fingerprint import get_fingerprint
 from .models import Collision, CollisionOptIn, Fingerprint
-from .service import _active_humans
+from .service import _active_humans, shown_name
 
 MIN_SIMILARITY = 0.08  # "quietly overlaps": some textual overlap is required
 NEIGHBOURS = 25
@@ -43,13 +44,25 @@ def is_opted_in(db: Session, user_id: str) -> bool:
     return bool(row and row.opted_in)
 
 
-def current(db: Session, user_id: str) -> dict:
-    row = db.execute(
+def current_row(db: Session, user_id: str, now: datetime | None = None) -> Collision | None:
+    """The member's Collision of THIS ISO week (the latest, should there be more), or None. The card shows it and
+    `/suggestions` leaves its partner out; older Collisions are neither shown nor excluded (review 2 finding 5)."""
+    return db.execute(
         select(Collision)
-        .where(or_(Collision.user_a == user_id, Collision.user_b == user_id))
+        .where(or_(Collision.user_a == user_id, Collision.user_b == user_id),
+               Collision.week == week_of(now or utcnow()))
         .order_by(Collision.created_at.desc())
         .limit(1)
     ).scalar_one_or_none()
+
+
+def current_partner(db: Session, user_id: str, now: datetime | None = None) -> str | None:
+    row = current_row(db, user_id, now)
+    return None if row is None else (row.user_b if row.user_a == user_id else row.user_a)
+
+
+def current(db: Session, user_id: str, now: datetime | None = None) -> dict:
+    row = current_row(db, user_id, now)
     out: dict = {"opted_in": is_opted_in(db, user_id), "collision": None}
     if row is None:
         return out
@@ -60,13 +73,14 @@ def current(db: Session, user_id: str) -> dict:
     fm, fo = get_fingerprint(db, user_id), get_fingerprint(db, other_id)
     if fm is None or fo is None:
         return out
-    bridge = bridge_line(fm, fo, ranking.features(fm, fo), deps.visible_profile(db, other_id, user_id))
+    visible = deps.visible_profile(db, other_id, user_id)
+    bridge = bridge_line(fm, fo, ranking.features(fm, fo), visible)
     out["collision"] = {
         "week": row.week,
         "user_id": other_id,
-        "display_name": users[other_id].display_name,
+        "display_name": shown_name(visible),  # audit B9
         "bridge": bridge,
-        "score": round(row.score, 4),
+        "score": ranking.display_score(row.score),
     }
     return out
 
@@ -142,14 +156,14 @@ def run_weekly_collisions(db: Session, now: datetime) -> list[Collision]:
         taken |= {a, b}
         created.append(row)
     db.flush()
-    users = _active_humans(db, sorted(taken))
     for row in created:
         for me, other in ((row.user_a, row.user_b), (row.user_b, row.user_a)):
             fm, fo = get_fingerprint(db, me), get_fingerprint(db, other)
             if fm is None or fo is None:
                 continue
-            line = bridge_line(fm, fo, ranking.features(fm, fo), deps.visible_profile(db, other, me))
-            notify(db, me, "matching.collision", f"Collision of the Week: {users[other].display_name}", line,
+            visible = deps.visible_profile(db, other, me)
+            line = bridge_line(fm, fo, ranking.features(fm, fo), visible)
+            notify(db, me, "matching.collision", f"Collision of the Week: {shown_name(visible)}", line,
                    {"user_id": other, "week": row.week})
         events.publish(db, "matching.collision_created", {"user_a": row.user_a, "user_b": row.user_b, "week": week})
     return created

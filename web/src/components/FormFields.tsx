@@ -1,6 +1,7 @@
 "use client";
 // Inputs for registry create forms (src/lib/features.ts Field types) and the async step that turns a submitted form
 // into input values: file hashes and encryption run in the browser (src/lib/browserCrypto.ts).
+import { Select } from "@/components/kit/Select";
 import { useState } from "react";
 import type { Field } from "@/lib/features";
 import { account, groups, requests } from "@/lib/api";
@@ -32,19 +33,14 @@ function SelectInput({ f, id }: { f: Field; id: string }) {
     if (got.length) opts = got;
   }
   return (
-    <select id={id} name={f.name} required={f.required} defaultValue={opts[0]?.value} key={opts.map((o) => o.value).join("|")}>
-      {opts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-    </select>
+    <Select id={id} name={f.name} required={f.required} defaultValue={opts[0]?.value} key={opts.map((o) => o.value).join("|")} options={opts.map((o) => ({ value: String(o.value), label: o.label }))} />
   );
 }
 
 function GroupInput({ f, id }: { f: Field; id: string }) {
   const state = useApi(() => groups.mine(), []);
   return (
-    <select id={id} name={f.name} required={f.required} defaultValue="">
-      <option value="" disabled>{state.loading ? "Loading…" : state.data?.length ? "Choose a group" : "You are not in a group yet"}</option>
-      {(state.data ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-    </select>
+    <Select id={id} name={f.name} required={f.required} defaultValue="" options={[{ value: "", label: state.loading ? "Loading…" : state.data?.length ? "Choose a group" : "You are not in a group yet", disabled: true }, ...(state.data ?? []).map((g) => ({ value: String(g.id), label: g.name }))]} />
   );
 }
 
@@ -65,13 +61,7 @@ function PersonInput({ f, id }: { f: Field; id: string }) {
     );
   }
   return (
-    <select id={id} name={f.name} required={f.required} defaultValue=""
-      onChange={(e) => { if (e.target.value === "__other") { e.target.value = ""; setOther(true); } }}>
-      <option value="" disabled>{state.loading ? "Loading…" : people.length || state.data?.me ? "Choose a person" : "No connections yet"}</option>
-      {state.data?.me && <option value={state.data.me.user_id}>Me ({state.data.me.display_name || "you"})</option>}
-      {people.map((c) => <option key={c.user_id} value={c.user_id}>{c.display_name}</option>)}
-      <option value="__other">Someone else (paste their member id)…</option>
-    </select>
+    <Select id={id} name={f.name} required={f.required} defaultValue="" onChange={(v) => { if (v === "__other") setOther(true); }} options={[{ value: "", label: state.loading ? "Loading…" : people.length || state.data?.me ? "Choose a person" : "No connections yet", disabled: true }, ...(state.data?.me ? [{ value: String(state.data.me.user_id), label: <>Me ({state.data.me.display_name || "you"})</> }] : []), ...people.map((c) => ({ value: String(c.user_id), label: c.display_name })), { value: "__other", label: "Someone else (paste their member id)…" }]} />
   );
 }
 

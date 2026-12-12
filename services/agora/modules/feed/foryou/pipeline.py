@@ -184,7 +184,7 @@ def gather(db: Session, v: Viewer, now: datetime, p: Params) -> dict[str, Candid
         elif str(s.get("account_id")) != v.acct:
             following.add(str(s.get("account_id")))  # a plain post in their timeline: they follow the author
     # 2. recent: the public timeline.
-    for s in _paged(lambda limit, max_id: bridge.public_timeline(limit=limit, max_id=max_id), p.recent_pages, p.page_size):
+    for s in _paged(lambda limit, max_id: bridge.public_timeline(limit=limit, max_id=max_id, as_account=v.acct), p.recent_pages, p.page_size):
         add(s, "recent", False)
     cutoff = now - timedelta(days=p.max_age_days_out_of_network)
     public = (FeedPost.visibility == "public", FeedPost.posted_at >= cutoff, FeedPost.account_id != v.acct)

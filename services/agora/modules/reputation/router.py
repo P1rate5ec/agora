@@ -2,12 +2,19 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_human, require_member_human, require_moderator
+from agora.core.auth import (
+    Principal,
+    get_principal,
+    require_human,
+    require_member_human,
+    require_moderator,
+    require_recent_auth,
+)
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.modules.tripwire.api import exports_open
@@ -59,7 +66,7 @@ def ladder(p: Principal = Depends(get_principal)) -> dict:
 @router.get("/me")
 def me(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
     _human(p)
-    return {"user_id": p.user_id, "rank": service.rank(db, p.user_id),
+    return {"user_id": p.user_id, "rank": service.rank(db, p.user_id), "radiants": service.breakdown(db, p.user_id),
             "recent": service.recent_credits(db, p.user_id),
             "awards": [awards.award_view(a) for a in awards.awards_for(db, p.user_id)],
             "chronons": service.chronons(db, p.user_id), "vectors": service.vectors(db, p.user_id),
@@ -69,6 +76,7 @@ def me(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> 
 
 @router.get("/me/export", dependencies=[Depends(exports_open)])
 def export_me(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
+    require_recent_auth(p, "download your reputation data")  # audit P2-12, same rule as the account export (N16)
     return service.export_user_data(db, p.user_id)
 
 
@@ -81,6 +89,14 @@ def get_settings(p: Principal = Depends(get_principal), db: Session = Depends(ge
 @router.put("/settings")
 def put_settings(body: SettingsIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
     return service.set_visibility(db, p.user_id, body.rank_visibility)
+
+
+@router.get("/flair")
+def flair(ids: str = Query(default="", max_length=6500), p: Principal = Depends(get_principal),
+          db: Session = Depends(get_db)) -> dict:
+    """Badges for up to 100 members at once (comma-separated ids), for lists that show names."""
+    wanted = [i.strip() for i in ids.split(",") if i.strip()][:100]
+    return {"items": awards.flair_for(db, wanted, p.user_id)}
 
 
 @router.get("/user/{user_id}")
@@ -135,6 +151,7 @@ def admin_reverse(credit_id: str, body: ReasonIn, p: Principal = Depends(require
     row = service.reverse(db, credit_id, body.reason or "reversed by a moderator")
     if row is None:
         raise NotFound("no live credit with that id")
+    service.reset_peak(db, row.user_id)
     return service.credit_view(row)
 
 

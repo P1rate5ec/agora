@@ -18,6 +18,16 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
     before it is shown. Each item carries `why` `{lead, source, reasons: [{code, share, fields?, tie?}],
     adjustments: [{code, factor}]}`; the answer also carries `ranker`, `personalized`, `cold_start`. The `seen` list
     comes from the browser tab, only lowers rank, and is neither stored nor logged (hence the POST body).
+- Paging (`paging.py`): `GET /home?limit=&max_id=` and `GET /for-you?limit=&max_id=` (or `POST /for-you`
+  `{limit, seen, max_id}`) answer `{items, feed_linked, next_max_id}` (the not-linked empty state `{items: [], feed_linked: false}` has no `next_max_id`: treat missing as null); pass `next_max_id` back as `max_id`, `null` =
+  the end. `limit` 1-40 (the engine's page size). Home hands `max_id` to the engine as its own cursor (the last raw
+  item's `timeline_id` or `id`, taken before Agora hides blocked/muted posts, so nothing is skipped; a page may come
+  back with fewer items, even none, while `next_max_id` is still set; the end is one empty page). For you: the first
+  page ranks once and keeps the ranked ids with score/why (never post text) in `feed_foryou_snapshots` (one row per
+  member, replaced by each first page, deleted after the last page, expires after 15 minutes); `max_id` =
+  `fy1.<snapshot>.<offset>`. Later pages are re-read with the member's own token and filtered again (blocks, mutes,
+  muted words, deleted posts). An unknown, foreign or expired cursor: 410 `{detail: {code: "cursor_expired"}}`;
+  the web reloads from the first page. `GET /bookmarks?limit&max_id` pages like Home: `limit` 1-50 (default 20; above the engine's 40 per call the feed asks twice), answer `{items, feed_linked, next_max_id}`, pass `next_max_id` back as `max_id`, null = the end. The cursor is the engine's own bookmark id, which it sends only in its `Link` header: the bridge's `bookmarks()` returns a list carrying `next_max_id`, and a bridge that returns a plain list (the stand-in) gives no cursor, so a single page.
 - `GET /for-you/about` every signal with its weight, every adjustment, and what is never used.
 - `GET|PUT /preferences` `{home_default: following|for_you, personalize, learn_from_activity, recommendable}` plus
   read-only `recommendable_locked` (younger members are never suggested), `ranker`, `signals` (row counts by kind).
@@ -25,6 +35,14 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
 - `POST|DELETE /posts/{id}/feedback` `{kind: less|more}` "Show less / more like this": private, the author is never
   told, nothing is written to the feed engine. `less` also hides that post. 300/hour. `DELETE /signals` forgets all.
 - `GET /suggestions` `{people, groups}` (people via `matching.api.search_people(..., viewer_id=)`, muted people and younger-member/adult pairs without a shared group left out; open "discuss" groups the viewer is not in, each with the `status_id` to join through `POST /posts/{status_id}/discuss`).
+- `GET /following?user_ids=a,b,c` (<= 100) `{following: {user_id: bool}}` and `GET /follow/{user_id}`
+  `{user_id, following}`: "do I follow X", through `profile.api.viewer_follows` (one engine read per request).
+- `GET /users/{user_id}/posts?limit=1-40&max_id=` (`userposts.py`) one member's posts, newest first, as
+  `{items, feed_linked, muted, next_max_id}` (same item shape and cursor rule as `/home`; `next_max_id` is the last
+  status id, null at the end). Candidates from Agora's index `feed_posts` (posts written in Agora and posts the
+  engine webhook reported), each page re-read with the viewer's own token so the engine decides the audience. 404
+  when the viewer may not see that member (`profile.api.visible_profile` None, block either way, teen rule via
+  `moderation.api.may_reach`, removed account). Muted by the viewer: `{items: [], muted: true}`.
 - `POST|DELETE /follow/{user_id}` follow / unfollow via Mastodon; publishes `feed.followed {follower_id, followee_id}`. Humans only.
 - `POST /posts/{status_id}/discuss` create or return the post's discuss group (`kind="discuss"`), posts the link into it; a non-member who calls it joins.
 - `POST /groups/{group_id}/share-summary` `{text, visibility}` member only; posts to the feed as the user; publishes `feed.summary_shared`.
@@ -56,6 +74,9 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
 ## api.py
 `index_status(db, status) -> FeedPost | None` (only public and quiet-public text gets an embedding), `rank_for_you(db, user_id, limit=40, weights=None) -> list[dict]` (the classic ranker), `export_user_data(db, user_id) -> dict` (includes `for_you`: preferences and feedback rows), `delete_user_data(db, user_id)`.
 
+## Tables added
+`feed_foryou_snapshots` (see Paging).
+
 ## Events
 Consumes `feed.status {status_id, account_id, text, created_at, visibility}` (indexes with an embedding) and `user.deleted {user_id}` (erases posts and dead ends). Publishes `feed.followed`, `feed.summary_shared`, `feed.posted`, `feed.replied`, `feed.deleted`.
 
@@ -67,3 +88,6 @@ The `personal` For you ranker is tested only against the stand-in engine and the
 
 ## Mentions of younger members (review safety #1)
 `create_post` and `share_summary` pass the text through `mentions.guard_mentions`: a mention of a member the author may not reach (teen rule or a block) has its "@" replaced by the full-width "＠", so the feed engine does not notify or link it. Nothing tells the author which. Lookup failure: every mention is defused (fail closed). No younger member on the feed: no lookup.
+
+## Expired or revoked member token (Kimi M9)
+Only a refusal of a call made with the member's OWN token counts (the bridge raises `MemberTokenRejected`; review M4): admin-token, app-token and chat-engine refusals never mark anyone. The first refusal is a strike (503 `{code: "feed_retry"}`, Retry-After 5, the link and token stay); it is confirmed by the bridge's `verify_member_token` (401 = dead) or by a second consecutive refusal (a successful call clears the strike). A confirmed refusal, or no stored token, marks `feed_link_state.needs_reconnect`, drops the stored token and stops all feed calls for that member (`reconnect.py`, `@reconnect.guarded` on the routes, For you included). Reads (`/home`, `/bookmarks`, `/for-you`) answer 200 `{items: [], feed_linked: false}`; writes answer 409 `{code: "feed_reconnect", feed_linked: false}`; the safety actions (delete your post, unfollow, unlike, unrepost, unbookmark) answer the same 409 with a detail that tells the member to reconnect or report the post so staff take it down. Event `account.feed_linked` clears the mark. 5xx and timeouts change nothing. The row is upserted (no race) and is exported (`link_state`) and erased with the account (review L4).

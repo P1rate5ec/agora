@@ -6,7 +6,7 @@ import { mockDb, resetMock } from "@/lib/api/mock/router";
 import SignInPage from "@/app/signin/page";
 import RequestsPage from "@/app/(app)/requests/page";
 import DiscoverPage from "@/app/(app)/discover/page";
-import { StatusCard } from "../StatusCard";
+import { Toaster } from "@/components/kit";
 import { AppShell } from "../AppShell";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { setSession, devSession } from "@/lib/auth/session";
@@ -44,23 +44,13 @@ describe("Requests screen", () => {
 describe("Discover screen", () => {
   it("shows the Collision of the Week and removes a skipped card", async () => {
     const user = userEvent.setup();
-    render(<DiscoverPage />);
-    expect(await screen.findByText(/Collision of the Week/)).toBeInTheDocument();
+    render(<><Toaster /><DiscoverPage /></>);  // skip feedback is an undo toast
+    expect(await screen.findByText(/Collision of the week/i)).toBeInTheDocument();
     const cards = await screen.findAllByRole("article");
-    expect(cards.length).toBe(3);
+    expect(cards.length).toBe(2); // the Collision of the Week person is not also in the queue
     await user.click(screen.getAllByRole("button", { name: "Skip" })[0]!);
     expect(await screen.findByText(/Skipped/)).toBeInTheDocument();
-    expect(screen.getAllByRole("article").length).toBe(2);
-  });
-});
-
-describe("StatusCard", () => {
-  it("renders post text as plain text and opens a discussion group", async () => {
-    const user = userEvent.setup();
-    render(<StatusCard s={{ id: "s9", account_id: "m1", text: "<b>not html</b>", created_at: new Date().toISOString(), author: { user_id: "u_lin", display_name: "Lin" } }} />);
-    expect(screen.getByText("<b>not html</b>")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Discuss/ }));
-    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/chats/g_bayes"));
+    expect(screen.getAllByRole("article").length).toBe(1);
   });
 });
 
@@ -71,19 +61,19 @@ describe("AppShell", () => {
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(nav).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Moderation" })).toHaveAttribute("href", "/moderation");
-    expect(await screen.findByLabelText("2 unread")).toBeInTheDocument();
+    expect(await within(nav).findByRole("link", { name: /Alerts.*2 unread/ })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     // Non-core tools are not linked at launch (GET /v1/features; release-nav.test.tsx covers enabled ones).
     expect(screen.queryByRole("link", { name: /Idea Vault/ })).toBeNull();
   });
 
-  it("mobile shell: five-item bottom nav, unread dot label, and a menu drawer that closes on Escape (Kimi M7)", async () => {
+  it("mobile shell: six-item bottom nav (Questions joined the core 2026-12-10), unread dot label, and a menu drawer that closes on Escape (Kimi M7)", async () => {
     setSession(devSession("u_ada"));
     const user = userEvent.setup();
     render(<AuthProvider><AppShell><p>content</p></AppShell></AuthProvider>);
     const bottom = await screen.findByRole("navigation", { name: "Primary" });
     const links = within(bottom).getAllByRole("link");
-    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/home", "/discover", "/requests", "/chats", "/notifications"]);
+    expect(links.map((a) => a.getAttribute("href"))).toEqual(["/home", "/discover", "/requests", "/questions", "/chats", "/notifications"]);
     expect(within(bottom).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     expect(await within(bottom).findByRole("link", { name: "Alerts, 2 unread" })).toHaveAttribute("href", "/notifications");
     const menu = screen.getByRole("button", { name: "Menu" });
@@ -105,7 +95,7 @@ describe("AppShell", () => {
     setSession(devSession("u_ada"));
     render(<AuthProvider><AppShell><p>content</p></AppShell></AuthProvider>);
     await screen.findByText("content");
-    await screen.findByText(/Signed in as Ada Okafor/);
+    await screen.findByText("Ada Okafor");
     expect(screen.queryByRole("link", { name: "Moderation" })).toBeNull();
   });
 });

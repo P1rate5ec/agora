@@ -1,4 +1,5 @@
 "use client";
+import { formatAbsolute, formatDay } from "@/lib/format";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { vaultBackup, type RecoveryRequest } from "@/lib/api/vaultbackup";
@@ -116,8 +117,8 @@ function SocialRecovery({ userId, iterations }: { userId: string; iterations?: n
           )}
           {code && <p>Safety code for your contacts: <strong data-testid="safety-code" style={{ fontSize: "1.2em" }}>{code}</strong></p>}
           <p className="small">{req.approvals} of {req.threshold} approvals.{" "}
-            {req.released ? "The waiting period is over." : `Shares are released after ${new Date(req.release_at).toLocaleString()}.`}{" "}
-            The request ends {new Date(req.expires_at).toLocaleDateString()}.</p>
+            {req.released ? "The waiting period is over." : `Shares are released after ${formatAbsolute(req.release_at)}.`}{" "}
+            The request ends {formatDay(req.expires_at)}.</p>
           <ul className="small">
             {req.contacts.map((c) => <li key={c.contact_id}>{c.display_name || c.contact_id}: {c.state}</li>)}
           </ul>

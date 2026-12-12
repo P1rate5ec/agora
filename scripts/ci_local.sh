@@ -222,7 +222,7 @@ playwright_path() {  # Playwright $PW_VERSION + Chromium in a cache folder outsi
   echo "$dir/node_modules"
 }
 
-job_e2e_mock() {  # build the web app in mock mode, serve it, walk the main screens and the core journey in Chromium
+job_e2e_mock() {  # build the web app in mock mode, serve it, walk the main screens, the core journey and the responsive/a11y gates
   local port="${CI_E2E_PORT:-3917}" nm pid rc
   rm -f "$LOGS/chromium-path"
   nm="$(playwright_path)" || { echo "could not install Playwright/Chromium"; return 1; }
@@ -237,6 +237,13 @@ job_e2e_mock() {  # build the web app in mock mode, serve it, walk the main scre
   # Core journey (sign-up -> onboarding -> discover -> request -> connection -> group/feed/chat), phone and desktop.
   NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$port" AGORA_SMOKE_SHOTS="$LOGS/e2e-shots" \
     node "$ROOT/web/e2e/journey.mock.mjs" || rc=$((rc + 1))
+  # Responsive + accessibility gates: 8 widths, targets, nav text at 150%, focus, reduced motion, axe in 3 themes.
+  NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$port" \
+    node "$ROOT/web/e2e/viewports.mock.mjs" || rc=$((rc + 1))
+  # Design consistency: no native select/time, no internal values in member text, tabs under the top bar, one avatar
+  # per person, content high enough on desktop (390 and 1280).
+  NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$port" \
+    node "$ROOT/web/e2e/consistency.mock.mjs" || rc=$((rc + 1))
   kill "$pid" 2>/dev/null; pkill -f "next start -p $port" 2>/dev/null; fuser -k "$port/tcp" >/dev/null 2>&1
   return $rc
 }

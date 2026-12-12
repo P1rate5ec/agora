@@ -1,123 +1,61 @@
 "use client";
-import Link from "next/link";
 import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { groups, requests } from "@/lib/api";
-import type { AiPolicy } from "@/lib/api/groups";
-import type { Connection } from "@/lib/api/requests";
 import { useQuery } from "@/lib/useApi";
 import { invalidate } from "@/lib/queryCache";
-import { Async, Avatar, PageHeader } from "@/components/ui";
-import { channelUrl, dmUrl } from "@/lib/chatLinks";
-import { config } from "@/lib/config";
-import { Glyph } from "@/components/Glyph";
+import { PageHeader } from "@/components/ui";
 import { GroupInvitations, JoinGroupForm } from "@/components/GroupMembership";
 import { MyMembershipStates } from "@/components/groups/MembershipState";
-import { AiPolicyOptIns } from "@/components/AiPolicyOptIns";
-import { ChatPrivacyNote } from "@/components/ChatPrivacyNote";
+import { NewGroupSheet } from "@/components/groups/NewGroupSheet";
+import { ConnectionRows, YourGroupRows } from "@/components/groups/InboxRows";
 import { ChatList } from "@/components/ChatList";
+import { ActionItem, BottomSheet, Fab, Skeleton } from "@/components/kit";
 import { useFeatures } from "@/lib/useFeatures";
 import { isEnabled } from "@/lib/release";
+import "@/styles/chats.css";
 
 export default function ChatsPage() {
-  return <Suspense fallback={<p className="muted" role="status">Loading…</p>}><Chats /></Suspense>;
+  return <Suspense fallback={<Skeleton variant="row" count={5} />}><Chats /></Suspense>;
 }
 
+/** Chats (M6): on phones the tabs sit under the top bar, then search + overflow, then the conversations. "New group"
+ * is the floating button on phones and the header button on desktop; "Find a group" and "Join with a link" live in the
+ * overflow sheet next to the search field. */
 function Chats() {
   const focus = useSearchParams()?.get("c") ?? null;
+  const router = useRouter();
   const gs = useQuery(["groups", "mine"], () => groups.mine());
   const dms = useQuery(["connections"], () => requests.connections());
   const [creating, setCreating] = useState(false);
+  const [joining, setJoining] = useState(false);
   const agentsOn = isEnabled(useFeatures().data, "agents");
   return (
     <>
-      <PageHeader title="Chats & groups" subtitle="Your recent conversations. They open in the Agora chat app."
-        actions={<div className="row">
-          <button type="button" className="btn btn-primary" onClick={() => setCreating((v) => !v)} aria-expanded={creating}>New group</button>
-          <Link className="btn" href="/groups/explore">Find a group</Link>
-          <a className="btn" href={config.chatUrl} target="_blank" rel="noreferrer">Open chat app</a>
+      <PageHeader title="Chats" subtitle="Your conversations and groups."
+        actions={<div className="kit-narrow-hide">
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(true)} aria-haspopup="dialog">New group</button>
         </div>} />
-      <ChatPrivacyNote />
-      <ChatList focus={focus} />
-      {creating && <NewGroupForm connections={dms.data ?? []} agentsOn={agentsOn} onCreated={() => { setCreating(false); invalidate(["groups"]); }} />}
-      <GroupInvitations onJoined={() => invalidate(["groups"])} />
-      <MyMembershipStates />
-      <section aria-labelledby="groups-h">
-        <h2 id="groups-h" className="gh" style={{ marginTop: 24 }}><Glyph k="group" />Groups</h2>
-        <Async state={gs} empty={(d) => d.length === 0}>
-          {(items) => items.map((g) => (
-            <article key={g.id} className="card spread">
-              <div>
-                <h3 style={{ margin: 0 }}><Link href={`/chats/${encodeURIComponent(g.id)}`}>{g.name}</Link></h3>
-                <span className="small muted">{g.member_count} {g.member_count === 1 ? "member" : "members"}{!agentsOn ? "" : g.ai_policy === "post" ? " · AI agents may post" : g.ai_policy === "read" ? " · AI agents read only" : " · Humans only"}</span>
-              </div>
-              {g.chat_channel_id && <a className="btn btn-sm" href={channelUrl(g.chat_channel_id)} target="_blank" rel="noreferrer">Open in chat<span className="sr-only"> ({g.name})</span></a>}
-            </article>
-          ))}
-        </Async>
-      </section>
-      <section aria-labelledby="dms-h" style={{ marginTop: 24 }}>
-        <h2 id="dms-h" className="gh"><Glyph k="person" />People you can message</h2>
-        <p className="small muted">DMs open only with people who accepted your connect request. Like group chat, they are not end-to-end encrypted.</p>
-        <Async state={dms} empty={(d) => d.length === 0}>
-          {(items) => items.map((c) => (
-            <article key={c.user_id} className="card spread">
-              <div className="row"><Avatar name={c.display_name} /><Link href={`/profile/${encodeURIComponent(c.user_id)}`}>{c.display_name}</Link></div>
-              <a className="btn btn-sm" href={dmUrl(c.conversation_id)} target="_blank" rel="noreferrer">Message<span className="sr-only"> {c.display_name}</span></a>
-            </article>
-          ))}
-        </Async>
-      </section>
-      <JoinGroupForm />
+      <ChatList focus={focus}
+        intro={<>
+          <GroupInvitations onJoined={() => invalidate(["groups"])} />
+          <MyMembershipStates />
+        </>}
+        menu={(close) => (<>
+          <ActionItem glyph="new" onClick={() => { close(); setCreating(true); }}>New group</ActionItem>
+          <ActionItem glyph="group" href="/groups/explore">Find a group</ActionItem>
+          <ActionItem glyph="send" onClick={() => { close(); setJoining(true); }}>Join with an invite link</ActionItem>
+        </>)}
+        groupsTab={(convs, q) => (
+          <YourGroupRows state={gs} conversations={convs} query={q} agentsOn={agentsOn} onNew={() => setCreating(true)} />
+        )}
+        directExtra={(convs, q) => <ConnectionRows state={dms} conversations={convs} query={q} />} />
+      <Fab label="New group" icon="new" className="chats-fab" onClick={() => setCreating(true)} />
+      <BottomSheet open={joining} onClose={() => setJoining(false)} title="Join with an invite link" size="auto" width={520}>
+        <JoinGroupForm />
+      </BottomSheet>
+      <NewGroupSheet open={creating} onClose={() => setCreating(false)} connections={dms.data ?? []} agentsOn={agentsOn}
+        onCreated={(id) => { setCreating(false); invalidate(["groups"]); router.push(`/chats/${encodeURIComponent(id)}`); }} />
     </>
-  );
-}
-
-function NewGroupForm({ connections, agentsOn, onCreated }: { connections: Connection[]; agentsOn: boolean; onCreated: () => void }) {
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [policy, setPolicy] = useState<AiPolicy>("humans_only");
-  const [picked, setPicked] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await groups.create({ name: name.trim(), description: description.trim(), ai_policy: policy, member_ids: picked });
-      onCreated();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not create the group");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <form className="card stack" onSubmit={submit} aria-labelledby="new-group-h" style={{ marginBottom: 16 }}>
-      <h2 id="new-group-h" className="gh"><Glyph k="new" />New group</h2>
-      <div className="field">
-        <label htmlFor="ng-name">Group name</label>
-        <input id="ng-name" type="text" required maxLength={200} value={name} onChange={(e) => setName(e.target.value)} />
-      </div>
-      <div className="field">
-        <label htmlFor="ng-desc">What is it for?</label>
-        <textarea id="ng-desc" maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
-      </div>
-      <fieldset className="stack">
-        <legend>Add people you are connected with</legend>
-        {connections.length === 0 ? <p className="small muted">No connections yet. You can invite people later.</p>
-          : connections.map((c) => (
-            <label key={c.user_id} className="check">
-              <input type="checkbox" checked={picked.includes(c.user_id)}
-                onChange={(e) => setPicked(e.target.checked ? [...picked, c.user_id] : picked.filter((x) => x !== c.user_id))} />
-              <span>{c.display_name}</span>
-            </label>
-          ))}
-      </fieldset>
-      {agentsOn && <AiPolicyOptIns idPrefix="ng-ai" value={policy} onChange={setPolicy} />}
-      {error && <p role="alert" className="alert alert-error">{error}</p>}
-      <div className="row"><button className="btn btn-primary btn-sm" type="submit" disabled={busy || !name.trim()}>{busy ? "Creating…" : "Create group"}</button></div>
-    </form>
   );
 }

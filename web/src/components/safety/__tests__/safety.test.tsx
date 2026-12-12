@@ -9,6 +9,7 @@ import { SafetySection } from "../SafetySection";
 import { AccountStatus } from "../AccountStatus";
 import { BlockReport } from "@/components/BlockReport";
 import AccountStatusPage from "@/app/(app)/account-status/page";
+import { chooseOption } from "@/test/select";
 
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
@@ -42,23 +43,23 @@ describe("SafetySection", () => {
     expect(await screen.findByText("Unmute done for Lin Haoran.")).toBeInTheDocument();
     expect(await screen.findByText("spoilers")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Word or phrase"), "Hot Take");
-    await user.selectOptions(screen.getByLabelText("For how long"), "7d");
+    await chooseOption(screen.getByLabelText("For how long"), "7d", user);
     await user.click(screen.getByRole("button", { name: "Mute word" }));
     expect(await screen.findByText(/Posts with "hot take" are hidden/)).toBeInTheDocument();
     expect((await safety.mutedWords()).find((w) => w.phrase === "hot take")?.expires_at).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Unmute word spoilers" }));
+    await user.click(screen.getByRole("button", { name: /^Remove ?muted word spoilers$/ }));
     await waitFor(() => expect(screen.queryByText("spoilers")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole("radio", { name: "Everyone" })).toBeChecked());
     await user.click(screen.getByRole("radio", { name: "People I share a group with" }));
     await waitFor(async () => expect((await safety.contactPrefs()).allow).toBe("groups"));
-    await user.selectOptions(screen.getByLabelText("Requests from anyone else"), "refuse");
+    await chooseOption(screen.getByLabelText("Requests from anyone else"), "refuse", user);
     await waitFor(async () => expect((await safety.contactPrefs()).outside).toBe("refuse"));
   });
 
   it("shows filtered requests on demand and never states an age", async () => {
     const user = userEvent.setup();
     const { container } = render(<SafetySection />);
-    await user.click(await screen.findByRole("button", { name: /Filtered requests \(1\)/ }));
+    await user.click(await screen.findByRole("button", { name: /Filtered requests.*restricted\s*1\b/ }));
     expect(screen.getByText("Quick question about your preprint")).toBeInTheDocument();
     expect(container.textContent ?? "").not.toMatch(/\bage\b|\b(13|18) or older|adult|minor|teen|zulip|mastodon|keycloak|jitsi/i);
   });

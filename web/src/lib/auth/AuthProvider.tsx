@@ -6,6 +6,7 @@ import {
 import { config } from "@/lib/config";
 import { buildAuthorizeUrl, logoutUrl } from "./oidc";
 import { startAutoRefresh } from "./tokens";
+import { mockSignedOut } from "./mockSwitch";
 
 interface AuthState {
   session: Session | null;
@@ -26,8 +27,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    // Mock mode without dev auth still needs a session so screens render: sign in as the fixture user.
-    if (!getSession() && config.mock && !config.devAuth) setSession(devSession("u_ada:moderator"));
+    // Mock mode without dev auth still needs a session so screens render: sign in as the fixture user, unless this
+    // tab asked to see the signed-out screens (`?mock=signedout`, mock mode only: see ./mockSwitch).
+    const stayOut = mockSignedOut();
+    if (!getSession() && config.mock && !config.devAuth && !stayOut) setSession(devSession("u_ada:moderator"));
     // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage is only readable after mount
     setReady(true);
     return startAutoRefresh();

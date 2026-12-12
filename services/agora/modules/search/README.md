@@ -4,13 +4,26 @@ One search box for members: people, groups, posts, papers and the member's own c
 
 ## Route (`/v1/search`)
 `GET /search?q=&type=all|people|groups|posts|papers|messages&limit=1..50` (MemberHuman: humans who passed the age check;
-AI agents get 403). Rate limited to 60 searches a minute per member (moderation's `allow_action` when present, else in-process); 429 above.
-Response: `{query, type, results: [{type, id, title, snippet, url, score, ...}], counts: {type: n}, unavailable: {type: reason}}`.
-Queries shorter than 2 characters return nothing. With `type=all` each type gives at most 5 results, merged by score.
+AI agents get 403). Rate limited to 60 searches a minute per member (moderation's `allow_action` when present, else the
+core in-process limiter); 429 above. People searches (type `people`, or the people part of `all`) also count against
+`limits.PEOPLE_PER_MINUTE` (20) a minute on the app's shared core limiter (Redis when configured; keys are HMACs of the
+member id) and `limits.PEOPLE_PER_DAY` (400) a day (moderation's DB window): over either, type `people` answers 429
+and type `all` lists `people` under `unavailable` (pen test #3).
+Response: `{query, type, results: [{type, id, title, snippet, url, score, ...}], counts: {type: n}, totals: {type: {count, more}}, unavailable: {type: reason}}`.
+`counts` = how many results of that type are in `results`. `totals` = how many match, not limited by the per-type
+limit: exact up to 100 for groups, posts, questions, papers and messages (`more: true` = "100+"; each source also
+reads a bounded candidate set, so `more` means "at least"); people are bucketed at 20 (`{count: 20, more: true}` =
+"20+", the people search's own cap), so a count never tells more about the member list than a result page. A type in
+`unavailable` has no `totals` entry.
+Queries shorter than 3 characters return nothing (pen test #3), except a single two-letter word, which finds only members whose shown name has that exact whole word ("Li", "Wu"; people only, no prefix, profile-text or meaning-based matching; review L2). At most `people.MAX_PEOPLE` (20) people per query,
+whatever `limit` says; there is no paging past it. With `type=all` each type gives at most 5 results, merged by score.
 `url` is a web route (`/profile/{id}`, `/chats/{group_id}`, `/chats`, `/home?status={id}`), except papers (`https://doi.org/...`
 or the source's URL). Snippets are plain text; clients escape them. Extras: groups `member`, `state`, papers `year`, `doi`, `mine`.
 
 ## Privacy rules
+- **Name walk (pen test #3)**: members can find each other by name, but a name matches only on whole words (every
+  query word is a word of the name: "ada", "lovelace", "ada lovelace"; never "lov") unless the viewer may see at
+  least one research field of that profile (bio, fields, methods, topics, open questions, goals: `people.discoverable`).
 - **People**: active humans whose account name or visible profile matches (`profile.api.visible_profile` for the viewer:
   a field the owner hid never produces a hit, it is only a read-only prefilter), plus `matching.api.search_people`
   meaning-based hits (the snippet still comes from the visible profile, never from the matcher's `why`). Blocks hide
@@ -38,7 +51,8 @@ Cross-module reads that have no `api.py` function yet (read-only, lazy, tolerant
 modules' `api.py`; swap when they exist.
 
 ## api.py
-`search(db, viewer_id, q, kind="all", limit=20) -> dict` (same rules as the route, no rate limit).
+`search(db, viewer_id, q, kind="all", limit=20) -> dict` (same rules as the route, no rate limit; the result cap and
+the name rule apply).
 
 ## Events
 Publishes nothing, consumes nothing.

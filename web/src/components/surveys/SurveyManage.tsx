@@ -1,4 +1,5 @@
 "use client";
+import { formatAbsolute } from "@/lib/format";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { QUESTION_LABELS, money, surveys, type OwnedSurvey, type PublishResult } from "@/lib/api/surveys";
@@ -59,7 +60,7 @@ export function SurveyManage({ survey, onChange }: { survey: OwnedSurvey; onChan
           {s.sponsored && <div><dt>Review</dt><dd>{s.review_status ? <StatusTag status={s.review_status} /> : "Not submitted"}{s.review_reason ? ` · ${s.review_reason.replace(/_/g, " ")}` : ""}{s.review_note ? `: ${s.review_note}` : ""}</dd></div>}
           {reach.data && <div><dt>Likely reach</dt><dd>{reach.data.reach} opted-in members</dd></div>}
           <div><dt>Results shown after</dt><dd>{s.min_k} answers</dd></div>
-          {s.closes_at && <div><dt>{s.status === "closed" ? "Closed" : "Closes"}</dt><dd>{new Date(s.closes_at).toLocaleString()}</dd></div>}
+          {s.closes_at && <div><dt>{s.status === "closed" ? "Closed" : "Closes"}</dt><dd>{formatAbsolute(s.closes_at)}</dd></div>}
           {s.audience === "agora" && <div><dt>Data kept</dt><dd>{s.retention_days} days after closing{s.raw_export ? " · anonymous rows downloadable" : ""}</dd></div>}
           <div><dt>Reactions</dt><dd>{s.likes} likes · {s.dislikes} dislikes</dd></div>
         </dl>

@@ -6,12 +6,17 @@ import { AccessibilitySection } from "../AccessibilitySection";
 import { FOCUS_SEARCH_EVENT, Shortcuts, isTyping } from "../Shortcuts";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
-import SettingsPage from "@/app/(app)/settings/page";
+import { SettingsSectionBody } from "@/components/settings/SettingsSection";
+import type { SectionId } from "@/components/settings/sections";
+
+const ALL: SectionId[] = ["account", "papers", "privacy", "feed", "notifications", "appearance", "safety", "data", "help"];
+const SettingsPage = () => <>{ALL.map((id) => <SettingsSectionBody key={id} id={id} />)}</>;
 import { AppShell } from "@/components/AppShell";
 import { setMockFeatures } from "@/lib/api/mock/features";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { devSession, setSession } from "@/lib/auth/session";
 import { LANG_KEY } from "@/lib/i18n";
+import { chooseOption } from "@/test/select";
 
 const push = vi.fn();
 vi.mock("next/link", () => ({
@@ -63,7 +68,7 @@ describe("accessibility preferences", () => {
     const card = screen.getByRole("region", { name: "Accessibility" });
     expect(card).toHaveAttribute("id", "accessibility");
     await user.click(screen.getByLabelText("Larger"));
-    await user.selectOptions(screen.getByLabelText("Motion"), "reduce");
+    await chooseOption(screen.getByLabelText("Motion"), "reduce", user);
     await user.click(screen.getByLabelText("Higher contrast"));
     await user.click(screen.getByLabelText("Underline links"));
     await user.click(screen.getByLabelText(/Always show focus outlines/));
@@ -149,10 +154,14 @@ describe("settings and shell", () => {
     render(<AuthProvider><SettingsPage /></AuthProvider>);
     expect(await screen.findByRole("heading", { name: "Privacy and visibility" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "AI" })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Notifications" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "What notifies you" })).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Your data" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Language" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Accessibility" })).toBeInTheDocument();
+    // Deleting is a staged flow behind one row (M69): the delete-now button is only in its sheet, disabled until typed.
+    expect(screen.queryByRole("button", { name: "Delete my account now" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Delete your account/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Delete now/ }));
     expect(screen.getByRole("button", { name: "Delete my account now" })).toBeDisabled();
   });
 
@@ -163,6 +172,8 @@ describe("settings and shell", () => {
     render(<AuthProvider><SettingsPage /></AuthProvider>);
     expect(await screen.findByRole("heading", { name: "Confidentialité et visibilité" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Accessibilité" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /Supprimer votre compte/ }));
+    await user.click(screen.getByRole("button", { name: /Supprimer maintenant/ }));
     await user.type(await screen.findByLabelText(/tapez SUPPRIMER/), "SUPPRIMER");
     expect(screen.getByRole("button", { name: "Supprimer mon compte maintenant" })).toBeEnabled();
   });
@@ -172,7 +183,9 @@ describe("settings and shell", () => {
     const user = userEvent.setup();
     const { unmount } = render(<AuthProvider><AppShell><p>content</p></AppShell></AuthProvider>);
     await screen.findByText("content");
-    expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main");
+    expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#content");
+    expect(screen.getByRole("link", { name: "Skip to search" })).toHaveAttribute("href", "/search");
+    await user.click(screen.getAllByRole("button", { name: "Account" })[0]!);
     await user.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
     expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
     unmount();
@@ -181,7 +194,9 @@ describe("settings and shell", () => {
     await screen.findByText("contenu");
     expect(screen.getByRole("link", { name: "Paramètres" })).toHaveAttribute("href", "/settings");
     // The Chats item may carry its unread badge ("… 3 non lues"), part of its accessible name.
-    expect(screen.getByRole("link", { name: /^Clavardage et groupes/ })).toBeInTheDocument();
+    // One label per destination (S16): the sidebar and the bottom nav both say "Messages".
+    expect(within(screen.getByRole("navigation", { name: "Principale" })).getByRole("link", { name: /^Messages/ })).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Navigation principale" })).getByRole("link", { name: /^Messages/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Se déconnecter" })).toBeInTheDocument();
   });
 });

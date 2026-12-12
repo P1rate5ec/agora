@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { CARD_CURRENCIES, escrow, SATS_PER_BTC } from "@/lib/api/escrow";
@@ -7,6 +8,7 @@ import { PageHeader, EmptyState, StatusTag } from "@/components/ui";
 import { Notices, PreviewTag } from "@/components/FeatureScreen";
 import { money } from "@/components/escrow/DealCard";
 import { featureBySlug } from "@/lib/features";
+import { Skeleton, ErrorState } from "@/components/kit";
 
 export default function EscrowPage() {
   const f = featureBySlug("escrow")!;
@@ -45,13 +47,13 @@ export default function EscrowPage() {
           <div className="field"><label htmlFor="d-title">Title</label><input id="d-title" name="title" type="text" required /></div>
           <div className="field"><label htmlFor="d-seller">Seller (user id)</label><input id="d-seller" name="seller_id" type="text" required /></div>
           <div className="field"><label htmlFor="d-deliv">Deliverable</label><textarea id="d-deliv" name="deliverable" required /></div>
-          <div className="field"><label htmlFor="d-check">Check</label><select id="d-check" name="check"><option value="buyer_accepts">Buyer accepts</option><option value="tests_pass">Tests pass</option><option value="hash_matches">File hash matches</option></select></div>
+          <div className="field"><label htmlFor="d-check">Check</label><Select id="d-check" name="check" options={[{ value: "buyer_accepts", label: "Buyer accepts" }, { value: "tests_pass", label: "Tests pass" }, { value: "hash_matches", label: "File hash matches" }]} /></div>
           <div className="field"><label htmlFor="d-lic">Licence terms</label><input id="d-lic" name="licence" type="text" defaultValue="CC-BY-4.0" /></div>
           <div className="field"><label htmlFor="d-arb">Named arbiter (user id, no ties to either side)</label><input id="d-arb" name="arbiter_id" type="text" /></div>
           <div className="row">
-            <div className="field"><label htmlFor="d-rail">Payment</label><select id="d-rail" name="rail" value={rail} onChange={(e) => setRail(e.target.value as "card" | "crypto")}><option value="card">Card (payment on acceptance)</option><option value="crypto">Bitcoin (2-of-3, non-custodial)</option></select></div>
+            <div className="field"><label htmlFor="d-rail">Payment</label><Select id="d-rail" name="rail" value={rail} onChange={(v) => setRail(v as "card" | "crypto")} options={[{ value: "card", label: "Card (payment on acceptance)" }, { value: "crypto", label: "Bitcoin (2-of-3, non-custodial)" }]} /></div>
             {rail === "card"
-              ? <div className="field"><label htmlFor="d-cur">Currency</label><select id="d-cur" name="currency" defaultValue="USD">{CARD_CURRENCIES.map((c) => <option key={c}>{c}</option>)}</select></div>
+              ? <div className="field"><label htmlFor="d-cur">Currency</label><Select id="d-cur" name="currency" defaultValue="USD" options={CARD_CURRENCIES.map((c) => ({ value: String(c), label: c }))} /></div>
               : <div className="field"><span className="small muted">Bitcoin deals are in BTC; each side and the arbiter register their own wallet key on the deal.</span></div>}
           </div>
           <div className="field"><label htmlFor="d-ms">Milestones (one per line: description | amount in {rail === "crypto" ? "BTC" : "the currency"})</label><textarea id="d-ms" name="milestones" required key={rail} defaultValue={rail === "crypto" ? "Draft | 0.001\nFinal | 0.002" : "Draft | 100\nFinal | 200"} /></div>
@@ -60,8 +62,8 @@ export default function EscrowPage() {
       )}
       <section className="card" aria-label="Deals">
         <h2>Your deals</h2>
-        {deals.error ? <p role="alert" className="alert alert-error">{deals.error}</p>
-          : deals.loading || !deals.data ? <p className="muted">Loading…</p>
+        {deals.error ? <ErrorState message={deals.error} onRetry={deals.reload} />
+          : deals.loading || !deals.data ? <Skeleton variant="row" count={3} label="Loading deals" />
           : deals.data.length === 0 ? <EmptyState />
           : (
             <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>

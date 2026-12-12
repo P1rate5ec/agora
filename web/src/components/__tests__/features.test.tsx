@@ -67,8 +67,9 @@ describe("group-scoped lists", () => {
   it("loads the lists after a group is picked (no crash on the placeholder)", async () => {
     render(<FeatureScreen feature={featureBySlug("near-miss")!} />);
     const picker = await screen.findByLabelText("Group");
-    await vi.waitFor(() => expect(picker.querySelectorAll("option").length).toBeGreaterThan(1));
-    await userEvent.selectOptions(picker, (picker.querySelectorAll("option")[1] as HTMLOptionElement).value);
+    await userEvent.click(picker);
+    await vi.waitFor(() => expect(screen.getAllByRole("option").length).toBeGreaterThan(1));
+    await userEvent.click(screen.getAllByRole("option")[1]!);
     expect((await screen.findAllByText("Nothing here yet.")).length).toBe(2);
   });
   it("probes flagged features with a list that needs no group", async () => {

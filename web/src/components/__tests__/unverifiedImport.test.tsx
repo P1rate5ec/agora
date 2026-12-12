@@ -43,6 +43,19 @@ describe("UnverifiedImportCard", () => {
     expect(screen.getByLabelText("Your name")).toBeInTheDocument();
   });
 
+  it("inside the onboarding form, Search and Enter never submit the outer form", async () => {
+    const user = userEvent.setup();
+    const outer = vi.fn((e: { preventDefault: () => void }) => e.preventDefault());
+    render(<form onSubmit={outer}><UnverifiedImportCard /></form>);
+    const name = await screen.findByLabelText("Your name");
+    await user.type(name, "Ada");
+    await user.click(screen.getByRole("button", { name: "Search" }));
+    expect(await screen.findByText("Ada Okafor")).toBeInTheDocument();
+    await user.type(name, "{enter}");
+    expect(outer).not.toHaveBeenCalled();
+    expect(document.querySelectorAll("form form")).toHaveLength(0);
+  });
+
   it("shows an empty state, and an error with a working retry", async () => {
     const user = userEvent.setup();
     render(<UnverifiedImportCard />);

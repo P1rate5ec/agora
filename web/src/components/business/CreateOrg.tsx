@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { business, CATEGORY_LABEL, STAGE_LABEL, type Category, type OrgKind } from "@/lib/api/business";
@@ -30,13 +31,9 @@ export function CreateOrg() {
         <div className="field"><label htmlFor="org-name">Name</label>
           <input id="org-name" type="text" required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div className="field"><label htmlFor="org-kind">Type</label>
-          <select id="org-kind" value={kind} onChange={(e) => setKind(e.target.value as OrgKind)}>
-            <option value="startup">Startup (free listing)</option><option value="business">Business (paid)</option>
-          </select></div>
+          <Select id="org-kind" value={kind} onChange={(v) => setKind(v as OrgKind)} options={[{ value: "startup", label: "Startup (free listing)" }, { value: "business", label: "Business (paid)" }]} /></div>
         <div className="field"><label htmlFor="org-stage">Stage</label>
-          <select id="org-stage" value={stage} onChange={(e) => setStage(e.target.value)}>
-            {Object.entries(STAGE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-          </select></div>
+          <Select id="org-stage" value={stage} onChange={(v) => setStage(v)} options={Object.entries(STAGE_LABEL).map(([k, v]) => ({ value: String(k), label: v }))} /></div>
       </div>
       <div className="field"><label htmlFor="org-tagline">One line about you</label>
         <input id="org-tagline" type="text" maxLength={200} value={tagline} onChange={(e) => setTagline(e.target.value)} /></div>

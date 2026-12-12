@@ -45,9 +45,28 @@ export interface ReputationSettings {
   under_review: boolean;
   visibility_levels: RankVisibility[];
 }
+/** Like a Reddit profile: post and comment Radiants (from votes), awards received and given, confirmed help. */
+export interface RadiantBreakdown {
+  post: number;
+  comment: number;
+  awardee: number;
+  awarder: number;
+  help: number;
+  total: number;
+}
+/** Badge next to a name (Reddit-flair style); null when the member hides it. */
+export interface Flair {
+  tier: string;
+  level: string;
+  step: number;
+  name: string;
+  /** Same as `name` (the forum reads this key). */
+  label?: string;
+}
 export interface MyReputation {
   user_id: string;
   rank: Rank;
+  radiants: RadiantBreakdown;
   recent: Credit[];
   awards: Award[];
   chronons: number;
@@ -62,6 +81,7 @@ export interface PublicRank {
   visible: boolean;
   under_review?: boolean;
   rank?: Pick<Rank, "tier" | "level" | "name" | "step" | "steps" | "parsecs"> | null;
+  radiants?: Pick<RadiantBreakdown, "post" | "comment" | "total">;
   awards?: Award[];
 }
 export interface Ladder {
@@ -78,7 +98,7 @@ export interface Ladder {
 }
 
 export const RANK_VISIBILITY: { value: RankVisibility; label: string }[] = [
-  { value: "public", label: "Public" },
+  { value: "public", label: "All members" },
   { value: "connections", label: "Connections only" },
   { value: "private", label: "Just me" },
 ];
@@ -98,6 +118,7 @@ const SOURCES: Record<string, string> = {
   "award.vault": "The Vault",
   "award.seldon_crisis": "Seldon Crisis",
   "award.whisper_ship": "The Whisper-Ship",
+  "awarder.peer": "You gave a peer award",
 };
 export function sourceLabel(event: string): string {
   return SOURCES[event] ?? event.replace(/[._]/g, " ");
@@ -109,7 +130,10 @@ export const reputation = {
   me: () => http.get<MyReputation>("/reputation/me"),
   settings: () => http.get<ReputationSettings>("/reputation/settings"),
   setVisibility: (rank_visibility: RankVisibility) => http.put<ReputationSettings>("/reputation/settings", { rank_visibility }),
+  /** Everything Agora holds about your reputation, as JSON. Needs a recent sign-in: 401 `reauth_required` otherwise. */
+  exportMine: () => http.get<unknown>("/reputation/me/export"),
   user: (userId: string) => http.get<PublicRank>(`/reputation/user/${e(userId)}`),
+  flair: (ids: string[]) => http.get<{ items: Record<string, Flair | null> }>("/reputation/flair", { ids: ids.join(",") }),
   giveAward: (body: { kind: AwardKind; receiver_id: string; group_id?: string; target_kind?: string; target_id?: string; note?: string }) =>
     http.post<Award>("/reputation/awards", body),
   setAwardVisible: (id: string, visible: boolean) => http.post<Award>(`/reputation/awards/${e(id)}/visibility`, { visible }),

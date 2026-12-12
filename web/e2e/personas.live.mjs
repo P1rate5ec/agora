@@ -115,7 +115,10 @@ async function onboard(m, p) {
   await add("Fields", ["Ecology"]);
   await add("Methods", ["Network analysis", "Bayesian inference"]);
   await add("Topics", ["mycorrhizal networks", "soil fungi"]);
-  await page.locator("#career").selectOption(p.career);
+  // Career stage is a kit Select (role=combobox button + listbox), not a native <select>
+  const career = page.locator("#career");
+  await career.click();
+  await page.locator(`[id="${await career.getAttribute("aria-controls")}"] [role=option][data-value="${p.career}"]`).click();
   await next(); await title("What you are looking for");
   await page.getByLabel("collaborator").check();
   await next(); await title("Privacy and papers");
@@ -237,9 +240,11 @@ async function poll(fn, ok, tries = 20, wait = 3000) {
 /** Settings > Connect your feed (the feed engine's consent through Keycloak), as in mvp.live.mjs. */
 async function connectFeed(m) {
   const { page } = m;
-  await page.goto(`${WEB}/settings`);
+  // Settings > Account; the engine's return lands on /settings?feed=..., which the app forwards to /settings/account?feed=...
+  const back = () => page.url().startsWith(WEB) && /^\/settings(\/account)?$/.test(new URL(page.url()).pathname) && new URL(page.url()).searchParams.has("feed");
+  await page.goto(`${WEB}/settings/account`);
   await page.getByRole("button", { name: "Connect your feed" }).click();
-  for (let i = 0; i < 16 && !page.url().startsWith(`${WEB}/settings?feed=`); i++) {
+  for (let i = 0; i < 16 && !back(); i++) {
     await page.waitForLoadState("load").catch(() => undefined);
     await page.waitForTimeout(1000);
     const u = new URL(page.url());
@@ -248,7 +253,7 @@ async function connectFeed(m) {
     else if (page.url().startsWith(KC) && (await page.locator("#username").count())) await kcFill(page, m);
     else if (u.host === SOCIAL && u.pathname.startsWith("/oauth/authorize") && (await authorize.count())) await authorize.click();
   }
-  check(page.url().startsWith(`${WEB}/settings?feed=linked`), `feed link did not come back linked: ${page.url()}`);
+  check(back() && new URL(page.url()).searchParams.get("feed") === "linked", `feed link did not come back linked: ${page.url()}`);
 }
 
 const expectGate = (ev, r, want) => {
@@ -361,15 +366,25 @@ await step("c4", "stranger: password reset from the chat sign-in ends DENIED", a
   await tab.waitForLoadState("load");
   const cont = tab.getByRole("link", { name: /click here|proceed/i });
   if (await cont.count()) await cont.first().click();
-  await tab.locator("#password-new").waitFor({ timeout: 15000 });
-  stranger.password = `${PASSWORD}Rs1!`;
-  await tab.fill("#password-new", stranger.password);
-  await tab.fill("#password-confirm", stranger.password);
-  await tab.locator("input[type=submit], button[type=submit]").first().click();
-  await tab.waitForLoadState("load");
-  await tab.waitForTimeout(2000);
-  const t = (await text(tab)).replace(/\s+/g, " ").slice(0, 160);
-  ev.push(`after new password: ${tab.url()} "${t}" (${await shot(tab, "stranger-reset-end")})`);
+  // Two safe endings. (a) The sign-in service refuses the reset link itself for an account the gate does not let in
+  // ("Access denied" at the action-token page; seen on the test server 2026-12-12). (b) It lets the stranger set a
+  // new password and the gate refuses them afterwards. Anything else fails.
+  const form = await tab.locator("#password-new").waitFor({ timeout: 15000 }).then(() => true, () => false);
+  let t;
+  if (form) {
+    stranger.password = `${PASSWORD}Rs1!`;
+    await tab.fill("#password-new", stranger.password);
+    await tab.fill("#password-confirm", stranger.password);
+    await tab.locator("input[type=submit], button[type=submit]").first().click();
+    await tab.waitForLoadState("load");
+    await tab.waitForTimeout(2000);
+    t = (await text(tab)).replace(/\s+/g, " ").slice(0, 160);
+    ev.push(`after new password: ${tab.url()} "${t}" (${await shot(tab, "stranger-reset-end")})`);
+  } else {
+    t = (await text(tab)).replace(/\s+/g, " ").slice(0, 200);
+    ev.push(`reset link refused before the new-password form: ${tab.url().split("?")[0]} "${t}" (${await shot(tab, "stranger-reset-end")})`);
+    check(/denied/i.test(t), `reset link reached neither the new-password form nor a refusal: "${t}"`);
+  }
   const strangerCtx = { ...stranger, context: ctx, role: "stranger-reset" };
   const chat = await engineSession(strangerCtx, "chat");
   ev.push(`chat session after reset: ${j(chat.status)}`);
@@ -484,9 +499,11 @@ await step("d6", "chat: no direct message adult -> teen (or teen -> adult); teen
   } else ev.push("adult group has no chat channel: mention not tried");
   S.teenListed = listed;
 });
-await step("d6b", "chat: the teen is not listed in an unconnected adult's chat member directory", async (ev) => {
-  ev.push(`listed: ${S.teenListed}`);
-  check(S.teenListed === false, "the teen's name is in the chat directory of every member");
+// Decided by the founder on 2026-12-10: members see the full chat member list and can find each other by name, younger
+// members included. So this step records what the directory shows and no longer fails on a listed name.
+await step("d6b", "chat: the member directory lists every member (decided 2026-12-10); recorded, not judged", async (ev) => {
+  ev.push(`younger member listed for an unconnected adult: ${S.teenListed}`);
+  check(typeof S.teenListed === "boolean", "the directory lookup did not run");
 });
 await step("d7", "feed: a teen who opens the feed site directly (not linked in Agora) is held within one sweep", async (ev) => {
   const tf = await engineSignIn(teen, "feed", "d");

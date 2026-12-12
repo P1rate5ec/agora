@@ -1,4 +1,5 @@
 "use client";
+import { formatDay } from "@/lib/format";
 import { useEffect, useState } from "react";
 import { vault } from "@/lib/api";
 import type { KeyFingerprint } from "@/lib/api/vault";
@@ -73,7 +74,7 @@ export function KeyCheck({ userId, name, myPublicKey, onState }: { userId: strin
         </p>
       )}
       {!changed && info.recently_changed && (
-        <p role="alert" className="alert alert-warning">{name} changed their vault key {info.changed_at ? `on ${new Date(info.changed_at).toLocaleDateString()}` : "recently"}. Compare the safety number with them before sharing.</p>
+        <p role="alert" className="alert alert-warning">{name} changed their vault key {info.changed_at ? `on ${formatDay(info.changed_at)}` : "recently"}. Compare the safety number with them before sharing.</p>
       )}
       <div className="small">
         Safety number with {name}{verified ? " (verified)" : ""}:

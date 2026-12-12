@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { GroupAdminPanel, GroupInvitations, JoinGroupForm } from "../GroupMembership";
+import { GroupInvitations, InviteConnection, JoinGroupForm, JoinRequests } from "../GroupMembership";
+import { InviteLinks } from "../groups/InviteLinks";
 import { groups, requests } from "@/lib/api";
 import { search } from "@/lib/api/search";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
+import { chooseOption } from "@/test/select";
 
 beforeEach(() => { setMockMode(true); resetMock(); });
 afterEach(() => { setMockMode(null); vi.restoreAllMocks(); });
@@ -71,8 +73,7 @@ describe("group membership", () => {
     expect(join).toHaveBeenCalledWith("0123456789abcdef0123456789abcdef", "");
   });
   it("shows admins signed invite links, not a raw id (private group; plan Phase 2 item 5)", async () => {
-    vi.spyOn(requests, "connections").mockResolvedValue([]);
-    const { container } = render(<GroupAdminPanel groupId="g1" members={[]} onChange={() => {}} />);
+    const { container } = render(<InviteLinks groupId="g1" />);
     expect(screen.getByRole("button", { name: "Create link" })).toBeInTheDocument();
     expect(container.textContent).not.toContain("/join/g1");
   });
@@ -81,9 +82,8 @@ describe("group membership", () => {
     vi.spyOn(groups, "joinRequests").mockResolvedValue([{ id: "r1", user_id: "u_cy", display_name: "Cy", note: "hi", created_at: "" }]);
     const invite = vi.spyOn(groups, "invite").mockResolvedValue({});
     const decide = vi.spyOn(groups, "decideJoin").mockResolvedValue({});
-    render(<GroupAdminPanel groupId="g1" members={[]} onChange={() => {}} />);
-    await screen.findByRole("option", { name: "Bea" });
-    await userEvent.selectOptions(screen.getByLabelText("Connection to invite"), "u_bea");
+    render(<><InviteConnection groupId="g1" members={[]} /><JoinRequests groupId="g1" onChange={() => {}} /></>);
+    await vi.waitFor(() => chooseOption(screen.getByLabelText("Connection to invite"), "u_bea"));
     await userEvent.click(screen.getByRole("button", { name: "Invite" }));
     expect(invite).toHaveBeenCalledWith("g1", "u_bea");
     await userEvent.click(await screen.findByRole("button", { name: "Approve" }));

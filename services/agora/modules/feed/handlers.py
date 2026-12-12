@@ -18,3 +18,11 @@ def on_status(db: Session, payload: dict[str, Any]) -> None:
 def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
     if payload.get("user_id"):
         api.delete_user_data(db, payload["user_id"])
+
+
+@subscribe("account.feed_linked")
+def on_feed_linked(db: Session, payload: dict[str, Any]) -> None:
+    if payload.get("user_id"):
+        from . import reconnect
+
+        reconnect.clear(db, payload["user_id"])

@@ -42,7 +42,7 @@ Colours, fonts, favicons, the organization icon and the feed engine's custom CSS
 - Production (`infra/docker-compose.yml`, `infra/caddy/Caddyfile`): new `engine-edge` service (nginx,
   `edge/production.conf`); Caddy sends `chat.<domain>` to `engine-edge:8081` and `social.<domain>` (except streaming) to
   `engine-edge:8082`. Zulip gets the same three settings and the catalog mount; Mastodon web + sidekiq get the locale
-  and mailer mounts. The Zulip e-mail template mount is **commented out** until regenerated for 12.3 (LIVE-073).
+  and mailer mounts. The Zulip e-mail template mount is **commented out** until regenerated for 12.6 (LIVE-073).
   Deploy order: `infra/branding/scripts/build-edge.sh`, `docker compose up`, then
   `ZULIP_URL=https://chat.<domain> ZULIP_HOST= ZULIP_EMAIL=<owner> ZULIP_API_KEY=<key> MASTODON_CONTAINER=<project>-mastodon-web-1 infra/engine-brand/apply.sh`.
 - Engine mail (where it goes): in production both engines send **only** through the operator's own SMTP server from

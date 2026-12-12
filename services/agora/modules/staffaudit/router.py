@@ -8,7 +8,7 @@ from agora.core.auth import Principal, require_admin, require_human, require_mod
 from agora.core.db import get_db
 from agora.core.errors import Forbidden
 
-from . import service
+from . import outbox_admin, service
 
 router = APIRouter(prefix="/staffaudit", tags=["staffaudit"])
 
@@ -66,3 +66,16 @@ def approve(grant_id: str, p: Principal = Depends(staff_human), db: Session = De
 @router.post("/break-glass/{grant_id}/deny")
 def deny(grant_id: str, p: Principal = Depends(staff_human), db: Session = Depends(get_db)) -> dict:
     return service.grant_view(service.decide_grant(db, p, grant_id, False))
+
+
+@router.get("/outbox/dead")
+def dead_letters(p: Principal = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+    """Dead side-effect rows by kind: count, oldest, whether replay is allowed. No payloads, no keys."""
+    out = outbox_admin.dead_counts(db)
+    return {"total": sum(r["dead"] for r in out), "kinds": out}
+
+
+@router.post("/outbox/dead/{item_id}/replay")
+def replay_dead(item_id: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+    """Put one dead item back to pending (audited). Money kinds answer 409: quarantined."""
+    return outbox_admin.replay(db, p, item_id)

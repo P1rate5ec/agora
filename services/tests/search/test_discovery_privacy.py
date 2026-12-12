@@ -77,4 +77,4 @@ def test_block_lookup_failure_makes_groups_and_posts_unavailable(client, db, mak
     monkeypatch.setattr(mod_api, "blocked_ids", broken)
     body = _search(client, me, "kelp", "all")
     assert not [r for r in body["results"] if r["type"] in ("groups", "posts", "papers")]
-    assert {"groups", "posts", "papers"} <= set(body["unavailable"])
+    assert {"groups", "posts", "papers", "questions"} <= set(body["unavailable"])

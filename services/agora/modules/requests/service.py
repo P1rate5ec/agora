@@ -62,8 +62,25 @@ def connection_details(db: Session, user_id: str) -> list[dict]:
         if c.request_id:
             conv = db.execute(select(Interview.conversation_id).where(
                 Interview.request_id == c.request_id, Interview.kind == "pair")).scalars().first()
-        out.append({"user_id": other, "display_name": _name(db, other), "conversation_id": conv})
+        out.append({"user_id": other, "display_name": _name(db, other), "conversation_id": conv,
+                    "headline": _headline(db, other, user_id), "connected_at": c.created_at})
     return out
+
+
+def _headline(db: Session, other_id: str, viewer_id: str) -> str | None:
+    """Career stage and up to two fields, only what the viewer may see (profile.api.visible_profile); None if hidden."""
+    try:
+        from agora.modules.profile import api as profile_api
+
+        visible = profile_api.visible_profile(db, other_id, viewer_id)
+    except ImportError:  # profile module missing (parallel build)
+        return None
+    if not visible:
+        return None
+    stage = str(visible.get("career_stage") or "").replace("_", " ")
+    fields = ", ".join(str(f) for f in (visible.get("fields") or [])[:2])
+    line = " · ".join(x for x in (stage[:1].upper() + stage[1:], fields) if x)
+    return line or None
 
 
 def my_interviews(db: Session, user_id: str) -> list[dict]:
@@ -281,7 +298,7 @@ def accept(db: Session, request_id: str, user_id: str) -> tuple[ConnectRequest, 
     for uid, other in ((req.from_user_id, req.to_user_id), (req.to_user_id, req.from_user_id)):
         notify(db, uid, "request_accepted", "You are connected",
                f"You and {_name(db, other)} are connected. Your intro chat is open.",
-               {"request_id": req.id, "interview_id": iv.id})
+               {"request_id": req.id, "interview_id": iv.id, "other_user_id": other})
     events.publish(db, "request.accepted", {"request_id": req.id, "from_user_id": req.from_user_id,
                                             "to_user_id": req.to_user_id, "interview_id": iv.id})
     return req, iv

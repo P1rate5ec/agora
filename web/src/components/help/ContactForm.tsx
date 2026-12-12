@@ -1,6 +1,8 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import Link from "next/link";
 import { useState } from "react";
+import { Skeleton } from "@/components/kit";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import {
   CATEGORY_LABELS, PRIVACY_KINDS, PRIVACY_KIND_LABELS, SUPPORT_CATEGORIES, support,
@@ -42,7 +44,7 @@ export function ContactForm() {
     }
   }
 
-  if (!ready) return <p className="muted" aria-live="polite">Loading…</p>;
+  if (!ready) return <Skeleton variant="field" count={3} />;
   if (done) return <p role="status" className="alert">{done} <Link href="/help">Back to help</Link></p>;
 
   return (
@@ -56,10 +58,7 @@ export function ContactForm() {
       {signedIn ? (
         <div className="field">
           <label htmlFor="ct-cat">Topic</label>
-          <select id="ct-cat" value={category} onChange={(e) => setCategory(e.target.value as SupportCategory)} required>
-            <option value="">Choose a topic</option>
-            {SUPPORT_CATEGORIES.map((c) => <option key={c} value={c}>{CATEGORY_LABELS[c]}</option>)}
-          </select>
+          <Select id="ct-cat" value={category} onChange={(v) => setCategory(v as SupportCategory)} required options={[{ value: "", label: "Choose a topic" }, ...SUPPORT_CATEGORIES.map((c) => ({ value: String(c), label: CATEGORY_LABELS[c] }))]} />
           {category === "safety" && (
             <span className="hint">To report a specific person or post, use the report button next to it. If you’re in danger, contact local emergency services.</span>
           )}

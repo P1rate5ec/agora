@@ -1,52 +1,85 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { Suggestion } from "@/lib/api/matching";
-import { Avatar, Tags } from "./ui";
+import { Avatar, useDragDismiss } from "@/components/kit";
+import { Glyph } from "./Glyph";
+import { ConnectSheet } from "./ConnectSheet";
 
-export function SuggestionCard({ s, onSave, onSkip, onConnect }: {
+export type LeaveDir = "left" | "right" | "up";
+const SWIPE_AT = 96;
+
+/** One research-match suggestion: who they are, why you match (the hero line), and Connect / Save / Skip.
+ * With `swipe` (the phone card stack) the card follows a finger. The gesture maps to the primary action, like the
+ * buttons: right = Connect, which always opens the note sheet first (the card springs back; nothing is sent without
+ * the member pressing Send), left = Skip. Save stays a button. Every action is a button too, so mouse, keyboard and
+ * screen reader users never need the gesture. Shows only what the API returned (never the match score). */
+export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, leaving = null, behind = false }: {
   s: Suggestion;
   onSave: (s: Suggestion) => void;
   onSkip: (s: Suggestion) => void;
   onConnect: (s: Suggestion, note: string) => void;
+  swipe?: boolean;
+  leaving?: LeaveDir | null;
+  /** A card waiting under the top one in the stack: shown, but not reachable until it comes to the front. */
+  behind?: boolean;
 }) {
   const [composing, setComposing] = useState(false);
-  const [note, setNote] = useState("");
-  const noteId = `note-${s.user_id}`;
+  // Where the finger let go: the fly-out starts there instead of snapping back first.
+  const [from, setFrom] = useState(0);
+  // One hook follows the finger both ways: right opens Connect (the card springs back under the sheet), left skips.
+  const drag = useDragDismiss({
+    direction: "horizontal", threshold: SWIPE_AT, disabled: !swipe || !!leaving || composing,
+    onDismiss: (side) => { if (side === "right") { setComposing(true); return; } setFrom(drag.offset); onSkip(s); },
+  });
+  const dx = drag.offset;
+  const handlers = swipe ? drag.handlers : {};
+  const style: CSSProperties = dx
+    ? { transform: `translateX(${dx}px) rotate(${dx / 24}deg)`, transition: "none" }
+    : leaving ? { ["--dc-from" as string]: `${from}px` } : {};
+  const hint = Math.min(1, Math.abs(dx) / SWIPE_AT);
+  const nameId = `sg-${s.user_id}`;
+
   return (
-    <article className="card sg" aria-labelledby={`sg-${s.user_id}`}>
-      <div className="sg-head">
-        <Avatar name={s.display_name} />
-        <div>
-          <h3 id={`sg-${s.user_id}`}>
-            <Link href={`/profile/${encodeURIComponent(s.user_id)}`}>{s.display_name}</Link>
+    <article className={`dc-card${swipe ? " is-swipe" : ""}${leaving ? ` dc-leave-${leaving}` : ""}${behind ? " is-behind" : ""}`}
+      aria-labelledby={nameId} style={style} inert={behind || undefined} aria-hidden={behind || undefined} {...handlers}>
+      {swipe && (
+        <>
+          <span className="dc-swipe-hint is-connect" aria-hidden="true" style={{ opacity: dx > 0 ? hint : 0 }}><Glyph k="bond" />Connect</span>
+          <span className="dc-swipe-hint is-skip" aria-hidden="true" style={{ opacity: dx < 0 ? hint : 0 }}>Skip<Glyph k="forget" /></span>
+        </>
+      )}
+      <header className="dc-head">
+        <Avatar name={s.display_name} userId={s.user_id} size="lg" ring={s.cross_field} />
+        <div className="dc-who">
+          <h3 id={nameId} className="dc-name">
+            <Link href={`/profile/${encodeURIComponent(s.user_id)}`} draggable={false}>{s.display_name}</Link>
           </h3>
-          <span className="small muted">{s.headline}</span>
+          {s.headline && <p className="dc-headline">{s.headline}</p>}
         </div>
-      </div>
-      <div className="sg-meta">
-        <Tags items={s.fields} label="Fields" />
-        {s.cross_field && <span className="tag tag-accent">Cross-field</span>}
-      </div>
-      <p className="why"><span className="sr-only">Why you match: </span>{s.why}</p>
-      {composing ? (
-        <form className="stack sg-acts" onSubmit={(e) => { e.preventDefault(); onConnect(s, note); }}>
-          <div className="field">
-            <label htmlFor={noteId}>Short note</label>
-            <textarea id={noteId} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Say why you want to connect" />
-          </div>
-          <div className="row">
-            <button type="submit" className="btn btn-primary btn-sm">Send request</button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setComposing(false)}>Cancel</button>
-          </div>
-        </form>
-      ) : (
-        <div className="row sg-acts">
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setComposing(true)}>Connect</button>
-          <button type="button" className="btn btn-sm" onClick={() => onSave(s)}>Save</button>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={() => onSkip(s)}>Skip</button>
+      </header>
+      <p className="dc-why"><span className="dc-why-label">Why you match<span className="sr-only">: </span></span>{s.why}</p>
+      {(s.fields.length > 0 || s.cross_field) && (
+        <div className="dc-meta">
+          {s.cross_field && <span className="tag tag-accent dc-badge"><Glyph k="bridge" size="sm" />Cross-field</span>}
+          {s.fields.length > 0 && (
+            <ul className="dc-chips" aria-label="Fields">
+              {s.fields.map((f) => <li key={f} className="tag">{f}</li>)}
+            </ul>
+          )}
         </div>
       )}
+      <div className="dc-acts">
+        <button type="button" className="dc-act press" onClick={() => onSkip(s)} title={`Skip ${s.display_name}`}>
+          <Glyph k="forget" /><span>Skip</span>
+        </button>
+        <button type="button" className="btn btn-primary dc-connect-btn" onClick={() => setComposing(true)}>Connect</button>
+        <button type="button" className="dc-act press" onClick={() => onSave(s)} title={`Save ${s.display_name} for later`}>
+          <Glyph k="shelf" /><span>Save</span>
+        </button>
+      </div>
+      <ConnectSheet open={composing} name={s.display_name} userId={s.user_id} onClose={() => setComposing(false)}
+        onSend={(note) => { setComposing(false); onConnect(s, note); }} />
     </article>
   );
 }

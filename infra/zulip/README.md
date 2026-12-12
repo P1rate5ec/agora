@@ -1,6 +1,6 @@
 # Zulip configuration notes
 
-Pinned to docker-zulip `12.3-0` (verified on the docker-zulip releases page 2026-12-05). Supporting images follow
+Pinned to docker-zulip `12.6-0` (security release 2026-12-08; tag pulled from ghcr.io and digest pinned 2026-12-12). Supporting images follow
 docker-zulip's own `compose.yaml` (verified). Settings that are dicts live in `settings.snippet.py`; everything else is
 `SETTING_*`/`SECRETS_*` env in `docker-compose.yml`. Upstream docs: https://zulip.readthedocs.io/projects/docker/en/latest/
 
@@ -29,7 +29,7 @@ the engine lets only owners change `invite_required`. Env: `AGORA_ZULIP_REALM_AP
 
 **Unverified against a real engine** (tested only with an in-memory fake and a mocked HTTP transport): the `POST /register`
 keys (`realm_<setting>`, `realm_user_groups` with system groups and their `members`), `PATCH /realm` accepting
-`{"new": <group id>}` for every setting above on 12.3 (the code retries with bare ids), and that a member can reply in a
+`{"new": <group id>}` for every setting above on 12.6 (the code retries with bare ids), and that a member can reply in a
 DM the bridge bot started while `direct_message_initiator_group` is administrators-only. Run
 `services/tests/live/test_chat_realm_live.py` (changes the realm: test engine only) against the live-local engine to check.
 Existing channels (e.g. the engine's default `#general`) are not changed: remove members' access to any channel the

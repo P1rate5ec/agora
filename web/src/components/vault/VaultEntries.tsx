@@ -1,4 +1,6 @@
 "use client";
+import { Select } from "@/components/kit/Select";
+import { formatAbsolute } from "@/lib/format";
 import { useState, type FormEvent } from "react";
 import { requests, vault } from "@/lib/api";
 import type { VaultEntry } from "@/lib/api/vault";
@@ -10,6 +12,7 @@ import { downloadJson } from "./download";
 import { Watermarked } from "./Watermarked";
 import { ConfirmButton } from "@/components/Confirm";
 import { KeyCheck, type KeyState } from "./KeyCheck";
+import { Skeleton, ErrorState } from "@/components/kit";
 
 interface Opened { id: string; title: string; text: string }
 
@@ -72,7 +75,7 @@ export function VaultEntries({ identity }: { identity: Identity }) {
         <div className="field"><label htmlFor="ve-title">Title (encrypted)</label><input id="ve-title" name="title" type="text" /></div>
         <div className="field">
           <label htmlFor="ve-kind">Kind</label>
-          <select id="ve-kind" name="kind"><option>idea</option><option>data</option><option>method</option></select>
+          <Select id="ve-kind" name="kind" options={[{ value: "idea", label: "idea" }, { value: "data", label: "data" }, { value: "method", label: "method" }]} />
         </div>
         <div className="field"><label htmlFor="ve-content">Content</label><textarea id="ve-content" name="content" required /></div>
         <button className="btn btn-primary" disabled={busy}>{busy ? "Encrypting…" : "Encrypt and seal"}</button>
@@ -80,8 +83,8 @@ export function VaultEntries({ identity }: { identity: Identity }) {
       {opened && <Watermarked text={`${opened.title ? `${opened.title}\n\n` : ""}${opened.text}`} watermark="owner copy" viewer={session?.userId ?? "you"} onClose={() => setOpened(null)} />}
       <section className="card" aria-label="My entries">
         <h2>My entries</h2>
-        {list.error ? <p role="alert" className="alert alert-error">{list.error}</p>
-          : list.loading || !list.data ? <p className="muted">Loading…</p>
+        {list.error ? <ErrorState message={list.error} onRetry={list.reload} />
+          : list.loading || !list.data ? <Skeleton variant="row" count={3} label="Loading vault entries" />
           : list.data.length === 0 ? <EmptyState k="storehouse" text="Nothing here yet. Your first entry is sealed with a timestamp when you save it." />
           : (
             <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
@@ -156,14 +159,9 @@ function ShareForm({ entryId, identity, onDone }: { entryId: string; identity: I
     <div className="card stack">
       <form onSubmit={share} className="row" aria-label="Share entry">
         <label htmlFor={`sh-${entryId}`} className="sr-only">Connection</label>
-        <select id={`sh-${entryId}`} name="recipient" required style={{ maxWidth: 240 }} value={recipient}
-          onChange={(ev) => { setRid(ev.target.value); setAck(false); setKeyState(null); }}>
-          {(conns.data ?? []).map((c) => <option key={c.user_id} value={c.user_id}>{c.display_name}</option>)}
-        </select>
+        <Select id={`sh-${entryId}`} name="recipient" required value={recipient} onChange={(v) => { setRid(v); setAck(false); setKeyState(null); }} options={(conns.data ?? []).map((c) => ({ value: String(c.user_id), label: c.display_name }))} />
         <label htmlFor={`hr-${entryId}`} className="sr-only">Expires after</label>
-        <select id={`hr-${entryId}`} name="hours" defaultValue="72" style={{ maxWidth: 160 }}>
-          <option value="24">24 hours</option><option value="72">3 days</option><option value="168">7 days</option><option value="720">30 days</option><option value="2160">90 days (max)</option>
-        </select>
+        <Select id={`hr-${entryId}`} name="hours" defaultValue="72" options={[{ value: "24", label: "24 hours" }, { value: "72", label: "3 days" }, { value: "168", label: "7 days" }, { value: "720", label: "30 days" }, { value: "2160", label: "90 days (max)" }]} />
         <button className="btn btn-sm btn-primary" disabled={!conns.data?.length || !keyState || keyState.inconsistent || (keyState.needsAck && !ack)}>Share</button>
         <button type="button" className="btn btn-sm" onClick={onDone}>Close</button>
       </form>
@@ -178,7 +176,7 @@ function ShareForm({ entryId, identity, onDone }: { entryId: string; identity: I
       {(shares.data ?? []).map((s) => (
         <div key={s.id} className="row small">
           <span>{s.recipient_id}</span><StatusTag status={s.state} />
-          {s.recipient_key_changed && <span className="tag" title="They replaced the key this share was wrapped to; share again if they cannot open it">key changed</span>}<span className="muted">until {new Date(s.expires_at).toLocaleString()}</span>
+          {s.recipient_key_changed && <span className="tag" title="They replaced the key this share was wrapped to; share again if they cannot open it">key changed</span>}<span className="muted">until {formatAbsolute(s.expires_at)}</span>
           {s.state === "active" && <button className="btn btn-sm" onClick={() => vault.revoke(s.id).then(shares.reload)}>Revoke</button>}
         </div>
       ))}

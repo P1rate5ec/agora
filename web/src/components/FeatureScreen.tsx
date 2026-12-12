@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useState, type FormEvent } from "react";
 import { probePath, type Feature, type ItemAction, type Section } from "@/lib/features";
 import { buildBody, fillBody, fillPath, isFeatureDisabled, toItems, tools, type Item } from "@/lib/api/tools";
@@ -7,13 +8,14 @@ import { ApiError, isMock } from "@/lib/api/http";
 import { collectValues, FieldInput, isRendered } from "./FormFields";
 import { useApi } from "@/lib/useApi";
 import { PageHeader, EmptyState, StatusTag } from "./ui";
+import { Skeleton } from "./kit/Skeleton";
 import { SecondOpinionButton } from "./SecondOpinion";
 import { AnomalyMatches } from "./AnomalyMatches";
 
 /** Shown in mock mode so nothing looks connected when it is not. */
 export function PreviewTag() {
   if (!isMock()) return null;
-  return <span className="tag" title="Mock data: this screen is not talking to a backend">Preview: not connected</span>;
+  return <span className="tag" title="Sample data: this screen is not talking to a backend">Preview: not connected</span>;
 }
 
 export function Notices({ items }: { items?: string[] }) {
@@ -32,10 +34,7 @@ export function GroupPicker({ value, onChange }: { value: string; onChange: (id:
   return (
     <div className="field" style={{ maxWidth: 360, marginBottom: 16 }}>
       <label htmlFor="group-picker">Group</label>
-      <select id="group-picker" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{state.loading ? "Loading…" : "Choose a group"}</option>
-        {list.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-      </select>
+      <Select id="group-picker" value={value} onChange={(v) => onChange(v)} options={[{ value: "", label: state.loading ? "Loading…" : "Choose a group" }, ...list.map((g) => ({ value: String(g.id), label: g.name }))]} />
     </div>
   );
 }
@@ -213,7 +212,7 @@ function ListSection({ section, vars }: { section: Section; vars: Record<string,
         : !section.list ? null
         : state.error ? <p role="alert" className="alert alert-error">{state.error}</p>
                 // null: the placeholder from before a group was picked, while the real list loads (useApi keeps old data).
-        : state.loading || state.data == null ? <p className="muted" aria-live="polite">Loading…</p>
+        : state.loading || state.data == null ? <Skeleton variant="row" count={3} />
         : section.single ? <Record data={state.data} />
         : (state.data as Item[]).length === 0 ? <EmptyState />
         : (

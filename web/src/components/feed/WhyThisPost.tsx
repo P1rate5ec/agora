@@ -67,7 +67,7 @@ export function WhyThisPost({ statusId, why, name, feedback, onFeedback }: {
         </div>
         <p className="small muted" style={{ margin: 0 }}>
           {feedback === "more" ? `${t("fy.moreDone")} ` : ""}{t("fy.private")}{" "}
-          <Link href="/settings#feed">{t("fy.how")}</Link>
+          <Link href="/settings/feed">{t("fy.how")}</Link>
         </p>
         {err && <p role="alert" className="alert alert-error small">{err}</p>}
       </div>

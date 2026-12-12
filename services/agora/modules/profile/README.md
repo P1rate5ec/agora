@@ -25,6 +25,7 @@ Defaults (adults; see `DEFAULT_VISIBILITY`, older line kept): everything public 
 - `get_profile(db, user_id) -> dict | None` raw profile, internal use
 - `profile_text(db, user_id) -> str` embedding text; private fields excluded
 - `visible_profile(db, user_id, viewer_id) -> dict | None`
+- `viewer_follows(db, viewer_id, user_ids) -> dict[str, bool]` (`follows.py`): does the viewer follow each member on the feed. One engine read per request for the whole batch (the session cache `service._viewer_following`, never per profile), at most 100 ids; False for unknown/removed/blocked members and pairs the younger-member rule keeps apart. Served by the feed routes `GET /v1/feed/following` and `GET /v1/feed/follow/{user_id}`. Limit: the bridge's `following()` reads one engine page (80 accounts), so a member following more than 80 accounts can get false negatives until the bridge pages it.
 - `agent_profile(db, user_id) -> dict | None` only agent-shareable fields
 - `persona_for(db, user_id) -> {persona_id, pen_name, badges, is_pseudonym} | None` never contains user_id or real name
 - `export_user_data(db, user_id) -> dict`

@@ -4,6 +4,7 @@ import { tools, toItems } from "@/lib/api/tools";
 import { useApi } from "@/lib/useApi";
 import { StatusTag } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
+import { Skeleton, ErrorState, EmptyState } from "@/components/kit";
 
 interface Opened {
   assignment_id: string;
@@ -32,9 +33,9 @@ export function ColdReadInvitations() {
       <h2>Invitations to read</h2>
       {err && <p role="alert" className="alert alert-error">{err}</p>}
       {opened ? <Reader read={opened} onDone={() => { setOpened(null); inv.reload(); }} />
-        : inv.error ? <p role="alert" className="alert alert-error">{inv.error}</p>
-        : inv.loading || !inv.data ? <p className="muted">Loading…</p>
-        : inv.data.length === 0 ? <p className="muted">No invitations right now. Volunteer below to get some.</p>
+        : inv.error ? <ErrorState message={inv.error} onRetry={inv.reload} />
+        : inv.loading || !inv.data ? <Skeleton variant="row" count={2} label="Loading invitations" />
+        : inv.data.length === 0 ? <EmptyState compact glyph="read" title="No invitations right now" text="Volunteer below to get some." />
         : inv.data.map((a) => (
           <div key={String(a.assignment_id)} className="spread">
             <span>Cold read <StatusTag status={String(a.status)} /></span>

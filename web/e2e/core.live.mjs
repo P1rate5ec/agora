@@ -106,7 +106,7 @@ async function gates(m, screenName, vw) {
       const vis = (e) => { const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
         return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none" && !e.closest(".sr-only,[hidden],[aria-hidden=true]"); };
       const clipped = [...document.querySelectorAll("main *, header *, nav.bottom-nav *")].filter((e) => {
-        if (!vis(e) || e.closest("[data-scroll-x], .tabs, pre, code, table")) return false;
+        if (!vis(e) || e.closest("[data-scroll-x], .kit-hscroll, .tabs, pre, code, table")) return false;
         const r = e.getBoundingClientRect();
         return r.right > W + 1 && r.left < W;
       }).slice(0, 4).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(" ")[0]} "${(e.textContent || "").trim().slice(0, 30)}" right=${Math.round(e.getBoundingClientRect().right)}`);
@@ -166,6 +166,20 @@ async function signIn(m) {
   m.id = (await apiAs(page, "GET", "/account/me")).body?.user_id;
 }
 
+/** Picks an option of a kit Select (a role=combobox button that opens a listbox; no native <select> in the app). */
+async function choose(page, combo, value) {
+  const c = typeof combo === "string" ? page.locator(combo) : combo;
+  await c.click();
+  const list = page.locator(`[id="${await c.getAttribute("aria-controls")}"]`);
+  await (typeof value === "number" ? list.locator("[role=option]:not([aria-disabled=true])").nth(value)
+    : list.locator(`[role=option][data-value="${value}"]`)).click();
+}
+/** Discover on a phone shows one card at a time (a swipe deck): switch to the list so every suggestion is reachable. */
+async function listView(page) {
+  const btn = page.getByRole("button", { name: "Show as list" });
+  await page.locator("article").first().waitFor({ timeout: 20000 }).catch(() => undefined);
+  if (await btn.isVisible()) await btn.click();
+}
 async function addList(page, label, values) {
   for (const v of values) { await page.getByLabel(label, { exact: true }).fill(v); await page.getByLabel(label, { exact: true }).press("Enter"); }
 }
@@ -182,13 +196,13 @@ async function onboard(m, p, vw) {
   await addList(page, "Fields", p.fields);
   await addList(page, "Methods", p.methods);
   await addList(page, "Topics", p.topics);
-  await page.locator("#career").selectOption(p.career);
+  await choose(page, "#career", p.career);
   await next(); await title("What you are looking for");
   await gates(m, "onboarding-2", vw);
   await page.getByLabel("collaborator").check();
   await addList(page, "Questions you are stuck on", p.questions);
   await next(); await title("Privacy and papers");
-  if (p.methodsPublic) await page.locator("#vis-methods").selectOption("public");  // so "why you match" may name them
+  if (p.methodsPublic) await choose(page, "#vis-methods", "public");  // so "why you match" may name them
   await gates(m, "onboarding-3", vw);
   await next();
   await page.waitForURL(/\/discover/, { timeout: 20000 });
@@ -219,9 +233,10 @@ for (const m of [ada, cy]) await setSize(m, "desktop");
 
 // ---- Discover with "why you match" ----
 await both(bea, "Discover with why-you-match", "/discover", "discover", async (page) => {
+  await listView(page);
   const card = page.locator("article", { has: page.getByRole("link", { name: P.ada.name }) });
   await card.waitFor({ timeout: 20000 });
-  const why = (await card.locator(".why").innerText()).trim();
+  const why = (await card.locator(".dc-why").innerText()).replace(/^Why you match\s*:?\s*/i, "").trim();
   console.log(`  why Bea matches Ada: "${why}"`);
   // Ada shows her methods to everyone; both use Network analysis and Bayesian inference
   check(/network analysis|bayesian inference/i.test(why), `"why you match" does not name the shared methods Ada shows: "${why}"`);
@@ -230,10 +245,10 @@ await both(bea, "Discover with why-you-match", "/discover", "discover", async (p
 // ---- Profiles: own, another member's, visibility ----
 await step("ada sets her bio to Just me in Settings (profile visibility)", async () => {
   const { page } = ada;
-  await page.goto(`${WEB}/settings#privacy`);
-  await page.locator("#set-vis-bio").selectOption("private");
+  await page.goto(`${WEB}/settings/privacy`);
+  await choose(page, "#set-vis-bio", "private");
   await page.getByRole("button", { name: "Save privacy" }).click();
-  await page.getByText("Privacy saved.").waitFor({ timeout: 15000 });
+  await page.getByText("Privacy saved.").first().waitFor({ timeout: 15000 });
 });
 await both(ada, "own profile", "/profile", "profile-own", async (page) => {
   await page.getByText(P.ada.bio).first().waitFor({ timeout: 15000 });
@@ -248,21 +263,25 @@ await both(bea, "another member's profile (visibility respected)", null, "profil
 await flow("connect request with a note", "desktop", async () => {
   const { page } = bea;
   await page.goto(`${WEB}/discover`);
+  await listView(page);
   const card = page.locator("article", { has: page.getByRole("link", { name: P.ada.name }) });
   await card.getByRole("button", { name: "Connect" }).click();
-  await card.getByLabel("Short note").fill("Your fungal networks look like my transport graphs. Talk?");
-  await card.getByRole("button", { name: "Send request" }).click();
+  const sheet = page.getByRole("dialog", { name: `Connect with ${P.ada.name}` });
+  await sheet.getByLabel("Short note").fill("Your fungal networks look like my transport graphs. Talk?");
+  await sheet.getByRole("button", { name: "Send request" }).click();
   await page.getByText(`Request sent to ${P.ada.name}.`).waitFor({ timeout: 15000 });
 });
 await flow("connect request with a note", "phone", async () => {
   const { page } = cy;
   await setSize(cy, "phone");
   await page.goto(`${WEB}/discover`);
+  await listView(page);
   const card = page.locator("article", { has: page.getByRole("link", { name: P.ada.name }) });
   await card.waitFor({ timeout: 20000 });
   await card.getByRole("button", { name: "Connect" }).click();
-  await card.getByLabel("Short note").fill("We both work on soil fungi and drought.");
-  await card.getByRole("button", { name: "Send request" }).click();
+  const sheet = page.getByRole("dialog", { name: `Connect with ${P.ada.name}` });
+  await sheet.getByLabel("Short note").fill("We both work on soil fungi and drought.");
+  await sheet.getByRole("button", { name: "Send request" }).click();
   await page.getByText(`Request sent to ${P.ada.name}.`).waitFor({ timeout: 15000 });
   await setSize(cy, "desktop");
 });
@@ -276,6 +295,7 @@ await flow("accept / decline", "desktop", async () => {
   await card.getByText("Your fungal networks look like my transport graphs").waitFor();
   await card.getByRole("button", { name: "Accept" }).click();
   await card.getByText(/private chat with starter questions/).waitFor({ timeout: 20000 });
+  await page.getByText(`You and ${P.bea.name} are connected.`).first().waitFor({ timeout: 15000 });
 });
 await flow("accept / decline", "phone", async () => {
   const { page } = ada;
@@ -283,58 +303,91 @@ await flow("accept / decline", "phone", async () => {
   await page.goto(`${WEB}/requests`);
   const card = page.locator("article", { has: page.getByRole("link", { name: P.cy.name }) });
   await card.getByRole("button", { name: "Decline" }).click();
-  await card.getByText("This request was declined.").waitFor({ timeout: 20000 });
+  // The card goes at once; the decline is sent when the Undo toast leaves (about 6 s).
+  const undo = page.getByText(`Declined ${P.cy.name}'s request.`).first();
+  await undo.waitFor({ timeout: 15000 });
+  await undo.waitFor({ state: "detached", timeout: 30000 });
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+  await page.reload();
+  await page.getByRole("tab", { name: /^Incoming/ }).waitFor({ timeout: 15000 });
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+  check((await page.locator("article", { has: page.getByRole("link", { name: P.cy.name }) }).getByRole("button", { name: "Decline" }).count()) === 0,
+    "the declined request is still waiting after a reload");
   await setSize(ada, "desktop");
 });
 
-// ---- Connections list (Chats: people you can message) ----
-await both(ada, "connections list", "/chats", "chats", async (page) => {
-  const people = page.getByRole("region", { name: "People you can message" });
-  await people.getByRole("link", { name: P.bea.name, exact: true }).waitFor({ timeout: 15000 });
-  check((await people.getByRole("link", { name: P.cy.name, exact: true }).count()) === 0, "a declined request shows up as a connection");
-  const href = await people.getByRole("link", { name: new RegExp(`Message ${P.bea.name}`) }).getAttribute("href");
+// ---- Connections list (Requests > Connections) and the direct chat (Chats > Direct) ----
+await both(ada, "connections list", "/requests", "connections", async (page) => {
+  await page.getByRole("tab", { name: /^Connections/ }).click();
+  const panel = page.getByRole("tabpanel");
+  await panel.getByRole("link", { name: P.bea.name, exact: true }).waitFor({ timeout: 15000 });
+  check((await panel.getByRole("link", { name: P.cy.name, exact: true }).count()) === 0, "a declined request shows up as a connection");
+  check((await panel.getByRole("link", { name: `Message ${P.bea.name}` }).count()) === 1, "no Message button for a connection");
+});
+await both(ada, "direct chat with a connection", "/chats", "chats", async (page) => {
+  await page.getByRole("tab", { name: /^Direct/ }).click();
+  // the intro chat (a conversation row) or, before its first message, the "People you can message" row
+  const dm = (name) => page.getByRole("tabpanel").getByRole("link", { name: new RegExp(`^(Open conversation: |Message )${name}`) });
+  await dm(P.bea.name).first().waitFor({ timeout: 15000 });
+  check((await dm(P.cy.name).count()) === 0, "a declined request has a direct chat");
+  const href = await dm(P.bea.name).first().getAttribute("href");
   check(/#narrow\/dm\/\d/.test(href ?? ""), `DM link is not a conversation: ${href}`);
 });
 
 // ---- Create group, open its chat link, invite by link (no internal ids) ----
+/** Chats > New group (a two-step sheet: About, then People); ends on the new group's page /chats/<id>. */
+async function newGroup(page, name, about, people = []) {
+  await page.getByRole("button", { name: "New group" }).first().click();  // header button (desktop) or floating button (phone)
+  const sheet = page.getByRole("dialog", { name: "New group" });
+  await sheet.getByLabel("Group name", { exact: true }).fill(name);
+  if (about) await sheet.getByLabel("What is it for?").fill(about);
+  await sheet.getByRole("button", { name: "Next" }).click();
+  for (const p of people) await sheet.getByLabel(p, { exact: true }).check();
+  await sheet.getByRole("button", { name: "Create group" }).click();
+  await page.waitForURL(/\/chats\/[^/?#]+$/, { timeout: 20000 });
+}
+/** The group's chat link on Chats > Groups ("Open chat: <name>"; until the chat is set up the row links to the group page). */
+async function groupChatHref(page, name) {
+  for (let i = 0; i < 6; i++) {
+    await page.goto(`${WEB}/chats`);
+    await page.getByRole("tab", { name: /^Groups/ }).click();
+    const link = page.getByRole("list", { name: "Your groups" }).getByRole("link", { name: `Open chat: ${name} (opens in a new tab)` });
+    if (await link.waitFor({ timeout: 5000 }).then(() => true, () => false)) return link.getAttribute("href");
+  }
+  return null;
+}
 await flow("create group", "desktop", async () => {
   const { page } = ada;
   await page.goto(`${WEB}/chats`);
-  await page.getByRole("button", { name: "New group" }).click();
   st.group = `Fungal networks reading group ${RUN}`;
-  const form = page.getByRole("form", { name: "New group" });
-  await form.getByLabel("Group name", { exact: true }).fill(st.group);
-  await form.getByLabel("What is it for?").fill("Papers on network models of mycorrhizal systems.");
-  await form.getByLabel(P.bea.name).check();
-  await form.getByRole("button", { name: "Create group" }).click();
-  const row = page.getByRole("region", { name: "Groups", exact: true }).locator("article", { has: page.getByRole("link", { name: st.group, exact: true }) });
-  await row.waitFor({ timeout: 20000 });
-  st.groupHref = await row.getByRole("link", { name: /Open in chat/ }).getAttribute("href");
-  check(/#narrow\/channel\/\d+/.test(st.groupHref ?? ""), `group chat link is not the channel: ${st.groupHref}`);
-  await row.getByRole("link", { name: st.group, exact: true }).click();
-  await page.waitForURL(/\/chats\/[^/]+$/);
+  await newGroup(page, st.group, "Papers on network models of mycorrhizal systems.", [P.bea.name]);
   st.groupPath = new URL(page.url()).pathname;
+  st.groupHref = await groupChatHref(page, st.group);
+  check(/#narrow\/channel\/\d+/.test(st.groupHref ?? ""), `group chat link is not the channel: ${st.groupHref}`);
 });
 await flow("create group", "phone", async () => {
   const { page } = bea;
   await setSize(bea, "phone");
   await page.goto(`${WEB}/chats`);
-  await page.getByRole("button", { name: "New group" }).click();
-  const form = page.getByRole("form", { name: "New group" });
-  await form.getByLabel("Group name", { exact: true }).fill(`Transport graphs ${RUN}`);
-  await form.getByRole("button", { name: "Create group" }).click();
-  await page.getByRole("region", { name: "Groups", exact: true }).getByRole("link", { name: `Transport graphs ${RUN}`, exact: true }).waitFor({ timeout: 20000 });
+  await newGroup(page, `Transport graphs ${RUN}`);
+  await page.goto(`${WEB}/chats`);
+  await page.getByRole("tab", { name: /^Groups/ }).click();
+  await page.getByRole("list", { name: "Your groups" }).getByRole("heading", { name: `Transport graphs ${RUN}`, exact: true }).waitFor({ timeout: 20000 });
   await setSize(bea, "desktop");
 });
 await both(ada, "group page and chat link", null, "group", async (page) => {
   await page.goto(`${WEB}${st.groupPath}`);
   await page.getByRole("heading", { name: "Members", exact: true }).waitFor({ timeout: 15000 });
-  const open = await page.getByRole("link", { name: "Open in chat" }).first().getAttribute("href");
-  check(open === st.groupHref, `group page chat link ${open} != ${st.groupHref}`);
+  const open = await page.getByRole("link", { name: /^Open chat/ }).first().getAttribute("href");
+  // The chat app opens a channel by its id; the name part after the id ("53-reading-group") is optional, and the
+  // Chats list and the group page may or may not carry it. Same channel id = same conversation.
+  const chan = (h) => /#narrow\/channel\/(\d+)/.exec(h ?? "")?.[1];
+  check(chan(open) && chan(open) === chan(st.groupHref), `group page chat link ${open} is not the channel of ${st.groupHref}`);
 });
 await flow("invite by link", "desktop", async () => {
   const { page } = ada;
-  await page.goto(`${WEB}${st.groupPath}`);
+  await page.goto(`${WEB}${st.groupPath}/manage`);
+  await page.getByRole("button", { name: "Invite links" }).click();
   await page.getByRole("form", { name: "Create an invite link" }).getByRole("button", { name: "Create link" }).click();
   await page.getByText(/Invite link created/).waitFor({ timeout: 15000 });
   st.invite = (await page.getByRole("list", { name: "Invite links" }).locator("code").first().innerText()).trim();
@@ -351,9 +404,7 @@ await flow("invite by link", "phone", async () => {
 });
 await step("bea's chat link for the group opens the group channel (chat app, SSO)", async () => {
   const { page } = bea;
-  await page.goto(`${WEB}/chats`);
-  const link = page.getByRole("region", { name: "Groups", exact: true }).getByRole("link", { name: new RegExp(`Open in chat \\(${st.group}\\)`) });
-  check((await link.getAttribute("href")) === st.groupHref, "Bea's link differs from Ada's");
+  check((await groupChatHref(page, st.group)) === st.groupHref, "Bea's link differs from Ada's");
   const tab = await bea.context.newPage();
   await tab.goto(st.groupHref, { waitUntil: "domcontentloaded" });
   await tab.waitForURL((u) => /\/login\//.test(u.pathname) || u.href.startsWith(KC), { timeout: 15000 }).catch(() => undefined);
@@ -372,10 +423,13 @@ await step("bea's chat link for the group opens the group channel (chat app, SSO
 // ---- Home feed: connect the feed (real consent), post, reply, like, repost, bookmark; state survives a reload ----
 async function linkFeed(m) {
   const { page } = m;
-  await page.goto(`${WEB}/settings`);
+  // The feed is connected from Settings > Account; the engine's return lands on /settings?feed=..., which the app
+  // forwards to /settings/account?feed=...
+  const back = () => page.url().startsWith(WEB) && /^\/settings(\/account)?$/.test(new URL(page.url()).pathname) && new URL(page.url()).searchParams.has("feed");
+  await page.goto(`${WEB}/settings/account`);
   await page.getByText("Status: not connected yet.").waitFor({ timeout: 20000 });
   await page.getByRole("button", { name: "Connect your feed" }).click();
-  for (let n = 0; n < 12 && !page.url().startsWith(`${WEB}/settings?feed=`); n++) {
+  for (let n = 0; n < 12 && !back(); n++) {
     await page.waitForLoadState("load").catch(() => undefined);
     const u = new URL(page.url());
     const authorize = page.getByRole("button", { name: /Authori[sz]e/ });
@@ -385,7 +439,7 @@ async function linkFeed(m) {
     } else if (u.pathname.startsWith("/oauth/authorize") && (await authorize.count())) await authorize.click();
     await page.waitForURL((x) => x.href !== u.href, { timeout: 20000 }).catch(() => undefined);
   }
-  check(page.url().startsWith(`${WEB}/settings?feed=linked`), `feed not linked: ${page.url()}`);
+  check(back() && new URL(page.url()).searchParams.get("feed") === "linked", `feed not linked: ${page.url()}`);
 }
 await step("ada and bea connect their feed (consent screen); bea follows ada", async () => {
   await linkFeed(ada);
@@ -394,20 +448,32 @@ await step("ada and bea connect their feed (consent screen); bea follows ada", a
   check(r.status === 200, `follow: ${r.status}`);
 });
 const post = (vw) => `Drought shifts mycorrhizal hubs, ${vw} note ${RUN}`;
+/** Home composer: inline on desktop; on the phone the floating "Write a post" button opens it in a sheet. */
+async function writePost(page, text) {
+  const inline = page.locator("main").getByLabel("Your post");
+  const fab = page.getByRole("button", { name: "Write a post" }).last();
+  await inline.or(fab).first().waitFor({ timeout: 20000 });
+  let scope = page.locator("main");
+  if (!(await inline.isVisible())) {
+    await fab.click();
+    scope = page.getByRole("dialog", { name: "Write a post" });
+  }
+  await scope.getByLabel("Your post").fill(text);
+  await scope.getByRole("button", { name: "Post", exact: true }).click();
+}
 for (const vw of ["desktop", "phone"]) {
   await flow("Home: write a post", vw, async () => {
     const { page } = ada;
     await setSize(ada, vw);
     await page.goto(`${WEB}/home`);
-    await page.getByLabel("Your post").fill(post(vw));
-    await page.getByRole("button", { name: "Post", exact: true }).click();
-    await page.getByText("Posted to your feed.").waitFor({ timeout: 20000 });
+    await writePost(page, post(vw));
+    await page.getByText("Posted to your feed.").first().waitFor({ timeout: 20000 });
     await page.getByText(post(vw)).first().waitFor({ timeout: 20000 });
     await gates(ada, "home", vw);
   });
 }
 await setSize(ada, "desktop");
-const cardOf = (page, text) => page.locator("article.post").filter({ hasText: text }).first();
+const cardOf = (page, text) => page.locator("article.pc").filter({ hasText: text }).first();
 async function seePost(page, text) {
   for (let i = 0; i < 10; i++) {
     await page.goto(`${WEB}/home`);
@@ -421,14 +487,16 @@ for (const vw of ["desktop", "phone"]) {
     await setSize(bea, vw);
     const card = await seePost(page, post(vw));
     for (const b of ["Like", "Repost", "Save"]) {
-      await card.getByRole("button", { name: new RegExp(`^.?${b}`) }).click();
-      await card.getByRole("button", { name: new RegExp(`^.?${b === "Save" ? "Saved" : `${b}d|${b}ed`}`) }).waitFor({ timeout: 15000 });
+      // Names stay "Like" / "Repost" / "Save"; the state is aria-pressed (review D4).
+      await card.getByRole("button", { name: b, exact: true }).click();
+      if (b === "Repost") await page.getByRole("dialog", { name: "Repost to your followers?" }).getByRole("button", { name: "Repost", exact: true }).click();
+      await card.locator(`.pc-act-${b.toLowerCase()}[aria-pressed="true"]`).waitFor({ timeout: 15000 });
     }
     await page.reload();
     const again = cardOf(page, post(vw));
     await again.waitFor({ timeout: 20000 });
-    for (const b of ["Liked", "Reposted", "Saved"]) {
-      check((await again.getByRole("button", { name: new RegExp(`^.?${b}`) }).getAttribute("aria-pressed")) === "true", `${b} did not survive the reload`);
+    for (const b of ["Like", "Repost", "Save"]) {
+      check((await again.getByRole("button", { name: b, exact: true }).getAttribute("aria-pressed")) === "true", `${b} did not survive the reload`);
     }
     await page.getByRole("tab", { name: "Saved" }).click();
     await cardOf(page, post(vw)).waitFor({ timeout: 15000 });
@@ -437,9 +505,10 @@ for (const vw of ["desktop", "phone"]) {
     const { page } = bea;
     const card = await seePost(page, post(vw));
     await card.getByRole("button", { name: /^.?Reply/ }).click();
-    await card.getByLabel("Your reply").fill(`Which sites, ${vw}? ${RUN}`);
-    await card.getByRole("button", { name: /^Reply$|^Post reply$|^Send$/ }).last().click();
-    await page.getByText("Reply posted.").waitFor({ timeout: 20000 });
+    const sheet = page.getByRole("dialog", { name: "Write a reply" });
+    await sheet.getByLabel("Your reply").fill(`Which sites, ${vw}? ${RUN}`);
+    await sheet.getByRole("button", { name: "Reply", exact: true }).click();
+    await page.getByText("Reply posted.").first().waitFor({ timeout: 20000 });
     await gates(bea, "home-after-actions", vw);
   });
 }
@@ -449,10 +518,12 @@ await setSize(bea, "desktop");
 await flow("report a post", "desktop", async () => {
   const { page } = bea;
   const card = await seePost(page, post("phone"));
-  await card.getByRole("button", { name: new RegExp(`Report this post by ${P.ada.name}`) }).click();
-  await card.getByLabel("Reason").selectOption("spam");
-  await card.getByRole("button", { name: "Send report" }).click();
-  await card.getByText(/moderators will review this post/).waitFor({ timeout: 15000 });
+  await card.getByRole("button", { name: "More options for this post" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: `Report this post by ${P.ada.name}` }).click();
+  const form = page.getByRole("dialog").getByRole("form", { name: "Report this post" });
+  await choose(page, form.getByRole("combobox", { name: "Reason" }), "spam");
+  await form.getByRole("button", { name: "Send report" }).click();
+  await page.getByText(/moderators will review this post/).first().waitFor({ timeout: 15000 });
 });
 
 // ---- Search: people, groups, posts ----
@@ -467,12 +538,12 @@ await flow("notifications: unread, mark read", "phone", async () => {
   const { page } = ada;
   await setSize(ada, "phone");
   await page.goto(`${WEB}/notifications`);
-  const unread = page.locator("li.card.unread");
+  const unread = page.locator(".notif-row.unread");
   await unread.first().waitFor({ timeout: 15000 });
   const before = await unread.count();
   await gates(ada, "notifications", "phone");
   await unread.first().getByRole("button", { name: /^Mark read/ }).click();
-  await page.waitForFunction((n) => document.querySelectorAll("li.card.unread").length === n - 1, before, { timeout: 15000 });
+  await page.waitForFunction((n) => document.querySelectorAll(".notif-row.unread").length === n - 1, before, { timeout: 15000 });
   await setSize(ada, "desktop");
 });
 await flow("notifications: unread, mark read", "desktop", async () => {
@@ -480,26 +551,32 @@ await flow("notifications: unread, mark read", "desktop", async () => {
   await page.goto(`${WEB}/notifications`);
   await gates(ada, "notifications", "desktop");
   await page.getByRole("button", { name: "Mark all read" }).click();
-  await page.waitForFunction(() => document.querySelectorAll("li.card.unread").length === 0, null, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll(".notif-row.unread").length === 0, null, { timeout: 15000 });
   await page.reload();
-  await page.locator("li.card").first().waitFor({ timeout: 15000 });
-  check((await page.locator("li.card.unread").count()) === 0, "unread again after a reload");
+  await page.locator(".notif-row").first().waitFor({ timeout: 15000 });
+  check((await page.locator(".notif-row.unread").count()) === 0, "unread again after a reload");
 });
 
 // ---- Settings: notification preferences survive a reload; account security page ----
-await both(ada, "settings and notification prefs", "/settings", "settings", async (page, vw) => {
-  const box = page.locator("#notifications fieldset").first().getByRole("checkbox").first();
-  await box.waitFor({ timeout: 15000 });
+// Settings > Notifications: each kind opens a sheet of switches that apply at once (no Save button).
+await both(ada, "settings and notification prefs", "/settings/notifications", "settings", async (page, vw) => {
+  const digest = async () => {
+    await page.getByRole("button", { name: /^Connect requests/ }).click();
+    const box = page.getByRole("dialog", { name: "Connect requests" }).getByRole("switch", { name: "Daily e-mail digest" });
+    await box.waitFor({ timeout: 15000 });
+    return box;
+  };
+  const box = await digest();
   const was = await box.isChecked();
   await box.setChecked(!was);
-  await page.getByRole("button", { name: "Save notifications" }).click();
-  await page.getByText("Notification settings saved.").waitFor({ timeout: 15000 });
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+  await page.waitForTimeout(1000);
   await page.reload();
-  const now = page.locator("#notifications fieldset").first().getByRole("checkbox").first();
-  await now.waitFor({ timeout: 15000 });
+  const now = await digest();
   check((await now.isChecked()) === !was, `notification preference did not survive the reload (${vw})`);
+  await page.keyboard.press("Escape");
 });
-await both(ada, "account security (sessions)", "/settings#security", "security", async (page) => {
+await both(ada, "account security (sessions)", "/settings/account#security", "security", async (page) => {
   const sec = page.locator("#security");
   await sec.getByRole("heading", { name: "Signed-in devices" }).waitFor({ timeout: 20000 });
   await sec.getByText("This device").or(sec.getByText("No other signed-in devices.")).first().waitFor({ timeout: 15000 });
@@ -513,12 +590,14 @@ await flow("block a member (gone from Discover and search)", "desktop", async ()
   console.log(`  before the block: Cy in Ada's people search: ${st.cyFoundBefore}`);
   await page.goto(`${WEB}/profile/${cy.id}`);
   await page.getByRole("heading", { level: 1, name: P.cy.name }).waitFor({ timeout: 15000 });
-  await page.getByRole("button", { name: "Block", exact: true }).click();
-  await page.getByRole("button", { name: `Block ${P.cy.name}` }).click();
-  await page.getByText(`${P.cy.name} is blocked.`).waitFor({ timeout: 15000 });
+  await page.getByRole("button", { name: `More for ${P.cy.name}` }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /^.?Block$/ }).click();
+  await page.getByRole("dialog").getByRole("button", { name: `Block ${P.cy.name}` }).click();
+  await page.getByText(`${P.cy.name} is blocked.`).first().waitFor({ timeout: 15000 });
   for (const [who, other, name] of [[ada, cy, P.cy.name], [cy, ada, P.ada.name]]) {
     await who.page.goto(`${WEB}/discover`);
     await who.page.getByRole("heading", { name: "Suggestions" }).waitFor();
+    await listView(who.page);
     await who.page.waitForLoadState("networkidle").catch(() => undefined);
     check((await who.page.getByRole("link", { name }).count()) === 0, `${who.key} still sees ${name} on Discover after the block`);
     await who.page.goto(`${WEB}/search?q=${encodeURIComponent(name)}&type=people`);
@@ -544,12 +623,12 @@ await flow("support: open a ticket", "desktop", async () => {
   await page.goto(`${WEB}/contact`);
   const form = page.getByRole("form", { name: "Contact support" });
   await form.waitFor({ timeout: 15000 });
-  await form.locator("#ct-cat").selectOption({ index: 1 });
+  await choose(page, form.locator("#ct-cat"), 1);
   await form.getByLabel("Subject").fill(`Cannot find my group ${RUN}`);
   await form.getByLabel("What happened?").fill("I made a group but cannot find where to invite people.");
   await form.getByRole("button", { name: "Send" }).click();
   await page.getByText(/We've got your message/).waitFor({ timeout: 15000 });
-  await page.goto(`${WEB}/settings#support-h`);
+  await page.goto(`${WEB}/settings/help#support-h`);
   await page.getByRole("button", { name: `Cannot find my group ${RUN}` }).waitFor({ timeout: 15000 });
 });
 await both(bea, "support: open a ticket", "/contact", "contact", async (page) => {
@@ -557,7 +636,7 @@ await both(bea, "support: open a ticket", "/contact", "contact", async (page) =>
 });
 
 // ---- A network error is shown with a retry that works; keyboard focus is visible ----
-for (const [path, api, ready] of [["/notifications", "/v1/notifications", "li.card"], ["/discover", "/v1/matching/suggestions", "article"]]) {
+for (const [path, api, ready] of [["/notifications", "/v1/notifications", ".notif-row"], ["/discover", "/v1/matching/suggestions", "article"]]) {
   await step(`network error on ${path} is shown with a working retry`, async () => {
     const { page } = bea;
     current = `neterror${path}`;
@@ -571,7 +650,7 @@ for (const [path, api, ready] of [["/notifications", "/v1/notifications", "li.ca
     await page.getByRole("button", { name: "Try again" }).first().click();
     await alert.waitFor({ state: "detached", timeout: 20000 }).catch(() => undefined);
     check((await alert.count()) === 0, "the error stays after a successful retry");
-    await page.locator(ready).first().or(page.locator(".empty")).first().waitFor({ timeout: 20000 });
+    await page.locator(ready).first().or(page.locator(".kit-empty")).first().waitFor({ timeout: 20000 });
   });
 }
 await step("keyboard focus is visible on key controls (desktop)", async () => {
@@ -598,7 +677,7 @@ await step("keyboard focus is visible on key controls (desktop)", async () => {
 // ---- Sign out everywhere (Cy), sign out (Bea desktop, Ada phone), public landing page ----
 await step("sign out everywhere ends Cy's session", async () => {
   const { page } = cy;
-  await page.goto(`${WEB}/settings#security`);
+  await page.goto(`${WEB}/settings/account#security`);
   await page.getByRole("button", { name: "Sign out everywhere" }).first().click();
   const token = await page.evaluate(() => JSON.parse(sessionStorage.getItem("agora.session") || "{}").accessToken);
   await page.getByRole("button", { name: "Sign out everywhere" }).last().click();

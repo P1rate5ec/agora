@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { groups, type MembershipState } from "@/lib/api/groups";
 import { useApi } from "@/lib/useApi";
+import { SectionHeading } from "@/components/kit";
 
 export const STATE_LABELS: Record<MembershipState, string> = {
   member: "Member",
@@ -33,27 +34,21 @@ export function MembershipBadge({ state }: { state: MembershipState }) {
  * are none, so the chats page stays quiet for most people. */
 export function MyMembershipStates() {
   const st = useApi(() => groups.myMemberships(), []);
-  if (st.error) {
-    return (
-      <div className="row" style={{ marginBottom: 16 }}>
-        <p role="alert" className="alert alert-error flush">Could not load your group requests: {st.error}</p>
-        <button type="button" className="btn btn-sm" onClick={st.reload}>Try again</button>
-      </div>
-    );
-  }
+  // A secondary list: when it fails, stay quiet (the chat list above shows its own error and retry).
+  if (st.error) return null;
   const rows = (st.data ?? []).filter((r) => r.state !== "member" && r.state !== "invited" && r.state !== "none");
   if (!rows.length) return null;
   return (
-    <section className="card stack" aria-labelledby="mystates-h" style={{ marginBottom: 16 }}>
-      <h2 id="mystates-h">Your requests and past groups</h2>
-      <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+    <section className="inbox-section gstates" aria-labelledby="mystates-h">
+      <SectionHeading id="mystates-h" glyph="wait">Your requests and past groups</SectionHeading>
+      <ul className="mlist">
         {rows.map((r) => (
-          <li key={r.group_id} className="spread">
-            <span>
-              {r.state === "pending"
+          <li key={r.group_id} className="gstate-row">
+            <span className="gstate-main">
+              <strong>{r.state === "pending"
                 ? <Link href={`/join/${encodeURIComponent(r.group_id)}`}>{r.group_name}</Link>
-                : <strong>{r.group_name}</strong>}
-              <span className="small muted"> {STATE_HELP[r.state]}</span>
+                : r.group_name}</strong>
+              <span className="small muted">{STATE_HELP[r.state]}</span>
             </span>
             <MembershipBadge state={r.state} />
           </li>

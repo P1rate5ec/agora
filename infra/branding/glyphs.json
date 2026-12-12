@@ -1,5 +1,5 @@
 {
-  "$comment": "Agora typographic icons: one kanji per meaning (common joyo kanji, standard meanings). Single source for web (web/src/lib/glyphs.ts) and mobile (mobile/lib/agora/glyphs.dart); regenerate both with `node infra/branding/scripts/gen-glyphs.mjs`. Tests on both sides fail if they drift. Each kanji appears once in `glyphs`; routes, groups and statuses point at names.",
+  "$comment": "Agora typographic icons: one kanji per meaning (common joyo kanji, standard meanings). Single source for web (web/src/lib/glyphs.ts) and mobile (mobile/lib/agora/glyphs.dart); regenerate both with `node infra/branding/scripts/gen-glyphs.mjs`. Tests on both sides fail if they drift. Each kanji appears once in `glyphs`; routes, groups, statuses and actions point at names. One glyph per meaning: a nav destination, an action (like, report, block...) or a settings section never shares its kanji with another meaning (web/src/lib/__tests__/glyphs.test.tsx).",
   "glyphs": {
     "star": { "kanji": "星", "en": "star" },
     "voice": { "kanji": "声", "en": "voice" },
@@ -94,29 +94,47 @@
     "open": { "kanji": "開", "en": "open" },
     "shut": { "kanji": "閉", "en": "closed" },
     "dispute": { "kanji": "争", "en": "to dispute" },
-    "empty": { "kanji": "空", "en": "empty, sky" }
+    "empty": { "kanji": "空", "en": "empty, sky" },
+    "honor": { "kanji": "誉", "en": "honour, reputation" },
+    "caution": { "kanji": "注", "en": "attention, caution" },
+    "block": { "kanji": "遮", "en": "to block, shut off" },
+    "bell": { "kanji": "鈴", "en": "bell" },
+    "identity": { "kanji": "証", "en": "proof, identity" },
+    "respond": { "kanji": "応", "en": "to respond, attend to" },
+    "private": { "kanji": "秘", "en": "secret, private" },
+    "limit": { "kanji": "限", "en": "limit" },
+    "quiet": { "kanji": "静", "en": "quiet" },
+    "review": { "kanji": "審", "en": "to examine, review" },
+    "craft": { "kanji": "工", "en": "craft, work" },
+    "auto": { "kanji": "自", "en": "self, by itself" },
+    "record": { "kanji": "録", "en": "record" },
+    "duplicate": { "kanji": "複", "en": "duplicate, copy" },
+    "mistake": { "kanji": "誤", "en": "mistake, error" },
+    "grant": { "kanji": "奨", "en": "to encourage, award" },
+    "colour": { "kanji": "彩", "en": "colour" },
+    "cover": { "kanji": "覆", "en": "to cover, mask" }
   },
   "routes": {
-    "/home": "voice", "/discover": "seek", "/requests": "bond", "/chats": "talk", "/surveys": "question", "/secure": "key", "/notifications": "report",
-    "/profile": "person", "/settings": "setup", "/moderation": "protect", "/tools": "tool",
-    "/account-status": "judge", "/help": "help", "/support-queue": "help", "/search": "seek",
+    "/home": "voice", "/discover": "seek", "/requests": "bond", "/questions": "question", "/chats": "talk", "/surveys": "vote", "/secure": "key", "/notifications": "bell",
+    "/profile": "person", "/settings": "setup", "/moderation": "review", "/tools": "tool",
+    "/account-status": "judge", "/help": "help", "/support-queue": "respond", "/search": "search",
     "/business": "make",
     "/connect-ai": "machine",
     "/vault": "storehouse", "/seals": "seal", "/ip-registry": "right", "/missing-piece": "lack", "/opportunities": "chance",
-    "/replicate": "again", "/ledger": "ledger", "/governance": "govern", "/dead-ends": "stop", "/paper-rooms": "discourse",
-    "/agents": "proxy", "/group-assistant": "help", "/bots": "machine", "/payments": "pay", "/workspaces": "place",
+    "/replicate": "duplicate", "/ledger": "ledger", "/governance": "govern", "/dead-ends": "stop", "/paper-rooms": "discourse",
+    "/agents": "proxy", "/group-assistant": "aid", "/bots": "auto", "/payments": "pay", "/workspaces": "place",
     "/escrow": "deposit", "/assists": "aid", "/rosetta": "gap", "/neutral-ground": "middle", "/signed-skills": "skill",
     "/has-anyone-tried": "inquire", "/front-desk": "receive", "/second-opinion": "diagnose", "/cold-read": "read",
-    "/favor-loops": "ring", "/anomaly-drawer": "unusual", "/grant-shelf": "shelf", "/many-hands": "multitude",
+    "/favor-loops": "ring", "/anomaly-drawer": "unusual", "/grant-shelf": "grant", "/many-hands": "multitude",
     "/settle-it": "decide", "/pro-am": "bridge", "/over-my-shoulder": "shoulder", "/outside-ear": "ear",
     "/references": "recommend", "/folklore": "transmit", "/race-radar": "compete", "/unfinished-business": "inherit",
     "/who-has-this-data": "resources", "/forgetful-referee": "forget", "/traveling-analysis": "travel",
-    "/house-exam": "verify", "/score": "point", "/field-verdict": "judge", "/fine-tuning-labs": "tune",
+    "/house-exam": "verify", "/score": "point", "/field-verdict": "decide", "/fine-tuning-labs": "tune",
     "/agent-passport": "ticket", "/own-agent": "hold", "/pilot-match": "trial", "/co-op-model": "cooperate",
-    "/near-miss": "danger", "/outside-testers": "outside", "/publishing": "edition", "/making-of": "make",
-    "/look-then-pay": "view", "/blind-validation": "conceal", "/if-we-vanish": "bequeath", "/clean-title": "clean",
+    "/near-miss": "danger", "/outside-testers": "outside", "/publishing": "edition", "/making-of": "craft",
+    "/look-then-pay": "view", "/blind-validation": "cover", "/if-we-vanish": "bequeath", "/clean-title": "clean",
     "/human-hand": "hand", "/rulebooks": "rule", "/tickles": "imagine", "/idea-market": "market",
-    "/reputation": "star"
+    "/reputation": "honor"
   },
   "groups": {
     "Discover": "seek", "Groups": "group", "Research tools": "study", "Trust and deals": "trust",
@@ -128,5 +146,12 @@
     "declined": "refuse", "rejected": "refuse", "withdrawn": "withdraw", "cancelled": "withdraw", "canceled": "withdraw",
     "done": "done", "completed": "done", "complete": "done", "resolved": "done", "settled": "done", "anchored": "seal",
     "open": "open", "active": "open", "closed": "shut", "ended": "shut", "disputed": "dispute"
+  },
+  "actions": {
+    "like": "star", "reply": "answer", "repost": "again", "save": "shelf", "share": "send", "edit": "write", "compose": "write",
+    "delete": "erase", "discuss": "talk", "report": "report", "block": "block", "mute": "quiet", "restrict": "limit",
+    "contentWarning": "caution", "anonymous": "conceal", "error": "mistake", "empty": "empty", "done": "done",
+    "settings.account": "identity", "settings.privacy": "private", "settings.feed": "voice", "settings.notifications": "bell",
+    "settings.appearance": "colour", "settings.safety": "protect", "settings.data": "record", "settings.help": "help"
   }
 }

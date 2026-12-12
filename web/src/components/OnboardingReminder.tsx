@@ -2,6 +2,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useT } from "@/lib/i18n";
+import { IconButton } from "./kit";
+import { Glyph } from "./Glyph";
+import "@/styles/profile.css";
 
 const KEY = "agora.onboardingReminder.dismissed";
 
@@ -12,14 +15,12 @@ export function OnboardingReminder({ show }: { show: boolean }) {
   const [hidden, setHidden] = useState(() => typeof window !== "undefined" && window.sessionStorage.getItem(KEY) === "1");
   if (!show || hidden) return null;
   return (
-    <aside className="alert spread onboarding-reminder" aria-label={t("ob.reminder.label")}>
-      <span>{t("ob.reminder.text")}</span>
-      <span className="row">
-        <Link className="btn btn-sm btn-primary" href="/onboarding">{t("ob.reminder.continue")}</Link>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => { window.sessionStorage.setItem(KEY, "1"); setHidden(true); }}>
-          {t("ob.reminder.dismiss")}
-        </button>
-      </span>
+    <aside className="ob-remind" aria-label={t("ob.reminder.label")}>
+      <Glyph k="person" size="md" className="ob-remind-glyph" />
+      <span className="ob-remind-text">{t("ob.reminder.text")}</span>
+      <Link className="btn btn-sm btn-primary" href="/onboarding">{t("ob.reminder.continue")}</Link>
+      <IconButton label={t("ob.reminder.dismiss")} icon={<span aria-hidden="true" className="ob-remind-x">×</span>}
+        onClick={() => { window.sessionStorage.setItem(KEY, "1"); setHidden(true); }} />
     </aside>
   );
 }

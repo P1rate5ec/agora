@@ -2,6 +2,7 @@
 // Settings > Home feed: which tab Home opens on, what For you may use, whether your posts may be suggested, and a
 // plain account of how For you ranks. API: lib/api/feed.ts (services/agora/modules/feed/foryou).
 import { useState } from "react";
+import { SwitchRow } from "@/components/kit/Controls";
 import { feed } from "@/lib/api/feed";
 import type { FeedPrefs, ForYouAbout } from "@/lib/api/feed";
 import { clearSeen } from "@/lib/feed/seen";
@@ -16,7 +17,7 @@ export function FeedSettingsSection() {
   const state = useApi(() => feed.preferences());
   return (
     <section id="feed" className="card stack" aria-labelledby="feed-h">
-      <h2 id="feed-h" className="gh"><Glyph k="bond" />{t("settings.feed.title")}</h2>
+      <h2 id="feed-h" className="gh"><Glyph k="voice" />{t("settings.feed.title")}</h2>
       <Async state={state}>{(p) => <Controls initial={p} />}</Async>
     </section>
   );
@@ -56,10 +57,8 @@ function Controls({ initial }: { initial: FeedPrefs }) {
   }
 
   const toggle = (key: Toggle, locked = false) => (
-    <label className="check">
-      <input type="checkbox" checked={p[key]} disabled={locked} onChange={(e) => save({ [key]: e.target.checked })} />
-      <span><strong>{t(`settings.feed.${key}`)}</strong><br /><span className="small muted">{t(`settings.feed.${key}.help`)}</span></span>
-    </label>
+    <SwitchRow label={t(`settings.feed.${key}`)} hint={t(`settings.feed.${key}.help`)} checked={p[key]} disabled={locked}
+      onChange={(e) => save({ [key]: e.target.checked })} />
   );
 
   return (

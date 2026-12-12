@@ -1,4 +1,5 @@
 "use client";
+import { Select } from "@/components/kit/Select";
 import { useState, type FormEvent } from "react";
 import { groups as groupsApi } from "@/lib/api/groups";
 import {
@@ -25,9 +26,7 @@ function QuestionRow({ q, i, onChange, onRemove }: { q: Draft; i: number; onChan
       </div>
       <div className="row">
         <div className="field"><label htmlFor={`${id}-type`}>Type</label>
-          <select id={`${id}-type`} value={q.type} onChange={(e) => onChange({ ...blank(e.target.value as QuestionType), key: q.key, text: q.text, optionsText: q.optionsText })}>
-            {QUESTION_TYPES.map((t) => <option key={t} value={t}>{QUESTION_LABELS[t]}</option>)}
-          </select>
+          <Select id={`${id}-type`} value={q.type} onChange={(v) => onChange({ ...blank(v as QuestionType), key: q.key, text: q.text, optionsText: q.optionsText })} options={QUESTION_TYPES.map((t) => ({ value: String(t), label: QUESTION_LABELS[t] }))} />
         </div>
         {q.type !== "attention" && (
           <label className="check"><input type="checkbox" checked={q.required ?? true} onChange={(e) => onChange({ ...q, required: e.target.checked })} /> Required</label>
@@ -43,10 +42,7 @@ function QuestionRow({ q, i, onChange, onRemove }: { q: Draft; i: number; onChan
       )}
       {q.type === "attention" && (
         <div className="field"><label htmlFor={`${id}-exp`}>Correct answer (people who miss it are left out of results)</label>
-          <select id={`${id}-exp`} value={q.expected ?? ""} onChange={(e) => onChange({ ...q, expected: e.target.value })} required>
-            <option value="">Choose…</option>
-            {opts.map((o) => <option key={o}>{o}</option>)}
-          </select>
+          <Select id={`${id}-exp`} value={q.expected ?? ""} onChange={(v) => onChange({ ...q, expected: v })} required options={[{ value: "", label: "Choose…" }, ...opts.map((o) => ({ value: String(o), label: o }))]} />
         </div>
       )}
       {(q.type === "scale" || q.type === "number") && (
@@ -113,16 +109,11 @@ export function SurveyBuilder({ onCreated }: { onCreated: (s: OwnedSurvey) => vo
       {err && <p role="alert" className="alert alert-error">{err}</p>}
       <div className="card stack">
         <div className="field"><label htmlFor="sv-aud">Who answers</label>
-          <select id="sv-aud" value={audience} onChange={(e) => setAudience(e.target.value as "group" | "agora")}>
-            <option value="group">An anonymous poll in one of my groups (free)</option>
-            <option value="agora">Agora members in a field ({p ? money(p.agora_survey.price_minor, p.currency) : "paid"}, up to {p?.agora_survey.max_responses ?? 300} answers, {p?.agora_survey.duration_days ?? 30} days)</option>
-          </select>
+          <Select id="sv-aud" value={audience} onChange={(v) => setAudience(v as "group" | "agora")} options={[{ value: "group", label: "An anonymous poll in one of my groups (free)" }, { value: "agora", label: <>Agora members in a field ({p ? money(p.agora_survey.price_minor, p.currency) : "paid"}, up to {p?.agora_survey.max_responses ?? 300} answers, {p?.agora_survey.duration_days ?? 30} days)</> }]} />
         </div>
         {audience === "group" ? (
           <div className="field"><label htmlFor="sv-group">Group</label>
-            <select id="sv-group" name="group_id" required>
-              {(myGroups.data ?? []).map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-            </select>
+            <Select id="sv-group" name="group_id" required options={(myGroups.data ?? []).map((g) => ({ value: String(g.id), label: g.name }))} />
             <span className="small muted">Members answer anonymously. You see totals only after the poll closes, and only if at least 3 people answered.</span>
           </div>
         ) : (
@@ -164,10 +155,7 @@ export function SurveyBuilder({ onCreated }: { onCreated: (s: OwnedSurvey) => vo
             </div>
           )}
           <div className="field"><label htmlFor="sv-pay">Pay from</label>
-            <select id="sv-pay" name="pay_group" defaultValue="">
-              <option value="">My wallet</option>
-              {(myGroups.data ?? []).filter((g) => g.my_role === "admin").map((g) => <option key={g.id} value={g.id}>{g.name} (group wallet)</option>)}
-            </select>
+            <Select id="sv-pay" name="pay_group" defaultValue="" options={[{ value: "", label: "My wallet" }, ...(myGroups.data ?? []).filter((g) => g.my_role === "admin").map((g) => ({ value: String(g.id), label: <>{g.name} (group wallet)</> }))]} />
           </div>
           <label className="check"><input type="checkbox" checked={sponsored} onChange={(e) => setSponsored(e.target.checked)} /> This is sponsored (an ad)</label>
           {sponsored && (

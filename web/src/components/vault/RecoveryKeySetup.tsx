@@ -1,4 +1,5 @@
 "use client";
+import { formatDay } from "@/lib/format";
 import { useState, type FormEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { vaultBackup, type StoredBackup } from "@/lib/api/vaultbackup";
@@ -88,7 +89,7 @@ export function RecoveryKeySetup({ userId, backup, onChange }: {
     <div className="stack">
       <Feedback err={err} note={note} />
       {backup ? (
-        <p className="small">Recovery key backup is on (last changed {new Date(backup.updated_at).toLocaleDateString()}).
+        <p className="small">Recovery key backup is on (last changed {formatDay(backup.updated_at)}).
           Replacing the key makes the old one useless and clears your trusted contacts, so you would choose them again.</p>
       ) : (
         <p className="small">No recovery key yet. Without one, losing this device means losing your vault.</p>

@@ -166,7 +166,7 @@ def test_index_only_candidates_are_reread_as_the_viewer(db, social, make_user, m
     forged = post(social, make_user("Other"), "protein folding", index=True, db=db)
     db.query(FeedPost).filter_by(status_id=forged).one().account_id = author.mastodon_account_id  # index disagrees
     db.commit()
-    social.public_timeline = lambda limit=40, max_id=None: []  # only the index knows these posts
+    social.public_timeline = lambda limit=40, max_id=None, as_account=None: []  # only the index knows these posts
     r = run(db, me)
     assert ids(r) == [live] and r.dropped["not_visible"] == 2
     assert r.items[0]["why"]["source"] == "similar" and r.items[0]["why"]["lead"] == "topic"
@@ -178,7 +178,7 @@ def test_engine_read_failure_drops_what_cannot_be_verified(db, social, make_user
     listed = post(social, author, "protein folding dynamics")
     unlisted_now = post(social, author, "protein folding dynamics again", index=True, db=db)
     real_public = social.public_timeline
-    social.public_timeline = lambda limit=40, max_id=None: [s for s in real_public(limit) if s["id"] == listed]
+    social.public_timeline = lambda limit=40, max_id=None, as_account=None: [s for s in real_public(limit) if s["id"] == listed]
 
     def down(account_id, status_ids):
         raise RuntimeError("engine down")

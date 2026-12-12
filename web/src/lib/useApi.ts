@@ -15,7 +15,9 @@ export interface ApiState<T> {
   /** Same as `fetching` (TanStack-style name). */
   isFetching: boolean;
   reload: () => void;
-  setData: (d: T) => void;
+  /** Replace the data, or pass `(current) => next` to change the latest data (not a value captured earlier: a
+   * deferred commit must not bring back rows removed since). */
+  setData: (d: T | ((current: T | undefined) => T)) => void;
 }
 
 export interface ApiOptions {
@@ -43,7 +45,10 @@ export function useApi<T>(fn: (signal: AbortSignal) => Promise<T>, deps: unknown
   const key = opts.key;
   const keyStr = key ? keyString(key) : "";
   const staleMs = opts.staleMs ?? 30_000;
-  const [data, setDataState] = useState<T | undefined>(undefined);
+  const [data, setDataRaw] = useState<T | undefined>(undefined);
+  // The latest data, set together with the state, so an updater passed to setData sees every earlier change.
+  const latest = useRef<T | undefined>(undefined);
+  const setDataState = useCallback((d: T | undefined) => { latest.current = d; setDataRaw(d); }, []);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetching, setFetching] = useState(true);
@@ -125,7 +130,8 @@ export function useApi<T>(fn: (signal: AbortSignal) => Promise<T>, deps: unknown
   }, [keyStr, reload]);
 
   // A local update wins over a fetch still in flight.
-  const setData = useCallback((d: T) => {
+  const setData = useCallback((next: T | ((current: T | undefined) => T)) => {
+    const d = typeof next === "function" ? (next as (current: T | undefined) => T)(latest.current) : next;
     requestId.current++;
     controller.current?.();
     if (key) setQueryData(key, d);

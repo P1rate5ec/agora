@@ -1,0 +1,188 @@
+/* Agora UI kit, part 2 (design-review system rules S1-S17): form controls (Select, Switch, SegmentedControl, TimeField,
+   checkbox and radio), filter chips, sideways scrollers with edge fades, section headings and card titles, content
+   widths, page header, avatars. Imported once by the root layout after kit.css. Hover styles only under
+   (hover: hover) (S14); one focus ring (S12): 2px --focus outline, 2px offset, set in globals.css. */
+
+/* ---- Sideways scroller with edge fade (Tabs, Chips): 16px inset, snap, a 24px fade where content hides (M23) ---- */
+.kit-hscroll { overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--space-4); }
+.kit-hscroll::-webkit-scrollbar { display: none; }
+.kit-hscroll > * { scroll-snap-align: start; }
+/* A trailing spacer the width of the fade, so the last item can scroll fully clear of the faded edge (D3, tabs). */
+.kit-hscroll::after { content: ""; flex: none; width: 16px; }
+.kit-hscroll[data-fade="end"] { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent); }
+.kit-hscroll[data-fade="start"] { -webkit-mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to left, #000 calc(100% - 32px), transparent); }
+.kit-hscroll[data-fade="both"] { -webkit-mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 32px, #000 calc(100% - 32px), transparent); }
+
+/* ---- Filter chips (S2): sentence case, 36px pill (44px hit area on touch), the chosen one filled ---- */
+.kit-chips { display: flex; align-items: center; gap: var(--space-2); min-width: 0; margin-bottom: var(--space-3); }
+.kit-chips-row { display: flex; gap: var(--space-2); flex: 1; min-width: 0; padding: 4px 0; }
+.kit-chip, .chip { display: inline-flex; align-items: center; gap: 6px; flex: none; min-height: 36px; padding: 0 14px;
+  border: 1px solid var(--line-2); border-radius: var(--radius-pill); background: transparent; color: var(--text);
+  font: 400 13px/1.2 var(--font); letter-spacing: 0; text-transform: none; white-space: nowrap; cursor: pointer; text-decoration: none; }
+.kit-chip[aria-pressed="true"], .chip[aria-pressed="true"], .chip[aria-current] { background: color-mix(in srgb, var(--primary) 22%, transparent);
+  border-color: color-mix(in srgb, var(--primary) 60%, transparent); }
+.kit-chip:disabled { opacity: 0.5; cursor: not-allowed; }
+.kit-chip-count { color: var(--muted); font-size: 12px; }
+@media (hover: hover) { .kit-chip:hover:not(:disabled), .chip:hover { border-color: var(--line-3); } }
+/* Phones and tablets: a full 44px touch target (WCAG 2.5.5), like every other control. */
+@media (max-width: 860px) { .kit-chip, .chip { min-height: 44px; } .kit-chips-row { padding: 2px 0; } }
+
+/* ---- Select (S11): looks like a field; chevron is ours, not the OS one ---- */
+.kit-select { position: relative; display: block; width: 100%; min-width: 0; }
+.kit-select-chip { display: inline-block; width: auto; }
+.kit-select-btn { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%;
+  min-height: var(--touch-min); padding: 8px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-control);
+  background: var(--bg); color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-standard); }
+.kit-select-chip .kit-select-btn { min-height: 36px; padding: 0 12px 0 14px; border-color: var(--line-2); border-radius: var(--radius-pill); font-size: 13px; }
+.kit-select-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.kit-select-btn[aria-expanded="true"] { border-color: var(--primary); }
+.kit-select-value { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kit-select-value.is-placeholder { color: var(--muted); }
+.kit-select-chev { flex: none; color: var(--muted); transition: transform var(--dur-fast) var(--ease-standard); }
+.kit-select-btn[aria-expanded="true"] .kit-select-chev { transform: rotate(180deg); }
+@media (hover: hover) { .kit-select-btn:hover:not(:disabled) { border-color: var(--text); } }
+.kit-select-pop { position: absolute; z-index: var(--z-popover); left: 0; top: calc(100% + 4px); min-width: 100%; max-width: min(420px, 92vw);
+  border: 1px solid var(--line-2); border-radius: var(--radius-lg); background: var(--surface-raised); box-shadow: var(--elev-2);
+  padding: 4px; animation: kit-select-in var(--dur-fast) var(--ease-out); }
+.kit-select-pop.is-up { top: auto; bottom: calc(100% + 4px); }
+@keyframes kit-select-in { from { opacity: 0; transform: translateY(-4px); } }
+.kit-listbox { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow-y: auto; outline: none; }
+.kit-listbox:focus-visible { outline: none; }
+.kit-listbox:focus-visible .kit-option.is-active { box-shadow: inset 0 0 0 2px var(--focus); }
+.kit-option { display: flex; align-items: center; gap: var(--space-3); min-height: 40px; padding: 6px 10px; border-radius: var(--radius-md);
+  cursor: pointer; font-size: 14px; }
+.kit-option.is-active { background: var(--wash); }
+.kit-option[aria-selected="true"] { color: var(--primary); }
+.kit-option[aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; }
+.kit-option-text { flex: 1; min-width: 0; }
+.kit-option-check { color: var(--primary); font-weight: 700; }
+.kit-listbox-sheet { max-height: none; margin: 0 calc(var(--space-3) * -1); }
+.kit-listbox-sheet .kit-option { min-height: 52px; padding: 0 var(--space-3); font-size: 15px; }
+
+/* ---- Switch (S11) ---- */
+.kit-switch { appearance: none; -webkit-appearance: none; position: relative; flex: none; width: 44px; height: 26px; margin: 0;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-pill); background: color-mix(in srgb, var(--text) 10%, transparent);
+  cursor: pointer; transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard); }
+.kit-switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--text); transition: transform var(--dur-fast) var(--ease-standard); }
+.kit-switch:checked { background: var(--primary); border-color: var(--primary); }
+.kit-switch:checked::after { transform: translateX(18px); background: var(--primary-contrast); }
+.kit-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+.kit-switch-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); min-height: 52px; padding: var(--space-2) 0; cursor: pointer; }
+.kit-switch-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.kit-switch-label { font-size: 15px; color: var(--text); }
+.kit-switch-hint { font-size: 13px; color: var(--muted); }
+
+/* ---- Checkbox and radio (S11): our box and dot in every theme, 20px, the label is the target ---- */
+input[type="checkbox"]:not(.kit-switch), input[type="radio"] { appearance: none; -webkit-appearance: none; flex: none; display: inline-grid;
+  place-content: center; width: 20px; height: 20px; margin: 2px 0 0; border: 1.5px solid var(--border-strong); background: var(--bg);
+  cursor: pointer; vertical-align: -4px; transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard); }
+input[type="checkbox"]:not(.kit-switch) { border-radius: var(--radius-xs); }
+input[type="radio"] { border-radius: 50%; }
+input[type="checkbox"]:not(.kit-switch)::before { content: ""; width: 11px; height: 6px; margin-top: -3px; border-left: 2px solid var(--primary-contrast);
+  border-bottom: 2px solid var(--primary-contrast); transform: rotate(-45deg) scale(0); transition: transform var(--dur-fast) var(--ease-out); }
+input[type="checkbox"]:not(.kit-switch):checked { background: var(--primary); border-color: var(--primary); }
+input[type="checkbox"]:not(.kit-switch):checked::before { transform: rotate(-45deg) scale(1); }
+input[type="checkbox"]:not(.kit-switch):indeterminate { background: var(--primary); border-color: var(--primary); }
+input[type="checkbox"]:not(.kit-switch):indeterminate::before { transform: none; width: 10px; height: 0; margin: 0; border-left: 0; }
+input[type="radio"]::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); transform: scale(0);
+  transition: transform var(--dur-fast) var(--ease-out); }
+input[type="radio"]:checked { border-color: var(--primary); }
+input[type="radio"]:checked::before { transform: scale(1); }
+input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: 0.5; cursor: not-allowed; }
+.check input[type="checkbox"], .check input[type="radio"] { width: 20px; height: 20px; margin-top: 2px; }
+
+/* ---- Segmented control (S11) ---- */
+.kit-seg { display: grid; grid-template-columns: repeat(var(--seg-n, 2), minmax(0, 1fr)); gap: 2px; padding: 2px;
+  border: 1px solid var(--line-2); border-radius: var(--radius-control); }
+.kit-seg-btn { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 4px 8px; border: 0;
+  border-radius: var(--radius-sm); background: none; color: var(--muted); font: 500 13px/1.2 var(--font); cursor: pointer;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kit-seg-sm .kit-seg-btn { min-height: 36px; font-size: 12px; }
+.kit-seg-btn[aria-checked="true"] { background: color-mix(in srgb, var(--primary) 20%, transparent); color: var(--text); }
+@media (hover: hover) { .kit-seg-btn:hover { color: var(--text); } }
+@media (max-width: 860px) { .kit-seg-btn { min-height: 44px; } }
+
+/* ---- Section heading and card title (S3) ---- */
+.kit-section-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin: var(--space-6) 0 var(--space-3); }
+.kit-section-head:first-child { margin-top: 0; }
+.kit-section-h { display: flex; align-items: center; gap: var(--space-2); margin: 0; font: 500 11px/1.4 var(--font);
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.kit-section-h .glyph { color: var(--text); font-size: 13px; }
+/* One section label everywhere: as an h2/h3, and inside a .card (whose `.card h2` sets a title size), it keeps the
+   label size and spacing, the same as `.gh` (globals). */
+.kit-section-h.kit-section-h { font-size: 11px; line-height: 1.4; letter-spacing: 0.16em; }
+.kit-section-action { flex: none; font-size: 13px; }
+.kit-card-title { margin: 0 0 var(--space-2); font-size: 20px; line-height: 1.3; font-weight: 500; letter-spacing: -0.02em; text-transform: none; }
+@media (max-width: 680px) { .kit-card-title { font-size: 17px; } }
+
+/* ---- Content widths (S10). The shell sets data-width on .content from lib/layout.ts; Page does the same inside a screen. ---- */
+.content[data-width] > .page-fade, .content[data-width] > * { margin-inline: auto; width: 100%; }
+.content[data-width="feed"] > * { max-width: 640px; }
+.content[data-width="rail"] > * { max-width: calc(640px + 300px + var(--space-6)); }
+.content[data-width="form"] > * { max-width: 720px; }
+.content[data-width="wide"] > * { max-width: 1100px; }
+/* One column anchor on desktop (design review): where Home and Q&A show their side rail, a single-column page puts its
+   640px column on the same left edge (inside the same frame) instead of centring it, so titles line up page to page. */
+@media (min-width: 1100px) {
+  .content[data-width="feed"] > * { max-width: calc(640px + 300px + var(--space-6)); }
+  .content[data-width="feed"] > * > * { max-width: 640px; }
+}
+.kit-page { width: 100%; margin-inline: auto; }
+.kit-page-feed { max-width: 640px; }
+.kit-page-form { max-width: 720px; }
+.kit-page-wide { max-width: 1100px; }
+.kit-page-feed.has-rail { max-width: calc(640px + 300px + var(--space-6)); display: grid; grid-template-columns: minmax(0, 640px) 300px;
+  gap: var(--space-6); align-items: start; }
+.kit-page-main { min-width: 0; }
+.kit-page-rail { position: sticky; top: calc(60px + var(--space-4)); display: flex; flex-direction: column; gap: var(--space-4); }
+@media (max-width: 1100px) {
+  .kit-page-feed.has-rail { display: block; max-width: 640px; }
+  .kit-page-rail { position: static; margin-top: var(--space-6); }
+}
+
+/* ---- Page header (S1): one H1 (<= 40px), one-line subtitle, actions right; no breadcrumb, no numbered eyebrow ---- */
+.page-back { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; margin: 0 0 var(--space-2); color: var(--muted);
+  font-size: 13px; text-decoration: none; }
+@media (hover: hover) { .page-back:hover { color: var(--text); } }
+
+/* ---- Avatars (S4): skeleton until loaded; person circle, group rounded square, agent ring ---- */
+.avatar-loading { background: color-mix(in srgb, var(--text) 9%, transparent); border-color: transparent; }
+.avatar-art > img { opacity: 0; transition: opacity var(--dur-fast) var(--ease-out); }
+.avatar-art > img.is-loaded { opacity: 1; }
+.kit-avatar-agent { padding: 2px; background: var(--bg); box-shadow: 0 0 0 1.5px var(--primary); }
+.kit-avatar-agent > .avatar { border: 0; background: color-mix(in srgb, var(--primary) 18%, var(--surface-2)); color: var(--primary-strong); }
+
+/* ---- Auto-growing textareas (N5): no resize handle; field-sizing grows them where supported, useAutoGrow elsewhere ---- */
+textarea { resize: none; field-sizing: content; max-height: 60vh; }
+
+/* Top-bar widths (<= 860px, where the phone top bar shows): S2 puts primary Tabs directly under the top bar, so page
+   actions that sit above the tabs on desktop move below them. .kit-narrow-hide / .kit-narrow-only pick the copy. */
+@media (max-width: 860px) { .kit-narrow-hide { display: none !important; } }
+@media (min-width: 861px) { .kit-narrow-only { display: none !important; } }
+.kit-tabs-after { display: flex; align-items: center; gap: var(--space-2) var(--space-3); flex-wrap: wrap; margin: var(--space-3) 0; }
+.kit-tabs-after .kit-grow { flex: 1 1 auto; }
+
+/* S17: phones show feed rows edge to edge, so the post skeleton matches: no card box, a hairline between rows. */
+@media (max-width: 680px) {
+  .kit-sk-post { border: 0; border-radius: 0; background: transparent; padding-inline: 0; border-bottom: 1px solid var(--line-1); }
+}
+/* Reduced motion: the select popover appears without movement. */
+@media (prefers-reduced-motion: reduce) { :root:not([data-motion="allow"]) .kit-select-pop { animation: none; } }
+:root[data-motion="reduce"] .kit-select-pop { animation: none; }
+/* S2: when the page header has collapsed into the phone top bar, the screen's primary tabs sit flush under the bar. */
+@media (max-width: 860px) {
+  .content .page-header:not(:has(.page-actions > :not(.kit-narrow-hide))):not(.keep-title):not(.keep-lead) + .kit-tabs[data-primary],
+  .content .page-header:not(:has(.page-actions > :not(.kit-narrow-hide))):not(.keep-title):not(.keep-lead) + section > .sr-only:first-child + .kit-tabs[data-primary],
+  .content .page-header:not(:has(.page-actions > :not(.kit-narrow-hide))):not(.keep-title):not(.keep-lead) + .kit-ptr > .kit-ptr-content > :first-child > .kit-tabs[data-primary]:first-child {
+    margin-top: calc(var(--space-4) * -1);
+  }
+}
+
+/* Chip-look Selects (filters next to Chips) get the same 44px phone target. */
+@media (max-width: 860px) { .kit-select-chip .kit-select-btn { min-height: 44px; } }

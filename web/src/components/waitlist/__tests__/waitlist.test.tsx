@@ -14,12 +14,13 @@ import Index from "@/app/page";
 import { Landing } from "../Landing";
 import { TokenAction } from "../TokenAction";
 import { WORDS } from "../wording";
+import { chooseOption } from "@/test/select";
 
 const ENGINE_OR_AGE = /zulip|mastodon|\b1[38]\b|years? old|\bage\b|\bAI\b|artificial intelligence|proven|guarantee|launch(es|ing)? (on|in)/i;
 
 async function fillForm(user: ReturnType<typeof userEvent.setup>, email = "ada@example.org") {
   await user.type(await screen.findByLabelText("E-mail address"), email);
-  await user.selectOptions(screen.getByLabelText("Field of research"), "mathematics");
+  await chooseOption(screen.getByLabelText("Field of research"), "mathematics", user);
   await user.click(screen.getByRole("checkbox"));
 }
 
@@ -69,7 +70,7 @@ describe("landing page and waitlist form", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Enter your e-mail address.");
     expect(screen.getByLabelText("E-mail address")).toHaveFocus();
     await user.type(screen.getByLabelText("E-mail address"), "ada@example.org");
-    await user.selectOptions(screen.getByLabelText("Field of research"), "other");
+    await chooseOption(screen.getByLabelText("Field of research"), "other", user);
     await user.click(screen.getByRole("button", { name: "Join the waitlist" }));
     expect(screen.getByRole("alert")).toHaveTextContent("Describe your field in a few words.");
     expect(screen.getByLabelText("Your field, in a few words")).toHaveAttribute("maxlength", "60");
@@ -302,7 +303,7 @@ describe("server errors in the visitor's language", () => {
     const user = userEvent.setup();
     render(<Landing />);
     await user.type(await screen.findByLabelText("Adresse courriel"), "ada@exa");
-    await user.selectOptions(screen.getByLabelText("Domaine de recherche"), "mathematics");
+    await chooseOption(screen.getByLabelText("Domaine de recherche"), "mathematics", user);
     await user.click(screen.getByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Rejoindre la liste d’attente" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(WORDS.fr.badEmail);

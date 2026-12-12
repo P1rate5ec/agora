@@ -10,7 +10,7 @@ def test_ladder_and_me(client, make_user):
     assert [a["name"] for a in lad["awards"]][:4] == ["The Prime Radiant", "The Vault", "Seldon Crisis", "The Whisper-Ship"]
     me = client.get("/v1/reputation/me", headers=auth(u))
     assert me.status_code == 200 and me.json()["rank"]["name"] == "Scholar · Rama"
-    assert me.json()["settings"]["rank_visibility"] == "private" and me.json()["peer_awards_left"] == 3
+    assert me.json()["settings"]["rank_visibility"] == "public" and me.json()["peer_awards_left"] == 3
 
 
 def test_agents_have_no_rank(client, make_user):
@@ -28,6 +28,9 @@ def test_visibility_levels(client, db, make_user, monkeypatch):
     owner, viewer = make_user(), make_user()
     service.credit(db, owner.id, 20, "test", "x", from_user_id=make_user().id)
     db.commit()
+    # the founder 2026-12-10: visible to every signed-in member by default (Reddit flair), hideable
+    assert client.get(f"/v1/reputation/user/{owner.id}", headers=auth(viewer)).json()["visible"] is True
+    assert client.put("/v1/reputation/settings", json={"rank_visibility": "private"}, headers=auth(owner)).status_code == 200
     hidden = client.get(f"/v1/reputation/user/{owner.id}", headers=auth(viewer)).json()
     assert hidden == {"user_id": owner.id, "visible": False}
     assert client.get(f"/v1/reputation/user/{owner.id}", headers=auth(owner)).json()["visible"] is True

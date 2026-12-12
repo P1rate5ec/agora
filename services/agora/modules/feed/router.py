@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -11,7 +11,7 @@ from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.core.models import User
 
-from . import deadends, interactions, service
+from . import deadends, interactions, paging, reconnect, service, userposts
 from . import media as media_mod
 from .foryou import routes as foryou_routes
 
@@ -27,13 +27,14 @@ def _me(db: Session, p: Principal) -> User:
 
 
 @router.get("/home")
+@reconnect.guarded({"items": [], "feed_linked": False})
 def home(limit: int = 40, max_id: str | None = None, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
-    """`feed_linked: false` (and no items) until the member connects their feed; the web shows "Connect your feed"."""
+    """`feed_linked: false` (and no items) until the member connects their feed; the web shows "Connect your feed".
+    Paging: pass the previous answer's `next_max_id` as `max_id` (null = the end). `limit` 1-40."""
     me = _me(db, p)
     if not me.mastodon_account_id:
         return {"items": [], "feed_linked": False}
-    items = service.home(db, me, min(max(limit, 1), 100), max_id)
-    return {"items": interactions.decorate(db, me, items), "feed_linked": True}
+    return paging.home_page(db, me, limit, max_id)
 
 
 @router.get("/suggestions")
@@ -41,19 +42,43 @@ def suggestions(limit: int = 5, db: Session = Depends(get_db), p: Principal = De
     return service.suggestions(db, _me(db, p), min(max(limit, 1), 20))
 
 
+def _follows(db: Session, p: Principal, ids: list[str]) -> dict[str, bool]:
+    from agora.modules.profile.api import viewer_follows
+
+    return viewer_follows(db, p.user_id, ids)
+
+
+@router.get("/following")
+@reconnect.guarded()
+def following_batch(user_ids: str = Query("", max_length=7000), db: Session = Depends(get_db),
+                    p: Principal = Depends(get_principal)):
+    """`?user_ids=a,b,c` (at most 100): `{following: {user_id: bool}}`, one feed-engine read for the whole batch."""
+    ids = [x.strip() for x in user_ids.split(",") if x.strip()][:100]
+    return {"following": _follows(db, p, ids)}
+
+
+@router.get("/follow/{user_id}")
+@reconnect.guarded()
+def following_one(user_id: str, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
+    return {"user_id": user_id, "following": _follows(db, p, [user_id]).get(user_id, False)}
+
+
 @router.post("/follow/{user_id}")
+@reconnect.guarded()
 def follow(user_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
     service.follow(db, _me(db, p), user_id, True)
     return {"following": True}
 
 
 @router.delete("/follow/{user_id}")
+@reconnect.guarded(safety=True)
 def unfollow(user_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
     service.follow(db, _me(db, p), user_id, False)
     return {"following": False}
 
 
 @router.post("/posts/{status_id}/discuss")
+@reconnect.guarded()
 def discuss(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
     return service.discuss(db, _me(db, p), status_id)
 
@@ -72,6 +97,7 @@ class PostIn(BaseModel):
 
 
 @router.post("/posts", status_code=201)
+@reconnect.guarded()
 def create_post(body: PostIn, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
     return interactions.compose(db, _me(db, p), body.text, body.visibility, body.media_ids, body.spoiler_text, body.sensitive)
 
@@ -81,6 +107,7 @@ class ReplyIn(PostIn):
 
 
 @router.post("/posts/{status_id}/replies", status_code=201)
+@reconnect.guarded()
 def reply(status_id: str, body: ReplyIn, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
     me = _me(db, p)
     return interactions.compose(db, me, body.text, body.visibility or "public", body.media_ids, body.spoiler_text,
@@ -88,23 +115,27 @@ def reply(status_id: str, body: ReplyIn, db: Session = Depends(get_db), p: Princ
 
 
 @router.get("/posts/{status_id}")
+@reconnect.guarded()
 def get_thread(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
     """The post with the replies above (ancestors) and below (descendants) it that this member may see."""
     return interactions.thread(db, _me(db, p), status_id)
 
 
 @router.delete("/posts/{status_id}")
+@reconnect.guarded(safety=True)
 def delete_post(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
     interactions.delete_post(db, _me(db, p), status_id)
     return {"deleted": True}
 
 
 @router.post("/posts/{status_id}/like")
+@reconnect.guarded()
 def like(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
     return interactions.like(db, _me(db, p), status_id, True)
 
 
 @router.delete("/posts/{status_id}/like")
+@reconnect.guarded(safety=True)
 def unlike(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
     return interactions.like(db, _me(db, p), status_id, False)
 
@@ -114,36 +145,53 @@ class RepostIn(BaseModel):
 
 
 @router.post("/posts/{status_id}/repost")
+@reconnect.guarded()
 def repost(status_id: str, body: RepostIn | None = None, db: Session = Depends(get_db),
            p: Principal = Depends(require_member_human)):
     return interactions.repost(db, _me(db, p), status_id, True, (body or RepostIn()).visibility)
 
 
 @router.delete("/posts/{status_id}/repost")
+@reconnect.guarded(safety=True)
 def unrepost(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
     return interactions.repost(db, _me(db, p), status_id, False)
 
 
 @router.post("/posts/{status_id}/bookmark")
+@reconnect.guarded()
 def bookmark(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
     return interactions.bookmark(db, _me(db, p), status_id, True)
 
 
 @router.delete("/posts/{status_id}/bookmark")
+@reconnect.guarded(safety=True)
 def unbookmark(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
     return interactions.bookmark(db, _me(db, p), status_id, False)
 
 
 @router.get("/bookmarks")
-def bookmarks(limit: int = 40, max_id: str | None = None, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
-    """Only the member sees their bookmarks; authors are not told."""
+@reconnect.guarded({"items": [], "feed_linked": False})
+def bookmarks(limit: int = 20, max_id: str | None = None, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
+    """Only the member sees their bookmarks; authors are not told. Paging: pass `next_max_id` back as `max_id`
+    (null = the end). `limit` 1-50, default 20."""
     me = _me(db, p)
     if not me.mastodon_account_id:
         return {"items": [], "feed_linked": False}
-    return {"items": interactions.bookmarks(db, me, min(max(limit, 1), 40), max_id), "feed_linked": True}
+    items, nxt = interactions.bookmarks(db, me, min(max(limit, 1), 50), max_id)
+    return {"items": items, "feed_linked": True, "next_max_id": nxt}
+
+
+@router.get("/users/{user_id}/posts")
+@reconnect.guarded({"items": [], "feed_linked": False, "muted": False, "next_max_id": None})
+def user_posts(user_id: str, limit: int = 20, max_id: str | None = None, db: Session = Depends(get_db),
+               p: Principal = Depends(get_principal)):
+    """One member's posts that the viewer may see, newest first. 404 (like a missing member) when the viewer may
+    not see that member. Paging as /home: `max_id` = previous `next_max_id`."""
+    return userposts.posts_of(db, _me(db, p), user_id, limit, max_id)
 
 
 @router.post("/media", status_code=201)
+@reconnect.guarded()
 async def upload_media(file: UploadFile = File(...), alt: str = Form(""), db: Session = Depends(get_db),
                        p: Principal = Depends(require_member_human)):
     """Attach a photo: JPEG/PNG/WebP/GIF up to 8 MB, ALT text required. All metadata (location, camera, names) is
@@ -158,6 +206,7 @@ class SummaryIn(BaseModel):
 
 
 @router.post("/groups/{group_id}/share-summary")
+@reconnect.guarded()
 def share_summary(group_id: str, body: SummaryIn, db: Session = Depends(get_db), p: Principal = Depends(require_member_human)):
     return service.share_summary(db, _me(db, p), group_id, body.text, body.visibility)
 

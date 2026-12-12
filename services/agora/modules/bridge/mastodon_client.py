@@ -13,13 +13,13 @@ import os
 import re
 import secrets
 from typing import Any
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 
 from agora.core.config import get_settings
 
-from .http import BridgeError, error_detail
+from .http import BridgeError, MemberTokenRejected, error_detail, is_token_refusal
 from .token_store import DbTokenStore, TokenStore
 
 log = logging.getLogger("agora.bridge.mastodon")
@@ -68,6 +68,12 @@ def _sid(v: Any) -> str | None:
     return str(v) if v not in (None, "") else None
 
 
+class PagedList(list):
+    """A list of engine items plus the engine's own cursor for the next page (`next_max_id`, None at the end)."""
+
+    next_max_id: str | None = None
+
+
 class MastodonBridge:
     def __init__(self, base_url: str, admin_token: str, token_store: TokenStore, app_token: str | None = None,
                  transport: httpx.BaseTransport | None = None, *, public_url: str = "", oauth_client_id: str = "",
@@ -94,13 +100,29 @@ class MastodonBridge:
         h = {"Authorization": f"Bearer {token}", **(headers or {})}
         resp = self._client.request(method, path, data=data, params=params, headers=h)
         if resp.status_code >= 400 and resp.status_code not in ok_codes:
-            raise BridgeError(f"mastodon {method} {path}", resp.status_code, error_detail(resp))
+            raise self._err(f"mastodon {method} {path}", resp, token)
         return resp.json() if resp.content else {}
+
+    def _err(self, what: str, resp: Any, token: str) -> BridgeError:
+        """MemberTokenRejected only when a member's own token was refused (review M4), else a plain BridgeError."""
+        detail = error_detail(resp)
+        member = token not in (self.admin_token, self.app_token)
+        cls = MemberTokenRejected if member and is_token_refusal(resp.status_code, detail) else BridgeError
+        return cls(what, resp.status_code, detail)
+
+    def verify_member_token(self, account_id: str) -> bool | None:
+        """False when the engine refuses the member's own token on verify_credentials, True when it accepts it, None
+        when that cannot be told (no token, outage)."""
+        tok = self.tokens.get(account_id)
+        if not tok:
+            return None
+        resp = self._client.get("/api/v1/accounts/verify_credentials", headers={"Authorization": f"Bearer {tok}"})
+        return False if resp.status_code == 401 else (True if resp.status_code < 400 else None)
 
     def _user_token(self, account_id: str) -> str:
         tok = self.tokens.get(account_id)
         if not tok:
-            raise BridgeError(f"mastodon: no user token stored for account {account_id}")
+            raise MemberTokenRejected(f"mastodon: no user token stored for account {account_id}")
         return tok
 
     def _admin(self, method: str, path: str, **kw: Any) -> Any:
@@ -243,7 +265,8 @@ class MastodonBridge:
             self._admin("DELETE", f"/api/v1/statuses/{status_id}", ok_codes=(404,))
 
     def following(self, account_id: str) -> list[str]:
-        out = self._call("GET", f"/api/v1/accounts/{account_id}/following", self._user_token(account_id), params={"limit": 80})
+        """Every account the member follows. The engine caps a page at 80, so the Link: rel="next" pages are followed."""
+        out = self._pages(f"/api/v1/accounts/{account_id}/following", self._user_token(account_id), {"limit": 80})
         return [str(a["id"]) for a in out]
 
     def home_timeline(self, account_id: str, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
@@ -253,16 +276,23 @@ class MastodonBridge:
         return [normalize_status(s, viewer=True, unwrap=True)
                 for s in self._call("GET", "/api/v1/timelines/home", self._user_token(account_id), params=params)]
 
-    def public_timeline(self, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
+    def _reader_token(self, as_account: str | None) -> str:
+        """The member's own token when Agora holds it, else the bridge admin's. Member-triggered reads go out on the
+        member's token: the engine rate-limits per token and per account, so reads on the one admin token would share a
+        single budget across every member (2026-12-11 walks: 429s on the admin token)."""
+        return (self.tokens.get(as_account) if as_account else None) or self.admin_token
+
+    def public_timeline(self, limit: int = 40, max_id: str | None = None,
+                        as_account: str | None = None) -> list[dict[str, Any]]:
         params: dict[str, Any] = {"limit": min(limit, 40), "local": "true"}
         if max_id:
             params["max_id"] = max_id
         # The stack sets DISALLOW_UNAUTHENTICATED_API_ACCESS=true, so an app (client-credentials) token gets 401 on
         # reads; the bridge reads as its admin user. Verified against a live Mastodon 4.7.3.
-        return [normalize_status(s, unwrap=True) for s in self._call("GET", "/api/v1/timelines/public", self.admin_token, params=params)]
+        return [normalize_status(s, unwrap=True) for s in self._call("GET", "/api/v1/timelines/public", self._reader_token(as_account), params=params)]
 
-    def get_status(self, status_id: str) -> dict[str, Any] | None:
-        out = self._call("GET", f"/api/v1/statuses/{status_id}", self.admin_token, ok_codes=(404,))
+    def get_status(self, status_id: str, as_account: str | None = None) -> dict[str, Any] | None:
+        out = self._call("GET", f"/api/v1/statuses/{status_id}", self._reader_token(as_account), ok_codes=(404,))
         return normalize_status(out) if out.get("id") else None
 
     def search_statuses(self, query: str, limit: int = 20, account_id: str | None = None) -> list[dict[str, Any]]:
@@ -325,18 +355,27 @@ class MastodonBridge:
         return self._toggle(account_id, status_id, "bookmark", on)
 
     def bookmarks(self, account_id: str, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
+        """One page of the member's bookmarks. The engine pages by its own bookmark id, sent only in the Link header:
+        the answer is a list that also carries `next_max_id` (that id, None on the last page). Pass it back as max_id."""
         params: dict[str, Any] = {"limit": min(limit, 40)}
         if max_id:
             params["max_id"] = max_id
-        return [normalize_status(s, viewer=True) for s in self._call("GET", "/api/v1/bookmarks", self._user_token(account_id), params=params)]
+        tok = self._user_token(account_id)
+        resp = self._client.get("/api/v1/bookmarks", params=params, headers={"Authorization": f"Bearer {tok}"})
+        if resp.status_code >= 400:
+            raise self._err("mastodon GET /api/v1/bookmarks", resp, tok)
+        page = PagedList(normalize_status(s, viewer=True) for s in (resp.json() or []))
+        nxt = resp.links.get("next", {}).get("url")
+        page.next_max_id = (parse_qs(urlsplit(nxt).query).get("max_id") or [None])[0] if nxt else None
+        return page
 
     def upload_media(self, account_id: str, data: bytes, filename: str, mime: str, description: str) -> dict[str, Any]:
         """Upload one attachment (already stripped of metadata by the caller) with its ALT text."""
-        h = {"Authorization": f"Bearer {self._user_token(account_id)}"}
-        resp = self._client.post("/api/v2/media", headers=h, files={"file": (filename, data, mime)},
-                                 data={"description": description})
+        tok = self._user_token(account_id)
+        resp = self._client.post("/api/v2/media", headers={"Authorization": f"Bearer {tok}"},
+                                 files={"file": (filename, data, mime)}, data={"description": description})
         if resp.status_code >= 400:
-            raise BridgeError("mastodon POST /api/v2/media", resp.status_code, error_detail(resp))
+            raise self._err("mastodon POST /api/v2/media", resp, tok)
         out = resp.json()
         return {"id": str(out["id"]), "type": out.get("type", "image"), "url": out.get("url"),
                 "preview_url": out.get("preview_url") or out.get("url"), "description": out.get("description") or description,
@@ -353,10 +392,11 @@ class MastodonBridge:
             data["sensitive"] = "true"
         if media_ids:
             data["media_ids[]"] = list(media_ids)
-        h = {"Authorization": f"Bearer {self._user_token(account_id)}", "Idempotency-Key": secrets.token_hex(16)}
+        tok = self._user_token(account_id)
+        h = {"Authorization": f"Bearer {tok}", "Idempotency-Key": secrets.token_hex(16)}
         resp = self._client.post("/api/v1/statuses", headers=h, data=data)
         if resp.status_code >= 400:
-            raise BridgeError("mastodon POST /api/v1/statuses", resp.status_code, error_detail(resp))
+            raise self._err("mastodon POST /api/v1/statuses", resp, tok)
         return str(resp.json()["id"])
 
     # ---- feed safety (third-pass N1/N8). Additive; callers use getattr. UNVERIFIED against a live engine: endpoints
@@ -370,7 +410,7 @@ class MastodonBridge:
                 break
             resp = self._client.get(url, params=params if url == path else None, headers={"Authorization": f"Bearer {token}"})
             if resp.status_code >= 400:
-                raise BridgeError(f"mastodon GET {path}", resp.status_code, error_detail(resp))
+                raise self._err(f"mastodon GET {path}", resp, token)
             out.extend(resp.json() or [])
             nxt = resp.links.get("next", {}).get("url")
             # Only the path and query of the next link are used, always against base_url: the token never goes to

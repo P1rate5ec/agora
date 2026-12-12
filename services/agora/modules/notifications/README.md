@@ -11,7 +11,7 @@ pause and quiet hours and are also e-mailed at once (when the member has an e-ma
 only to the devices that still failed); `unregistered` responses delete the device token.
 
 ## Routes (`/v1/notifications`, all need auth, scoped to the caller)
-- `GET /` merged list `{items, unread_count, next_cursor, next_before}` ordered by (created_at, id) desc; query `unread_only`, `limit`, `cursor` (opaque keyset cursor = `next_cursor`), `before` (accepts the same cursor, which `next_before` now carries, or a legacy ISO time)
+- `GET /` merged list `{items, unread_count, next_cursor, next_before}` ordered by (created_at, id) desc; query `unread_only`, `limit`, `cursor` (opaque keyset cursor = `next_cursor`), `before` (accepts the same cursor, which `next_before` now carries, or a legacy ISO time). Each item: `{id, kind, title, body, data, source, read, read_at, created_at, actor}`; `actor` is `{user_id, display_name}` only for kinds where naming a human actor is the point (`actors.ACTOR_KEYS`: `connect_request`, `request_accepted`, `group_invite`, `chat.message`; each producer checked), resolved at read time as the recipient may see them (`profile.api.visible_profile`; block either way, removed or hidden: null); every other kind (Questions, votes, feed likes/reposts, anonymous activity) is always `actor: null`
 - `GET /unread-count`, `POST /{id}/read`, `POST /read-all`
 - `GET|PUT /preferences`: `{kinds: {"<kind or prefix or *>": {in_app, push, email_digest}}, quiet_start "HH:MM", quiet_end, timezone, push_include_body, clear_quiet}`.
   Most specific kind wins (`chat.message` > `chat` > `*`). Defaults: in_app on, push on, email_digest off.
@@ -42,8 +42,9 @@ Digest: unread, non-security items since the last digest whose kind has `email_d
 
 ## Events
 Consumes: `notify`; `chat.message` {message_id, user_id (sender), recipient_user_ids, text, ...} -> kind `chat.message`, de-duplicated by
-message_id, skips the sender and blocked pairs (`moderation.api.is_blocked`, lazy); `feed.notification` {user_id, type, id, from_user_id?, title?, text?}
--> kind `feed.<type>` (produced by the bridge's `poll_feed_notifications` job for follows and mentions; verified live
+message_id, skips the sender and blocked pairs (`moderation.api.is_blocked`, lazy); `feed.notification` {user_id, type, id, from_user_id?, status_id?, url?}
+-> kind `feed.<type>` for follow, follow_request, mention, favourite, reblog, status, poll, update, quote (`feed.other` for any other type; review L5) with a fixed neutral title, an empty body and `data` {status_id, url, id} (payload `title`/`text`
+are ignored, audit N12) (produced by the bridge's `poll_feed_notifications` job for follows and mentions; verified live
 on Mastodon 4.7.3 by `tests/live/test_engine_events_live.py`); `user.deleted` -> purges all rows. Publishes nothing.
 
 ## Push providers (`providers.py`)
@@ -72,7 +73,8 @@ Real network transports untested (SMTP server, browser push services).
 - Push title is generic by default ("New message on Agora", "New activity on Agora", "New notification on Agora"); no
   body. The member's `push_include_body` setting ("Show previews") sends the real title and body. The member's own test
   notification keeps its fixed title.
-- Chat notifications store no message text (reference only). Job `notifications.prune_items` (daily): deletes items older
-  than 180 days and clears chat text stored before this change.
+- Chat and feed notifications store no message or post text (reference only: `ref`, `status_id`/`url`). Job
+  `notifications.prune_items` (daily): deletes items older than 180 days and clears the body of chat and feed items
+  stored before this change (returns `chat_text_cleared` and `feed_text_cleared`; idempotent, keeps title and link).
 - Chat-engine relay: the iOS `aps.alert` is replaced by a generic line unless the device's member allows previews
   (Android payloads are app-rendered data; content is already redacted by the engine setting).

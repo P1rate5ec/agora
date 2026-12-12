@@ -142,7 +142,7 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
           </div>
           <div className="row">
             {stored && <button type="button" className="btn btn-sm" onClick={() => downloadJson("agora-vault-key.json", stored)}>Download key backup</button>}
-            <Link className="btn btn-sm" href="/settings#vault-recovery">Recovery options</Link>
+            <Link className="btn btn-sm" href="/settings/account#vault-recovery">Recovery options</Link>
             <button type="button" className="btn btn-sm" onClick={() => onIdentity(null)}>Lock</button>
           </div>
         </div>
@@ -218,7 +218,7 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
           <button className="btn" disabled={busy}>Restore</button>
         </form>
       </details>
-      <p className="small muted">Lost your device? <Link href="/settings#vault-recovery">Restore with your recovery key or trusted contacts</Link>.</p>
+      <p className="small muted">Lost your device? <Link href="/settings/account#vault-recovery">Restore with your recovery key or trusted contacts</Link>.</p>
     </section>
   );
 }

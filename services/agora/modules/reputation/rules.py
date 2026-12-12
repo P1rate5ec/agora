@@ -22,7 +22,8 @@ AWARD_NAMES: dict[str, str] = {
 }
 MASCOT = "Finn"
 VISIBILITY_LEVELS = ("public", "connections", "private")
-DEFAULT_VISIBILITY = "private"  # spec section 2.6: private by default
+DEFAULT_VISIBILITY = "public"  # the founder 2026-12-10: every signed-in member sees it by default (Reddit flair); one switch hides it
+MINOR_DEFAULT_VISIBILITY = "connections"  # audit P2-11: younger members are never public by default
 
 _DEFAULT_FILE = Path(__file__).parent / "data" / "rules.json"
 

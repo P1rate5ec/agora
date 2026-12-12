@@ -30,7 +30,7 @@ export function rankFor(total: number): Obj {
 const ago = (d: number) => new Date(Date.now() - d * 86_400_000).toISOString();
 interface State { visibility: string; credits: Obj[]; awards: Obj[]; given: number; others: Record<string, { visibility: string; radiants: number }> }
 const fresh = (): State => ({
-  visibility: "private",
+  visibility: "public",
   credits: [
     { id: "rc3", amount: 10, requested: 10, source_event: "assists.accepted", source_id: "as_2", reversal: false, reason: "", created_at: ago(1) },
     { id: "rc2", amount: 5, requested: 5, source_event: "interview.rated", source_id: "u_lin:u_ada", reversal: false, reason: "", created_at: ago(9) },
@@ -40,7 +40,8 @@ const fresh = (): State => ({
   awards: [{ id: "aw_0", kind: "seldon_crisis", name: "Seldon Crisis", group_id: null, target_kind: null, target_id: null,
     visible: true, revoked: false, created_at: ago(60), giver_id: "u_staff", receiver_id: "u_ada", note: "Rescued the cohort analysis." }],
   given: 0,
-  others: { u_lin: { visibility: "public", radiants: 640 }, u_sofia: { visibility: "private", radiants: 90 } },
+  others: { u_lin: { visibility: "public", radiants: 640 }, u_sofia: { visibility: "private", radiants: 90 },
+    u_mara: { visibility: "public", radiants: 3100 }, u_jon: { visibility: "public", radiants: 15200 } },
 });
 let st = fresh();
 export function resetReputation(): void {
@@ -48,10 +49,19 @@ export function resetReputation(): void {
 }
 const publicAward = (a: Obj): Obj => ({ id: a.id, kind: a.kind, name: a.name, group_id: a.group_id, target_kind: a.target_kind,
   target_id: a.target_id, visible: a.visible, revoked: a.revoked, created_at: a.created_at });
-const total = () => st.credits.reduce((s, c) => s + Number(c.amount), 0);
+// Reddit-style votes in the mock: post and comment Radiants on top of the ledger above.
+const VOTES = { post: 128, comment: 342 };
+const ledger = () => st.credits.reduce((s, c) => s + Number(c.amount), 0);
+const total = () => ledger() + VOTES.post + VOTES.comment;
+const breakdown = () => {
+  const by = (pre: string) => st.credits.filter((c) => String(c.source_event).startsWith(pre)).reduce((s, c) => s + Number(c.amount), 0);
+  const awardee = by("award."), awarder = by("awarder.");
+  return { ...VOTES, awardee, awarder, help: ledger() - awardee - awarder, total: total() };
+};
+const splitOf = (n: number) => ({ post: Math.round(n * 0.3), comment: n - Math.round(n * 0.3), total: n });
 const settings = () => ({ rank_visibility: st.visibility, under_review: false, visibility_levels: ["public", "connections", "private"] });
 
-export function reputationMock(method: string, path: string, body: unknown, me: string): Res {
+export function reputationMock(method: string, path: string, body: unknown, me: string, query?: Record<string, unknown>): Res {
   if (!path.startsWith("/reputation/")) return { hit: false };
   const b = (body ?? {}) as Obj;
   if (method === "GET" && path === "/reputation/ladder") {
@@ -63,9 +73,12 @@ export function reputationMock(method: string, path: string, body: unknown, me: 
     });
   }
   if (method === "GET" && path === "/reputation/me") {
-    return ok({ user_id: me, rank: rankFor(total()), recent: st.credits, awards: st.awards, chronons: 3,
+    return ok({ user_id: me, rank: rankFor(total()), radiants: breakdown(), recent: st.credits, awards: st.awards, chronons: 3,
       vectors: [{ field: "Ecology", share: 0.6 }, { field: "Statistics", share: 0.4 }], unlocks: [],
       peer_awards_left: 3 - st.given, settings: settings(), proposal: true });
+  }
+  if (method === "GET" && path === "/reputation/me/export") {
+    return ok({ user_id: me, credits: st.credits, awards: st.awards, settings: settings() });
   }
   if (path === "/reputation/settings") {
     if (method === "GET") return ok(settings());
@@ -76,6 +89,17 @@ export function reputationMock(method: string, path: string, body: unknown, me: 
       return ok(settings());
     }
   }
+  if (method === "GET" && path === "/reputation/flair") {
+    const ids = String((query ?? {}).ids ?? "").split(",").filter(Boolean).slice(0, 100);
+    const items: Record<string, unknown> = {};
+    for (const id of ids) {
+      const o = id === me ? { visibility: st.visibility, radiants: total() } : st.others[id];
+      if (!o || (o.visibility !== "public" && id !== me)) { items[id] = null; continue; }
+      const r = rankFor(o.radiants);
+      items[id] = { tier: r.tier, level: r.level, step: r.step, name: r.name };
+    }
+    return ok({ items });
+  }
   const u = /^\/reputation\/user\/([^/]+)$/.exec(path);
   if (u && method === "GET") {
     const id = u[1]!;
@@ -85,6 +109,7 @@ export function reputationMock(method: string, path: string, body: unknown, me: 
     const r = rankFor(o.radiants);
     return ok({ user_id: id, visible: true, under_review: false,
       rank: { tier: r.tier, level: r.level, name: r.name, step: r.step, steps: 25, parsecs: r.parsecs },
+      radiants: id === me ? { post: VOTES.post, comment: VOTES.comment, total: total() } : splitOf(o.radiants),
       awards: id === me ? st.awards.filter((a) => a.visible).map(publicAward) : [] });
   }
   if (method === "POST" && path === "/reputation/awards") {

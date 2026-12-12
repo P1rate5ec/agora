@@ -10,6 +10,7 @@ import { MAIN_NAV } from "@/lib/nav";
 import { ROUTE_GLYPHS } from "@/lib/glyphs";
 import { RankBadge, ReputationSettingsSection } from "../Reputation";
 import ReputationPage from "@/app/(app)/reputation/page";
+import { chooseOption } from "@/test/select";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/reputation", useSearchParams: () => new URLSearchParams() }));
 beforeEach(() => { setMockMode(true); resetMock(); });
@@ -29,7 +30,7 @@ describe("reputation names and ladder", () => {
 
   it("is in the nav with a glyph and notifications link to it", () => {
     expect(MAIN_NAV.some((n) => n.href === "/reputation")).toBe(true);
-    expect(ROUTE_GLYPHS["/reputation"]).toBe("star");
+    expect(ROUTE_GLYPHS["/reputation"]).toBe("honor");
     expect(notificationLink({ id: "n", kind: "reputation.rank_up", source: "agora", title: "", body: "", data: {}, read: false, created_at: "" })).toBe("/reputation");
     expect(sourceLabel("assists.accepted")).toMatch(/accepted/);
   });
@@ -50,22 +51,33 @@ describe("Your reputation page", () => {
   it("shows tier progress, recent Radiants and awards, and hides an award", async () => {
     const user = userEvent.setup();
     render(<ReputationPage />);
-    expect(await screen.findByRole("heading", { name: /Scholar · Axiom/ })).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: /Scholar · Parallax/ })).toBeInTheDocument();
+    // mock: 200 from help and awards + 128 post + 342 comment Radiants from votes = 670
+    expect(await screen.findByRole("heading", { name: /Encyclopedist · Rama/ })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: /Encyclopedist · Delta-V/ })).toHaveAttribute("aria-valuenow");
+    expect(screen.getByText(/Radiants to/)).toHaveTextContent(/Radiants to Encyclopedist · Delta-V/);
+    expect(screen.getByText("Post Radiants")).toBeInTheDocument();
+    expect(screen.getByText("342")).toBeInTheDocument();
+    // the ladder shows the next steps; the whole ladder opens in a sheet
+    expect(screen.queryByRole("img", { name: "Bombadil · Parallax" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /See the whole ladder/ }));
+    expect(await screen.findByRole("img", { name: "Bombadil · Parallax" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    // who sees the rank is set in Settings > Privacy
+    expect(screen.getByRole("link", { name: /Who sees your rank/ })).toHaveAttribute("href", "/settings/privacy");
     expect(screen.getByText("An assist you gave was accepted")).toBeInTheDocument();
     expect(screen.getByText("Rescued the cohort analysis.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Hide from profile/ }));
     expect(await screen.findByRole("button", { name: /Show on profile/ })).toBeInTheDocument();
   });
 
-  it("settings toggle defaults to just me and saves", async () => {
+  it("settings default to all members (the founder 2026-12-10) and can hide the rank", async () => {
     const user = userEvent.setup();
     render(<ReputationSettingsSection />);
-    const select = await screen.findByLabelText("Who sees your rank");
+    const select = await screen.findByLabelText("Who sees your rank and Radiants");
     await vi.waitFor(() => expect(select).not.toBeDisabled());
-    expect(select).toHaveValue("private");
-    await user.selectOptions(select, "public");
+    expect(select).toHaveAttribute("data-value", "public");
+    await chooseOption(select, "private", user);
     expect(await screen.findByText("Rank visibility saved.")).toBeInTheDocument();
-    expect((await reputation.settings()).rank_visibility).toBe("public");
+    expect((await reputation.settings()).rank_visibility).toBe("private");
   });
 });

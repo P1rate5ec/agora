@@ -8,13 +8,17 @@ import { resetVault, vaultMock } from "./vault";
 import { resetVaultBackup, vaultBackupMock } from "./vaultbackup";
 import { escrowMock, resetEscrow } from "./escrow";
 import { resetWave3, wave3Mock } from "./wave3";
-import { feedlinkMock, resetFeedlink } from "./feedlink";
+import { staffauditMock } from "./staffaudit";
+import { FEED_RECONNECT_DETAIL, feedReconnectGate, feedlinkMock, resetFeedlink } from "./feedlink";
 import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
 import { resetSurveys, surveysMock } from "./surveys";
 import { resetSecuremsg, securemsgMock } from "./securemsg";
 import { reputationMock, resetReputation } from "./reputation";
+import { avatarsMock, resetAvatars } from "./avatars";
 import { searchMock } from "./search";
+import { userPostsMock } from "./profileposts";
+import { questionsMock, resetQuestions } from "./questions";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetWaitlist, waitlistMock } from "./waitlist";
@@ -24,6 +28,7 @@ import { chatMock, resetChat } from "./chat";
 import * as ob from "./onboarding";
 import { groupsJoinMock, resetGroupsJoin } from "./groupsjoin";
 import * as idn from "./identity";
+import { QA_SLOW_MS, emptied, qaApplies, qaState } from "./qaState";
 
 /** The fixture world; `?mock=new` (see ./onboarding) starts as a brand-new member and survives reloads. */
 function initDb(): Fixtures {
@@ -32,9 +37,11 @@ function initDb(): Fixtures {
 }
 let db: Fixtures = initDb();
 let savedMock: Fixtures["suggestions"] = [];
+let handledMock: Record<string, { s: Fixtures["suggestions"][number]; kind: "save" | "skip" }> = {};
 export function resetMock(): void {
   db = initDb();
   savedMock = [];
+  handledMock = {};
   resetGeneric();
   resetFeedSocial();
   resetNotifyprefs();
@@ -48,6 +55,7 @@ export function resetMock(): void {
   resetSurveys();
   resetSecuremsg();
   resetReputation();
+  resetAvatars();
   resetSecurity();
   resetSupport();
   resetWaitlist();
@@ -55,6 +63,7 @@ export function resetMock(): void {
   resetFeatures();
   resetChat();
   resetGroupsJoin();
+  resetQuestions();
   idn.resetIdentity();
 }
 export function mockDb(): Fixtures {
@@ -123,9 +132,21 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/matching\/saved$/, () => ({ items: savedMock })],
   ["POST", /^\/matching\/suggestions\/([^/]+)\/(save|skip)$/, ([id, kind]) => {
     const s = db.suggestions.find((x) => x.user_id === id);
+    if (s && id) handledMock[id] = { s, kind: kind as "save" | "skip" };
     if (s && kind === "save") savedMock = [s, ...savedMock];
     db.suggestions = db.suggestions.filter((s) => s.user_id !== id);
     return { ok: true };
+  }],
+  // Undo a save or skip: the person comes back to the suggestions (idempotent, like the server).
+  ["DELETE", /^\/matching\/suggestions\/([^/]+)\/(save|skip)$/, ([uid, kind]) => {
+    const id = uid ?? "";
+    const h = handledMock[id];
+    if (kind === "save") savedMock = savedMock.filter((x) => x.user_id !== id);
+    if (h && h.kind === kind) {
+      delete handledMock[id];
+      if (!db.suggestions.some((x) => x.user_id === id)) db.suggestions = [h.s, ...db.suggestions];
+    }
+    return kind === "save" ? { ok: true, saved: false } : { ok: true, skipped: false };
   }],
   ["GET", /^\/matching\/collision\/current$/, () => (db.collision.opted_in ? db.collision : { opted_in: false, collision: null })],
   ["POST", /^\/matching\/collision\/(opt-in|opt-out)$/, ([which]) => {
@@ -172,7 +193,6 @@ const routes: [string, RegExp, Handler][] = [
     r.resolution = (body as { action: string }).action;
     return r;
   }],
-  ["GET", /^\/feed\/home$/, () => ({ items: db.timeline.filter((s) => !s.author || !db.blocks.includes(s.author.user_id)), feed_linked: true })],
   ["POST", /^\/feed\/posts\/([^/]+)\/discuss$/, () => ({ group_id: "g_bayes" })],
   ["POST", /^\/feed\/posts$/, (_m, body) => {
     try {
@@ -186,7 +206,7 @@ const routes: [string, RegExp, Handler][] = [
       other_display_name: "Ada Lovelace" }] : [])],
   ["POST", /^\/requests\/interviews\/([^/]+)\/rate$/, () => ({ ok: true })],
   ["GET", /^\/feed\/suggestions$/, () => db.feedSuggestions],
-  ["POST", /^\/feed\/follow\/([^/]+)$/, () => ({ following: true })],
+  ["GET", /^\/feed\/users\/([^/]+)\/posts$/, ([uid], _b, q) => userPostsMock(db, uid!, q, me())],
   ["GET", /^\/timelines\/home$/, () => []],
   ["GET", /^\/notifications$/, (_m, _b, q) => {
     const items = q.unread_only ? db.notifications.filter((n) => !n.read) : db.notifications;
@@ -202,7 +222,11 @@ const routes: [string, RegExp, Handler][] = [
     return { ok: true };
   }],
   ["GET", /^\/notifications\/preferences$/, () => db.prefs],
-  ["PUT", /^\/notifications\/preferences$/, (_m, body) => (db.prefs = { ...db.prefs, ...(body as object) })],
+  ["PUT", /^\/notifications\/preferences$/, (_m, body) => {
+    // Like the API: `clear_quiet` turns quiet hours off (it is a command, not a stored field).
+    const { clear_quiet: clear, ...rest } = body as { clear_quiet?: boolean };
+    return (db.prefs = { ...db.prefs, ...rest, ...(clear ? { quiet_start: null, quiet_end: null } : {}) });
+  }],
   ["GET", /^\/groups$/, () => db.groups],
   ["POST", /^\/groups$/, (_m, body) => {
     const b = body as { name: string; description?: string; ai_policy?: Group["ai_policy"]; member_ids?: string[]; confirm_post?: boolean };
@@ -255,8 +279,30 @@ function updateMe(body: unknown) {
   return next;
 }
 
-export async function mockHandle<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
-  const { ApiError } = await import("../http");
+export async function mockHandle<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>, boot = false): Promise<T> {
+  const { ApiError, reportApiError } = await import("../http");
+  // Design QA (?mockState=error|slow|empty, mock mode only; see ./qaState).
+  const qa = !boot && qaApplies(method, path) ? qaState() : "off";
+  if (qa === "slow") await new Promise((r) => setTimeout(r, QA_SLOW_MS));
+  if (qa === "error") {
+    const e = new ApiError(503, "Agora is not reachable right now. Try again in a moment.");
+    reportApiError(e, method);
+    throw e;
+  }
+  if (qa === "empty") return emptied(await answer<T>(method, path, body, query));
+  return answer<T>(method, path, body, query);
+}
+
+async function answer<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
+  const { ApiError, reportApiError } = await import("../http");
+  const rc = feedReconnectGate(method, path);
+  if (rc) {
+    if (rc.read) return structuredClone(rc.read) as T;
+    const d = rc.detail ?? FEED_RECONNECT_DETAIL;
+    const e = new ApiError(409, d, d, { detail: d, code: "feed_reconnect", feed_linked: false });
+    reportApiError(e, method);
+    throw e;
+  }
   // Literal group paths (/groups/explore, /groups/links/...) first: the generic /groups/<id> route would take them.
   const gj = groupsJoinMock(method, path, body, me(), query ?? {});
   if (gj.hit) {
@@ -278,12 +324,12 @@ export async function mockHandle<T>(method: string, path: string, body?: unknown
       throw e;
     }
   }
-  const fs = feedSocialMock(db, method, path, body, me(), { user_id: me(), display_name: db.profiles[me()]?.display_name ?? me() });
+  const fs = feedSocialMock(db, method, path, body, me(), { user_id: me(), display_name: db.profiles[me()]?.display_name ?? me() }, query ?? {});
   if (fs.hit) {
     if (fs.status) throw new ApiError(fs.status, fs.error ?? "Error");
     return structuredClone(fs.out) as T;
   }
-  for (const special of [notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock]) {
+  for (const special of [staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

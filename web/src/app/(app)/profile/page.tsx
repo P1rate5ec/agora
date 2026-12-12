@@ -1,37 +1,33 @@
 "use client";
-import { useState } from "react";
-import { feed, integrations, profile } from "@/lib/api";
-import type { Profile } from "@/lib/api/profile";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { integrations, profile } from "@/lib/api";
 import { useApi, useQuery } from "@/lib/useApi";
-import { invalidate } from "@/lib/queryCache";
-import { Async } from "@/components/ui";
-import { ProfileView } from "@/components/ProfileView";
-import { ProfileEditor } from "@/components/ProfileEditor";
+import { ErrorState, useTopBarTitle } from "@/components/kit";
+import { ProfileSkeleton, ProfileView } from "@/components/ProfileView";
 import { RankBadge } from "@/components/Reputation";
-import { UnverifiedImportCard } from "@/components/UnverifiedImport";
 import { WhenEnabled } from "@/components/WhenEnabled";
 
+/** Your own profile. Editing has its own route (/profile/edit); the papers import lives in Settings > Papers (M12). */
 export default function MyProfilePage() {
+  const router = useRouter();
   const p = useQuery(["profile", "me"], () => profile.me());
   const works = useApi(() => (p.data ? integrations.myWorks() : Promise.resolve([])), [p.data?.user_id],
     p.data ? { key: ["works", "me"] } : {});
-  const posts = useQuery(["feed", "home", 40], () => feed.home(40));
-  const [editing, setEditing] = useState(false);
+  useTopBarTitle("Profile");
 
+  if (p.error) return <ErrorState message={p.error} onRetry={p.reload} />;
+  if (!p.data) return <ProfileSkeleton />;
+  const prof = p.data;
   return (
-    <Async state={p}>
-      {(prof) => editing ? (
-        <ProfileEditor initial={prof} onCancel={() => setEditing(false)}
-          onSaved={(np: Profile) => { p.setData(np); invalidate(["account", "me"]); setEditing(false); }} />
-      ) : (
-        <>
-        <ProfileView p={prof} works={works.data}
-          posts={posts.data?.filter((s) => s.author?.user_id === prof.user_id)}
-          actions={<button className="btn btn-sm" onClick={() => setEditing(true)}>Edit profile</button>} />
-        <UnverifiedImportCard />
-        <WhenEnabled module="reputation"><RankBadge userId={prof.user_id} own /></WhenEnabled>
-        </>
-      )}
-    </Async>
+    <>
+      <ProfileView p={prof} own posts onEdit={(s) => router.push(`/profile/edit?section=${s}`)}
+        works={works.loading ? undefined : works.data ?? []}
+        actions={<div className="pv-btns">
+          <Link className="btn btn-primary" href="/profile/edit">Edit profile</Link>
+          <Link className="btn" href="/profile/avatar">Edit avatar</Link>
+        </div>} />
+      <WhenEnabled module="reputation"><div className="pv-extras"><RankBadge userId={prof.user_id} own /></div></WhenEnabled>
+    </>
   );
 }

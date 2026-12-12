@@ -1,4 +1,6 @@
 "use client";
+import { Select } from "@/components/kit/Select";
+import { formatDay } from "@/lib/format";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { requests } from "@/lib/api";
 import { securemsg } from "@/lib/api/securemsg";
@@ -61,7 +63,7 @@ function Conversation({ device, conv, names, onSent }: { device: SecureDevice; c
               <p style={{ whiteSpace: "pre-wrap", margin: "4px 0" }}>{m.body}</p>
               <div className="row">
                 {expiryText(m) && <span className="tag">{expiryText(m)}</span>}
-                {m.outgoing && m.server_expires_at && <span className="small muted">Undelivered copies are deleted {new Date(m.server_expires_at).toLocaleDateString()}</span>}
+                {m.outgoing && m.server_expires_at && <span className="small muted">Undelivered copies are deleted {formatDay(m.server_expires_at)}</span>}
               </div>
             </li>
           ))}
@@ -71,7 +73,7 @@ function Conversation({ device, conv, names, onSent }: { device: SecureDevice; c
         <div className="field"><label htmlFor="sm-body">Message</label><textarea id="sm-body" name="body" rows={3} required maxLength={100000} /></div>
         <div className="row">
           <div className="field"><label htmlFor="sm-exp">Disappear after</label>
-            <select id="sm-exp" name="expiry" defaultValue="0">{EXPIRY_CHOICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></div>
+            <Select id="sm-exp" name="expiry" defaultValue="0" options={EXPIRY_CHOICES.map(([v, l]) => ({ value: String(v), label: l }))} /></div>
           <button className="btn btn-primary" disabled={busy}>{busy ? "Encrypting…" : "Send encrypted"}</button>
         </div>
         {err && <p role="alert" className="alert alert-error">{err}</p>}

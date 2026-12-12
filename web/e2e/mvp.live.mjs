@@ -168,6 +168,14 @@ async function signIn(m, shotName) {
   await page.waitForURL(/\/onboarding|\/home/, { timeout: 20000 });
 }
 
+/** Picks an option of a kit Select (a role=combobox button that opens a listbox; no native <select> in the app). */
+async function choose(page, combo, value) {
+  const c = typeof combo === "string" ? page.locator(combo) : combo;
+  await c.click();
+  const list = page.locator(`[id="${await c.getAttribute("aria-controls")}"]`);
+  await (typeof value === "number" ? list.locator("[role=option]:not([aria-disabled=true])").nth(value)
+    : list.locator(`[role=option][data-value="${value}"]`)).click();
+}
 async function addList(page, label, values) {
   for (const v of values) {
     await page.getByLabel(label, { exact: true }).fill(v);
@@ -187,7 +195,7 @@ async function onboard(m, p, shotPrefix) {
   await addList(page, "Fields", p.fields);
   await addList(page, "Methods", p.methods);
   await addList(page, "Topics", p.topics);
-  await page.locator("#career").selectOption(p.career);
+  await choose(page, "#career", p.career);
   if (shotPrefix) await shot(page, `${shotPrefix}-onboarding-basics`);
   await next(); await title("What you are looking for");
   await page.getByLabel("collaborator").check();
@@ -231,8 +239,9 @@ await step("bea: send a connect request (human-only) from Discover", async () =>
   const { page } = bea;
   const card = page.locator("article", { has: page.getByRole("link", { name: ADA.name }) });
   await card.getByRole("button", { name: "Connect" }).click();
-  await card.getByLabel("Short note").fill("Your fungal networks look like my transport graphs. Talk?");
-  await card.getByRole("button", { name: "Send request" }).click();
+  const sheet = page.getByRole("dialog", { name: `Connect with ${ADA.name}` });
+  await sheet.getByLabel("Short note").fill("Your fungal networks look like my transport graphs. Talk?");
+  await sheet.getByRole("button", { name: "Send request" }).click();
   await page.getByText(`Request sent to ${ADA.name}.`).waitFor({ timeout: 15000 });
 });
 
@@ -243,7 +252,7 @@ await step("ada: accept the request on Requests", async () => {
   await card.waitFor({ timeout: 15000 });
   await shot(page, "04-requests-incoming");
   await card.getByRole("button", { name: "Accept" }).click();
-  await card.getByText(/Accepted/i).first().waitFor({ timeout: 20000 });
+  await card.getByText(/private chat with starter questions/).first().waitFor({ timeout: 20000 });
   await shot(page, "05-request-accepted");
 });
 
@@ -251,10 +260,12 @@ await step("ada: the chat link for Bea opens the real direct-message conversatio
   state.adaId = (await apiAs(ada.page, "GET", "/account/me")).body?.user_id;
   const { page } = ada;
   await page.goto(`${WEB}/chats`);
-  const row = page.locator("article", { has: page.getByRole("link", { name: BEA.name }) });
-  await row.waitFor({ timeout: 15000 });
+  await page.getByRole("tab", { name: /^Direct/ }).click();
+  // the intro chat (a conversation row) or, before its first message, the "People you can message" row
+  const link = page.getByRole("tabpanel").getByRole("link", { name: new RegExp(`^(Open conversation: |Message )${BEA.name}`) }).first();
+  await link.waitFor({ timeout: 15000 });
   await shot(page, "06-chats");
-  const href = await row.getByRole("link", { name: /Message/ }).getAttribute("href");
+  const href = await link.getAttribute("href");
   console.log(`  DM link: ${href}`);
   check(href && /#narrow\/dm\/\d/.test(href), `DM link falls back to the inbox: ${href}`);
   state.dmHref = href;
@@ -309,36 +320,46 @@ await step("ada: the DM link opens the intro conversation in the chat app (SSO)"
   await tab.close();
 });
 
-await step("ada: create a group with Bea from Chats & groups", async () => {
+/** The group's chat link on Chats > Groups ("Open chat: <name>"; until the chat is set up the row links to the group page). */
+async function groupChatHref(page, name) {
+  for (let i = 0; i < 6; i++) {
+    await page.goto(`${WEB}/chats`);
+    await page.getByRole("tab", { name: /^Groups/ }).click();
+    const link = page.getByRole("list", { name: "Your groups" }).getByRole("link", { name: `Open chat: ${name} (opens in a new tab)` });
+    if (await link.waitFor({ timeout: 5000 }).then(() => true, () => false)) return link.getAttribute("href");
+  }
+  return null;
+}
+
+await step("ada: create a group with Bea from Chats", async () => {
   const { page } = ada;
   await page.goto(`${WEB}/chats`);
-  await page.getByRole("button", { name: "New group" }).click();
+  // New group is a two-step sheet (About, then People); it ends on the new group's page /chats/<id>.
+  await page.getByRole("button", { name: "New group" }).first().click();
   state.groupName = `Fungal networks reading group ${RUN}`;
-  await page.getByLabel("Group name", { exact: true }).fill(state.groupName);
-  await page.getByLabel("What is it for?").fill("Papers on network models of mycorrhizal systems.");
-  // scoped to the form: the chat list above also has a row labelled with Bea's name
-  await page.getByRole("form", { name: "New group" }).getByLabel(BEA.name).check();
+  const sheet = page.getByRole("dialog", { name: "New group" });
+  await sheet.getByLabel("Group name", { exact: true }).fill(state.groupName);
+  await sheet.getByLabel("What is it for?").fill("Papers on network models of mycorrhizal systems.");
+  await sheet.getByRole("button", { name: "Next" }).click();
+  await sheet.getByLabel(BEA.name, { exact: true }).check();
   await shot(page, "08-new-group");
-  await page.getByRole("button", { name: "Create group" }).click();
-  // the Groups list (the recent-chats list above can show the same group once it has messages)
-  const groups = page.getByRole("region", { name: "Groups", exact: true });
-  const row = groups.locator("article", { has: page.getByRole("link", { name: state.groupName, exact: true }) });
-  await row.waitFor({ timeout: 20000 });
-  const href = await row.getByRole("link", { name: /Open in chat/ }).getAttribute("href");
-  console.log(`  group chat link: ${href}`);
-  check(href && /#narrow\/channel\/\d+/.test(href), `group chat link is not the channel: ${href}`);
-  state.groupHref = href;
-  await row.getByRole("link", { name: state.groupName, exact: true }).click();
+  await sheet.getByRole("button", { name: "Create group" }).click();
+  await page.waitForURL(/\/chats\/[^/?#]+$/, { timeout: 20000 });
+  state.groupPath = new URL(page.url()).pathname;
   await page.getByRole("heading", { name: "Members", exact: true }).waitFor();
   await page.getByRole("link", { name: BEA.name }).waitFor();
   await shot(page, "09-group");
+  const href = await groupChatHref(page, state.groupName);
+  console.log(`  group chat link: ${href}`);
+  check(href && /#narrow\/channel\/\d+/.test(href), `group chat link is not the channel: ${href}`);
+  state.groupHref = href;
 });
 
 await step("bea: the group shows up for Bea and its chat link opens the group channel", async () => {
   const { page } = bea;
   await page.goto(`${WEB}/chats`);
-  // In the Groups list: the recent-chats list above may name the group too (two links, strict-mode violation).
-  await page.getByRole("region", { name: "Groups", exact: true }).getByRole("link", { name: state.groupName, exact: true }).waitFor({ timeout: 15000 });
+  await page.getByRole("tab", { name: /^Groups/ }).click();
+  await page.getByRole("list", { name: "Your groups" }).getByRole("heading", { name: state.groupName, exact: true }).waitFor({ timeout: 15000 });
   const tab = await openChat(bea, state.groupHref);
   const body = await tab.evaluate(() => document.body.innerText);
   console.log(`  chat tab at ${tab.url()}`);
@@ -351,13 +372,15 @@ await step("bea: the group shows up for Bea and its chat link opens the group ch
 /** Settings > Connect your feed: the feed engine's OAuth consent (signing in to it through Keycloak first). */
 async function connectFeed(m, shotPrefix) {
   const { page } = m;
-  await page.goto(`${WEB}/settings`);
+  // Settings > Account; the engine's return lands on /settings?feed=..., which the app forwards to /settings/account?feed=...
+  const back = () => page.url().startsWith(WEB) && /^\/settings(\/account)?$/.test(new URL(page.url()).pathname) && new URL(page.url()).searchParams.has("feed");
+  await page.goto(`${WEB}/settings/account`);
   await page.getByRole("heading", { name: "Connect your feed" }).waitFor();
   await page.getByText("Status: not connected yet.").waitFor({ timeout: 15000 });
   if (shotPrefix) await shot(page, `${shotPrefix}-settings-feed`);
   await page.getByRole("button", { name: "Connect your feed" }).click();
   const seen = [];
-  for (let i = 0; i < 16 && !page.url().startsWith(`${WEB}/settings?feed=`); i++) {
+  for (let i = 0; i < 16 && !back(); i++) {
     await page.waitForLoadState("load").catch(() => undefined);
     // a redirect replayed as a meta refresh (mapEngines) leaves the old URL in place for a moment: let it settle
     await page.waitForTimeout(1000);
@@ -379,11 +402,11 @@ async function connectFeed(m, shotPrefix) {
       }
       await authorize.click();
     }
-    await page.waitForURL((x) => `${x.host}${x.pathname}` !== `${u.host}${u.pathname}` || x.href.startsWith(`${WEB}/settings?feed=`),
+    await page.waitForURL((x) => `${x.host}${x.pathname}` !== `${u.host}${u.pathname}` || back(),
       { timeout: 20000 }).catch(() => undefined);
   }
   console.log(`  [${m.username}] feed link path: ${seen.join(" -> ")}`);
-  check(page.url().startsWith(`${WEB}/settings?feed=linked`), `did not come back linked: ${page.url()}`);
+  check(back() && new URL(page.url()).searchParams.get("feed") === "linked", `did not come back linked: ${page.url()}`);
   await page.getByText("Your feed is connected.").waitFor({ timeout: 15000 });
   await page.getByText("Status: connected.").waitFor({ timeout: 15000 });
   if (shotPrefix) await shot(page, `${shotPrefix}-settings-feed-connected`);
@@ -396,9 +419,9 @@ await step("ada: write a post on Home; it appears in her feed", async () => {
   const { page } = ada;
   await page.goto(`${WEB}/home`);
   state.post = `New preprint: drought shifts mycorrhizal network hubs (${RUN})`;
-  await page.getByLabel("Your post").fill(state.post);
-  await page.getByRole("button", { name: "Post", exact: true }).click();
-  await page.getByText("Posted to your feed.").waitFor({ timeout: 20000 });
+  await page.locator("main").getByLabel("Your post").fill(state.post);  // the inline composer (desktop)
+  await page.locator("main").getByRole("button", { name: "Post", exact: true }).click();
+  await page.getByText("Posted to your feed.").first().waitFor({ timeout: 20000 });
   await page.getByText(state.post).first().waitFor({ timeout: 20000 });
   await shot(page, "13-home-feed-post");
 });

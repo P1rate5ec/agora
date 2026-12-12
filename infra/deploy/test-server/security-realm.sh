@@ -23,11 +23,42 @@ done
 echo "member subflow: $(kc get $F -r $R | python3 -c 'import sys,json;print([(e.get("providerId") or e.get("displayName"),e["requirement"]) for e in json.load(sys.stdin)])')"
 # Realm mail: the import reads SMTP_AUTH only once; keep the running realm in step with .env (a relay without a
 # login, like the mail catcher, fails every password-reset mail with "Password based SMTP connect failed").
-smtp_auth="$(sudo sed -n 's/^SMTP_AUTH=//p' .env)"; [ -n "$smtp_auth" ] && kc update realms/$R -s "smtpServer.auth=$smtp_auth"
+# the founder 2026-12-10: two-step sign-in is REQUIRED for every member. New accounts get "set up an authenticator app"
+# at first sign-in (CONFIGURE_TOTP default action); existing members without one get it added now. Test-server walk
+# accounts (weblive-*, e2e-*, persona-*) are exempt so the automated walks can sign in (e2e.sh clears it for them).
+kc get users -r $R --fields id,username,requiredActions -l 100000 | python3 -c '
+import json, sys
+for u in json.load(sys.stdin):
+    if u["username"].startswith(("weblive-", "e2e-", "persona-", "service-account-")) or "CONFIGURE_TOTP" in u.get("requiredActions", []):
+        continue
+    print(u["id"], " ".join(u.get("requiredActions", [])))' | while read -r uid acts; do
+  has_otp="$(kc get users/$uid/credentials -r $R | python3 -c 'import json,sys;print(any(c.get("type") in ("otp","webauthn","webauthn-passwordless") for c in json.load(sys.stdin)))')"
+  [ "$has_otp" = True ] && continue
+  body="$(python3 -c 'import json,sys;print(json.dumps({"requiredActions": sys.argv[1].split() + ["CONFIGURE_TOTP"]}))' "$acts")"
+  kc update users/$uid -r $R -b "$body"
+done
+# Pen test 2026-12-10 (finding 1): lock an account for a while after 5 failed passwords (was 30).
+kc update realms/$R -s bruteForceProtected=true -s failureFactor=5 -s waitIncrementSeconds=60 -s maxFailureWaitSeconds=900
+# The whole smtpServer map is sent: setting one key with -s replaces the map and drops host/port/from.
+smtp_auth="$(sudo sed -n 's/^SMTP_AUTH=//p' .env)"
+if [ -n "$smtp_auth" ]; then
+  ev() { sudo sed -n "s/^$1=//p" .env; }
+  python3 - "$(ev SMTP_HOST)" "$(ev SMTP_PORT)" "$(ev SMTP_FROM)" "$smtp_auth" "$(ev SMTP_USER)" "$(ev SMTP_PASSWORD)" >/tmp/agora-smtp.json <<'PY'
+import json, sys
+host, port, frm, auth, user, pw = sys.argv[1:7]
+s = {"host": host, "port": port, "from": frm, "auth": auth, "starttls": "false" if auth == "false" else "true"}
+if auth != "false":
+    s.update(user=user, password=pw)
+print(json.dumps({"smtpServer": s}))
+PY
+  sudo docker cp /tmp/agora-smtp.json agora-keycloak-1:/tmp/agora-smtp.json && rm -f /tmp/agora-smtp.json
+  kc update realms/$R -f /tmp/agora-smtp.json
+fi
 kc create authentication/register-required-action -r $R -s providerId=webauthn-register-passwordless -s "name=Webauthn Register Passwordless" 2>/dev/null || true
 kc create authentication/register-required-action -r $R -s providerId=CONFIGURE_RECOVERY_AUTHN_CODES -s "name=Recovery Authentication Codes" 2>/dev/null || true
 for A in CONFIGURE_TOTP webauthn-register webauthn-register-passwordless CONFIGURE_RECOVERY_AUTHN_CODES UPDATE_PASSWORD; do
-  kc update authentication/required-actions/$A -r $R -s enabled=true -s defaultAction=false 2>/dev/null || echo "required action $A: not registered here (skipped)"
+  d=false; [ "$A" = CONFIGURE_TOTP ] && d=true  # two-step sign-in required for members (the founder 2026-12-10)
+  kc update authentication/required-actions/$A -r $R -s enabled=true -s defaultAction=$d 2>/dev/null || echo "required action $A: not registered here (skipped)"
 done
 kc update realms/$R -b '{"webAuthnPolicyPasswordlessRpEntityName":"Agora","webAuthnPolicyPasswordlessSignatureAlgorithms":["ES256","RS256"],
   "webAuthnPolicyPasswordlessUserVerificationRequirement":"required","webAuthnPolicyPasswordlessRequireResidentKey":"Yes",

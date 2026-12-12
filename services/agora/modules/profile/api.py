@@ -41,6 +41,13 @@ def visible_profile(db: Session, user_id: str, viewer_id: str | None) -> dict[st
     return service.visible(db, user_id, viewer_id)
 
 
+def viewer_follows(db: Session, viewer_id: str, user_ids: list[str]) -> dict[str, bool]:
+    """{user_id: bool} "does the viewer follow them on the feed", one engine read for the whole batch (<= 100 ids)."""
+    from . import follows
+
+    return follows.viewer_follows(db, viewer_id, user_ids)
+
+
 def agent_profile(db: Session, user_id: str) -> dict[str, Any] | None:
     """Only the fields the person allowed their AI agent to share (agent_shareable)."""
     return service.agent_view(db, user_id)
