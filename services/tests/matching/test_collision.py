@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
+from agora.core.ids import utcnow
 from agora.core.models import EventLog
 from agora.modules.matching import api, collision
 from agora.modules.matching.models import Collision
@@ -62,7 +63,7 @@ def test_routes_opt_in_and_current(client, db, make_user, world):
     assert r.json() == {"opted_in": False, "collision": None}
     for u in (phys, bio):
         assert client.post("/v1/matching/collision/opt-in", headers=auth(u)).json() == {"opted_in": True}
-    collision.run_weekly_collisions(db, NOW)
+    collision.run_weekly_collisions(db, utcnow())  # the card shows this week's Collision (review 2 finding 5)
     db.commit()
     cur = client.get("/v1/matching/collision/current", headers=auth(phys)).json()
     assert cur["opted_in"] is True and cur["collision"]["user_id"] == bio.id

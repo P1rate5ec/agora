@@ -55,8 +55,10 @@ subreddits): members request them, Agora staff approve them, and each has its ow
 
 ## Privacy and safety rules (rules.py, the one place they live)
 - Every route needs a human who passed the age check (`require_member_human`); AI agents get 403.
-- Content by a 13-17 member is shown only to viewers the rule for younger members allows
-  (`moderation.api.teen_pair_allowed`); younger members may read adults' content. Answering or replying needs
+- NAMED content by a 13-17 member is shown only to viewers the rule for younger members allows
+  (`moderation.api.teen_pair_allowed`); younger members may read adults' content. ANONYMOUS content by a 13-17
+  member is decided by age class only: adults never see it (whatever their connection or shared groups), other
+  younger members do (see below). Answering or replying needs
   `moderation.api.may_reach` with the question's author and with the parent's author, since both are notified.
 - Blocks hide both ways; mutes and muted words hide for the member who set them (lists; a direct link still opens).
   Banned, suspended, deactivated and deleted authors disappear for everyone else.
@@ -65,7 +67,17 @@ subreddits): members request them, Agora staff approve them, and each has its ow
   cheap and reversible, so if they filtered anonymous content a reader could mute a suspect, reload, and learn who
   wrote it (the same for "can reply" flags, counts, search, similar, community counts and notifications, which all go
   through `Viewer.sees_question` / `sees_post`). So for anonymous items only the author's account state, the teen rule
-  (not reversible by the viewer), the audience and the viewer's muted *words* apply. A block must still stop contact,
+  by age class only, the audience and the viewer's muted *words* apply.
+  - **Teen rule on anonymous content (review 2, finding 1).** `teen_pair_allowed` rests on a connection or a shared
+    group the younger member chose, and the viewer can end either at will (`DELETE /v1/requests/connections/{id}`,
+    leaving the group). An adult connected to several younger members could drop one, reload and see which anonymous
+    posts vanished: that named the author. So `Viewer.teen_ok` ignores relations for anonymous content: an adult
+    never sees a younger member's anonymous question, answer or reply (lists, page, tree, similar, search,
+    community counts, notifications, votes and reports all go through it); younger members see each other's.
+    Residuals: counters stay global (C1), so an adult may see an `answer_count` higher than the answers shown when a
+    younger member answered anonymously (the same for every adult, and only younger members who may reach a NAMED
+    asker can answer them at all, a write-time check); and a younger member who later confirms 18+ makes all their
+    earlier anonymous posts visible to adults at the same moment (a change by the author, not the viewer). A block must still stop contact,
   so it is enforced at **write time** instead of read time:
   - Answering or replying to a NAMED author you may not reach (`moderation.api.may_reach`) is refused (403), as before.
   - Answering or replying to an ANONYMOUS author you may not reach (block either way, teen rule) is accepted exactly
@@ -88,7 +100,10 @@ subreddits): members request them, Agora staff approve them, and each has its ow
   - `can.reply` / `can.answer` on anonymous items are the same for every viewer who can see them.
   - Follower notifications about anonymous answers are sent by the same author-independent rule (they never name or
     quote the writer). Known limit: an anonymous question with audience `connections` still tells a reader the asker
-    is one of their connections; that is what the audience means.
+    is one of their connections; that is what the audience means. OPEN (review 2): because visibility follows the
+    current connection list, a reader who removes one connection and reloads sees which anonymous
+    `connections`-audience questions vanish, which names the asker. Fixing it needs a product choice (refuse
+    anonymous + `connections`, or fix the audience list when the question is asked, which needs a migration).
 - Moderation: free-speech haven. Text goes through `moderation.api.check_text` (spam, contact harvesting, legal-floor
   word list). Members report through `POST /{id}/report` and `POST /posts/{id}/report` (only what they can see;
   kinds `question` and `question_post`, bound to the real author on the server). Moderators can only remove or
