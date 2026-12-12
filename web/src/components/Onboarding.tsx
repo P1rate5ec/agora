@@ -3,16 +3,19 @@
  * saved on the server when the member moves on, so a reload, closing the tab or signing out and back in resumes at
  * the first part not saved yet. "I'll finish this later" keeps what is saved and lets the member into the app. The
  * last part previews what other people see and offers an optional, verified-only works import. */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { FeedLinkCard } from "./FeedLink";
 import { CHAPTERS, profile, type Chapter, type Profile, type ProfileField, type ProfileIn } from "@/lib/api/profile";
 import type { Visibility } from "@/lib/api/types";
-import { ListInput } from "./ListInput";
 import { VisibilitySelect } from "./VisibilitySelect";
 import { VerifiedImportCard, VisibilityPreview } from "./OnboardingParts";
 import { UnverifiedImportCard } from "./UnverifiedImport";
+import { ChipsInput } from "./profile/ChipsInput";
+import { AutoTextarea } from "./profile/AutoTextarea";
+import { SkeletonGroup, SkeletonShape } from "./kit";
 import { invalidate } from "@/lib/queryCache";
 import { useT, type MessageKey } from "@/lib/i18n";
+import "@/styles/profile.css";
 
 const CAREER = ["undergrad", "masters", "phd", "postdoc", "faculty", "industry", "independent", "other"];
 const GOALS = ["collaborator", "co-author", "mentor", "mentee", "study group"];
@@ -38,6 +41,19 @@ function payload(chapter: Chapter, d: Draft): ProfileIn {
   }
   if (chapter === "intent") return { goals: d.goals, open_questions: d.open_questions, availability: d.availability };
   return { visibility: d.visibility };
+}
+
+/** One question group: a quiet card with a short heading, so each part reads as a few small questions. */
+function Q({ title, children }: { title?: string; children: ReactNode }) {
+  return <div className="ob-q">{title && <p className="ob-q-h">{title}</p>}{children}</div>;
+}
+
+function Loading() {
+  return (
+    <SkeletonGroup label="Loading your profile">
+      {[0, 1, 2].map((i) => <div key={i} className="ob-q"><SkeletonShape width="30%" /><SkeletonShape variant="block" height={48} /></div>)}
+    </SkeletonGroup>
+  );
 }
 
 export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: () => void }) {
@@ -72,6 +88,8 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
     });
     return () => ctrl.abort();
   }, [t]);
+
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [chapter]);
 
   async function save(): Promise<boolean> {
     if (!draft) return false;
@@ -119,99 +137,121 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
     }
   }
 
-  const progress = Math.round(((i + 1) / CHAPTERS.length) * 100);
+  const progress = Math.round(((i + (saved.has(chapter) ? 1 : 0.5)) / CHAPTERS.length) * 100);
   return (
-    <form className="card narrow stack" onSubmit={(e) => { e.preventDefault(); void next(); }} aria-labelledby="ob-title">
-      {resumed && <p role="status" className="alert">{t("ob.resumed")}</p>}
-      <nav aria-label={t("ob.chapters")}>
-        <ol className="ob-chapters row" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+    <form className="ob" onSubmit={(e) => { e.preventDefault(); void next(); }} aria-labelledby="ob-title" aria-busy={busy}>
+      <nav aria-label={t("ob.chapters")} className="ob-nav">
+        <ol className="ob-steps">
           {CHAPTERS.map((c, k) => (
-            <li key={c}>
-              <button type="button" className={c === chapter ? "btn btn-sm btn-primary" : "btn btn-sm btn-ghost"}
-                aria-current={c === chapter ? "step" : undefined} disabled={busy || !draft} onClick={() => void go(c)}>
-                {k + 1}.<span className="ob-ch-name"> {t(`ob.ch.${c}` as MessageKey)}</span>{saved.has(c) ? <span className="small"> ✓<span className="sr-only"> {t("ob.savedMark")}</span></span> : null}
+            <li key={c} className={c === chapter ? "is-current" : saved.has(c) ? "is-done" : undefined}>
+              <button type="button" aria-current={c === chapter ? "step" : undefined} disabled={busy || !draft} onClick={() => void go(c)}>
+                <span className="ob-dot" aria-hidden="true">{saved.has(c) && c !== chapter ? "✓" : k + 1}</span>
+                <span className="ob-ch-name">{t(`ob.ch.${c}` as MessageKey)}</span>
+                {saved.has(c) ? <span className="sr-only"> {t("ob.savedMark")}</span> : null}
               </button>
             </li>
           ))}
         </ol>
-      </nav>
-      <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}
-        aria-label={t("ob.chapterOf", { i: i + 1, n: CHAPTERS.length })}>
-        <div style={{ width: `${progress}%` }} />
-      </div>
-      <p className="small muted">{t("ob.chapterOf", { i: i + 1, n: CHAPTERS.length })}</p>
-      <h1 id="ob-title">{t(`ob.ch.${chapter}` as MessageKey)}</h1>
-      {!draft ? <p className="muted" aria-live="polite">…</p> : (
-        <>
-          {chapter === "you" && (
-            <>
-              <p className="small muted">{t("ob.minHint")}</p>
-              <div className="field">
-                <label htmlFor="ob-name">{t("ob.displayName")}</label>
-                <input id="ob-name" type="text" maxLength={200} value={draft.display_name} onChange={(e) => set({ display_name: e.target.value })} />
-              </div>
-              <div className="field">
-                <label htmlFor="ob-bio">{t("ob.bio")}</label>
-                <textarea id="ob-bio" maxLength={3000} value={draft.bio} onChange={(e) => set({ bio: e.target.value })} />
-              </div>
-              <ListInput id="fields" label={t("field.fields")} hint={t("ob.fieldsHint")} value={draft.fields} onChange={(v) => set({ fields: v })} />
-              <ListInput id="methods" label={t("field.methods")} hint={t("ob.methodsHint")} value={draft.methods} onChange={(v) => set({ methods: v })} />
-              <ListInput id="topics" label={t("field.topics")} value={draft.topics} onChange={(v) => set({ topics: v })} />
-              <div className="field">
-                <label htmlFor="career">{t("field.career_stage")}</label>
-                <select id="career" value={draft.career_stage} onChange={(e) => set({ career_stage: e.target.value })}>
-                  <option value="">{t("ob.choose")}</option>
-                  {CAREER.map((c) => <option key={c} value={c}>{t(`ob.career.${c}` as MessageKey)}</option>)}
-                </select>
-              </div>
-            </>
-          )}
-          {chapter === "intent" && (
-            <>
-              <fieldset className="stack">
-                <legend>{t("ob.lookingFor")}</legend>
-                {GOALS.map((g) => (
-                  <label key={g} className="check">
-                    <input type="checkbox" checked={draft.goals.includes(g)}
-                      onChange={(e) => set({ goals: e.target.checked ? [...draft.goals, g] : draft.goals.filter((x) => x !== g) })} />
-                    <span>{t(`ob.goal.${g}` as MessageKey)}</span>
-                  </label>
-                ))}
-              </fieldset>
-              <ListInput id="questions" label={t("ob.questions")} max={10} hint={t("ob.questionsHint")} value={draft.open_questions} onChange={(v) => set({ open_questions: v })} />
-              <div className="field">
-                <label htmlFor="availability">{t("ob.availability")}</label>
-                <textarea id="availability" maxLength={500} value={draft.availability} onChange={(e) => set({ availability: e.target.value })} />
-              </div>
-            </>
-          )}
-          {chapter === "connect" && (
-            <>
-              <fieldset className="stack">
-                <legend>{t("ob.title.visibility")}</legend>
-                <p className="small muted">{t("ob.visIntro")}</p>
-                {VIS_FIELDS.map((f) => (
-                  <VisibilitySelect key={f} id={`vis-${f}`} label={t(`field.${f}` as MessageKey)}
-                    value={(draft.visibility[f] ?? "public") as Visibility}
-                    onChange={(v) => set({ visibility: { ...draft.visibility, [f]: v } })} />
-                ))}
-              </fieldset>
-              <VisibilityPreview visibility={draft.visibility} />
-              <VerifiedImportCard />
-              <UnverifiedImportCard />
-              <FeedLinkCard />
-            </>
-          )}
-        </>
-      )}
-
-      {error && <p role="alert" className="alert alert-error">{error}</p>}
-      <div className="spread ob-actions">
-        <button type="button" className="btn btn-ghost" disabled={i === 0 || busy} onClick={() => void go(CHAPTERS[i - 1]!)}>{t("ob.back")}</button>
-        <div className="row">
-          <button type="button" className="btn" disabled={busy || !draft} onClick={() => void later()}>{t("ob.later")}</button>
-          <button type="submit" className="btn btn-primary" disabled={busy || !draft}>{last ? t("ob.finish") : t("ob.saveContinue")}</button>
+        <div className="progress ob-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}
+          aria-label={t("ob.chapterOf", { i: i + 1, n: CHAPTERS.length })}>
+          <div style={{ width: `${progress}%` }} />
         </div>
+      </nav>
+
+      <div className="ob-body" key={chapter}>
+        {resumed && <p role="status" className="alert ob-resumed">{t("ob.resumed")}</p>}
+        <p className="lbl">{t("ob.chapterOf", { i: i + 1, n: CHAPTERS.length })}</p>
+        <h1 id="ob-title">{t(`ob.ch.${chapter}` as MessageKey)}</h1>
+        {!draft ? <Loading /> : (
+          <>
+            {chapter === "you" && (
+              <>
+                <p className="ob-lead">{t("ob.minHint")}</p>
+                <Q>
+                  <div className="field">
+                    <label htmlFor="ob-name">{t("ob.displayName")}</label>
+                    <input id="ob-name" type="text" maxLength={200} autoComplete="name" value={draft.display_name} onChange={(e) => set({ display_name: e.target.value })} />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="ob-bio">{t("ob.bio")}</label>
+                    <AutoTextarea id="ob-bio" maxLength={3000} value={draft.bio} onChange={(e) => set({ bio: e.target.value })} />
+                  </div>
+                </Q>
+                <Q>
+                  <ChipsInput id="fields" label={t("field.fields")} hint={t("ob.fieldsHint")} value={draft.fields} onChange={(v) => set({ fields: v })} />
+                  <ChipsInput id="methods" label={t("field.methods")} hint={t("ob.methodsHint")} value={draft.methods} onChange={(v) => set({ methods: v })} />
+                  <ChipsInput id="topics" label={t("field.topics")} value={draft.topics} onChange={(v) => set({ topics: v })} />
+                </Q>
+                <Q>
+                  <div className="field">
+                    <label htmlFor="career">{t("field.career_stage")}</label>
+                    <select id="career" value={draft.career_stage} onChange={(e) => set({ career_stage: e.target.value })}>
+                      <option value="">{t("ob.choose")}</option>
+                      {CAREER.map((c) => <option key={c} value={c}>{t(`ob.career.${c}` as MessageKey)}</option>)}
+                    </select>
+                  </div>
+                </Q>
+              </>
+            )}
+            {chapter === "intent" && (
+              <>
+                <Q>
+                  <fieldset className="ob-fs">
+                    <legend className="ob-q-h">{t("ob.lookingFor")}</legend>
+                    <div className="pe-goals">
+                      {GOALS.map((g) => (
+                        <label key={g} className="pe-goal">
+                          <input type="checkbox" checked={draft.goals.includes(g)}
+                            onChange={(e) => set({ goals: e.target.checked ? [...draft.goals, g] : draft.goals.filter((x) => x !== g) })} />
+                          <span>{t(`ob.goal.${g}` as MessageKey)}</span>
+                        </label>
+                      ))}
+                    </div>
+                  </fieldset>
+                </Q>
+                <Q>
+                  <ChipsInput id="questions" label={t("ob.questions")} max={10} hint={t("ob.questionsHint")} value={draft.open_questions} onChange={(v) => set({ open_questions: v })} />
+                </Q>
+                <Q>
+                  <div className="field">
+                    <label htmlFor="availability">{t("ob.availability")}</label>
+                    <AutoTextarea id="availability" maxLength={500} maxRows={5} value={draft.availability} onChange={(e) => set({ availability: e.target.value })} />
+                  </div>
+                </Q>
+              </>
+            )}
+            {chapter === "connect" && (
+              <>
+                <Q>
+                  <fieldset className="ob-fs">
+                    <legend className="ob-q-h">{t("ob.title.visibility")}</legend>
+                    <p className="small muted">{t("ob.visIntro")}</p>
+                    <div className="st-vis">
+                      {VIS_FIELDS.map((f) => (
+                        <VisibilitySelect key={f} id={`vis-${f}`} label={t(`field.${f}` as MessageKey)}
+                          value={(draft.visibility[f] ?? "public") as Visibility}
+                          onChange={(v) => set({ visibility: { ...draft.visibility, [f]: v } })} />
+                      ))}
+                    </div>
+                  </fieldset>
+                </Q>
+                <VisibilityPreview visibility={draft.visibility} />
+                <VerifiedImportCard />
+                <UnverifiedImportCard />
+                <FeedLinkCard />
+              </>
+            )}
+          </>
+        )}
+        {error && <p role="alert" className="alert alert-error">{error}</p>}
+      </div>
+
+      <div className="ob-bar">
+        <button type="button" className="btn btn-ghost ob-back" disabled={i === 0 || busy} onClick={() => void go(CHAPTERS[i - 1]!)}>
+          <span aria-hidden="true">←</span> {t("ob.back")}
+        </button>
+        <button type="button" className="btn btn-ghost ob-later" disabled={busy || !draft} onClick={() => void later()}>{t("ob.later")}</button>
+        <button type="submit" className="btn btn-primary ob-next" disabled={busy || !draft}>{last ? t("ob.finish") : t("ob.saveContinue")}</button>
       </div>
     </form>
   );
