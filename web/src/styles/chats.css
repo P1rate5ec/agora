@@ -4,12 +4,13 @@
 .chat-note { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-4); padding: 6px 6px 6px var(--space-3);
   border: 1px solid var(--line-1); border-radius: var(--radius-lg); color: var(--muted); font-size: 12px; line-height: 1.5; }
 .chat-note > p { flex: 1; margin: 0; }
-.chat-note .glyph { color: var(--warning); }
+.chat-note .glyph { color: var(--muted); }
 .chat-note .kit-icon-btn { flex: none; }
 .chat-note-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0 0 var(--space-2); padding: 0 var(--space-2);
-  border: 0; background: none; color: var(--muted); font: inherit; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; cursor: pointer; }
+  border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; letter-spacing: 0; text-transform: none; cursor: pointer; }
 @media (hover: hover) { .chat-note-chip:hover { color: var(--text); } }
-.chat-note-chip .glyph { color: var(--warning); }
+/* A calm, always-visible disclosure (design review): sentence case, muted, no warning colour. It stays on screen. */
+.chat-note-chip .glyph { color: var(--muted); }
 
 /* ---- Toolbar: search + actions ---- */
 .inbox-tools { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-2); }
@@ -39,8 +40,7 @@
 .inbox-row:active { background: color-mix(in srgb, var(--text) 7%, transparent); }
 .inbox-row:focus-within { background: var(--wash); }
 .inbox-row[data-focused="true"] { background: color-mix(in srgb, var(--primary) 10%, transparent); outline: 2px solid var(--primary); outline-offset: -2px; }
-.inbox-row.unread { background: color-mix(in srgb, var(--primary) 6%, transparent); }
-@media (hover: hover) { .inbox-row.unread:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); } }
+/* Every row has the same background; unread shows as a bold name, the pink time and the count only (design review). */
 /* The whole row is the tap target: an empty link stretched over it. Secondary links sit above it. */
 .inbox-hit { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
 .inbox-hit:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
