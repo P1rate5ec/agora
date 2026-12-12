@@ -101,20 +101,32 @@ def _by_email(db: Session, viewer_id: str, q: str, hidden: set[str]) -> list[dic
     return [_person(vis, q, 1.0)] if vis else []
 
 
-def search_people(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[str, Any]]:
+def search_people(db: Session, viewer_id: str, q: str, limit: int, whole_word_only: bool = False) -> list[dict[str, Any]]:
+    """`whole_word_only` (two-letter queries, review L2): a hit only when the query is a whole word of the shown name;
+    no profile text, no meaning-based candidates."""
     limit = min(limit, MAX_PEOPLE)
     hidden = blocked(db, viewer_id)
     if EMAIL.match(q):  # an address is looked up exactly, and only for members who opted in
         return _by_email(db, viewer_id, q, hidden)
     pat = like_pattern(q).lower()
-    by_name = set(db.execute(select(User.id).where(func.lower(User.display_name).like(pat, escape="\\"))
-                             .limit(CANDIDATES)).scalars().all())
-    sem = _semantic(db, viewer_id, q, hidden | {viewer_id}, limit)
-    ids = (by_name | _profile_candidates(db, q) | set(sem)) - hidden - {viewer_id}
+    name = func.lower(User.display_name)
+    if whole_word_only:  # the word itself, at the start, the end or between spaces (no substring walk)
+        w = like_pattern(q).lower()[1:-1]
+        cond = or_(name == q.lower(), name.like(f"{w} %", escape="\\"), name.like(f"% {w}", escape="\\"),
+                   name.like(f"% {w} %", escape="\\"))
+    else:
+        cond = name.like(pat, escape="\\")
+    by_name = set(db.execute(select(User.id).where(cond).limit(CANDIDATES)).scalars().all())
+    sem = {} if whole_word_only else _semantic(db, viewer_id, q, hidden | {viewer_id}, limit)
+    ids = (by_name | (set() if whole_word_only else _profile_candidates(db, q)) | set(sem)) - hidden - {viewer_id}
     out = []
     for uid, user in _active_humans(db, ids).items():
         vis = _visible(db, user, viewer_id)
         if not vis:
+            continue
+        if whole_word_only:
+            if whole_word_name(vis.get("display_name") or "", q) and may_find(db, viewer_id, uid):
+                out.append(_person(vis, q, title_score(vis.get("display_name") or "", q) or 0.5))
             continue
         text = name_score(vis, q)
         if not text and any(contains(vis.get(f), q) for f in SNIPPET_FIELDS):

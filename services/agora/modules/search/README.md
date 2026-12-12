@@ -15,7 +15,7 @@ limit: exact up to 100 for groups, posts, questions, papers and messages (`more:
 reads a bounded candidate set, so `more` means "at least"); people are bucketed at 20 (`{count: 20, more: true}` =
 "20+", the people search's own cap), so a count never tells more about the member list than a result page. A type in
 `unavailable` has no `totals` entry.
-Queries shorter than 3 characters return nothing (pen test #3). At most `people.MAX_PEOPLE` (20) people per query,
+Queries shorter than 3 characters return nothing (pen test #3), except a single two-letter word, which finds only members whose shown name has that exact whole word ("Li", "Wu"; people only, no prefix, profile-text or meaning-based matching; review L2). At most `people.MAX_PEOPLE` (20) people per query,
 whatever `limit` says; there is no paging past it. With `type=all` each type gives at most 5 results, merged by score.
 `url` is a web route (`/profile/{id}`, `/chats/{group_id}`, `/chats`, `/home?status={id}`), except papers (`https://doi.org/...`
 or the source's URL). Snippets are plain text; clients escape them. Extras: groups `member`, `state`, papers `year`, `doi`, `mine`.
