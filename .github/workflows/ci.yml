@@ -167,6 +167,17 @@ jobs:
           node-version-file: web/.nvmrc
       - run: npm audit --omit=dev --audit-level=high
 
+  # This repository is public: private working notes and personal or real-server details must not come back
+  # (docs/PRIVATE_DOCS.md). Extra literals come from the optional PUBLIC_GUARD_DENYLIST secret (empty on fork PRs).
+  public-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: public-repository guard
+        env:
+          PUBLIC_GUARD_DENYLIST: ${{ secrets.PUBLIC_GUARD_DENYLIST }}
+        run: scripts/public_guard.sh
+
   gitleaks:
     runs-on: ubuntu-latest
     steps:

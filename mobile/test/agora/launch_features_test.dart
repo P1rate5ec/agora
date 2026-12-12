@@ -9,7 +9,7 @@ import 'package:zulip/agora/shell.dart';
 
 import 'fake_http.dart';
 
-/// the founder's launch decision: non-core features are hidden until the server enables them.
+/// The founder's launch decision: non-core features are hidden until the server enables them.
 void main() {
   test('parses the plausible response shapes', () {
     check(parseEnabledFeatures(['vault', 'feed'])).deepEquals({'vault', 'feed'});

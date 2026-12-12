@@ -1,6 +1,6 @@
 # avatars: avatar builder and profile picture
 
-the founder 2026-12-10: members get a Reddit-style avatar builder (same flat style as the cosmic ladder badges; tier unlocks
+The founder 2026-12-10: members get a Reddit-style avatar builder (same flat style as the cosmic ladder badges; tier unlocks
 are fine) AND can upload their own picture. Launch core.
 
 ## What it does

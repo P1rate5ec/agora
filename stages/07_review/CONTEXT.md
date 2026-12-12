@@ -24,7 +24,7 @@ Find correctness, security and scope defects in the accumulated diff before rele
 No open BLOCKER; secret scan command and result recorded.
 
 ## Approval
-the founder sees open MAJOR findings before any release.
+The founder sees open MAJOR findings before any release.
 
 ## Failure Behavior
 Round cap reached (exit 3): open findings go to the founder.

@@ -25,10 +25,10 @@ Turn the founder's request into an outcome, a done signal and an effort level th
 The intake note names outcome, done signal, effort level and human-only actions; no stage starts before the founder confirms the goal.
 
 ## Approval
-the founder confirms the goal and done signal in words; the orchestrator records his quote.
+The founder confirms the goal and done signal in words; the orchestrator records his quote.
 
 ## Failure Behavior
-the founder unreachable: stop after intake and say what is waiting on him. No guessing of goals.
+The founder unreachable: stop after intake and say what is waiting on him. No guessing of goals.
 
 ## Loop
 Single pass: no oracle; the judge is the founder.

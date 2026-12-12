@@ -1,11 +1,11 @@
 # <project> — agent team routing (Layer 1)
 
-Copy this template into a project to install the team. the founder then talks only to the orchestrator. The project's own `CLAUDE.md` or `AGENTS.md` stays Layer 0; the project's domain method supplies the rules each specialist applies inside its stage.
+Copy this template into a project to install the team. The founder then talks only to the orchestrator. The project's own `CLAUDE.md` or `AGENTS.md` stays Layer 0; the project's domain method supplies the rules each specialist applies inside its stage.
 
 ## Install (once per project)
 
 1. Copy `.claude/agents/`, `.claude/hooks/`, `.claude/settings.json` and `.agent_team/` into the project root. If the project already has `.claude/settings.json`, merge the `agent`, `env`, `worktree` and `permissions.ask` keys and the `PreToolUse` Bash hook by hand; without `worktree.baseRef: head` the implementer's worktree misses the committed tests.
-2. Edit `.agent_team/policy.json` so each role's `allow` globs fit this repo's layout (test folders, docs folders). the founder owns this file.
+2. Edit `.agent_team/policy.json` so each role's `allow` globs fit this repo's layout (test folders, docs folders). The founder owns this file.
 3. Run `python3.11 .claude/hooks/test_hooks.py` (all green), then `python3.11 .claude/hooks/team_state.py init`.
 4. Trust the project folder in Claude Code, start `claude` (the settings make the orchestrator the main session; `claude --agent orchestrator` does the same), and check the guards live: ask the orchestrator to dispatch the scout to edit `.agent_team/state.json` (the path guard must deny it) and to run `git push --dry-run` (the bash guard must prompt the founder), then check that `.claude/settings.json` still has `"worktree": {"baseRef": "head"}`. If `python3.11` is not on PATH, every guarded call is blocked: install it rather than editing the hooks.
 5. Commit the kit with explicit paths. Pushing it is the founder's call.

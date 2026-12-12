@@ -28,7 +28,7 @@ def test_visibility_levels(client, db, make_user, monkeypatch):
     owner, viewer = make_user(), make_user()
     service.credit(db, owner.id, 20, "test", "x", from_user_id=make_user().id)
     db.commit()
-    # the founder 2026-12-10: visible to every signed-in member by default (Reddit flair), hideable
+    # The founder 2026-12-10: visible to every signed-in member by default (Reddit flair), hideable
     assert client.get(f"/v1/reputation/user/{owner.id}", headers=auth(viewer)).json()["visible"] is True
     assert client.put("/v1/reputation/settings", json={"rank_visibility": "private"}, headers=auth(owner)).status_code == 200
     hidden = client.get(f"/v1/reputation/user/{owner.id}", headers=auth(viewer)).json()

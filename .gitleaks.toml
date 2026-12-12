@@ -22,6 +22,8 @@ paths = [
   '''mobile/test/example_data\.dart''',
   # Throwaway local test harness (containers on the build machine only, never deployed)
   '''infra/live-local/compose\.yml''',
+  # Reviewed 2026-12-12 (repository made public): a dummy chat token in a web test
+  '''web/src/components/__tests__/chats-screens\.test\.tsx''',
 ]
 regexTarget = "match"
 regexes = [
@@ -33,4 +35,8 @@ regexes = [
   '''sk_test_placeholder''',
   # Deliberately fake private-key block in a test that checks private keys are rejected
   '''BEGIN PGP PRIVATE KEY BLOCK-----\\nx\\n-----END''',
+  # Reviewed 2026-12-12: OpenPGP key fingerprints of package repositories (public by design), not tokens
+  '''^[0-9A-F]{40}"$''',
+  # Reviewed 2026-12-12: a variable assignment, not a key
+  '''token, claimed_until=now''',
 ]

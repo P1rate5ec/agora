@@ -28,7 +28,7 @@ Write the tests that define done for each feature and show them failing for the 
 Each new test failed for the stated reason (not import or harness errors); pre-existing failures are listed; `check-oracle` exits 0 after freeze.
 
 ## Approval
-the founder approves only if a criterion had to change.
+The founder approves only if a criterion had to change.
 
 ## Failure Behavior
 Harness broken: repair it first (a broken environment is not a valid RED). A test that passes first time is explained or rewritten.

@@ -26,7 +26,7 @@ Write the change specification with numbered requirements and checkable acceptan
 Every REQ maps to at least one check; every external side effect maps to an approval and idempotency rule; every looped stage names an oracle and budget.
 
 ## Approval
-the founder approves scope and answers each `Q-<n>`; recorded with `team_state.py gate scope --quote`.
+The founder approves scope and answers each `Q-<n>`; recorded with `team_state.py gate scope --quote`.
 
 ## Failure Behavior
 Review cap reached with open blockers: take them to the founder.

@@ -1,7 +1,7 @@
 # questions (Questions: Agora's open-questions forum)
 
 A Reddit-style forum where members ask open-ended questions and others answer and discuss. Launch core (added by
-the founder 2026-12-10). Members see it as **Questions**. Questions live in **communities** (`a/<slug>`, Agora's
+The founder 2026-12-10). Members see it as **Questions**. Questions live in **communities** (`a/<slug>`, Agora's
 subreddits): members request them, Agora staff approve them, and each has its own admins (the founder 2026-12-10).
 
 ## What it does

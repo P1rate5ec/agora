@@ -6,7 +6,7 @@ Chat is a stock Zulip server and the feed is a stock Mastodon server; Agora's ow
 
 ## Where things stand
 
-Read **[docs/STATUS.md](docs/STATUS.md)** first. In short: a lot is built and tested, but only against stand-ins. Nothing has run against real Zulip, Mastodon, Keycloak, payment providers, server providers or an AI model, and payments are sandbox only.
+Agora is pre-release: it runs only on a private test server with test accounts, and outside sign-ups are closed. See [docs/STATUS.md](docs/STATUS.md).
 
 ## What is in this repository
 
@@ -14,16 +14,16 @@ Read **[docs/STATUS.md](docs/STATUS.md)** first. In short: a lot is built and te
 - `web/`: Next.js web app (runs in mock mode without a backend).
 - `mobile/`: Flutter app forked from the Zulip phone app (see `mobile/UPSTREAM.md`).
 - `infra/`: Docker Compose definitions for Zulip, Mastodon, Keycloak, Jitsi, Postgres, Redis and the web proxy.
-- `docs/`: specification, architecture, runbook, security review and open items.
+- `docs/`: architecture, runbook, release and testing notes, security design.
 
 ## Documents
 
-- [docs/STATUS.md](docs/STATUS.md): honest status, feature table, gaps, what needs the owner, how to run locally.
+- [docs/STATUS.md](docs/STATUS.md): public status.
 - [CLAUDE.md](CLAUDE.md): conventions and rules for the agents that build the code.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the pieces fit together.
 - [docs/RUNBOOK.md](docs/RUNBOOK.md): bring-up plan for the server stack (untested).
-- [docs/security/](docs/security/): threat model, findings and hardening plan.
-- [docs/spec/](docs/spec/): the source spec and the locked feature ideas.
+- [docs/security/](docs/security/): security design (credentials, database roles, isolation, keys, monitoring, incident playbook).
+- [docs/PRIVATE_DOCS.md](docs/PRIVATE_DOCS.md): which working documents are kept private, and how to report a security problem.
 
 ## Quick start
 

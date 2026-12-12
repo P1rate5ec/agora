@@ -1,7 +1,7 @@
 # Release channels and feature waves
 
 Source: Kimi "Agora Code Audit and V1 Implementation Plan" (Phase 0 items 1, 2, 5, 6 and exit gate; "Rolling-release
-operating model"; Phase 2 items 7 and 10) and the third-pass audit finding N3. the founder's decision (2026-12-07): launch
+operating model"; Phase 2 items 7 and 10) and the third-pass audit finding N3. The founder's decision (2026-12-07): launch
 is the core loop only; every other feature stays in the code, switched off on the server and hidden, and is turned
 on in waves.
 

@@ -23,7 +23,7 @@ done
 echo "member subflow: $(kc get $F -r $R | python3 -c 'import sys,json;print([(e.get("providerId") or e.get("displayName"),e["requirement"]) for e in json.load(sys.stdin)])')"
 # Realm mail: the import reads SMTP_AUTH only once; keep the running realm in step with .env (a relay without a
 # login, like the mail catcher, fails every password-reset mail with "Password based SMTP connect failed").
-# the founder 2026-12-10: two-step sign-in is REQUIRED for every member. New accounts get "set up an authenticator app"
+# The founder 2026-12-10: two-step sign-in is REQUIRED for every member. New accounts get "set up an authenticator app"
 # at first sign-in (CONFIGURE_TOTP default action); existing members without one get it added now. Test-server walk
 # accounts (weblive-*, e2e-*, persona-*) are exempt so the automated walks can sign in (e2e.sh clears it for them).
 kc get users -r $R --fields id,username,requiredActions -l 100000 | python3 -c '

@@ -1,4 +1,4 @@
-"""Communities (Agora's subreddits, a/<slug>). the founder 2026-12-10: like Reddit, in the launch core, each with its own
+"""Communities (Agora's subreddits, a/<slug>). The founder 2026-12-10: like Reddit, in the launch core, each with its own
 admins, and every community approved by Agora staff before it goes live.
 
 - A member requests a community (slug, name, description, rules, fields): status `pending`. Only the requester and
