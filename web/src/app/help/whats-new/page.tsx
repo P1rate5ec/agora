@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "What's new", description: "Recent ch
 
 export default function WhatsNewPage() {
   return (
-    <PublicPage label="What's new">
+    <PublicPage label="What's new" back={{ href: "/help", label: "Help centre" }}>
       <h1>What’s new</h1>
       <p className="lead">Recent changes to Agora, newest first.</p>
       <WhatsNewList />

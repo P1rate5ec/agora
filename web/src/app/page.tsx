@@ -2,6 +2,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { getServerSessionState, getSessionState, subscribeSession } from "@/lib/auth/session";
 import { Landing } from "@/components/waitlist/Landing";
+import { AgoraMark } from "@/components/AgoraMark";
+import "@/styles/entry.css";
 
 /**
  * `/`: the public landing page (what Agora is, and the waitlist) for signed-out visitors; signed-in members go to
@@ -34,6 +36,12 @@ export default function Index() {
     if (phase === "decide" && signedIn) window.location.replace("/home");
   }, [phase, signedIn]);
 
-  if (phase !== "decide" || signedIn) return <p className="centered muted" role="status">Loading…</p>;
+  if (phase !== "decide" || signedIn) {
+    return (
+      <div className="centered" role="status" aria-label="Loading">
+        <AgoraMark size={56} title="" className="entry-mark" />
+      </div>
+    );
+  }
   return <Landing />;
 }

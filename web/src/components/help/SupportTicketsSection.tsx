@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { EmptyState, ErrorState, Skeleton } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
 import { ConfirmButton } from "@/components/Confirm";
 import { timeAgo } from "@/components/ui";
@@ -27,9 +28,11 @@ export function SupportTicketsSection() {
     <section className="card stack" aria-labelledby="support-h">
       <h2 id="support-h" className="gh"><Glyph k="help" />Support requests</h2>
       <p className="small muted">Messages you’ve sent to Agora support. Need help? Read the <Link href="/help">help centre</Link> or <Link href="/contact">contact us</Link>.</p>
-      {list.error && <p role="alert" className="alert alert-error">{list.error}</p>}
-      {list.loading && <p className="muted" aria-live="polite">Loading…</p>}
-      {list.data && list.data.length === 0 && <p className="small">You haven’t contacted support.</p>}
+      {list.error && <ErrorState compact message={list.error} onRetry={list.reload} />}
+      {list.loading && <Skeleton variant="row" count={2} />}
+      {list.data && list.data.length === 0 && (
+        <EmptyState compact glyph="help" text="You haven’t contacted support." actions={[{ label: "Contact us", href: "/contact" }]} />
+      )}
       {list.data && list.data.length > 0 && (
         <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
           {list.data.map((t) => (

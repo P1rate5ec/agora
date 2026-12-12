@@ -41,8 +41,9 @@ const GROUPS: SettingsGroup[] = [
 function Group({ id, children, intro }: { id: string; children: ReactNode; intro?: string }) {
   const g = GROUPS.find((x) => x.id === id)!;
   return (
-    <section id={id} className="st-group" aria-labelledby={`${id}-h`} tabIndex={-1}>
-      <h2 id={`${id}-h`} className="st-group-h"><Glyph k={g.glyph} size="sm" />{g.label}</h2>
+    // The group label is visual (each card has its own heading); the region is named "<label> settings".
+    <section id={id} className="st-group" aria-label={`${g.label} settings`} tabIndex={-1}>
+      <p className="st-group-h" aria-hidden="true"><Glyph k={g.glyph} size="sm" />{g.label}</p>
       {intro && <p className="small muted st-group-intro">{intro}</p>}
       <div className="st-cards">{children}</div>
     </section>

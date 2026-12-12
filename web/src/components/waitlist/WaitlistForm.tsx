@@ -6,6 +6,10 @@ import { waitlist, type WaitlistStatus } from "@/lib/api/waitlist";
 import { useLang } from "@/lib/i18n";
 import { waitlistProblem, type WaitlistProblem } from "./problems";
 import { WORDS, fill } from "./wording";
+import { SkeletonGroup, SkeletonShape } from "../kit";
+import "@/styles/entry.css";
+
+const LOOKS_LIKE_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 
 type Load = { kind: "loading" } | { kind: "error"; error: unknown } | { kind: "ready"; status: WaitlistStatus };
 type Problem = WaitlistProblem;
@@ -22,6 +26,7 @@ export function WaitlistForm() {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [done, setDone] = useState(false);
+  const [emailHint, setEmailHint] = useState(false);
   const doneRef = useRef<HTMLHeadingElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
   const fieldRef = useRef<HTMLSelectElement>(null);
@@ -72,7 +77,14 @@ export function WaitlistForm() {
     }
   }
 
-  if (load.kind === "loading") return <p className="muted" role="status">{w.loading}</p>;
+  if (load.kind === "loading") {
+    return (
+      <SkeletonGroup label={w.loading} className="card wl-skeleton">
+        {[0, 1].map((i) => <div key={i} className="wl-sk-field"><SkeletonShape width="30%" /><SkeletonShape variant="block" height={44} /></div>)}
+        <SkeletonShape variant="block" height={48} width="50%" />
+      </SkeletonGroup>
+    );
+  }
   if (load.kind === "error") {
     const why = waitlistProblem(load.error, w, "load").message;
     return (
@@ -93,7 +105,8 @@ export function WaitlistForm() {
   }
   if (done) {
     return (
-      <div className="card stack" role="status" aria-live="polite">
+      <div className="card stack wl-done" role="status" aria-live="polite">
+        <svg className="wl-done-mark" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><circle cx="32" cy="32" r="29" /><path d="M19 33l9 9 17-19" /></svg>
         <h3 ref={doneRef} tabIndex={-1}>{w.doneTitle}</h3>
         <p>{fill(w.done, { days: s.pending_days })}</p>
         <div className="row">
@@ -108,10 +121,13 @@ export function WaitlistForm() {
     <form className="card stack waitlist-form" onSubmit={(e) => void submit(e, s)} noValidate aria-label={w.formName}>
       <div className="field">
         <label htmlFor="wl-email">{w.email}</label>
-        <input id="wl-email" ref={emailRef} type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+        <input id="wl-email" ref={emailRef} type="email" value={email}
+          onChange={(e) => { setEmail(e.target.value); if (emailHint && LOOKS_LIKE_EMAIL.test(e.target.value.trim())) setEmailHint(false); }}
+          onBlur={() => setEmailHint(!!email.trim() && !LOOKS_LIKE_EMAIL.test(email.trim()))}
           autoComplete="email" inputMode="email" maxLength={254} required aria-invalid={err("email") || undefined}
           aria-describedby={describedBy("email", "wl-email-hint")} />
         <span id="wl-email-hint" className="hint">{w.emailHint}</span>
+        <span className="hint wl-inline-err" aria-live="polite">{emailHint && !err("email") ? w.badEmail : ""}</span>
       </div>
       <div className="field">
         <label htmlFor="wl-field">{w.field}</label>

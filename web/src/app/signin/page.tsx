@@ -8,8 +8,9 @@ import { buildAuthorizeUrl } from "@/lib/auth/oidc";
 import { account } from "@/lib/api";
 import { AgoraMark } from "@/components/AgoraMark";
 import { MOTTO, MOTTO_EN } from "@/components/ui";
-import { Glyph } from "@/components/Glyph";
-import { GLYPHS } from "@/lib/glyphs";
+import Link from "next/link";
+import { Skeleton } from "@/components/kit";
+import "@/styles/entry.css";
 import { takeReturnTo } from "@/lib/auth/returnTo";
 import { useT } from "@/lib/i18n";
 import { LanguageSwitch } from "@/components/a11y/LanguageSwitch";
@@ -24,7 +25,7 @@ export default function SignInPage() {
 
 function Loading() {
   const t = useT();
-  return <p className="centered muted">{t("signin.loading")}</p>;
+  return <div className="centered"><Skeleton variant="field" label={t("signin.loading")} /></div>;
 }
 
 function SignIn() {
@@ -67,52 +68,45 @@ function SignIn() {
   }
 
   return (
-    <div className="landing">
-      <header className="landing-top">
-        <span className="brand"><AgoraMark size={26} title="" className="mark" /><span className="word">Agora</span></span>
+    <div className="entry">
+      <div className="entry-glow" aria-hidden="true" />
+      <header className="entry-top">
+        <Link href="/" className="brand" aria-label="Agora home"><AgoraMark size={26} title="" className="mark" /><span className="word">Agora</span></Link>
         <span className="row"><span className="lbl hide-sm">{t("signin.private")}</span><LanguageSwitch /></span>
       </header>
-      <main className="landing-hero">
-        <div className="wm" lang="ja" aria-hidden="true">{GLYPHS.star.kanji}</div>
-        <div className="rule" aria-hidden="true">
-          <span className="rule-label" data-n="01" data-label="Agora" />
-          <span className="line" />
-          <span className="rule-glyph"><Glyph k="star" size="lg" /></span>
-        </div>
-        <div className="landing-title">
-          <AgoraMark size={104} title="" className="mark" />
-          <h1 className="display"><span className="sr-only">{t("signin.welcome")}</span>Agora</h1>
-        </div>
-        <div className="motto">
-          <p className="motto-jp" lang="ja">{MOTTO}</p>
+      <main className={`entry-hero${ageStep ? " is-compact" : ""}`}>
+        <AgoraMark size={96} title="" className="entry-mark" />
+        <h1 className="entry-title"><span className="sr-only">{t("signin.welcome")}</span>Agora</h1>
+        <div className="entry-motto">
+          <p className="jp" lang="ja">{MOTTO}</p>
           <p className="en">{MOTTO_EN}.</p>
         </div>
-        <p className="lead">{t("signin.lead")}</p>
-        <div className="landing-panel stack">
+        <p className="entry-lead">{t("signin.lead")}</p>
+        <div className="entry-panel">
           {session && needsCheck !== true ? (
-            <p className="muted" aria-live="polite">{t("signin.loading")}</p>
+            <div className="entry-loading"><Skeleton variant="field" count={1} label={t("signin.loading")} /></div>
           ) : !ageStep ? (
             <>
               {config.devAuth ? (
-                <form className="stack" onSubmit={(e) => { e.preventDefault(); signInDev(devUser); }}>
+                <form className="card stack" onSubmit={(e) => { e.preventDefault(); signInDev(devUser); }}>
                   <div className="field">
                     <label htmlFor="dev-user">{t("signin.devUser")}</label>
                     <input id="dev-user" type="text" value={devUser} onChange={(e) => setDevUser(e.target.value)} required />
                     <span className="hint">Dev mode: sends <code>Bearer dev:&lt;user_id&gt;[:roles]</code>, e.g. <code>u_ada:moderator</code>. Never enable in production.</span>
                   </div>
-                  <div className="row"><button className="btn btn-primary btn-lg" type="submit">{t("signin.devSubmit")}</button></div>
+                  <button className="btn btn-primary btn-lg" type="submit">{t("signin.devSubmit")}</button>
                 </form>
               ) : (
-                <div className="row">
+                <>
                   <button className="btn btn-primary btn-lg" type="button" onClick={() => oidc()}>{t("signin.submit")}<span className="arrow" aria-hidden="true">→</span></button>
                   {config.orcidSignin && (
                     <button className="btn btn-lg" type="button" onClick={() => oidc("orcid")}>{t("signin.orcid")}</button>
                   )}
-                </div>
+                </>
               )}
             </>
           ) : (
-            <form className="card stack" onSubmit={confirmAge}>
+            <form className="card stack entry-age" onSubmit={confirmAge}>
               <h2>{t("signin.checkTitle")}</h2>
               <div className="field">
                 <label htmlFor="birth-date">{t("signin.dob")}</label>
@@ -120,21 +114,21 @@ function SignIn() {
                   onChange={(e) => setBirthDate(e.target.value)} required />
                 <span className="hint">{t("signin.dobHint")}</span>
               </div>
-              <div className="row"><button className="btn btn-primary" type="submit">{t("signin.continue")}</button></div>
+              <button className="btn btn-primary btn-lg" type="submit">{t("signin.continue")}</button>
             </form>
           )}
           {error && <p role="alert" className="alert alert-error">{error}</p>}
-          <p className="small muted">{t("signin.promise")}</p>
+          <p className="entry-promise">{t("signin.promise")}</p>
         </div>
       </main>
-      <section aria-label={t("signin.glance")} className="cells">
+      <section aria-label={t("signin.glance")} className="entry-facts">
         <div><div className="v">{t("signin.cell.free")}</div><div className="lbl">{t("signin.cell.freeLbl")}</div></div>
         <div><div className="v">{t("signin.cell.optin")}</div><div className="lbl">{t("signin.cell.optinLbl")}</div></div>
         <div><div className="v">{t("signin.cell.perField")}</div><div className="lbl">{t("signin.cell.perFieldLbl")}</div></div>
         <div><div className="v">{t("signin.cell.private")}</div><div className="lbl">{t("signin.cell.privateLbl")}</div></div>
       </section>
-      <footer className="landing-foot">
-        <span className="row"><AgoraMark size={18} title="" className="mark" /><span className="motto-sm" lang="ja">{MOTTO}</span><span className="small en">{MOTTO_EN}</span></span>
+      <footer className="entry-foot">
+        <span className="row"><AgoraMark size={18} title="" className="mark" /><span className="motto-sm" lang="ja">{MOTTO}</span><span className="small muted">{MOTTO_EN}</span></span>
         <span className="lbl">{t("signin.footer")}</span>
         <LegalFooter />
       </footer>

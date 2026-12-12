@@ -19,7 +19,7 @@ export default async function HelpArticlePage({ params }: { params: Promise<{ sl
   const a = findArticle((await params).slug);
   if (!a) notFound();
   return (
-    <PublicPage label="Help centre">
+    <PublicPage label="Help centre" back={{ href: "/help", label: "Help centre" }}>
       <HelpArticleView slug={a.slug} />
       <p className="small muted">Still stuck? <Link href="/contact">Contact us</Link>.</p>
     </PublicPage>

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import { Skeleton } from "@/components/kit";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import {
   CATEGORY_LABELS, PRIVACY_KINDS, PRIVACY_KIND_LABELS, SUPPORT_CATEGORIES, support,
@@ -42,7 +43,7 @@ export function ContactForm() {
     }
   }
 
-  if (!ready) return <p className="muted" aria-live="polite">Loading…</p>;
+  if (!ready) return <Skeleton variant="field" count={3} />;
   if (done) return <p role="status" className="alert">{done} <Link href="/help">Back to help</Link></p>;
 
   return (
