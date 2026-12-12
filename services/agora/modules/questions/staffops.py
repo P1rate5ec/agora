@@ -51,5 +51,6 @@ def staff_view(db: Session, kind: str, target_id: str) -> dict[str, Any]:
     if isinstance(row, Question):
         out.update({"title": row.title, "audience": row.audience, "group_id": row.group_id})
     else:
-        out.update({"question_id": row.question_id, "parent_id": row.parent_id, "shadow_for": list(row.shadow_for or [])})
+        # Review L8: never who is shadowed (that would tell staff who blocked whom); moderation does not need it.
+        out.update({"question_id": row.question_id, "parent_id": row.parent_id})
     return out

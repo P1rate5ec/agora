@@ -213,3 +213,13 @@ def test_erasure_takes_the_member_out_of_every_shadow_list(client, db, make_user
     qapi.delete_user_data(db, secret.id); db.commit()
     db.expire_all()
     assert secret.id not in (db.get(QuestionPost, pid).shadow_for or [])
+
+
+def test_staff_view_never_says_who_blocked_whom(client, db, make_user):
+    """Review L8: least data for moderators."""
+    secret, blocked, mod = make_user("Secret"), make_user("Blocked"), make_user("Mod")
+    q = ask(client, secret, title="How do labs share kelp tank data safely?", anonymous=True)
+    mod_service.block(db, secret.id, blocked.id); db.commit()
+    pid = answer(client, blocked, q["id"], body="Use a data trust agreement")["post_id"]
+    r = client.get(f"{BASE}/staff/post/{pid}", headers=auth(mod, "moderator"))
+    assert r.status_code == 200 and "shadow_for" not in r.json() and secret.id not in r.text
