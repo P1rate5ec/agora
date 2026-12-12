@@ -27,6 +27,7 @@ import { chatMock, resetChat } from "./chat";
 import * as ob from "./onboarding";
 import { groupsJoinMock, resetGroupsJoin } from "./groupsjoin";
 import * as idn from "./identity";
+import { QA_SLOW_MS, emptied, qaApplies, qaState } from "./qaState";
 
 /** The fixture world; `?mock=new` (see ./onboarding) starts as a brand-new member and survives reloads. */
 function initDb(): Fixtures {
@@ -261,6 +262,20 @@ function updateMe(body: unknown) {
 }
 
 export async function mockHandle<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
+  const { ApiError, reportApiError } = await import("../http");
+  // Design QA (?mockState=error|slow|empty, mock mode only; see ./qaState).
+  const qa = qaApplies(method, path) ? qaState() : "off";
+  if (qa === "slow") await new Promise((r) => setTimeout(r, QA_SLOW_MS));
+  if (qa === "error") {
+    const e = new ApiError(503, "Agora is not reachable right now. Try again in a moment.");
+    reportApiError(e, method);
+    throw e;
+  }
+  if (qa === "empty") return emptied(await answer<T>(method, path, body, query));
+  return answer<T>(method, path, body, query);
+}
+
+async function answer<T>(method: string, path: string, body?: unknown, query?: Record<string, unknown>): Promise<T> {
   const { ApiError, reportApiError } = await import("../http");
   const rc = feedReconnectGate(method, path);
   if (rc) {
