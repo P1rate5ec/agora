@@ -71,7 +71,7 @@ def follow(user_id: str, db: Session = Depends(get_db), p: Principal = Depends(r
 
 
 @router.delete("/follow/{user_id}")
-@reconnect.guarded()
+@reconnect.guarded(safety=True)
 def unfollow(user_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
     service.follow(db, _me(db, p), user_id, False)
     return {"following": False}
@@ -122,7 +122,7 @@ def get_thread(status_id: str, db: Session = Depends(get_db), p: Principal = Dep
 
 
 @router.delete("/posts/{status_id}")
-@reconnect.guarded()
+@reconnect.guarded(safety=True)
 def delete_post(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
     interactions.delete_post(db, _me(db, p), status_id)
     return {"deleted": True}
@@ -135,7 +135,7 @@ def like(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(r
 
 
 @router.delete("/posts/{status_id}/like")
-@reconnect.guarded()
+@reconnect.guarded(safety=True)
 def unlike(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
     return interactions.like(db, _me(db, p), status_id, False)
 
@@ -152,7 +152,7 @@ def repost(status_id: str, body: RepostIn | None = None, db: Session = Depends(g
 
 
 @router.delete("/posts/{status_id}/repost")
-@reconnect.guarded()
+@reconnect.guarded(safety=True)
 def unrepost(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
     return interactions.repost(db, _me(db, p), status_id, False)
 
@@ -164,7 +164,7 @@ def bookmark(status_id: str, db: Session = Depends(get_db), p: Principal = Depen
 
 
 @router.delete("/posts/{status_id}/bookmark")
-@reconnect.guarded()
+@reconnect.guarded(safety=True)
 def unbookmark(status_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_human)):
     return interactions.bookmark(db, _me(db, p), status_id, False)
 

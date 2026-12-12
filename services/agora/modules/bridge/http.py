@@ -13,6 +13,21 @@ class BridgeError(RuntimeError):
         self.detail = detail
 
 
+class MemberTokenRejected(BridgeError):
+    """The engine refused a call made with ONE MEMBER'S OWN token (401, or 403 naming the token or its scope), or
+    that member has no stored token. Only this may send that member back to "connect your feed" (review M4): an
+    admin-token, app-token or chat-engine refusal is never the member's fault."""
+
+    member_token = True
+
+
+_TOKEN_WORDS = ("token", "scope", "revoked", "expired")
+
+
+def is_token_refusal(status: int | None, detail: str) -> bool:
+    return status == 401 or (status == 403 and any(w in (detail or "").lower() for w in _TOKEN_WORDS))
+
+
 def error_detail(resp: Any) -> str:
     try:
         body = resp.json()

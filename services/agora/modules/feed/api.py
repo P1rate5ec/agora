@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from agora.core.models import User
 
 from . import service
-from .models import FeedDeadEnd, FeedPost
+from .models import FeedDeadEnd, FeedLinkState, FeedPost
 from .ranking import Weights
 
 __all__ = ["Weights", "delete_user_data", "export_user_data", "index_status", "rank_for_you"]
@@ -30,8 +30,11 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     ends = db.execute(select(FeedDeadEnd).where(FeedDeadEnd.author_id == user_id)).scalars().all()
     from .foryou import prefs
 
+    link = db.execute(select(FeedLinkState).where(FeedLinkState.user_id == user_id)).scalar_one_or_none()
     return {
         "for_you": prefs.export(db, user_id),
+        "link_state": {"needs_reconnect": link.needs_reconnect, "reason": link.reason,
+                       "marked_at": link.marked_at} if link else None,
         "posts": [{"status_id": p.status_id, "text": p.text, "visibility": p.visibility, "posted_at": p.posted_at} for p in posts],
         "dead_ends": [{"id": d.id, "title": d.title, "body": d.body, "methods": d.methods, "visibility": d.visibility,
                        "created_at": d.created_at} for d in ends],
@@ -41,6 +44,7 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
 def delete_user_data(db: Session, user_id: str) -> None:
     db.execute(delete(FeedPost).where(FeedPost.user_id == user_id))
     db.execute(delete(FeedDeadEnd).where(FeedDeadEnd.author_id == user_id))
+    db.execute(delete(FeedLinkState).where(FeedLinkState.user_id == user_id))  # review L4
     from sqlalchemy import update
 
     from .foryou import prefs
