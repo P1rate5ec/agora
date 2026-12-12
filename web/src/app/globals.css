@@ -31,6 +31,11 @@
     --primary: #6b3fc6; --primary-strong: #55309f; --primary-contrast: #ffffff;
     --pink: #b02a73; --magenta: #9b2aa8; --orange: #a84a0c; --green: #3b7a1e; --accent: #a84a0c;
     --danger: #b3261e; --warning: #8a5a00; --focus: #6b3fc6; --on-accent: #ffffff;
+    /* Light paper takes softer, tinted shadows: the dark-tuned ones read as a smudge (and showed through the bottom
+       nav under the Discover card, design review). */
+    --elev-1: 0 1px 2px rgb(31 23 48 / 8%), 0 2px 6px rgb(31 23 48 / 6%);
+    --elev-2: 0 2px 10px rgb(31 23 48 / 10%), 0 1px 2px rgb(31 23 48 / 8%);
+    --elev-3: 0 10px 30px rgb(31 23 48 / 14%), 0 2px 6px rgb(31 23 48 / 8%);
     color-scheme: light;
   }
 }
@@ -40,6 +45,11 @@
   --primary: #6b3fc6; --primary-strong: #55309f; --primary-contrast: #ffffff;
   --pink: #b02a73; --magenta: #9b2aa8; --orange: #a84a0c; --green: #3b7a1e; --accent: #a84a0c;
   --danger: #b3261e; --warning: #8a5a00; --focus: #6b3fc6; --on-accent: #ffffff;
+  /* Light paper takes softer, tinted shadows: the dark-tuned ones read as a smudge (and showed through the bottom
+     nav under the Discover card, design review). */
+  --elev-1: 0 1px 2px rgb(31 23 48 / 8%), 0 2px 6px rgb(31 23 48 / 6%);
+  --elev-2: 0 2px 10px rgb(31 23 48 / 10%), 0 1px 2px rgb(31 23 48 / 8%);
+  --elev-3: 0 10px 30px rgb(31 23 48 / 14%), 0 2px 6px rgb(31 23 48 / 8%);
   color-scheme: light;
 }
 :root[data-theme="dark"], :root[data-theme="dusk"] {
@@ -138,6 +148,13 @@ a { color: inherit; text-decoration-line: none; text-decoration-color: var(--lin
 :is(strong, b, h1, h2, h3, h4, .mrow-name, .q-author, .kit-card-title) > a, a.q-author { font-weight: 600; text-decoration-line: none; }
 @media (hover: hover) { :is(strong, b, h1, h2, h3, h4, .mrow-name, .kit-card-title) > a:hover, a.q-author:hover { text-decoration-line: underline; } }
 @media (hover: hover) { a:hover { text-decoration-color: var(--primary); } }
+/* Touch hit areas (design review): inline text links, names and footer links keep their look but get a 44px-tall hit
+   area. Vertical padding on an inline box does not move the line; the negative margin keeps block links in place. */
+@media (pointer: coarse) {
+  :is(p, dd, blockquote, figcaption, .prose, .lead, .notice, .alert, .hint, .kit-switch-hint, footer, strong, b, .mrow-name) a:not([class]),
+  a.help-row-link, a.q-author {
+    padding-block: 13px; margin-block: -13px; }
+}
 h1, h2, h3 { margin: 0 0 var(--space-3); font-weight: 400; }
 h1 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.1; letter-spacing: -0.04em; }
 h2 { font-size: clamp(19px, 1.8vw, 22px); line-height: 1.25; letter-spacing: -0.03em; }
@@ -149,10 +166,14 @@ code { font-family: var(--mono); }
 /* One focus ring everywhere (S12): 2px --focus, 2px offset. Text links get softly rounded corners on it. */
 a:focus-visible { border-radius: var(--radius-xs); }
 
-.skip-link { position: absolute; left: -9999px; top: 0; background: var(--bg); border: 1px solid var(--line-2); padding: var(--space-2) var(--space-3); z-index: 100; }
+/* The first Tab stop on every page (design review): one clear, unwrapped pill above the sidebar, not a squeezed box. */
+.skip-link { position: absolute; left: -9999px; top: 0; z-index: var(--z-skip); display: inline-flex; align-items: center; min-height: 44px;
+  padding: 0 var(--space-4); white-space: nowrap; background: var(--bg-3, var(--bg)); color: var(--text); border: 1px solid var(--line-2);
+  border-radius: var(--radius-pill); box-shadow: var(--elev-2); font-size: 13px; }
 .skip-link:focus { left: var(--space-3); top: var(--space-3); }
+.skip-link:focus-visible { border-radius: var(--radius-pill); }
 /* The skip links' landmark takes no grid cell in the shell. */
-.skip-nav { position: absolute; top: 0; left: 0; z-index: 100; }
+.skip-nav { position: absolute; top: 0; left: 0; z-index: var(--z-skip); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
 
 /* Type helpers */
@@ -230,8 +251,11 @@ input[type="password"], input:not([type]), textarea, select {
   font: inherit; font-size: 14px; color: var(--text); background: var(--bg); border: 1px solid var(--border-strong);
   border-radius: var(--radius-control); padding: 8px 12px; min-height: var(--touch-min); width: 100%;
   transition: border-color var(--dur-fast) var(--ease-standard), box-shadow var(--dur-fast) var(--ease-standard); }
-input:focus-visible, textarea:focus-visible, select:focus-visible, .kit-select-btn:focus-visible { outline: 2px solid var(--focus);
-  outline-offset: 2px; border-color: var(--focus); box-shadow: none; }
+/* S12 on fields (D1): one 2px ring that follows the corners: the 1px border plus a 1px shadow around it, both --focus.
+ * No outline beside it (that drew a second, square ring). The transparent outline shows in forced-colors mode only. */
+input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])):focus-visible,
+textarea:focus-visible, select:focus-visible, .kit-select-btn:focus-visible { outline: 2px solid transparent; outline-offset: -1px;
+  border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
 @media (hover: hover) { input:hover, textarea:hover, select:hover { border-color: var(--text); } }
 textarea { min-height: 90px; resize: none; }
@@ -535,6 +559,8 @@ html:root[data-contrast="more"] :focus-visible { outline-width: 3px; }
 
 /* Show focus outlines always, not only for keyboard focus. */
 :root[data-focus-always="on"] :focus:not([tabindex="-1"]) { outline: 2px solid var(--focus); outline-offset: 2px; }
+:root[data-focus-always="on"] :is(input:where(:not([type="checkbox"], [type="radio"], [type="range"], [type="file"], [type="color"])), textarea, select):focus {
+  outline: 2px solid transparent; outline-offset: -1px; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 
 /* Keyboard shortcuts dialog (components/a11y/Shortcuts.tsx). */
 .a11y-backdrop { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: var(--space-4);

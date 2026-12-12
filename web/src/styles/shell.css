@@ -126,7 +126,7 @@ details.nav-group .nav { padding-left: var(--space-2); }
 
   /* Bottom nav: six items, glyph over a 10px label; the current one gets a soft pill behind its glyph. */
   .bottom-nav { display: block; position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-bar);
-    background: color-mix(in srgb, var(--bg) 90%, transparent); -webkit-backdrop-filter: saturate(140%) blur(14px); backdrop-filter: saturate(140%) blur(14px);
+    background: color-mix(in srgb, var(--bg) 96%, transparent); -webkit-backdrop-filter: saturate(140%) blur(14px); backdrop-filter: saturate(140%) blur(14px);
     border-top: 1px solid var(--line-1); padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left); }
   .bottom-nav ul { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .bottom-nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: var(--nav-bottom-height);
@@ -188,6 +188,9 @@ details.nav-group .nav { padding-left: var(--space-2); }
 .topbar-end { margin-left: auto; }
 .topbar .page-back { margin: 0; min-height: 44px; font-size: 13px; }
 .topbar .tag-mock { white-space: nowrap; }
+/* Desktop header search: the 検 glyph inside the field, like the search screen (design review). */
+.search-box-compact { position: relative; }
+.search-box-compact > .glyph { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .drawer-only-row { display: none; }
 .nav:not(:has(> li:not(.drawer-only-row))) { display: none; }
 .nav a .nav-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

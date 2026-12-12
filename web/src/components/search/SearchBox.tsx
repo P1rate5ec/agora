@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { searchHref, type SearchType } from "@/lib/api/search";
+import { Glyph } from "@/components/Glyph";
 
 /** Window event that focuses the search box (dispatched on "/" by the keyboard shortcuts). */
 export const FOCUS_SEARCH_EVENT = "agora:focus-search";
@@ -48,6 +49,7 @@ export function SearchBox({ compact = false, initialQuery = "", type = "all", au
     <form role="search" onSubmit={submit} className={compact ? "search-box search-box-compact row" : "search-box row"}
       aria-label="Quick search" style={{ gap: 8, flexWrap: "nowrap", alignItems: "center" }}>
       <label htmlFor={id} className="sr-only">Search Agora</label>
+      {compact && <Glyph k="search" size="sm" />}
       <input
         ref={input}
         id={id}
@@ -61,7 +63,7 @@ export function SearchBox({ compact = false, initialQuery = "", type = "all", au
         enterKeyHint="search"
         maxLength={200}
         autoFocus={autoFocus}
-        style={{ flex: 1, minWidth: 0, ...(compact ? { padding: "6px 10px", fontSize: 14 } : {}) }}
+        style={{ flex: 1, minWidth: 0, ...(compact ? { padding: "6px 10px 6px 34px", fontSize: 14 } : {}) }}
       />
       {!compact && <button type="submit" className="btn btn-primary">Search</button>}
     </form>
