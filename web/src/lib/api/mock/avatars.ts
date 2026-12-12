@@ -41,6 +41,8 @@ export function avatarsMock(method: string, path: string, body: unknown, me: str
     const levels = ["public", "followers", "matches", "private"];
     if (method === "PUT") {
       if (!levels.includes(String(b.photo_visibility))) return err(422, "photo_visibility: input should be 'public', 'followers', 'matches' or 'private'");
+      // Like the server (avatars README): changing the level bumps `?v=` in photo_url, so cached copies are not reused.
+      if (st.vis !== String(b.photo_visibility)) st.version += 1;
       st.vis = String(b.photo_visibility);
     }
     return ok({ photo_visibility: st.vis, levels, default: "matches" });

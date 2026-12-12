@@ -2,7 +2,7 @@
 import { Select } from "@/components/kit/Select";
 import { useState } from "react";
 import { moderation, REPORT_REASONS, type ReportReason, type ReportTarget } from "@/lib/api/moderation";
-import { safety } from "@/lib/api/safety";
+import { REASON_LABELS, safety } from "@/lib/api/safety";
 import { ConfirmButton } from "@/components/Confirm";
 import { ActionItem, ActionList } from "@/components/kit";
 
@@ -62,16 +62,16 @@ export function BlockReport({ targetType = "user", targetId, userId, name, layou
   }
 
   const reportForm = open && (
-    <form className="card stack" onSubmit={submit} aria-label={`Report ${name}`}>
+    <form className={layout === "sheet" ? "stack br-form" : "card stack"} onSubmit={submit} aria-label={`Report ${name}`}>
       <div className="field">
         <label htmlFor={`reason-${targetId}`}>Reason</label>
-        <Select id={`reason-${targetId}`} value={reason} onChange={(v) => setReason(v as ReportReason)} options={REPORT_REASONS.map((r) => ({ value: String(r), label: r.replace("_", " ") }))} />
+        <Select id={`reason-${targetId}`} value={reason} onChange={(v) => setReason(v as ReportReason)} options={REPORT_REASONS.map((r) => ({ value: String(r), label: REASON_LABELS[r] ?? r }))} />
       </div>
       <div className="field">
         <label htmlFor={`details-${targetId}`}>Details (optional)</label>
         <textarea id={`details-${targetId}`} value={details} maxLength={2000} onChange={(e) => setDetails(e.target.value)} />
       </div>
-      <div className="row"><button className="btn btn-primary btn-sm" type="submit">Send report</button></div>
+      <div className="br-send"><button className="btn btn-primary" type="submit">Send report</button></div>
     </form>
   );
   const notes = (

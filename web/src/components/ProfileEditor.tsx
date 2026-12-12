@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { Select } from "@/components/kit/Select";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { profile, type Profile, type ProfileField } from "@/lib/api/profile";
@@ -16,6 +17,7 @@ import "@/styles/profile.css";
 
 const CAREER = ["undergrad", "masters", "phd", "postdoc", "faculty", "industry", "independent", "other"];
 const GOALS = ["collaborator", "co-author", "mentor", "mentee", "study group"];
+const cap = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
 const FIRST: Record<EditSection, string> = {
   basics: "pe-name", research: "pe-fields", intent: "pe-goal-0", questions: "pe-questions", availability: "pe-avail",
 };
@@ -29,8 +31,9 @@ function Group({ id, title, glyph, children }: { id: EditSection; title: string;
   );
 }
 
-/** Profile editor: sections, growing text boxes, chips for lists and a who-sees-this control under each field. On
- * phones Save sits in a bar pinned above the bottom nav; it is only active when something changed. Leaving with
+/** Profile editor: sections, growing text boxes, chips for lists and a who-sees-this control under each field.
+ * Cancel and Save sit in an opaque bar pinned above the phone bottom nav (never over the fields); Save is only active
+ * when something changed. Leaving with
  * unsaved changes asks first (Cancel here, and the browser's own prompt on reload or tab close). */
 export function ProfileEditor({ initial, onSaved, onCancel, focus }: {
   initial: Profile; onSaved: (p: Profile) => void; onCancel: () => void; focus?: EditSection;
@@ -83,11 +86,7 @@ export function ProfileEditor({ initial, onSaved, onCancel, focus }: {
   const [fieldsS, methodsS, topicsS] = tax.data ?? [];
 
   return (
-    <form ref={formRef} className="pe" onSubmit={save} aria-labelledby="edit-h">
-      <div className="pe-top">
-        <h1 id="edit-h">Edit profile</h1>
-        <p className="small muted">Under each part, choose who can see it. Tap <span className="vis-help-inline">?</span> for what each level means.</p>
-      </div>
+    <form ref={formRef} className="pe" onSubmit={save} aria-label="Edit profile">
 
       <Group id="basics" title="Basics" glyph="person">
         <div className="field">
@@ -98,7 +97,9 @@ export function ProfileEditor({ initial, onSaved, onCancel, focus }: {
           <label htmlFor="pe-bio">Bio</label>
           <AutoTextarea id="pe-bio" maxLength={3000} value={p.bio} onChange={(e) => set({ bio: e.target.value })}
             placeholder="What you work on, in a sentence or two" />
-          <span className="pe-foot">{V("bio", "Bio")}<span className="small muted pe-count">{p.bio.length}/3000</span></span>
+          {/* M22: the count sits under the text box; it only shows near the limit. */}
+          {p.bio.length > 2700 && <span className="small muted pe-count" aria-live="polite">{3000 - p.bio.length} characters left</span>}
+          {V("bio", "Bio")}
         </div>
       </Group>
 
@@ -122,7 +123,7 @@ export function ProfileEditor({ initial, onSaved, onCancel, focus }: {
             <label key={g} className="pe-goal">
               <input id={`pe-goal-${i}`} type="checkbox" checked={p.goals.includes(g)}
                 onChange={(e) => set({ goals: e.target.checked ? [...p.goals, g] : p.goals.filter((x) => x !== g) })} />
-              <span>{isMessageKey(`ob.goal.${g}`) ? t(`ob.goal.${g}` as never) : g}</span>
+              <span>{cap(isMessageKey(`ob.goal.${g}`) ? t(`ob.goal.${g}` as never) : g)}</span>
             </label>
           ))}
         </div>
@@ -143,7 +144,7 @@ export function ProfileEditor({ initial, onSaved, onCancel, focus }: {
           {V("availability", "Availability")}
         </div>
       </Group>
-      <p className="small muted">Languages and links: Settings → Privacy controls who sees them.</p>
+      <p className="small muted">Who sees your languages and links: <Link href="/settings/privacy">Settings › Privacy</Link>.</p>
 
       {error && <p role="alert" className="alert alert-error">{error}</p>}
       <div className={`pe-bar${dirty ? " is-dirty" : ""}`}>

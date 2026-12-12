@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { avatars, type AvatarCatalogue, type AvatarSlot, type AvatarSpec, type MyAvatar } from "@/lib/api/avatars";
-import { forgetMember, usePhotoUrl } from "@/lib/members";
+import { forgetMember, useFlair, usePhotoUrl } from "@/lib/members";
 import { useApi } from "@/lib/useApi";
 import { Async } from "../ui";
-import { toast } from "../kit";
+import { toast, useEdgeFade } from "../kit";
 import { ConfirmButton } from "../Confirm";
 import "@/styles/profile.css";
 import { AvatarArt } from "./AvatarArt";
@@ -31,6 +31,9 @@ function Editor({ me: initial, cat }: { me: MyAvatar; cat: AvatarCatalogue }) {
   const [err, setErr] = useState<string | null>(null);
   const dirty = JSON.stringify(spec) !== JSON.stringify(me.spec);
   const current = cat.slots.find((s) => s.id === slot) ?? cat.slots[0]!;
+  // M54: the same rank as the badge next to your name (reputation flair), not a second source.
+  const flair = useFlair(me.user_id);
+  const { ref: tabsRef, fade: tabsFade, onScroll: tabsScroll } = useEdgeFade<HTMLDivElement>();
 
   async function run(fn: () => Promise<MyAvatar>, done: string) {
     setBusy(true);
@@ -62,7 +65,7 @@ function Editor({ me: initial, cat }: { me: MyAvatar; cat: AvatarCatalogue }) {
         <div className="row" style={{ justifyContent: "center" }}>
           <button className="btn btn-primary btn-sm" disabled={busy || (!dirty && me.mode === "builder")}
             onClick={() => void run(() => avatars.saveBuilder(spec, true), "Avatar saved. It now shows next to your name.")}>
-            {me.mode === "photo" ? "Use this avatar" : "Save avatar"}
+            {me.mode === "photo" ? "Use this avatar" : dirty ? "Save avatar" : "Saved"}
           </button>
           {dirty && <button className="btn btn-sm btn-ghost" disabled={busy} onClick={() => setSpec(me.spec)}>Undo changes</button>}
         </div>
@@ -72,7 +75,7 @@ function Editor({ me: initial, cat }: { me: MyAvatar; cat: AvatarCatalogue }) {
 
       <section className="card stack avb-parts" aria-labelledby="avb-parts-h">
         <h2 id="avb-parts-h" className="gh">Build</h2>
-        <div className="avb-tabs" role="tablist" aria-label="Avatar parts">
+        <div className="avb-tabs kit-hscroll" role="tablist" aria-label="Avatar parts" ref={tabsRef} data-fade={tabsFade} onScroll={tabsScroll}>
           {cat.slots.map((s) => (
             <button key={s.id} role="tab" id={`avb-tab-${s.id}`} aria-selected={s.id === current.id}
               aria-controls="avb-panel" className={`btn btn-sm${s.id === current.id ? " btn-primary" : " btn-ghost"}`}
@@ -83,7 +86,7 @@ function Editor({ me: initial, cat }: { me: MyAvatar; cat: AvatarCatalogue }) {
           <Options slot={current} spec={spec} onPick={(id) => setSpec({ ...spec, [current.id]: id })} />
         </div>
         <p className="small muted" style={{ margin: 0 }}>
-          Your rank is {rankName(me.step)}. Sky objects and a few extras unlock as you climb
+          Your rank is {flair ? `${flair.tier} · ${flair.level}` : rankName(me.step)}. Sky objects and a few extras unlock as you climb
           the <Link href="/reputation">cosmic ladder</Link>.
         </p>
       </section>

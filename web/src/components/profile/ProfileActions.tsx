@@ -6,8 +6,11 @@ import { invalidate } from "@/lib/queryCache";
 import { dmUrl } from "@/lib/chatLinks";
 import { BottomSheet, IconButton, toast } from "../kit";
 import { BlockReport } from "../BlockReport";
+import { Glyph } from "../Glyph";
+import { FollowButton } from "./FollowButton";
 
-/** Someone else's profile: Connect (or its state) and Message as one tidy row; Block, Mute, Restrict and Report sit
+/** Someone else's profile: a "Connected" status chip (M20), then Message or Connect as the wide primary button,
+ * Follow, and More; Block, Mute, Restrict and Report sit
  * behind "More" in a sheet, every one of them still a tap away. Connect is optimistic: it flips to "Request sent" at
  * once and rolls back, saying why, if the server refuses. */
 export function ProfileActions({ userId, name }: { userId: string; name: string }) {
@@ -39,19 +42,18 @@ export function ProfileActions({ userId, name }: { userId: string; name: string 
 
   return (
     <>
+      {conn && <p className="pv-chip" aria-live="polite"><Glyph k="bond" size="sm" />Connected</p>}
       <div className="pv-btns">
         {conn ? (
-          <>
-            <span className="btn pv-state" aria-live="polite">Connected</span>
-            {conn.conversation_id && (
-              <a className="btn btn-primary" href={dmUrl(conn.conversation_id)} target="_blank" rel="noreferrer">Message</a>
-            )}
-          </>
+          conn.conversation_id
+            ? <a className="btn btn-primary pv-main" href={dmUrl(conn.conversation_id)} target="_blank" rel="noreferrer">Message</a>
+            : null
         ) : (
-          <button type="button" className="btn btn-primary" disabled={pending || busy} onClick={() => void connect()}>
+          <button type="button" className="btn btn-primary pv-main" disabled={pending || busy} onClick={() => void connect()}>
             {pending ? "Request sent" : "Connect"}
           </button>
         )}
+        <FollowButton userId={userId} name={name} />
         <IconButton label={`More for ${name}`} icon={<span aria-hidden="true" className="pv-more">⋯</span>} variant="outline"
           aria-haspopup="dialog" aria-expanded={more} onClick={() => setMore(true)} />
       </div>

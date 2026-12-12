@@ -3,12 +3,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Profile } from "@/lib/api/profile";
 import type { Work } from "@/lib/api/integrations";
-import type { FeedStatus } from "@/lib/api/feed";
 import type { GlyphName } from "@/lib/glyphs";
 import { isMessageKey, useT } from "@/lib/i18n";
-import { timeAgo } from "./ui";
-import { Avatar, EmptyState, Skeleton, SkeletonGroup, SkeletonShape } from "./kit";
-import { Glyph } from "./Glyph";
+import { Avatar, EmptyState, SectionHeading, Skeleton, SkeletonGroup, SkeletonShape } from "./kit";
+import { ProfilePosts } from "./profile/ProfilePosts";
 import { RankFlair } from "./rank/RankFlair";
 import "@/styles/profile.css";
 
@@ -19,6 +17,17 @@ function Chips({ items, label }: { items: string[]; label: string }) {
   return <ul className="chips chips-static" aria-label={label}>{items.map((t) => <li key={t} className="chip">{t}</li>)}</ul>;
 }
 
+/** Link labels people know by their own spelling (N21). */
+const LINK_LABELS: Record<string, string> = {
+  orcid: "ORCID", github: "GitHub", gitlab: "GitLab", scholar: "Google Scholar", google_scholar: "Google Scholar",
+  website: "Website", homepage: "Website", linkedin: "LinkedIn", researchgate: "ResearchGate", osf: "OSF", mastodon: "Fediverse",
+  bluesky: "Bluesky", twitter: "X", x: "X", blog: "Blog", lab: "Lab",
+};
+export function linkLabel(k: string): string {
+  return LINK_LABELS[k.toLowerCase()] ?? (k.charAt(0).toUpperCase() + k.slice(1));
+}
+const cap = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
+
 /** One profile section. Someone else's empty section is simply absent; your own shows a prompt into the editor. */
 function Part({ id, title, glyph, filled, own, prompt, onEdit, edit, children }: {
   id: string; title: string; glyph: GlyphName; filled: boolean; own: boolean; prompt: string; edit: EditSection;
@@ -27,7 +36,7 @@ function Part({ id, title, glyph, filled, own, prompt, onEdit, edit, children }:
   if (!filled && !own) return null;
   return (
     <section className="card pv-part" aria-labelledby={`pv-${id}`}>
-      <h2 id={`pv-${id}`} className="pv-part-h"><Glyph k={glyph} size="sm" />{title}</h2>
+      <SectionHeading id={`pv-${id}`} glyph={glyph}>{title}</SectionHeading>
       {filled ? children : (
         <EmptyState compact glyph={glyph} text={prompt} actions={onEdit ? [{ label: `Add ${title.toLowerCase()}`, onClick: () => onEdit(edit) }] : []} />
       )}
@@ -35,22 +44,25 @@ function Part({ id, title, glyph, filled, own, prompt, onEdit, edit, children }:
   );
 }
 
-export function ProfileView({ p, works, posts, actions, own = false, onEdit }: {
-  p: Profile; works?: Work[]; posts?: FeedStatus[]; actions?: ReactNode; own?: boolean; onEdit?: (s: EditSection) => void;
+/** A profile: cover, avatar, name, rank, career, bio, fields and the viewer's actions; then the sections that have
+ * something in them (your own empty ones prompt you into the editor), papers and posts. `posts` adds the member's posts
+ * (GET /feed/users/{id}/posts). */
+export function ProfileView({ p, works, posts = false, actions, own = false, onEdit }: {
+  p: Profile; works?: Work[]; posts?: boolean; actions?: ReactNode; own?: boolean; onEdit?: (s: EditSection) => void;
 }) {
   const t = useT();
   const career = p.career_stage ? (isMessageKey(`ob.career.${p.career_stage}`) ? t(`ob.career.${p.career_stage}` as never) : p.career_stage) : "";
   const links = Object.entries(p.links ?? {});
+  const goal = (g: string) => cap(isMessageKey(`ob.goal.${g}`) ? t(`ob.goal.${g}` as never) : g);
   const about = p.goals.length > 0 || !!p.availability || links.length > 0 || p.languages.length > 0;
   return (
     <div className="pv">
-      <section className="card pv-head" aria-labelledby="pv-name">
+      <section className="pv-head" aria-labelledby="pv-name">
         <div className="pv-cover" aria-hidden="true" />
         <div className="pv-id">
           {own ? (
             <Link href="/profile/avatar" className="pv-avatar-link" aria-label="Change your avatar">
               <Avatar name={p.display_name} userId={p.user_id} size="xl" ring />
-              <span className="pv-avatar-edit" aria-hidden="true"><Glyph k="write" size="sm" /></span>
             </Link>
           ) : <Avatar name={p.display_name} userId={p.user_id} size="xl" />}
           <div className="pv-names">
@@ -80,42 +92,39 @@ export function ProfileView({ p, works, posts, actions, own = false, onEdit }: {
       <Part id="about" title="Looking for" glyph="seek" filled={about} own={own} onEdit={onEdit} edit="intent"
         prompt="Say what you are looking for (a collaborator, a mentor, a study group) and when you are free.">
         <dl className="pv-dl">
-          {p.goals.length > 0 && <div><dt>Goals</dt><dd><Chips items={p.goals} label="Goals" /></dd></div>}
+          {p.goals.length > 0 && <div><dt>Goals</dt><dd><Chips items={p.goals.map(goal)} label="Goals" /></dd></div>}
           {p.availability && <div><dt>Availability</dt><dd>{p.availability}</dd></div>}
           {p.languages.length > 0 && <div><dt>Languages</dt><dd>{p.languages.join(", ")}</dd></div>}
           {links.length > 0 && (
-            <div><dt>Links</dt><dd className="pv-links">{links.map(([k, url]) => <a key={k} href={url} target="_blank" rel="noreferrer nofollow">{k}</a>)}</dd></div>
+            <div><dt>Links</dt><dd className="pv-links">{links.map(([k, url]) => <a key={k} href={url} target="_blank" rel="noreferrer nofollow">{linkLabel(k)}</a>)}</dd></div>
           )}
         </dl>
       </Part>
 
-      <section className="card pv-part" aria-labelledby="pv-papers">
-        <h2 id="pv-papers" className="pv-part-h"><Glyph k="publish" size="sm" />Papers</h2>
-        {works === undefined ? <Skeleton variant="line" count={2} /> : works.length > 0 ? (
-          <ul className="pv-works">
-            {works.map((w) => (
-              <li key={w.doi ?? w.title}>
-                {w.doi ? <a href={`https://doi.org/${w.doi}`} target="_blank" rel="noreferrer">{w.title}</a> : <span>{w.title}</span>}
-                <span className="pv-work-meta">
-                  {w.year && <span className="muted">{w.year}</span>}
-                  {w.unverified ? <span className="tag">{t("oi.unverified")}</span>
-                    : w.verified ? <span className="tag tag-accent">{t("oi.verifiedTag")}</span> : null}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : own ? <EmptyState compact glyph="publish" text="No papers yet. Import them from ORCID below, or add them later." />
-          : <p className="muted small pv-none">No papers imported.</p>}
-      </section>
-      <section className="card pv-part" aria-labelledby="pv-posts">
-        <h2 id="pv-posts" className="pv-part-h"><Glyph k="voice" size="sm" />Posts</h2>
-        {posts === undefined ? <Skeleton variant="line" count={2} /> : posts.length > 0 ? (
-          <ul className="pv-posts">
-            {posts.map((s) => <li key={s.id}><p>{s.text}</p><time className="small muted" dateTime={s.created_at}>{timeAgo(s.created_at)}</time></li>)}
-          </ul>
-        ) : own ? <EmptyState compact glyph="voice" text="You have not posted yet." actions={[{ label: "Write a post", href: "/home" }]} />
-          : <p className="muted small pv-none">No public posts.</p>}
-      </section>
+      {(own || works === undefined || works.length > 0) && (
+        <section className="card pv-part" aria-labelledby="pv-papers">
+          <SectionHeading id="pv-papers" glyph="publish">Papers</SectionHeading>
+          {works === undefined ? <Skeleton variant="line" count={2} /> : works.length > 0 ? (
+            <ul className="pv-works">
+              {works.map((w) => (
+                <li key={w.doi ?? w.title}>
+                  {w.doi ? <a href={`https://doi.org/${w.doi}`} target="_blank" rel="noreferrer">{w.title}</a> : <span>{w.title}</span>}
+                  <span className="pv-work-meta">
+                    {w.year && <span className="muted">{w.year}</span>}
+                    {w.unverified ? <span className="tag">{t("oi.unverified")}</span>
+                      : w.verified ? <span className="tag tag-accent">{t("oi.verifiedTag")}</span> : null}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            // M12: the import lives in Settings > Papers; the empty state leads there.
+            <EmptyState compact glyph="publish" text="Add your papers so people who work on the same things can find you."
+              actions={[{ label: "Import from ORCID or OpenAlex", href: "/settings/papers" }]} />
+          )}
+        </section>
+      )}
+      {posts && <ProfilePosts userId={p.user_id} own={own} name={p.display_name} />}
     </div>
   );
 }

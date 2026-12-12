@@ -17,6 +17,7 @@ import { resetSecuremsg, securemsgMock } from "./securemsg";
 import { reputationMock, resetReputation } from "./reputation";
 import { avatarsMock, resetAvatars } from "./avatars";
 import { searchMock } from "./search";
+import { userPostsMock } from "./profileposts";
 import { questionsMock, resetQuestions } from "./questions";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
@@ -206,6 +207,7 @@ const routes: [string, RegExp, Handler][] = [
       other_display_name: "Ada Lovelace" }] : [])],
   ["POST", /^\/requests\/interviews\/([^/]+)\/rate$/, () => ({ ok: true })],
   ["GET", /^\/feed\/suggestions$/, () => db.feedSuggestions],
+  ["GET", /^\/feed\/users\/([^/]+)\/posts$/, ([uid], _b, q) => userPostsMock(db, uid!, q, me())],
   ["POST", /^\/feed\/follow\/([^/]+)$/, () => ({ following: true })],
   ["GET", /^\/timelines\/home$/, () => []],
   ["GET", /^\/notifications$/, (_m, _b, q) => {

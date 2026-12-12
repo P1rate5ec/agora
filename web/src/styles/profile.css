@@ -2,26 +2,26 @@
    Imported by the components that use it; tokens from globals.css only. */
 
 /* ---------- Profile view ---------- */
-.pv { display: flex; flex-direction: column; gap: var(--space-4); max-width: 760px; }
+.pv { display: flex; flex-direction: column; gap: var(--space-4); max-width: 640px; }
 .pv > .card + .card { margin-top: 0; }
-.pv-head { position: relative; overflow: hidden; padding-top: 0; display: flex; flex-direction: column; gap: var(--space-4); }
-.pv-cover { height: 64px; margin: 0 calc(-1 * var(--space-5)); border-bottom: 1px solid var(--line-1);
+/* Head (N18): not boxed; the cover is a rounded band from the theme's own tokens, so Dusk, light and Sumi each get
+   their own tint. */
+.pv-head { position: relative; display: flex; flex-direction: column; gap: var(--space-4); padding: 0 0 var(--space-2); }
+.pv-cover { height: 112px; border-radius: var(--radius-card); border: 1px solid var(--line-1);
   background:
-    radial-gradient(120% 140% at 12% 0%, color-mix(in srgb, var(--primary) 30%, transparent) 0%, transparent 60%),
-    radial-gradient(90% 120% at 88% 10%, color-mix(in srgb, var(--pink) 22%, transparent) 0%, transparent 62%),
-    radial-gradient(80% 120% at 60% 120%, color-mix(in srgb, var(--orange) 16%, transparent) 0%, transparent 70%),
-    var(--surface-2); }
-.pv-id { display: flex; align-items: flex-start; gap: var(--space-4) var(--space-5); margin-top: -40px; min-width: 0; }
+    radial-gradient(120% 140% at 12% 0%, color-mix(in srgb, var(--primary) 32%, transparent) 0%, transparent 62%),
+    radial-gradient(90% 120% at 92% 10%, color-mix(in srgb, var(--primary) 14%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, var(--surface-2), var(--bg)); }
+.pv-id { display: flex; align-items: flex-start; gap: var(--space-4) var(--space-5); margin: -52px 0 0 var(--space-4); min-width: 0; }
 .pv-id .kit-avatar { box-shadow: 0 0 0 4px var(--bg); border-radius: 50%; flex: none; }
 .pv-avatar-link { position: relative; display: inline-flex; border-radius: 50%; flex: none; }
 .pv-avatar-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
-.pv-avatar-edit { position: absolute; right: -2px; bottom: -2px; width: 30px; height: 30px; border-radius: 50%;
-  display: grid; place-items: center; background: var(--primary); color: var(--primary-contrast); box-shadow: 0 0 0 3px var(--bg); }
-.pv-names { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-top: 46px; }
+.pv-names { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding-top: 62px; }
 @media (max-width: 680px) {
-  .pv-id { flex-direction: column; gap: var(--space-3); }
+  .pv-id { flex-direction: column; align-items: flex-start; gap: var(--space-3); margin-left: 0; }
+  .pv-id .pv-avatar-link, .pv-id > .kit-avatar { margin-left: var(--space-3); }
   .pv-names { padding-top: 0; }
-  .pv-cover { height: 72px; }
+  .pv-cover { height: 96px; }
 }
 .pv-names h1 { margin: 0; font-size: clamp(24px, 3vw, 34px); overflow-wrap: anywhere; }
 .pv-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 2px var(--space-3); color: var(--muted); font-size: 13px; }
@@ -33,17 +33,26 @@
 .pv-actions { display: flex; flex-direction: column; gap: var(--space-2); }
 .pv-btns { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .pv-btns > .btn { flex: 1 1 0; min-width: 0; }
+.pv-btns > .pv-main { flex: 2 1 0; }
+.pv-following { color: var(--muted); }
+.pv-chip { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; margin: 0; min-height: 28px; padding: 2px 12px;
+  border-radius: var(--radius-pill); background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--text); font-size: 12px; }
+.pv-chip .glyph { color: var(--green); }
 .pv-btns > .kit-icon-btn { flex: none; }
 .pv-more { font-size: 20px; line-height: 1; letter-spacing: 0; }
 .pv-state { border-color: var(--line-2); color: var(--muted); cursor: default; }
 @media (hover: hover) { .pv-state:hover { background: transparent; border-color: var(--line-2); } }
 .pv-err { margin: 0; }
-@media (min-width: 681px) { .pv-btns > .btn { flex: 0 0 auto; } }
+@media (min-width: 681px) { .pv-btns > .btn { flex: 0 0 auto; min-width: 132px; } }
 
 .pv-part { display: flex; flex-direction: column; gap: var(--space-3); }
-.pv-part-h { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 11px !important; letter-spacing: 0.18em;
-  text-transform: uppercase; font-weight: 500; color: var(--muted); }
-.pv-part-h .glyph { color: var(--text); }
+.pv-part .kit-section-head { margin: 0; }
+.pv-part h2.kit-section-h { font-size: 11px !important; }
+.pv-section { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.pv-section .kit-section-head { margin: var(--space-2) 0 0; }
+.pv-feed { display: flex; flex-direction: column; }
+.pv-more-wrap { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); padding: var(--space-3) 0; }
+.pv-more-wrap > .btn { min-width: 200px; }
 .pv-part .kit-empty-compact { padding: var(--space-3) 0 var(--space-1); }
 .pv-none { margin: 0; }
 .pv-questions { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
@@ -53,13 +62,12 @@
 .pv-dl dt { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
 .pv-dl dd { margin: 0; overflow-wrap: anywhere; }
 .pv-links { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-.pv-works, .pv-posts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
-.pv-works li, .pv-posts li { padding: var(--space-3) 0; border-top: 1px solid var(--line-1); display: flex; flex-direction: column; gap: 4px; }
-.pv-works li:first-child, .pv-posts li:first-child { border-top: 0; padding-top: 0; }
+.pv-works { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.pv-works li { padding: var(--space-3) 0; border-top: 1px solid var(--line-1); display: flex; flex-direction: column; gap: 4px; }
+.pv-works li:first-child { border-top: 0; padding-top: 0; }
 .pv-works a { overflow-wrap: anywhere; }
 .pv-work-meta { display: flex; gap: var(--space-2); align-items: center; font-size: 13px; }
-.pv-posts p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.pv-extras { max-width: 760px; margin-top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); }
+.pv-extras { max-width: 640px; margin-top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); }
 .pv-extras > .card + .card { margin-top: 0; }
 
 /* ---------- Chips (view and input) ---------- */
@@ -67,7 +75,9 @@
 .chip { display: inline-flex; align-items: center; gap: 2px; min-height: 32px; padding: 4px 12px; border: 1px solid var(--line-2);
   border-radius: var(--radius-chip); font-size: 13px; line-height: 1.3; overflow-wrap: anywhere; background: var(--wash); }
 .chips-box { display: flex; flex-direction: column; gap: var(--space-2); }
-.chips-box .chip { padding-right: 2px; }
+.chips-box .chip { padding-right: 2px; max-width: 100%; }
+.chip > span { min-width: 0; overflow-wrap: anywhere; }
+.chips-field, .chips-box { min-width: 0; }
 .chip-x { width: 32px; height: 32px; margin: -4px -2px -4px 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted);
   font: inherit; font-size: 18px; line-height: 1; cursor: pointer; position: relative; }
 .chip-x::after { content: ""; position: absolute; inset: -6px; } /* 44px touch target */
@@ -96,17 +106,14 @@
 .vis-explain li > span:last-child { display: flex; flex-direction: column; gap: 2px; }
 
 /* ---------- Profile editor ---------- */
-.pe { display: flex; flex-direction: column; gap: var(--space-4); max-width: 760px; }
-.pe-top h1 { margin-bottom: var(--space-2); }
-.pe-top p { margin: 0; }
+.pe { display: flex; flex-direction: column; gap: var(--space-4); max-width: 720px; }
 .pe > .card + .card { margin-top: 0; }
 .pe-group { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; min-width: 0; }
 .pe-legend { display: flex; align-items: center; gap: var(--space-2); float: left; width: 100%; margin-bottom: var(--space-2); padding: 0;
   font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
 .pe-legend + * { clear: both; }
 .pe-legend .glyph { color: var(--text); }
-.pe-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
-.pe-count { font-variant-numeric: tabular-nums; }
+.pe-count { font-variant-numeric: tabular-nums; align-self: flex-end; }
 textarea.autosize { resize: none; min-height: 0; line-height: 1.55; }
 .pe-goals { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .pe-goal { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--line-2);
@@ -115,15 +122,21 @@ textarea.autosize { resize: none; min-height: 0; line-height: 1.55; }
 .pe-goal:has(input:checked) { background: color-mix(in srgb, var(--primary) 18%, transparent); border-color: var(--primary); }
 .pe-goal:has(input:checked)::before { content: "✓"; margin-right: 6px; color: var(--primary); }
 .pe-goal:has(input:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
-.pe-bar { position: sticky; bottom: 0; z-index: var(--z-sticky); display: flex; align-items: center; gap: var(--space-2);
-  padding: var(--space-3) var(--space-4); margin: 0 calc(-1 * var(--space-2)); border: 1px solid var(--line-1); border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--bg) 95%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); box-shadow: var(--elev-2); }
+/* M21: an opaque bar that never lets fields show through; on phones it sits on top of the bottom nav's edge and
+   the form reserves its height, so the last field scrolls clear of it. */
+.pe-bar { position: sticky; bottom: var(--space-4); z-index: var(--z-sticky); display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-3) var(--space-4); border: 1px solid var(--line-1); border-radius: var(--radius-lg);
+  background: var(--bg); box-shadow: var(--elev-2); }
 .pe-bar-note { flex: 1; min-width: 0; }
 .pe-bar.is-dirty .pe-bar-note { color: var(--primary); }
 .pe-confirm { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
 .pe-confirm .btn { flex: 1 1 auto; }
+.pe-bar .btn { min-height: 44px; }
 @media (max-width: 860px) {
-  .pe-bar { bottom: calc(var(--bar-bottom) + var(--space-2)); }
+  .pe { padding-bottom: var(--space-2); }
+  .pe-bar { bottom: var(--bar-bottom); margin: 0 calc(-1 * var(--space-4)); border-radius: 0; border-width: 1px 0 0; box-shadow: none;
+    padding: var(--space-2) var(--space-4); }
+  .pe-bar .btn-primary { min-width: 112px; }
 }
 
 /* ---------- Avatar builder ---------- */
@@ -229,3 +242,8 @@ textarea.autosize { resize: none; min-height: 0; line-height: 1.55; }
   /* The "?" stays a 28px circle but its button is 44x44 (the ring is a radial gradient). */
   .vis-help { width: 44px; height: 44px; margin: -8px; border-color: transparent; background: radial-gradient(circle, transparent 13px, var(--line-2) 13.5px, var(--line-2) 14px, transparent 14.5px); }
 }
+/* Avatar editor (M60): both cards start on the same line; part tabs stay on one row and scroll sideways. */
+.avb > .card + .card { margin-top: 0; }
+.avb .avb-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; scroll-padding-inline: var(--space-4); }
+.avb .avb-tabs::-webkit-scrollbar { display: none; }
+.avb .avb-tabs .btn { flex: none; }
