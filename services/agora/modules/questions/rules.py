@@ -8,9 +8,11 @@ Seeing a question or post by author A, as viewer V (all must hold; V always sees
   reach someone who blocked its writer or was blocked by them (or whom the teen rule keeps apart) is "shadowed" for
   that person when it is written (`QuestionPost.shadow_for`): fixed at write time, so later blocks change nothing observable;
 - the text has none of V's muted words (only for V; text-based, so it says nothing about the author);
-- the rule for younger members: a 13 to 17 author's content is shown only to viewers that rule allows
-  (`moderation.api.teen_pair_allowed`), the same rule the feed and search use. Younger members may read adults'
-  content (reading is not contact);
+- the rule for younger members: a 13 to 17 author's NAMED content is shown only to viewers that rule allows
+  (`moderation.api.teen_pair_allowed`), the same rule the feed and search use. Their ANONYMOUS content is decided by
+  age class only: never shown to adults, shown to other younger members (review 2 finding 1: teen_pair_allowed rests on
+  a connection or shared group the viewer can drop, and dropping one and reloading named the anonymous author).
+  Younger members may read adults' content (reading is not contact);
 - the question's audience: `members` (any member), `connections` (A and A's connections), `group` (group members);
 - a question posted in a community shows only while that community is approved (staff may suspend one).
 Writing an answer or reply additionally needs `moderation.api.may_reach` with the question's author and with the
@@ -48,6 +50,7 @@ class Viewer:
     muted: set[str] = field(default_factory=set)
     words: list[str] = field(default_factory=list)
     _teen: dict[str, bool] = field(default_factory=dict)
+    _minor: dict[str, bool] = field(default_factory=dict)
     _connections: dict[str, set[str]] = field(default_factory=dict)
     _groups: set[str] | None = None
     _live: dict[str, bool] = field(default_factory=dict)
@@ -79,15 +82,28 @@ class Viewer:
             return True
         return status not in GONE
 
-    def teen_ok(self, author_id: str) -> bool:
-        if author_id == self.user_id:
+    def _is_minor(self, user_id: str) -> bool:
+        if user_id not in self._minor:
+            from agora.modules.moderation import api as mod
+
+            self._minor[user_id] = bool(mod.is_minor(self.db, user_id))
+        return self._minor[user_id]
+
+    def teen_ok(self, author_id: str, anonymous: bool = False) -> bool:
+        """Only a younger AUTHOR's content is limited; younger members may read adults' content.
+        NAMED content: `moderation.api.teen_pair_allowed` (connection, or a group the younger member chose).
+        ANONYMOUS content (review 2, finding 1): age class only. An adult never sees a younger member's anonymous
+        content; younger members see each other's. teen_pair_allowed depends on relations either side can change
+        (disconnect, leave a group), so an adult could drop one younger connection, reload and see which anonymous
+        posts vanished: that names the author."""
+        if author_id == self.user_id or not self._is_minor(author_id):
             return True
+        if anonymous:
+            return self._is_minor(self.user_id)
         if author_id not in self._teen:
             from agora.modules.moderation import api as mod
 
-            # Only a younger AUTHOR's content is limited; younger members may read adults' content.
-            self._teen[author_id] = (not mod.is_minor(self.db, author_id)) or bool(
-                mod.teen_pair_allowed(self.db, self.user_id, author_id))
+            self._teen[author_id] = bool(mod.teen_pair_allowed(self.db, self.user_id, author_id))
         return self._teen[author_id]
 
     def connections(self, author_id: str) -> set[str]:
@@ -137,7 +153,7 @@ class Viewer:
     def sees_person(self, author_id: str | None, anonymous: bool = False) -> bool:
         """Content by this author may be shown to the viewer (ignoring audience). For anonymous content the viewer's
         own blocks and mutes are not consulted (they would unmask the author, audit P2-2); the author's account state
-        and the teen rule still apply (the viewer cannot toggle those)."""
+        and the teen rule by age class only (teen_ok) apply: nothing the viewer or author can toggle between them."""
         if author_id == self.user_id:
             return True
         if not self.author_active(author_id, anonymous):
@@ -145,7 +161,7 @@ class Viewer:
         assert author_id is not None
         if not anonymous and (author_id in self.blocked or author_id in self.muted):
             return False
-        return self.teen_ok(author_id)
+        return self.teen_ok(author_id, anonymous)
 
     def shadowed(self, p: QuestionPost) -> bool:
         """The post was written to reach this viewer while they had blocked or muted its writer (or the teen rule kept
