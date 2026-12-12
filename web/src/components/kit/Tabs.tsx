@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEdgeFade } from "./Chips";
 
 /** `count` shows a badge: `countTone` "accent" (default, pink: unread / needs you) or "neutral" (a plain total). */
 export interface TabItem { id: string; label: ReactNode; count?: number; countTone?: "accent" | "neutral"; disabled?: boolean }
@@ -8,21 +9,32 @@ const tabId = (base: string, id: string) => `${base}-tab-${id}`;
 const panelId = (base: string, id: string) => `${base}-panel-${id}`;
 
 /** Tab bar (WAI-ARIA tabs, automatic activation): arrow keys move and select, Home/End jump, only the selected tab is
- * in the Tab order. Scrolls sideways when it does not fit and keeps the selected tab in view; the underline slides to
- * the selected tab. `sticky` pins it under the phone top bar. Pair with <TabPanel base={...} id={...}>. */
+ * in the Tab order. Scrolls sideways when it does not fit (snap, 16px inset, a fading edge where tabs hide) and keeps
+ * the selected tab in view; the underline slides to the selected tab. Rules (S2): a screen's primary tabs pass
+ * `sticky` and are the FIRST element under the top bar (page actions go to the top bar or an overflow menu; filters
+ * below the tabs are <Chips>, not tabs). Labels: short, one or two words; uppercase is applied by CSS. Pair with
+ * <TabPanel base={...} id={...}>. */
 export function Tabs({ items, value, onChange, label, sticky = false, base: baseProp, className }: {
   items: TabItem[]; value: string; onChange: (id: string) => void; label: string; sticky?: boolean; base?: string; className?: string;
 }) {
   const auto = useId();
   const base = baseProp ?? auto;
   const list = useRef<HTMLDivElement>(null);
+  const { ref: edgeRef, fade, onScroll } = useEdgeFade<HTMLDivElement>();
+  const setList = useCallback((el: HTMLDivElement | null) => { list.current = el; edgeRef(el); }, [edgeRef]);
   const [bar, setBar] = useState<{ left: number; width: number } | null>(null);
 
   const measure = useCallback(() => {
     const el = list.current?.querySelector<HTMLElement>('[aria-selected="true"]');
     if (!el) return;
     setBar({ left: el.offsetLeft, width: el.offsetWidth });
-    el.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    // Keep the chosen tab in view, clear of the faded edge (M23/M24).
+    const box = list.current;
+    if (box && box.scrollWidth > box.clientWidth) {
+      const pad = 24;
+      if (el.offsetLeft - pad < box.scrollLeft) box.scrollLeft = Math.max(0, el.offsetLeft - pad);
+      else if (el.offsetLeft + el.offsetWidth + pad > box.scrollLeft + box.clientWidth) box.scrollLeft = el.offsetLeft + el.offsetWidth + pad - box.clientWidth;
+    }
   }, []);
   useLayoutEffect(() => { measure(); }, [measure, value, items.length]);
   useLayoutEffect(() => {
@@ -47,8 +59,9 @@ export function Tabs({ items, value, onChange, label, sticky = false, base: base
   };
 
   return (
-    <div className={`kit-tabs${sticky ? " kit-tabs-sticky" : ""}${className ? ` ${className}` : ""}`}>
-      <div ref={list} role="tablist" aria-label={label} className="kit-tablist" onKeyDown={onKey}>
+    <div className={`kit-tabs${sticky ? " kit-tabs-sticky" : ""}${className ? ` ${className}` : ""}`} data-primary={sticky || undefined}>
+      <div ref={setList} role="tablist" aria-label={label} className="kit-tablist kit-hscroll" onKeyDown={onKey}
+        data-fade={fade} onScroll={onScroll}>
         {items.map((t) => {
           const on = t.id === value;
           return (

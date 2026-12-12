@@ -76,9 +76,29 @@ function useBatched<T>(b: ReturnType<typeof batcher<T>>, id: string | null | und
   return got?.id === id ? got.value : b.peek(id) ?? null;
 }
 
+/** Like useBatched, but `undefined` while the answer is not known yet (so callers can show a skeleton, not initials). */
+function useBatchedState<T>(b: ReturnType<typeof batcher<T>>, id: string | null | undefined): T | null | undefined {
+  const [got, setGot] = useState<{ id: string; value: T | null } | null>(null);
+  const [gen, setGen] = useState(0);
+  useEffect(() => b.subscribe(() => setGen((g) => g + 1)), [b]);
+  useEffect(() => {
+    if (!id) return;
+    let live = true;
+    void b.get(id).then((value) => { if (live) setGot({ id, value }); });
+    return () => { live = false; };
+  }, [b, id, gen]);
+  if (!id) return null;
+  return got?.id === id ? got.value : b.peek(id);
+}
+
 /** The member's avatar as the signed-in viewer may see it, or null while loading / when hidden. */
 export function useMemberAvatar(userId: string | null | undefined): PublicAvatar | null {
   return useBatched(avatarBatch, userId);
+}
+
+/** The member's avatar: `undefined` while loading, `null` when hidden or none, else the avatar. */
+export function useMemberAvatarState(userId: string | null | undefined): PublicAvatar | null | undefined {
+  return useBatchedState(avatarBatch, userId);
 }
 
 /** The member's rank badge, or null when they hide it (or while it loads). */
@@ -95,6 +115,10 @@ export function forgetMember(userId: string): void {
 const photoUrls = new Map<string, Promise<string | null>>();
 /** An object URL for a member picture (the route needs the Agora token, so it is fetched, not linked). */
 export function usePhotoUrl(url: string | null | undefined): string | null {
+  return usePhotoUrlState(url) ?? null;
+}
+/** Like usePhotoUrl, but `undefined` while the picture is still being fetched. */
+export function usePhotoUrlState(url: string | null | undefined): string | null | undefined {
   const [got, setGot] = useState<{ url: string; src: string | null } | null>(null);
   useEffect(() => {
     if (!url) return;
@@ -105,5 +129,6 @@ export function usePhotoUrl(url: string | null | undefined): string | null {
     void photoUrls.get(url)!.then((src) => { if (live) setGot({ url, src }); });
     return () => { live = false; };
   }, [url]);
-  return url && got?.url === url ? got.src : null;
+  if (!url) return null;
+  return got?.url === url ? got.src : undefined;
 }
