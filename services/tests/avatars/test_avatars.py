@@ -48,6 +48,8 @@ def test_upload_strips_metadata_and_squares(client, db, make_user):
     r = client.post("/v1/avatars/me/photo", files={"file": ("me.jpg", _jpeg_with_gps(), "image/jpeg")}, headers=auth(u))
     assert r.status_code == 200, r.text
     assert r.json()["mode"] == "photo" and r.json()["photo_url"].startswith(f"/v1/avatars/user/{u.id}/photo")
+    # Since audit P2-7 the default is connections only; this test is about the bytes, so open it to members.
+    client.put("/v1/avatars/me/photo-visibility", json={"photo_visibility": "public"}, headers=auth(u))
     db.commit()
     img = client.get(f"/v1/avatars/user/{u.id}/photo", headers=auth(viewer))
     assert img.status_code == 200 and img.headers["content-type"] == "image/webp"

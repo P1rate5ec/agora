@@ -7,7 +7,14 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_human, require_member_human, require_moderator
+from agora.core.auth import (
+    Principal,
+    get_principal,
+    require_human,
+    require_member_human,
+    require_moderator,
+    require_recent_auth,
+)
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.modules.tripwire.api import exports_open
@@ -69,6 +76,7 @@ def me(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> 
 
 @router.get("/me/export", dependencies=[Depends(exports_open)])
 def export_me(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
+    require_recent_auth(p, "download your reputation data")  # audit P2-12, same rule as the account export (N16)
     return service.export_user_data(db, p.user_id)
 
 

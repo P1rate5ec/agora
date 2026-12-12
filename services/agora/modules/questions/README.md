@@ -29,7 +29,20 @@ subreddits): members request them, Agora staff approve them, and each has its ow
   whom they may reach) and remove them (the owner steps down only by handing over to the longest-serving admin),
   remove or restore posts in it (never what staff removed) and ban members from asking, answering and voting there
   (they can still read). A ban is made from a post, so an anonymous writer is banned without the admins learning who
-  they are; the ban list shows them as "Anonymous member". Joining is open; member counts are public as on Reddit,
+  they are; the ban list shows them as "Anonymous member".
+  - **Unlinkable bans (audit P2-3, community_bans.py).** Each ban request gets a fresh `ban_id` (a handle,
+    `questions_community_ban_handles`); the real ban row keyed by the member is never exposed. Banning from an
+    anonymous post and then from a named post of the same person returns two different ids, both 201 with the same
+    shape, and the list grows by one each time. The member stays banned while any live handle remains. Banning from
+    an anonymous item whose writer is an admin (or yourself) also answers 201 with a handle, but the handle is inert
+    and staff get a moderation report; a NAMED item by an admin is still refused with 403 (nothing to hide there).
+    Residual: a ban that works is observable by watching whether the person keeps posting, which is inherent to bans.
+  - **Edits after approval (audit P2-8).** Once approved, a change of name, description or rules is stored in
+    `pending_edit` and the approved text stays live until staff accept it (`POST /staff/communities/{slug}/review-edit`
+    {approve, note}; queue `GET /staff/communities?status=edits`). Admins see `pending_edit` {name?, description?,
+    rules?, at} on the community; members never do. Fields (discovery tags) still apply at once.
+  - **Admin abuse limits (audit P2-9).** Moderate, ban, unban and edit share the `admin` limit (300 an hour); ban and
+    removal reasons go through `check_text`; a banned member gets at most one ban notice per community a day. Joining is open; member counts are public as on Reddit,
   who joined is not. `GET /communities` gives the member's own (joined, admin of, own requests in review), popular
   approved ones, their profile fields and tags, with question counts among what the viewer can see.
 - Edit or delete your own question or post. **No edit history is kept** (OPSEC: an edited-out secret is gone). A
@@ -43,6 +56,25 @@ subreddits): members request them, Agora staff approve them, and each has its ow
   `moderation.api.may_reach` with the question's author and with the parent's author, since both are notified.
 - Blocks hide both ways; mutes and muted words hide for the member who set them (lists; a direct link still opens).
   Banned, suspended, deactivated and deleted authors disappear for everyone else.
+- **Anonymous content and blocks/mutes (audit P2-2, P2-10).** The rule: *whether a viewer sees an anonymous question
+  or post never depends on the viewer's relationship to its real author.* Reasoning: blocks and mutes are silent,
+  cheap and reversible, so if they filtered anonymous content a reader could mute a suspect, reload, and learn who
+  wrote it (the same for "can reply" flags, counts, search, similar, community counts and notifications, which all go
+  through `Viewer.sees_question` / `sees_post`). So for anonymous items only the author's account state, the teen rule
+  (not reversible by the viewer), the audience and the viewer's muted *words* apply. A block must still stop contact,
+  so it is enforced at **write time** instead of read time:
+  - Answering or replying to a NAMED author you may not reach (`moderation.api.may_reach`) is refused (403), as before.
+  - Answering or replying to an ANONYMOUS author you may not reach (block either way, teen rule), or writing
+    anonymously to someone who muted you, is accepted exactly like any other post (refusing would reveal who the
+    anonymous author is), but the post is **shadowed** for that person (`questions_posts.shadow_for`): they never see
+    it or its replies, are never notified, and it does not change `answer_count` or the "active" sort. Everyone else
+    sees it normally.
+  - The shadow list is fixed when the post is written. Blocking someone later never makes an anonymous post vanish
+    (that would be the oracle again); new posts from them are shadowed from then on.
+  - `can.reply` / `can.answer` on anonymous items are the same for every viewer who can see them.
+  - Follower notifications about anonymous answers are sent by the same author-independent rule (they never name or
+    quote the writer). Known limit: an anonymous question with audience `connections` still tells a reader the asker
+    is one of their connections; that is what the audience means.
 - Moderation: free-speech haven. Text goes through `moderation.api.check_text` (spam, contact harvesting, legal-floor
   word list). Members report through `POST /{id}/report` and `POST /posts/{id}/report` (only what they can see;
   kinds `question` and `question_post`, bound to the real author on the server). Moderators can only remove or
@@ -61,8 +93,8 @@ name, description, rules, fields} -> 201 community · `GET|PATCH /communities/{s
 {on}` -> {slug, joined, members} · `POST /communities/{slug}/admins {user_id}` · `DELETE /communities/{slug}/admins/
 {user_id}` · `POST /communities/{slug}/moderate {kind, target_id, removed, reason}` · `GET|POST /communities/{slug}/
 bans` ({kind, target_id, reason}) · `DELETE /communities/{slug}/bans/{ban_id}` · staff (moderator role, audited):
-`GET /staff/communities?status=pending|approved|rejected|suspended`, `POST /staff/communities/{slug}/review
-{approve, note}`, `POST /staff/communities/{slug}/suspend {on, note}` ·
+`GET /staff/communities?status=pending|approved|rejected|suspended|edits`, `POST /staff/communities/{slug}/review
+{approve, note}`, `POST /staff/communities/{slug}/review-edit {approve, note}`, `POST /staff/communities/{slug}/suspend {on, note}` ·
 `GET /topics` (older shape) · `GET /similar?title=` -> `{items: [{id, title, answer_count, answered}]}` ·
 `GET /{id}?sort=` full · `PATCH /{id}` {title, body, fields, tags} · `DELETE /{id}` · `POST /{id}/close {on}` ·
 `POST /{id}/posts` {body, parent_id?, kind: answer|reply, anonymous} -> full + `post_id` · `PATCH /posts/{id}` {body} ·
@@ -99,7 +131,9 @@ Notification kinds: `questions.answer`, `questions.reply`, `questions.accepted`,
 
 ## Tables
 `questions_questions`, `questions_posts`, `questions_votes`, `questions_follows`, `questions_community_joins`,
-`questions_communities`, `questions_community_roles`, `questions_community_bans` (migration 611a8323bde3).
+`questions_communities`, `questions_community_roles`, `questions_community_bans` (migration 611a8323bde3);
+`questions_posts.shadow_for` (b7d2e9a4c1f0); `questions_community_ban_handles` and
+`questions_communities.pending_edit` (c8e3f1a5d2b9).
 
 ## Not done yet
 Lists scan at most 3,000 rows per request (fine at launch scale; add a search index later). No images or code

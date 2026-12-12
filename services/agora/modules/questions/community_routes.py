@@ -12,6 +12,7 @@ from agora.core.auth import Principal, require_member_human, require_moderator
 from agora.core.db import get_db
 
 from . import communities as com
+from . import community_bans as bans_mod
 from . import listing
 
 router = APIRouter()
@@ -118,23 +119,23 @@ def moderate(slug: str, body: ModerateIn, p: Member, db: DB) -> dict:
 
 @router.get("/communities/{slug}/bans")
 def list_bans(slug: str, p: Member, db: DB) -> dict:
-    return {"items": com.bans(db, p.user_id, slug[:40])}
+    return {"items": bans_mod.bans(db, p.user_id, slug[:40])}
 
 
 @router.post("/communities/{slug}/bans", status_code=201)
 def ban(slug: str, body: BanIn, p: Member, db: DB) -> dict:
-    return com.ban(db, p.user_id, slug[:40], body.kind, body.target_id, body.reason)
+    return bans_mod.ban(db, p.user_id, slug[:40], body.kind, body.target_id, body.reason)
 
 
 @router.delete("/communities/{slug}/bans/{ban_id}", status_code=204)
 def unban(slug: str, ban_id: str, p: Member, db: DB) -> None:
-    com.unban(db, p.user_id, slug[:40], ban_id[:64])
+    bans_mod.unban(db, p.user_id, slug[:40], ban_id[:64])
 
 
 # ---------------------------------------------------------------- staff: approval queue
 @router.get("/staff/communities")
 def staff_queue(p: Staff, db: DB,
-                status: Literal["pending", "approved", "rejected", "suspended"] = Query("pending")) -> dict:
+                status: Literal["pending", "approved", "rejected", "suspended", "edits"] = Query("pending")) -> dict:
     return {"items": [com.staff_card(db, c) for c in com.queue(db, status)]}
 
 
@@ -142,6 +143,15 @@ def staff_queue(p: Staff, db: DB,
 def staff_review(slug: str, body: ReviewIn, p: Staff, db: DB) -> dict:
     c = com.review(db, p.user_id, slug[:40], body.approve, body.note)
     _audit(db, p, "questions.community_approve" if body.approve else "questions.community_reject", c, body.note)
+    return com.staff_card(db, c)
+
+
+@router.post("/staff/communities/{slug}/review-edit")
+def staff_review_edit(slug: str, body: ReviewIn, p: Staff, db: DB) -> dict:
+    """Accept or turn down an admin's change of name, description or rules (audit P2-8)."""
+    c = com.review_edit(db, p.user_id, slug[:40], body.approve, body.note)
+    _audit(db, p, "questions.community_edit_approve" if body.approve else "questions.community_edit_reject", c,
+           body.note)
     return com.staff_card(db, c)
 
 

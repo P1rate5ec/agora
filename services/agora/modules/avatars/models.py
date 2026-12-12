@@ -18,3 +18,6 @@ class AvatarsAvatar(Base, IdMixin, TimestampMixin):
     photo_version: Mapped[int] = mapped_column(Integer, default=0)
     photo_removed: Mapped[bool] = mapped_column(Boolean, default=False)  # removed by a moderator
     photo_removed_reason: Mapped[str] = mapped_column(String(300), default="")
+    # Audit P2-7: who sees the uploaded picture. Same names and meaning as the profile's per-field levels
+    # (public | followers | matches | private); NULL = the default (service.DEFAULT_PHOTO_VISIBILITY).
+    photo_visibility: Mapped[str | None] = mapped_column(String(16), nullable=True)

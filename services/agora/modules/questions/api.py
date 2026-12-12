@@ -12,6 +12,7 @@ from .models import (
     Question,
     QuestionCommunity,
     QuestionCommunityBan,
+    QuestionCommunityBanHandle,
     QuestionCommunityJoin,
     QuestionCommunityRole,
     QuestionFollow,
@@ -107,6 +108,10 @@ def _leave_communities(db: Session, user_id: str) -> None:
         db.delete(r)
     for b in list(db.scalars(select(QuestionCommunityBan).where(QuestionCommunityBan.user_id == user_id))):
         db.delete(b)
+    for h in list(db.scalars(select(QuestionCommunityBanHandle).where(QuestionCommunityBanHandle.user_id == user_id))):
+        db.delete(h)
+    for h in db.scalars(select(QuestionCommunityBanHandle).where(QuestionCommunityBanHandle.banned_by == user_id)):
+        h.banned_by = None
     for c in db.scalars(select(QuestionCommunity).where(QuestionCommunity.created_by == user_id)):
         c.created_by = None
     for b in db.scalars(select(QuestionCommunityBan).where(QuestionCommunityBan.banned_by == user_id)):

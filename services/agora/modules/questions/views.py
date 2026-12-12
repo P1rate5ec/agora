@@ -101,7 +101,9 @@ def _post(db: Session, v: Viewer, q: Question, p: QuestionPost, votes: dict[str,
     gone = p.status != "visible"
     # Community admins see what they removed (to restore it); staff removals stay hidden from them.
     shown = mine or (p.status == "removed" and p.removed_by == "community" and v.is_admin(q.community))
-    can_reply = writable and not gone and may_reach(v.db, v.user_id, p.author_id)
+    # P2-10: for an anonymous post the flag never depends on its author; the contact rule is applied on submit by
+    # shadowing the reply for that author instead (rules.py).
+    can_reply = writable and not gone and (bool(p.anonymous) or may_reach(v.db, v.user_id, p.author_id))
     return {
         "id": p.id, "kind": p.kind, "parent_id": p.parent_id, "depth": p.depth,
         "body": "" if gone and not shown else p.body, "status": p.status,
@@ -148,7 +150,7 @@ def full(db: Session, v: Viewer, q: Question, sort: str = "best") -> dict[str, A
                             .order_by(QuestionPost.created_at, QuestionPost.id)))
     votes = my_votes(db, v.user_id, [q.id, *[p.id for p in posts]])
     follows = following(db, v.user_id, [q.id])
-    writable = q.status == "open" and may_reach(db, v.user_id, q.author_id)
+    writable = q.status == "open" and (bool(q.anonymous) or may_reach(db, v.user_id, q.author_id))
     by_parent: dict[str | None, list[QuestionPost]] = {}
     for p in posts:
         by_parent.setdefault(p.parent_id, []).append(p)

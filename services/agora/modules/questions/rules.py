@@ -2,14 +2,21 @@
 
 Seeing a question or post by author A, as viewer V (all must hold; V always sees their own):
 - A's account is active (banned, suspended, deleted or deactivated authors disappear for everyone else);
-- no block either way, V has not muted A, and the text has none of V's muted words (only for V);
+- for NAMED content: no block either way and V has not muted A. For ANONYMOUS content V's blocks and mutes are never
+  consulted (audit P2-2: otherwise muting a suspect and reloading tells V who wrote it). Instead, a post written to
+  reach someone who blocked or muted its writer (or whom the teen rule keeps apart) is "shadowed" for that person
+  when it is written (`QuestionPost.shadow_for`): fixed at write time, so later blocks change nothing observable;
+- the text has none of V's muted words (only for V; text-based, so it says nothing about the author);
 - the rule for younger members: a 13 to 17 author's content is shown only to viewers that rule allows
   (`moderation.api.teen_pair_allowed`), the same rule the feed and search use. Younger members may read adults'
   content (reading is not contact);
 - the question's audience: `members` (any member), `connections` (A and A's connections), `group` (group members);
 - a question posted in a community shows only while that community is approved (staff may suspend one).
 Writing an answer or reply additionally needs `moderation.api.may_reach` with the question's author and with the
-author of the post being replied to, since both are notified (contact). Voting is anonymous and needs only sight.
+author of the post being replied to, since both are notified (contact). When that author is NAMED, a failure refuses
+(403). When that author is ANONYMOUS, refusing would tell the writer something about who it is (audit P2-10), so the
+post is accepted the same way and shadowed for that author instead: they never see it, are never notified and it is
+not counted in `answer_count`. Voting is anonymous and needs only sight.
 
 Everything fails closed: a moderation lookup error is a 500, never an allow.
 """
@@ -21,6 +28,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agora.core.errors import Forbidden
 from agora.core.models import User
 
 from .models import Question, QuestionCommunity, QuestionPost
@@ -117,14 +125,23 @@ class Viewer:
         return any(mod.text_is_muted(self.words, t) for t in texts if t)
 
     # ---------------------------------------------------------------- decisions
-    def sees_person(self, author_id: str | None) -> bool:
-        """Content by this author may be shown to the viewer (ignoring audience)."""
+    def sees_person(self, author_id: str | None, anonymous: bool = False) -> bool:
+        """Content by this author may be shown to the viewer (ignoring audience). For anonymous content the viewer's
+        own blocks and mutes are not consulted (they would unmask the author, audit P2-2); the author's account state
+        and the teen rule still apply (the viewer cannot toggle those)."""
         if author_id == self.user_id:
             return True
         if not self.author_active(author_id):
             return False
         assert author_id is not None
-        return author_id not in self.blocked and author_id not in self.muted and self.teen_ok(author_id)
+        if not anonymous and (author_id in self.blocked or author_id in self.muted):
+            return False
+        return self.teen_ok(author_id)
+
+    def shadowed(self, p: QuestionPost) -> bool:
+        """The post was written to reach this viewer while they had blocked or muted its writer (or the teen rule kept
+        them apart); decided once, when it was written."""
+        return p.author_id != self.user_id and self.user_id in (p.shadow_for or [])
 
     def in_audience(self, q: Question) -> bool:
         if q.author_id == self.user_id:
@@ -146,7 +163,7 @@ class Viewer:
                 return False
             if q.author_id != self.user_id and not (q.removed_by == "community" and self.is_admin(q.community)):
                 return False
-        if not self.sees_person(q.author_id) or not self.in_audience(q):
+        if not self.sees_person(q.author_id, bool(q.anonymous)) or not self.in_audience(q):
             return False
         if not self.community_live(q.community) and (for_list or q.author_id != self.user_id):
             return False
@@ -154,14 +171,16 @@ class Viewer:
 
     def sees_post(self, p: QuestionPost, community: str | None = None) -> bool:
         """`community`: the question's community, so its admins still see what they removed (to restore it)."""
+        if self.shadowed(p):
+            return False
         if p.status == "removed" and p.removed_by == "community" and p.author_id != self.user_id \
                 and self.is_admin(community):
-            return self.sees_person(p.author_id)
+            return self.sees_person(p.author_id, bool(p.anonymous))
         if p.status != "visible":
             return p.author_id == self.user_id and p.status == "removed"
         if p.author_id != self.user_id and self.text_muted(p.body):
             return False
-        return self.sees_person(p.author_id)
+        return self.sees_person(p.author_id, bool(p.anonymous))
 
 
 def may_reach(db: Session, a: str, b: str | None) -> bool:
@@ -170,6 +189,28 @@ def may_reach(db: Session, a: str, b: str | None) -> bool:
     from agora.modules.moderation import api as mod
 
     return bool(mod.may_reach(db, a, b))
+
+
+def shadow_for(db: Session, user_id: str, q: Question, parent: QuestionPost | None, anonymous: bool) -> list[str]:
+    """Who this new post must never reach (rules.py, audit P2-2/P2-10). Answers and replies notify the question's
+    author and the parent's author: that is contact. A NAMED author the writer may not reach refuses the post (403).
+    An ANONYMOUS author is never revealed by a refusal: the post is accepted and shadowed for them instead. An
+    anonymous post is also shadowed for a thread author who muted its writer (mutes no longer filter anonymous
+    content when it is read)."""
+    from agora.modules.moderation import api as mod
+
+    out: list[str] = []
+    for author, anon in ((q.author_id, bool(q.anonymous)), (parent.author_id if parent else None,
+                                                             bool(parent.anonymous) if parent else False)):
+        if not author or author == user_id or author in out:
+            continue
+        if not may_reach(db, user_id, author):
+            if not anon:
+                raise Forbidden("you can't post in this thread")
+            out.append(author)
+        elif anonymous and user_id in mod.muted_ids(db, author):
+            out.append(author)
+    return out
 
 
 def author_card(db: Session, viewer: Viewer, author_id: str | None, anonymous: bool) -> dict[str, Any] | None:
