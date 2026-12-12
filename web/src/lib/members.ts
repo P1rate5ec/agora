@@ -112,7 +112,27 @@ export function forgetMember(userId: string): void {
   flairBatch.forget(userId);
 }
 
-const photoUrls = new Map<string, Promise<string | null>>();
+/** Member pictures as object URLs, most recently used last. A picture no screen shows is kept for a quick return
+ * while there are at most PHOTO_KEEP of them; beyond that the oldest unused ones are dropped and their object URL
+ * revoked (the browser frees the image). A picture on screen is never revoked. */
+export const PHOTO_KEEP = 60;
+const photoUrls = new Map<string, { src: Promise<string | null>; users: number }>();
+
+function evictPhotos(): void {
+  for (const [url, entry] of photoUrls) {
+    if (photoUrls.size <= PHOTO_KEEP) return;
+    if (entry.users > 0) continue;
+    photoUrls.delete(url);
+    void entry.src.then((src) => { if (src) URL.revokeObjectURL(src); });
+  }
+}
+
+/** Tests: drop every cached picture (revoking its object URL). */
+export function clearPhotoUrls(): void {
+  for (const entry of photoUrls.values()) void entry.src.then((src) => { if (src) URL.revokeObjectURL(src); });
+  photoUrls.clear();
+}
+
 /** An object URL for a member picture (the route needs the Agora token, so it is fetched, not linked). */
 export function usePhotoUrl(url: string | null | undefined): string | null {
   return usePhotoUrlState(url) ?? null;
@@ -123,11 +143,20 @@ export function usePhotoUrlState(url: string | null | undefined): string | null 
   useEffect(() => {
     if (!url) return;
     let live = true;
-    if (!photoUrls.has(url)) {
-      photoUrls.set(url, avatars.photoBlob(url).then((b) => URL.createObjectURL(b)).catch(() => { photoUrls.delete(url); return null; }));
+    let entry = photoUrls.get(url);
+    if (entry) photoUrls.delete(url);  // re-insert below: most recently used last
+    else {
+      entry = { users: 0, src: avatars.photoBlob(url).then((b) => URL.createObjectURL(b)).catch(() => { photoUrls.delete(url); return null; }) };
     }
-    void photoUrls.get(url)!.then((src) => { if (live) setGot({ url, src }); });
-    return () => { live = false; };
+    photoUrls.set(url, entry);
+    entry.users += 1;
+    const mine = entry;
+    void mine.src.then((src) => { if (live) setGot({ url, src }); });
+    return () => {
+      live = false;
+      mine.users -= 1;
+      evictPhotos();
+    };
   }, [url]);
   if (!url) return null;
   return got?.url === url ? got.src : undefined;
