@@ -84,11 +84,11 @@ describe("Onboarding (three parts, server-saved, Kimi V1 phase 2 #9)", () => {
     expect(await screen.findByRole("heading", { name: "Privacy and papers" })).toBeInTheDocument();
     expect(mockDb().profiles.u_ada!.goals).toContain("mentor");
     // Preview: bio is public, so any member sees it; making it private hides it everywhere (nothing saved yet).
-    const member = await screen.findByRole("article", { name: "Any member" });
+    const member = await screen.findByRole("listitem", { name: "Any member" });
     await waitFor(() => expect(member).toHaveTextContent("Computational ecologist"));
     await chooseOption(screen.getByLabelText("Bio"), "private", user);
-    await waitFor(() => expect(screen.getByRole("article", { name: "Any member" })).not.toHaveTextContent("Computational ecologist"));
-    expect(screen.getByRole("article", { name: "A connection" })).not.toHaveTextContent("Computational ecologist");
+    await waitFor(() => expect(screen.getByRole("listitem", { name: "Any member" })).not.toHaveTextContent("Computational ecologist"));
+    expect(screen.getByRole("listitem", { name: "A connection" })).not.toHaveTextContent("Computational ecologist");
     expect(mockDb().profiles.u_ada!.visibility.bio).toBe("public");
     // Verified import: Ada signed in with ORCID.
     await user.click(await screen.findByRole("button", { name: "Import verified works" }));

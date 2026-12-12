@@ -245,9 +245,11 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
       </div>
 
       <div className="ob-bar">
-        <button type="button" className="btn btn-ghost ob-back" disabled={i === 0 || busy} onClick={() => void go(CHAPTERS[i - 1]!)}>
-          <span aria-hidden="true">←</span> {t("ob.back")}
-        </button>
+        {i > 0 && (
+          <button type="button" className="btn btn-ghost ob-back" disabled={busy} onClick={() => void go(CHAPTERS[i - 1]!)}>
+            <span aria-hidden="true">←</span> {t("ob.back")}
+          </button>
+        )}
         <button type="button" className="btn btn-ghost ob-later" disabled={busy || !draft} onClick={() => void later()}>{t("ob.later")}</button>
         <button type="submit" className="btn btn-primary ob-next" disabled={busy || !draft}>{last ? t("ob.finish") : t("ob.saveContinue")}</button>
       </div>

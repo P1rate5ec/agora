@@ -167,7 +167,7 @@ export const en = {
   "ob.preview.nothing": "Only your name.",
   "ob.preview.groupNote": "Sharing a group shows nothing extra: group members see what any member sees.",
   "ob.preview.failed": "The preview could not load. Your choices are still saved when you continue.",
-  "ob.import.title": "Import your papers (optional)",
+  "ob.import.title": "Verified papers from ORCID (optional)",
   "ob.import.verified": "You signed in with ORCID ({orcid}). Import the works linked to that iD; they are marked as verified.",
   "ob.import.button": "Import verified works",
   "ob.import.busy": "Importing…",

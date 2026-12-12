@@ -113,7 +113,7 @@ describe("profile pages (review 736d350 #19)", () => {
     const { default: UserProfilePage } = await import("@/app/(app)/profile/[userId]/page");
     params.userId = "u_ada";
     render(<UserProfilePage />);
-    expect(await screen.findByRole("link", { name: "Edit profile" })).toHaveAttribute("href", "/profile");
+    expect(await screen.findByRole("link", { name: "Edit profile" })).toHaveAttribute("href", "/profile/edit");
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
   it("someone else's profile offers Connect", async () => {

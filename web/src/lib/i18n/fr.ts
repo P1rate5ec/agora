@@ -169,7 +169,7 @@ export const fr: Record<MessageKey, string> = {
   "ob.preview.nothing": "Seulement votre nom.",
   "ob.preview.groupNote": "Partager un groupe ne montre rien de plus : les membres d'un groupe voient ce que voit tout membre.",
   "ob.preview.failed": "L'aperçu n'a pas pu être chargé. Vos choix sont tout de même enregistrés quand vous continuez.",
-  "ob.import.title": "Importer vos articles (facultatif)",
+  "ob.import.title": "Articles vérifiés depuis ORCID (facultatif)",
   "ob.import.verified": "Vous vous êtes connecté avec ORCID ({orcid}). Importez les travaux liés à cet identifiant; ils sont marqués comme vérifiés.",
   "ob.import.button": "Importer les travaux vérifiés",
   "ob.import.busy": "Importation…",

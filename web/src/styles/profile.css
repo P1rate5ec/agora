@@ -195,16 +195,34 @@ textarea.autosize { resize: none; min-height: 0; line-height: 1.55; }
 }
 @media (max-width: 680px) {
   .ob-page { gap: var(--space-4); }
-  .ob-steps .ob-ch-name { display: none; }
-  .ob-steps .is-current .ob-ch-name { display: inline; }
-  .ob-steps { grid-template-columns: auto auto auto; justify-content: start; }
-  .ob-steps .is-current { min-width: 0; }
+  /* Phone: the three parts become one segmented progress line (each segment still a button to a part); the
+     "Part 1 of 3" label under it names where you are, so the boxes and the separate bar are not repeated. */
+  .ob-steps { gap: 6px; }
+  .ob-steps button { min-height: 32px; padding: 0; border: 0; border-radius: 0; background: transparent !important; position: relative; }
+  .ob-steps button::before { content: ""; position: absolute; inset: auto 0 calc(50% - 2px); height: 4px; border-radius: 4px;
+    background: var(--line-2); transition: background-color var(--dur-fast); }
+  .ob-steps .is-done button::before { background: color-mix(in srgb, var(--primary) 55%, transparent); }
+  .ob-steps .is-current button::before { background: var(--primary); }
+  .ob-steps :is(.ob-dot, .ob-ch-name) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ob-progress { display: none; }
+}
+@media (max-width: 420px) {
+  .ob-head .motto-sm { display: none; }
   .ob-q { padding: var(--space-4); }
   .ob-bar { flex-wrap: wrap; }
   .ob-back { order: 1; padding: 0 var(--space-3); }
   .ob-later { order: 2; padding: 0 var(--space-3); letter-spacing: 0.08em; }
   .ob-next { order: 3; flex: 1 0 100%; min-height: 52px; }
 }
+.ob .gh { flex-wrap: nowrap; align-items: baseline; }
+.ob .gh > span:last-child { min-width: 0; }
+.ob-pv { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ob-pv-row { display: grid; grid-template-columns: minmax(0, 14rem) minmax(0, 1fr); gap: var(--space-1) var(--space-4); align-items: baseline;
+  padding: var(--space-3) 0; border-top: 1px solid var(--line-1); }
+.ob-pv-who { font-size: 14px; font-weight: 600; }
+.ob-pv-dl { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.ob-pv-dl dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+@media (max-width: 680px) { .ob-pv-row { grid-template-columns: minmax(0, 1fr); } }
 /* Finish */
 .ob-done { width: 100%; max-width: 520px; margin: auto 0; padding: var(--space-7) 0; display: flex; flex-direction: column; align-items: center;
   text-align: center; gap: var(--space-4); }

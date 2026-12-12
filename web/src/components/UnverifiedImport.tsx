@@ -2,7 +2,7 @@
 // Works import WITHOUT an ORCID sign-in: paste an ORCID iD or search OpenAlex authors by name and pick a page.
 // Nobody proved the member owns that identity, so everything is labelled "unverified". All author text comes from
 // OpenAlex and is untrusted: it is rendered as plain React text (escaped), never as HTML.
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type KeyboardEvent, type SyntheticEvent } from "react";
 import { ApiError } from "@/lib/api/http";
 import { integrations, type AuthorHit } from "@/lib/api/integrations";
 import { normalizeAuthorId, normalizeOrcid } from "@/lib/orcid";
@@ -77,7 +77,9 @@ export function UnverifiedImportCard() {
     }
   }
 
-  function onSubmit(ev: FormEvent) {
+  /** Not a <form>: this card also sits inside the onboarding form, and a nested form would submit that one. */
+  function onSubmit(ev: SyntheticEvent) {
+    if (ev.type === "keydown" && (ev as KeyboardEvent).key !== "Enter") return;
     ev.preventDefault();
     if (mode === "orcid") {
       setTouched(true);
@@ -115,7 +117,7 @@ export function UnverifiedImportCard() {
           </div>
         </div>
       ) : (
-        <form className="stack" onSubmit={onSubmit} aria-busy={busy !== null}>
+        <div className="stack" role="group" aria-labelledby={`${uid}-h`} aria-busy={busy !== null}>
           <div className="field">
             <span className="lbl" id={`${uid}-mode`}>{t("oi.mode")}</span>
             <SegmentedControl label={t("oi.mode")} value={mode} onChange={(v) => { setMode(v as Mode); setError(null); }}
@@ -127,12 +129,12 @@ export function UnverifiedImportCard() {
               <label htmlFor={`${uid}-orcid`}>{t("oi.orcidLabel")}</label>
               <input id={`${uid}-orcid`} style={TARGET} value={orcid} inputMode="text" autoComplete="off" spellCheck={false}
                 maxLength={60} aria-invalid={orcidInvalid} aria-describedby={`${uid}-orcid-d`}
-                onChange={(e) => { setOrcid(e.target.value); setError(null); }} onBlur={() => setTouched(true)} />
+                onKeyDown={onSubmit} onChange={(e) => { setOrcid(e.target.value); setError(null); }} onBlur={() => setTouched(true)} />
               <p id={`${uid}-orcid-d`} className={orcidInvalid ? "small alert alert-error" : "small muted"} style={{ margin: 0 }}>
                 {orcidInvalid ? t("oi.orcidBad") : t("oi.orcidHint")}
               </p>
               <div className="row">
-                <button type="submit" className="btn btn-primary" style={TARGET} disabled={busy !== null || !orcidOk}>
+                <button type="button" onClick={onSubmit} className="btn btn-primary" style={TARGET} disabled={busy !== null || !orcidOk}>
                   {busy === "import" ? t("oi.importing") : t("oi.importOrcid")}
                 </button>
               </div>
@@ -141,9 +143,9 @@ export function UnverifiedImportCard() {
             <div className="field">
               <label htmlFor={`${uid}-name`}>{t("oi.nameLabel")}</label>
               <input id={`${uid}-name`} style={TARGET} value={name} autoComplete="off" maxLength={100}
-                onChange={(e) => { setName(e.target.value); setError(null); }} />
+                onKeyDown={onSubmit} onChange={(e) => { setName(e.target.value); setError(null); }} />
               <div className="row">
-                <button type="submit" className="btn btn-primary" style={TARGET} disabled={busy !== null || name.trim().length < 2}>
+                <button type="button" onClick={onSubmit} className="btn btn-primary" style={TARGET} disabled={busy !== null || name.trim().length < 2}>
                   {busy === "search" ? t("oi.searching") : t("oi.search")}
                 </button>
               </div>
@@ -174,7 +176,7 @@ export function UnverifiedImportCard() {
               )}
             </div>
           )}
-        </form>
+        </div>
       ))}
       {error && (
         <div role="alert" className="alert alert-error stack">

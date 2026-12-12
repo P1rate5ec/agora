@@ -5,6 +5,7 @@ import { profile, type Audience, type ProfileField, type ProfileIn } from "@/lib
 import { useApi } from "@/lib/useApi";
 import { invalidate } from "@/lib/queryCache";
 import { useT, type MessageKey } from "@/lib/i18n";
+import { Glyph } from "./Glyph";
 
 const AUDIENCES: Audience[] = ["signed_out", "member", "group_member", "follower", "connection"];
 const SHOWN: ProfileField[] = ["bio", "fields", "methods", "topics", "career_stage", "goals", "open_questions", "availability", "languages"];
@@ -28,34 +29,30 @@ export function VisibilityPreview({ visibility }: { visibility: ProfileIn["visib
   const prev = useApi(() => profile.preview(JSON.parse(debounced) as ProfileIn["visibility"]), [debounced]);
   return (
     <section className="card stack" aria-labelledby="ob-preview-h" aria-busy={prev.isFetching}>
-      <h2 id="ob-preview-h">{t("ob.preview.title")}</h2>
+      <h2 id="ob-preview-h" className="gh"><Glyph k="view" /><span>{t("ob.preview.title")}</span></h2>
       <p className="small muted">{t("ob.preview.intro")}</p>
       <p className="small muted">{t("ob.preview.groupNote")}</p>
       {prev.error && <p role="alert" className="alert alert-error">{t("ob.preview.failed")}</p>}
       {prev.data && (
-        <div className="grid preview-grid">
+        <ul className="ob-pv">
           {AUDIENCES.map((a) => {
             const p = prev.data!.audiences.find((x) => x.audience === a)?.profile ?? null;
             const fields = p ? SHOWN.filter((f) => p[f] !== undefined && show(p[f]) !== "") : [];
             return (
-              <article key={a} className="card stack" aria-label={t(`ob.preview.${a}` as MessageKey)} data-audience={a}>
-                <strong>{t(`ob.preview.${a}` as MessageKey)}</strong>
-                {p === null ? <span className="small muted">{t("ob.preview.hidden")}</span> : (
-                  <>
-                    <span>{p.display_name}</span>
-                    {fields.length === 0 ? <span className="small muted">{t("ob.preview.nothing")}</span> : (
-                      <dl className="small" style={{ margin: 0 }}>
-                        {fields.map((f) => (
-                          <div key={f}><dt className="lbl">{t(`field.${f}` as MessageKey)}</dt><dd style={{ margin: 0 }}>{show(p[f])}</dd></div>
-                        ))}
-                      </dl>
-                    )}
-                  </>
-                )}
-              </article>
+              <li key={a} className="ob-pv-row" aria-label={t(`ob.preview.${a}` as MessageKey)} data-audience={a}>
+                <strong className="ob-pv-who">{t(`ob.preview.${a}` as MessageKey)}</strong>
+                {p === null ? <span className="small muted">{t("ob.preview.hidden")}</span>
+                  : fields.length === 0 ? <span className="small muted">{t("ob.preview.nothing")}</span> : (
+                    <dl className="small ob-pv-dl">
+                      {fields.map((f) => (
+                        <div key={f}><dt className="lbl">{t(`field.${f}` as MessageKey)}</dt><dd>{show(p[f])}</dd></div>
+                      ))}
+                    </dl>
+                  )}
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
     </section>
   );
@@ -86,7 +83,7 @@ export function VerifiedImportCard() {
   const total = result ? Object.values(result.imported).reduce((a, b) => a + b, 0) : 0;
   return (
     <section className="card stack" aria-labelledby="ob-import-h">
-      <h2 id="ob-import-h">{t("ob.import.title")}</h2>
+      <h2 id="ob-import-h" className="gh"><Glyph k="verify" /><span>{t("ob.import.title")}</span></h2>
       <p className="small muted">{t("ob.importNote")}</p>
       {avail.data && !avail.data.available && <p className="small">{t("ob.import.noOrcid")}</p>}
       {avail.data?.available && (
