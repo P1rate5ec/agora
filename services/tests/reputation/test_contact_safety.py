@@ -152,3 +152,21 @@ def test_reputation_export_needs_a_recent_sign_in(client, make_user):
     r = client.get("/v1/reputation/me/export", headers=stale)
     assert r.status_code == 401 and r.json()["detail"]["code"] == "reauth_required"
     assert client.get("/v1/reputation/me/export", headers=auth(u)).status_code == 200
+
+
+def test_rank_is_hidden_when_the_teen_rule_cannot_be_checked(client, db, make_user, monkeypatch):
+    """Review L7: the teen check fails closed when moderation is missing."""
+    import sys
+
+    from agora.modules.reputation import awards
+
+    owner, viewer = make_user("Owner"), make_user("Viewer")
+    service.settings_row(db, owner.id, create=True).rank_visibility = "public"
+    db.commit()
+    assert awards.public_view(db, owner.id, viewer.id)["visible"] is True  # control: moderation present
+    import agora.modules.moderation as moderation_pkg
+
+    monkeypatch.setitem(sys.modules, "agora.modules.moderation.api", None)  # import fails: module missing
+    monkeypatch.delattr(moderation_pkg, "api")
+    assert awards._teen_pair_ok(db, owner.id, viewer.id) is False
+    assert awards.public_view(db, owner.id, viewer.id) == {"user_id": owner.id, "visible": False}

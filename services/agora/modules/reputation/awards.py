@@ -210,10 +210,11 @@ def _connected(db: Session, a: str, b: str) -> bool:
 
 
 def _teen_pair_ok(db: Session, owner_id: str, viewer_id: str | None) -> bool:
+    """Fails closed (review L7): without moderation nobody's rank is shown to anyone else."""
     try:
         from agora.modules.moderation import api as mod
     except ImportError:
-        return True
+        return False
     if not viewer_id:
         return not mod.is_minor(db, owner_id)
     return mod.teen_pair_allowed(db, owner_id, viewer_id)
