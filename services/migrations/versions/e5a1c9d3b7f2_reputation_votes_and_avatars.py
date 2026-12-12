@@ -1,7 +1,7 @@
 """Reddit-style Radiants from votes (reputation_items, reputation_votes) and avatars (builder + picture)
 
 Revision ID: e5a1c9d3b7f2
-Revises: b7d2f4a6c8e1
+Revises: 611a8323bde3
 Create Date: 2026-12-10 22:40:00
 """
 from alembic import op
@@ -10,7 +10,7 @@ import agora.core.db
 
 
 revision = 'e5a1c9d3b7f2'
-down_revision = 'b7d2f4a6c8e1'
+down_revision = '611a8323bde3'
 branch_labels = None
 depends_on = None
 
