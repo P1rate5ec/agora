@@ -116,8 +116,8 @@ function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle
       )}
 
       <div className="st-inrows">
-        <SettingsRow danger glyph="erase" title="Delete your account" expanded={flow !== null}
-          summary={life.deletion_scheduled_at ? "Deletion is scheduled. You can still delete right away." : "In 30 days, or right away"}
+        <SettingsRow danger glyph="erase" title={t("settings.data.del.row")} expanded={flow !== null}
+          summary={t(life.deletion_scheduled_at ? "settings.data.del.rowScheduled" : "settings.data.del.rowSummary")}
           onClick={() => { setFlow(life.deletion_scheduled_at ? "now" : "choose"); setTyped(""); }} />
       </div>
       {flow === null && status}
@@ -125,34 +125,34 @@ function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle
       {/* M69: one row opens a staged flow: choose how, then confirm. Grace-period deletion needs a second tap;
           deleting at once needs the typed confirm word (and a recent sign-in, checked by the server). */}
       <BottomSheet open={flow !== null} onClose={() => setFlow(null)} width={480}
-        title={flow === "now" ? "Delete your account now" : flow === "later" ? "Delete in 30 days" : "Delete your account"}>
+        title={t(flow === "now" ? "settings.data.del.titleNow" : flow === "later" ? "settings.data.del.titleLater" : "settings.data.del.row")}>
         {flow === "choose" && (
           <div className="stack">
-            <p className="small muted">Your linked chat and feed accounts are deleted with it.</p>
-            <ActionList label="How to delete">
+            <p className="small muted">{t("settings.data.del.linked")}</p>
+            <ActionList label={t("settings.data.del.how")}>
               <ActionItem glyph="wait" onClick={() => setFlow("later")}>
-                <span className="st-opt"><strong>Delete in 30 days</strong><span className="small muted">Hidden at once. Sign in within 30 days to change your mind.</span></span>
+                <span className="st-opt"><strong>{t("settings.data.del.later")}</strong><span className="small muted">{t("settings.data.del.laterHint")}</span></span>
               </ActionItem>
               <ActionItem glyph="erase" danger onClick={() => setFlow("now")}>
-                <span className="st-opt"><strong>Delete now</strong><span className="small muted">Permanent. This cannot be undone.</span></span>
+                <span className="st-opt"><strong>{t("settings.data.del.now")}</strong><span className="small muted">{t("settings.data.del.nowHint")}</span></span>
               </ActionItem>
             </ActionList>
           </div>
         )}
         {flow === "later" && (
           <div className="stack">
-            <p>Your account is hidden now and deleted after 30 days, with your linked chat and feed accounts. Change your mind within 30 days by signing in and choosing Keep my account.</p>
+            <p>{t("settings.data.del.laterText")}</p>
             <div className="st-sheet-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setFlow("choose")}>Back</button>
+              <button type="button" className="btn btn-ghost" onClick={() => setFlow("choose")}>{t("settings.data.del.back")}</button>
               <button type="button" className="btn btn-danger" onClick={async () => {
                 try {
                   const r = await privacy.scheduleDeletion();
                   onChange({ status: "deactivated", deactivated_at: life.deactivated_at ?? new Date().toISOString(), deletion_scheduled_at: r.deletion_scheduled_at });
                   setFlow(null);
-                  setMsg("Deletion scheduled. You will be signed out.");
+                  setMsg(t("settings.data.del.scheduled"));
                   signOut();
                 } catch (e) { fail(e); }
-              }}>Delete my account in 30 days</button>
+              }}>{t("settings.data.del.laterConfirm")}</button>
             </div>
             {status}
           </div>
@@ -174,7 +174,7 @@ function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle
               <input id="del-now-confirm" type="text" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
             </div>
             <div className="st-sheet-actions">
-              {!life.deletion_scheduled_at && <button type="button" className="btn btn-ghost" onClick={() => setFlow("choose")}>Back</button>}
+              {!life.deletion_scheduled_at && <button type="button" className="btn btn-ghost" onClick={() => setFlow("choose")}>{t("settings.data.del.back")}</button>}
               <button className="btn btn-danger" type="submit" disabled={typed !== word}>{t("settings.data.delete")}</button>
             </div>
             {status}
