@@ -6,6 +6,8 @@ import { resetMock } from "@/lib/api/mock/router";
 import { search, searchHref, isSearchType } from "@/lib/api/search";
 import { FOCUS_SEARCH_EVENT, SearchBox } from "../SearchBox";
 import SearchPage from "@/app/(app)/search/page";
+import { clearRecentSearches } from "../recent";
+import { Highlight } from "../Highlight";
 
 const nav = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), params: new URLSearchParams() }));
 vi.mock("next/navigation", () => ({
@@ -20,6 +22,7 @@ beforeEach(() => {
   nav.push.mockReset();
   nav.replace.mockReset();
   nav.params = new URLSearchParams();
+  clearRecentSearches();
 });
 
 describe("search client", () => {
@@ -114,5 +117,54 @@ describe("Search page", () => {
     nav.params = new URLSearchParams({ q: "a" });
     render(<SearchPage />);
     expect(screen.getByText(/at least 2 characters/)).toBeInTheDocument();
+  });
+});
+
+describe("Search page: instant search", () => {
+  it("searches shortly after typing stops and keeps the address in step", async () => {
+    const spy = vi.spyOn(search, "query");
+    const user = userEvent.setup();
+    render(<SearchPage />);
+    await user.type(screen.getByRole("searchbox", { name: "Search Agora" }), "plank");
+    expect(await screen.findByRole("link", { name: "Plankton Modelling" })).toBeInTheDocument();
+    // one request for the settled query, not one per key
+    expect(spy.mock.calls.filter(([q]) => q === "plank")).toHaveLength(1);
+    expect(spy.mock.calls.some(([q]) => q === "pla")).toBe(false);
+    expect(nav.replace).toHaveBeenCalledWith("/search?q=plank", { scroll: false });
+    spy.mockRestore();
+  });
+
+  it("hints instead of erroring on one character, and the clear button empties the field", async () => {
+    const user = userEvent.setup();
+    render(<SearchPage />);
+    const box = screen.getByRole("searchbox", { name: "Search Agora" });
+    await user.type(box, "p");
+    expect(await screen.findByText(/at least 2 characters/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(box).toHaveValue("");
+    expect(box).toHaveFocus();
+    expect(await screen.findByText(/Search for a name, a topic/)).toBeInTheDocument();
+  });
+
+  it("remembers searches for this visit only and reruns one from its chip", async () => {
+    const user = userEvent.setup();
+    render(<SearchPage />);
+    const box = screen.getByRole("searchbox", { name: "Search Agora" });
+    await user.type(box, "kelp{Enter}");
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    const recent = await screen.findByRole("list", { name: "Recent searches" });
+    await user.click(within(recent).getByRole("button", { name: "kelp" }));
+    expect(box).toHaveValue("kelp");
+    expect(window.localStorage.getItem("agora.recentSearches")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Clear search" }));
+    await user.click(await screen.findByRole("button", { name: "Clear recent searches" }));
+    expect(screen.queryByRole("list", { name: "Recent searches" })).toBeNull();
+  });
+
+  it("marks the matched words as text, never HTML", () => {
+    const { container } = render(<p><Highlight text="Bayesian <b>stats</b> for bayes" query="bayes" /></p>);
+    expect(container.querySelectorAll("mark")).toHaveLength(2);
+    expect(container.querySelector("b")).toBeNull();
+    expect(container).toHaveTextContent("Bayesian <b>stats</b> for bayes");
   });
 });
