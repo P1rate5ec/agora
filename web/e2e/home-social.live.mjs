@@ -219,19 +219,21 @@ await step("Ada sees the post folded behind its warning, opens it and sees the p
 await step("Ada likes, reposts and saves; all three survive a reload", async () => {
   const { page } = ada;
   let card = findPost(page, CW);
-  await card.getByRole("button", { name: /^Like \d+$/ }).click();
-  await card.getByRole("button", { name: /^Liked 1$/ }).waitFor();
-  await card.getByRole("button", { name: /^Repost \d+$/ }).click();
+  // Toggle names stay "Like" / "Repost" / "Save"; the state is aria-pressed and the count is the description.
+  const pressed = (name) => card.locator(`.pc-act-${name.toLowerCase()}[aria-pressed="true"]`);
+  await card.getByRole("button", { name: "Like", exact: true }).click();
+  await pressed("Like").waitFor();
+  await card.getByRole("button", { name: "Repost", exact: true }).click();
   await page.getByRole("dialog", { name: "Repost to your followers?" }).getByRole("button", { name: "Repost", exact: true }).click();
-  await card.getByRole("button", { name: /^Reposted 1$/ }).waitFor();
+  await pressed("Repost").waitFor();
   await card.getByRole("button", { name: "Save", exact: true }).click();
-  await card.getByRole("button", { name: "Saved", exact: true }).waitFor();
+  await pressed("Save").waitFor();
   await page.waitForTimeout(500);
   await page.reload();
   card = findPost(page, CW);
   await card.waitFor({ timeout: 30000 });
-  for (const name of [/^Liked 1$/, /^Reposted 1$/, /^Saved$/]) {
-    const b = card.getByRole("button", { name });
+  for (const name of ["Like", "Repost", "Save"]) {
+    const b = card.getByRole("button", { name, exact: true });
     await b.waitFor({ timeout: 10000 });
     assert((await b.getAttribute("aria-pressed")) === "true", `${name} not pressed after reload`);
   }
@@ -242,9 +244,9 @@ await step("a refused action rolls back and says so", async () => {
   const { page, context } = ada;
   await context.route(`${API}/v1/feed/posts/*/like`, (route) => route.fulfill({ status: 503, contentType: "application/json", body: '{"detail":"temporarily unavailable"}' }));
   const card = findPost(page, CW);
-  await card.getByRole("button", { name: /^Liked 1$/ }).click();
+  await card.getByRole("button", { name: "Like", exact: true }).click();
   await page.getByText(/^Could not update the like\./).first().waitFor({ timeout: 10000 });  // an error toast
-  assert((await card.getByRole("button", { name: /^Liked 1$/ }).getAttribute("aria-pressed")) === "true", "did not roll back");
+  assert((await card.getByRole("button", { name: "Like", exact: true }).getAttribute("aria-pressed")) === "true", "did not roll back");
   await shot(page, "04-ada-like-refused-rolled-back");
   await context.unroute(`${API}/v1/feed/posts/*/like`);
 });
@@ -252,11 +254,11 @@ await step("a refused action rolls back and says so", async () => {
 await step("Ada replies inline; the reply shows on the conversation page for both", async () => {
   const { page } = ada;
   const card = findPost(page, CW);
-  await card.getByRole("button", { name: /^Reply \d+$/ }).click();
+  await card.getByRole("button", { name: "Reply", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Write a reply" });
   await sheet.getByLabel("Your reply").fill(`Which buffer did you use? ${RUN}`);
   await sheet.getByRole("button", { name: "Reply", exact: true }).click();
-  await card.getByRole("button", { name: /^Reply 1$/ }).waitFor({ timeout: 20000 });
+  await card.locator(".pc-act-reply .kit-count", { hasText: /^1$/ }).waitFor({ timeout: 20000 });
   await lin.page.goto(`${WEB}/home/post/${encodeURIComponent(statusId)}`);
   await lin.page.getByRole("region", { name: "Replies" }).getByText(`Which buffer did you use? ${RUN}`).waitFor({ timeout: 30000 });
   await shot(lin.page, "05-lin-conversation-with-reply");

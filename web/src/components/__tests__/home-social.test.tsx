@@ -30,15 +30,18 @@ describe("Home post actions", () => {
     const user = userEvent.setup();
     const { unmount } = render(<HomePage />);
     const post = await firstPost();
-    const like = within(post).getByRole("button", { name: /^Like 37$/ });
+    // Review D4: the name is "Like" (state in aria-pressed), the count is read once, as the description.
+    const like = within(post).getByRole("button", { name: "Like", description: "37" });
+    expect(like).toHaveAttribute("aria-pressed", "false");
     await user.click(like);
-    expect(within(post).getByRole("button", { name: /^Liked 38$/ })).toHaveAttribute("aria-pressed", "true");
+    expect(within(post).getByRole("button", { name: "Like", description: "38" })).toHaveAttribute("aria-pressed", "true");
     unmount();
     render(<HomePage />);  // reload: the state comes from the server, not the component
     const again = await firstPost();
-    const liked = await within(again).findByRole("button", { name: /^Liked 38$/ });
+    const liked = await within(again).findByRole("button", { name: "Like", description: "38" });
+    expect(liked).toHaveAttribute("aria-pressed", "true");
     await user.click(liked);
-    expect(await within(again).findByRole("button", { name: /^Like 37$/ })).toHaveAttribute("aria-pressed", "false");
+    expect(await within(again).findByRole("button", { name: "Like", description: "37" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("rolls back and says so when the server refuses", async () => {
@@ -48,19 +51,21 @@ describe("Home post actions", () => {
     render(<Toaster />);
     failNextFeedAction("repost");
     // A repost reaches other people, so it is confirmed in a sheet first.
-    await user.click(within(post).getByRole("button", { name: /^Repost 11$/ }));
+    await user.click(within(post).getByRole("button", { name: "Repost", description: "11" }));
     const ask = await screen.findByRole("dialog", { name: "Repost to your followers?" });
     await user.click(within(ask).getByRole("button", { name: "Repost" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not update the repost.");
-    expect(within(post).getByRole("button", { name: /^Repost 11$/ })).toHaveAttribute("aria-pressed", "false");
+    expect(within(post).getByRole("button", { name: "Repost", description: "11" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("saves a post privately and lists it under Saved", async () => {
     const user = userEvent.setup();
     render(<HomePage />);
     const post = await firstPost();
-    await user.click(within(post).getByRole("button", { name: "Save" }));
-    expect(await within(post).findByRole("button", { name: "Saved" })).toHaveAttribute("aria-pressed", "true");
+    const save = within(post).getByRole("button", { name: "Save" });
+    expect(save).toHaveAttribute("aria-pressed", "false");
+    await user.click(save);
+    await vi.waitFor(() => expect(within(post).getByRole("button", { name: "Save" })).toHaveAttribute("aria-pressed", "true"));
     await user.click(screen.getByRole("tab", { name: "Saved" }));
     expect(await screen.findByText("Only you can see your saved posts.")).toBeInTheDocument();
     const saved = await screen.findAllByRole("article");
@@ -72,13 +77,13 @@ describe("Home post actions", () => {
     const user = userEvent.setup();
     render(<HomePage />);
     const post = await firstPost();
-    await user.click(within(post).getByRole("button", { name: /^Reply 4$/ }));
+    await user.click(within(post).getByRole("button", { name: "Reply", description: "4" }));
     const sheet = await screen.findByRole("dialog", { name: "Write a reply" });
     expect(sheet).toHaveTextContent("Replying to Ada Okafor");
     await user.type(within(sheet).getByLabelText("Your reply"), "Which warming scenario?");
-    await user.click(screen.getByRole("button", { name: "Reply" }));
+    await user.click(within(sheet).getByRole("button", { name: "Reply" }));
     await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await within(post).findByRole("button", { name: /^Reply 5$/ })).toBeInTheDocument();
+    expect(await within(post).findByRole("button", { name: "Reply", description: "5" })).toBeInTheDocument();
     params = { id: "s1" };
     render(<PostPage />);
     expect(await screen.findByText("Which warming scenario?")).toBeInTheDocument();

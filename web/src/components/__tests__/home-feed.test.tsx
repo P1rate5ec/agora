@@ -63,9 +63,9 @@ describe("Post card", () => {
     const user = userEvent.setup();
     render(<><PostCard s={{ ...post, id: "s1", favourites: 37 }} /><Toaster /></>);
     failNextFeedAction("like");
-    await user.click(screen.getByRole("button", { name: "Like 37" }));
+    await user.click(screen.getByRole("button", { name: "Like", description: "37" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not update the like.");
-    expect(screen.getByRole("button", { name: "Like 37" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Like", description: "37" })).toHaveAttribute("aria-pressed", "false");
   });
 
   it("saving says it is private and can be undone from the toast", async () => {
@@ -249,12 +249,14 @@ describe("Conversation view", () => {
     render(<><PostPage /><Toaster /></>);
     await user.click(await screen.findByRole("button", { name: "Write a reply…" }));
     await user.type(within(await screen.findByRole("dialog")).getByLabelText("Your reply"), "First reply");
-    await user.click(screen.getByRole("button", { name: "Reply" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reply" }));
     const replies = await screen.findByRole("region", { name: "Replies" });
     const first = await within(replies).findByRole("article");
-    await user.click(within(first).getByRole("button", { name: /^Reply 0$/ }));
+    const replyBtn = within(first).getByRole("button", { name: "Reply" });
+    expect(replyBtn).not.toHaveAttribute("aria-describedby");  // no replies yet: no count to read
+    await user.click(replyBtn);
     await user.type(within(await screen.findByRole("dialog")).getByLabelText("Your reply"), "A reply to the reply");
-    await user.click(screen.getByRole("button", { name: "Reply" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Reply" }));
     // The page reloads the thread after a reply from the nested card's onReplied.
     const nested = await within(replies).findByText("A reply to the reply");
     expect(nested.closest("ul")).toHaveClass("thr-nested");

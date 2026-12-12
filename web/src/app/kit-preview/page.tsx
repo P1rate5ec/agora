@@ -45,7 +45,7 @@ function Gallery() {
               <Avatar name="Sofía Ramírez" size="lg" status="online" /><Avatar name="Agora" size="xl" ring />
             </div>
             <div className="row">
-              <IconButton ref={likeRef} label={liked ? "Unlike, 38" : "Like, 37"} icon="star" count={liked ? 38 : 37} pressed={liked}
+              <IconButton ref={likeRef} label="Like" icon="star" count={liked ? 38 : 37} pressed={liked}
                 onClick={() => { setLiked(!liked); pop(likeRef.current); }} />
               <IconButton label="Reply" icon="answer" variant="outline" />
               <IconButton label="Search" icon="search" variant="filled" />

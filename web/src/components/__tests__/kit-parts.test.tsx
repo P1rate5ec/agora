@@ -150,10 +150,12 @@ describe("Skeleton, states and buttons", () => {
   it("IconButton and Fab have accessible names; Avatar makes initials", async () => {
     const user = userEvent.setup();
     const like = vi.fn();
-    render(<><IconButton label="Like, 4" icon="star" count={4} pressed={false} onClick={like} /><Fab label="Write a post" href="/home#compose" /></>);
-    await user.click(screen.getByRole("button", { name: "Like, 4" }));
+    render(<><IconButton label="Like" icon="star" count={4} pressed={false} onClick={like} /><Fab label="Write a post" href="/home#compose" /></>);
+    await user.click(screen.getByRole("button", { name: "Like" }));
     expect(like).toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Like, 4" })).toHaveAttribute("aria-pressed", "false");
+    // The count is read once, as the description, not twice in the name (review D4).
+    expect(screen.getByRole("button", { name: "Like" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "Like" })).toHaveAccessibleDescription("4");
     expect(screen.getByRole("link", { name: "Write a post" })).toHaveAttribute("href", "/home#compose");
     expect(initialsOf("Ada Okafor")).toBe("AO");
     expect(initialsOf("  ")).toBe("");

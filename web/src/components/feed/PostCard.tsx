@@ -144,17 +144,17 @@ export function PostCard({ s: initial, onRemoved, onReplied, onBlocked, detail =
           </div>
           {detail && <p className="pc-stamp"><time dateTime={s.created_at}>{formatAbsolute(s.created_at)}</time></p>}
           <div className="pc-acts" role="group" aria-label={t("post.actions")}>
-            <IconButton icon="answer" className="pc-act pc-act-reply" label={`${t("post.reply")} ${replies}`} count={replies || undefined}
+            <IconButton icon="answer" className="pc-act pc-act-reply" label={t("post.reply")} count={replies || undefined}
               aria-haspopup="dialog" onClick={() => setSheet("reply")} />
             <IconButton ref={likeRef} icon="star" className="pc-act pc-act-like" pressed={!!s.favourited} disabled={pending.has("like")}
-              label={`${s.favourited ? t("post.liked") : t("post.like")} ${likes}`} count={likes || undefined} onClick={() => void like()} />
+              label={t("post.like")} count={likes || undefined} onClick={() => void like()} />
             <IconButton icon="again" className="pc-act pc-act-repost" pressed={!!s.reblogged}
               disabled={pending.has("repost") || (!canRepost && !s.reblogged)}
               {...(canRepost ? {} : { title: t("post.noRepost"), "aria-describedby": `p-${s.id}-norepost` })}
-              label={`${s.reblogged ? t("post.reposted") : t("post.repost")} ${reposts}`} count={reposts || undefined}
+              label={t("post.repost")} count={reposts || undefined}
               onClick={() => (s.reblogged ? void repost(false) : setSheet("repost"))} />
             <IconButton ref={saveRef} icon="shelf" className="pc-act pc-act-save" pressed={!!s.bookmarked} disabled={pending.has("bookmark")}
-              label={s.bookmarked ? t("post.saved") : t("post.save")} title={t("post.bookmarkPrivate")} onClick={() => void save()} />
+              label={t("post.save")} title={t("post.bookmarkPrivate")} onClick={() => void save()} />
             <span className="pc-acts-gap" />
             <IconButton icon={MoreIcon} className="pc-act pc-act-more" label={t("feed.more")} aria-haspopup="dialog" onClick={() => setSheet("menu")} />
           </div>

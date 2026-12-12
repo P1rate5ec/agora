@@ -484,15 +484,16 @@ for (const vw of ["desktop", "phone"]) {
     await setSize(bea, vw);
     const card = await seePost(page, post(vw));
     for (const b of ["Like", "Repost", "Save"]) {
-      await card.getByRole("button", { name: new RegExp(`^.?${b}`) }).click();
+      // Names stay "Like" / "Repost" / "Save"; the state is aria-pressed (review D4).
+      await card.getByRole("button", { name: b, exact: true }).click();
       if (b === "Repost") await page.getByRole("dialog", { name: "Repost to your followers?" }).getByRole("button", { name: "Repost", exact: true }).click();
-      await card.getByRole("button", { name: new RegExp(`^.?${b === "Save" ? "Saved" : `${b}d|${b}ed`}`) }).waitFor({ timeout: 15000 });
+      await card.locator(`.pc-act-${b.toLowerCase()}[aria-pressed="true"]`).waitFor({ timeout: 15000 });
     }
     await page.reload();
     const again = cardOf(page, post(vw));
     await again.waitFor({ timeout: 20000 });
-    for (const b of ["Liked", "Reposted", "Saved"]) {
-      check((await again.getByRole("button", { name: new RegExp(`^.?${b}`) }).getAttribute("aria-pressed")) === "true", `${b} did not survive the reload`);
+    for (const b of ["Like", "Repost", "Save"]) {
+      check((await again.getByRole("button", { name: b, exact: true }).getAttribute("aria-pressed")) === "true", `${b} did not survive the reload`);
     }
     await page.getByRole("tab", { name: "Saved" }).click();
     await cardOf(page, post(vw)).waitFor({ timeout: 15000 });

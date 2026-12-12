@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { forwardRef, useId, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Glyph } from "../Glyph";
 import { GLYPHS, type GlyphName } from "@/lib/glyphs";
 
@@ -21,22 +21,26 @@ export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonEle
   variant?: "ghost" | "outline" | "filled";
   /** Toggle buttons: sets aria-pressed. */
   pressed?: boolean;
-  /** Optional count shown beside the icon (likes, replies); the label should include it for screen readers. */
+  /** Optional count shown beside the icon (likes, replies). Keep it out of `label`: the button's name is the label
+   * ("Like"), the count is its description ("37"), so it is announced once; state goes in `pressed`, not the label. */
   count?: number;
 }
 
 /** Icon-only button with a 44x44 minimum target, an accessible name and press feedback. */
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
-  { label, icon, variant = "ghost", pressed, count, className, type = "button", ...rest }, ref,
+  { label, icon, variant = "ghost", pressed, count, className, type = "button", "aria-describedby": describedBy, ...rest }, ref,
 ) {
+  const countId = useId();
+  const described = [count !== undefined ? countId : null, describedBy].filter(Boolean).join(" ") || undefined;
   return (
     // The name is visually hidden text, not aria-label: an aria-label that differs from the visible count or glyph
     // trips WCAG 2.5.3 (label in name) for speech users. Callers may still pass aria-label to override.
-    <button ref={ref} type={type} title={label} aria-pressed={pressed}
+    // The count is hidden from the name and read once as the description ("Like, toggle button, 37").
+    <button ref={ref} type={type} title={label} aria-pressed={pressed} aria-describedby={described}
       className={`kit-icon-btn kit-icon-btn-${variant}${count !== undefined ? " has-count" : ""}${className ? ` ${className}` : ""}`} {...rest}>
       {renderIcon(icon)}
       <span className="sr-only">{label}</span>
-      {count !== undefined && <span className="kit-count" aria-hidden="true">{count}</span>}
+      {count !== undefined && <span id={countId} className="kit-count" aria-hidden="true">{count}</span>}
     </button>
   );
 });
