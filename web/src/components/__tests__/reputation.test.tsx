@@ -52,7 +52,8 @@ describe("Your reputation page", () => {
     render(<ReputationPage />);
     // mock: 200 from help and awards + 128 post + 342 comment Radiants from votes = 670
     expect(await screen.findByRole("heading", { name: /Encyclopedist · Rama/ })).toBeInTheDocument();
-    expect(screen.getByRole("progressbar", { name: /Encyclopedist · Delta-V/ })).toBeInTheDocument();
+    expect(screen.getByRole("progressbar", { name: /Encyclopedist · Delta-V/ })).toHaveAttribute("aria-valuenow");
+    expect(screen.getByText(/Radiants to/)).toHaveTextContent(/Radiants to Encyclopedist · Delta-V/);
     expect(screen.getByText("Post Radiants")).toBeInTheDocument();
     expect(screen.getByText("342")).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Bombadil · Parallax" })).toBeInTheDocument();  // the full ladder
