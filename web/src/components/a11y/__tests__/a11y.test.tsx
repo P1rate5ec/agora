@@ -12,6 +12,7 @@ import { setMockFeatures } from "@/lib/api/mock/features";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { devSession, setSession } from "@/lib/auth/session";
 import { LANG_KEY } from "@/lib/i18n";
+import { chooseOption } from "@/test/select";
 
 const push = vi.fn();
 vi.mock("next/link", () => ({
@@ -63,7 +64,7 @@ describe("accessibility preferences", () => {
     const card = screen.getByRole("region", { name: "Accessibility" });
     expect(card).toHaveAttribute("id", "accessibility");
     await user.click(screen.getByLabelText("Larger"));
-    await user.selectOptions(screen.getByLabelText("Motion"), "reduce");
+    await chooseOption(screen.getByLabelText("Motion"), "reduce", user);
     await user.click(screen.getByLabelText("Higher contrast"));
     await user.click(screen.getByLabelText("Underline links"));
     await user.click(screen.getByLabelText(/Always show focus outlines/));
@@ -179,7 +180,9 @@ describe("settings and shell", () => {
     const user = userEvent.setup();
     const { unmount } = render(<AuthProvider><AppShell><p>content</p></AppShell></AuthProvider>);
     await screen.findByText("content");
-    expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#main");
+    expect(screen.getByRole("link", { name: "Skip to content" })).toHaveAttribute("href", "#content");
+    expect(screen.getByRole("link", { name: "Skip to search" })).toHaveAttribute("href", "/search");
+    await user.click(screen.getAllByRole("button", { name: "Account" })[0]!);
     await user.click(screen.getByRole("button", { name: "Keyboard shortcuts" }));
     expect(screen.getByRole("dialog", { name: "Keyboard shortcuts" })).toBeInTheDocument();
     unmount();
@@ -188,7 +191,9 @@ describe("settings and shell", () => {
     await screen.findByText("contenu");
     expect(screen.getByRole("link", { name: "Paramètres" })).toHaveAttribute("href", "/settings");
     // The Chats item may carry its unread badge ("… 3 non lues"), part of its accessible name.
-    expect(screen.getByRole("link", { name: /^Clavardage et groupes/ })).toBeInTheDocument();
+    // One label per destination (S16): the sidebar and the bottom nav both say "Messages".
+    expect(within(screen.getByRole("navigation", { name: "Principale" })).getByRole("link", { name: /^Messages/ })).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Navigation principale" })).getByRole("link", { name: /^Messages/ })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Se déconnecter" })).toBeInTheDocument();
   });
 });

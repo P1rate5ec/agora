@@ -1,7 +1,7 @@
 "use client";
 /**
  * Account menu (redesign 2.3): the avatar at the right of the top bar opens a small popover with the member's name,
- * Settings, Account status, Help, keyboard shortcuts, the theme switch and Sign out. Non-modal: Escape, a tap outside
+ * Settings, Account status, Help, the staff consoles (staff only; M58), keyboard shortcuts, the theme switch and Sign out. Non-modal: Escape, a tap outside
  * or navigating closes it, and focus goes back to the avatar.
  */
 import Link from "next/link";
@@ -11,8 +11,8 @@ import { Avatar } from "./kit/Avatar";
 import { ThemeToggle } from "./ThemeToggle";
 import { OPEN_SHORTCUTS_EVENT } from "./a11y/Shortcuts";
 
-export function AccountMenu({ name, userId, pathname, onSignOut }: {
-  name: string; userId: string; pathname: string; onSignOut: () => void;
+export function AccountMenu({ name, userId, pathname, onSignOut, isStaff = false }: {
+  name: string; userId: string; pathname: string; onSignOut: () => void; isStaff?: boolean;
 }) {
   const t = useT();
   const id = useId();
@@ -50,6 +50,10 @@ export function AccountMenu({ name, userId, pathname, onSignOut }: {
             <li><Link href="/settings">{t("nav./settings")}</Link></li>
             <li><Link href="/account-status">{t("nav./account-status")}</Link></li>
             <li><Link href="/help">{t("nav./help")}</Link></li>
+            {isStaff && <>
+              <li><Link href="/moderation">{t("nav./moderation")}</Link></li>
+              <li><Link href="/support-queue">{t("nav./support-queue")}</Link></li>
+            </>}
             <li>
               <button type="button" onClick={() => { setOpenOn(null); window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT)); }}>
                 {t("shell.shortcuts")}

@@ -61,7 +61,7 @@ describe("AppShell", () => {
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(nav).toBeInTheDocument();
     expect(await screen.findByRole("link", { name: "Moderation" })).toHaveAttribute("href", "/moderation");
-    expect(await screen.findByRole("link", { name: /Notifications.*2 unread/ })).toBeInTheDocument();
+    expect(await within(nav).findByRole("link", { name: /Alerts.*2 unread/ })).toBeInTheDocument();
     expect(within(nav).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
     // Non-core tools are not linked at launch (GET /v1/features; release-nav.test.tsx covers enabled ones).
     expect(screen.queryByRole("link", { name: /Idea Vault/ })).toBeNull();
@@ -95,7 +95,7 @@ describe("AppShell", () => {
     setSession(devSession("u_ada"));
     render(<AuthProvider><AppShell><p>content</p></AppShell></AuthProvider>);
     await screen.findByText("content");
-    await screen.findByText(/Signed in as Ada Okafor/);
+    await screen.findByText("Ada Okafor");
     expect(screen.queryByRole("link", { name: "Moderation" })).toBeNull();
   });
 });

@@ -1,6 +1,6 @@
-import { Skeleton } from "@/components/kit/Skeleton";
+import { RouteSkeleton } from "@/components/kit/RouteSkeleton";
 
-/** Shown by Next.js while this route segment loads (instead of a blank page). */
+/** Shown by Next.js while this route segment loads: the route-shaped skeleton the shell also shows on first paint. */
 export default function Loading() {
-  return <div className="route-loading"><Skeleton variant="card" count={2} label="Loading profile" /></div>;
+  return <div className="route-loading"><RouteSkeleton /></div>;
 }

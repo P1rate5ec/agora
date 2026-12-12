@@ -58,9 +58,9 @@ describe("app shell (redesign 2.2 / 2.3)", () => {
     expect(within(menu).getByRole("link", { name: "Help" })).toHaveAttribute("href", "/help");
     expect(within(menu).getByRole("button", { name: "Sign out" })).toBeInTheDocument();
     const theme = within(menu).getByRole("group", { name: "Theme" });
-    await user.click(within(theme).getByRole("button", { name: "Sumi (墨)" }));
+    await user.click(within(theme).getByRole("button", { name: "Sumi" }));
     expect(document.documentElement.getAttribute("data-theme")).toBe("sumi");
-    expect(within(theme).getByRole("button", { name: "Sumi (墨)" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(theme).getByRole("button", { name: "Sumi" })).toHaveAttribute("aria-pressed", "true");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("group", { name: "Account" })).toBeNull();
     expect(avatar).toHaveFocus();

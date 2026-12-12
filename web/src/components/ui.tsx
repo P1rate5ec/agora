@@ -1,25 +1,13 @@
 "use client";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { MAIN_NAV, TOOL_NAV } from "@/lib/nav";
-import { GLYPHS, GROUP_GLYPHS, ROUTE_GLYPHS, glyphForPath, statusGlyph, type GlyphName } from "@/lib/glyphs";
+import { GROUP_GLYPHS, ROUTE_GLYPHS, glyphForPath, statusGlyph, type GlyphName } from "@/lib/glyphs";
 import { Glyph } from "./Glyph";
-import { MemberAvatar } from "./avatar/MemberAvatar";
 import { EmptyState as KitEmpty, ErrorState, type StateAction } from "./kit/States";
 import { Skeleton, type SkeletonVariant } from "./kit/Skeleton";
-import { useTopBarTitle } from "./kit/topBar";
-
-/** Initials, or with `userId` the member's picture or builder avatar (falls back to initials). */
-export function Avatar({ name, large, userId }: { name: string; large?: boolean; userId?: string | null }) {
-  const initials = name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
-  if (userId) return <MemberAvatar userId={userId} initials={initials} large={large} />;
-  return (
-    <span className={`avatar${large ? " avatar-lg" : ""}`} aria-hidden="true">
-      {initials || "?"}
-    </span>
-  );
-}
+import { useTopBarBack, useTopBarTitle, type TopBarBack } from "./kit/topBar";
+import { formatDate } from "@/lib/format";
 
 export function Tags({ items, label }: { items: string[]; label: string }) {
   if (!items.length) return null;
@@ -51,27 +39,23 @@ export function sectionFor(pathname: string, title?: string): Section | null {
   return g ? { n: "·", label: g.group, glyph: glyphForPath(pathname) ?? GROUP_GLYPHS[g.group] } : null;
 }
 
-/** Page title block: a section rule ("02 · DISCOVER ——— 探"), a light large title, the lead line and actions.
- * On phones (<= 860px) the rule, title and lead collapse: the title moves into the top app bar (`topBarTitle` when the
- * bar needs a shorter one) and the h1 stays for screen readers; actions stay as one row. `showTitleOnPhone` /
- * `showSubtitleOnPhone` keep them visible (small) for screens where the words matter, e.g. a question's title. */
-export function PageHeader({ title, subtitle, actions, topBarTitle, showTitleOnPhone = false, showSubtitleOnPhone = false }: {
+/** Page header (design rule S1). Desktop: one H1 (<= 40px), an optional one-line subtitle, actions at the right; no
+ * breadcrumb and no numbered eyebrow, so content starts by y=180. Phones (<= 860px): the top app bar carries the title
+ * (`topBarTitle` when the bar needs a shorter one) and the h1 stays for screen readers; actions stay as one row.
+ * `showTitleOnPhone` / `showSubtitleOnPhone` keep them visible (small) where the words matter, e.g. a question's title.
+ * `back` (detail pages): a ‹ back button replaces the menu button in the phone top bar, and a quiet "‹ Label" link
+ * sits at the left of the desktop top bar. */
+export function PageHeader({ title, subtitle, actions, topBarTitle, showTitleOnPhone = false, showSubtitleOnPhone = false, back }: {
   title: string; subtitle?: string; actions?: ReactNode; topBarTitle?: string; showTitleOnPhone?: boolean; showSubtitleOnPhone?: boolean;
+  back?: TopBarBack;
 }) {
-  const section = sectionFor(usePathname() ?? "", title);
   useTopBarTitle(topBarTitle ?? title);
+  useTopBarBack(back);
   const cls = `page-header${showTitleOnPhone ? " keep-title" : ""}${showSubtitleOnPhone ? " keep-lead" : ""}`;
   return (
     <header className={cls}>
-      {section && (
-        <div className="rule" aria-hidden="true">
-          <span className="rule-label" data-n={section.n} data-label={section.label} />
-          <span className="line" />
-          {section.glyph && <span className="rule-glyph" title={`${GLYPHS[section.glyph].kanji}: ${GLYPHS[section.glyph].en}`}><Glyph k={section.glyph} size="lg" /></span>}
-        </div>
-      )}
       <div className="page-head">
-        <div>
+        <div className="page-titles">
           <h1>{title}</h1>
           {subtitle && <p className="lead">{subtitle}</p>}
         </div>
@@ -131,10 +115,5 @@ export function AiLabel() {
   return <span className="tag tag-ai" title="This is an AI agent, not a person">AI</span>;
 }
 
-export function timeAgo(iso: string, now = Date.now()): string {
-  const s = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  return `${Math.floor(s / 86400)}d ago`;
-}
+/** Short list date ("now", "5m", "3h", "6d", "Dec 5", "Dec 5, 2025"): the shared formatter (lib/format, S15). */
+export function timeAgo(iso: string, now = Date.now()): string { return formatDate(iso, { now }); }
