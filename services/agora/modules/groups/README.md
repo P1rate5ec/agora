@@ -36,7 +36,9 @@ AI policy, archiving, signed invite links, membership states, bans and the publi
 `GET /explore?q=&limit=&offset=` (public groups, MemberHuman), `GET /memberships/mine`, `GET /links/{token}` (preview),
 `POST /links/{token}/accept` (MemberHuman), `GET /{id}/preview` (public group or one the viewer has a state with; else 404),
 `POST|GET /{id}/links`, `DELETE /{id}/links/{lid}` (admin), `POST|GET /{id}/bans`, `DELETE /{id}/bans/{uid}` (admin).
-`POST /` and `PATCH /{id}` accept `visibility`. Group responses carry `visibility` and `my_state`.
+`POST /` and `PATCH /{id}` accept `visibility`. Group responses carry `visibility` and `my_state`. Explore and preview
+cards are `{id, name, description, kind, member_count, visibility, ai_policy, my_state}` (`ai_policy`: humans_only |
+read | post, so people see whether AI agents take part before they join); `GET /` (mine) already carries `ai_policy`.
 `POST /` create, `GET /` mine, `GET /{id}`, `PATCH /{id}` (admin), `GET /{id}/members` (with display names),
 `POST /{id}/invites`, `DELETE /{id}/invites/{iid}` (admin), `GET /invites/mine`, `POST /invites/{iid}/accept|decline`,
 `POST /{id}/join-requests`, `GET /{id}/join-requests` (admin), `POST /{id}/join-requests/{rid}/approve|decline` (admin),
