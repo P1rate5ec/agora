@@ -171,12 +171,14 @@ def unbookmark(status_id: str, db: Session = Depends(get_db), p: Principal = Dep
 
 @router.get("/bookmarks")
 @reconnect.guarded({"items": [], "feed_linked": False})
-def bookmarks(limit: int = 40, max_id: str | None = None, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
-    """Only the member sees their bookmarks; authors are not told."""
+def bookmarks(limit: int = 20, max_id: str | None = None, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
+    """Only the member sees their bookmarks; authors are not told. Paging: pass `next_max_id` back as `max_id`
+    (null = the end). `limit` 1-50, default 20."""
     me = _me(db, p)
     if not me.mastodon_account_id:
         return {"items": [], "feed_linked": False}
-    return {"items": interactions.bookmarks(db, me, min(max(limit, 1), 40), max_id), "feed_linked": True}
+    items, nxt = interactions.bookmarks(db, me, min(max(limit, 1), 50), max_id)
+    return {"items": items, "feed_linked": True, "next_max_id": nxt}
 
 
 @router.get("/users/{user_id}/posts")

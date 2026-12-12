@@ -13,7 +13,7 @@ import os
 import re
 import secrets
 from typing import Any
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import httpx
 
@@ -66,6 +66,12 @@ def normalize_status(s: dict[str, Any], *, viewer: bool = False, unwrap: bool = 
 
 def _sid(v: Any) -> str | None:
     return str(v) if v not in (None, "") else None
+
+
+class PagedList(list):
+    """A list of engine items plus the engine's own cursor for the next page (`next_max_id`, None at the end)."""
+
+    next_max_id: str | None = None
 
 
 class MastodonBridge:
@@ -349,10 +355,19 @@ class MastodonBridge:
         return self._toggle(account_id, status_id, "bookmark", on)
 
     def bookmarks(self, account_id: str, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
+        """One page of the member's bookmarks. The engine pages by its own bookmark id, sent only in the Link header:
+        the answer is a list that also carries `next_max_id` (that id, None on the last page). Pass it back as max_id."""
         params: dict[str, Any] = {"limit": min(limit, 40)}
         if max_id:
             params["max_id"] = max_id
-        return [normalize_status(s, viewer=True) for s in self._call("GET", "/api/v1/bookmarks", self._user_token(account_id), params=params)]
+        tok = self._user_token(account_id)
+        resp = self._client.get("/api/v1/bookmarks", params=params, headers={"Authorization": f"Bearer {tok}"})
+        if resp.status_code >= 400:
+            raise self._err("mastodon GET /api/v1/bookmarks", resp, tok)
+        page = PagedList(normalize_status(s, viewer=True) for s in (resp.json() or []))
+        nxt = resp.links.get("next", {}).get("url")
+        page.next_max_id = (parse_qs(urlsplit(nxt).query).get("max_id") or [None])[0] if nxt else None
+        return page
 
     def upload_media(self, account_id: str, data: bytes, filename: str, mime: str, description: str) -> dict[str, Any]:
         """Upload one attachment (already stripped of metadata by the caller) with its ALT text."""

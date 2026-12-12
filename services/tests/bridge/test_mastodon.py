@@ -122,3 +122,19 @@ def test_following_pages_through_more_than_80_accounts():
     b = make(h, store)
     assert b.following("7") == [str(i) for i in range(170)]
     assert len(calls) == 3 and all(c.startswith("https://m.test/") for c in calls)
+
+
+def test_bookmarks_report_the_engines_cursor_from_the_link_header():
+    def h(req):
+        assert req.url.params["limit"] == "40" and req.headers["authorization"] == "Bearer UT"
+        if req.url.params.get("max_id") == "b9":
+            return httpx.Response(200, json=[STATUS])
+        return httpx.Response(200, json=[STATUS], headers={
+            "Link": '<https://m.test/api/v1/bookmarks?limit=40&max_id=b9>; rel="next"'})
+
+    store = InMemoryTokenStore()
+    store.set("7", "UT")
+    b = make(h, store)
+    first = b.bookmarks("7", limit=99)
+    assert [s["id"] for s in first] == ["10"] and first.next_max_id == "b9"
+    assert b.bookmarks("7", max_id="b9").next_max_id is None

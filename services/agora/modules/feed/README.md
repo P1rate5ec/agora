@@ -27,9 +27,7 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
   member, replaced by each first page, deleted after the last page, expires after 15 minutes); `max_id` =
   `fy1.<snapshot>.<offset>`. Later pages are re-read with the member's own token and filtered again (blocks, mutes,
   muted words, deleted posts). An unknown, foreign or expired cursor: 410 `{detail: {code: "cursor_expired"}}`;
-  the web reloads from the first page. `/bookmarks` is NOT paged yet: the engine pages bookmarks by an internal
-  bookmark id it only sends in its `Link` header, which the bridge does not return (core change needed, see the
-  be4 handoff); `max_id` there is passed through unchanged as before.
+  the web reloads from the first page. `GET /bookmarks?limit&max_id` pages like Home: `limit` 1-50 (default 20; above the engine's 40 per call the feed asks twice), answer `{items, feed_linked, next_max_id}`, pass `next_max_id` back as `max_id`, null = the end. The cursor is the engine's own bookmark id, which it sends only in its `Link` header: the bridge's `bookmarks()` returns a list carrying `next_max_id`, and a bridge that returns a plain list (the stand-in) gives no cursor, so a single page.
 - `GET /for-you/about` every signal with its weight, every adjustment, and what is never used.
 - `GET|PUT /preferences` `{home_default: following|for_you, personalize, learn_from_activity, recommendable}` plus
   read-only `recommendable_locked` (younger members are never suggested), `ranker`, `signals` (row counts by kind).
