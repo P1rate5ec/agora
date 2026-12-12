@@ -176,4 +176,14 @@ describe("Discover suggestions", () => {
     await act(async () => {});
     expect(spy).toHaveBeenCalledTimes(2);
   });
+
+  it("shows one error box, not one per section, when matching is down", async () => {
+    vi.spyOn(matching, "suggestions").mockRejectedValueOnce(new ApiError(500, "Matching is down."));
+    vi.spyOn(matching, "collision").mockRejectedValueOnce(new ApiError(500, "Matching is down."));
+    page();
+    await screen.findByText("Matching is down.");
+    await act(async () => {});
+    expect(screen.getAllByText("Matching is down.")).toHaveLength(1);
+    expect(screen.queryByRole("heading", { name: /Collision of the week/i })).not.toBeInTheDocument();
+  });
 });

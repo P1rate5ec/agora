@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { groups, type MembershipState } from "@/lib/api/groups";
 import { useApi } from "@/lib/useApi";
-import { ErrorState, SectionHeading } from "@/components/kit";
+import { SectionHeading } from "@/components/kit";
 
 export const STATE_LABELS: Record<MembershipState, string> = {
   member: "Member",
@@ -34,9 +34,8 @@ export function MembershipBadge({ state }: { state: MembershipState }) {
  * are none, so the chats page stays quiet for most people. */
 export function MyMembershipStates() {
   const st = useApi(() => groups.myMemberships(), []);
-  if (st.error) {
-    return <ErrorState compact message={`Could not load your group requests: ${st.error}`} onRetry={st.reload} />;
-  }
+  // A secondary list: when it fails, stay quiet (the chat list above shows its own error and retry).
+  if (st.error) return null;
   const rows = (st.data ?? []).filter((r) => r.state !== "member" && r.state !== "invited" && r.state !== "none");
   if (!rows.length) return null;
   return (

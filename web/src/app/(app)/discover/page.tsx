@@ -160,9 +160,12 @@ export default function DiscoverPage() {
     <div className="dc-page">
       <PageHeader title="Discover" subtitle="People whose work fits yours, including in other fields." />
       <PullToRefresh onRefresh={refresh}>
-        <Async state={collision} skeleton="card" skeletonCount={1}>
-          {(st) => <CollisionCard st={st} busy={collisionBusy} onToggle={(on) => { void toggleCollision(on); }} />}
-        </Async>
+        {/* The weekly intro is optional: when it fails to load, the suggestions below carry the error (one box, not three). */}
+        {!collision.error && (
+          <Async state={collision} skeleton="card" skeletonCount={1}>
+            {(st) => <CollisionCard st={st} busy={collisionBusy} onToggle={(on) => { void toggleCollision(on); }} />}
+          </Async>
+        )}
         <SectionHeading glyph="seek" id="dc-suggestions-h" className="dc-bar"
           action={phone && queue.length > 1 ? (
             <button type="button" className="dc-view-toggle press" aria-pressed={view === "list"}

@@ -208,6 +208,14 @@ describe("membership states", () => {
     expect(screen.getByText("Banned")).toBeInTheDocument();
     expect(screen.queryByText("Delta")).not.toBeInTheDocument();
   });
+  it("stays quiet when the list fails to load (the chat list carries the error)", async () => {
+    const spy = vi.spyOn(groups, "myMemberships").mockRejectedValue(new Error("down"));
+    const { container } = render(<MyMembershipStates />);
+    await vi.waitFor(() => expect(spy).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
 });
 
 describe("public group directory", () => {
