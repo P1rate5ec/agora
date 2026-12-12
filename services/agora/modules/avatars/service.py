@@ -32,6 +32,10 @@ DECODE_SLOTS = 2  # decodes at once per process; the rest wait DECODE_WAIT secon
 DECODE_WAIT = 10.0
 _DECODE = threading.BoundedSemaphore(DECODE_SLOTS)
 SIZE = 512
+# Audit P2-7: mirrors profile.service.LEVELS (profile.api does not expose them). "followers" here means connections
+# only (the feed-follow lookup is a network call the image route must not make), which is stricter, never wider.
+PHOTO_LEVELS = ("public", "followers", "matches", "private")
+DEFAULT_PHOTO_VISIBILITY = "matches"  # connections only, for adults and younger members alike
 FORMATS = {"JPEG", "PNG", "WEBP", "GIF"}
 
 
@@ -61,7 +65,32 @@ def own_view(db: Session, user_id: str) -> dict[str, Any]:
             "spec": catalogue.clean(row.spec if row else None, user_id), "has_photo": has_photo,
             "photo_url": _photo_url(row) if has_photo and row else None,
             "photo_removed_reason": row.photo_removed_reason if row and row.photo_removed and not row.photo else None,
-            "step": rank_step(db, user_id)}
+            "photo_visibility": photo_visibility(db, user_id), "step": rank_step(db, user_id)}
+
+
+def photo_visibility(db: Session, user_id: str) -> str:
+    row = _row(db, user_id)
+    return (row.photo_visibility if row and row.photo_visibility in PHOTO_LEVELS else None) or DEFAULT_PHOTO_VISIBILITY
+
+
+def visibility_view(db: Session, user_id: str) -> dict[str, Any]:
+    return {"photo_visibility": photo_visibility(db, user_id), "levels": list(PHOTO_LEVELS),
+            "default": DEFAULT_PHOTO_VISIBILITY}
+
+
+def set_photo_visibility(db: Session, user_id: str, level: str) -> dict[str, Any]:
+    if level not in PHOTO_LEVELS:
+        raise BadRequest("photo_visibility must be one of: " + ", ".join(PHOTO_LEVELS))
+    row = _row(db, user_id, create=True)
+    assert row is not None
+    row.photo_visibility = level
+    db.flush()
+    return visibility_view(db, user_id)
+
+
+def cache_control(db: Session, owner_id: str) -> str:
+    """Browsers and proxies may keep only a public picture; a restricted one must be asked for again each time."""
+    return "private, max-age=86400" if photo_visibility(db, owner_id) == "public" else "private, no-store"
 
 
 def _photo_url(row: AvatarsAvatar) -> str:
@@ -200,7 +229,17 @@ def _visible_owner(db: Session, owner_id: str, viewer_id: str | None) -> User | 
     return owner
 
 
+def _connected(db: Session, a: str, b: str) -> bool:
+    try:
+        from agora.modules.requests import api as requests_api
+
+        return bool(requests_api.are_connected(db, a, b))
+    except Exception:  # noqa: BLE001 - requests missing: nobody counts as connected (fails closed)
+        return False
+
+
 def _photo_allowed(db: Session, owner_id: str, viewer_id: str | None) -> bool:
+    """Owner always; otherwise the teen rule AND the owner's photo_visibility level (blocks are checked earlier)."""
     if viewer_id == owner_id:
         return True
     if not viewer_id:
@@ -208,9 +247,16 @@ def _photo_allowed(db: Session, owner_id: str, viewer_id: str | None) -> bool:
     try:
         from agora.modules.moderation import api as mod
 
-        return mod.teen_pair_allowed(db, owner_id, viewer_id)
+        if not mod.teen_pair_allowed(db, owner_id, viewer_id):
+            return False
     except ImportError:
         return False  # without the rule for younger members, no picture is shown to others
+    level = photo_visibility(db, owner_id)
+    if level == "public":
+        return True
+    if level in ("followers", "matches"):
+        return _connected(db, owner_id, viewer_id)
+    return False
 
 
 def public_view(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, Any] | None:
@@ -241,7 +287,7 @@ def many(db: Session, owner_ids: list[str], viewer_id: str | None) -> dict[str, 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     row = _row(db, user_id)
     return {"mode": row.mode if row else "builder", "spec": catalogue.clean(row.spec if row else None, user_id),
-            "has_photo": bool(row and row.photo),
+            "has_photo": bool(row and row.photo), "photo_visibility": photo_visibility(db, user_id),
             "photo_note": "Your picture is downloadable at /v1/avatars/me/photo." if row and row.photo else None}
 
 

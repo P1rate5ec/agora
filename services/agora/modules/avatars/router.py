@@ -24,8 +24,14 @@ def limit(db: Session, user_id: str, action: str, n: int, per_seconds: int) -> N
     if not allow_action(db, user_id, action, n, per_seconds):
         raise BadRequest("slow down: too many changes in a short time, try again later")
 
-_IMAGE_HEADERS = {"Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff",
-                  "Content-Security-Policy": "default-src 'none'"}
+_IMAGE_HEADERS = {"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'"}
+
+
+def _image(db: Session, owner_id: str, data: bytes) -> Response:
+    headers = {**_IMAGE_HEADERS, "Cache-Control": service.cache_control(db, owner_id)}
+    if headers["Cache-Control"].endswith("no-store"):
+        headers["Pragma"] = "no-cache"
+    return Response(data, media_type="image/webp", headers=headers)
 
 
 class BuilderIn(BaseModel):
@@ -35,6 +41,10 @@ class BuilderIn(BaseModel):
 
 class ModeIn(BaseModel):
     mode: Literal["builder", "photo"]
+
+
+class VisibilityIn(BaseModel):
+    photo_visibility: Literal["public", "followers", "matches", "private"]
 
 
 class ReasonIn(BaseModel):
@@ -74,7 +84,20 @@ async def upload_photo(file: UploadFile = File(...), p: Principal = Depends(requ
 
 @router.get("/me/photo")
 def my_photo(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> Response:
-    return Response(service.photo_bytes(db, p.user_id, p.user_id), media_type="image/webp", headers=_IMAGE_HEADERS)
+    return _image(db, p.user_id, service.photo_bytes(db, p.user_id, p.user_id))
+
+
+@router.get("/me/photo-visibility")
+def get_photo_visibility(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Who sees my uploaded picture (audit P2-7): {photo_visibility, levels, default}."""
+    return service.visibility_view(db, p.user_id)
+
+
+@router.put("/me/photo-visibility")
+def put_photo_visibility(body: VisibilityIn, p: Principal = Depends(require_member_human),
+                         db: Session = Depends(get_db)) -> dict[str, Any]:
+    limit(db, p.user_id, "avatars.save", 120, 3600)
+    return service.set_photo_visibility(db, p.user_id, body.photo_visibility)
 
 
 @router.delete("/me/photo")
@@ -100,7 +123,7 @@ def user_avatar(user_id: str, p: Principal = Depends(get_principal), db: Session
 
 @router.get("/user/{user_id}/photo")
 def user_photo(user_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> Response:
-    return Response(service.photo_bytes(db, user_id, p.user_id), media_type="image/webp", headers=_IMAGE_HEADERS)
+    return _image(db, user_id, service.photo_bytes(db, user_id, p.user_id))
 
 
 @router.post("/staff/{user_id}/remove-photo")
