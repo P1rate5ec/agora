@@ -73,7 +73,8 @@ function TextPart({ text }: { text: string }) {
 }
 
 /** Who wrote it and when. Anonymous posts get a masked mark and the server's display text only: no id, link, avatar
- * or flair is ever rendered for them (not even your own, so a glance at your screen does not give you away). */
+ * or flair is ever rendered for them, and no "yours" mark either (not even your own, so a glance at your screen does
+ * not give you away; edit and delete stay in the post's More menu, which uses `mine`). */
 export function AuthorLine({ author, at, edited, children, avatar = true }: {
   author: Author | null; at: string; edited?: string | null; children?: ReactNode; avatar?: boolean;
 }) {
@@ -91,7 +92,6 @@ export function AuthorLine({ author, at, edited, children, avatar = true }: {
         <span className={`q-author${anon ? " q-anon" : ""}`}>{author?.mine && !anon ? `${name} (you)` : name}</span>
       )}
       {author?.flair?.label && !anon && <span className="q-flair" title="Rank on Agora">{author.flair.label}</span>}
-      {author?.mine && anon && <span className="q-you-anon" title="Only you see that this is yours">yours · anonymous</span>}
       <span aria-hidden="true" className="q-dot">·</span>
       <time dateTime={at} title={formatAbsolute(at)}>{timeAgo(at)}</time>
       {edited && <span className="q-edited" title={`Edited ${formatAbsolute(edited)}`}>· edited</span>}
