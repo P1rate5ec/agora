@@ -5,7 +5,9 @@ import { useT } from "@/lib/i18n";
 
 /** Report someone else's post to the moderators (moderation report of kind feed_status; the server reads the author
  * from the feed engine, so the client never names who wrote it). The author is not told. */
-export function ReportPostForm({ statusId, onDone }: { statusId: string; onDone: (msg: string) => void }) {
+export function ReportPostForm({ statusId, onDone, className = "card stack" }: {
+  statusId: string; onDone: (msg: string) => void; className?: string;
+}) {
   const t = useT();
   const [reason, setReason] = useState<ReportReason>(REPORT_REASONS[0]);
   const [details, setDetails] = useState("");
@@ -26,7 +28,7 @@ export function ReportPostForm({ statusId, onDone }: { statusId: string; onDone:
   }
   const id = `rp-${statusId}`;
   return (
-    <form className="card stack" onSubmit={submit} aria-label={t("post.reportHeading")}>
+    <form className={className} onSubmit={submit} aria-label={t("post.reportHeading")}>
       <div className="field">
         <label htmlFor={`${id}-reason`}>{t("post.reportReason")}</label>
         <select id={`${id}-reason`} value={reason} onChange={(e) => setReason(e.target.value as ReportReason)}>

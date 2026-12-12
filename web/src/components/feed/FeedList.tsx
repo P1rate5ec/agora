@@ -4,7 +4,9 @@ import type { FeedStatus, Timeline } from "@/lib/api/feed";
 import type { ApiState } from "@/lib/useApi";
 import { useT } from "@/lib/i18n";
 import { markSeen } from "@/lib/feed/seen";
-import { StatusCard } from "../StatusCard";
+import { ErrorState, Skeleton } from "@/components/kit";
+import { Glyph } from "@/components/Glyph";
+import { PostCard } from "./PostCard";
 
 /** True while the browser says it is offline. */
 export function useOnline(): boolean {
@@ -26,25 +28,16 @@ export function OfflineNote() {
   return <p role="status" className="alert small">{t("post.offline")}</p>;
 }
 
-/** Placeholder cards while a list loads (announced once, not per card). */
+/** Placeholder posts while a list loads (announced once, not per card). */
 export function FeedSkeleton({ n = 3 }: { n?: number }) {
   const t = useT();
-  return (
-    <div aria-busy="true">
-      <p className="sr-only" aria-live="polite">{t("post.loading")}</p>
-      {Array.from({ length: n }, (_, i) => (
-        <div key={i} className="card post skeleton" aria-hidden="true">
-          <span className="sk sk-line w30" /><span className="sk sk-line w90" /><span className="sk sk-line w70" />
-        </div>
-      ))}
-    </div>
-  );
+  return <Skeleton variant="post" count={n} label={t("post.loading")} />;
 }
 
 /** Notes that a For you post was on screen for a moment, in this browser tab only (lib/feed/seen.ts), so the next
  * For you load can rank it lower. Nothing is sent when it happens. */
 function SeenMark({ id, children }: { id: string; children: ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLLIElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
@@ -56,43 +49,55 @@ function SeenMark({ id, children }: { id: string; children: ReactNode }) {
     io.observe(el);
     return () => { io.disconnect(); if (timer) clearTimeout(timer); };
   }, [id]);
-  return <div ref={ref}>{children}</div>;
+  return <li ref={ref}>{children}</li>;
 }
 
-/** A timeline with loading, empty, error-with-retry states. Removing your own post takes it out of the list. */
-export function FeedList({ state, empty, onReplied, fresh = [], trackSeen = false }: {
-  state: ApiState<Timeline>; empty: string; onReplied?: () => void;
+/** A timeline with loading (skeleton posts), empty (a designed state with actions), error-with-retry states and a calm
+ * end marker. Removing your own post, or blocking its author, takes it out of the list. */
+export function FeedList({ state, emptyState, onReplied, fresh = [], trackSeen = false, footer }: {
+  state: ApiState<Timeline>;
+  emptyState: ReactNode;
+  onReplied?: () => void;
   /** For you: remember (in this tab only) which posts were shown. */
   trackSeen?: boolean;
   /** Posts you just wrote, shown on top until the timeline itself includes them (the engine adds them a moment later). */
   fresh?: FeedStatus[];
+  /** Shown after the end marker (e.g. suggestions on phones). */
+  footer?: ReactNode;
 }) {
   const t = useT();
   const [removed, setRemoved] = useState<Set<string>>(new Set());
-  if (state.error && !state.data) {
-    return (
-      <div className="stack">
-        <p role="alert" className="alert alert-error">{state.error}</p>
-        <button type="button" className="btn btn-sm" onClick={state.reload}>{t("post.retry")}</button>
-      </div>
-    );
-  }
+  const [blocked, setBlocked] = useState<Set<string>>(new Set());
+  if (state.error && !state.data) return <ErrorState message={state.error} onRetry={state.reload} retryLabel={t("post.retry")} />;
   if (state.loading && !state.data && fresh.length === 0) return <FeedSkeleton />;
   const loaded = state.data?.items ?? [];
   const known = new Set(loaded.map((s) => s.id));
-  const items = [...fresh.filter((s) => !known.has(s.id)), ...loaded].filter((s: FeedStatus) => !removed.has(s.id));
-  if (items.length === 0) return <p className="muted">{empty}</p>;
+  const freshIds = new Set(fresh.map((s) => s.id));
+  const items = [...fresh.filter((s) => !known.has(s.id)), ...loaded]
+    .filter((s: FeedStatus) => !removed.has(s.id) && !(s.author && blocked.has(s.author.user_id)));
+  if (items.length === 0) return <>{emptyState}{footer}</>;
+  const onBlocked = (uid: string, on: boolean) => setBlocked((b) => {
+    const n = new Set(b);
+    if (on) n.add(uid); else n.delete(uid);
+    return n;
+  });
   return (
     <>
-      {state.error && (
-        <p role="alert" className="alert alert-error small">{state.error}{" "}
-          <button type="button" className="btn btn-sm btn-ghost" onClick={state.reload}>{t("post.retry")}</button></p>
-      )}
-      {items.map((s) => {
-        const card = <StatusCard key={s.timeline_id ?? s.id} s={s} onReplied={onReplied}
-          onRemoved={(id) => setRemoved((r) => new Set(r).add(id))} />;
-        return trackSeen ? <SeenMark key={s.timeline_id ?? s.id} id={s.id}>{card}</SeenMark> : card;
-      })}
+      {state.error && <ErrorState compact message={state.error} onRetry={state.reload} retryLabel={t("post.retry")} />}
+      <ul className="feed-list">
+        {items.map((s) => {
+          const k = s.timeline_id ?? s.id;
+          const card = <PostCard s={s} onReplied={onReplied} fresh={freshIds.has(s.id)} onBlocked={onBlocked}
+            onRemoved={(id) => setRemoved((r) => new Set(r).add(id))} />;
+          return trackSeen ? <SeenMark key={k} id={s.id}>{card}</SeenMark> : <li key={k}>{card}</li>;
+        })}
+      </ul>
+      <div className="feed-end" role="note">
+        <Glyph k="done" className="feed-end-glyph" />
+        <p className="feed-end-title">{t("feed.caughtUp")}</p>
+        <p className="feed-end-text">{t("feed.caughtUpText")}</p>
+      </div>
+      {footer}
     </>
   );
 }

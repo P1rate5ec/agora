@@ -9,6 +9,7 @@ import HomePage from "@/app/(app)/home/page";
 import PostPage from "@/app/(app)/home/post/[id]/page";
 import { StatusCard } from "../StatusCard";
 import { Composer } from "../feed/Composer";
+import { Toaster, clearToasts } from "../kit";
 
 const push = vi.fn();
 let params: Record<string, string> = {};
@@ -20,7 +21,7 @@ vi.mock("next/navigation", () => ({
   useParams: () => params,
 }));
 
-beforeEach(() => { setMockMode(true); resetMock(); push.mockReset(); window.sessionStorage.clear(); params = {}; });
+beforeEach(() => { setMockMode(true); resetMock(); push.mockReset(); window.sessionStorage.clear(); params = {}; clearToasts(); });
 
 const firstPost = async () => (await screen.findAllByRole("article"))[0]!;
 
@@ -44,9 +45,13 @@ describe("Home post actions", () => {
     const user = userEvent.setup();
     render(<HomePage />);
     const post = await firstPost();
+    render(<Toaster />);
     failNextFeedAction("repost");
+    // A repost reaches other people, so it is confirmed in a sheet first.
     await user.click(within(post).getByRole("button", { name: /^Repost 11$/ }));
-    expect(await within(post).findByRole("alert")).toHaveTextContent("Could not update the repost.");
+    const ask = await screen.findByRole("dialog", { name: "Repost to your followers?" });
+    await user.click(within(ask).getByRole("button", { name: "Repost" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not update the repost.");
     expect(within(post).getByRole("button", { name: /^Repost 11$/ })).toHaveAttribute("aria-pressed", "false");
   });
 
@@ -63,13 +68,16 @@ describe("Home post actions", () => {
     expect(saved[0]).toHaveTextContent("Preprint out!");
   });
 
-  it("replies inline, and the reply shows in the conversation", async () => {
+  it("replies in a sheet, and the reply shows in the conversation", async () => {
     const user = userEvent.setup();
     render(<HomePage />);
     const post = await firstPost();
     await user.click(within(post).getByRole("button", { name: /^Reply 4$/ }));
-    await user.type(within(post).getByLabelText("Your reply"), "Which warming scenario?");
-    await user.click(within(post).getByRole("button", { name: "Reply" }));
+    const sheet = await screen.findByRole("dialog", { name: "Write a reply" });
+    expect(sheet).toHaveTextContent("Replying to Ada Okafor");
+    await user.type(within(sheet).getByLabelText("Your reply"), "Which warming scenario?");
+    await user.click(screen.getByRole("button", { name: "Reply" }));
+    await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await within(post).findByRole("button", { name: /^Reply 5$/ })).toBeInTheDocument();
     params = { id: "s1" };
     render(<PostPage />);
@@ -81,7 +89,7 @@ describe("Home post actions", () => {
 describe("Home new post", () => {
   it("shows your new post at once, even when the timeline has not caught up yet", async () => {
     const user = userEvent.setup();
-    render(<HomePage />);
+    render(<><HomePage /><Toaster /></>);
     await firstPost();
     // The feed engine adds a post to timelines in a background job: the reload right after posting misses it.
     const stale = { items: mockDb().timeline.slice(), feed_linked: true };
