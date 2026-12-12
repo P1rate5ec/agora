@@ -8,7 +8,7 @@
 - Unverified: none of the new jobs has run (no runner here). `trivy-action@0.28.0` and the gitleaks version are from memory: confirm on first run.
 
 ## Container images
-Pinned `name:tag@sha256:...` in `infra/docker-compose.yml`, resolved 2026-12-06 (Docker Hub registry API and ghcr.io token endpoint, `Docker-Content-Digest` of the index/manifest list): pgvector/pgvector:pg16, redis:7-alpine, redis:alpine, postgres:16-alpine, zulip/zulip-postgresql:14, memcached:alpine, rabbitmq:4.2, nginx:1-alpine, caddy:2, ghcr.io zulip-server 12.5-0, mastodon v4.7.3 and mastodon-streaming v4.7.3, jitsi web/prosody/jicofo/jvb stable-11509-2.
+Pinned `name:tag@sha256:...` in `infra/docker-compose.yml`, resolved 2026-12-06 (Docker Hub registry API and ghcr.io token endpoint, `Docker-Content-Digest` of the index/manifest list): pgvector/pgvector:pg16, redis:7-alpine, redis:alpine, postgres:16-alpine, zulip/zulip-postgresql:14, memcached:alpine, rabbitmq:4.2, nginx:1-alpine, caddy:2, ghcr.io zulip-server 12.6-0 (re-resolved 2026-12-12 by `docker pull`, index digest), mastodon v4.7.3 and mastodon-streaming v4.7.3, jitsi web/prosody/jicofo/jvb stable-11509-2.
 Floating tags (`memcached:alpine`, `redis:alpine`, `caddy:2`, `nginx:1-alpine`) are frozen by their digest; Dependabot's docker ecosystem proposes digest bumps.
 
 **TODO (unresolvable here, quay.io blocked by the proxy):** `quay.io/keycloak/keycloak:26.8.2`, `quay.io/minio/minio:RELEASE.2025-09-07T16-13-09Z`. Resolve with `docker buildx imagetools inspect <ref>` and append `@sha256:...`. MinIO's community distribution status also needs a decision. `build:` images (`services/Dockerfile`, `web`) have base images to pin in their own Dockerfiles (outside this lane; check `FROM` lines).
