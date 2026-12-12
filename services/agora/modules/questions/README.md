@@ -43,6 +43,25 @@ subreddits): members request them, Agora staff approve them, and each has its ow
   `moderation.api.may_reach` with the question's author and with the parent's author, since both are notified.
 - Blocks hide both ways; mutes and muted words hide for the member who set them (lists; a direct link still opens).
   Banned, suspended, deactivated and deleted authors disappear for everyone else.
+- **Anonymous content and blocks/mutes (audit P2-2, P2-10).** The rule: *whether a viewer sees an anonymous question
+  or post never depends on the viewer's relationship to its real author.* Reasoning: blocks and mutes are silent,
+  cheap and reversible, so if they filtered anonymous content a reader could mute a suspect, reload, and learn who
+  wrote it (the same for "can reply" flags, counts, search, similar, community counts and notifications, which all go
+  through `Viewer.sees_question` / `sees_post`). So for anonymous items only the author's account state, the teen rule
+  (not reversible by the viewer), the audience and the viewer's muted *words* apply. A block must still stop contact,
+  so it is enforced at **write time** instead of read time:
+  - Answering or replying to a NAMED author you may not reach (`moderation.api.may_reach`) is refused (403), as before.
+  - Answering or replying to an ANONYMOUS author you may not reach (block either way, teen rule), or writing
+    anonymously to someone who muted you, is accepted exactly like any other post (refusing would reveal who the
+    anonymous author is), but the post is **shadowed** for that person (`questions_posts.shadow_for`): they never see
+    it or its replies, are never notified, and it does not change `answer_count` or the "active" sort. Everyone else
+    sees it normally.
+  - The shadow list is fixed when the post is written. Blocking someone later never makes an anonymous post vanish
+    (that would be the oracle again); new posts from them are shadowed from then on.
+  - `can.reply` / `can.answer` on anonymous items are the same for every viewer who can see them.
+  - Follower notifications about anonymous answers are sent by the same author-independent rule (they never name or
+    quote the writer). Known limit: an anonymous question with audience `connections` still tells a reader the asker
+    is one of their connections; that is what the audience means.
 - Moderation: free-speech haven. Text goes through `moderation.api.check_text` (spam, contact harvesting, legal-floor
   word list). Members report through `POST /{id}/report` and `POST /posts/{id}/report` (only what they can see;
   kinds `question` and `question_post`, bound to the real author on the server). Moderators can only remove or
@@ -99,7 +118,8 @@ Notification kinds: `questions.answer`, `questions.reply`, `questions.accepted`,
 
 ## Tables
 `questions_questions`, `questions_posts`, `questions_votes`, `questions_follows`, `questions_community_joins`,
-`questions_communities`, `questions_community_roles`, `questions_community_bans` (migration 611a8323bde3).
+`questions_communities`, `questions_community_roles`, `questions_community_bans` (migration 611a8323bde3);
+`questions_posts.shadow_for` (b7d2e9a4c1f0).
 
 ## Not done yet
 Lists scan at most 3,000 rows per request (fine at launch scale; add a search index later). No images or code

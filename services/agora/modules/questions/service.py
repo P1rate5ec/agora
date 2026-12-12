@@ -14,7 +14,7 @@ from agora.core.ids import utcnow
 
 from . import notices, ranking
 from .models import Question, QuestionFollow, QuestionPost, QuestionVote
-from .rules import Viewer, may_reach
+from .rules import Viewer, shadow_for
 
 AUDIENCES = ("members", "connections", "group")
 MAX_DEPTH = 8  # Reddit-style deep threads; a reply to a depth-8 post attaches next to it (the app shows "continue thread")
@@ -197,10 +197,6 @@ def delete_question(db: Session, user_id: str | None, question_id: str) -> None:
 
 
 # ---------------------------------------------------------------- answers and replies
-def _thread_authors(db: Session, q: Question, parent: QuestionPost | None) -> list[str | None]:
-    return [q.author_id, parent.author_id if parent else None]
-
-
 def write_post(db: Session, user_id: str, question_id: str, body: str, parent_id: str | None, kind: str,
                anonymous: bool) -> QuestionPost:
     v = Viewer.load(db, user_id)
@@ -218,9 +214,7 @@ def write_post(db: Session, user_id: str, question_id: str, body: str, parent_id
     elif kind not in ("answer", "reply"):
         raise BadRequest("kind must be answer or reply")
     _not_banned(db, q, user_id)
-    # Answers and replies notify the question's author and the parent's author: that is contact (teen rule, blocks).
-    if not all(may_reach(db, user_id, a) for a in _thread_authors(db, q, parent)):
-        raise Forbidden(CANT_WRITE)
+    shadow = shadow_for(db, user_id, q, parent, anonymous)
     body = body.strip()
     if not body:
         raise BadRequest("write something first")
@@ -229,11 +223,13 @@ def write_post(db: Session, user_id: str, question_id: str, body: str, parent_id
     _check_text(body)
     _rate(db, user_id, "post")
     p = QuestionPost(question_id=q.id, author_id=user_id, kind=kind, body=body, anonymous=anonymous,
-                     parent_id=parent.id if parent else None, depth=(parent.depth + 1) if parent else 0)
+                     parent_id=parent.id if parent else None, depth=(parent.depth + 1) if parent else 0,
+                     shadow_for=shadow)
     db.add(p)
-    if kind == "answer":
-        q.answer_count = (q.answer_count or 0) + 1
-    q.last_activity_at = utcnow()
+    if not shadow:  # a shadowed post moves no count or "active" sort the shadowed author could notice
+        if kind == "answer":
+            q.answer_count = (q.answer_count or 0) + 1
+        q.last_activity_at = utcnow()
     db.flush()
     notices.on_post(db, q, p, parent)
     return p
@@ -268,7 +264,7 @@ def delete_post(db: Session, user_id: str | None, post_id: str) -> None:
     if p is None:
         return
     q = db.get(Question, p.question_id)
-    if p.status == "visible" and p.kind == "answer" and q is not None:
+    if p.status == "visible" and p.kind == "answer" and not p.shadow_for and q is not None:
         q.answer_count = max(0, (q.answer_count or 0) - 1)
     if q is not None and q.accepted_post_id == p.id:
         q.accepted_post_id = None
@@ -393,7 +389,7 @@ def set_removed(db: Session, kind: str, target_id: str, removed: bool, reason: s
         q = db.get(Question, row.question_id)
         was_visible = row.status == "visible"
         row.status, row.removed_reason = ("removed", reason[:200]) if removed else ("visible", "")
-        if q is not None and row.kind == "answer" and was_visible != (row.status == "visible"):
+        if q is not None and row.kind == "answer" and not row.shadow_for and was_visible != (row.status == "visible"):
             q.answer_count = max(0, (q.answer_count or 0) + (1 if row.status == "visible" else -1))
         if q is not None and removed and q.accepted_post_id == row.id:
             q.accepted_post_id = None
@@ -414,5 +410,5 @@ def staff_view(db: Session, kind: str, target_id: str) -> dict[str, Any]:
     if isinstance(row, Question):
         out.update({"title": row.title, "audience": row.audience, "group_id": row.group_id})
     else:
-        out.update({"question_id": row.question_id, "parent_id": row.parent_id})
+        out.update({"question_id": row.question_id, "parent_id": row.parent_id, "shadow_for": list(row.shadow_for or [])})
     return out

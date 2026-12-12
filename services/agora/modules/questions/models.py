@@ -62,6 +62,9 @@ class QuestionPost(Base, IdMixin, TimestampMixin):
     edited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     removed_reason: Mapped[str] = mapped_column(String(200), default="")
     removed_by: Mapped[str] = mapped_column(String(16), default="")
+    # Audit P2-2/P2-10: ids of the people this post must never reach (an anonymous question's or parent's author who
+    # had blocked or muted the writer, or whom the teen rule keeps apart, when it was written). Fixed at write time.
+    shadow_for: Mapped[list | None] = mapped_column(JSONType, nullable=True, default=list)
 
 
 class QuestionVote(Base, IdMixin, TimestampMixin):
