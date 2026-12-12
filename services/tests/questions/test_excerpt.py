@@ -1,5 +1,5 @@
-from tests.questions.helpers import ask, listing
 from agora.modules.questions.views import EXCERPT, _excerpt, has_code
+from tests.questions.helpers import ask, listing
 
 
 def test_fences_are_not_flattened_into_prose():

@@ -20,7 +20,7 @@ def _iso(dt: Any) -> str | None:
     return dt.isoformat() if dt is not None else None
 
 
-_FENCE = re.compile(r"```.*?(?:```|\Z)", re.S)  # a fenced block; an unclosed fence runs to the end
+_FENCE = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)  # a fenced block; an unclosed fence runs to the end
 
 
 def has_code(text: str) -> bool:
