@@ -9,7 +9,8 @@ import { GroupDirectory } from "@/components/groups/GroupDirectory";
 export default function ExploreGroupsPage() {
   return (
     <>
-      <PageHeader title="Find a group" topBarTitle="Groups" subtitle="Public groups you can ask to join. Private groups are invite only." />
+      <PageHeader title="Find a group" topBarTitle="Find a group" subtitle="Public groups you can ask to join."
+        back={{ href: "/chats", label: "Chats" }} />
       <Suspense fallback={<Skeleton variant="card" count={3} />}>
         <Directory />
       </Suspense>

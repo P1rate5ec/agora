@@ -11,7 +11,8 @@ export default function JoinGroupPage() {
   const { groupId } = useParams<{ groupId: string }>();
   return (
     <>
-      <PageHeader title="Join a group" subtitle="Someone shared a group link with you. See the group before you join." />
+      <PageHeader title="Join a group" subtitle="Someone shared a group link with you. See the group before you join."
+        back={{ href: "/chats", label: "Chats" }} />
       <JoinGroupForm initialRef={decodeRef(groupId)} fromLink />
     </>
   );

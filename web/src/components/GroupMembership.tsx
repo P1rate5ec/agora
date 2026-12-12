@@ -11,7 +11,7 @@ import type { GroupCard, GroupMember } from "@/lib/api/groups";
 import { useApi } from "@/lib/useApi";
 import { GroupPreviewCard, JoinByLink } from "@/components/groups/JoinPreview";
 import { MembershipBadge } from "@/components/groups/MembershipState";
-import { Avatar, EmptyState, Skeleton, toast } from "@/components/kit";
+import { Avatar, EmptyState, SectionHeading, Skeleton, toast } from "@/components/kit";
 import "@/styles/chats.css";
 
 function errText(e: unknown, fallback: string): string {
@@ -39,8 +39,8 @@ export function GroupInvitations({ onJoined }: { onJoined: () => void }) {
     }
   }
   return (
-    <section className="inbox-section" aria-labelledby="invites-h" style={{ marginTop: 0, marginBottom: 16 }}>
-      <h2 id="invites-h">Invitations</h2>
+    <section className="inbox-section ginvites" aria-labelledby="invites-h">
+      <SectionHeading id="invites-h" glyph="send">Invitations</SectionHeading>
       {inv.data.map((i) => (
         <div key={i.id} className="invite-card">
           <Avatar name={i.group_name} size="md" kind="group" />

@@ -56,7 +56,6 @@ export function NewGroupSheet({ open, onClose, connections, agentsOn, onCreated 
 
   return (
     <BottomSheet open={open} onClose={close} title="New group" size="auto" width={520}
-      description={`Step ${i + 1} of ${steps.length}: ${LABEL[step]}`}
       footer={
         <div className="sheet-foot">
           {i > 0 ? <button type="button" className="btn" onClick={() => setStep(steps[i - 1]!)} disabled={busy}>Back</button>
@@ -66,6 +65,7 @@ export function NewGroupSheet({ open, onClose, connections, agentsOn, onCreated 
           </button>
         </div>
       }>
+      <p className="sr-only" aria-live="polite">Step {i + 1} of {steps.length}: {LABEL[step]}</p>
       <ol className="stepper" aria-hidden="true">
         {steps.map((s, k) => <li key={s} className={k < i ? "is-done" : k === i ? "is-on" : undefined}>{LABEL[s]}</li>)}
       </ol>

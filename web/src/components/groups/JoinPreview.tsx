@@ -7,6 +7,9 @@ import { ApiError } from "@/lib/api/http";
 import { useApi } from "@/lib/useApi";
 import { MembershipBadge, STATE_HELP } from "./MembershipState";
 import { Avatar, Skeleton } from "@/components/kit";
+import { AiPolicyBadge } from "./InboxRows";
+import { useFeatures } from "@/lib/useFeatures";
+import { isEnabled } from "@/lib/release";
 import "@/styles/chats.css";
 
 const LINK_PROBLEM: Record<string, string> = {
@@ -108,6 +111,8 @@ export function JoinByLink({ token }: { token: string }) {
 
 /** A group card for a public group (or one the viewer already has a state with), with the next step. */
 export function GroupPreviewCard({ card, onAsk, busy }: { card: GroupCard; onAsk: (id: string) => void; busy?: boolean }) {
+  // AI agents in groups are the agents module: while it is off, AI is not mentioned at all.
+  const agentsOn = isEnabled(useFeatures().data, "agents");
   return (
     <article className="gcard" aria-labelledby={`gp-${card.id}`}>
       <div className="gcard-head">
@@ -117,6 +122,7 @@ export function GroupPreviewCard({ card, onAsk, busy }: { card: GroupCard; onAsk
           <div className="gcard-meta">
             <Members n={card.member_count} />
             <span className="chip">{card.visibility === "public" ? "Public" : "Private"}</span>
+            {agentsOn && <AiPolicyBadge policy={card.ai_policy} />}
             <MembershipBadge state={card.my_state} />
           </div>
         </div>

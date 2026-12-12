@@ -74,6 +74,11 @@ a.inbox-av:has(.kit-avatar-square) { border-radius: var(--radius-md); }
 .notif-day { margin: 0 0 var(--space-2); padding: 0 var(--space-2); font-size: 11px; font-weight: 500; color: var(--muted);
   letter-spacing: 0.16em; text-transform: uppercase; }
 .inbox-section > p.small { padding: 0 var(--space-2); }
+.inbox-section .kit-section-head { padding: 0 var(--space-2); margin-bottom: var(--space-2); }
+.ginvites, .gstates { margin: var(--space-2) 0 var(--space-4); }
+.gstate-row { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2); }
+.gstate-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.gstate-main a { color: var(--text); text-decoration: none; }
 
 /* ---- Policy and state chips ---- */
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--line-2); border-radius: var(--radius-pill);
@@ -116,7 +121,7 @@ a.inbox-av:has(.kit-avatar-square) { border-radius: var(--radius-md); }
 .gprimary-meta { min-height: 44px; margin: var(--space-1) 0 0; display: flex; align-items: center; }
 .gprimary-meta .chat-note-chip { margin: 0; padding-left: 0; }
 .gchat-state { margin: 0; font-size: 12px; color: var(--muted); }
-.gsection { margin-top: var(--space-6); }
+.gsection { margin-top: var(--space-5); }
 .gmanage-page > .gsection:first-child { margin-top: 0; }
 .gsection .kit-section-head { margin-bottom: var(--space-2); }
 .gabout { margin: 0 0 var(--space-2); line-height: 1.6; overflow-wrap: anywhere; }
@@ -207,3 +212,6 @@ a.inbox-av { text-decoration: none; }
   .inbox-av .kit-avatar-lg { --av: 48px !important; }
   .inbox-row { gap: 10px; padding-left: 6px; padding-right: 6px; }
 }
+/* 320px: the privacy chip and "Mark all read" share one line. */
+.inbox-meta .chat-note-chip { white-space: nowrap; }
+@media (max-width: 360px) { .inbox-meta .chat-note-chip, .inbox-meta-act { letter-spacing: 0.03em; font-size: 10px; } .inbox-meta { gap: 0; } }
