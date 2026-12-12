@@ -195,7 +195,7 @@ function FilteredRequests() {
     <>
       <div className="st-inrows">
         <SettingsRow glyph="seek" title="Filtered requests" summary="From people outside your choice above, or people you restricted"
-          value={list.data ? String(count) : undefined} label={`Filtered requests${list.data ? ` (${count})` : ""}`}
+          value={list.data ? String(count) : undefined}
           expanded={open} onClick={() => setOpen(true)} />
       </div>
       <BottomSheet open={open} onClose={() => setOpen(false)} title="Filtered requests" width={520}

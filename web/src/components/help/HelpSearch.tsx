@@ -29,12 +29,15 @@ export function HelpSearch() {
         <ul className="card help-list">
           {results.map((a) => (
             <li key={a.slug}>
-              {/* M73: the title is the row's link, bold and not underlined (S9); the whole row is the target. */}
-              <Link href={`/help/${a.slug}`} className="help-row press" aria-labelledby={`${id}-${a.slug}`} aria-describedby={`${id}-${a.slug}-s`}>
-                <span className="help-row-text"><h2 className="help-row-title" id={`${id}-${a.slug}`}>{a.title}</h2>
-                  <span className="help-row-sum" id={`${id}-${a.slug}-s`}>{a.summary}</span></span>
+              {/* M73: the title is the link (its name is the title alone), bold and not underlined (S9); its ::after
+                  stretches over the row, so the whole row is the target. */}
+              <div className="help-row press">
+                <span className="help-row-text">
+                  <h2 className="help-row-title"><Link href={`/help/${a.slug}`} className="help-row-link">{a.title}</Link></h2>
+                  <span className="help-row-sum">{a.summary}</span>
+                </span>
                 <span className="help-row-chev" aria-hidden="true">›</span>
-              </Link>
+              </div>
             </li>
           ))}
         </ul>

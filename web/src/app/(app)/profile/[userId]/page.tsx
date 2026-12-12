@@ -4,7 +4,7 @@ import Link from "next/link";
 import { integrations, profile } from "@/lib/api";
 import { account } from "@/lib/api/account";
 import { useQuery } from "@/lib/useApi";
-import { ErrorState, useTopBarTitle } from "@/components/kit";
+import { EmptyState, ErrorState, useTopBarTitle } from "@/components/kit";
 import { ProfileSkeleton, ProfileView } from "@/components/ProfileView";
 import { ProfileActions } from "@/components/profile/ProfileActions";
 import { ProfileAssists } from "@/components/Wave2Cards";
@@ -19,7 +19,12 @@ export default function UserProfilePage() {
   useTopBarTitle(p.data?.display_name ?? "Profile");
 
   if (p.error) {
-    return <ErrorState message={/not found/i.test(p.error) ? "This profile does not exist, or is not visible to you." : p.error} onRetry={p.reload} />;
+    // Gone or hidden is not a failure to retry: say so plainly and offer a way on (no hint which of the two it is).
+    if (/not found/i.test(p.error)) {
+      return <EmptyState glyph="person" title="Profile not available" text="This profile does not exist, or is not visible to you."
+        actions={[{ label: "Find people", href: "/discover" }]} />;
+    }
+    return <ErrorState message={p.error} onRetry={p.reload} />;
   }
   if (!p.data) return <ProfileSkeleton />;
   const prof = p.data;

@@ -59,7 +59,7 @@ describe("SafetySection", () => {
   it("shows filtered requests on demand and never states an age", async () => {
     const user = userEvent.setup();
     const { container } = render(<SafetySection />);
-    await user.click(await screen.findByRole("button", { name: /Filtered requests \(1\)/ }));
+    await user.click(await screen.findByRole("button", { name: /Filtered requests.*restricted\s*1\b/ }));
     expect(screen.getByText("Quick question about your preprint")).toBeInTheDocument();
     expect(container.textContent ?? "").not.toMatch(/\bage\b|\b(13|18) or older|adult|minor|teen|zulip|mastodon|keycloak|jitsi/i);
   });
