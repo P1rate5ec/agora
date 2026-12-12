@@ -113,7 +113,8 @@
 .pe-legend + * { clear: both; }
 .pe-legend .glyph { color: var(--text); }
 .pe-count { font-variant-numeric: tabular-nums; align-self: flex-end; }
-textarea.autosize { resize: none; min-height: 0; line-height: 1.55; }
+/* min-height wins over the inline height useLayoutEffect sets: a one-line answer stays a 44px touch target. */
+textarea.autosize { resize: none; min-height: 44px; line-height: 1.55; }
 .pe-goals { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .pe-goal { position: relative; display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--space-4); border: 1px solid var(--line-2);
   border-radius: var(--radius-pill); cursor: pointer; font-size: 13px; transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast); }

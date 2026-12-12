@@ -22,7 +22,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const AXE = readFileSync(path.join(HERE, "..", "node_modules", "axe-core", "axe.min.js"), "utf8");
 const WEB = (process.env.AGORA_SMOKE_WEB_URL || "http://localhost:3000").replace(/\/$/, "");
 const ROUTES = (process.env.AGORA_VIEWPORT_ROUTES || [
-  "/home", "/discover", "/requests", "/questions", "/questions/q_bloom", "/chats", "/notifications", "/profile",
+  "/home", "/discover", "/requests", "/questions", "/questions/q_bloom", "/chats", "/notifications", "/profile", "/profile/edit",
   "/profile/u_lin", "/settings", "/search?q=plankton", "/tools", "/groups/explore",
 ].join(",")).split(",");
 const WIDTHS = process.env.AGORA_VIEWPORT_QUICK ? [320, 390, 1280] : [320, 360, 390, 768, 860, 1024, 1280, 1440];
