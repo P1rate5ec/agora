@@ -30,7 +30,7 @@ export default function RequestsPage() {
 
   async function accept(r: ConnectRequest) {
     const updated = await requests.accept(r.id);
-    incoming.setData((incoming.data ?? []).map((x) => (x.id === r.id ? updated : x)));
+    incoming.setData((cur) => (cur ?? []).map((x) => (x.id === r.id ? updated : x)));
     // An accepted request is a new connection (Chats, group invites) and an intro call.
     invalidate(["connections"], ["requests", "interviews"], ["groups"]);
     toast({ message: `You and ${r.from_user.display_name} are connected.`, tone: "success" });
@@ -41,7 +41,7 @@ export default function RequestsPage() {
     hide(r.id);
     const commit = deferred.schedule(r.id, () => {
       requests[action](r.id)
-        .then((updated) => state.setData((state.data ?? []).map((x) => (x.id === r.id ? updated : x))))
+        .then((updated) => state.setData((cur) => (cur ?? []).map((x) => (x.id === r.id ? updated : x))))
         .catch((e) => {
           show(r.id);
           toast({ message: errText(e, `Could not ${action} the request. Try again.`), tone: "error" });

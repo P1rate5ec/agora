@@ -37,23 +37,24 @@ export default function NotificationsPage() {
   const items = list.data ?? [];
 
   /** Optimistic: the change shows at once and is rolled back with the reason if the server refuses (Kimi UI gate 6). */
-  async function optimistic(next: Notification[], call: () => Promise<unknown>, done?: string) {
-    const before = items;
+  // `change` runs on the latest list (not the one this render saw), and a refusal undoes only that change.
+  async function optimistic(change: (n: Notification) => Notification, ids: Set<string> | null, call: () => Promise<unknown>, done?: string) {
+    const before = new Map(items.filter((x) => !ids || ids.has(x.id)).map((x) => [x.id, x]));
     setErr(null);
-    list.setData(next);
+    list.setData((cur) => (cur ?? []).map((x) => (!ids || ids.has(x.id) ? change(x) : x)));
     try {
       await call();
       if (done) toast({ message: done, tone: "success" });
     } catch (e) {
-      list.setData(before);
+      list.setData((cur) => (cur ?? []).map((x) => before.get(x.id) ?? x));
       setErr(e instanceof Error ? e.message : t("notif.failed"));
     }
   }
   const read = (n: Notification) => {
     if (n.read) return;
-    void optimistic(items.map((x) => (x.id === n.id ? { ...x, read: true } : x)), () => notifications.markRead(n.id));
+    void optimistic((x) => ({ ...x, read: true }), new Set([n.id]), () => notifications.markRead(n.id));
   };
-  const readAll = () => void optimistic(items.map((x) => ({ ...x, read: true })), () => notifications.markAllRead(), t("notif.allRead"));
+  const readAll = () => void optimistic((x) => ({ ...x, read: true }), null, () => notifications.markAllRead(), t("notif.allRead"));
   async function older() {
     if (!next || loadingOlder) return;
     setLoadingOlder(true);
@@ -61,7 +62,7 @@ export default function NotificationsPage() {
     try {
       const page = await notifications.page(next);
       setNext(page.next_before ?? null);
-      list.setData([...items, ...page.items]);
+      list.setData((cur) => { const have = new Set((cur ?? []).map((x) => x.id)); return [...(cur ?? []), ...page.items.filter((x) => !have.has(x.id))]; });
     } catch (e) {
       setErr(e instanceof Error ? e.message : t("notif.failed"));
     } finally {
