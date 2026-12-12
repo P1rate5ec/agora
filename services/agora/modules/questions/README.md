@@ -99,11 +99,9 @@ subreddits): members request them, Agora staff approve them, and each has its ow
     (that would be the oracle again); new posts from them are shadowed from then on.
   - `can.reply` / `can.answer` on anonymous items are the same for every viewer who can see them.
   - Follower notifications about anonymous answers are sent by the same author-independent rule (they never name or
-    quote the writer). Known limit: an anonymous question with audience `connections` still tells a reader the asker
-    is one of their connections; that is what the audience means. OPEN (review 2): because visibility follows the
-    current connection list, a reader who removes one connection and reloads sees which anonymous
-    `connections`-audience questions vanish, which names the asker. Fixing it needs a product choice (refuse
-    anonymous + `connections`, or fix the audience list when the question is asked, which needs a migration).
+    quote the writer). An anonymous question cannot have audience `connections` (400): visibility
+    would follow the current connection list, so a reader who removes one connection and reloads would see which
+    anonymous question vanished, which names the asker (review 2). Anonymous is allowed for `members` and `group`.
 - Moderation: free-speech haven. Text goes through `moderation.api.check_text` (spam, contact harvesting, legal-floor
   word list). Members report through `POST /{id}/report` and `POST /posts/{id}/report` (only what they can see;
   kinds `question` and `question_post`, bound to the real author on the server). Moderators can only remove or

@@ -174,8 +174,9 @@ def test_report_binds_the_real_author_even_when_anonymous(client, db, make_user)
     from agora.modules.moderation.models import Report
 
     a, b, outsider = make_user(), make_user(), make_user()
-    connect(db, a, b)
-    q = ask(client, a, anonymous=True, audience="connections")
+    group = groups.create_group(db, "Kelp Lab", a.id, member_ids=[b.id])
+    db.commit()
+    q = ask(client, a, anonymous=True, audience="group", group_id=group.id)
     r = client.post(f"{BASE}/{q['id']}/report", json={"reason": "harassment"}, headers=auth(b))
     assert r.status_code == 201
     assert db.get(Report, r.json()["report_id"]).target_user_id == a.id
@@ -237,3 +238,14 @@ def test_questions_is_in_the_launch_core(client, db, make_user, monkeypatch):
     a = make_user()
     r = client.get("/v1/features", headers=auth(a))
     assert r.status_code == 200 and "questions" in str(r.json())
+
+
+def test_a_connections_only_question_cannot_be_anonymous(client, db, make_user):
+    # Dropping one connection and reloading would show which anonymous question vanished, naming the asker (review 2).
+    a, b = make_user(), make_user()
+    connect(db, a, b)
+    r = client.post(BASE, json={"title": "How do you stop kelp from bleaching in tanks?", "body": "x" * 30,
+                                "anonymous": True, "audience": "connections"}, headers=auth(a))
+    assert r.status_code == 400 and "anonymous" in r.text
+    assert ask(client, a, audience="connections")["anonymous"] is False
+    assert ask(client, a, anonymous=True)["anonymous"] is True

@@ -104,6 +104,10 @@ def ask(db: Session, user_id: str, title: str, body: str, fields: list[str], tag
         raise BadRequest("the question needs a title of at least 10 characters")
     if audience not in AUDIENCES:
         raise BadRequest(f"audience must be one of {', '.join(AUDIENCES)}")
+    if anonymous and audience == "connections":
+        # Who is in "my connections" changes when either side disconnects, so a reader could drop one connection and
+        # see which anonymous question vanished: that names the asker (review 2). Refused rather than leaked.
+        raise BadRequest("a question for your connections can't be anonymous: ask all members or a group, or ask under your name")
     if audience == "group":
         from agora.core import groups
 

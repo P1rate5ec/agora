@@ -81,7 +81,7 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
     try {
       const out = editing
         ? await questions.edit(editing.id, { title: title.trim(), body, fields, tags: tagList })
-        : await questions.ask({ title: title.trim(), body, fields, tags: tagList, audience, group_id: audience === "group" ? groupId : null, anonymous,
+        : await questions.ask({ title: title.trim(), body, fields, tags: tagList, audience, group_id: audience === "group" ? groupId : null, anonymous: anonymous && audience !== "connections",
           community: community || null });
       if (!editing) clearAskDraft();
       onSaved(out);
@@ -192,7 +192,9 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
             {show("group") && <span className="hint q-field-err">{show("group")}</span>}
             <span className="hint">This can&apos;t be changed later. Questions are never public on the web.</span>
           </fieldset>
-          <SwitchRow className="q-anon-row" label="Ask anonymously" hint={ASK_ANON_HINT} checked={anonymous}
+          <SwitchRow className="q-anon-row" label="Ask anonymously"
+            hint={audience === "connections" ? "Not available for questions to your connections only: who your connections are could give you away." : ASK_ANON_HINT}
+            checked={anonymous && audience !== "connections"} disabled={audience === "connections"}
             onChange={(e) => setAnonymous(e.target.checked)} />
         </>
       )}
