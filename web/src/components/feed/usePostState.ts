@@ -5,6 +5,7 @@ import { feed } from "@/lib/api/feed";
 import type { FeedState, FeedStatus } from "@/lib/api/feed";
 import { useT } from "@/lib/i18n";
 import { toast } from "@/components/kit";
+import { isFeedRetry } from "@/lib/feed/paging";
 
 export type Toggle = "like" | "repost" | "bookmark";
 const FIELD: Record<Toggle, { on: "favourited" | "reblogged" | "bookmarked"; count?: "favourites" | "reblogs" }> = {
@@ -46,7 +47,9 @@ export function usePostState(initial: FeedStatus) {
       return true;
     } catch (e) {
       setS((x) => ({ ...x, [f.on]: was.on, ...(f.count ? { [f.count]: was.count } : {}) }));
-      toast({ message: `${t(`post.failed.${kind}`)} ${e instanceof Error ? e.message : ""}`.trim(), tone: "error" });
+      // 503 feed_retry: the engine turned it down once; offer the same change again right from the toast.
+      toast({ message: `${t(`post.failed.${kind}`)} ${e instanceof Error ? e.message : ""}`.trim(), tone: "error",
+        ...(isFeedRetry(e) ? { action: { label: t("post.retry"), onAction: () => void set(kind, on) } } : {}) });
       return false;
     } finally {
       busy.current.delete(kind);

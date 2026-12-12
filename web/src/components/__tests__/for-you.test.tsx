@@ -17,7 +17,8 @@ vi.mock("next/navigation", () => ({
   useParams: () => ({}),
 }));
 
-beforeEach(() => { setMockMode(true); resetMock(); window.sessionStorage.clear(); });
+beforeEach(() => { setMockMode(true); resetMock(); window.sessionStorage.clear(); window.localStorage.clear(); });
+const ids = async () => (await feed.forYouTimeline()).items.map((s) => s.id).filter((id) => id === "s2" || id === "s3");
 
 async function openForYou(user: ReturnType<typeof userEvent.setup>) {
   render(<HomePage />);
@@ -64,20 +65,22 @@ describe("Why this post?", () => {
 
   it("Show less hides the post at once, can be undone, and stays hidden after a reload", async () => {
     const user = userEvent.setup();
-    const [first] = await openForYou(user);
+    const all = await openForYou(user);
+    const [first] = all;
     await user.click(within(first!).getByText("Why this post?"));
     await user.click(within(first!).getByRole("button", { name: "Show less like this" }));
     expect(await screen.findByText(/Hidden\. You'll see less like this\./)).toBeInTheDocument();
-    expect(screen.getAllByRole("article")).toHaveLength(1);
-    expect((await feed.forYouTimeline()).items.map((s) => s.id)).toEqual(["s2"]);
+    expect(screen.getAllByRole("article")).toHaveLength(all.length - 1);
+    expect(await ids()).toEqual(["s2"]);
     await user.click(screen.getByRole("button", { name: "Undo" }));
-    expect(await screen.findAllByRole("article")).toHaveLength(2);
-    expect((await feed.forYouTimeline()).items.map((s) => s.id)).toEqual(["s3", "s2"]);
+    expect(await screen.findAllByRole("article")).toHaveLength(all.length);
+    expect(await ids()).toEqual(["s3", "s2"]);
   });
 
   it("Show more is a toggle and failures are said, not swallowed", async () => {
     const user = userEvent.setup();
-    const [first] = await openForYou(user);
+    const all = await openForYou(user);
+    const [first] = all;
     await user.click(within(first!).getByText("Why this post?"));
     const more = within(first!).getByRole("button", { name: "Show more like this" });
     await user.click(more);
@@ -89,7 +92,7 @@ describe("Why this post?", () => {
     failNextFeedAction("feedback");
     await user.click(within(first!).getByRole("button", { name: "Show less like this" }));
     expect(await within(first!).findByRole("alert")).toHaveTextContent("Could not save that.");
-    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.getAllByRole("article")).toHaveLength(all.length);
   });
 
   it("shows no explanations when the server runs the launch ranker", async () => {
@@ -119,7 +122,8 @@ describe("Seen posts stay in the browser tab", () => {
     clearSeen();
     markSeen("s3");
     const out = await feed.forYouTimeline(40, readSeen());
-    expect(out.items.map((s) => s.id)).toEqual(["s2", "s3"]);  // the seen post sinks
+    expect(out.items.map((s) => s.id).at(-1)).toBe("s3");  // the seen post sinks
+    expect(out.items[0]?.id).toBe("s2");
     window.sessionStorage.setItem("agora.forYou.seen", "{broken");
     expect(readSeen()).toEqual([]);
   });

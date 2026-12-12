@@ -5,10 +5,13 @@ import { createPortal } from "react-dom";
 import { feed, type Audience, type FeedMedia, type FeedStatus } from "@/lib/api/feed";
 import { useT } from "@/lib/i18n";
 import { Glyph } from "@/components/Glyph";
-import { toast } from "@/components/kit";
+import { Avatar, toast } from "@/components/kit";
+import { useMyUserId } from "@/lib/feed/me";
 import "@/styles/home.css";
 
 const MAX_TEXT = 500;
+/** The character count appears from this many characters left. */
+const NEAR = 50;
 const MAX_PHOTOS = 4;
 const MAX_BYTES = 8 * 1024 * 1024;
 const PHOTO_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -83,6 +86,7 @@ export function Composer({ replyTo, parentAudience, onPosted, onCancel, autoFocu
   const [msg, setMsg] = useState<string | null>(null);
   const [focused, setFocused] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const me = useMyUserId();
   const area = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => { if (restored) announced.add(key); }, [restored, key]);
@@ -181,8 +185,10 @@ export function Composer({ replyTo, parentAudience, onPosted, onCancel, autoFocu
   const headId = `${uid}-h`;
   const actions = (
     <div className="cmp-actions">
-      <span id={`${uid}-count`} className={`cmp-count${tooLong ? " is-over" : left < 50 ? " is-near" : ""}`}>
-        <span aria-hidden="true">{left}</span><span className="sr-only">{t("post.charsLeft", { n: left })}</span>
+      {/* The count shows only near the limit (review N24); screen readers always get it from the text box's description. */}
+      <span id={`${uid}-count`} className={`cmp-count${tooLong ? " is-over" : left <= NEAR ? " is-near" : ""}`}>
+        {left <= NEAR && <span aria-hidden="true">{tooLong ? t("post.charsOver", { n: -left }) : t("post.charsLeftShort", { n: left })}</span>}
+        <span className="sr-only">{t("post.charsLeft", { n: left })}</span>
       </span>
       {(text || cw || photos.length > 0 || (onCancel && !sheet)) && (
         <button type="button" className="btn btn-sm btn-ghost" onClick={discard} disabled={busy}>
@@ -210,6 +216,7 @@ export function Composer({ replyTo, parentAudience, onPosted, onCancel, autoFocu
         </div>
       )}
       <div className="cmp-write">
+        {me && <Avatar userId={me} name="" size="sm" className="cmp-me" />}
         <label htmlFor={`${uid}-text`} className="sr-only">{replyTo ? t("post.yourReply") : t("home.yourPost")}</label>
         <textarea id={`${uid}-text`} ref={area} rows={open ? 3 : 1} value={text} onChange={(e) => setText(e.target.value)} autoFocus={autoFocus}
           onKeyDown={onKey} placeholder={replyTo ? t("post.replyPlaceholder") : t("home.placeholder")} aria-invalid={tooLong}

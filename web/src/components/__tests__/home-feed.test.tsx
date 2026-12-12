@@ -152,22 +152,35 @@ describe("Home feed", () => {
     const unblock = vi.spyOn(moderation, "unblock");
     const user = userEvent.setup();
     render(<><HomePage /><Toaster /></>);
-    const first = (await screen.findAllByRole("article"))[0]!;
-    expect(first).toHaveTextContent("Ada Okafor");
-    await user.click(within(first).getByRole("button", { name: "More options for this post" }));
-    await user.click(await screen.findByRole("button", { name: "Block Ada Okafor" }));
+    const lin = (await screen.findAllByRole("article"))[1]!;
+    expect(lin).toHaveTextContent("Lin Haoran");
+    await user.click(within(lin).getByRole("button", { name: "More options for this post" }));
+    await user.click(await screen.findByRole("button", { name: "Block Lin Haoran" }));
     expect(block).not.toHaveBeenCalled();
-    const sheet = screen.getByRole("dialog", { name: "Block Ada Okafor" });
-    await user.click(within(sheet).getByRole("button", { name: "Block Ada Okafor" }));
-    await vi.waitFor(() => expect(block).toHaveBeenCalledWith("u_ada"));
-    expect(screen.queryByText(/Preprint out!/)).toBeNull();
+    const sheet = screen.getByRole("dialog", { name: "Block Lin Haoran" });
+    await user.click(within(sheet).getByRole("button", { name: "Block Lin Haoran" }));
+    await vi.waitFor(() => expect(block).toHaveBeenCalledWith("u_lin"));
+    expect(screen.queryByText(/clean Julia implementation/)).toBeNull();
+    expect(screen.queryByText(/two diffusion ratios/)).toBeNull();  // every post of theirs leaves
     await user.click(await screen.findByRole("button", { name: "Undo" }));
-    await vi.waitFor(() => expect(unblock).toHaveBeenCalledWith("u_ada"));
-    expect(await screen.findByText(/Preprint out!/)).toBeInTheDocument();
+    await vi.waitFor(() => expect(unblock).toHaveBeenCalledWith("u_lin"));
+    expect(await screen.findByText(/clean Julia implementation/)).toBeInTheDocument();
+  });
+
+  it("your own post in the timeline offers Delete and never Block or Report (review M1)", async () => {
+    const user = userEvent.setup();
+    render(<HomePage />);
+    const mine = (await screen.findAllByRole("article"))[0]!;
+    expect(mine).toHaveTextContent("Ada Okafor");  // the signed-in mock member
+    await user.click(within(mine).getByRole("button", { name: "More options for this post" }));
+    const menu = await screen.findByRole("dialog");
+    expect(within(menu).getByRole("button", { name: "Delete post" })).toBeInTheDocument();
+    expect(within(menu).queryByRole("button", { name: /Block/ })).toBeNull();
+    expect(within(menu).queryByRole("button", { name: /Report/ })).toBeNull();
   });
 
   it("ends with a calm caught-up marker and keeps a refresh control for mouse and keyboard", async () => {
-    const spy = vi.spyOn(feed, "homeTimeline");
+    const spy = vi.spyOn(feed, "homeTimeline").mockResolvedValue({ items: mockDb().timeline.slice(0, 2), feed_linked: true, next_max_id: null });
     const user = userEvent.setup();
     render(<HomePage />);
     await screen.findAllByRole("article");
@@ -232,7 +245,7 @@ describe("Home on a phone", () => {
 describe("Conversation view", () => {
   it("threads replies to replies under their parent", async () => {
     const user = userEvent.setup();
-    params = { id: "s1" };
+    params = { id: "a10" };  // a post with no replies yet
     render(<><PostPage /><Toaster /></>);
     await user.click(await screen.findByRole("button", { name: "Write a reply…" }));
     await user.type(within(await screen.findByRole("dialog")).getByLabelText("Your reply"), "First reply");

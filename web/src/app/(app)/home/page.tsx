@@ -1,7 +1,7 @@
 "use client";
 import { BlindSpotCard } from "@/components/Wave2Cards";
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { feed } from "@/lib/api";
 import type { FeedStatus } from "@/lib/api/feed";
 import { useApi } from "@/lib/useApi";
@@ -11,6 +11,7 @@ import { FeedList, OfflineNote } from "@/components/feed/FeedList";
 import { HomeComposer } from "@/components/feed/HomeComposer";
 import { Suggestions } from "@/components/feed/Suggestions";
 import { useReloadPromise } from "@/components/feed/hooks";
+import { usePagedFeed } from "@/lib/feed/paging";
 import { FeedLinkCard } from "@/components/FeedLink";
 import { useT } from "@/lib/i18n";
 import { WhenEnabled } from "@/components/WhenEnabled";
@@ -18,6 +19,23 @@ import { readSeen } from "@/lib/feed/seen";
 import "@/styles/home.css";
 
 type Tab = "following" | "foryou" | "saved";
+/** Posts per page (the API allows up to 40; smaller pages paint sooner and infinite scroll fetches the rest). */
+const PAGE = 20;
+/** The Following explainer shows on the first visit only (review N10). Only this flag is kept, on this device. */
+const NOTE_KEY = "agora.home.followingNoteSeen";
+
+/** True the first time this device opens Home (then never again). False while server rendering. */
+function useFirstVisit(): boolean {
+  const [first, setFirst] = useState(false);
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(NOTE_KEY)) return;
+      window.localStorage.setItem(NOTE_KEY, "1");
+      setFirst(true);  // eslint-disable-line react-hooks/set-state-in-effect -- read once from storage after hydration
+    } catch { /* storage blocked: no explainer */ }
+  }, []);
+  return first;
+}
 
 export default function HomePage() {
   const t = useT();
@@ -35,9 +53,11 @@ export default function HomePage() {
     setTab(v);
     if ((anchor.current?.getBoundingClientRect().top ?? 0) < 0) anchor.current?.scrollIntoView?.({ block: "start" });
   };
-  const timeline = useApi(() => feed.homeTimeline());
-  const forYou = useApi(() => feed.forYouTimeline(40, readSeen()));
-  const saved = useApi(() => (tab === "saved" ? feed.bookmarks() : Promise.resolve({ items: [], feed_linked: true })), [tab]);
+  const timeline = usePagedFeed((c) => feed.homeTimeline(PAGE, c));
+  const forYou = usePagedFeed((c) => feed.forYouTimeline(PAGE, c ? [] : readSeen(), c));
+  // Saved posts are not paged by the API yet (services feed README): one list, read when the tab opens.
+  const saved = usePagedFeed(() => feed.bookmarks(), [], { enabled: tab === "saved" });
+  const firstVisit = useFirstVisit();
   const current = tab === "following" ? timeline : tab === "foryou" ? forYou : saved;
   const refresh = useReloadPromise(current);
   // Posting needs a linked feed: show the one-click connect where the composer would be, instead of letting the
@@ -45,7 +65,7 @@ export default function HomePage() {
   const unlinked = timeline.data?.feed_linked === false;
 
   const note = tab === "saved" ? t("post.savedPrivate")
-    : tab === "following" ? t("home.followingNote")
+    : tab === "following" ? (firstVisit ? t("home.followingNote") : null)
     : forYou.data?.ranker === "personal" && forYou.data.feed_linked !== false ? (
       forYou.data.cold_start ? <>{t("fy.cold")} <Link href="/profile">{t("fy.coldLink")}</Link>{" "}<Link href="/settings#feed">{t("fy.settingsLink")}</Link></>
         : <>{forYou.data.personalized === false ? t("fy.off") : t("fy.note")}{" "}<Link href="/settings#feed">{t("fy.settingsLink")}</Link></>
@@ -64,7 +84,9 @@ export default function HomePage() {
 
   return (
     <>
-      <PageHeader title={t("home.title")} subtitle={t("home.subtitle")} />
+      <PageHeader title={t("home.title")} subtitle={t("home.subtitle")}
+        actions={<IconButton icon="↻" label={t("feed.refresh")} className={`kit-narrow-hide feed-refresh${current.fetching && current.data ? " is-busy" : ""}`}
+          onClick={() => void refresh()} disabled={current.fetching && !!current.data} />} />
       <OfflineNote />
       <div className="home-layout">
         <div className="home-main">
@@ -79,17 +101,13 @@ export default function HomePage() {
           <Tabs base="feed" label={t("home.feedTabs")} sticky value={tab} onChange={(v) => pick(v as Tab)} className="home-tabs"
             items={[{ id: "following", label: t("home.following") }, { id: "foryou", label: t("home.forYou") }, { id: "saved", label: t("post.savedTab") }]} />
           <TabPanel base="feed" id={tab} className="home-panel">
-            <div className="feed-note">
-              <p className="feed-note-text">{note}</p>
-              <IconButton icon={<span>↻</span>} label={t("feed.refresh")} className={`feed-refresh${current.fetching && current.data ? " is-busy" : ""}`}
-                onClick={() => void refresh()} disabled={current.fetching && !!current.data} />
-            </div>
+            {note && <p className="feed-note">{note}</p>}
             <PullToRefresh onRefresh={refresh} refreshingLabel={t("feed.refreshing")}>
               {current.data?.feed_linked === false
                 ? <EmptyState glyph="voice" title={t("feed.notLinked.title")} text={t("home.notLinked")} />
                 : <FeedList key={tab} state={current} fresh={tab === "following" ? fresh : undefined} emptyState={empty}
                     trackSeen={tab === "foryou" && forYou.data?.ranker === "personal"}
-                    onReplied={tab === "following" ? timeline.reload : undefined} />}
+                    onReplied={tab === "following" ? timeline.reload : undefined} onRefresh={() => void refresh()} />}
             </PullToRefresh>
           </TabPanel>
         </div>

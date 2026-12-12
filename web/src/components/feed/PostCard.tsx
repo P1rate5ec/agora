@@ -102,14 +102,14 @@ export function PostCard({ s: initial, onRemoved, onReplied, onBlocked, detail =
 
   if (feedback === "less") return <LessNote statusId={s.id} onUndo={() => setFeedback(null)} />;
   const replies = s.replies ?? 0, likes = s.favourites ?? 0, reposts = s.reblogs ?? 0;
-  const avatar = <Avatar name={name} userId={s.author?.user_id} size={detail ? "lg" : "md"} />;
+  const avatar = <Avatar name={name} userId={s.author?.user_id} size="md" />;
   return (
     <article className={`pc${detail ? " pc-detail" : ""}${fresh ? " kit-fade-in" : ""}${rail ? " pc-railed" : ""}`} aria-labelledby={`p-${s.id}-who`}>
       {(s.boosted_by || s.timeline_id) && (
         <p className="pc-context"><Glyph k="again" />{t("post.repostedBy", { name: s.boosted_by?.display_name ?? t("post.someone") })}</p>
       )}
       {s.in_reply_to_id && !detail && !rail && (
-        <p className="pc-context"><Glyph k="answer" />
+        <p className="pc-context pc-context-reply"><Glyph k="answer" />
           <Link href={`/home/post/${encodeURIComponent(s.in_reply_to_id)}`}>{t("post.inReply")}</Link></p>
       )}
       <div className="pc-grid">
@@ -126,7 +126,7 @@ export function PostCard({ s: initial, onRemoved, onReplied, onBlocked, detail =
             <span className="pc-meta">
               {s.in_network === false && <span className="pc-tag">{t("post.suggested")}</span>}
               {s.visibility && s.visibility !== "public" && <span className="pc-tag" title={t(`post.audHelp.${s.visibility}`)}>{t(`post.aud.${s.visibility}`)}</span>}
-              {detail ? <time className="pc-time" dateTime={s.created_at} title={formatAbsolute(s.created_at)}>{shortAgo(s.created_at)}</time>
+              {detail ? null
                 : <Link className="pc-time" href={threadHref} title={formatAbsolute(s.created_at)}>
                   <time dateTime={s.created_at}>{shortAgo(s.created_at)}</time><span className="sr-only"> {t("post.openThread")}</span></Link>}
             </span>
@@ -142,6 +142,7 @@ export function PostCard({ s: initial, onRemoved, onReplied, onBlocked, detail =
             {s.text && <CodeText text={s.text} className="pc-body" />}
             {s.media && s.media.length > 0 && <PostMedia media={s.media} />}
           </div>
+          {detail && <p className="pc-stamp"><time dateTime={s.created_at}>{formatAbsolute(s.created_at)}</time></p>}
           <div className="pc-acts" role="group" aria-label={t("post.actions")}>
             <IconButton icon="answer" className="pc-act pc-act-reply" label={`${t("post.reply")} ${replies}`} count={replies || undefined}
               aria-haspopup="dialog" onClick={() => setSheet("reply")} />

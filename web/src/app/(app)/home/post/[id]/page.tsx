@@ -1,26 +1,26 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import { useParams } from "next/navigation";
 import { feed } from "@/lib/api/feed";
 import type { FeedStatus } from "@/lib/api/feed";
 import { useApi } from "@/lib/useApi";
 import { PageHeader } from "@/components/ui";
-import { EmptyState, ErrorState, PullToRefresh } from "@/components/kit";
+import { Avatar, EmptyState, ErrorState, PullToRefresh, SectionHeading } from "@/components/kit";
+import { useMyUserId } from "@/lib/feed/me";
 import { PostCard } from "@/components/feed/PostCard";
 import { ReplySheet } from "@/components/feed/PostSheets";
 import { FeedSkeleton, OfflineNote } from "@/components/feed/FeedList";
 import { useReloadPromise } from "@/components/feed/hooks";
 import { useT } from "@/lib/i18n";
-import { Glyph } from "@/components/Glyph";
 import { FeedLinkCard } from "@/components/FeedLink";
 import { useFeedPaused } from "@/lib/feed/reconnect";
 import "@/styles/home.css";
 
 const MAX_DEPTH = 3;
 
-/** One post with the conversation around it: the posts it answers above (joined by a thread line), the post itself,
- * then the replies, threaded and indented with a thin rail (deeper levels stay at the last indent). */
+/** One post with the conversation around it: the posts it answers above (joined by a thread line), the post itself
+ * (larger, its full date under it), then the replies, threaded and indented with a thin rail (deeper levels stay at
+ * the last indent), and a reply bar that stays at the bottom of the screen. The top bar carries ‹ Home and "Post". */
 export default function PostPage() {
   const t = useT();
   const params = useParams<{ id: string }>();
@@ -28,13 +28,17 @@ export default function PostPage() {
   const th = useApi(() => feed.thread(id), [id]);
   const refresh = useReloadPromise(th);
   const [replying, setReplying] = useState(false);
+  const me = useMyUserId();
   const d = th.data;
   const paused = useFeedPaused();
   const name = d?.status.author?.display_name ?? t("post.someone");
+  // The count comes from the feed engine; the list leaves out replies from people you blocked or muted and replies not
+  // shared with you. Say how many are not shown instead of contradicting the count (review M4).
+  const shown = d?.descendants.length ?? 0;
+  const hidden = Math.max(0, (d?.status.replies ?? 0) - shown);
   return (
     <>
-      <PageHeader title={t("post.threadTitle")} subtitle={t("post.threadSubtitle")} />
-      <p className="thr-back"><Link href="/home">← {t("post.backHome")}</Link></p>
+      <PageHeader title={t("post.threadTitle")} back={{ href: "/home", label: t("nav./home") }} />
       <OfflineNote />
       {th.error && !d && paused ? <FeedLinkCard unavailable />
         : th.error && !d ? <ErrorState message={th.error} onRetry={th.reload} retryLabel={t("post.retry")} />
@@ -47,16 +51,22 @@ export default function PostPage() {
               </section>
             )}
             <PostCard s={d.status} detail onReplied={th.reload} />
-            <button type="button" className="thr-prompt press" onClick={() => setReplying(true)} aria-haspopup="dialog">
-              <Glyph k="answer" />
-              <span>{t("feed.reply.prompt")}</span>
-            </button>
-            <ReplySheet open={replying} onClose={() => setReplying(false)} s={d.status} name={name} onPosted={() => th.reload()} />
-            <section aria-label={t("post.replies")} className="thr-down">
-              {d.descendants.length === 0
-                ? <EmptyState compact glyph="answer" title={t("post.noReplies")} />
+            <section aria-labelledby="thr-replies-h" className="thr-down">
+              <SectionHeading glyph="answer" id="thr-replies-h">{t("post.replies")}</SectionHeading>
+              {shown === 0
+                ? (hidden > 0
+                  ? <EmptyState compact glyph="answer" title={t("post.repliesHiddenAll")} text={t("post.repliesHiddenText")} />
+                  : <EmptyState compact glyph="answer" title={t("post.noReplies")} text={t("post.noRepliesText")} />)
                 : <Replies parent={d.status.id} all={d.descendants} depth={0} onReplied={th.reload} />}
+              {shown > 0 && hidden > 0 && <p className="thr-hidden">{t("post.repliesHidden", { n: hidden })}</p>}
             </section>
+            <div className="thr-compose">
+              {me && <Avatar userId={me} name="" size="sm" />}
+              <button type="button" className="thr-prompt press" onClick={() => setReplying(true)} aria-haspopup="dialog">
+                {t("feed.reply.prompt")}
+              </button>
+            </div>
+            <ReplySheet open={replying} onClose={() => setReplying(false)} s={d.status} name={name} onPosted={() => th.reload()} />
           </div>
         </PullToRefresh>
       )}
