@@ -1,9 +1,12 @@
 "use client";
-// Community admin tools on a question or post (shown only when the server says `can.moderate`). Remove or restore it
-// in this community, or ban its writer from posting here. Admins never learn who wrote an anonymous post: only the
-// post's id is sent, and the server finds the writer.
-import { useState, type FormEvent } from "react";
+// Community admin tools on a question or post (shown only when the server says `can.moderate`), inside the post's
+// "More" sheet and set apart from the member actions. Remove or restore it in this community, or ban its writer from
+// posting here; both ask for confirmation. Admins never learn who wrote an anonymous post: only the post's id is sent,
+// and the server finds the writer.
+import { useState } from "react";
 import { communityLabel, questions } from "@/lib/api/questions";
+import { ConfirmButton } from "@/components/Confirm";
+import { toast } from "@/components/kit";
 import { errText } from "./parts";
 
 export function ModTools({ slug, kind, targetId, removed, onDone }: {
@@ -22,6 +25,7 @@ export function ModTools({ slug, kind, targetId, removed, onDone }: {
     try {
       await fn();
       setMsg(done);
+      toast({ message: done, tone: "success" });
       setMode("none");
       setReason("");
       onDone();
@@ -31,26 +35,24 @@ export function ModTools({ slug, kind, targetId, removed, onDone }: {
       setBusy(false);
     }
   }
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (mode === "remove") act(() => questions.moderate(slug, kind, targetId, true, reason.trim()), `Removed from ${label}.`);
-    if (mode === "ban") act(() => questions.ban(slug, kind, targetId, reason.trim()), `The writer can no longer post in ${label}.`);
-  };
 
   return (
-    <span className="q-mod">
-      {removed ? (
-        <button type="button" className="btn btn-ghost btn-sm" disabled={busy}
-          onClick={() => act(() => questions.moderate(slug, kind, targetId, false, ""), "Restored.")}>Restore</button>
-      ) : (
-        <button type="button" className="btn btn-ghost btn-sm" aria-expanded={mode === "remove"}
-          onClick={() => setMode(mode === "remove" ? "none" : "remove")}>Remove</button>
-      )}
-      <button type="button" className="btn btn-ghost btn-sm" aria-expanded={mode === "ban"}
-        onClick={() => setMode(mode === "ban" ? "none" : "ban")}>Ban from {label}</button>
+    <section className="q-mod" aria-label={`Admin tools for ${label}`}>
+      <h3 className="q-label">Admin · {label}</h3>
+      <div className="q-mod-row">
+        {removed ? (
+          <button type="button" className="btn btn-sm" disabled={busy}
+            onClick={() => act(() => questions.moderate(slug, kind, targetId, false, ""), "Restored.")}>Restore</button>
+        ) : (
+          <button type="button" className={`btn btn-sm${mode === "remove" ? " is-on" : ""}`} aria-expanded={mode === "remove"}
+            onClick={() => setMode(mode === "remove" ? "none" : "remove")}>Remove</button>
+        )}
+        <button type="button" className={`btn btn-sm${mode === "ban" ? " is-on" : ""}`} aria-expanded={mode === "ban"}
+          onClick={() => setMode(mode === "ban" ? "none" : "ban")}>Ban from {label}</button>
+      </div>
       {mode !== "none" && (
-        <form className="card stack q-mod-form" onSubmit={submit} aria-label={mode === "remove" ? "Remove" : "Ban writer"}>
-          <label className="small">{mode === "remove" ? "Reason (the writer sees it)" : "Reason (the writer is told they were banned)"}
+        <div className="q-mod-form stack" role="group" aria-label={mode === "remove" ? "Remove" : "Ban writer"}>
+          <label className="field small">{mode === "remove" ? "Reason (the writer sees it)" : "Reason (the writer is told they were banned)"}
             <input value={reason} maxLength={mode === "remove" ? 150 : 300} onChange={(e) => setReason(e.target.value)}
               placeholder={mode === "remove" ? "e.g. Off topic for this community" : "e.g. Repeated spam"} autoFocus />
           </label>
@@ -58,13 +60,19 @@ export function ModTools({ slug, kind, targetId, removed, onDone }: {
             ? "Hidden from everyone but its writer and this community's admins. You can restore it."
             : "They can still read the community but can't ask, answer or vote here. You won't see who they are if they posted anonymously."}</p>
           <div className="row">
-            <button type="submit" className="btn btn-sm btn-primary" disabled={busy}>{mode === "remove" ? "Remove" : "Ban"}</button>
+            {mode === "remove" ? (
+              <ConfirmButton label="Remove" question={`Remove this from ${label}?`} yesLabel="Yes, remove" disabled={busy}
+                onConfirm={() => act(() => questions.moderate(slug, kind, targetId, true, reason.trim()), `Removed from ${label}.`)} />
+            ) : (
+              <ConfirmButton label="Ban" question={`Ban this writer from ${label}?`} yesLabel="Yes, ban" disabled={busy}
+                onConfirm={() => act(() => questions.ban(slug, kind, targetId, reason.trim()), `The writer can no longer post in ${label}.`)} />
+            )}
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => setMode("none")}>Cancel</button>
           </div>
-        </form>
+        </div>
       )}
-      {msg && <span role="status" className="small muted">{msg}</span>}
-      {err && <span role="alert" className="alert alert-error small">{err}</span>}
-    </span>
+      {msg && <p role="status" className="small muted">{msg}</p>}
+      {err && <p role="alert" className="alert alert-error small">{err}</p>}
+    </section>
   );
 }

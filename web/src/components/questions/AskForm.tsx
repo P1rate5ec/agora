@@ -1,32 +1,46 @@
 "use client";
 // Ask a question (or edit one). While the title is typed, similar questions are shown so people find an existing
 // thread first. Audience and anonymity are fixed once asked (the server refuses to change them), so editing hides them.
+// A new question's draft is kept in memory (this tab only, never stored) until it is posted.
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { communityLabel, questions, type Audience, type QuestionFull, type Similar } from "@/lib/api/questions";
-import { Body } from "./parts";
 import { useQuery } from "@/lib/useApi";
-import { errText } from "./parts";
+import { Body, errText } from "./parts";
+import { CommunityPicker } from "./CommunityPicker";
 
 const splitList = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
+
+interface Draft { title: string; body: string; fields: string[]; tags: string; audience: Audience; groupId: string; anonymous: boolean; community: string }
+let saved: Draft | null = null;
+/** Forget the in-memory draft (after posting). */
+export const clearAskDraft = () => { saved = null; };
+
+export const ASK_ANON_HINT = "Your name is hidden from everyone. Moderators can still see it if the question is reported.";
 
 export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, onCancel }: {
   editing?: QuestionFull; defaultCommunity?: string; groups?: { id: string; name: string }[];
   onSaved: (q: QuestionFull) => void; onCancel?: () => void;
 }) {
-  const [title, setTitle] = useState(editing?.title ?? "");
-  const [body, setBody] = useState(editing?.body ?? "");
-  const [fields, setFields] = useState<string[]>(editing?.fields ?? []);
-  const [community, setCommunity] = useState(editing?.community?.slug ?? defaultCommunity);
+  const d = editing ? null : saved;
+  const [title, setTitle] = useState(editing?.title ?? d?.title ?? "");
+  const [body, setBody] = useState(editing?.body ?? d?.body ?? "");
+  const [fields, setFields] = useState<string[]>(editing?.fields ?? d?.fields ?? []);
+  const [community, setCommunity] = useState(editing?.community?.slug ?? (defaultCommunity || d?.community || ""));
   const [fieldDraft, setFieldDraft] = useState("");
-  const [tags, setTags] = useState(editing?.tags.join(", ") ?? "");
-  const [audience, setAudience] = useState<Audience>("members");
-  const [groupId, setGroupId] = useState("");
-  const [anonymous, setAnonymous] = useState(false);
+  const [tags, setTags] = useState(editing?.tags.join(", ") ?? d?.tags ?? "");
+  const [audience, setAudience] = useState<Audience>(d?.audience ?? "members");
+  const [groupId, setGroupId] = useState(d?.groupId ?? "");
+  const [anonymous, setAnonymous] = useState(d?.anonymous ?? false);
   const [similar, setSimilar] = useState<Similar[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [tried, setTried] = useState(false);
   const known = useQuery(["questions", "communities"], () => questions.communities());
+
+  useEffect(() => {
+    if (!editing) saved = { title, body, fields, tags, audience, groupId, anonymous, community };
+  }, [editing, title, body, fields, tags, audience, groupId, anonymous, community]);
 
   useEffect(() => {
     if (editing || title.trim().length < 8) return;
@@ -44,19 +58,26 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
     setFieldDraft("");
   }
 
+  const tagList = splitList(tags);
+  const problems = {
+    title: title.trim().length < 10 ? "Give the question a title of at least 10 characters." : null,
+    tags: tagList.length > 5 ? "Use at most 5 tags." : null,
+    group: !editing && audience === "group" && !groupId ? "Pick the group that should see it." : null,
+  };
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setErr(null);
-    const tagList = splitList(tags);
-    if (title.trim().length < 10) { setErr("Give the question a title of at least 10 characters."); return; }
-    if (tagList.length > 5) { setErr("Use at most 5 tags."); return; }
-    if (audience === "group" && !groupId) { setErr("Pick the group that should see it."); return; }
+    setTried(true);
+    const first = problems.title ?? problems.tags ?? problems.group;
+    if (first) { setErr(first); return; }
     setBusy(true);
     try {
       const out = editing
         ? await questions.edit(editing.id, { title: title.trim(), body, fields, tags: tagList })
         : await questions.ask({ title: title.trim(), body, fields, tags: tagList, audience, group_id: audience === "group" ? groupId : null, anonymous,
           community: community || null });
+      if (!editing) clearAskDraft();
       onSaved(out);
     } catch (ex) {
       setErr(errText(ex, "That did not post. Try again."));
@@ -66,23 +87,29 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
   }
 
   // Communities the member can post in: approved ones they joined or run, plus the one they came from.
+  const seen = new Set<string>();
   const postable = [...(known.data?.home ?? []), ...(known.data?.popular ?? [])]
-    .filter((c) => (c.status ?? "approved") === "approved" && (c.joined || c.role || c.slug === defaultCommunity));
+    .filter((c) => (c.status ?? "approved") === "approved" && (c.joined || c.role || c.slug === defaultCommunity))
+    .filter((c) => !seen.has(c.slug) && seen.add(c.slug));
   const picked = postable.find((c) => c.slug === community);
   const rules = useQuery(["questions", "community", community || "-"], () => community ? questions.community(community) : Promise.resolve(null));
   const fieldNames = [...(known.data?.fields ?? []).map((f) => f.name), ...(picked?.fields ?? [])];
   const suggestions = [...new Set(fieldNames)].filter((n) => !fields.some((f) => f.toLowerCase() === n.toLowerCase())).slice(0, 8);
+  const show = (k: keyof typeof problems) => (tried ? problems[k] : null);
 
   return (
-    <form className="stack q-ask" onSubmit={submit} aria-label={editing ? "Edit question" : "Ask a question"}>
+    <form className="q-ask" onSubmit={submit} aria-label={editing ? "Edit question" : "Ask a question"} noValidate>
       <div className="field">
         <label htmlFor="q-ask-title">Question</label>
-        <input id="q-ask-title" value={title} maxLength={200} required minLength={10} autoFocus={!editing}
-          placeholder="What do you want to know? Be specific." onChange={(e) => setTitle(e.target.value)} />
-        <span className="hint">{title.length}/200</span>
+        <textarea id="q-ask-title" className="q-ask-title" rows={2} value={title} maxLength={200} required autoFocus={!editing}
+          aria-invalid={show("title") ? true : undefined} aria-describedby="q-ask-title-hint"
+          placeholder="What do you want to know? Be specific." onChange={(e) => setTitle(e.target.value.replace(/\n/g, " "))} />
+        <span id="q-ask-title-hint" className={`hint q-hint-row${show("title") ? " q-field-err" : ""}`}>
+          <span>{show("title") ?? "At least 10 characters."}</span><span aria-hidden="true">{title.length}/200</span>
+        </span>
       </div>
       {!editing && title.trim().length >= 8 && similar.length > 0 && (
-        <aside className="card q-similar" aria-label="Similar questions">
+        <aside className="q-similar" aria-label="Similar questions">
           <p className="small"><strong>Already asked?</strong> These look similar:</p>
           <ul className="plain">
             {similar.map((s) => (
@@ -99,18 +126,14 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
         <span className="hint">Don&apos;t paste anything you are not ready to share with the audience below. Edits replace the old text; no history is kept.</span>
       </div>
       <div className="field">
-        <label htmlFor="q-ask-community">Community</label>
+        <span className="q-label" id="q-ask-community-l">Community</span>
         {editing ? (
           <p className="small">{editing.community ? communityLabel(editing.community.slug) : "None"} <span className="muted">(can&apos;t be changed)</span></p>
         ) : (
-          <select id="q-ask-community" value={community} onChange={(e) => setCommunity(e.target.value)}>
-            <option value="">No community (all members&apos; feed)</option>
-            {postable.map((c) => <option key={c.slug} value={c.slug}>{communityLabel(c.slug)} · {c.name}</option>)}
-            {community && !picked && <option value={community}>{communityLabel(community)}</option>}
-          </select>
+          <CommunityPicker value={community} options={postable} onChange={setCommunity} loading={!known.data} />
         )}
         {!editing && rules.data?.rules && (
-          <details className="q-rules" open>
+          <details className="q-rules">
             <summary className="small">Rules of {communityLabel(community)}</summary>
             <Body text={rules.data.rules} className="q-body small" />
           </details>
@@ -119,59 +142,64 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
       </div>
       <fieldset className="field">
         <legend>Research fields (up to 3)</legend>
-        <div className="row">
+        <div className="q-taginput">
           {fields.map((f) => (
-            <button key={f} type="button" className="tag tag-accent" aria-label={`Remove ${f}`} onClick={() => setFields(fields.filter((x) => x !== f))}>
-              {f} ×
+            <button key={f} type="button" className="q-chip is-on q-chip-sm" aria-label={`Remove ${f}`} onClick={() => setFields(fields.filter((x) => x !== f))}>
+              {f} <span aria-hidden="true">×</span>
             </button>
           ))}
           {fields.length < 3 && (
-            <input aria-label="Add a research field" placeholder="Add a field, e.g. Phycology" value={fieldDraft} maxLength={60}
+            <input aria-label="Add a research field" placeholder={fields.length ? "Add another" : "Add a field, e.g. Phycology"} value={fieldDraft} maxLength={60}
               onChange={(e) => setFieldDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" || e.key === ",") { e.preventDefault(); addField(fieldDraft); } }}
               onBlur={() => addField(fieldDraft)} />
           )}
         </div>
         {fields.length < 3 && suggestions.length > 0 && (
-          <div className="row small">
+          <div className="q-chiprow q-fade" data-scroll-x="">
             {suggestions.map((n) => (
-              <button key={n} type="button" className="tag" onClick={() => addField(n)}>+ {n}</button>
+              <button key={n} type="button" className="q-chip q-chip-sm press" onClick={() => addField(n)}>+ {n}</button>
             ))}
           </div>
         )}
       </fieldset>
       <div className="field">
         <label htmlFor="q-ask-tags">Tags (optional, comma separated, up to 5)</label>
-        <input id="q-ask-tags" value={tags} maxLength={200} placeholder="e.g. crispr, protocols" onChange={(e) => setTags(e.target.value)} />
+        <input id="q-ask-tags" value={tags} maxLength={200} placeholder="e.g. crispr, protocols" aria-invalid={show("tags") ? true : undefined}
+          onChange={(e) => setTags(e.target.value)} />
+        {show("tags") && <span className="hint q-field-err">{show("tags")}</span>}
       </div>
       {!editing && (
         <>
           <fieldset className="field">
             <legend>Who can see it</legend>
-            <label className="check"><input type="radio" name="aud" checked={audience === "members"} onChange={() => setAudience("members")} /> All Agora members</label>
-            <label className="check"><input type="radio" name="aud" checked={audience === "connections"} onChange={() => setAudience("connections")} /> Only my connections</label>
-            {groups.length > 0 && (
-              <label className="check"><input type="radio" name="aud" checked={audience === "group"} onChange={() => setAudience("group")} /> One of my groups{" "}
-                {audience === "group" && (
-                  <select aria-label="Group" value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-                    <option value="">Choose…</option>
-                    {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-                  </select>
-                )}
-              </label>
+            <div className="q-seg">
+              <label className="q-seg-item"><input type="radio" name="aud" checked={audience === "members"} onChange={() => setAudience("members")} /> All Agora members</label>
+              <label className="q-seg-item"><input type="radio" name="aud" checked={audience === "connections"} onChange={() => setAudience("connections")} /> Only my connections</label>
+              {groups.length > 0 && (
+                <label className="q-seg-item"><input type="radio" name="aud" checked={audience === "group"} onChange={() => setAudience("group")} /> One of my groups</label>
+              )}
+            </div>
+            {audience === "group" && groups.length > 0 && (
+              <select aria-label="Group" value={groupId} onChange={(e) => setGroupId(e.target.value)} aria-invalid={show("group") ? true : undefined}>
+                <option value="">Choose…</option>
+                {groups.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+              </select>
             )}
+            {show("group") && <span className="hint q-field-err">{show("group")}</span>}
             <span className="hint">This can&apos;t be changed later. Questions are never public on the web.</span>
           </fieldset>
-          <div className="field">
-            <label className="check"><input type="checkbox" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} /> Ask anonymously</label>
-            <span className="hint">Your name is hidden from everyone. Moderators can still see it if the question is reported.</span>
-          </div>
+          <label className="q-switch">
+            <input type="checkbox" role="switch" checked={anonymous} onChange={(e) => setAnonymous(e.target.checked)} />
+            <span className="q-switch-track" aria-hidden="true" />
+            <span className="q-switch-text"><span>Ask anonymously</span><span className="small muted">{ASK_ANON_HINT}</span></span>
+          </label>
         </>
       )}
       {err && <p role="alert" className="alert alert-error">{err}</p>}
-      <div className="row">
-        <button type="submit" className="btn btn-primary" disabled={busy}>{editing ? "Save" : "Post question"}</button>
+      <div className="q-ask-acts">
         {onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>}
+        <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Posting…" : editing ? "Save" : "Post question"}</button>
       </div>
     </form>
   );

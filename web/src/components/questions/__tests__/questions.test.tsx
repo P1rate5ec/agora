@@ -85,11 +85,15 @@ describe("Question thread", () => {
     expect(screen.getByText("Two was enough for us, three is safer.")).toBeInTheDocument();
   });
 
-  it("answers and replies appear in place", async () => {
+  it("answers and replies appear in place, from a composer sheet", async () => {
     const user = userEvent.setup();
     render(<QuestionPage />);
-    await user.type(await screen.findByRole("textbox", { name: "Write an answer" }), "Use the overlap years.");
-    await user.click(screen.getByRole("button", { name: "Post answer" }));
+    await user.click(await screen.findByRole("button", { name: /Write an answer/ }));
+    const sheet = screen.getByRole("dialog", { name: "Your answer" });
+    expect(within(sheet).getByText(/Moderators can still see it if the post is reported/)).toBeInTheDocument();
+    await user.type(within(sheet).getByRole("textbox", { name: "Write an answer" }), "Use the overlap years.");
+    await user.click(within(sheet).getByRole("button", { name: "Post answer" }));
+    expect(screen.queryByRole("dialog")).toBeNull(); // closes at once: the answer is shown optimistically
     expect(await screen.findByText("Use the overlap years.")).toBeInTheDocument();
     const replyButtons = screen.getAllByRole("button", { name: "Reply" });
     await user.click(replyButtons[0]!);
@@ -103,9 +107,13 @@ describe("Question thread", () => {
     setMockQuestions({ answerError: "you can't post in this thread" });
     const user = userEvent.setup();
     render(<QuestionPage />);
-    await user.type(await screen.findByRole("textbox", { name: "Write an answer" }), "hello");
+    await user.click(await screen.findByRole("button", { name: /Write an answer/ }));
+    await user.type(screen.getByRole("textbox", { name: "Write an answer" }), "hello");
     await user.click(screen.getByRole("button", { name: "Post answer" }));
+    // rolled back: the sheet reopens with the text kept and the server's reason
     expect(await screen.findByRole("alert")).toHaveTextContent("you can't post in this thread");
+    expect(screen.getByRole("textbox", { name: "Write an answer" })).toHaveValue("hello");
+    expect(screen.queryByText(/posting…/)).toBeNull();
   });
 
   it("the asker can accept an answer, which is pinned and marked", async () => {
@@ -120,7 +128,8 @@ describe("Question thread", () => {
     const spy = vi.spyOn(questions, "reportPost");
     render(<QuestionPage />);
     await screen.findByRole("heading", { level: 1 });
-    await user.click(screen.getAllByRole("button", { name: "Report" })[1]!);
+    await user.click(screen.getAllByRole("button", { name: /More actions for this answer/ })[0]!);
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Report" }));
     await user.click(screen.getByRole("button", { name: "Send report" }));
     expect(spy).toHaveBeenCalledWith("p_bloom1", "spam", "");
     expect(await screen.findByRole("status")).toHaveTextContent(/Reported/);
@@ -134,9 +143,10 @@ describe("Ask", () => {
     await user.type(await screen.findByLabelText("Question"), "Correcting sensor drift for bloom timing data?");
     expect(await screen.findByRole("complementary", { name: "Similar questions" }, { timeout: 2000 })).toBeInTheDocument();
     await user.type(screen.getByLabelText("Add a research field"), "Oceanography{Enter}");
-    await user.selectOptions(await screen.findByLabelText("Community"), "replication");
+    await user.click(await screen.findByRole("button", { name: /Community/ }));
+    await user.click(within(screen.getByRole("dialog", { name: "Post in" })).getByRole("radio", { name: /a\/replication/ }));
     expect(await screen.findByText(/Rules of a\/replication/)).toBeInTheDocument();
-    await user.click(screen.getByRole("checkbox", { name: /Ask anonymously/ }));
+    await user.click(screen.getByRole("switch", { name: /Ask anonymously/ }));
     const spy = vi.spyOn(questions, "ask");
     await user.click(screen.getByRole("button", { name: "Post question" }));
     await waitFor(() => expect(nav.push).toHaveBeenCalledWith(expect.stringMatching(/^\/questions\/q_new/)));
@@ -149,6 +159,6 @@ describe("Body", () => {
     const { container } = render(<Body text={"<img src=x onerror=alert(1)>\n```\nx = 1\n```\nafter"} />);
     expect(container.querySelector("img")).toBeNull();
     expect(container.textContent).toContain("<img src=x onerror=alert(1)>");
-    expect(container.querySelector("pre code")?.textContent).toBe("x = 1\n");
+    expect(container.querySelector("pre code")?.textContent).toBe("x = 1");
   });
 });

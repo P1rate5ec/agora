@@ -1,0 +1,91 @@
+"use client";
+// Writing answers and replies: a composer (with the anonymous toggle and what it means) that lives in a BottomSheet
+// on phones and a centred dialog on desktop.
+import { useState, type FormEvent } from "react";
+import { BottomSheet } from "@/components/kit";
+import { errText } from "./parts";
+
+/** What "anonymous" means, said the same way everywhere a member can post anonymously. */
+export const ANON_HINT = "Your name is hidden from everyone. Moderators can still see it if the post is reported.";
+
+export function Composer({ placeholder, submitLabel, maxLength, allowAnonymous, initial = "", initialAnon = false, initialError = null,
+  onSubmit, onCancel, autoFocus, formId }: {
+  placeholder: string; submitLabel: string; maxLength: number; allowAnonymous?: boolean; initial?: string; initialAnon?: boolean;
+  initialError?: string | null; onSubmit: (body: string, anonymous: boolean) => Promise<void> | void; onCancel?: () => void;
+  autoFocus?: boolean; formId?: string;
+}) {
+  const [body, setBody] = useState(initial);
+  const [anon, setAnon] = useState(initialAnon);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(initialError);
+  const [tried, setTried] = useState(false);
+  const left = maxLength - body.length;
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setTried(true);
+    if (!body.trim()) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await onSubmit(body.trim(), anon);
+    } catch (ex) {
+      setErr(errText(ex, "That did not post. Try again."));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form id={formId} className="q-composer" onSubmit={submit}>
+      <textarea aria-label={placeholder} placeholder={placeholder} maxLength={maxLength} value={body} autoFocus={autoFocus}
+        rows={Math.min(12, Math.max(4, body.split("\n").length + 1))} onChange={(e) => setBody(e.target.value)}
+        aria-invalid={tried && !body.trim() ? true : undefined}
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.currentTarget.form?.requestSubmit(); }} />
+      {tried && !body.trim() && <p className="q-field-err small">Write something first.</p>}
+      <div className="q-composer-meta small">
+        <span className="muted">Put code between ``` lines.</span>
+        <span className={left < 100 ? "q-warn" : "muted"} aria-hidden="true">{left.toLocaleString()}</span>
+      </div>
+      {allowAnonymous && (
+        <label className="q-switch">
+          <input type="checkbox" role="switch" checked={anon} onChange={(e) => setAnon(e.target.checked)} />
+          <span className="q-switch-track" aria-hidden="true" />
+          <span className="q-switch-text"><span>Post anonymously</span><span className="small muted">{ANON_HINT}</span></span>
+        </label>
+      )}
+      {err && <p role="alert" className="alert alert-error small">{err}</p>}
+      <div className="q-composer-acts">
+        {onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>}
+        <button type="submit" className="btn btn-primary" disabled={busy || !body.trim()}>{busy ? "Posting…" : submitLabel}</button>
+      </div>
+    </form>
+  );
+}
+
+/** A composer in a sheet. The text typed so far is kept in memory (this tab only, never stored) while the sheet is
+ * closed without posting, so a stray swipe does not lose an answer. */
+const drafts = new Map<string, string>();
+
+export function ComposerSheet({ open, onClose, title, description, draftKey, error, anonymous, ...rest }: {
+  open: boolean; onClose: () => void; title: string; description?: string; draftKey: string; error?: string | null; anonymous?: boolean;
+  placeholder: string; submitLabel: string; maxLength: number; allowAnonymous?: boolean; initial?: string;
+  onSubmit: (body: string, anonymous: boolean) => Promise<void> | void;
+}) {
+  const close = () => { onClose(); };
+  return (
+    <BottomSheet open={open} onClose={close} title={title} description={description} width={640}>
+      <div onInput={(e) => {
+        const t = e.target as HTMLElement;
+        if (t instanceof HTMLTextAreaElement) drafts.set(draftKey, t.value);
+      }}>
+        <Composer {...rest} key={draftKey + String(open)} initial={rest.initial ?? drafts.get(draftKey) ?? ""} initialAnon={anonymous}
+          initialError={error ?? null} autoFocus onCancel={close}
+          onSubmit={async (body, anon) => { drafts.delete(draftKey); await rest.onSubmit(body, anon); }} />
+      </div>
+    </BottomSheet>
+  );
+}
+
+/** Forget a draft after it was posted. */
+export const clearDraft = (key: string) => { drafts.delete(key); };
+/** Put a draft back (the post failed), so the sheet reopens with the text. */
+export const restoreDraft = (key: string, text: string) => { drafts.set(key, text); };

@@ -45,11 +45,11 @@ export default function RequestCommunityPage() {
   }
 
   return (
-    <div className="stack narrow">
-      <Link href="/questions" className="small">← Questions</Link>
-      <PageHeader title="Request a community" subtitle="Communities gather questions on one subject so people find each other. Agora staff review every request before it goes live." />
-      {sent && <p role="status" className="alert">Sent. {communityLabel(sent)} is waiting for review; you&apos;ll get a notification when staff decide. You will be its owner.</p>}
-      <form className="stack q-ask" onSubmit={submit} aria-label="Request a community">
+    <div className="q-ask-page">
+      <Link href="/questions/communities" className="q-back small">← Communities</Link>
+      <PageHeader title="Request a community" topBarTitle="New community" subtitle="Communities gather questions on one subject so people find each other. Agora staff review every request before it goes live." />
+      {sent && <p role="status" className="alert q-sent">Sent. {communityLabel(sent)} is waiting for review; you&apos;ll get a notification when staff decide. You will be its owner.</p>}
+      <form className="q-ask" onSubmit={submit} aria-label="Request a community" noValidate>
         <div className="field">
           <label htmlFor="c-name">Name</label>
           <input id="c-name" value={name} maxLength={80} required placeholder="e.g. Kelp aquaculture" onChange={(e) => setName(e.target.value)} />
@@ -59,7 +59,7 @@ export default function RequestCommunityPage() {
           <div className="q-slug"><span className="muted">a/</span>
             <input id="c-slug" value={address} maxLength={40} placeholder="kelp-aquaculture"
               onChange={(e) => { setTouched(true); setSlug(e.target.value.toLowerCase()); }} /></div>
-          <span className="hint">3 to 40 lower-case letters, digits or hyphens. It can&apos;t be changed later.</span>
+          <span className="hint">3 to 40 lower-case letters, digits or hyphens. It can&apos;t be changed later.{address && <> Members will find it at <strong>{communityLabel(address)}</strong>.</>}</span>
         </div>
         <div className="field">
           <label htmlFor="c-desc">What it is for</label>
@@ -77,14 +77,15 @@ export default function RequestCommunityPage() {
           <input id="c-fields" value={fields} maxLength={200} placeholder="e.g. Phycology, Aquaculture" onChange={(e) => setFields(e.target.value)} />
         </div>
         {err && <p role="alert" className="alert alert-error">{err}</p>}
-        <div className="row"><button type="submit" className="btn btn-primary" disabled={busy}>Send for review</button></div>
+        <p className="hint">Agora staff read every request, usually within a few days. You become its owner and can add admins.</p>
+        <div className="q-ask-acts"><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Sending…" : "Send for review"}</button></div>
       </form>
       {requests.length > 0 && (
         <section className="stack" aria-label="Your requests">
           <h2 className="section-h">Your requests</h2>
-          <ul className="plain stack">
+          <ul className="plain q-dir-list">
             {requests.map((c) => (
-              <li key={c.slug} className="card small">
+              <li key={c.slug} className="q-dir-card is-waiting small">
                 <strong>{communityLabel(c.slug)}</strong> · {c.name} · {c.status === "pending" ? "waiting for review" : c.status}
                 {c.review_note && <p className="muted">Note from Agora staff: {c.review_note}</p>}
               </li>

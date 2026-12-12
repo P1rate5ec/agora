@@ -1,6 +1,7 @@
 /** Mock of services/agora/modules/questions/router.py: a small believable forum. Enough of the server's behaviour to
  * try every screen (sorts, votes, accept, nested replies, communities); the real rules live on the server.
- * Tests: setMockQuestions({ answerError }) makes POST /posts answer 403 with that text (younger-member rule). */
+ * Tests: setMockQuestions({ answerError }) makes POST /posts answer 403 with that text (younger-member rule);
+ * { listError } makes GET /questions fail; { voteError } makes every vote fail (to try the optimistic rollback). */
 import type { Author, Post, QuestionBrief, QuestionFull, Vote } from "../questions";
 import { communitiesMock, communityOf, isAdmin, isBanned, joined, resetCommunities } from "./questionsCommunities";
 
@@ -19,7 +20,7 @@ const H = 3600_000;
 const slug = (f: string) => f.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 let qs: MQ[] = [];
 let ps: MP[] = [];
-let opts: { answerError?: string } = {};
+let opts: { answerError?: string; listError?: string; voteError?: string } = {};
 let n = 0;
 
 export function resetQuestions(): void {
@@ -47,6 +48,13 @@ export function resetQuestions(): void {
       body: "Two was enough for us, three is safer." },
     { id: "p_imex1", q: "q_imex", author: "u_ada", anonymous: false, parent: null, depth: 0, kind: "answer", created: now - 20 * H, votes: {}, status: "visible",
       body: "Use KenCarp4 from OrdinaryDiffEq with the reaction term as the stiff part." },
+    // A deep back-and-forth (depth 1..8) so the thread layout can be checked at 320px.
+    ...[
+      "Does that keep the splitting error second order?", "Yes, it is an additive Runge-Kutta method of order 4.",
+      "What tolerance did you use?", "abstol 1e-8, reltol 1e-6 worked for us.", "Did you need a custom Jacobian?",
+      "No, the sparsity detection was enough.", "Thanks, that also fixed my dt problem.", "Glad it helped.",
+    ].map((text, i): MP => ({ id: `p_imex_d${i + 1}`, q: "q_imex", author: i % 2 ? "u_ada" : i === 6 ? "u_kwame" : "u_lin", anonymous: i === 4,
+      parent: i === 0 ? "p_imex1" : `p_imex_d${i}`, depth: i + 1, kind: "reply", created: now - (19 - i) * H, votes: {}, status: "visible", body: text })),
   ];
 }
 resetQuestions();
@@ -105,6 +113,7 @@ export function questionsMock(method: string, path: string, body: unknown, me: s
   const findQ = (id: string) => qs.find((q) => q.id === id && q.status !== "deleted");
   let r: RegExpMatchArray | null;
   if (method === "GET" && path === "/questions") {
+    if (opts.listError) return err(500, opts.listError);
     let list = qs.filter((q) => q.status !== "deleted");
     const field = String(query.field ?? ""), tag = String(query.tag ?? ""), text = String(query.q ?? "").toLowerCase();
     if (query.scope === "mine") list = list.filter((q) => q.author === me);
@@ -161,6 +170,7 @@ export function questionsMock(method: string, path: string, body: unknown, me: s
   if ((r = m(/^\/questions\/posts\/([^/]+)\/vote$/)) && method === "PUT") {
     const p = ps.find((x) => x.id === r![1]);
     if (!p) return err(404, "post not found");
+    if (opts.voteError) return err(503, opts.voteError);
     p.votes[me] = b.value as Vote;
     return ok({ target_id: p.id, score: postScore(p), my_vote: b.value });
   }
@@ -179,7 +189,7 @@ export function questionsMock(method: string, path: string, body: unknown, me: s
     case "GET ": return ok(full(q, me, { comment_sort: (query.sort as QuestionFull["comment_sort"]) ?? "best" }));
     case "PATCH ": Object.assign(q, { title: b.title ?? q.title, body: b.body ?? q.body, fields: b.fields ?? q.fields, tags: b.tags ?? q.tags }); return ok(full(q, me));
     case "DELETE ": q.status = "deleted"; return ok(null);
-    case "PUT vote": q.votes[me] = b.value as Vote; return ok({ target_id: q.id, score: brief(q, me).score, my_vote: b.value });
+    case "PUT vote": if (opts.voteError) return err(503, opts.voteError); q.votes[me] = b.value as Vote; return ok({ target_id: q.id, score: brief(q, me).score, my_vote: b.value });
     case "PUT accept": q.accepted = (b.post_id as string | null) ?? null; return ok(full(q, me));
     case "PUT follow": if (b.on) q.following.add(me); else q.following.delete(me); return ok({ question_id: q.id, following: !!b.on });
     case "POST close": q.status = b.on ? "closed" : "open"; return ok(full(q, me));

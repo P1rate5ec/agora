@@ -1,113 +1,111 @@
 "use client";
-// Communities (a/<slug>, Agora's subreddits): the header shown when a list is filtered to one, and the rail of the
-// member's own and popular communities. Every community is approved by Agora staff before it goes live.
+// Communities (a/<slug>, Agora's subreddits): the header shown when a list is filtered to one, an optimistic Join
+// button, and the desktop rail of the member's own and popular communities. Agora staff approve every community.
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { communityLabel, questions, type CommunityCard } from "@/lib/api/questions";
 import { useQuery } from "@/lib/useApi";
 import { invalidate } from "@/lib/queryCache";
+import { BottomSheet, ErrorState, pop, Skeleton, SkeletonGroup, SkeletonShape, toast } from "@/components/kit";
 import { Body, errText } from "./parts";
 
-const members = (n?: number) => `${n ?? 0} member${n === 1 ? "" : "s"}`;
+export const members = (n?: number) => `${(n ?? 0).toLocaleString()} member${n === 1 ? "" : "s"}`;
 
-export function CommunityHeader({ slug }: { slug: string }) {
-  const c = useQuery(["questions", "community", slug], () => questions.community(slug));
+/** Join / Leave, optimistic: flips at once, rolls back with a toast if the server says no. */
+export function JoinButton({ slug, joined, count, onCount, small, name }: {
+  slug: string; joined: boolean; count?: number; onCount?: (n: number) => void; small?: boolean; name?: string;
+}) {
+  const [on, setOn] = useState(joined);
   const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [showRules, setShowRules] = useState(false);
-  if (c.error) return <p role="alert" className="alert alert-error small">This community is not available.</p>;
-  if (!c.data) return null;
-  const x = c.data;
+  const ref = useRef<HTMLButtonElement>(null);
   async function toggle() {
+    const next = !on;
+    setOn(next);
+    onCount?.((count ?? 0) + (next ? 1 : -1));
+    if (next) pop(ref.current);
     setBusy(true);
-    setErr(null);
     try {
-      await questions.join(x.slug, !x.joined);
+      const r = await questions.join(slug, next);
+      onCount?.(r.members);
       invalidate(["questions"]);
     } catch (e) {
-      setErr(errText(e, "That did not work. Try again."));
+      setOn(!next);
+      onCount?.(count ?? 0);
+      toast({ message: errText(e, next ? "Could not join. Try again." : "Could not leave. Try again."), tone: "error" });
     } finally {
       setBusy(false);
     }
   }
   return (
-    <section className="card q-community-head stack" aria-labelledby="q-community-name">
-      <div className="spread">
-        <div>
+    <button ref={ref} type="button" className={`btn${small ? " btn-sm" : ""}${on ? " q-joined" : " btn-primary"}`} disabled={busy}
+      aria-pressed={on} aria-label={name ? `${on ? "Joined" : "Join"} ${name}` : undefined} onClick={toggle}>
+      {on ? "Joined" : "Join"}
+    </button>
+  );
+}
+
+export function CommunityHeader({ slug }: { slug: string }) {
+  const c = useQuery(["questions", "community", slug], () => questions.community(slug));
+  const [rules, setRules] = useState(false);
+  const [count, setCount] = useState<number | null>(null);
+  if (c.error) return <ErrorState message="This community is not available." onRetry={c.reload} compact />;
+  if (!c.data) {
+    return (
+      <SkeletonGroup label="Loading community">
+        <SkeletonShape variant="block" height={112} />
+      </SkeletonGroup>
+    );
+  }
+  const x = c.data;
+  return (
+    <section className="q-community-head" aria-labelledby="q-community-name">
+      <div className="q-community-top">
+        <div className="q-community-id">
+          <span className="q-community-slug">{communityLabel(x.slug)}</span>
           <h2 id="q-community-name" className="q-community-name">{x.name}</h2>
-          <p className="small muted">{communityLabel(x.slug)} · {members(x.members)}{x.status !== "approved" && <> · <strong>{x.status === "pending" ? "waiting for Agora staff" : x.status}</strong></>}</p>
+          <p className="small muted">{communityLabel(x.slug)} · {members(count ?? x.members)}
+            {x.status !== "approved" && <> · <strong>{x.status === "pending" ? "waiting for Agora staff" : x.status}</strong></>}</p>
         </div>
-        {x.status === "approved" && (
-          <button type="button" className={`btn btn-sm${x.joined ? "" : " btn-primary"}`} disabled={busy} onClick={toggle}
-            aria-pressed={x.joined}>{x.joined ? "Joined" : "Join"}</button>
-        )}
+        {x.status === "approved" && <JoinButton key={String(x.joined)} slug={x.slug} joined={x.joined} count={count ?? x.members} onCount={setCount} small />}
       </div>
-      {x.description && <p className="small">{x.description}</p>}
-      {x.role && (
-        <p className="small q-admin-note">You are {x.role === "owner" ? "the owner" : "an admin"} of this community.{" "}
-          <Link href={`/questions/communities/${encodeURIComponent(x.slug)}`}>Manage</Link></p>
-      )}
-      {x.banned && <p className="small alert">The community&apos;s admins banned you from posting here. You can still read it.</p>}
-      {x.rules && (
-        <div>
-          <button type="button" className="btn btn-ghost btn-sm" aria-expanded={showRules} onClick={() => setShowRules(!showRules)}>
-            {showRules ? "Hide rules" : "Community rules"}
-          </button>
-          {showRules && <Body text={x.rules} className="q-body small" />}
-        </div>
-      )}
+      {x.description && <p className="q-community-desc">{x.description}</p>}
+      <div className="q-community-links small">
+        {x.rules && <button type="button" className="q-linkbtn" aria-haspopup="dialog" onClick={() => setRules(true)}>Community rules</button>}
+        {x.role && <Link href={`/questions/communities/${encodeURIComponent(x.slug)}`} className="q-linkbtn">Manage · you are {x.role === "owner" ? "the owner" : "an admin"}</Link>}
+      </div>
+      {x.banned && <p className="small alert alert-warning">The community&apos;s admins banned you from posting here. You can still read it.</p>}
       {x.review_note && x.status !== "approved" && <p className="small muted">Note from Agora staff: {x.review_note}</p>}
-      {err && <p role="alert" className="alert alert-error small">{err}</p>}
+      <BottomSheet open={rules} onClose={() => setRules(false)} title={`Rules of ${communityLabel(x.slug)}`}
+        description="These add to Agora's own rules; they can't loosen them.">
+        <Body text={x.rules} className="q-body q-rules-body" />
+      </BottomSheet>
     </section>
   );
 }
 
-export function CommunityRail({ active, onPick, compact }: { active: string; onPick: (slug: string) => void; compact?: boolean }) {
+const live = (x: CommunityCard) => (x.status ?? "approved") === "approved";
+
+/** Desktop side rail: your communities, popular ones, and how communities work. */
+export function CommunityRail({ active, onPick }: { active: string; onPick: (slug: string) => void }) {
   const c = useQuery(["questions", "communities"], () => questions.communities());
-  const [err, setErr] = useState<string | null>(null);
-  async function join(card: CommunityCard) {
-    setErr(null);
-    try {
-      await questions.join(card.slug, !card.joined);
-      invalidate(["questions"]);
-    } catch (e) {
-      setErr(errText(e, "That did not work. Try again."));
-    }
-  }
-  if (!c.data) return null;
-  const live = (x: CommunityCard) => (x.status ?? "approved") === "approved";
-  const all = [...c.data.home.filter(live), ...c.data.popular];
-  if (compact) {
-    return (
-      <nav className="q-chips" aria-label="Communities" data-scroll-x="">
-        {all.map((x) => (
-          <button key={x.slug} type="button" className={`tag${active === x.slug ? " tag-accent" : ""}`} aria-pressed={active === x.slug}
-            onClick={() => onPick(active === x.slug ? "" : x.slug)}>{communityLabel(x.slug)}</button>
-        ))}
-        <Link className="tag" href="/questions/communities/new">+ Request a community</Link>
-      </nav>
-    );
-  }
+  if (c.error) return <ErrorState message={c.error} onRetry={c.reload} compact />;
+  if (!c.data) return <Skeleton variant="line" lines={6} label="Loading communities" />;
   const row = (x: CommunityCard) => (
-    <li key={x.slug} className="spread q-rail-row">
+    <li key={x.slug} className="q-rail-row">
       {live(x) ? (
         <button type="button" className={`q-rail-link${active === x.slug ? " q-active" : ""}`} aria-pressed={active === x.slug}
           onClick={() => onPick(active === x.slug ? "" : x.slug)} title={x.description || x.name}>
-          {communityLabel(x.slug)} <span className="muted small">{members(x.members)}</span>
+          <span className="q-rail-name">{communityLabel(x.slug)}</span> <span className="muted small">{members(x.members)}</span>
         </button>
       ) : (
         <span className="q-rail-link small muted">{communityLabel(x.slug)} · {x.status === "pending" ? "in review" : x.status}</span>
       )}
-      {live(x) && !x.role && (
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => join(x)} aria-label={`${x.joined ? "Leave" : "Join"} ${communityLabel(x.slug)}`}>
-          {x.joined ? "Leave" : "Join"}
-        </button>
-      )}
-      {x.role && <span className="tag small" title="You run this community">{x.role}</span>}
+      {live(x) && !x.role && <JoinButton key={String(x.joined)} slug={x.slug} joined={x.joined} small name={communityLabel(x.slug)} />}
+      {x.role && <span className="q-role" title="You run this community">{x.role}</span>}
     </li>
   );
   return (
-    <div className="stack">
+    <div className="stack q-rail-inner">
       <section>
         <h2 className="section-h">Your communities</h2>
         {c.data.home.length ? <ul className="plain">{c.data.home.map(row)}</ul>
@@ -119,10 +117,12 @@ export function CommunityRail({ active, onPick, compact }: { active: string; onP
           <ul className="plain">{c.data.popular.map(row)}</ul>
         </section>
       )}
-      <Link className="btn btn-sm" href="/questions/communities/new">Request a community</Link>
+      <div className="row">
+        <Link className="btn btn-sm" href="/questions/communities">Browse all</Link>
+        <Link className="btn btn-sm btn-ghost" href="/questions/communities/new">Request one</Link>
+      </div>
       <p className="small muted">Agora staff review every community before it goes live. Each one has its own admins.</p>
       <p className="small muted">Only members see questions. Ask anonymously if you prefer: your name is hidden, and safety rules still apply.</p>
-      {err && <p role="alert" className="alert alert-error small">{err}</p>}
     </div>
   );
 }

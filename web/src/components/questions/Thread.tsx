@@ -1,98 +1,59 @@
 "use client";
-// A Reddit-style comment tree: each post has a thread line you can click to collapse its whole subtree, vote arrows,
-// and Reply / Edit / Delete / Report / Accept actions as the server's `can` flags allow.
-import { useState, type FormEvent } from "react";
+// A Reddit-style comment tree. Each post has a thin rail on its left: tap it to collapse the whole branch. Indentation
+// stops growing after a few levels (so depth 8 stays readable on a 320px phone), and from CONTINUE_AT on a branch
+// opens on its own ("Continue this thread"). Actions: vote pill, Reply, Accept (for the asker), and a More sheet.
+import { useState } from "react";
 import { questions, type Post, type QuestionFull } from "@/lib/api/questions";
-import { ConfirmButton } from "@/components/Confirm";
-import { AuthorLine, Body, ReportForm, VoteArrows, errText } from "./parts";
-import { ModTools } from "./ModTools";
+import { IconButton } from "@/components/kit";
+import { AuthorLine, Body, VotePill } from "./parts";
 
-/** On phones, replies from this depth on stop indenting further so deep threads stay readable at 320px. */
-const FLAT_FROM = 4;
+/** Levels below the thread root at which a branch is opened on its own instead of indenting further. */
+export const CONTINUE_AT = 6;
 
-export function Composer({ placeholder, submitLabel, maxLength, allowAnonymous, initial = "", onSubmit, onCancel, autoFocus }: {
-  placeholder: string; submitLabel: string; maxLength: number; allowAnonymous?: boolean; initial?: string;
-  onSubmit: (body: string, anonymous: boolean) => Promise<void>; onCancel?: () => void; autoFocus?: boolean;
-}) {
-  const [body, setBody] = useState(initial);
-  const [anon, setAnon] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!body.trim()) return;
-    setBusy(true);
-    setErr(null);
-    try {
-      await onSubmit(body.trim(), anon);
-      setBody("");
-    } catch (ex) {
-      setErr(errText(ex, "That did not post. Try again."));
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <form className="q-composer stack" onSubmit={submit}>
-      <textarea aria-label={placeholder} placeholder={placeholder} maxLength={maxLength} value={body} autoFocus={autoFocus}
-        rows={body.split("\n").length > 3 ? 6 : 3} onChange={(e) => setBody(e.target.value)} />
-      <div className="spread">
-        {allowAnonymous ? (
-          <label className="check small"><input type="checkbox" checked={anon} onChange={(e) => setAnon(e.target.checked)} /> Post anonymously</label>
-        ) : <span />}
-        <span className="row">
-          <span className="small muted" aria-hidden="true">{body.length}/{maxLength}</span>
-          {onCancel && <button type="button" className="btn btn-sm btn-ghost" onClick={onCancel}>Cancel</button>}
-          <button type="submit" className="btn btn-sm btn-primary" disabled={busy || !body.trim()}>{submitLabel}</button>
-        </span>
-      </div>
-      {err && <p role="alert" className="alert alert-error small">{err}</p>}
-    </form>
-  );
-}
+export type PostAction = "reply" | "more";
 
-function countAll(p: Post): number {
+export function countAll(p: Post): number {
   return p.replies.reduce((n, r) => n + 1 + countAll(r), 0);
 }
 
-export function PostNode({ post, q, onChange }: { post: Post; q: QuestionFull; onChange: (next: QuestionFull | null) => void }) {
+export function findPost(list: Post[], id: string): Post | null {
+  for (const p of list) {
+    if (p.id === id) return p;
+    const hit = findPost(p.replies, id);
+    if (hit) return hit;
+  }
+  return null;
+}
+
+const More = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="4" cy="10" r="1.7" /><circle cx="10" cy="10" r="1.7" /><circle cx="16" cy="10" r="1.7" /></svg>;
+
+export function PostNode({ post, q, level, flash, onAction, onAccept, onContinue }: {
+  post: Post; q: QuestionFull; level: number; flash?: string | null;
+  onAction: (kind: PostAction, post: Post) => void; onAccept: (post: Post) => void; onContinue: (post: Post) => void;
+}) {
   const [collapsed, setCollapsed] = useState(false);
-  const [mode, setMode] = useState<"none" | "reply" | "edit" | "report">("none");
-  const [note, setNote] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const gone = post.status !== "visible";
+  const pending = post.id.startsWith("tmp-");
   const hidden = countAll(post);
   const label = post.kind === "answer" ? "answer" : "reply";
-
-  async function run(fn: () => Promise<QuestionFull | null | void>) {
-    setErr(null);
-    try {
-      const next = await fn();
-      onChange(next ?? null);
-    } catch (e) {
-      setErr(errText(e, "That did not work. Try again."));
-    }
-  }
+  const cls = ["q-post", post.accepted && "q-accepted", collapsed && "q-collapsed", pending && "is-pending", flash === post.id && "is-new",
+    level >= 2 && "lv-2", level >= 4 && "lv-4"].filter(Boolean).join(" ");
 
   return (
-    <li id={`p-${post.id}`} className={`q-post${post.accepted ? " q-accepted" : ""}${collapsed ? " q-collapsed" : ""}`}
-      data-flat={post.depth >= FLAT_FROM ? "" : undefined}>
+    <li id={`p-${post.id}`} className={cls} aria-busy={pending || undefined}>
       <button type="button" className="q-line" aria-label={`${collapsed ? "Expand" : "Collapse"} this ${label} and its replies`}
         aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)} />
       <div className="q-post-main">
+        <div className="q-post-self">
         <div className="q-post-head">
-          <button type="button" className="q-toggle small" aria-hidden="true" tabIndex={-1} onClick={() => setCollapsed(!collapsed)}>
-            {collapsed ? "[+]" : "[–]"}
-          </button>
           <AuthorLine author={gone && !post.mine ? null : post.author} at={post.created_at} edited={post.edited_at}>
-            {post.accepted && <span className="tag tag-accent">Accepted answer</span>}
-            {!gone && <span className="small muted">· {post.score} point{Math.abs(post.score) === 1 ? "" : "s"}</span>}
+            {post.accepted && <span className="q-badge is-solved">Accepted answer</span>}
+            {collapsed && <span className="small muted">· {post.score} point{Math.abs(post.score) === 1 ? "" : "s"}</span>}
             {collapsed && hidden > 0 && <span className="small muted">· {hidden} repl{hidden === 1 ? "y" : "ies"} hidden</span>}
+            {pending && <span className="small muted">· posting…</span>}
           </AuthorLine>
         </div>
-        {!collapsed && (
-          <>
-            {post.status === "deleted" ? <p className="muted small">[deleted]</p>
+        {collapsed ? null : post.status === "deleted" ? <p className="muted small q-gone">[deleted]</p>
               : post.status === "removed" ? (
                 <div className="stack" style={{ gap: 4 }}>
                   <p className="alert alert-warning small">{post.mine
@@ -100,49 +61,41 @@ export function PostNode({ post, q, onChange }: { post: Post; q: QuestionFull; o
                     : <>Removed{post.removed_reason ? `: ${post.removed_reason}` : ""}. Only you and the other admins see it.</>}</p>
                   <Body text={post.body} />
                 </div>
-              ) : mode === "edit" ? (
-                <Composer placeholder="Edit your post" submitLabel="Save" maxLength={post.kind === "reply" ? 2000 : 10000} initial={post.body} autoFocus
-                  onCancel={() => setMode("none")} onSubmit={async (body) => { onChange(await questions.editPost(post.id, body)); setMode("none"); }} />
               ) : <Body text={post.body} />}
-            {!gone && (
-              <div className="q-actions row">
-                <VoteArrows horizontal score={post.score} myVote={post.my_vote} disabled={!post.can.vote} label={`this ${label}`}
-                  onVote={(v) => questions.votePost(post.id, v)} />
-                {post.can.reply && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode(mode === "reply" ? "none" : "reply")}>Reply</button>}
-                {post.can.accept && (
-                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => run(() => questions.accept(q.id, post.accepted ? null : post.id))}>
-                    {post.accepted ? "Unaccept" : "Accept answer"}
-                  </button>
+            {!collapsed && !pending && (
+              <div className="q-post-acts">
+                {!gone && (
+                  <VotePill score={post.score} myVote={post.my_vote} disabled={!post.can.vote} label={`this ${label}`}
+                    onVote={(v) => questions.votePost(post.id, v)} />
                 )}
-                {post.can.edit && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode(mode === "edit" ? "none" : "edit")}>Edit</button>}
-                {post.can.delete && (
-                  <ConfirmButton label="Delete" question="Delete this for good? The text is erased, not archived." yesLabel="Delete"
-                    className="btn-sm btn-ghost" onConfirm={() => run(async () => { await questions.removePost(post.id); return questions.get(q.id, q.comment_sort); })} />
+                {!gone && post.can.reply && (
+                  <button type="button" className="q-act press" onClick={() => onAction("reply", post)}>Reply</button>
                 )}
-                {!post.mine && <button type="button" className="btn btn-ghost btn-sm" onClick={() => setMode(mode === "report" ? "none" : "report")}>Report</button>}
+                {!gone && post.can.accept && (
+                  <button type="button" className={`q-act press${post.accepted ? " is-accepted" : ""}`} aria-pressed={post.accepted}
+                    onClick={() => onAccept(post)}>{post.accepted ? "Unaccept" : "Accept answer"}</button>
+                )}
+                {(!gone || post.can.moderate || post.can.delete) && (
+                  <IconButton label={`More actions for this ${label}`} icon={More} className="q-more-btn" aria-haspopup="dialog"
+                    onClick={() => onAction("more", post)} />
+                )}
               </div>
             )}
-            {post.can.moderate && q.community && (
-              <div className="q-actions row">
-                <ModTools slug={q.community.slug} kind="post" targetId={post.id} removed={post.status === "removed"}
-                  onDone={() => run(() => questions.get(q.id, q.comment_sort))} />
-              </div>
-            )}
-            {mode === "reply" && (
-              <Composer placeholder={`Reply to this ${label}`} submitLabel="Reply" maxLength={2000} allowAnonymous autoFocus
-                onCancel={() => setMode("none")}
-                onSubmit={async (body, anonymous) => { onChange(await questions.post(q.id, { body, parent_id: post.id, kind: "reply", anonymous })); setMode("none"); }} />
-            )}
-            {mode === "report" && (
-              <ReportForm onSend={(r, d) => questions.reportPost(post.id, r, d)} onDone={(m) => { setNote(m); setMode("none"); }} />
-            )}
-            {note && <p role="status" className="small muted">{note}</p>}
-            {err && <p role="alert" className="alert alert-error small">{err}</p>}
-            {post.replies.length > 0 && (
+        </div>
+        {!collapsed && (
+          <>
+            {post.replies.length > 0 && (level + 1 >= CONTINUE_AT ? (
+              <button type="button" className="q-continue press" onClick={() => onContinue(post)}>
+                Continue this thread <span aria-hidden="true">→</span>
+                <span className="small muted"> {hidden} more repl{hidden === 1 ? "y" : "ies"}</span>
+              </button>
+            ) : (
               <ul className="q-tree" aria-label={`Replies to this ${label}`}>
-                {post.replies.map((r) => <PostNode key={r.id} post={r} q={q} onChange={onChange} />)}
+                {post.replies.map((r) => (
+                  <PostNode key={r.id} post={r} q={q} level={level + 1} flash={flash} onAction={onAction} onAccept={onAccept} onContinue={onContinue} />
+                ))}
               </ul>
-            )}
+            ))}
           </>
         )}
       </div>

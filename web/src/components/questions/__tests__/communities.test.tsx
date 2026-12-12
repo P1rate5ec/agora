@@ -36,7 +36,8 @@ describe("Communities", () => {
     const head = await screen.findByRole("region", { name: "Julia numerics" });
     expect(within(head).getByText(/a\/julia-numerics · 2 members/)).toBeInTheDocument();
     await user.click(within(head).getByRole("button", { name: "Community rules" }));
-    expect(within(head).getByText(/Stay on topic/)).toBeInTheDocument();
+    expect(within(screen.getByRole("dialog", { name: /Rules of a\/julia-numerics/ })).getByText(/Stay on topic/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Close" }));
     const spy = vi.spyOn(questions, "join");
     await user.click(within(head).getByRole("button", { name: "Join" }));
     expect(spy).toHaveBeenCalledWith("julia-numerics", true);
@@ -72,17 +73,24 @@ describe("Communities", () => {
     render(<QuestionPage />);
     await screen.findByRole("heading", { level: 1 });
     const ban = vi.spyOn(questions, "ban");
-    await user.click(screen.getAllByRole("button", { name: "Ban from a/replication" })[0]!);
+    await user.click(screen.getByRole("button", { name: "More actions for this question" }));
+    await user.click(screen.getByRole("button", { name: "Ban from a/replication" }));
     await user.type(screen.getByLabelText(/Reason/), "Repeated spam");
     await user.click(screen.getByRole("button", { name: "Ban" }));
+    expect(ban).not.toHaveBeenCalled(); // a ban asks first
+    await user.click(screen.getByRole("button", { name: "Yes, ban" }));
     expect(ban).toHaveBeenCalledWith("replication", "question", "q_anon", "Repeated spam");
     expect(await screen.findByText(/can no longer post in a\/replication/)).toBeInTheDocument();
   });
 
   it("members who are not admins get no admin tools", async () => {
+    const user = userEvent.setup();
     render(<QuestionPage />); // q_bloom in a/ocean-color
     await screen.findByRole("heading", { level: 1 });
+    await user.click(screen.getByRole("button", { name: "More actions for this question" }));
+    expect(screen.getByRole("button", { name: "Report" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Ban from/ })).toBeNull();
+    expect(screen.queryByRole("region", { name: /Admin tools/ })).toBeNull();
   });
 
   it("the manage page lists admins and bans", async () => {
