@@ -8,6 +8,7 @@ import { FeedLinkCard } from "@/components/FeedLink";
 import { FeedSettingsSection } from "@/components/feed/FeedSettings";
 import { CodePrefsSection } from "@/components/CodePrefs";
 import { Glyph } from "@/components/Glyph";
+import { ACTION_GLYPHS } from "@/lib/glyphs";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ReputationSettingsSection } from "@/components/Reputation";
 import { AccessibilitySection } from "@/components/a11y/AccessibilitySection";
@@ -28,14 +29,14 @@ import { useT } from "@/lib/i18n";
 import "@/styles/profile.css";
 
 const GROUPS: SettingsGroup[] = [
-  { id: "set-account", label: "Account", glyph: "person" },
-  { id: "set-privacy", label: "Privacy", glyph: "key" },
-  { id: "set-feed", label: "Feed and AI", glyph: "voice" },
-  { id: "set-notifications", label: "Notifications", glyph: "report" },
-  { id: "set-appearance", label: "Appearance", glyph: "view" },
-  { id: "set-safety", label: "Safety", glyph: "protect" },
-  { id: "set-data", label: "Your data", glyph: "storehouse" },
-  { id: "set-help", label: "Help", glyph: "help" },
+  { id: "set-account", label: "Account", glyph: ACTION_GLYPHS["settings.account"]! },
+  { id: "set-privacy", label: "Privacy", glyph: ACTION_GLYPHS["settings.privacy"]! },
+  { id: "set-feed", label: "Feed and AI", glyph: ACTION_GLYPHS["settings.feed"]! },
+  { id: "set-notifications", label: "Notifications", glyph: ACTION_GLYPHS["settings.notifications"]! },
+  { id: "set-appearance", label: "Appearance", glyph: ACTION_GLYPHS["settings.appearance"]! },
+  { id: "set-safety", label: "Safety", glyph: ACTION_GLYPHS["settings.safety"]! },
+  { id: "set-data", label: "Your data", glyph: ACTION_GLYPHS["settings.data"]! },
+  { id: "set-help", label: "Help", glyph: ACTION_GLYPHS["settings.help"]! },
 ];
 
 function Group({ id, children, intro, cardTitled = false }: { id: string; children: ReactNode; intro?: string; cardTitled?: boolean }) {
@@ -94,7 +95,7 @@ export default function SettingsPage() {
           </Group>
           <Group id="set-appearance" intro="Stored on this device only.">
             <section className="card stack" aria-labelledby="theme-h">
-              <h2 id="theme-h" className="gh"><Glyph k="view" />Theme</h2>
+              <h2 id="theme-h" className="gh"><Glyph k="colour" />Theme</h2>
               <p className="small muted">Dusk is Agora&apos;s own dark theme; Sumi is ink on black. System follows your device.</p>
               <ThemeToggle variant="buttons" />
             </section>

@@ -250,7 +250,7 @@ export function Composer({ replyTo, parentAudience, onPosted, onCancel, autoFocu
         <label htmlFor={`${uid}-file`} className={`cmp-tool${photos.length >= MAX_PHOTOS ? " is-disabled" : ""}`} title={t("post.addPhoto")}
           aria-hidden="true"><Glyph k="view" />{t("feed.compose.photo")}</label>
         <button type="button" className="cmp-tool" aria-pressed={cwOn} aria-label={t("post.cw")} title={t("post.cw")}
-          onClick={() => setCwOn((v) => !v)}><Glyph k="stop" />{t("feed.compose.cw")}</button>
+          onClick={() => setCwOn((v) => !v)}><Glyph k="caution" />{t("feed.compose.cw")}</button>
       </div>
       <div className="cmp-foot-row">
         <p id={`${uid}-help`} className="cmp-help">

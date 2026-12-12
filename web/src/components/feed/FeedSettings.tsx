@@ -16,7 +16,7 @@ export function FeedSettingsSection() {
   const state = useApi(() => feed.preferences());
   return (
     <section id="feed" className="card stack" aria-labelledby="feed-h">
-      <h2 id="feed-h" className="gh"><Glyph k="bond" />{t("settings.feed.title")}</h2>
+      <h2 id="feed-h" className="gh"><Glyph k="voice" />{t("settings.feed.title")}</h2>
       <Async state={state}>{(p) => <Controls initial={p} />}</Async>
     </section>
   );

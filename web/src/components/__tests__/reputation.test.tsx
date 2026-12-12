@@ -30,7 +30,7 @@ describe("reputation names and ladder", () => {
 
   it("is in the nav with a glyph and notifications link to it", () => {
     expect(MAIN_NAV.some((n) => n.href === "/reputation")).toBe(true);
-    expect(ROUTE_GLYPHS["/reputation"]).toBe("star");
+    expect(ROUTE_GLYPHS["/reputation"]).toBe("honor");
     expect(notificationLink({ id: "n", kind: "reputation.rank_up", source: "agora", title: "", body: "", data: {}, read: false, created_at: "" })).toBe("/reputation");
     expect(sourceLabel("assists.accepted")).toMatch(/accepted/);
   });

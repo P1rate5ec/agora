@@ -66,7 +66,7 @@ export function PrivacySection({ initial }: { initial: Profile }) {
   const { msg, error, busy, save } = useSave();
   return (
     <form id="privacy" className="card stack" aria-labelledby="privacy-h" onSubmit={(e) => { e.preventDefault(); void save(() => profile.update({ visibility: vis }), t("settings.privacy.saved")); }}>
-      <h2 id="privacy-h" className="gh"><Glyph k="key" />{t("settings.privacy.title")}</h2>
+      <h2 id="privacy-h" className="gh"><Glyph k="private" />{t("settings.privacy.title")}</h2>
       <p className="small muted">{t("settings.privacy.intro")}</p>
       <div className="st-vis">
         {VIS_FIELDS.map((f) => (
@@ -125,7 +125,7 @@ export function NotifSection({ initial, enabled }: { initial: NotificationPrefs;
       e.preventDefault();
       void save(() => notifications.setPrefs({ kinds, push_include_body: includeBody }), t("settings.notif.saved"));
     }}>
-      <h2 id="notif-h" className="gh"><Glyph k="report" />{t("settings.notif.title")}</h2>
+      <h2 id="notif-h" className="gh"><Glyph k="bell" />{t("settings.notif.title")}</h2>
       <Switch id="notif-body" checked={includeBody} onChange={setIncludeBody}>{t("settings.notif.body")}</Switch>
       <p className="small muted">{t("settings.notif.defaults")}</p>
       <div className="st-kinds">

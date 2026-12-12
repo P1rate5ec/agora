@@ -59,7 +59,7 @@ export function ReputationSettingsSection({ me }: { me?: string }) {
   }
   return (
     <section className="card stack" aria-labelledby="rep-h">
-      <h2 id="rep-h" className="gh"><Glyph k="star" />Reputation</h2>
+      <h2 id="rep-h" className="gh"><Glyph k="honor" />Reputation</h2>
       <p className="small muted">Like flair on Reddit, your rank badge shows next to your name and your post and comment
         Radiants show on your profile, to signed-in members. You can narrow that or hide it here. Who voted for what
         and your Radiant history are never shown to anyone. Awards can be hidden one by one on

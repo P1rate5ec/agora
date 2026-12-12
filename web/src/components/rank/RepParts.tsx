@@ -160,7 +160,7 @@ export function Ladder({ step }: { step: number }) {
   const lad = useApi(() => reputation.ladder());
   return (
     <section className="rep-sec" aria-labelledby="ladder-h">
-      <h2 id="ladder-h" className="gh"><Glyph k="star" />The cosmic ladder</h2>
+      <h2 id="ladder-h" className="gh"><Glyph k="honor" />The cosmic ladder</h2>
       <p className="small muted rep-plain">Each tier is a bigger thing in space. Each level adds an orbit ring.
         Radiants can go down with downvotes, like karma, but your badge keeps the highest step you reached.</p>
       <div className="ladder rep-ladder" role="list">

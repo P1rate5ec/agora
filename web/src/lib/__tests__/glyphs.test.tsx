@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { GLYPHS, GROUP_GLYPHS, ROUTE_GLYPHS, STATUS_GLYPHS, glyphForPath, statusGlyph } from "../glyphs";
+import { ACTION_GLYPHS, GLYPHS, GROUP_GLYPHS, ROUTE_GLYPHS, STATUS_GLYPHS, glyphForPath, statusGlyph } from "../glyphs";
 import { FEATURES, NAV_GROUPS } from "../features";
 import { MAIN_NAV } from "../nav";
 import { Glyph } from "@/components/Glyph";
@@ -17,6 +17,32 @@ describe("glyph map", () => {
     expect(ROUTE_GLYPHS).toEqual(source.routes);
     expect(GROUP_GLYPHS).toEqual(source.groups);
     expect(STATUS_GLYPHS).toEqual(source.status);
+    expect(ACTION_GLYPHS).toEqual(source.actions);
+  });
+
+  // S8 (design review 2026-12-12): one glyph per meaning. A nav destination, the search and tools pages, an action
+  // (like, report, block, content warning...) and a settings section must never share a kanji with a different
+  // meaning; a tool page must not reuse a destination's or an action's kanji either. Same meaning, same kanji is fine:
+  // the settings section about a destination (Feed and AI = Home, Notifications = Alerts, Help = Help) says so here.
+  const SAME_MEANING: Record<string, string> = {
+    "settings.feed": "/home", "settings.notifications": "/notifications", "settings.help": "/help", discuss: "/chats", compose: "edit",
+  };
+  it("gives each meaning its own glyph across nav destinations, actions and settings sections", () => {
+    const meaningOf = (k: string) => SAME_MEANING[k] ?? k;
+    const owners = new Map<string, Set<string>>();
+    const add = (k: string, g: string | undefined) => {
+      expect(g, `${k} has no glyph`).toBeDefined();
+      owners.set(g!, (owners.get(g!) ?? new Set()).add(meaningOf(k)));
+    };
+    for (const n of MAIN_NAV) add(n.href, ROUTE_GLYPHS[n.href]);
+    for (const h of ["/search", "/tools"]) add(h, ROUTE_GLYPHS[h]);
+    for (const [k, g] of Object.entries(ACTION_GLYPHS)) add(k, g);
+    const clashes = [...owners].filter(([, m]) => m.size > 1).map(([g, m]) => `${GLYPHS[g as keyof typeof GLYPHS].kanji} (${g}): ${[...m].join(", ")}`);
+    expect(clashes, "one glyph per meaning (edit infra/branding/glyphs.json)").toEqual([]);
+    const taken = new Set(owners.keys());
+    const toolClashes = FEATURES.map((f) => `/${f.slug}`).filter((h) => taken.has(ROUTE_GLYPHS[h]!))
+      .map((h) => `${h} reuses ${ROUTE_GLYPHS[h]} (${[...owners.get(ROUTE_GLYPHS[h]!)!].join(", ")})`);
+    expect(toolClashes, "a tool reuses a destination's or an action's glyph").toEqual([]);
   });
 
   it("uses each kanji once, one character each", () => {

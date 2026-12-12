@@ -46,7 +46,7 @@ export function PostMenu({ open, onClose, s, name, detail, reported, onDiscuss, 
             ? <ActionNote glyph="done">{t("feed.menu.reported")}</ActionNote>
             : <Item glyph="report" onClick={() => setView("report")} label={`${t("post.report")} ${t("post.reportHint", { name })}`}>
                 {t("feed.menu.report")}</Item>)}
-          {!s.mine && s.author && <Item glyph="stop" danger onClick={() => setView("block")}>{t("feed.menu.block", { name })}</Item>}
+          {!s.mine && s.author && <Item glyph="block" danger onClick={() => setView("block")}>{t("feed.menu.block", { name })}</Item>}
           {s.mine && <Item glyph="erase" danger onClick={() => setView("delete")}>{t("feed.menu.delete")}</Item>}
         </ActionList>
       )}

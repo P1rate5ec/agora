@@ -40,7 +40,7 @@ export function ErrorState({ message, onRetry, retryLabel = "Try again", support
   const [tries, setTries] = useState(0);
   return (
     <div role="alert" className={`kit-error${compact ? " kit-error-compact" : ""}`}>
-      <Glyph k="stop" size="md" className="kit-error-glyph" />
+      <Glyph k="mistake" size="md" className="kit-error-glyph" />
       <div className="kit-error-body">
         <p className="kit-error-msg">{message}</p>
         {tries >= 3 && <p className="kit-error-more"><Link href={supportHref}>{supportText}</Link></p>}

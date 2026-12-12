@@ -41,7 +41,7 @@ export function NotificationExtrasSection() {
   const state = useApi(() => notifyPrefs.controls());
   return (
     <section id="notification-extras" className="card stack" aria-labelledby="notif-extras-h">
-      <h2 id="notif-extras-h" className="gh"><Glyph k="report" />Pause, quiet hours and delivery</h2>
+      <h2 id="notif-extras-h" className="gh"><Glyph k="bell" />Pause, quiet hours and delivery</h2>
       <Async state={state}>{(c) => <Controls initial={c} onChange={state.setData} />}</Async>
     </section>
   );

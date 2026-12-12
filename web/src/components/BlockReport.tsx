@@ -94,10 +94,10 @@ export function BlockReport({ targetType = "user", targetId, userId, name, layou
               </span>
             </li>
           ) : (
-            <ActionItem glyph="stop" danger disabled={blocked} onClick={() => setAskBlock(true)}>{blocked ? "Blocked" : "Block"}</ActionItem>
+            <ActionItem glyph="block" danger disabled={blocked} onClick={() => setAskBlock(true)}>{blocked ? "Blocked" : "Block"}</ActionItem>
           ))}
-          {userId && <ActionItem glyph="shut" pressed={muted} onClick={() => void toggleMute()}>{muted ? "Unmute" : "Mute"}</ActionItem>}
-          {userId && <ActionItem glyph="protect" pressed={restricted} onClick={() => void toggleRestrict()}>{restricted ? "Unrestrict" : "Restrict"}</ActionItem>}
+          {userId && <ActionItem glyph="quiet" pressed={muted} onClick={() => void toggleMute()}>{muted ? "Unmute" : "Mute"}</ActionItem>}
+          {userId && <ActionItem glyph="limit" pressed={restricted} onClick={() => void toggleRestrict()}>{restricted ? "Unrestrict" : "Restrict"}</ActionItem>}
           <ActionItem glyph="report" expanded={open} onClick={() => setOpen((o) => !o)}>Report</ActionItem>
         </ActionList>
         {reportForm}

@@ -44,7 +44,7 @@ describe("PageHeader", () => {
     expect(sectionFor("/discover")).toMatchObject({ n: "02", label: "Discover", glyph: "seek" });
     expect(sectionFor("/chats/g1")).toMatchObject({ n: "05", label: "Chats" });
     expect(sectionFor("/questions/q1")).toMatchObject({ n: "04", label: "Q&A", glyph: "question" });
-    expect(sectionFor("/notifications")?.glyph).toBe("report");
+    expect(sectionFor("/notifications")?.glyph).toBe("bell");
     expect(sectionFor("/vault")).toMatchObject({ n: "·", label: "Trust and deals", glyph: "storehouse" });
     expect(sectionFor("/nowhere")).toBeNull();
     render(<PageHeader title="Discover" subtitle="People whose work fits yours." />);
