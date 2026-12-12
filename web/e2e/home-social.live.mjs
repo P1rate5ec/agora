@@ -127,10 +127,12 @@ async function prepare(m, i) {
     assert(r.status < 300, `onboarding ${step}: ${r.status}`);
   }
   const { page } = m;
-  await page.goto(`${WEB}/settings`);
+  // Settings > Account; the engine's return lands on /settings?feed=..., which the app forwards to /settings/account?feed=...
+  const back = () => page.url().startsWith(WEB) && /^\/settings(\/account)?$/.test(new URL(page.url()).pathname) && new URL(page.url()).searchParams.has("feed");
+  await page.goto(`${WEB}/settings/account`);
   await page.getByText("Status: not connected yet.").waitFor({ timeout: 20000 });
   await page.getByRole("button", { name: "Connect your feed" }).click();
-  for (let n = 0; n < 12 && !page.url().startsWith(`${WEB}/settings?feed=`); n++) {
+  for (let n = 0; n < 12 && !back(); n++) {
     await page.waitForLoadState("load").catch(() => undefined);
     const u = new URL(page.url());
     const authorize = page.getByRole("button", { name: /Authori[sz]e/ });
@@ -140,7 +142,7 @@ async function prepare(m, i) {
     } else if (u.pathname.startsWith("/oauth/authorize") && (await authorize.count())) await authorize.click();
     await page.waitForURL((x) => x.href !== u.href, { timeout: 20000 }).catch(() => undefined);
   }
-  assert(page.url().startsWith(`${WEB}/settings?feed=linked`), `feed not linked: ${page.url()}`);
+  assert(back() && new URL(page.url()).searchParams.get("feed") === "linked", `feed not linked: ${page.url()}`);
 }
 
 async function api(m, method, path, body) {
@@ -166,17 +168,18 @@ await step("Ada follows Lin (so Lin's posts reach her Following timeline)", asyn
 
 await step("Lin posts a photo with ALT text, a content warning, to the public", async () => {
   const { page } = lin;
-  await page.getByLabel("Your post").waitFor({ timeout: 20000 });
-  await page.getByLabel("Your post").fill(postText);
-  await page.getByLabel("Add photo").setInputFiles({ name: "IMG_home_location.png", mimeType: "image/png", buffer: pngWithSecret() });
-  const postBtn = page.getByRole("button", { name: "Post", exact: true });
+  const box = page.locator("main");  // the inline composer on desktop (the reply and phone composers are sheets)
+  await box.getByLabel("Your post").waitFor({ timeout: 20000 });
+  await box.getByLabel("Your post").fill(postText);
+  await box.getByLabel("Add photo").setInputFiles({ name: "IMG_home_location.png", mimeType: "image/png", buffer: pngWithSecret() });
+  const postBtn = box.getByRole("button", { name: "Post", exact: true });
   assert(await postBtn.isDisabled(), "Post must stay disabled until the photo is described");
-  await page.getByLabel("Describe photo 1 (ALT text, required)").fill("A purple gradient test card");
-  await page.getByRole("button", { name: "Content warning" }).click();
-  await page.getByLabel("Warning shown before the post").fill(CW);
+  await box.getByLabel("Describe photo 1 (ALT text, required)").fill("A purple gradient test card");
+  await box.getByRole("button", { name: "Content warning" }).click();
+  await box.getByLabel("Warning shown before the post").fill(CW);
   await shot(page, "01-composer-photo-alt-cw");
   await postBtn.click();
-  await page.getByText("Posted to your feed.").waitFor({ timeout: 30000 });
+  await page.getByText("Posted to your feed.").first().waitFor({ timeout: 30000 });
 });
 
 let statusId = null;
@@ -184,7 +187,7 @@ await step("the stored photo has no metadata and keeps its ALT text", async () =
   const { page } = lin;
   const card = findPost(page, CW);
   await card.waitFor({ timeout: 30000 });
-  const href = await card.locator("a.post-time").getAttribute("href");
+  const href = await card.locator("a.pc-time").getAttribute("href");
   statusId = decodeURIComponent(href.split("/").pop());
   const th = await api(lin, "GET", `/feed/posts/${encodeURIComponent(statusId)}`);
   const m = th.json?.status?.media?.[0];
@@ -219,6 +222,7 @@ await step("Ada likes, reposts and saves; all three survive a reload", async () 
   await card.getByRole("button", { name: /^Like \d+$/ }).click();
   await card.getByRole("button", { name: /^Liked 1$/ }).waitFor();
   await card.getByRole("button", { name: /^Repost \d+$/ }).click();
+  await page.getByRole("dialog", { name: "Repost to your followers?" }).getByRole("button", { name: "Repost", exact: true }).click();
   await card.getByRole("button", { name: /^Reposted 1$/ }).waitFor();
   await card.getByRole("button", { name: "Save", exact: true }).click();
   await card.getByRole("button", { name: "Saved", exact: true }).waitFor();
@@ -239,7 +243,7 @@ await step("a refused action rolls back and says so", async () => {
   await context.route(`${API}/v1/feed/posts/*/like`, (route) => route.fulfill({ status: 503, contentType: "application/json", body: '{"detail":"temporarily unavailable"}' }));
   const card = findPost(page, CW);
   await card.getByRole("button", { name: /^Liked 1$/ }).click();
-  await card.getByRole("alert").filter({ hasText: "Could not update the like." }).waitFor({ timeout: 10000 });
+  await page.getByText(/^Could not update the like\./).first().waitFor({ timeout: 10000 });  // an error toast
   assert((await card.getByRole("button", { name: /^Liked 1$/ }).getAttribute("aria-pressed")) === "true", "did not roll back");
   await shot(page, "04-ada-like-refused-rolled-back");
   await context.unroute(`${API}/v1/feed/posts/*/like`);
@@ -249,8 +253,9 @@ await step("Ada replies inline; the reply shows on the conversation page for bot
   const { page } = ada;
   const card = findPost(page, CW);
   await card.getByRole("button", { name: /^Reply \d+$/ }).click();
-  await card.getByLabel("Your reply").fill(`Which buffer did you use? ${RUN}`);
-  await card.getByRole("button", { name: "Reply", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Write a reply" });
+  await sheet.getByLabel("Your reply").fill(`Which buffer did you use? ${RUN}`);
+  await sheet.getByRole("button", { name: "Reply", exact: true }).click();
   await card.getByRole("button", { name: /^Reply 1$/ }).waitFor({ timeout: 20000 });
   await lin.page.goto(`${WEB}/home/post/${encodeURIComponent(statusId)}`);
   await lin.page.getByRole("region", { name: "Replies" }).getByText(`Which buffer did you use? ${RUN}`).waitFor({ timeout: 30000 });
@@ -272,7 +277,7 @@ await step("followers-only post cannot be reposted, and the audience shows on th
   await ada.page.reload();
   const card = findPost(ada.page, `followers only note ${RUN}`);
   await card.waitFor({ timeout: 30000 });
-  assert(await card.locator(".tag", { hasText: "Followers only" }).isVisible(), "no audience tag");
+  assert(await card.locator(".pc-tag", { hasText: "Followers only" }).isVisible(), "no audience tag");
   assert(await card.getByRole("button", { name: /^Repost/ }).isDisabled(), "repost offered on a followers-only post");
   const rr = await api(ada, "POST", `/feed/posts/${r.json.status_id}/repost`);
   assert(rr.status === 400, `API allowed the repost (${rr.status})`);
@@ -282,7 +287,7 @@ await step("on a 390x844 phone every post action is at least 44x44 and nothing i
   const phone = await member(browser, 0, { width: 390, height: 844 });
   const card = findPost(phone.page, CW);
   await card.waitFor({ timeout: 30000 });
-  const boxes = await card.locator(".post-acts .act").evaluateAll((els) => els.map((e) => {
+  const boxes = await card.locator(".pc-acts .pc-act").evaluateAll((els) => els.map((e) => {
     const r = e.getBoundingClientRect();
     return { t: e.textContent.trim(), w: r.width, h: r.height, right: r.right };
   }));
@@ -298,9 +303,12 @@ await step("Lin deletes her post (asked first); it is gone for Ada", async () =>
   await page.goto(`${WEB}/home`);
   const card = findPost(page, CW);
   await card.waitFor({ timeout: 30000 });
-  await card.getByRole("button", { name: "Delete" }).click();
-  await card.getByText("Delete this post for everyone?").waitFor();
-  await card.getByRole("button", { name: "Delete" }).last().click();
+  // More options > Delete post > the sheet asks first
+  await card.getByRole("button", { name: "More options for this post" }).click();
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: /Delete post/ }).click();
+  await sheet.getByText("Delete this post for everyone?").waitFor();
+  await sheet.getByRole("button", { name: "Delete", exact: true }).click();
   await card.waitFor({ state: "detached", timeout: 20000 });
   const r = await api(ada, "GET", `/feed/posts/${encodeURIComponent(statusId)}`);
   assert(r.status === 404, `post still readable (${r.status})`);

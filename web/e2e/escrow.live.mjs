@@ -125,7 +125,7 @@ async function createDeal(m, { title, seller, arbiter, rail, milestones }) {
   await page.getByLabel("Seller (user id)").fill(seller);
   await page.getByLabel("Deliverable").fill("R notebook reproducing Table 2");
   await page.getByLabel(/Named arbiter/).fill(arbiter);
-  await page.getByLabel("Payment").selectOption(rail);
+  await choose(page, page.getByLabel("Payment"), rail);
   if (rail === "card") check(await page.getByLabel("Currency", { exact: true }).inputValue() === "USD", "card currency default is not USD");
   await page.getByLabel(/Milestones/).fill(milestones);
   const resp = waitResp(page, (r) => r.url() === `${API}/v1/escrow/deals` && r.request().method() === "POST");
@@ -154,6 +154,16 @@ async function cosign(m, role, dealId) {
   await page.locator('input[type="file"]').setInputFiles(signed);
   await page.getByLabel("Signed PSBT (base64)").evaluate((t) => t.value.length > 0 || null);
   await click(m, "Send my signature", "/cosign");
+}
+
+/** Picks an option of a kit Select (role=combobox button + listbox; no native <select> in the app) by value or label;
+ * waits for the option, since the list may still be loading when it opens. */
+async function choose(page, combo, v) {
+  await combo.click();
+  const list = page.locator(`[id="${await combo.getAttribute("aria-controls")}"]`);
+  const opt = list.locator(`[role=option][data-value="${v}"]`).or(list.getByRole("option", { name: String(v), exact: true }));
+  await opt.first().waitFor({ timeout: 15000 });
+  await opt.first().click();
 }
 
 const browser = await chromium.launch();
@@ -288,8 +298,7 @@ await step("payments: a split plan's Delete button works (plan_id)", async () =>
   }
   const { page } = ada;
   await page.goto(`${WEB}/payments`);
-  await page.locator("#group-picker option", { hasText: `Ada solo ${RUN}` }).waitFor({ state: "attached", timeout: 15000 });
-  await page.selectOption("#group-picker", { label: `Ada solo ${RUN}` });
+  await choose(page, page.locator("#group-picker"), `Ada solo ${RUN}`);
   const section = page.getByRole("region", { name: "Split plans" });
   const resp = waitResp(page, (r) => r.url().includes("/v1/payments/plans/") && r.request().method() === "DELETE");
   await section.getByRole("button", { name: "Delete" }).first().click();

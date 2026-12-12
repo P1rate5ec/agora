@@ -115,7 +115,10 @@ async function onboard(m, p) {
   await add("Fields", ["Ecology"]);
   await add("Methods", ["Network analysis", "Bayesian inference"]);
   await add("Topics", ["mycorrhizal networks", "soil fungi"]);
-  await page.locator("#career").selectOption(p.career);
+  // Career stage is a kit Select (role=combobox button + listbox), not a native <select>
+  const career = page.locator("#career");
+  await career.click();
+  await page.locator(`[id="${await career.getAttribute("aria-controls")}"] [role=option][data-value="${p.career}"]`).click();
   await next(); await title("What you are looking for");
   await page.getByLabel("collaborator").check();
   await next(); await title("Privacy and papers");
@@ -237,9 +240,11 @@ async function poll(fn, ok, tries = 20, wait = 3000) {
 /** Settings > Connect your feed (the feed engine's consent through Keycloak), as in mvp.live.mjs. */
 async function connectFeed(m) {
   const { page } = m;
-  await page.goto(`${WEB}/settings`);
+  // Settings > Account; the engine's return lands on /settings?feed=..., which the app forwards to /settings/account?feed=...
+  const back = () => page.url().startsWith(WEB) && /^\/settings(\/account)?$/.test(new URL(page.url()).pathname) && new URL(page.url()).searchParams.has("feed");
+  await page.goto(`${WEB}/settings/account`);
   await page.getByRole("button", { name: "Connect your feed" }).click();
-  for (let i = 0; i < 16 && !page.url().startsWith(`${WEB}/settings?feed=`); i++) {
+  for (let i = 0; i < 16 && !back(); i++) {
     await page.waitForLoadState("load").catch(() => undefined);
     await page.waitForTimeout(1000);
     const u = new URL(page.url());
@@ -248,7 +253,7 @@ async function connectFeed(m) {
     else if (page.url().startsWith(KC) && (await page.locator("#username").count())) await kcFill(page, m);
     else if (u.host === SOCIAL && u.pathname.startsWith("/oauth/authorize") && (await authorize.count())) await authorize.click();
   }
-  check(page.url().startsWith(`${WEB}/settings?feed=linked`), `feed link did not come back linked: ${page.url()}`);
+  check(back() && new URL(page.url()).searchParams.get("feed") === "linked", `feed link did not come back linked: ${page.url()}`);
 }
 
 const expectGate = (ev, r, want) => {

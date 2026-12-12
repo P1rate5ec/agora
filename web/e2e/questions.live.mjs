@@ -162,6 +162,12 @@ async function signIn(m) {
   m.id = (await apiAs(page, "GET", "/account/me")).body?.user_id;
 }
 
+/** Picks an option of a kit Select (a role=combobox button that opens a listbox; no native <select> in the app). */
+async function choose(page, selector, value) {
+  const c = page.locator(selector);
+  await c.click();
+  await page.locator(`[id="${await c.getAttribute("aria-controls")}"] [role=option][data-value="${value}"]`).click();
+}
 async function addList(page, label, values) {
   for (const v of values) { await page.getByLabel(label, { exact: true }).fill(v); await page.getByLabel(label, { exact: true }).press("Enter"); }
 }
@@ -178,13 +184,13 @@ async function onboard(m, p, vw) {
   await addList(page, "Fields", p.fields);
   await addList(page, "Methods", p.methods);
   await addList(page, "Topics", p.topics);
-  await page.locator("#career").selectOption(p.career);
+  await choose(page, "#career", p.career);
   await next(); await title("What you are looking for");
   await gates(m, "onboarding-2", vw);
   await page.getByLabel("collaborator").check();
   await addList(page, "Questions you are stuck on", p.questions);
   await next(); await title("Privacy and papers");
-  if (p.methodsPublic) await page.locator("#vis-methods").selectOption("public");  // so "why you match" may name them
+  if (p.methodsPublic) await choose(page, "#vis-methods", "public");  // so "why you match" may name them
   await gates(m, "onboarding-3", vw);
   await next();
   await page.waitForURL(/\/discover/, { timeout: 20000 });
@@ -214,7 +220,7 @@ await flow("sign-in and onboarding", "desktop", async () => { await signIn(bea);
 await step("cy signs in and onboards (phone)", async () => { await setSize(cy, "phone"); await signIn(cy); await onboard(cy, P.cy, "phone"); });
 
 await both(ada, "Questions list", "/questions", "list", async (page) => {
-  await page.getByRole("heading", { level: 1, name: "Questions" }).waitFor({ timeout: 15000 });
+  await page.getByRole("heading", { level: 1, name: "Q&A" }).waitFor({ timeout: 15000 });
 });
 
 await flow("request a community", "phone", async () => {
@@ -257,8 +263,10 @@ await flow("community page and join", "desktop", async () => {
   await page.goto(`${WEB}/questions?c=${SLUG}`);
   const head = page.getByRole("region", { name: `Mycorrhiza walk ${RUN}` });
   await head.waitFor({ timeout: 15000 });
-  await head.getByRole("button", { name: "Community rules" }).click();
-  await head.getByText("Say how you know").waitFor();
+  await head.getByRole("button", { name: "Community rules" }).click();  // the rules open in a sheet
+  await page.getByRole("dialog").getByText("Say how you know").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").waitFor({ state: "detached" });
   await head.getByRole("button", { name: "Join" }).click();
   await head.getByRole("button", { name: "Joined" }).waitFor({ timeout: 15000 });
   await head.getByText("2 members").waitFor({ timeout: 15000 });
@@ -278,7 +286,8 @@ await flow("ask in a community", "desktop", async () => {
   await page.goto(`${WEB}/questions/ask?c=${SLUG}`);
   await page.getByLabel("Question", { exact: true }).fill(TITLE);
   await page.getByLabel("Details (optional)").fill("Roots from three plots, fixed in ethanol. Which stain and clearing time?");
-  await check((await page.getByLabel("Community", { exact: true }).inputValue()) === SLUG, "community not preselected");
+  // the community picker is a button naming the chosen community ("a/<slug> · <name>")
+  check((await page.getByRole("button", { name: /^Community/ }).innerText()).includes(`a/${SLUG}`), "community not preselected");
   await page.getByText(`Rules of a/${SLUG}`).waitFor({ timeout: 10000 });
   await gates(bea, "ask", "desktop");
   await page.getByRole("button", { name: "Post question" }).click();
@@ -296,9 +305,11 @@ await flow("answer anonymously and vote", "phone", async () => {
   await page.getByRole("heading", { level: 1, name: TITLE }).waitFor({ timeout: 15000 });
   await page.getByRole("group", { name: "Vote on this question" }).getByRole("button", { name: "Upvote" }).click();
   await page.getByLabel("Score 1").first().waitFor({ timeout: 10000 });
-  await page.getByLabel("Write an answer").fill(ANSWER);
-  await page.getByLabel("Post anonymously").check();
-  await page.getByRole("button", { name: "Post answer" }).click();
+  await page.getByRole("button", { name: /^Write an answer/ }).first().click();  // the answer composer is a sheet
+  const sheet = page.getByRole("dialog", { name: "Your answer" });
+  await sheet.getByLabel("Write an answer").fill(ANSWER);
+  await sheet.getByLabel("Post anonymously").check();
+  await sheet.getByRole("button", { name: "Post answer" }).click();
   await page.getByText(ANSWER).waitFor({ timeout: 15000 });
   await gates(cy, "question", "phone");
   const r = await apiAs(cy.page, "GET", `/questions/${st.qid}`);
@@ -325,14 +336,26 @@ await flow("admin removes and restores an answer", "desktop", async () => {
   await setSize(ada, "desktop");
   await page.goto(`${WEB}/questions/${st.qid}`);
   const post = page.locator(`#p-${st.pid}`);
-  await post.getByRole("button", { name: "Remove", exact: true }).click();
-  await post.getByLabel(/Reason/).fill("Walk check");
-  await post.getByRole("button", { name: "Remove", exact: true }).last().click();
+  // Admin tools sit in the answer's "More actions" sheet; Remove asks for a reason, then to confirm.
+  const tools = async () => { await post.getByRole("button", { name: "More actions for this answer" }).click(); return page.getByRole("dialog"); };
+  const closeSheet = async () => { await page.keyboard.press("Escape"); await page.getByRole("dialog").waitFor({ state: "detached" }); };
+  let sheet = await tools();
+  await sheet.getByRole("button", { name: "Remove", exact: true }).click();
+  await sheet.getByLabel(/Reason/).fill("Walk check");
+  await sheet.getByRole("group", { name: "Remove" }).getByRole("button", { name: "Remove", exact: true }).click();
+  await sheet.getByRole("button", { name: "Yes, remove" }).click();
+  await sheet.getByText(`Removed from a/${SLUG}.`).waitFor({ timeout: 15000 });
+  await closeSheet();
   await post.getByText(/Only you and the other admins see it/).waitFor({ timeout: 15000 });
   const seen = await apiAs(bea.page, "GET", `/questions/${st.qid}`);
   check(!seen.body.answers.some((x) => x.id === st.pid), "a removed answer is still shown to members");
-  await post.getByRole("button", { name: "Restore" }).click();
-  await page.locator(`#p-${st.pid}`).getByRole("button", { name: "Remove", exact: true }).waitFor({ timeout: 15000 });
+  sheet = await tools();
+  await sheet.getByRole("button", { name: "Restore" }).click();
+  await sheet.getByText("Restored.").waitFor({ timeout: 15000 });
+  await closeSheet();
+  sheet = await tools();
+  await sheet.getByRole("button", { name: "Remove", exact: true }).waitFor({ timeout: 15000 });
+  await closeSheet();
   await gates(ada, "question-admin", "desktop");
 });
 await flow("admin bans the anonymous writer", "phone", async () => {
@@ -340,11 +363,15 @@ await flow("admin bans the anonymous writer", "phone", async () => {
   await setSize(ada, "phone");
   await page.goto(`${WEB}/questions/${st.qid}`);
   const post = page.locator(`#p-${st.pid}`);
-  await post.getByRole("button", { name: `Ban from a/${SLUG}` }).click();
-  await post.getByLabel(/Reason/).fill("Walk check ban");
+  await post.getByRole("button", { name: "More actions for this answer" }).click();  // admin tools are in this sheet
+  const sheet = page.getByRole("dialog");
+  await sheet.getByRole("button", { name: `Ban from a/${SLUG}` }).click();
+  await sheet.getByLabel(/Reason/).fill("Walk check ban");
   await gates(ada, "question-admin", "phone");
-  await post.getByRole("button", { name: "Ban", exact: true }).click();
-  await post.getByText(`can no longer post in a/${SLUG}`).waitFor({ timeout: 15000 });
+  await sheet.getByRole("group", { name: "Ban writer" }).getByRole("button", { name: "Ban", exact: true }).click();
+  await sheet.getByRole("button", { name: "Yes, ban" }).click();
+  await sheet.getByText(`can no longer post in a/${SLUG}`).waitFor({ timeout: 15000 });
+  await page.keyboard.press("Escape");
   const bans = await apiAs(ada.page, "GET", `/questions/communities/${SLUG}/bans`);
   check(bans.body.items.length === 1 && bans.body.items[0].display_name === "Anonymous member", `ban list: ${JSON.stringify(bans.body)}`);
   check(!JSON.stringify(bans.body).includes(cy.id) && !JSON.stringify(bans.body).includes(P.cy.name), "ban list names the anonymous writer");

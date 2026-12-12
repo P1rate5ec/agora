@@ -92,15 +92,24 @@ async function signIn(m, beforeAdult) {
   m.id = (await apiAs(page, "GET", "/account/me")).body.user_id;
 }
 
+/** Picks an option of a kit Select (role=combobox button + listbox; the app has no native <select>): by value or by
+ * visible label. The options may still be loading when the list opens, so it waits for the one asked for. */
+async function chooseIn(page, combo, v) {
+  await combo.click();
+  const list = page.locator(`[id="${await combo.getAttribute("aria-controls")}"]`);
+  const opt = list.locator(`[role=option][data-value="${String(v)}"]`).or(list.getByRole("option", { name: String(v), exact: true }));
+  await opt.first().waitFor({ timeout: 15000 });
+  await opt.first().click();
+}
+/** The group picker of a registry screen (a kit Select, #group-picker). */
+const pickGroup = (page, group) => chooseIn(page, page.locator("#group-picker"), group);
+
 /** Open a registry screen, pick the group, fill and submit one create form; the API must answer 2xx. */
 async function submit(m, { slug, form, group, values = {}, files = {}, click = [], method = "POST" }) {
   const { page } = m;
   await page.goto(`${WEB}/${slug}`);
   await page.getByRole("heading", { level: 1 }).waitFor({ timeout: 20000 });
-  if (group) {
-    await page.locator("#group-picker option", { hasText: group }).waitFor({ state: "attached", timeout: 15000 });
-    await page.selectOption("#group-picker", { label: group });
-  }
+  if (group) await pickGroup(page, group);
   let f = page.getByRole("form", { name: form });
   if (!(await f.isVisible().catch(() => false))) {
     await page.getByRole("button", { name: form, exact: true }).first().click();
@@ -115,7 +124,12 @@ async function submit(m, { slug, form, group, values = {}, files = {}, click = [
       continue;
     }
     const tag = await el.evaluate((n) => n.tagName);
-    if (tag === "SELECT") {
+    // A kit Select keeps its value in a hidden input next to its combobox button.
+    const combo = el.locator("xpath=ancestor::*[contains(concat(' ', @class, ' '), ' kit-select ')][1]").locator("[role=combobox]");
+    if (tag === "INPUT" && (await el.getAttribute("type")) === "hidden" && (await combo.count())) {
+      // Person pickers show names and keep the id as the option value, so match either.
+      await chooseIn(page, combo, v);
+    } else if (tag === "SELECT") {
       // Person pickers show names and keep the id as the option value, so match either.
       const opt = el.locator(`option[value="${String(v)}"]`).or(el.locator("option", { hasText: String(v) }));
       await opt.first().waitFor({ state: "attached", timeout: 15000 });
@@ -140,8 +154,7 @@ async function lists(m, slug, group) {
   const on = (r) => { if (r.url().startsWith(API) && r.request().method() === "GET" && !/\/groups$|\/account\/|\/profile\//.test(r.url())) seen.push(r); };
   page.on("response", on);
   await page.goto(`${WEB}/${slug}`);
-  await page.locator("#group-picker option", { hasText: group }).waitFor({ state: "attached", timeout: 15000 });
-  await page.selectOption("#group-picker", { label: group });
+  await pickGroup(page, group);
   await page.waitForLoadState("networkidle");
   page.off("response", on);
   const withGroup = seen.filter((r) => r.url().includes("group_id=") || r.url().includes("target_id="));
@@ -175,15 +188,17 @@ await step("setup: bea connects with ada; bea has a group ada is not in", async 
   check(g.status < 300, `bea group ${g.status}`);
   st.beaGroup = g.body.id;
 });
-await step("groups: ada creates a group with bea from Chats & groups", async () => {
+await step("groups: ada creates a group with bea from Chats", async () => {
   const { page } = ada;
   await page.goto(`${WEB}/chats`);
-  await page.getByRole("button", { name: "New group" }).click();
-  await page.getByLabel("Group name", { exact: true }).fill(G.ada);
-  // scoped to the form: the chat list above also names Bea (its rows are labelled by the person)
-  await page.getByRole("form", { name: "New group" }).getByLabel(new RegExp(`${BEA_U} ${RUN}`)).check();
+  // New group: a two-step sheet (About, then People)
+  await page.getByRole("button", { name: "New group" }).first().click();
+  const sheet = page.getByRole("dialog", { name: "New group" });
+  await sheet.getByLabel("Group name", { exact: true }).fill(G.ada);
+  await sheet.getByRole("button", { name: "Next" }).click();
+  await sheet.getByLabel(new RegExp(`${BEA_U} ${RUN}`)).check();
   const resp = page.waitForResponse((r) => r.url() === `${API}/v1/groups` && r.request().method() === "POST");
-  await page.getByRole("button", { name: "Create group" }).click();
+  await sheet.getByRole("button", { name: "Create group" }).click();
   const r = await resp;
   check(r.status() === 201, `POST /groups -> ${r.status()}`);
   st.adaGroup = (await r.json()).id;
@@ -194,13 +209,19 @@ await step("groups: cy asks to join Ada lab, ada approves on the group page", as
   const { page } = cy;
   await page.goto(`${WEB}/chats`);
   check(st.adaGroup, "no group from the step before");
-  await page.getByLabel("Invite link or group name").fill(st.adaGroup);  // the old id path still works
+  // Chats > More chat actions > Join with an invite link (a sheet)
+  await page.getByRole("button", { name: "More chat actions" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: /Join with an invite link/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Join with an invite link" });
+  await sheet.getByLabel("Invite link or group name").fill(st.adaGroup);  // the old id path still works
   const resp = page.waitForResponse((r) => r.url().endsWith("/join-requests") && r.request().method() === "POST");
-  await page.getByRole("button", { name: "Ask to join" }).click();
+  await sheet.getByRole("button", { name: "Ask to join" }).click();
   check((await resp).status() === 201, "join request not 201");
-  await ada.page.goto(`${WEB}/chats/${st.adaGroup}`);
+  // Ada: the group's Manage page > Join requests (a sheet)
+  await ada.page.goto(`${WEB}/chats/${st.adaGroup}/manage`);
+  await ada.page.getByRole("button", { name: /^.?Join requests/ }).click();
   const ok = ada.page.waitForResponse((r) => r.url().endsWith("/approve") && r.request().method() === "POST");
-  await ada.page.getByRole("button", { name: "Approve" }).click();
+  await ada.page.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
   check((await ok).status() < 300, "approve not 2xx");
 });
 
