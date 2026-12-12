@@ -120,9 +120,10 @@ Community: `slug, name, description, fields, status, members, joined, questions,
 from_profile, review_note (requester, while not approved)`; the single view adds `rules, created_at, banned` and,
 for admins, `admins [{user_id, role, display_name}]`.
 
-Brief: `id, title, excerpt, fields, community {slug, name}|null, communities (same, as a list; older clients), tags, audience, group {id, name}|null, anonymous,
+Brief: `id, title, excerpt, has_code, fields, community {slug, name}|null, communities (same, as a list; older clients), tags, audience, group {id, name}|null, anonymous,
 author {user_id|null, display_name, anonymous, mine, career_stage?, fields?, flair?}, status (open|closed|removed|deleted),
 answer_count, score, answered, created_at, last_activity_at, edited_at, my_vote, following, saved, mine, removed_reason`.
+`excerpt` is prose only (240 chars max, cut on a word boundary with an ellipsis): fenced code blocks are left out, inline code keeps its text without backticks. `has_code` is true when the body has a fenced block; a code-only body gives `excerpt: ""` + `has_code: true` (web renders a code marker). Search snippets use the same excerpt.
 Full adds `body, accepted_post_id, comment_sort, answers [post], replies [post] (on the question itself), can {answer,
 reply, edit, close, delete, vote, accept, follow, save, moderate}` (moderate = the viewer is an admin of its community). Post: `id, kind, parent_id, depth, body, status
 (visible|removed|deleted), author|null, score, my_vote, accepted, created_at, edited_at, mine, removed_reason,
