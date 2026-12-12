@@ -80,7 +80,7 @@ function Forum() {
     <div className="q-layout">
       <div className="q-main">
         <div className="q-head">
-          <PageHeader title="Questions" subtitle="Ask the network anything open-ended. Vote up what helps, discuss in threads."
+          <PageHeader title="Q&A" subtitle="Ask the network anything open-ended. Vote up what helps, discuss in threads."
             actions={<Link className="btn btn-primary q-ask-desk" href={askHref}>Ask a question</Link>} />
         </div>
         {community && <CommunityHeader key={community} slug={community} />}

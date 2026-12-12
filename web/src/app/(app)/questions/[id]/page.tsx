@@ -124,7 +124,7 @@ function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: Comm
   return (
     <div className="q-page">
       <nav className="q-crumbs small" aria-label="Breadcrumb">
-        <Link href="/questions" className="q-back">← Questions</Link>
+        <Link href="/questions" className="q-back">← Q&A</Link>
         {q.community && <><span aria-hidden="true">/</span><CommunityLinks items={[q.community]} /></>}
       </nav>
       <article className="q-question" aria-labelledby="q-title">

@@ -26,7 +26,7 @@ function Ask() {
   const back = c ? `/questions?c=${encodeURIComponent(c)}` : "/questions";
   return (
     <div className="q-ask-page">
-      <Link href={back} className="q-back small">← Questions</Link>
+      <Link href={back} className="q-back small">← Q&A</Link>
       <PageHeader title="Ask a question" topBarTitle="Ask" subtitle="Open-ended is welcome. Members answer, vote and discuss in threads." />
       <AskForm defaultCommunity={c} groups={options} onCancel={() => router.push(back)}
         onSaved={(q) => { invalidate(["questions"]); toast({ message: "Posted.", tone: "success" }); router.push(`/questions/${encodeURIComponent(q.id)}`); }} />

@@ -20,7 +20,7 @@ export default function CommunitiesPage() {
   const popular = (c.data?.popular ?? []).filter((x) => match(x) && !mine.some((m) => m.slug === x.slug));
   return (
     <div className="q-dir">
-      <Link href="/questions" className="q-back small">← Questions</Link>
+      <Link href="/questions" className="q-back small">← Q&A</Link>
       <PageHeader title="Communities" subtitle="Each community gathers questions on one subject and has its own admins. Agora staff approve every one."
         actions={<Link className="btn" href="/questions/communities/new">Request a community</Link>} />
       <form role="search" className="q-search q-search-wide" onSubmit={(e) => e.preventDefault()}>
