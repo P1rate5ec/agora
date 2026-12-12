@@ -7,9 +7,11 @@ never sent to an AI model.
 """
 from __future__ import annotations
 
+import asyncio
 import io
 import threading
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
 from PIL import Image, ImageOps
@@ -31,6 +33,17 @@ RATIO_FROM = 4_000_000  # the ratio rule applies only to pictures above this man
 DECODE_SLOTS = 2  # decodes at once per process; the rest wait DECODE_WAIT seconds, then get "busy"
 DECODE_WAIT = 10.0
 _DECODE = threading.BoundedSemaphore(DECODE_SLOTS)
+# Review M5: uploads decode on their OWN small executor (never the shared worker threads every sync route uses), with
+# at most DECODE_QUEUE more waiting; beyond that an upload is turned away at once (503 + Retry-After).
+DECODE_QUEUE = 2
+RETRY_AFTER = 30
+_EXECUTOR = ThreadPoolExecutor(max_workers=DECODE_SLOTS, thread_name_prefix="avatar-decode")
+_pending = 0
+_pending_lock = threading.Lock()
+
+
+class DecodeBusy(Exception):
+    """Every decode slot and queue place is taken: answer 503 with Retry-After at once."""
 SIZE = 512
 # Audit P2-7: mirrors profile.service.LEVELS (profile.api does not expose them). "followers" here means connections
 # only (the feed-follow lookup is a network call the image route must not make), which is stricter, never wider.
@@ -174,6 +187,20 @@ def clean_picture_capped(data: bytes) -> bytes:
         return clean_picture(data)
     finally:
         _DECODE.release()
+
+
+async def clean_picture_async(data: bytes) -> bytes:
+    """clean_picture on the dedicated decode executor. Raises DecodeBusy without waiting when it is full."""
+    global _pending
+    with _pending_lock:
+        if _pending >= DECODE_SLOTS + DECODE_QUEUE:
+            raise DecodeBusy()
+        _pending += 1
+    try:
+        return await asyncio.get_running_loop().run_in_executor(_EXECUTOR, clean_picture, data)
+    finally:
+        with _pending_lock:
+            _pending -= 1
 
 
 def store_photo(db: Session, user_id: str, clean: bytes) -> dict[str, Any]:

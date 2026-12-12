@@ -2,8 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, File, Query, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Response, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -77,8 +76,13 @@ async def upload_photo(file: UploadFile = File(...), p: Principal = Depends(requ
                        db: Session = Depends(get_db)) -> dict[str, Any]:
     limit(db, p.user_id, "avatars.photo", 20, 3600)
     data = await file.read(service.MAX_BYTES + 1)
-    # Audit P2-6: decoding is CPU-heavy, so it runs in a worker thread (capped per process), never on the event loop.
-    clean = await run_in_threadpool(lambda: service.clean_picture_capped(data))
+    # Audit P2-6 / review M5: decoding is CPU-heavy, so it runs on the avatars' own small executor (never on the event
+    # loop, never on the worker threads every other route shares); when that is full the upload is refused at once.
+    try:
+        clean = await service.clean_picture_async(data)
+    except service.DecodeBusy:
+        raise HTTPException(status_code=503, detail="Agora is busy processing pictures; try again in a minute",
+                            headers={"Retry-After": str(service.RETRY_AFTER)}) from None
     return service.store_photo(db, p.user_id, clean)
 
 
