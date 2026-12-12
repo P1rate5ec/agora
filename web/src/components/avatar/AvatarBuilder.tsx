@@ -5,15 +5,20 @@ import { avatars, type AvatarCatalogue, type AvatarSlot, type AvatarSpec, type M
 import { forgetMember, usePhotoUrl } from "@/lib/members";
 import { useApi } from "@/lib/useApi";
 import { Async } from "../ui";
+import { toast } from "../kit";
+import { ConfirmButton } from "../Confirm";
+import "@/styles/profile.css";
 import { AvatarArt } from "./AvatarArt";
 import { rankName } from "../rank/CosmicBadge";
 
+const ACCEPT = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+const MAX_BYTES = 8 * 1024 * 1024;
 const COLOR_SLOTS = new Set(["bg", "skin", "hair_color", "top_color"]);
 
 /** Reddit-style avatar builder (pick parts, see it live) plus an optional uploaded picture. */
 export function AvatarBuilder() {
   const state = useApi(() => Promise.all([avatars.me(), avatars.catalogue()]));
-  return <Async state={state}>{([me, cat]) => <Editor me={me} cat={cat} />}</Async>;
+  return <Async state={state} skeleton="card" skeletonCount={2}>{([me, cat]) => <Editor me={me} cat={cat} />}</Async>;
 }
 
 function Editor({ me: initial, cat }: { me: MyAvatar; cat: AvatarCatalogue }) {
@@ -36,8 +41,11 @@ function Editor({ me: initial, cat }: { me: MyAvatar; cat: AvatarCatalogue }) {
       setSpec(next.spec);
       forgetMember(next.user_id);
       setMsg(done);
+      toast({ message: done, tone: "success" });
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Something went wrong. Try again.");
+      const m = e instanceof Error ? e.message : "Something went wrong. Try again.";
+      setErr(m);
+      toast({ message: m, tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -114,8 +122,12 @@ function PhotoSection({ me, busy, run }: { me: MyAvatar; busy: boolean; run: (fn
   const [local, setLocal] = useState<string | null>(null);
   useEffect(() => () => { if (local) URL.revokeObjectURL(local); }, [local]);
 
+  const [fileErr, setFileErr] = useState<string | null>(null);
   async function pick(file: File | undefined) {
     if (!file) return;
+    setFileErr(null);
+    if (!ACCEPT.includes(file.type)) return reject("That file is not a JPEG, PNG, WebP or GIF picture.");
+    if (file.size > MAX_BYTES) return reject("That picture is larger than 8 MB. Choose a smaller one.");
     setLocal(URL.createObjectURL(file));
     await run(async () => {
       try {
@@ -125,6 +137,11 @@ function PhotoSection({ me, busy, run }: { me: MyAvatar; busy: boolean; run: (fn
         if (input.current) input.current.value = "";
       }
     }, "Picture uploaded. It now shows next to your name.");
+  }
+
+  function reject(m: string) {
+    setFileErr(m);
+    if (input.current) input.current.value = "";
   }
 
   const shown = me.has_photo ? (photo ?? local) : null;
@@ -140,9 +157,10 @@ function PhotoSection({ me, busy, run }: { me: MyAvatar; busy: boolean; run: (fn
       )}
       <div className="row" style={{ alignItems: "center" }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- a blob: URL (local preview or fetched with the token) */}
-        {shown && <img src={shown} alt="Your uploaded picture" width={88} height={88} className="avb-photo-img" />}
+        {shown ? <img src={shown} alt="Your uploaded picture" width={88} height={88} className={`avb-photo-img${progress !== null ? " is-uploading" : ""}`} />
+          : <span className="avb-photo-none" aria-hidden="true">+</span>}
         <div className="stack" style={{ gap: 8 }}>
-          <label className="btn btn-sm" htmlFor="avb-file" aria-disabled={busy}>
+          <label className="btn btn-sm btn-primary" htmlFor="avb-file" aria-disabled={busy}>
             {me.has_photo ? "Replace picture" : "Upload a picture"}
           </label>
           <input ref={input} id="avb-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only"
@@ -152,11 +170,13 @@ function PhotoSection({ me, busy, run }: { me: MyAvatar; busy: boolean; run: (fn
               onClick={() => void run(() => avatars.setMode("photo"), "Your picture now shows next to your name.")}>Use my picture</button>
           )}
           {me.has_photo && (
-            <button className="btn btn-sm btn-ghost" disabled={busy}
-              onClick={() => void run(() => avatars.deletePhoto(), "Picture deleted. Your avatar shows instead.")}>Delete picture</button>
+            <ConfirmButton label="Delete picture" disabled={busy} yesLabel="Delete"
+              question="Delete your picture? Your built avatar shows instead."
+              onConfirm={() => run(() => avatars.deletePhoto(), "Picture deleted. Your avatar shows instead.")} />
           )}
         </div>
       </div>
+      {fileErr && <p role="alert" className="small alert alert-error" style={{ margin: 0 }}>{fileErr}</p>}
       {progress !== null && <progress value={Math.round(progress * 100)} max={100} aria-label="Upload progress" style={{ width: "100%" }} />}
       <p className="small muted" style={{ margin: 0 }}>
         {me.mode === "photo" ? "Showing: your picture." : "Showing: your built avatar."} For younger members, a picture
