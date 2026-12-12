@@ -85,14 +85,15 @@ export default function NotificationsPage() {
 
   return (
     <>
-      <PageHeader title={t("notif.title")} subtitle={t("notif.subtitle")}
-        actions={<div className="row">
-          <button type="button" className="btn btn-sm" onClick={readAll} disabled={!list.data || unread.length === 0}>{t("notif.markAll")}</button>
-          <IconLink href="/settings#notifications" label={t("notif.settings")} icon="setup" />
-        </div>} />
-      {err && <p role="alert" className="alert alert-error">{err}</p>}
+      <PageHeader title={t("notif.title")} subtitle={t("notif.subtitle")} />
       <Tabs base="notif" label={t("notif.title")} value={filter} onChange={(v) => setFilter(v as NotifFilter)} sticky
         items={FILTERS.map((f) => ({ id: f.id, label: t(f.key), count: list.data ? unread.filter((n) => matchesFilter(n, f.id)).length : undefined }))} />
+      <div className="kit-tabs-after">
+        <span className="kit-grow" />
+        <button type="button" className="btn btn-sm btn-ghost" onClick={readAll} disabled={!list.data || unread.length === 0}>{t("notif.markAll")}</button>
+        <IconLink href="/settings#notifications" label={t("notif.settings")} icon="setup" />
+      </div>
+      {err && <p role="alert" className="alert alert-error">{err}</p>}
       {list.error ? <ErrorState message={t("notif.loadError", { error: list.error })} onRetry={list.reload} />
         : list.loading || !list.data ? <Skeleton variant="row" count={6} />
           : (
@@ -100,7 +101,7 @@ export default function NotificationsPage() {
               <TabPanel base="notif" id={filter}>
                 {shown.length === 0 ? (
                   filter === "all"
-                    ? <EmptyState glyph="done" title={t("notif.empty.title")} text={t("notif.empty.text")}
+                    ? <EmptyState glyph="done" title={t("common.empty.caughtUp")} text={t("notif.empty.text")}
                         actions={[{ label: t("notif.settings"), href: "/settings#notifications" }]} />
                     : <EmptyState compact glyph="empty" text={t("notif.empty.filtered")} actions={[{ label: t("notif.tab.all"), onClick: () => setFilter("all") }]} />
                 ) : (<>

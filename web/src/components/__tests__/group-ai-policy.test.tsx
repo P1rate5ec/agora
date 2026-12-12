@@ -31,7 +31,7 @@ describe("group AI policy at launch (agents module off)", () => {
     expect(screen.queryByLabelText("Let AI agents read this group")).toBeNull();
     expect(screen.queryByRole("heading", { name: "AI policy" })).toBeNull();
     render(<ChatsPage />);
-    await user.click(await screen.findByRole("button", { name: "New group" }));
+    await user.click((await screen.findAllByRole("button", { name: "New group" }))[0]!); // desktop header copy and narrow-screen copy under the tabs
     expect(screen.queryByLabelText("Let AI agents read this group")).toBeNull();
     await user.type(screen.getByLabelText("Group name"), "Soil lab");
     await user.click(screen.getByRole("button", { name: "Next" }));
@@ -80,7 +80,7 @@ describe("group AI policy: reading and posting are separate opt-ins", () => {
     const user = userEvent.setup();
     const create = vi.spyOn(groups, "create");
     render(<ChatsPage />);
-    await user.click(await screen.findByRole("button", { name: "New group" }));
+    await user.click((await screen.findAllByRole("button", { name: "New group" }))[0]!); // desktop header copy and narrow-screen copy under the tabs
     // Stepped sheet (Kimi 3.2): name, then people, then the AI policy, which starts off.
     await user.type(screen.getByLabelText("Group name"), "Soil lab");
     await user.click(screen.getByRole("button", { name: "Next" }));

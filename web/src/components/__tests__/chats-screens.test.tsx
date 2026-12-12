@@ -109,7 +109,7 @@ describe("new group sheet", () => {
     const user = userEvent.setup();
     const create = vi.spyOn(groups, "create");
     render(<><ChatsPage /><Toaster /></>);
-    await user.click(await screen.findByRole("button", { name: "New group" }));
+    await user.click((await screen.findAllByRole("button", { name: "New group" }))[0]!); // desktop header copy and narrow-screen copy under the tabs
     const sheet = screen.getByRole("dialog", { name: "New group" });
     expect(within(sheet).getByRole("button", { name: "Next" })).toBeDisabled();
     await user.type(within(sheet).getByLabelText("Group name"), "Soil lab");

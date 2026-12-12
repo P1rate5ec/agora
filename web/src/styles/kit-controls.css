@@ -148,3 +148,10 @@ input[type="checkbox"]:disabled, input[type="radio"]:disabled { opacity: 0.5; cu
 
 /* ---- Auto-growing textareas (N5): no resize handle; field-sizing grows them where supported, useAutoGrow elsewhere ---- */
 textarea { resize: none; field-sizing: content; max-height: 60vh; }
+
+/* Top-bar widths (<= 860px, where the phone top bar shows): S2 puts primary Tabs directly under the top bar, so page
+   actions that sit above the tabs on desktop move below them. .kit-narrow-hide / .kit-narrow-only pick the copy. */
+@media (max-width: 860px) { .kit-narrow-hide { display: none !important; } }
+@media (min-width: 861px) { .kit-narrow-only { display: none !important; } }
+.kit-tabs-after { display: flex; align-items: center; gap: var(--space-2) var(--space-3); flex-wrap: wrap; margin: var(--space-3) 0; }
+.kit-tabs-after .kit-grow { flex: 1 1 auto; }

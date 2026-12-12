@@ -59,7 +59,7 @@ export function GroupDirectory({ initialQuery = "" }: { initialQuery?: string })
       ) : res.data.groups.length === 0 ? (
         q ? <EmptyState glyph="search" title="No match" text={`No public group matches “${q}”.`}
               actions={[{ label: "Clear search", onClick: () => { setText(""); setQ(""); } }, { label: "Start a group", href: "/chats" }]} />
-          : <EmptyState glyph="group" title="No public groups yet" text="Start one from Chats & groups and make it public."
+          : <EmptyState glyph="group" title="No public groups yet" text="Start one from Chats and make it public."
               actions={[{ label: "Start a group", href: "/chats" }]} />
       ) : (
         <>

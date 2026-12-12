@@ -52,7 +52,10 @@ function matches(c: ChatConversation, q: string): boolean {
  * exact deep links. `focus` = a conversation id to land on (from a notification or another screen: `/chats?c=<id>`).
  * `groupsTab` replaces the plain rows of the Groups tab (the page lists every group there); `directExtra` adds rows
  * under the Direct tab (connections without a conversation yet). */
-export function ChatList({ focus, groupsTab, directExtra }: { focus?: string | null; groupsTab?: TabExtra; directExtra?: TabExtra }) {
+/** `intro` renders right under the tabs (S2: on phones the tabs come first, directly under the top bar). */
+export function ChatList({ focus, groupsTab, directExtra, intro }: {
+  focus?: string | null; groupsTab?: TabExtra; directExtra?: TabExtra; intro?: ReactNode;
+}) {
   const ov = useApi(() => chat.conversations());
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<ChatTab>("all");
@@ -111,6 +114,12 @@ export function ChatList({ focus, groupsTab, directExtra }: { focus?: string | n
   return (
     <section aria-labelledby="recent-h" aria-busy={ov.fetching}>
       <h2 id="recent-h" className="sr-only">Recent conversations</h2>
+      <Tabs base="chats" label="Conversations" value={tab} onChange={(v) => setTab(v as ChatTab)} sticky items={[
+        { id: "all", label: "All", count: data ? unreadIn(shown) : undefined },
+        { id: "dm", label: "Direct", count: data ? unreadIn(dms) : undefined },
+        { id: "group", label: "Groups", count: data ? unreadIn(grps) : undefined },
+      ]} />
+      {intro}
       <div className="inbox-tools">
         <form role="search" className="inbox-search" onSubmit={(e) => e.preventDefault()}>
           <Glyph k="search" size="sm" />
@@ -119,11 +128,6 @@ export function ChatList({ focus, groupsTab, directExtra }: { focus?: string | n
         </form>
         <IconButton label="Refresh conversations" icon="again" onClick={ov.reload} disabled={ov.fetching} />
       </div>
-      <Tabs base="chats" label="Conversations" value={tab} onChange={(v) => setTab(v as ChatTab)} sticky items={[
-        { id: "all", label: "All", count: data ? unreadIn(shown) : undefined },
-        { id: "dm", label: "Direct", count: data ? unreadIn(dms) : undefined },
-        { id: "group", label: "Groups", count: data ? unreadIn(grps) : undefined },
-      ]} />
       {data && data.total_unread > 0 && (
         <div className="inbox-meta">
           <span className="unread-pill" aria-label={`${data.total_unread} unread in total`}>{data.total_unread} unread</span>

@@ -30,20 +30,26 @@ function Chats() {
   const dms = useQuery(["connections"], () => requests.connections());
   const [creating, setCreating] = useState(false);
   const agentsOn = isEnabled(useFeatures().data, "agents");
+  const actions = (
+    <div className="row">
+      <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(true)} aria-haspopup="dialog">New group</button>
+      <Link className="btn btn-sm" href="/groups/explore">Find a group</Link>
+      <a className="kit-icon-btn kit-icon-btn-ghost" href={config.chatUrl} target="_blank" rel="noreferrer" aria-label="Open the chat app" title="Open the chat app">
+        <Glyph k="open" />
+      </a>
+    </div>
+  );
   return (
     <>
-      <PageHeader title="Chats & groups" topBarTitle="Chats" subtitle="Your conversations and groups. Messages open in Agora chat."
-        actions={<div className="row">
-          <button type="button" className="btn btn-primary btn-sm" onClick={() => setCreating(true)} aria-haspopup="dialog">New group</button>
-          <Link className="btn btn-sm" href="/groups/explore">Find a group</Link>
-          <a className="kit-icon-btn kit-icon-btn-ghost" href={config.chatUrl} target="_blank" rel="noreferrer" aria-label="Open the chat app" title="Open the chat app">
-            <Glyph k="open" />
-          </a>
-        </div>} />
-      <ChatPrivacyNote />
-      <GroupInvitations onJoined={() => invalidate(["groups"])} />
-      <MyMembershipStates />
+      <PageHeader title="Chats" subtitle="Your conversations and groups. Messages open in Agora chat."
+        actions={<div className="kit-narrow-hide">{actions}</div>} />
       <ChatList focus={focus}
+        intro={<>
+          <div className="kit-tabs-after kit-narrow-only">{actions}</div>
+          <ChatPrivacyNote />
+          <GroupInvitations onJoined={() => invalidate(["groups"])} />
+          <MyMembershipStates />
+        </>}
         groupsTab={(convs, q) => (<>
           <YourGroupRows state={gs} conversations={convs} query={q} agentsOn={agentsOn} onNew={() => setCreating(true)} />
           <details className="inbox-section join-details">
