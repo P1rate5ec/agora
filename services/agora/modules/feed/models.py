@@ -71,3 +71,15 @@ class FeedSignal(Base, IdMixin):
     author_user_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
     kind: Mapped[str] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class FeedLinkState(Base, IdMixin, TimestampMixin):
+    """A member whose engine token the engine refused (expired or revoked): no feed call is made with it until they
+    connect again (reconnect.py). No row, or `needs_reconnect` false = nothing wrong."""
+
+    __tablename__ = "feed_link_state"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    needs_reconnect: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    reason: Mapped[str] = mapped_column(String(24), default="")  # token_rejected | token_missing
+    marked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

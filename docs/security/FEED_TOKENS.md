@@ -21,6 +21,6 @@ uses a per-user engine token it keeps server-side.
 - The CSP `connect-src` no longer lists the engine origin (`lib/security/headers.ts`): the browser cannot fetch it.
 
 ## Not done here (backend, owned by the feed/bridge thread)
-- A revoked or expired engine token makes user actions fail with `BridgeError`; there is no automatic "relink"
+- DONE (feed/reconnect.py): a refused member token marks the link for reconnecting and the API answers feed_linked false (reads) or 409 feed_reconnect (writes); see feed README.
   state yet. Proposed: on an engine 401 for a user token, delete the stored token and report `feed_linked: false`
   so the web app shows "Connect your feed" again. Tests to add: expiry/revocation, cross-user isolation, engine outage.

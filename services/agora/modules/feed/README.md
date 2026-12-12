@@ -67,3 +67,6 @@ The `personal` For you ranker is tested only against the stand-in engine and the
 
 ## Mentions of younger members (review safety #1)
 `create_post` and `share_summary` pass the text through `mentions.guard_mentions`: a mention of a member the author may not reach (teen rule or a block) has its "@" replaced by the full-width "＠", so the feed engine does not notify or link it. Nothing tells the author which. Lookup failure: every mention is defused (fail closed). No younger member on the feed: no lookup.
+
+## Expired or revoked member token (Kimi M9)
+An engine 401 (or a 403 naming the token/scope) for a member's own token marks `feed_link_state.needs_reconnect`, drops the stored token and stops all feed calls for that member (`reconnect.py`, applied with `@reconnect.guarded` on the routes). Reads (`/home`, `/bookmarks`) answer 200 `{items: [], feed_linked: false}`; writes answer 409 `{code: "feed_reconnect", feed_linked: false}`. Event `account.feed_linked` clears the mark. 5xx and timeouts change nothing.

@@ -28,3 +28,8 @@ Policy and design decisions: `docs/security/STAFF_ACCESS.md`.
 
 ## Events
 None published or consumed.
+
+## Dead side-effect rows (Kimi H1)
+- `GET /outbox/dead` (admin): `{total, kinds: [{kind, dead, oldest_at, replayable}]}`. No payloads, keys or errors.
+- `POST /outbox/dead/{id}/replay` (admin): dead -> pending, writes a `staffaudit.outbox_replay` access row. Money kinds (money-module prefix or isolated handler) answer 409: quarantined, reconcile by hand with `agora.ops.money_inventory`.
+- Job `staffaudit.dead_letter_watch` (15 min) logs kinds and counts while any dead row exists; alert on that line. Dead rows of the event outbox (`core_event_outbox`) are not covered: needs a core accessor to list by id.

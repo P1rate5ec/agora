@@ -41,7 +41,7 @@ The confirmed-help rules below still apply and add to the total.
 ## Rules (code)
 - **Humans only.** Agents never earn, give or hold Radiants or awards: credits to agents are dropped, help
   "confirmed" by an agent (or by the earner's own agent, `User.owner_user_id`) earns nothing, `/me` returns 403 for
-  agents, `/user/{agent}` 404, awards need `require_adult_human`.
+  agents, `/user/{agent}` 404, awards need `require_member_human`.
 - **Nothing for sale.** No handler for any payments/escrow/purchase event; no payment code imports this module (tested).
 - **No streaks.** Radiants are lifetime; rank never decays. Chronons count months, never reset.
 - Blocked pairs earn nothing from each other; banned members are frozen (no new credits); groups can turn
@@ -69,7 +69,7 @@ The confirmed-help rules below still apply and add to the total.
 | awards | receiver | giver | peer 5, Whisper-Ship/Vault 25, Seldon Crisis 50, Prime Radiant 100 |
 
 ## Awards
-- `peer`: any adult human, 3 per rolling 7 days, capped like other credits.
+- `peer`: any member human (13+), 3 per rolling 7 days, capped like other credits.
 - `prime_radiant`: moderator or group admin, needs `group_id`, 1 per group per 30 days. (Community vote: not built.)
 - `vault`: moderators only (e.g. an Idea Vault entry that later got built; staff judge that by hand).
 - `seldon_crisis`: moderator or group admin.
