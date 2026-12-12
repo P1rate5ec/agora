@@ -303,7 +303,7 @@ export const fr: Record<MessageKey, string> = {
 
   // Notifications
   "notif.title": "Alertes",
-  "notif.subtitle": "Agora, le clavardage et le fil dans une seule liste.",
+  "notif.subtitle": "Demandes, mentions et nouvelles de vos groupes.",
   "notif.markAll": "Tout marquer comme lu",
   "notif.source.agora": "Agora",
   "notif.source.chat": "Clavardage",
@@ -325,6 +325,27 @@ export const fr: Record<MessageKey, string> = {
   "notif.settings": "Réglages des notifications",
   "notif.allRead": "Toutes les notifications sont marquées comme lues",
   "notif.loadError": "Impossible de charger vos notifications : {error}",
+  "notif.thisWeek": "Cette semaine",
+  "notif.unreadCount": "Non lues : {count}",
+  "notif.more": "Autres actions sur les notifications",
+  "notif.refresh": "Actualiser",
+  "notif.seeAll": "Voir toutes les notifications",
+  "notif.empty.mentions.title": "Aucune mention",
+  "notif.empty.mentions.text": "Quand quelqu'un vous mentionne dans une discussion ou une publication, cela apparaît ici.",
+  "notif.empty.requests.title": "Aucune demande",
+  "notif.empty.requests.text": "Les demandes de contact, invitations de groupe et demandes d'adhésion à vos groupes apparaissent ici.",
+  "notif.empty.groups.title": "Rien de neuf dans vos groupes",
+  "notif.empty.groups.text": "Les invitations, nouveaux membres et votes de vos groupes apparaissent ici.",
+  "notif.kind.feed.mention": "Vous avez été mentionné dans une publication",
+  "notif.kind.feed.favourite": "Quelqu'un a aimé votre publication",
+  "notif.kind.feed.reblog": "Quelqu'un a repartagé votre publication",
+  "notif.kind.feed.follow": "Vous avez un nouvel abonné",
+  "notif.kind.feed.follow_request": "Quelqu'un demande à vous suivre",
+  "notif.kind.feed.status": "Nouvelle publication d'un compte suivi",
+  "notif.kind.feed.poll": "Un sondage est terminé",
+  "notif.kind.feed.update": "Une publication que vous avez consultée a été modifiée",
+  "notif.kind.feed.quote": "Quelqu'un a cité votre publication",
+  "notif.kind.other": "Nouvelle activité",
 
   // Settings
   // For you and Home feed settings

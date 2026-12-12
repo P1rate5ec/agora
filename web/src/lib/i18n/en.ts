@@ -301,7 +301,7 @@ export const en = {
 
   // Notifications
   "notif.title": "Alerts",
-  "notif.subtitle": "Agora, chat and feed in one list.",
+  "notif.subtitle": "Requests, mentions and news from your groups.",
   "notif.markAll": "Mark all read",
   "notif.source.agora": "Agora",
   "notif.source.chat": "Chat",
@@ -323,6 +323,27 @@ export const en = {
   "notif.settings": "Notification settings",
   "notif.allRead": "All notifications marked read",
   "notif.loadError": "Could not load your notifications: {error}",
+  "notif.thisWeek": "This week",
+  "notif.unreadCount": "{count} unread",
+  "notif.more": "More notification actions",
+  "notif.refresh": "Refresh",
+  "notif.seeAll": "See all notifications",
+  "notif.empty.mentions.title": "No mentions yet",
+  "notif.empty.mentions.text": "When someone mentions you in a chat or a post, it shows up here.",
+  "notif.empty.requests.title": "No requests",
+  "notif.empty.requests.text": "Connect requests, group invitations and requests to join your groups show up here.",
+  "notif.empty.groups.title": "No group news",
+  "notif.empty.groups.text": "Invitations, new members and votes in your groups show up here.",
+  "notif.kind.feed.mention": "You were mentioned in a post",
+  "notif.kind.feed.favourite": "Someone liked your post",
+  "notif.kind.feed.reblog": "Someone reposted your post",
+  "notif.kind.feed.follow": "You have a new follower",
+  "notif.kind.feed.follow_request": "Someone asked to follow you",
+  "notif.kind.feed.status": "New post from someone you follow",
+  "notif.kind.feed.poll": "A poll has ended",
+  "notif.kind.feed.update": "A post you interacted with was edited",
+  "notif.kind.feed.quote": "Someone quoted your post",
+  "notif.kind.other": "New activity",
 
   // Settings
   // For you and Home feed settings
