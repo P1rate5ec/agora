@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -11,7 +11,7 @@ from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.core.models import User
 
-from . import deadends, interactions, paging, reconnect, service
+from . import deadends, interactions, paging, reconnect, service, userposts
 from . import media as media_mod
 from .foryou import routes as foryou_routes
 
@@ -27,19 +27,40 @@ def _me(db: Session, p: Principal) -> User:
 
 
 @router.get("/home")
-@reconnect.guarded({"items": [], "feed_linked": False, "next_max_id": None})
+@reconnect.guarded({"items": [], "feed_linked": False})
 def home(limit: int = 40, max_id: str | None = None, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
     """`feed_linked: false` (and no items) until the member connects their feed; the web shows "Connect your feed".
     Paging: pass the previous answer's `next_max_id` as `max_id` (null = the end). `limit` 1-40."""
     me = _me(db, p)
     if not me.mastodon_account_id:
-        return {"items": [], "feed_linked": False, "next_max_id": None}
+        return {"items": [], "feed_linked": False}
     return paging.home_page(db, me, limit, max_id)
 
 
 @router.get("/suggestions")
 def suggestions(limit: int = 5, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
     return service.suggestions(db, _me(db, p), min(max(limit, 1), 20))
+
+
+def _follows(db: Session, p: Principal, ids: list[str]) -> dict[str, bool]:
+    from agora.modules.profile.api import viewer_follows
+
+    return viewer_follows(db, p.user_id, ids)
+
+
+@router.get("/following")
+@reconnect.guarded()
+def following_batch(user_ids: str = Query("", max_length=7000), db: Session = Depends(get_db),
+                    p: Principal = Depends(get_principal)):
+    """`?user_ids=a,b,c` (at most 100): `{following: {user_id: bool}}`, one feed-engine read for the whole batch."""
+    ids = [x.strip() for x in user_ids.split(",") if x.strip()][:100]
+    return {"following": _follows(db, p, ids)}
+
+
+@router.get("/follow/{user_id}")
+@reconnect.guarded()
+def following_one(user_id: str, db: Session = Depends(get_db), p: Principal = Depends(get_principal)):
+    return {"user_id": user_id, "following": _follows(db, p, [user_id]).get(user_id, False)}
 
 
 @router.post("/follow/{user_id}")
@@ -156,6 +177,15 @@ def bookmarks(limit: int = 40, max_id: str | None = None, db: Session = Depends(
     if not me.mastodon_account_id:
         return {"items": [], "feed_linked": False}
     return {"items": interactions.bookmarks(db, me, min(max(limit, 1), 40), max_id), "feed_linked": True}
+
+
+@router.get("/users/{user_id}/posts")
+@reconnect.guarded({"items": [], "feed_linked": False, "muted": False, "next_max_id": None})
+def user_posts(user_id: str, limit: int = 20, max_id: str | None = None, db: Session = Depends(get_db),
+               p: Principal = Depends(get_principal)):
+    """One member's posts that the viewer may see, newest first. 404 (like a missing member) when the viewer may
+    not see that member. Paging as /home: `max_id` = previous `next_max_id`."""
+    return userposts.posts_of(db, _me(db, p), user_id, limit, max_id)
 
 
 @router.post("/media", status_code=201)

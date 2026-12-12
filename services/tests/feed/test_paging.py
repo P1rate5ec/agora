@@ -118,3 +118,59 @@ def test_short_for_you_keeps_no_snapshot(client, db, social, make_user):
     assert paging.clamp(500) == 40
 
 
+# ---- a member's posts
+def index(client, author, text, visibility="public"):
+    r = client.post("/v1/feed/posts", json={"text": text, "visibility": visibility}, headers=auth(author))
+    assert r.status_code == 201, r.text
+    return r.json()["status_id"]
+
+
+def test_user_posts_respect_audience_and_page(client, social, make_user):
+    me, author = make_user("Me"), make_user("Author")
+    pub = [index(client, author, f"public {n}") for n in range(3)]
+    index(client, author, "followers only", "private")
+    index(client, author, "direct", "direct")
+    seen, _ = walk(client, me, f"/v1/feed/users/{author.id}/posts", 2)
+    assert set(seen) == set(pub)  # the engine (as the viewer) drops followers-only and direct posts
+    social.follow(me.mastodon_account_id, author.mastodon_account_id)
+    seen, _ = walk(client, me, f"/v1/feed/users/{author.id}/posts", 2)
+    assert len(seen) == 4 and len(set(seen)) == 4
+    mine, _ = walk(client, author, f"/v1/feed/users/{author.id}/posts", 10)
+    assert len(mine) == 5
+
+
+def test_user_posts_blocked_muted_and_teen(client, db, social, make_user):
+    me, author, other = make_user("Me"), make_user("Author"), make_user("Other")
+    index(client, author, "hello")
+    safety.mute(db, me.id, author.id)
+    db.commit()
+    r = client.get(f"/v1/feed/users/{author.id}/posts", headers=auth(me)).json()
+    assert r["items"] == [] and r["muted"] is True
+    moderation.block(db, author.id, other.id)
+    db.commit()
+    assert client.get(f"/v1/feed/users/{author.id}/posts", headers=auth(other)).status_code == 404
+    assert client.get("/v1/feed/users/nobody/posts", headers=auth(me)).status_code == 404
+
+
+def test_user_posts_hidden_by_the_teen_rule(client, db, make_user, monkeypatch):
+    me, teen = make_user("Adult"), make_user("Teen")
+    index(client, teen, "hi")
+    monkeypatch.setattr("agora.modules.moderation.api.may_reach", lambda db, a, b: False)
+    assert client.get(f"/v1/feed/users/{teen.id}/posts", headers=auth(me)).status_code == 404
+
+
+# ---- do I follow
+def test_follow_reads_batch_in_one_engine_call(client, db, social, make_user, monkeypatch):
+    me, a, b, c = make_user("Me"), make_user("A"), make_user("B"), make_user("C")
+    social.follow(me.mastodon_account_id, a.mastodon_account_id)
+    social.follow(me.mastodon_account_id, c.mastodon_account_id)
+    moderation.block(db, c.id, me.id)
+    db.commit()
+    calls = []
+    real = social.following
+    monkeypatch.setattr(social, "following", lambda acct: calls.append(acct) or real(acct))
+    r = client.get("/v1/feed/following", params={"user_ids": f"{a.id},{b.id},{c.id},nobody"}, headers=auth(me))
+    assert r.json() == {"following": {a.id: True, b.id: False, c.id: False, "nobody": False}}
+    assert calls == [me.mastodon_account_id]
+    assert client.get(f"/v1/feed/follow/{a.id}", headers=auth(me)).json() == {"user_id": a.id, "following": True}
+    assert client.get(f"/v1/feed/follow/{b.id}", headers=auth(me)).json()["following"] is False

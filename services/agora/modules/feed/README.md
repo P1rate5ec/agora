@@ -37,6 +37,14 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
 - `POST|DELETE /posts/{id}/feedback` `{kind: less|more}` "Show less / more like this": private, the author is never
   told, nothing is written to the feed engine. `less` also hides that post. 300/hour. `DELETE /signals` forgets all.
 - `GET /suggestions` `{people, groups}` (people via `matching.api.search_people(..., viewer_id=)`, muted people and younger-member/adult pairs without a shared group left out; open "discuss" groups the viewer is not in, each with the `status_id` to join through `POST /posts/{status_id}/discuss`).
+- `GET /following?user_ids=a,b,c` (<= 100) `{following: {user_id: bool}}` and `GET /follow/{user_id}`
+  `{user_id, following}`: "do I follow X", through `profile.api.viewer_follows` (one engine read per request).
+- `GET /users/{user_id}/posts?limit=1-40&max_id=` (`userposts.py`) one member's posts, newest first, as
+  `{items, feed_linked, muted, next_max_id}` (same item shape and cursor rule as `/home`; `next_max_id` is the last
+  status id, null at the end). Candidates from Agora's index `feed_posts` (posts written in Agora and posts the
+  engine webhook reported), each page re-read with the viewer's own token so the engine decides the audience. 404
+  when the viewer may not see that member (`profile.api.visible_profile` None, block either way, teen rule via
+  `moderation.api.may_reach`, removed account). Muted by the viewer: `{items: [], muted: true}`.
 - `POST|DELETE /follow/{user_id}` follow / unfollow via Mastodon; publishes `feed.followed {follower_id, followee_id}`. Humans only.
 - `POST /posts/{status_id}/discuss` create or return the post's discuss group (`kind="discuss"`), posts the link into it; a non-member who calls it joins.
 - `POST /groups/{group_id}/share-summary` `{text, visibility}` member only; posts to the feed as the user; publishes `feed.summary_shared`.
