@@ -259,7 +259,8 @@ class MastodonBridge:
             self._admin("DELETE", f"/api/v1/statuses/{status_id}", ok_codes=(404,))
 
     def following(self, account_id: str) -> list[str]:
-        out = self._call("GET", f"/api/v1/accounts/{account_id}/following", self._user_token(account_id), params={"limit": 80})
+        """Every account the member follows. The engine caps a page at 80, so the Link: rel="next" pages are followed."""
+        out = self._pages(f"/api/v1/accounts/{account_id}/following", self._user_token(account_id), {"limit": 80})
         return [str(a["id"]) for a in out]
 
     def home_timeline(self, account_id: str, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
