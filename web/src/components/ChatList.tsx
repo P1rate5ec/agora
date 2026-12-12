@@ -1,9 +1,11 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { chat, type ChatAccount, type ChatConversation, type ChatOverview } from "@/lib/api/chat";
 import { useApi } from "@/lib/useApi";
 import { ChatPreviewCard } from "./ChatPreviewCard";
 import { Glyph } from "./Glyph";
+import { EmptyState, ErrorState, IconButton, PullToRefresh, Skeleton, TabPanel, Tabs, toast } from "./kit";
+import "@/styles/chats.css";
 
 /** Chat account set-up state: pending / failed with retry. Nothing is shown when the account is ready. */
 export function ChatSetupStatus({ account, onRetried }: { account: ChatAccount; onRetried: () => void }) {
@@ -36,12 +38,25 @@ export function ChatSetupStatus({ account, onRetried }: { account: ChatAccount; 
   );
 }
 
-/** Recent conversations (groups + DMs) with previews, unread counts and exact deep links. `focus` = a conversation id
- * to land on (from a notification or another screen: `/chats?c=<id>`). */
-export function ChatList({ focus }: { focus?: string | null }) {
+export type ChatTab = "all" | "dm" | "group";
+/** Extra content for a tab, given that tab's conversations (already filtered by the search text) and the text. */
+export type TabExtra = (conversations: ChatConversation[], query: string) => ReactNode;
+
+function matches(c: ChatConversation, q: string): boolean {
+  if (!q) return true;
+  const hay = `${c.title} ${c.last_message?.preview ?? ""} ${c.last_message?.sender_name ?? ""} ${c.last_message?.topic ?? ""}`;
+  return hay.toLowerCase().includes(q.toLowerCase());
+}
+
+/** Recent conversations (groups + DMs) as a messenger inbox: search, Direct / Groups tabs, previews, unread counts and
+ * exact deep links. `focus` = a conversation id to land on (from a notification or another screen: `/chats?c=<id>`).
+ * `groupsTab` replaces the plain rows of the Groups tab (the page lists every group there); `directExtra` adds rows
+ * under the Direct tab (connections without a conversation yet). */
+export function ChatList({ focus, groupsTab, directExtra }: { focus?: string | null; groupsTab?: TabExtra; directExtra?: TabExtra }) {
   const ov = useApi(() => chat.conversations());
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<ChatTab>("all");
+  const [q, setQ] = useState("");
   const data = ov.data;
   const focusMissing = Boolean(focus && data && !data.conversations.some((c) => c.conversation_id === focus));
   const extra = useApi(() => (focusMissing && focus ? chat.conversation(focus).then((r) => r.conversation).catch(() => null)
@@ -54,65 +69,94 @@ export function ChatList({ focus }: { focus?: string | null }) {
     el?.scrollIntoView?.({ block: "center" });
   }, [focus, data, extra.data]);
 
-  function patch(next: ChatOverview) {
-    ov.setData(next);
-  }
   function opened(c: ChatConversation) {
     if (!data || !c.last_message || c.unread === 0) return;
     const conversations = data.conversations.map((x) => (x.conversation_id === c.conversation_id ? { ...x, unread: 0, unread_capped: false } : x));
-    patch({ ...data, conversations, total_unread: conversations.reduce((n, x) => n + x.unread, 0) });
+    ov.setData({ ...data, conversations, total_unread: conversations.reduce((n, x) => n + x.unread, 0) });
     chat.markRead(c.conversation_id, c.last_message.id).catch(() => {
       setError("Could not save that you read this conversation. It may show as unread again.");
       ov.reload();
     });
   }
   async function readAll() {
-    setBusy(true);
+    if (!data) return;
+    const before: ChatOverview = data;
     setError(null);
+    ov.setData({ ...data, total_unread: 0, conversations: data.conversations.map((c) => ({ ...c, unread: 0, unread_capped: false })) });
     try {
       await chat.readAll();
-      ov.reload();
+      toast({ message: "All conversations marked read", tone: "success" });
     } catch (e) {
+      ov.setData(before);
       setError(e instanceof Error ? e.message : "Could not mark everything read");
-    } finally {
-      setBusy(false);
     }
   }
+  const refresh = () => chat.conversations().then(ov.setData).catch((e: unknown) => {
+    toast({ message: e instanceof Error ? e.message : "Could not refresh", tone: "error" });
+  });
 
-  const list = data ? [...(extra.data ? [extra.data] : []), ...data.conversations] : [];
+  const all = data ? [...(extra.data ? [extra.data] : []), ...data.conversations] : [];
+  const shown = all.filter((c) => matches(c, q.trim()));
+  const dms = shown.filter((c) => c.kind === "dm");
+  const grps = shown.filter((c) => c.kind === "group");
+  const unreadIn = (list: ChatConversation[]) => list.reduce((n, c) => n + (c.unread ? 1 : 0), 0);
+  const rows = (list: ChatConversation[]) => (
+    <ul className="inbox" aria-label="Conversations">
+      {list.map((c) => <li key={c.conversation_id}><ChatPreviewCard c={c} focused={c.conversation_id === focus} onOpen={opened} /></li>)}
+    </ul>
+  );
+  const noMatch = <EmptyState compact glyph="search" title="No conversation matches" text={`Nothing found for “${q.trim()}”.`}
+    actions={[{ label: "Clear search", onClick: () => setQ("") }]} />;
+
   return (
     <section aria-labelledby="recent-h" aria-busy={ov.fetching}>
-      <div className="spread">
-        <h2 id="recent-h" className="gh"><Glyph k="talk" />Recent conversations
-          {data && data.total_unread > 0 && <> <span className="badge" aria-label={`${data.total_unread} unread in total`}>{data.total_unread}</span></>}
-        </h2>
-        <div className="row">
-          <button type="button" className="btn btn-sm" onClick={ov.reload} disabled={ov.fetching}>Refresh</button>
-          {data && data.total_unread > 0 && <button type="button" className="btn btn-sm" onClick={readAll} disabled={busy}>Mark all read</button>}
-        </div>
+      <h2 id="recent-h" className="sr-only">Recent conversations</h2>
+      <div className="inbox-tools">
+        <form role="search" className="inbox-search" onSubmit={(e) => e.preventDefault()}>
+          <Glyph k="search" size="sm" />
+          <label htmlFor="chat-q" className="sr-only">Search conversations</label>
+          <input id="chat-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats" autoComplete="off" />
+        </form>
+        <IconButton label="Refresh conversations" icon="again" onClick={ov.reload} disabled={ov.fetching} />
       </div>
-      {error && <p role="alert" className="alert alert-error">{error}</p>}
-      {ov.loading && <p className="muted" role="status">Loading conversations…</p>}
-      {ov.error && !data && (
-        <div role="alert" className="alert alert-error">
-          <p style={{ margin: 0 }}>Could not load your conversations: {ov.error}</p>
-          <button type="button" className="btn btn-sm" onClick={ov.reload}>Try again</button>
+      <Tabs base="chats" label="Conversations" value={tab} onChange={(v) => setTab(v as ChatTab)} sticky items={[
+        { id: "all", label: "All", count: data ? unreadIn(shown) : undefined },
+        { id: "dm", label: "Direct", count: data ? unreadIn(dms) : undefined },
+        { id: "group", label: "Groups", count: data ? unreadIn(grps) : undefined },
+      ]} />
+      {data && data.total_unread > 0 && (
+        <div className="inbox-meta">
+          <span className="unread-pill" aria-label={`${data.total_unread} unread in total`}>{data.total_unread} unread</span>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={readAll}>Mark all read</button>
         </div>
       )}
+      {error && <p role="alert" className="alert alert-error">{error}</p>}
+      {ov.loading && <Skeleton variant="row" count={5} />}
+      {ov.error && !data && <ErrorState message={`Could not load your conversations: ${ov.error}`} onRetry={ov.reload} />}
       {data && <ChatSetupStatus account={data.account} onRetried={ov.reload} />}
       {data?.engine === "unreachable" && (
-        <div role="alert" className="alert">
-          <p style={{ margin: 0 }}>Chat is not answering right now, so previews and unread counts are missing.</p>
-          <button type="button" className="btn btn-sm" onClick={ov.reload}>Try again</button>
-        </div>
+        <ErrorState compact message="Chat is not answering right now, so previews and unread counts are missing." onRetry={ov.reload} />
       )}
-      {data && data.unread_source === "agora" && data.total_unread > 0 && (
-        <p className="small muted">Unread counts show messages since you last opened a conversation from Agora or replied in it.</p>
+      {data && (
+        <PullToRefresh onRefresh={refresh}>
+          <TabPanel base="chats" id={tab}>
+            {tab === "all" && (all.length === 0 && data.account.status === "ready"
+              ? <EmptyState glyph="talk" title="No conversations yet" text="Start a group, or connect with someone to message them directly."
+                  actions={[{ label: "Discover people", href: "/discover" }, { label: "Find a group", href: "/groups/explore" }]} />
+              : shown.length === 0 && q.trim() ? noMatch : rows(shown))}
+            {tab === "dm" && (<>
+              {dms.length > 0 ? rows(dms) : !directExtra && <EmptyState compact glyph="person" title="No direct messages"
+                text="Direct messages open with people who accepted your connect request." actions={[{ label: "Discover people", href: "/discover" }]} />}
+              {directExtra?.(dms, q.trim())}
+            </>)}
+            {tab === "group" && (groupsTab ? groupsTab(grps, q.trim())
+              : grps.length > 0 ? rows(grps) : <EmptyState compact glyph="group" title="No group chats" actions={[{ label: "Find a group", href: "/groups/explore" }]} />)}
+          </TabPanel>
+          {data.unread_source === "agora" && data.total_unread > 0 && (
+            <p className="inbox-foot">Unread counts show messages since you last opened a conversation from Agora or replied in it.</p>
+          )}
+        </PullToRefresh>
       )}
-      {data && list.length === 0 && data.account.status === "ready" && (
-        <p className="muted">No conversations yet. Create a group, or connect with someone to start a direct message.</p>
-      )}
-      {list.map((c) => <ChatPreviewCard key={c.conversation_id} c={c} focused={c.conversation_id === focus} onOpen={opened} />)}
     </section>
   );
 }

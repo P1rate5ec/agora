@@ -12,6 +12,8 @@ import { InviteLinks, GroupVisibilityForm } from "@/components/groups/InviteLink
 import { GroupBans } from "@/components/groups/GroupBans";
 import { GroupPreviewCard, JoinByLink } from "@/components/groups/JoinPreview";
 import { MembershipBadge } from "@/components/groups/MembershipState";
+import { Avatar, toast } from "@/components/kit";
+import "@/styles/chats.css";
 
 function errText(e: unknown, fallback: string): string {
   return e instanceof Error ? e.message : fallback;
@@ -23,22 +25,31 @@ export function GroupInvitations({ onJoined }: { onJoined: () => void }) {
   const [err, setErr] = useState<string | null>(null);
   if (!inv.data?.length) return null;
   async function answer(id: string, accept: boolean) {
+    const before = inv.data ?? [];
+    const it = before.find((x) => x.id === id);
+    inv.setData(before.filter((x) => x.id !== id)); // optimistic: the card goes at once, comes back on failure
     try {
       await (accept ? groups.acceptInvite(id) : groups.declineInvite(id));
       setErr(null);
+      toast({ message: accept ? `You joined ${it?.group_name ?? "the group"}` : "Invitation declined", tone: accept ? "success" : "info" });
       inv.reload();
       if (accept) onJoined();
     } catch (e) {
+      inv.setData(before);
       setErr(errText(e, "Could not answer the invitation"));
     }
   }
   return (
-    <section className="card stack" aria-labelledby="invites-h" style={{ marginBottom: 16 }}>
+    <section className="inbox-section" aria-labelledby="invites-h" style={{ marginTop: 0, marginBottom: 16 }}>
       <h2 id="invites-h">Invitations</h2>
       {inv.data.map((i) => (
-        <div key={i.id} className="spread">
-          <span>You are invited to <strong>{i.group_name}</strong></span>
-          <div className="row">
+        <div key={i.id} className="invite-card">
+          <Avatar name={i.group_name} size="md" className="inbox-tile" />
+          <div className="inbox-main">
+            <strong className="inbox-name">{i.group_name}</strong>
+            <span className="small muted">invited you to join</span>
+          </div>
+          <div className="invite-acts">
             <button type="button" className="btn btn-sm btn-primary" onClick={() => answer(i.id, true)}>Accept<span className="sr-only"> {i.group_name}</span></button>
             <button type="button" className="btn btn-sm" onClick={() => answer(i.id, false)}>Decline<span className="sr-only"> {i.group_name}</span></button>
           </div>
