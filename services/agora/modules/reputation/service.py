@@ -368,7 +368,8 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     from .awards import award_view
 
     credits = db.execute(select(ReputationCredit).where(ReputationCredit.user_id == user_id)).scalars().all()
-    rec = db.execute(select(ReputationAward).where(ReputationAward.receiver_id == user_id)).scalars().all()
+    rec = db.execute(select(ReputationAward).where(ReputationAward.receiver_id == user_id,
+                                                   ReputationAward.delivered.is_not(False))).scalars().all()
     given = db.execute(select(ReputationAward).where(ReputationAward.giver_id == user_id)).scalars().all()
     return {"radiants": radiants(db, user_id), "breakdown": breakdown(db, user_id), "votes": karma.export_user_data(db, user_id),
             "credits": [credit_view(c) for c in credits],
