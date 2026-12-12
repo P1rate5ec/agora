@@ -37,14 +37,14 @@ def test_falls_back_to_the_bridge_token_without_a_member_token():
 
 
 def test_engine_429_is_a_503_with_retry_after(client, make_user, monkeypatch):
-    from agora.modules.feed import service
+    from agora.modules.feed import paging
 
     me = make_user()
 
     def busy(*a, **k):
         raise BridgeError("mastodon GET /api/v1/timelines/home", 429, "Too many requests")
 
-    monkeypatch.setattr(service, "home", busy)
+    monkeypatch.setattr(paging, "home_page", busy)
     r = client.get("/v1/feed/home", headers=auth(me))
     assert r.status_code == 503
     assert r.headers["retry-after"] == "30"
@@ -52,14 +52,14 @@ def test_engine_429_is_a_503_with_retry_after(client, make_user, monkeypatch):
 
 
 def test_other_engine_failures_are_a_generic_502(client, make_user, monkeypatch):
-    from agora.modules.feed import service
+    from agora.modules.feed import paging
 
     me = make_user()
 
     def broken(*a, **k):
         raise BridgeError("mastodon GET /api/v1/timelines/home", 500, "boom")
 
-    monkeypatch.setattr(service, "home", broken)
+    monkeypatch.setattr(paging, "home_page", broken)
     r = client.get("/v1/feed/home", headers=auth(me))
     assert r.status_code == 502
     assert "mastodon" not in r.text.lower() and "boom" not in r.text
