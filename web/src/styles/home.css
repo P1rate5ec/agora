@@ -255,8 +255,6 @@
 /* ---- Suggestions ---- */
 .home-sugg.card { padding: var(--space-4); }
 .home-sugg .kit-section-head { margin: 0 0 var(--space-3); }
-/* `.card h2` (globals) is more specific than the kit's `.kit-section-h`: keep the section-label size inside the card. */
-.home-sugg .kit-section-h { font-size: 11px; letter-spacing: 0.16em; }
 .home-sugg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .home-sugg-row { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; }
 .home-sugg-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }

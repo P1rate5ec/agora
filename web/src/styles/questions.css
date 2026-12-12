@@ -373,4 +373,3 @@
 .q-composer textarea, .q-ask textarea { resize: none; field-sizing: content; }
 .q-composer textarea { max-height: 50vh; }
 @media (max-width: 480px) { .q-line { margin: 0 -12px; } .q-line::before { left: 21px; } .q-line::after { left: 16px; } }
-@media (max-width: 860px) { :is(.q-toolbar, .q-answer-sort) .kit-chip { min-height: 44px; } }

@@ -47,7 +47,6 @@
 
 .pv-part { display: flex; flex-direction: column; gap: var(--space-3); }
 .pv-part .kit-section-head { margin: 0; }
-.pv-part h2.kit-section-h { font-size: 11px !important; }
 .pv-section { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
 .pv-section .kit-section-head { margin: var(--space-2) 0 0; }
 .pv-feed { display: flex; flex-direction: column; }
