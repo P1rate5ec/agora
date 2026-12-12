@@ -38,7 +38,7 @@ subreddits): members request them, Agora staff approve them, and each has its ow
     anonymous post and then from a named post of the same person returns two different ids, both 201 with the same
     shape, and the list grows by one each time. The member stays banned while any live handle remains. Banning from
     an anonymous item whose writer is an admin (or yourself) also answers 201 with a handle, but the handle is inert
-    and staff get a moderation report; a NAMED item by an admin is still refused with 403 (nothing to hide there).
+    and staff get a SYSTEM moderation report (no reporter: never in the acting admin's "my reports" or export, review H1); a NAMED item by an admin is still refused with 403 (nothing to hide there).
     Residual: a ban that works is observable by watching whether the person keeps posting, which is inherent to bans.
   - **Edits after approval (audit P2-8).** Once approved, a change of name, description or rules is stored in
     `pending_edit` and the approved text stays live until staff accept it (`POST /staff/communities/{slug}/review-edit`

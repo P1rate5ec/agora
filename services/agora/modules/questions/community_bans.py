@@ -39,12 +39,16 @@ def admin_guard(db: Session, user_id: str, slug: str, *texts: str) -> None:
     _rate(db, user_id, "admin")
 
 
-def _escalate(db: Session, admin_id: str, kind: str, target_id: str, slug: str) -> None:
+def _escalate(db: Session, kind: str, target_id: str, slug: str, author_id: str) -> None:
+    """Review H1: tell staff an admin tried to ban another admin's anonymous writing. Filed as a SYSTEM report
+    (never under the acting admin's name: their "my reports" list or export would show that the anonymous writer is
+    an admin). The target is bound here, on the server."""
     try:
         from agora.modules.moderation import api as mod
 
-        mod.report(db, admin_id, "question" if kind == "question" else "question_post", target_id,
-                   "community_admin_ban", f"a/{slug}: an admin asked to ban the anonymous writer, who is an admin")
+        mod.system_report(db, "question" if kind == "question" else "question_post", target_id, "other",
+                          f"a/{slug}: a community admin asked to ban the writer of an anonymous item, who is an admin "
+                          "of that community (the ban was made inert)", target_user_id=author_id)
     except Exception:  # noqa: BLE001 - never change the answer the admin sees
         log.warning("could not escalate an inert community ban to staff")
 
@@ -75,7 +79,7 @@ def ban(db: Session, user_id: str, slug: str, kind: str, target_id: str, reason:
     db.flush()
     if is_admin:
         if author != user_id:
-            _escalate(db, user_id, kind, target_id, c.slug)
+            _escalate(db, kind, target_id, c.slug, author)
         return {"ban_id": handle.id, "slug": c.slug}
     existing = db.scalar(select(QuestionCommunityBan).where(QuestionCommunityBan.slug == c.slug,
                                                             QuestionCommunityBan.user_id == author))

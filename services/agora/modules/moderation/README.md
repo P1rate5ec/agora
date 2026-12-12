@@ -14,7 +14,7 @@ suspend/ban, appeals, rate limiting. Satisfies App Store guideline 1.2 (filter, 
 
 ## api.py
 `is_blocked(db, a, b) -> bool` (either direction), `blocked_ids(db, user_id) -> set[str]`, `check_text(text) -> (allowed, reasons)`,
-`allow_action(db, user_id, action, limit, per_seconds) -> bool` (records on success), `report(db, reporter_id, kind, target_id, reason, details="") -> report_id`,
+`allow_action(db, user_id, action, limit, per_seconds) -> bool` (records on success), `report(db, reporter_id, kind, target_id, reason, details="") -> report_id`, `system_report(db, kind, target_id, reason, details="", target_user_id=None) -> report_id` (source "system", no reporter: never in anyone's "my reports" or export),
 `export_user_data(db, user_id) -> dict` (now includes `safety`),
 `muted_ids(db, uid) -> set`, `restricted_ids(db, uid) -> set`, `muted_words(db, uid) -> list[str]`, `text_is_muted(words, text) -> bool`,
 `contact_prefs(db, uid) -> {allow, outside, limited}`, `can_request(db, sender, target) -> (bool, code)` (False: blocked | teen_protection | not_accepting; True: filtered | ok),
