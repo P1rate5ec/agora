@@ -6,9 +6,11 @@
 const KEY = "agora.returnTo";
 export const RETURN_TO_TTL_MS = 30 * 60_000;
 
-function safe(path: string | null | undefined): string | null {
+/** `path` when it is a same-site path ("/x"), else null: "//host" and "/\\host" are other sites to a browser. */
+export function safeAppPath(path: string | null | undefined): string | null {
   return path && path.startsWith("/") && !path.startsWith("//") && !path.startsWith("/\\") ? path : null;
 }
+const safe = safeAppPath;
 
 export function saveReturnTo(path: string): void {
   if (typeof window !== "undefined" && safe(path)) {
