@@ -153,7 +153,7 @@ a { color: inherit; text-decoration-line: none; text-decoration-color: var(--lin
 @media (pointer: coarse) {
   :is(p, dd, blockquote, figcaption, .prose, .lead, .notice, .alert, .hint, .kit-switch-hint, footer, strong, b, .mrow-name) a:not([class]),
   a.help-row-link, a.q-author {
-    padding-block: 13px; margin-block: -13px; }
+    padding-block: 14px; margin-block: -14px; }
 }
 h1, h2, h3 { margin: 0 0 var(--space-3); font-weight: 400; }
 h1 { font-size: clamp(30px, 3.6vw, 44px); line-height: 1.1; letter-spacing: -0.04em; }
@@ -659,5 +659,5 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12p
   .btn, .btn-sm, select, summary, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]) { min-height: 44px; }
   .kit-icon-btn { min-width: 44px; min-height: 44px; }
   .legal-footer a { display: inline-flex; align-items: center; min-height: 44px; }
-  :is(.q-tag, .q-field, .q-community, .q-author, .pc-time) { display: inline-flex; align-items: center; padding-block: 13px; margin-block: -13px; }
+  :is(.q-tag, .q-field, .q-community, .q-author, .pc-time) { display: inline-flex; align-items: center; padding-block: 14px; margin-block: -14px; }
 }
