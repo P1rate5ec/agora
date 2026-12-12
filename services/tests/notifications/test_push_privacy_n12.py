@@ -67,9 +67,9 @@ def test_retention_job_prunes_old_items_and_legacy_chat_text(db, make_user):
                             data={}, source="chat", created_at=now))
     db.commit()
     out = api.prune_items(db)
-    assert out == {"deleted": 1, "chat_text_cleared": 1}
+    assert out == {"deleted": 1, "chat_text_cleared": 1, "feed_text_cleared": 0}
     assert [i.body for i in db.query(NotificationItem).filter_by(user_id=u.id)] == [""]
-    assert api.prune_items(db) == {"deleted": 0, "chat_text_cleared": 0}  # idempotent
+    assert api.prune_items(db) == {"deleted": 0, "chat_text_cleared": 0, "feed_text_cleared": 0}  # idempotent
 
 
 def test_chat_engine_relay_makes_the_ios_alert_generic(client, db, make_user, fake, monkeypatch):
@@ -87,3 +87,25 @@ def test_chat_engine_relay_makes_the_ios_alert_generic(client, db, make_user, fa
     assert "Whistleblower" not in str(sent["a-quiet"]["aps"]) and sent["a-quiet"]["aps"]["badge"] == 1
     assert sent["a-quiet"]["zulip"] == {"x": 1}  # routing data for the app is kept
     assert sent["a-preview"]["aps"]["alert"] == alert
+
+
+def test_feed_mentions_store_no_post_text(db, make_user):
+    """Audit N12: feed mentions stored up to 200 characters of the post in the notification table."""
+    a, b = make_user(), make_user()
+    events.publish(db, "feed.notification", {"id": "n1", "user_id": b.id, "type": "mention", "from_user_id": a.id,
+                                             "status_id": "s1", "url": "https://feed.example/@a/s1",
+                                             "text": "@b my unpublished result is X=42", "title": "X=42 inside"})
+    item = db.query(NotificationItem).filter_by(user_id=b.id).one()
+    assert item.body == "" and item.title == "You were mentioned"
+    assert item.data == {"status_id": "s1", "url": "https://feed.example/@a/s1", "id": "n1"} and item.ref == "feed:n1"
+
+
+def test_retention_job_clears_legacy_feed_mention_text(db, make_user):
+    u = make_user()
+    db.add(NotificationItem(user_id=u.id, kind="feed.mention", title="You were mentioned", body="legacy post text",
+                            data={"status_id": "s1"}, source="feed", ref="feed:n1"))
+    db.commit()
+    assert api.prune_items(db)["feed_text_cleared"] == 1
+    item = db.query(NotificationItem).filter_by(user_id=u.id).one()
+    assert item.body == "" and item.data == {"status_id": "s1"} and item.ref == "feed:n1"
+    assert api.prune_items(db)["feed_text_cleared"] == 0
