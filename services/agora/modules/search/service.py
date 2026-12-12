@@ -16,6 +16,10 @@ TYPES = ("people", "groups", "posts", "questions", "papers", "messages")
 MIN_QUERY, MAX_QUERY = 3, 200
 PER_TYPE_IN_ALL = 5
 RATE_LIMIT, RATE_WINDOW_S = 60, 60
+# Totals per type (`totals`): exact up to the cap, then "more". People stay bucketed at 20 so a count can never be
+# used to enumerate members (how many match "a b c" beyond what a result page already shows); other types are counted
+# up to 100 (each source also reads a bounded number of candidates, so "more" means "at least this many").
+PEOPLE_COUNT_CAP, COUNT_CAP = 20, 100
 RateLimited = limits.RateLimited
 
 
@@ -50,7 +54,8 @@ def normalize_query(q: str | None) -> str:
 
 def search(db: Session, viewer_id: str, q: str | None, kind: str = "all", limit: int = 20,
            app_state: Any = None, rate_limited: bool = False) -> dict[str, Any]:
-    """{query, type, results: [{type, id, title, snippet, url, score, ...}], counts: {type: n}, unavailable: {type: why}}.
+    """{query, type, results: [{type, id, title, snippet, url, score, ...}], counts: {type: n returned},
+    totals: {type: {count, more}}, unavailable: {type: why}}.
     For type "all" each type contributes at most PER_TYPE_IN_ALL results, best first. `rate_limited` (the route)
     counts people searches against limits.take_people: over it, type people raises RateLimited and type all lists
     people as unavailable."""
@@ -59,7 +64,8 @@ def search(db: Session, viewer_id: str, q: str | None, kind: str = "all", limit:
         raise NotFound("user not found")
     query = normalize_query(q)
     kinds = TYPES if kind == "all" else (kind,)
-    out: dict[str, Any] = {"query": query, "type": kind, "results": [], "counts": {k: 0 for k in kinds}, "unavailable": {}}
+    out: dict[str, Any] = {"query": query, "type": kind, "results": [], "counts": {k: 0 for k in kinds},
+                           "totals": {k: {"count": 0, "more": False} for k in kinds}, "unavailable": {}}
     if len(query) < MIN_QUERY:
         return out
     per_type = min(limit, PER_TYPE_IN_ALL) if kind == "all" else limit
@@ -73,10 +79,16 @@ def search(db: Session, viewer_id: str, q: str | None, kind: str = "all", limit:
                     if kind == "people":
                         raise
                     raise content.Unavailable(str(exc)) from exc
-            found = _run(db, viewer, k, query, per_type)
+            # People search itself stops at people.MAX_PEOPLE (20): reaching it reads as "20+", never more exact.
+            cap = PEOPLE_COUNT_CAP if k == "people" else COUNT_CAP
+            found = _run(db, viewer, k, query, max(per_type, cap if k == "people" else cap + 1))
         except content.Unavailable as exc:
             out["unavailable"][k] = str(exc)
+            out["totals"].pop(k, None)
             continue
+        more = len(found) >= cap if k == "people" else len(found) > cap
+        out["totals"][k] = {"count": min(len(found), cap), "more": more}
+        found = found[:per_type]
         out["counts"][k] = len(found)
         results.extend(found)
     results.sort(key=lambda r: -r["score"])

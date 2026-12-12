@@ -9,7 +9,12 @@ core in-process limiter); 429 above. People searches (type `people`, or the peop
 `limits.PEOPLE_PER_MINUTE` (20) a minute on the app's shared core limiter (Redis when configured; keys are HMACs of the
 member id) and `limits.PEOPLE_PER_DAY` (400) a day (moderation's DB window): over either, type `people` answers 429
 and type `all` lists `people` under `unavailable` (pen test #3).
-Response: `{query, type, results: [{type, id, title, snippet, url, score, ...}], counts: {type: n}, unavailable: {type: reason}}`.
+Response: `{query, type, results: [{type, id, title, snippet, url, score, ...}], counts: {type: n}, totals: {type: {count, more}}, unavailable: {type: reason}}`.
+`counts` = how many results of that type are in `results`. `totals` = how many match, not limited by the per-type
+limit: exact up to 100 for groups, posts, questions, papers and messages (`more: true` = "100+"; each source also
+reads a bounded candidate set, so `more` means "at least"); people are bucketed at 20 (`{count: 20, more: true}` =
+"20+", the people search's own cap), so a count never tells more about the member list than a result page. A type in
+`unavailable` has no `totals` entry.
 Queries shorter than 3 characters return nothing (pen test #3). At most `people.MAX_PEOPLE` (20) people per query,
 whatever `limit` says; there is no paging past it. With `type=all` each type gives at most 5 results, merged by score.
 `url` is a web route (`/profile/{id}`, `/chats/{group_id}`, `/chats`, `/home?status={id}`), except papers (`https://doi.org/...`
