@@ -19,7 +19,7 @@ export const SearchField = forwardRef<HTMLInputElement, {
       <input ref={ref} id="search-page-q" type="search" name="q" value={value} autoFocus={autoFocus}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => { if (e.key === "Escape" && value) { e.preventDefault(); onClear(); } }}
-        placeholder="People, groups, posts, papers, your chats" autoComplete="off" enterKeyHint="search" maxLength={200} />
+        placeholder="Search Agora" autoComplete="off" enterKeyHint="search" maxLength={200} />
       {value && <IconButton className="sr-clear" label="Clear search" icon={<span>×</span>} onClick={onClear} />}
     </form>
   );

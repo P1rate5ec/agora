@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
-import { MIN_QUERY, PEOPLE_RESTING, SEARCH_TYPES, type ResultType, type SearchResponse, type SearchResult, type SearchType } from "@/lib/api/search";
+import {
+  canSearch, PEOPLE_RESTING, SEARCH_TYPES, totalLabel, type ResultType, type SearchResponse, type SearchResult, type SearchType,
+} from "@/lib/api/search";
 import type { GlyphName } from "@/lib/glyphs";
-import { Avatar, EmptyState, Tabs } from "@/components/kit";
+import { Avatar, EmptyState, SectionHeading, Tabs } from "@/components/kit";
 import { Glyph } from "@/components/Glyph";
 import { MembershipBadge } from "@/components/groups/MembershipState";
 import { Highlight } from "./Highlight";
@@ -15,6 +17,8 @@ const PER_TYPE_IN_ALL = 5;
 const ICON: Record<ResultType, GlyphName> = {
   people: "person", groups: "group", posts: "publish", questions: "question", papers: "read", messages: "talk",
 };
+/** Shown while the text is too short for the server (pen test #3; review L2 allows one two-letter name). */
+export const SHORT_HINT = "Type 3 or more characters. Two-letter names like Li or Wu work too.";
 /** Tab and panel ids: "search-tab-<type>" / "search-panel-<type>". */
 export const SEARCH_TABS_BASE = "search";
 
@@ -89,9 +93,7 @@ export function SearchResultsView({ data, onShowType, onRetry }: {
       )}
     </>
   );
-  if (data.query.length < MIN_QUERY) {
-    return <EmptyState glyph="search" compact text={`Type at least ${MIN_QUERY} characters to search.`} />;
-  }
+  if (!canSearch(data.query)) return <EmptyState glyph="search" compact text={SHORT_HINT} />;
   if (data.results.length === 0 && resting && data.type === "people") return <>{notes}</>;
   if (data.results.length === 0) {
     return (
@@ -107,7 +109,15 @@ export function SearchResultsView({ data, onShowType, onRetry }: {
   }
   const count = <p className="sr-only" aria-live="polite">{data.results.length} results</p>;
   if (data.type !== "all") {
-    return <>{count}<ResultList items={data.results} label={TYPE_LABELS[data.type]} query={data.query} />{notes}</>;
+    const total = totalLabel(data.totals?.[data.type]);
+    return (
+      <>
+        {count}
+        {total && <p className="sr-total small muted">{total} {TYPE_LABELS[data.type].toLowerCase()}
+          {data.totals?.[data.type]?.more && data.type === "people" ? " · showing the best 20, add a word to narrow it" : ""}</p>}
+        <ResultList items={data.results} label={TYPE_LABELS[data.type]} query={data.query} />{notes}
+      </>
+    );
   }
   return (
     <div>
@@ -115,15 +125,19 @@ export function SearchResultsView({ data, onShowType, onRetry }: {
       {ORDER.map((t) => {
         const items = data.results.filter((r) => r.type === t);
         if (!items.length) return null;
+        const tot = data.totals?.[t];
+        const more = tot ? tot.more || tot.count > items.length : items.length >= PER_TYPE_IN_ALL;
         return (
           <section key={t} className="sr-section" aria-labelledby={`search-sec-${t}`}>
-            <h2 id={`search-sec-${t}`} className="dc-section-h">{TYPE_LABELS[t]}</h2>
+            <SectionHeading glyph={ICON[t]} id={`search-sec-${t}`}
+              action={more ? (
+                <button type="button" className="sr-seeall press" onClick={() => onShowType(t)}>
+                  See all{tot ? ` ${totalLabel(tot)}` : ""}<span className="sr-only"> {TYPE_LABELS[t].toLowerCase()}</span>
+                </button>
+              ) : undefined}>
+              {TYPE_LABELS[t]}
+            </SectionHeading>
             <ResultList items={items} label={TYPE_LABELS[t]} query={data.query} />
-            {items.length >= PER_TYPE_IN_ALL && (
-              <button type="button" className="dc-quiet" style={{ alignSelf: "flex-start" }} onClick={() => onShowType(t)}>
-                See all {TYPE_LABELS[t].toLowerCase()}
-              </button>
-            )}
           </section>
         );
       })}

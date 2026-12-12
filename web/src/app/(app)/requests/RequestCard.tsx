@@ -10,7 +10,7 @@ import { InterviewBox } from "./InterviewBox";
 const LONG_NOTE = 180;
 
 /** One connect request. Incoming pending: Accept / Decline. Sent pending: Withdraw. Accepted: a quiet celebration,
- * "Say hello" into the new chat and the intro call. A refused action shows why, inside the card, next to its button. */
+ * "Message" into the new chat and the intro call. A refused action shows why, inside the card, next to its button. */
 export function RequestCard({ r, box, onAccept, onDecline, onWithdraw }: {
   r: ConnectRequest; box: "incoming" | "outgoing";
   onAccept: (r: ConnectRequest) => Promise<void>; onDecline: (r: ConnectRequest) => void; onWithdraw: (r: ConnectRequest) => void;
@@ -82,7 +82,7 @@ export function RequestCard({ r, box, onAccept, onDecline, onWithdraw }: {
             {accepted ? "You are connected. A private chat with starter questions is open in Chats." : `This request was ${r.status}.`}
           </p>
           {accepted && (
-            <Link href={chatsHref(r.interview?.conversation_id)} className="btn btn-primary btn-sm rq-hello">Say hello</Link>
+            <Link href={chatsHref(r.interview?.conversation_id)} className="btn btn-primary btn-sm rq-hello">Message</Link>
           )}
           {r.interview && <InterviewBox iv={r.interview} />}
         </div>

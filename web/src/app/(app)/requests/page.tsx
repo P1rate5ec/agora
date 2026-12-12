@@ -1,16 +1,15 @@
 "use client";
-import Link from "next/link";
 import { useState } from "react";
 import { requests } from "@/lib/api";
 import type { ConnectRequest } from "@/lib/api/requests";
 import { useQuery, type ApiState } from "@/lib/useApi";
 import { invalidate } from "@/lib/queryCache";
-import { chatsHref } from "@/lib/chatLinks";
 import { Async, PageHeader } from "@/components/ui";
-import { Avatar, EmptyState, PullToRefresh, TabPanel, Tabs, toast } from "@/components/kit";
+import { EmptyState, SectionHeading, PullToRefresh, TabPanel, Tabs, toast } from "@/components/kit";
 import { UNDO_MS, useDeferredCommit } from "@/components/useDeferredCommit";
 import { InterviewBox } from "./InterviewBox";
 import { RequestCard } from "./RequestCard";
+import { ConnectionRow } from "./ConnectionRow";
 import "@/styles/discover.css";
 
 type Tab = "incoming" | "sent" | "connections";
@@ -85,11 +84,12 @@ export default function RequestsPage() {
 
   return (
     <div className="rq-page">
-      <PageHeader title="Requests" subtitle="Only accepted requests open a chat. You can block or report from any profile." />
+      <PageHeader title="Requests" subtitle="People who asked to connect with you, and the people you asked." />
       <PullToRefresh onRefresh={refresh}>
         <div className="rq-page">
           {introCalls.length > 0 && (
-            <section aria-label="Intro calls" className="rq-calls">
+            <section aria-labelledby="rq-calls-h" className="rq-calls">
+              <SectionHeading glyph="talk" id="rq-calls-h">Intro calls</SectionHeading>
               {introCalls.map((iv) => (
                 <div key={iv.id} className="rq-card">
                   <strong>{iv.other_display_name ?? "Intro call"}</strong>
@@ -100,7 +100,8 @@ export default function RequestsPage() {
           )}
           <Tabs base="rq" label="Request box" value={tab} onChange={(t) => setTab(t as Tab)} sticky items={[
             { id: "incoming", label: "Incoming", count: pending(incoming.data) },
-            { id: "sent", label: "Sent", count: pending(outgoing.data) },
+            // Waiting on others is not an alert: a quiet count (M28).
+            { id: "sent", label: "Sent", count: pending(outgoing.data), countTone: "neutral" },
             { id: "connections", label: "Connections" },
           ]} />
           <TabPanel base="rq" id={tab}>
@@ -119,16 +120,8 @@ export default function RequestsPage() {
                 emptyState={<EmptyState glyph="bond" title="No connections yet" text="Accepted requests become connections, each with a private chat."
                   actions={[{ label: "Discover people", href: "/discover" }]} />}>
                 {(d) => (
-                  <ul className="rq-list">
-                    {d.map((c) => (
-                      <li key={c.user_id} className="rq-card">
-                        <div className="rq-head">
-                          <Avatar name={c.display_name} userId={c.user_id} size="md" />
-                          <div className="rq-who"><Link href={`/profile/${encodeURIComponent(c.user_id)}`}>{c.display_name}</Link></div>
-                          <Link href={chatsHref(c.conversation_id)} className="btn btn-sm" aria-label={`Say hello to ${c.display_name}`}>Say hello</Link>
-                        </div>
-                      </li>
-                    ))}
+                  <ul className="rq-conns" aria-label="Connections">
+                    {d.map((c) => <ConnectionRow key={c.user_id} c={c} />)}
                   </ul>
                 )}
               </Async>

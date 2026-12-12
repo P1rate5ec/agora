@@ -40,10 +40,9 @@ export function ConnectSheet({ open, name, userId, onClose, onSend }: {
             {note.length > NOTE_MAX - 50 ? `${NOTE_MAX - note.length} characters left` : `Up to ${NOTE_MAX} characters, optional`}
           </span>
         </div>
-        <ul className="dc-connect-info small muted">
-          <li>If {name} accepts, Agora opens a private intro chat with starter questions and an optional short intro call.</li>
-          <li>Only you can send this: AI agents cannot send connect requests on your behalf.</li>
-        </ul>
+        <p className="dc-connect-info small muted">
+          If {name} accepts, a private intro chat opens. AI agents cannot send connect requests for you.
+        </p>
       </form>
     </BottomSheet>
   );

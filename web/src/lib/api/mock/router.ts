@@ -36,9 +36,11 @@ function initDb(): Fixtures {
 }
 let db: Fixtures = initDb();
 let savedMock: Fixtures["suggestions"] = [];
+let handledMock: Record<string, { s: Fixtures["suggestions"][number]; kind: "save" | "skip" }> = {};
 export function resetMock(): void {
   db = initDb();
   savedMock = [];
+  handledMock = {};
   resetGeneric();
   resetFeedSocial();
   resetNotifyprefs();
@@ -129,9 +131,21 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/matching\/saved$/, () => ({ items: savedMock })],
   ["POST", /^\/matching\/suggestions\/([^/]+)\/(save|skip)$/, ([id, kind]) => {
     const s = db.suggestions.find((x) => x.user_id === id);
+    if (s && id) handledMock[id] = { s, kind: kind as "save" | "skip" };
     if (s && kind === "save") savedMock = [s, ...savedMock];
     db.suggestions = db.suggestions.filter((s) => s.user_id !== id);
     return { ok: true };
+  }],
+  // Undo a save or skip: the person comes back to the suggestions (idempotent, like the server).
+  ["DELETE", /^\/matching\/suggestions\/([^/]+)\/(save|skip)$/, ([uid, kind]) => {
+    const id = uid ?? "";
+    const h = handledMock[id];
+    if (kind === "save") savedMock = savedMock.filter((x) => x.user_id !== id);
+    if (h && h.kind === kind) {
+      delete handledMock[id];
+      if (!db.suggestions.some((x) => x.user_id === id)) db.suggestions = [h.s, ...db.suggestions];
+    }
+    return kind === "save" ? { ok: true, saved: false } : { ok: true, skipped: false };
   }],
   ["GET", /^\/matching\/collision\/current$/, () => (db.collision.opted_in ? db.collision : { opted_in: false, collision: null })],
   ["POST", /^\/matching\/collision\/(opt-in|opt-out)$/, ([which]) => {

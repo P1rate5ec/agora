@@ -1,12 +1,13 @@
 "use client";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { isSearchType, MIN_QUERY, search, searchHref, type SearchResponse, type SearchType } from "@/lib/api/search";
+import { canSearch, isSearchType, search, searchHref, type SearchResponse, type SearchType } from "@/lib/api/search";
 import { useApi } from "@/lib/useApi";
 import { PageHeader } from "@/components/ui";
 import { ErrorState, Skeleton, TabPanel } from "@/components/kit";
 import { SearchField } from "@/components/search/SearchField";
-import { SEARCH_TABS_BASE, SearchResultsView, SearchTabs } from "@/components/search/SearchResults";
+import { SEARCH_TABS_BASE, SHORT_HINT, SearchResultsView, SearchTabs } from "@/components/search/SearchResults";
+import { SearchStart } from "@/components/search/SearchStart";
 import { DEBOUNCE_MS, clearRecentSearches, recentSearches, rememberSearch } from "@/components/search/recent";
 import "@/styles/discover.css";
 
@@ -54,11 +55,11 @@ function Search() {
   }, [urlQ]);
 
   const res = useApi<SearchResponse | null>(
-    () => (q.length >= MIN_QUERY ? search.queryQuietly(q, type) : Promise.resolve(null)), [q, type]);
+    () => (canSearch(q) ? search.queryQuietly(q, type) : Promise.resolve(null)), [q, type]);
   // Keep the last answer on screen (dimmed) while the next one loads, so typing never flashes empty.
   const [last, setLast] = useState<SearchResponse | null>(null);
   if (res.data && res.data !== last) setLast(res.data);
-  const shown = res.data ?? (q.length >= MIN_QUERY ? last : null);
+  const shown = res.data ?? (canSearch(q) ? last : null);
   const stale = !res.data && !!shown;
 
   const go = (t: SearchType) => router.replace(hrefFor(q, t));
@@ -72,7 +73,7 @@ function Search() {
 
   return (
     <div className="sr-page">
-      <PageHeader title="Search" subtitle="People, groups, posts, papers and your own chats. You only see what you are allowed to see." />
+      <PageHeader title="Search" subtitle="People, groups, posts, questions, papers and your own chats." />
       <div className="sr-sticky">
         <SearchField ref={input} value={text} onChange={setText} onSubmit={submit} onClear={clear} autoFocus={!urlQ} />
         <SearchTabs active={type} onChange={go} />
@@ -80,21 +81,9 @@ function Search() {
       <TabPanel base={SEARCH_TABS_BASE} id={type}>
         <div onClickCapture={(e) => { if ((e.target as HTMLElement).closest("a")) setRecents(rememberSearch(q)); }}>
           {!q ? (
-            <div className="sr-recent">
-              <p className="muted sr-hint">Search for a name, a topic, a method or a paper title.</p>
-              {recents.length > 0 && (
-                <>
-                  <h2 className="dc-section-h">Recent</h2>
-                  <ul aria-label="Recent searches">
-                    {recents.map((r) => <li key={r}><button type="button" className="sr-chip" onClick={() => pick(r)}>{r}</button></li>)}
-                  </ul>
-                  <button type="button" className="dc-quiet" style={{ alignSelf: "flex-start" }}
-                    onClick={() => { clearRecentSearches(); setRecents([]); }}>Clear recent searches</button>
-                </>
-              )}
-            </div>
-          ) : q.length < MIN_QUERY ? (
-            <p className="muted sr-hint">Type at least {MIN_QUERY} characters to search.</p>
+            <SearchStart recents={recents} onPick={pick} onClearRecents={() => { clearRecentSearches(); setRecents([]); }} />
+          ) : !canSearch(q) ? (
+            <p className="muted sr-hint">{SHORT_HINT}</p>
           ) : res.error ? (
             <ErrorState message={`Search did not work: ${res.error}`} onRetry={res.reload} />
           ) : shown ? (

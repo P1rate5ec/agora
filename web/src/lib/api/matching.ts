@@ -30,6 +30,10 @@ export const matching = {
   saved: async () => (await http.get<{ items: Suggestion[] }>("/matching/saved")).items,
   save: (userId: string) => http.post<{ ok: boolean }>(`/matching/suggestions/${encodeURIComponent(userId)}/save`),
   skip: (userId: string) => http.post<{ ok: boolean }>(`/matching/suggestions/${encodeURIComponent(userId)}/skip`),
+  /** Undo a save (idempotent). */
+  unsave: (userId: string) => http.del<{ ok: boolean; saved: false }>(`/matching/suggestions/${encodeURIComponent(userId)}/save`),
+  /** Undo a skip (idempotent; the other person is never told). */
+  unskip: (userId: string) => http.del<{ ok: boolean; skipped: false }>(`/matching/suggestions/${encodeURIComponent(userId)}/skip`),
   collision: () => http.get<CollisionState>("/matching/collision/current"),
   collisionOptIn: (on: boolean) => http.post<Record<string, unknown>>(`/matching/collision/${on ? "opt-in" : "opt-out"}`),
 };

@@ -69,7 +69,7 @@ describe("SearchBox", () => {
 describe("Search page", () => {
   it("asks for a query when there is none", () => {
     render(<SearchPage />);
-    expect(screen.getByText(/Search for a name, a topic/)).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Browse" })).toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "All" })).toHaveAttribute("aria-selected", "true");
   });
 
@@ -113,10 +113,29 @@ describe("Search page", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument();
   });
 
+  it("a two-letter word searches names only, as a whole word", async () => {
+    nav.params = new URLSearchParams({ q: "Li" });
+    render(<SearchPage />);
+    const list = await screen.findByRole("list", { name: "People" });
+    expect(within(list).getByRole("link", { name: "Li Wei" })).toBeInTheDocument();
+    expect(within(list).queryByRole("link", { name: "Lin Haoran" })).toBeNull();
+  });
+
+  it("shows totals the server sends, people as 20+", async () => {
+    nav.params = new URLSearchParams({ q: "bayesian", type: "people" });
+    render(<SearchPage />);
+    expect(await screen.findByText(/^20\+ people/)).toBeInTheDocument();
+  });
+
+  it("offers searches from the member's own profile before typing", async () => {
+    render(<SearchPage />);
+    expect(await screen.findByRole("list", { name: "Search ideas from your profile" })).toBeInTheDocument();
+  });
+
   it("asks for three characters", () => {
     nav.params = new URLSearchParams({ q: "a" });
     render(<SearchPage />);
-    expect(screen.getByText(/at least 3 characters/)).toBeInTheDocument();
+    expect(screen.getByText(/3 or more characters/)).toBeInTheDocument();
   });
 });
 
@@ -139,11 +158,11 @@ describe("Search page: instant search", () => {
     render(<SearchPage />);
     const box = screen.getByRole("searchbox", { name: "Search Agora" });
     await user.type(box, "p");
-    expect(await screen.findByText(/at least 3 characters/)).toBeInTheDocument();
+    expect(await screen.findByText(/3 or more characters/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Clear search" }));
     expect(box).toHaveValue("");
     expect(box).toHaveFocus();
-    expect(await screen.findByText(/Search for a name, a topic/)).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Browse" })).toBeInTheDocument();
   });
 
   it("remembers searches for this visit only and reruns one from its chip", async () => {

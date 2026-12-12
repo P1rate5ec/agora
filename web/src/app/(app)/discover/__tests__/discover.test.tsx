@@ -62,50 +62,68 @@ describe("useDeferredCommit", () => {
 });
 
 describe("Discover suggestions", () => {
-  it("skip waits for the undo window; Undo brings the card back and nothing is sent", async () => {
-    const skip = vi.spyOn(matching, "skip");
-    const user = userEvent.setup();
+  it("leaves the Collision of the Week person out of the queue", async () => {
     page();
     await screen.findAllByRole("article");
-    await user.click(screen.getAllByRole("button", { name: "Skip" })[0]!);
-    expect(await screen.findByText("Skipped Lin Haoran.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Lin Haoran", level: 2 })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Lin Haoran", level: 3 })).toBeNull();
     expect(screen.getAllByRole("article")).toHaveLength(2);
-    expect(skip).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Undo" }));
-    expect(screen.getAllByRole("article")).toHaveLength(3);
-    expect(screen.getByRole("heading", { name: "Lin Haoran", level: 3 })).toBeInTheDocument();
-    expect(skip).not.toHaveBeenCalled();
   });
 
-  it("sends the skip exactly when the undo toast closes", async () => {
+  it("skip is sent at once; Undo calls the server's undo and brings the card back", async () => {
     const skip = vi.spyOn(matching, "skip");
+    const unskip = vi.spyOn(matching, "unskip");
     const user = userEvent.setup();
     page();
     await screen.findAllByRole("article");
     await user.click(screen.getAllByRole("button", { name: "Skip" })[0]!);
-    await screen.findByText("Skipped Lin Haoran.");
-    expect(skip).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "Dismiss" }));
-    expect(skip).toHaveBeenCalledOnce();
-    expect(skip).toHaveBeenCalledWith("u_lin");
+    expect(await screen.findByText("Skipped Sofía Ramírez.")).toBeInTheDocument();
+    expect(skip).toHaveBeenCalledWith("u_sofia");
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+    await waitFor(() => expect(unskip).toHaveBeenCalledWith("u_sofia"));
   });
 
-  it("sends a waiting skip when the member leaves the page", async () => {
-    const skip = vi.spyOn(matching, "skip");
+  it("save shows the person under Saved for later at once; Undo unsaves", async () => {
+    const save = vi.spyOn(matching, "save");
+    const unsave = vi.spyOn(matching, "unsave");
     const user = userEvent.setup();
-    const { unmount } = page();
+    page();
+    await screen.findAllByRole("article");
+    await user.click(screen.getAllByRole("button", { name: "Save" })[0]!);
+    expect(await screen.findByText("Saved Sofía Ramírez for later.")).toBeInTheDocument();
+    expect(save).toHaveBeenCalledWith("u_sofia");
+    const savedSec = screen.getByRole("region", { name: "Saved for later" });
+    expect(within(savedSec).getByRole("link", { name: "Sofía Ramírez" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(unsave).toHaveBeenCalledWith("u_sofia"));
+    expect(within(savedSec).queryByRole("link", { name: "Sofía Ramírez" })).toBeNull();
+    expect(screen.getAllByRole("article")).toHaveLength(2);
+  });
+
+  it("a refused skip puts the card back and says why", async () => {
+    vi.spyOn(matching, "skip").mockRejectedValue(new ApiError(404, "This member is no longer here."));
+    const user = userEvent.setup();
+    page();
     await screen.findAllByRole("article");
     await user.click(screen.getAllByRole("button", { name: "Skip" })[0]!);
-    await screen.findByText("Skipped Lin Haoran.");
-    unmount();
-    expect(skip).toHaveBeenCalledWith("u_lin");
+    expect(await screen.findByText("This member is no longer here.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(2));
+  });
+
+  it("never shows the match score", async () => {
+    const { container } = page();
+    await screen.findAllByRole("article");
+    const sug = await matching.suggestions();
+    for (const s of sug) expect(container.textContent).not.toContain(String(s.score));
   });
 
   it("connects from a sheet: sends the note, removes the card and confirms", async () => {
     const send = vi.spyOn(requests, "send");
     const user = userEvent.setup();
     page();
-    const card = (await screen.findAllByRole("article"))[1]!;
+    const card = (await screen.findAllByRole("article"))[0]!;
     await user.click(within(card).getByRole("button", { name: "Connect" }));
     const sheet = await screen.findByRole("dialog", { name: "Connect with Sofía Ramírez" });
     expect(within(sheet).getByLabelText("Short note")).toHaveAttribute("maxLength", "500");
@@ -115,7 +133,7 @@ describe("Discover suggestions", () => {
     expect(await screen.findByText("Request sent to Sofía Ramírez.")).toBeInTheDocument();
     expect(send).toHaveBeenCalledWith("u_sofia", "Bayes for counts?");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.getAllByRole("article")).toHaveLength(1);
   });
 
   it("a refused connect puts the card back and says why", async () => {
@@ -126,13 +144,14 @@ describe("Discover suggestions", () => {
     await user.click(within(card).getByRole("button", { name: "Connect" }));
     await user.click(await screen.findByRole("button", { name: "Send request" }));
     expect(await screen.findByText("This member blocked you.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(3));
+    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(2));
   });
 
-  it("stops weekly intros from the quiet link, with an undo", async () => {
+  it("stops weekly intros from the card's More sheet, with an undo", async () => {
     const optIn = vi.spyOn(matching, "collisionOptIn");
     const user = userEvent.setup();
     page();
+    await user.click(await screen.findByRole("button", { name: "More about weekly intros" }));
     await user.click(await screen.findByRole("button", { name: "Stop weekly intros" }));
     expect(optIn).toHaveBeenCalledWith(false);
     expect(await screen.findByText("Weekly intros stopped.")).toBeInTheDocument();

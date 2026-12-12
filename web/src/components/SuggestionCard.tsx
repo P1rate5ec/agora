@@ -10,8 +10,10 @@ export type LeaveDir = "left" | "right" | "up";
 const SWIPE_AT = 96;
 
 /** One research-match suggestion: who they are, why you match (the hero line), and Connect / Save / Skip.
- * With `swipe` (the phone card stack) the card follows a finger: right saves, left skips. The same actions are always
- * buttons, so mouse, keyboard and screen reader users never need the gesture. Shows only what the API returned. */
+ * With `swipe` (the phone card stack) the card follows a finger. The gesture maps to the primary action, like the
+ * buttons: right = Connect, which always opens the note sheet first (the card springs back; nothing is sent without
+ * the member pressing Send), left = Skip. Save stays a button. Every action is a button too, so mouse, keyboard and
+ * screen reader users never need the gesture. Shows only what the API returned (never the match score). */
 export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, leaving = null, behind = false }: {
   s: Suggestion;
   onSave: (s: Suggestion) => void;
@@ -25,10 +27,10 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
   const [composing, setComposing] = useState(false);
   // Where the finger let go: the fly-out starts there instead of snapping back first.
   const [from, setFrom] = useState(0);
-  // One hook follows the finger both ways: right saves, left skips.
+  // One hook follows the finger both ways: right opens Connect (the card springs back under the sheet), left skips.
   const drag = useDragDismiss({
     direction: "horizontal", threshold: SWIPE_AT, disabled: !swipe || !!leaving || composing,
-    onDismiss: (side) => { setFrom(drag.offset); if (side === "right") onSave(s); else onSkip(s); },
+    onDismiss: (side) => { if (side === "right") { setComposing(true); return; } setFrom(drag.offset); onSkip(s); },
   });
   const dx = drag.offset;
   const handlers = swipe ? drag.handlers : {};
@@ -43,7 +45,7 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
       aria-labelledby={nameId} style={style} inert={behind || undefined} aria-hidden={behind || undefined} {...handlers}>
       {swipe && (
         <>
-          <span className="dc-swipe-hint is-save" aria-hidden="true" style={{ opacity: dx > 0 ? hint : 0 }}><Glyph k="shelf" />Save</span>
+          <span className="dc-swipe-hint is-connect" aria-hidden="true" style={{ opacity: dx > 0 ? hint : 0 }}><Glyph k="bond" />Connect</span>
           <span className="dc-swipe-hint is-skip" aria-hidden="true" style={{ opacity: dx < 0 ? hint : 0 }}>Skip<Glyph k="forget" /></span>
         </>
       )}
@@ -68,11 +70,11 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
         </div>
       )}
       <div className="dc-acts">
-        <button type="button" className="dc-act" onClick={() => onSkip(s)} title={`Skip ${s.display_name}`}>
+        <button type="button" className="dc-act press" onClick={() => onSkip(s)} title={`Skip ${s.display_name}`}>
           <Glyph k="forget" /><span>Skip</span>
         </button>
         <button type="button" className="btn btn-primary dc-connect-btn" onClick={() => setComposing(true)}>Connect</button>
-        <button type="button" className="dc-act" onClick={() => onSave(s)} title={`Save ${s.display_name} for later`}>
+        <button type="button" className="dc-act press" onClick={() => onSave(s)} title={`Save ${s.display_name} for later`}>
           <Glyph k="shelf" /><span>Save</span>
         </button>
       </div>

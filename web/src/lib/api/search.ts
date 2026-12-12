@@ -28,12 +28,23 @@ export interface SearchResponse {
   type: SearchType;
   results: SearchResult[];
   counts: Partial<Record<ResultType, number>>;
+  /** How many match in all, per type (not limited by the page): `more` = "at least" (people are bucketed at 20, so
+   * `{count: 20, more: true}` reads "20+"). Types under `unavailable` have no entry. Older servers omit it. */
+  totals?: Partial<Record<ResultType, SearchTotal>>;
   /** Types that could not be searched, with a reason a member can read. */
   unavailable: Partial<Record<ResultType, string>>;
 }
 
-/** Shorter queries return nothing (server rule, pen test #3). */
+export interface SearchTotal { count: number; more: boolean }
+
+/** Shorter queries return nothing (server rule, pen test #3), except one two-letter word (a whole-word name: "Li"). */
 export const MIN_QUERY = 3;
+/** One two-letter word: the server matches it only against whole words of members' names (people only, review L2). */
+export const isShortName = (q: string) => /^\p{L}{2}$/u.test(q.trim());
+/** True when the server would search this text at all. */
+export const canSearch = (q: string) => q.trim().length >= MIN_QUERY || isShortName(q);
+/** "20+", "7", "100+": a total as a member reads it. */
+export const totalLabel = (t: SearchTotal | undefined) => (t ? `${t.count}${t.more ? "+" : ""}` : "");
 /** Shown when people search is rate limited: a 429 for type people, or `people` under `unavailable` for type all. */
 export const PEOPLE_RESTING = "People search is resting, try again in a minute.";
 

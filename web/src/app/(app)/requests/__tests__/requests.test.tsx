@@ -23,6 +23,9 @@ describe("Requests tabs", () => {
     await screen.findByText("Sofía Ramírez");
     expect(screen.getByRole("tab", { name: /Incoming/ })).toHaveTextContent("1");
     expect(screen.getByRole("tab", { name: /Sent/ })).toHaveTextContent("1");
+    // Waiting on others is a quiet total, not an alert badge (M28).
+    expect(screen.getByRole("tab", { name: /Sent/ }).querySelector(".kit-tab-count")).toHaveClass("is-neutral");
+    expect(screen.getByRole("tab", { name: /Incoming/ }).querySelector(".kit-tab-count")).not.toHaveClass("is-neutral");
   });
 
   it("decline waits for the undo toast; Undo keeps the request and sends nothing", async () => {
@@ -48,16 +51,16 @@ describe("Requests tabs", () => {
     await vi.waitFor(() => expect(mockDb().requests.find((r) => r.id === "r1")?.status).toBe("declined"));
   });
 
-  it("accepting celebrates and offers Say hello into the new chat", async () => {
+  it("accepting celebrates and offers Message into the new chat", async () => {
     const user = userEvent.setup();
     page();
     await screen.findByText("Sofía Ramírez");
     await user.click(screen.getByRole("button", { name: "Accept" }));
-    expect(await screen.findByRole("link", { name: "Say hello" })).toHaveAttribute("href", "/chats?c=dm%3A12%2C31%2C99");
+    expect(await screen.findByRole("link", { name: "Message" })).toHaveAttribute("href", "/chats?c=dm%3A12%2C31%2C99");
     expect(screen.getByText("You and Sofía Ramírez are connected.")).toBeInTheDocument();
   });
 
-  it("Sent: withdraw with undo; Connections: Say hello links", async () => {
+  it("Sent: withdraw with undo; Connections: Message links", async () => {
     const user = userEvent.setup();
     page();
     await screen.findByText("Sofía Ramírez");
@@ -69,7 +72,7 @@ describe("Requests tabs", () => {
     expect(screen.getByRole("link", { name: "Discover people" })).toHaveAttribute("href", "/discover");
     await user.click(screen.getByRole("tab", { name: /Connections/ }));
     const panel = await screen.findByRole("tabpanel");
-    expect(await within(panel).findByRole("link", { name: "Say hello to Lin Haoran" })).toHaveAttribute("href", "/chats?c=dm%3A12%2C31%2C99");
+    expect(await within(panel).findByRole("link", { name: "Message Lin Haoran" })).toHaveAttribute("href", "/chats?c=dm%3A12%2C31%2C99");
   });
 
   it("empty Incoming points to Discover", async () => {
