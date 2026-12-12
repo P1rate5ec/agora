@@ -1,3 +1,4 @@
+from agora.core.ids import utcnow
 from agora.core.models import EventLog
 from agora.modules.matching import api
 from agora.modules.matching.models import Outcome
@@ -113,7 +114,7 @@ def test_suggestions_skip_current_collision_partner(client, db, make_user, world
     phys, bio, econ = _setup(db, make_user, world)
     assert bio.id in [i["user_id"] for i in client.get("/v1/matching/suggestions", headers=auth(phys)).json()["items"]]
     db.add(collision.Collision(pair_key=collision.pair_key(phys.id, bio.id), user_a=phys.id, user_b=bio.id,
-                               week="2026-W50", bridge="x", score=0.5))
+                               week=collision.week_of(utcnow()), bridge="x", score=0.5))
     db.commit()
     ids = [i["user_id"] for i in client.get("/v1/matching/suggestions", headers=auth(phys)).json()["items"]]
     assert bio.id not in ids and econ.id in ids  # the next candidate fills in

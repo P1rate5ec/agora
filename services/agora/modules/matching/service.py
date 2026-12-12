@@ -4,7 +4,7 @@ from __future__ import annotations
 import os
 from datetime import timedelta
 
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core.db import nearest
@@ -15,7 +15,7 @@ from agora.core.models import User
 
 from . import deps, network, ranking
 from .fingerprint import get_fingerprint, refresh
-from .models import Collision, Fingerprint, Outcome, Saved
+from .models import Fingerprint, Outcome, Saved
 
 POOL_FACTOR = 5
 MAX_POOL = 500  # hard cap on candidates looked at per suggestions call (retrieval widens in batches up to this)
@@ -61,12 +61,12 @@ def excluded_ids(db: Session, user_id: str) -> set[str]:
 
 
 def _collision_partner(db: Session, user_id: str) -> set[str]:
-    """The member's current Collision of the Week (shown in their own card, so not repeated as a suggestion)."""
-    row = db.execute(
-        select(Collision).where(or_(Collision.user_a == user_id, Collision.user_b == user_id))
-        .order_by(Collision.created_at.desc()).limit(1)
-    ).scalar_one_or_none()
-    return set() if row is None else {row.user_b if row.user_a == user_id else row.user_a}
+    """This week's Collision of the Week partner (shown in the member's card, so not repeated as a suggestion). Only
+    the Collision the card shows now counts: an older partner may be suggested again (review 2 finding 5)."""
+    from .collision import current_partner  # lazy: collision imports this module
+
+    other = current_partner(db, user_id)
+    return set() if other is None else {other}
 
 
 def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats: dict, s: float) -> dict:
