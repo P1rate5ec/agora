@@ -132,7 +132,7 @@ const NAV_TEXT = () => {
 // ---------------------------------------------------------------- 1. layout, targets, nav text at every width
 for (const width of WIDTHS) {
   const touch = width <= 860;
-  const context = await browser.newContext({ viewport: { width, height: 860 }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
+  const context = await browser.newContext({ bypassCSP: true, viewport: { width, height: 860 }, isMobile: touch, hasTouch: touch, deviceScaleFactor: 1 });
   for (const route of ROUTES) {
     const page = await context.newPage();
     const problems = [];
@@ -155,7 +155,7 @@ for (const width of WIDTHS) {
 // ---------------------------------------------------------------- 2. focus visible and reduced motion
 for (const width of [390, 1280]) {
   const touch = width <= 860;
-  const context = await browser.newContext({ viewport: { width, height: 860 }, isMobile: false, hasTouch: false, reducedMotion: "reduce" });
+  const context = await browser.newContext({ bypassCSP: true, viewport: { width, height: 860 }, isMobile: false, hasTouch: false, reducedMotion: "reduce" });
   for (const route of ROUTES) {
     const page = await context.newPage();
     const problems = [];
@@ -206,7 +206,7 @@ for (const width of [390, 1280]) {
 // ---------------------------------------------------------------- 3. axe-core in three themes
 for (const theme of THEMES) {
   for (const width of theme === "dark" ? [390, 1280] : [1280]) {
-    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
+    const context = await browser.newContext({ bypassCSP: true, viewport: { width, height: 900 }, reducedMotion: "reduce" });
     await context.addInitScript((t) => { try { window.localStorage.setItem("agora.theme", t); } catch { /* storage off */ } }, theme);
     for (const route of ROUTES) {
       const page = await context.newPage();
