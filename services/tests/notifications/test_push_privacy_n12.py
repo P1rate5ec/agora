@@ -109,3 +109,13 @@ def test_retention_job_clears_legacy_feed_mention_text(db, make_user):
     item = db.query(NotificationItem).filter_by(user_id=u.id).one()
     assert item.body == "" and item.data == {"status_id": "s1"} and item.ref == "feed:n1"
     assert api.prune_items(db)["feed_text_cleared"] == 0
+
+
+def test_feed_notification_kinds_keep_their_type(db, make_user):
+    """Review L5: Mastodon types no longer collapse into feed.update; unknown types are feed.other; titles stay fixed."""
+    b = make_user()
+    for i, typ in enumerate(("status", "poll", "follow_request", "update", "weird.new.type", None)):
+        events.publish(db, "feed.notification", {"id": f"k{i}", "user_id": b.id, "type": typ, "title": "leak"})
+    kinds = [n.kind for n in db.query(NotificationItem).filter_by(user_id=b.id).order_by(NotificationItem.ref)]
+    assert kinds == ["feed.status", "feed.poll", "feed.follow_request", "feed.update", "feed.other", "feed.other"]
+    assert all(n.title != "leak" for n in db.query(NotificationItem).filter_by(user_id=b.id))

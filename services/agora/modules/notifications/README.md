@@ -43,7 +43,7 @@ Digest: unread, non-security items since the last digest whose kind has `email_d
 ## Events
 Consumes: `notify`; `chat.message` {message_id, user_id (sender), recipient_user_ids, text, ...} -> kind `chat.message`, de-duplicated by
 message_id, skips the sender and blocked pairs (`moderation.api.is_blocked`, lazy); `feed.notification` {user_id, type, id, from_user_id?, status_id?, url?}
--> kind `feed.<type>` with a fixed neutral title, an empty body and `data` {status_id, url, id} (payload `title`/`text`
+-> kind `feed.<type>` for follow, follow_request, mention, favourite, reblog, status, poll, update, quote (`feed.other` for any other type; review L5) with a fixed neutral title, an empty body and `data` {status_id, url, id} (payload `title`/`text`
 are ignored, audit N12) (produced by the bridge's `poll_feed_notifications` job for follows and mentions; verified live
 on Mastodon 4.7.3 by `tests/live/test_engine_events_live.py`); `user.deleted` -> purges all rows. Publishes nothing.
 
