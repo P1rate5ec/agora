@@ -3,7 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { GroupAdminPanel, JoinGroupForm } from "../../GroupMembership";
+import { JoinGroupForm } from "../../GroupMembership";
+import { GroupVisibilityForm, InviteLinks } from "../InviteLinks";
+import { MembersSheet } from "../GroupMembers";
 import { GroupDirectory } from "../GroupDirectory";
 import { MembershipBadge, MyMembershipStates } from "../MembershipState";
 import { GroupBans } from "../GroupBans";
@@ -116,7 +118,7 @@ describe("admin: invite links, visibility, bans", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.assign(navigator, { clipboard: { writeText } });
     const create = vi.spyOn(groups, "createLink");
-    const { container } = render(<GroupAdminPanel groupId="g_bayes" members={[]} onChange={() => {}} />);
+    const { container } = render(<InviteLinks groupId="g_bayes" />);
     expect(await screen.findByText("No invite links yet.")).toBeInTheDocument();
     expect(container.textContent).not.toContain("/join/g_bayes");
     await userEvent.click(screen.getByRole("button", { name: "Create link" }));
@@ -132,7 +134,7 @@ describe("admin: invite links, visibility, bans", () => {
 
   it("creates a multi-use link with a chosen expiry", async () => {
     const create = vi.spyOn(groups, "createLink");
-    render(<GroupAdminPanel groupId="g_bayes" members={[]} onChange={() => {}} />);
+    render(<InviteLinks groupId="g_bayes" />);
     await chooseOption(await screen.findByLabelText(/Uses/), "10", userEvent);
     await chooseOption(screen.getByLabelText(/Expires after/), "24", userEvent);
     await userEvent.click(screen.getByRole("button", { name: "Create link" }));
@@ -141,26 +143,43 @@ describe("admin: invite links, visibility, bans", () => {
 
   it("makes the group public and shows the directory link", async () => {
     const upd = vi.spyOn(groups, "update");
-    render(<GroupAdminPanel groupId="g_bayes" members={[]} onChange={() => {}} />);
+    render(<GroupVisibilityForm groupId="g_bayes" initial="private" />);
     await userEvent.click(screen.getByRole("radio", { name: /Public/ }));
     expect(upd).toHaveBeenCalledWith("g_bayes", { visibility: "public" });
     expect(await screen.findByText(/now listed in the public directory/)).toBeInTheDocument();
     expect(screen.getByText(/\/join\/g_bayes$/)).toBeInTheDocument();
   });
 
-  it("bans a member and lifts the ban", async () => {
+  it("bans a member from the members sheet only after confirming, then lifts the ban", async () => {
     const ban = vi.spyOn(groups, "ban");
     const changed = vi.fn();
-    const members = [{ user_id: "u_lin", display_name: "Xan", role: "member" as const, is_agent: false }];
-    render(<GroupBans groupId="g_bayes" members={members} onChange={changed} />);
-    await chooseOption(screen.getByLabelText("Member"), "u_lin", userEvent);
-    await userEvent.click(screen.getByRole("button", { name: "Ban" }));
+    const members = [{ user_id: "u_lin", display_name: "Xan", role: "member" as const, is_agent: false },
+      { user_id: "u_ada", display_name: "Ada", role: "admin" as const, is_agent: false }];
+    render(<MembersSheet open onClose={() => {}} members={members} groupId="g_bayes" canManage onChange={changed} />);
+    expect(screen.queryByRole("button", { name: "Actions for Ada" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Xan" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ban from group" }));
+    expect(ban).not.toHaveBeenCalled();
+    const confirm = screen.getByRole("dialog", { name: "Ban Xan?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Ban" }));
     expect(ban).toHaveBeenCalledWith("g_bayes", "u_lin");
-    expect(changed).toHaveBeenCalled();
+    await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+    render(<GroupBans groupId="g_bayes" />);
     const list = await screen.findByRole("list", { name: "Banned people" });
     const name = within(list).getByRole("listitem").querySelector("strong")!.textContent!;
     await userEvent.click(within(list).getByRole("button", { name: `Lift ban for ${name}` }));
     expect(await screen.findByText(new RegExp(`Ban lifted for ${name}`))).toBeInTheDocument();
+  });
+  it("backing out of a ban changes nothing", async () => {
+    const ban = vi.spyOn(groups, "ban");
+    const members = [{ user_id: "u_lin", display_name: "Xan", role: "member" as const, is_agent: false }];
+    render(<MembersSheet open onClose={() => {}} members={members} groupId="g_bayes" canManage />);
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Xan" }));
+    await userEvent.click(screen.getByRole("button", { name: "Ban from group" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back to members" }));
+    expect(screen.getByRole("button", { name: "Actions for Xan" })).toBeInTheDocument();
+    expect(ban).not.toHaveBeenCalled();
   });
 });
 

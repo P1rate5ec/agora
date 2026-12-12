@@ -62,6 +62,8 @@ export interface LinkPreview {
 export interface GroupCard {
   id: string; name: string; description: string; kind: string; member_count: number;
   visibility: GroupVisibility; my_state: MembershipState;
+  /** Whether AI agents take part, so people see it before they join. */
+  ai_policy?: AiPolicy;
 }
 export interface ExploreResult { groups: GroupCard[]; total: number; query: string }
 export interface MyMembership { group_id: string; group_name: string; state: MembershipState }

@@ -6,7 +6,7 @@ import { useState, type FormEvent } from "react";
 import { groups, type GroupVisibility, type InviteLink } from "@/lib/api/groups";
 import { groupJoinLink, inviteLinkUrl } from "@/lib/groupLink";
 import { useApi } from "@/lib/useApi";
-import { Skeleton } from "@/components/kit";
+import { ActionItem, ActionList, ErrorState, Skeleton } from "@/components/kit";
 import { copyText } from "./GroupActions";
 
 const EXPIRY: { hours: number; label: string }[] = [
@@ -59,38 +59,36 @@ export function InviteLinks({ groupId }: { groupId: string }) {
   }
 
   return (
-    <section className="stack" aria-labelledby="links-h">
-      <h3 id="links-h" style={{ margin: 0 }}>Invite links</h3>
+    <section className="stack" aria-label="Invite links">
       <p className="small muted flush">
         Anyone who opens an active link joins the group straight away, so send it only to people you want in.
         Links expire, can be single use, and you can revoke them at any time.
       </p>
-      <form className="row" onSubmit={create} aria-label="Create an invite link">
-        <label className="small">Uses{" "}
-          <Select value={String(uses)} onChange={(v) => setUses(Number(v))} options={USES.map((u) => ({ value: String(u), label: u === 1 ? "Single use" : `Up to ${u} people` }))} />
-        </label>
-        <label className="small">Expires after{" "}
-          <Select value={String(hours)} onChange={(v) => setHours(Number(v))} options={EXPIRY.map((x) => ({ value: String(x.hours), label: x.label }))} />
-        </label>
-        <button className="btn btn-sm btn-primary" type="submit" disabled={busy}>{busy ? "Creating…" : "Create link"}</button>
+      <form className="glink-form" onSubmit={create} aria-label="Create an invite link">
+        <div className="field">
+          <label htmlFor={`link-uses-${groupId}`}>Uses</label>
+          <Select id={`link-uses-${groupId}`} value={String(uses)} onChange={(v) => setUses(Number(v))} options={USES.map((u) => ({ value: String(u), label: u === 1 ? "Single use" : `Up to ${u} people` }))} />
+        </div>
+        <div className="field">
+          <label htmlFor={`link-exp-${groupId}`}>Expires after</label>
+          <Select id={`link-exp-${groupId}`} value={String(hours)} onChange={(v) => setHours(Number(v))} options={EXPIRY.map((x) => ({ value: String(x.hours), label: x.label }))} />
+        </div>
+        <button className="btn btn-primary" type="submit" disabled={busy}>{busy ? "Creating…" : "Create link"}</button>
       </form>
       {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</p>}
       {list.error ? (
-        <div className="row">
-          <p role="alert" className="small alert-error flush">Could not load invite links: {list.error}</p>
-          <button type="button" className="btn btn-sm" onClick={list.reload}>Try again</button>
-        </div>
+        <ErrorState compact message={`Could not load invite links: ${list.error}`} onRetry={list.reload} />
       ) : list.loading ? (
         <Skeleton variant="line" count={2} />
       ) : (list.data ?? []).length === 0 ? (
         <p className="small muted">No invite links yet.</p>
       ) : (
-        <ul className="stack" aria-label="Invite links" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        <ul className="mlist" aria-label="Invite links">
           {list.data!.map((l, i) => {
             const url = inviteLinkUrl(l.path);
             const label = `invite link ${i + 1}`;
             return (
-              <li key={l.id} className="stack" style={{ gap: 4 }}>
+              <li key={l.id} className="glink">
                 <div className="row">
                   <span className="tag" data-status={l.status}>{STATUS_TEXT[l.status]}</span>
                   <span className="small muted">
@@ -98,8 +96,8 @@ export function InviteLinks({ groupId }: { groupId: string }) {
                   </span>
                 </div>
                 {l.status === "active" && (
-                  <div className="row">
-                    <code className="small" style={{ overflowWrap: "anywhere" }}>{url}</code>
+                  <div className="glink-url">
+                    <code className="small">{url}</code>
                     <CopyButton text={url} label={label} />
                     <button type="button" className="btn btn-sm" onClick={() => revoke(l)} aria-label={`Revoke ${label}`}>Revoke</button>
                   </div>
@@ -114,14 +112,16 @@ export function InviteLinks({ groupId }: { groupId: string }) {
 }
 
 /** Private (invite only) or public (listed in the directory; people ask to join and an admin approves). */
-export function GroupVisibilityForm({ groupId, initial }: { groupId: string; initial: GroupVisibility }) {
+export function GroupVisibilityForm({ groupId, initial, onSaved }: { groupId: string; initial: GroupVisibility; onSaved?: (v: GroupVisibility) => void }) {
   const [v, setV] = useState<GroupVisibility>(initial);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   async function save(next: GroupVisibility) {
+    if (next === v) return;
     const before = v;
     setV(next);
     try {
       await groups.update(groupId, { visibility: next });
+      onSaved?.(next);
       setMsg({ ok: true, text: next === "public" ? "The group is now listed in the public directory." : "The group is now private: only people you invite can join." });
     } catch (err) {
       setV(before);
@@ -129,20 +129,23 @@ export function GroupVisibilityForm({ groupId, initial }: { groupId: string; ini
     }
   }
   return (
-    <fieldset className="stack" style={{ border: 0, padding: 0, margin: 0 }}>
-      <legend><h3 style={{ margin: 0 }}>Who can find this group</h3></legend>
-      <label className="check"><input type="radio" name={`vis-${groupId}`} checked={v === "private"} onChange={() => save("private")} />
-        <span>Private: not listed; people join with an invite or an invite link</span></label>
-      <label className="check"><input type="radio" name={`vis-${groupId}`} checked={v === "public"} onChange={() => save("public")} />
-        <span>Public: listed in the group directory and search; people ask to join and an admin approves</span></label>
+    <div className="stack">
+      <ActionList radio label="Who can find this group">
+        <ActionItem glyph="private" checked={v === "private"} onClick={() => void save("private")}>
+          <strong>Private</strong><span className="gopt-help">Not listed. People join with an invite or an invite link.</span>
+        </ActionItem>
+        <ActionItem glyph="open" checked={v === "public"} onClick={() => void save("public")}>
+          <strong>Public</strong><span className="gopt-help">Listed in the group directory and search. People ask to join and an admin approves.</span>
+        </ActionItem>
+      </ActionList>
       {v === "public" && (
-        <div className="row">
+        <div className="glink-url">
           <span className="small muted">Directory link:</span>
-          <code className="small" style={{ overflowWrap: "anywhere" }}>{groupJoinLink(groupId)}</code>
+          <code className="small">{groupJoinLink(groupId)}</code>
           <CopyButton text={groupJoinLink(groupId)} label="directory link" />
         </div>
       )}
       {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</p>}
-    </fieldset>
+    </div>
   );
 }

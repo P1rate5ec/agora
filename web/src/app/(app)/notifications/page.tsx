@@ -4,8 +4,8 @@ import { notifications } from "@/lib/api";
 import type { Notification } from "@/lib/api/notifications";
 import { useApi } from "@/lib/useApi";
 import { PageHeader } from "@/components/ui";
-import Link from "next/link";
-import { EmptyState, ErrorState, PullToRefresh, Skeleton, TabPanel, Tabs, toast, useInfiniteScroll } from "@/components/kit";
+import { ActionItem, ActionSheet, EmptyState, ErrorState, IconButton, PullToRefresh, Skeleton, TabPanel, Tabs, toast, useInfiniteScroll } from "@/components/kit";
+import { MoreIcon } from "@/components/ChatList";
 import { NotificationRow } from "@/components/notifications/NotificationRow";
 import { byDay, matchesFilter, type NotifFilter } from "@/components/notifications/notifKinds";
 import { useT } from "@/lib/i18n";
@@ -15,6 +15,12 @@ const FILTERS: { id: NotifFilter; key: "notif.tab.all" | "notif.tab.mentions" | 
   { id: "all", key: "notif.tab.all" }, { id: "mentions", key: "notif.tab.mentions" },
   { id: "requests", key: "notif.tab.requests" }, { id: "groups", key: "notif.tab.groups" },
 ];
+/** M32: each filter says what would show up there. */
+const EMPTY = {
+  mentions: { glyph: "ear", title: "notif.empty.mentions.title", text: "notif.empty.mentions.text" },
+  requests: { glyph: "bond", title: "notif.empty.requests.title", text: "notif.empty.requests.text" },
+  groups: { glyph: "group", title: "notif.empty.groups.title", text: "notif.empty.groups.text" },
+} as const;
 
 export default function NotificationsPage() {
   const t = useT();
@@ -27,6 +33,7 @@ export default function NotificationsPage() {
     return page.items;
   });
   const [err, setErr] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
   const items = list.data ?? [];
 
   /** Optimistic: the change shows at once and is rolled back with the reason if the server refuses (Kimi UI gate 6). */
@@ -74,26 +81,35 @@ export default function NotificationsPage() {
 
   const unread = items.filter((n) => !n.read);
   const shown = items.filter((n) => matchesFilter(n, filter));
-  const { today, earlier } = byDay(shown);
-  const group = (label: string, rows: Notification[]) => rows.length > 0 && (
-    <section aria-label={label}>
-      <h2 className="notif-day">{label}</h2>
+  const unreadHere = shown.filter((n) => !n.read).length;
+  const { today, week, earlier } = byDay(shown);
+  const group = (id: string, label: string, rows: Notification[]) => rows.length > 0 && (
+    <section aria-labelledby={id}>
+      <h2 id={id} className="notif-day">{label}</h2>
       <ul className="notif-list">
         {rows.map((n) => <li key={n.id}><NotificationRow n={n} onOpen={read} onRead={read} /></li>)}
       </ul>
     </section>
   );
+  const close = () => setMore(false);
 
   return (
     <>
       <PageHeader title={t("notif.title")} subtitle={t("notif.subtitle")} />
       <Tabs base="notif" label={t("notif.title")} value={filter} onChange={(v) => setFilter(v as NotifFilter)} sticky
         items={FILTERS.map((f) => ({ id: f.id, label: t(f.key), count: list.data ? unread.filter((n) => matchesFilter(n, f.id)).length : undefined }))} />
-      <div className="kit-tabs-after">
-        <span className="kit-grow" />
-        <button type="button" className="btn btn-sm btn-ghost" onClick={readAll} disabled={!list.data || unread.length === 0}>{t("notif.markAll")}</button>
-        <Link className="btn btn-sm btn-ghost" href="/settings#notifications">{t("notif.settings")}</Link>
+      {/* S6: the same meta line as Chats: status left, "Mark all read" right, the rest in the overflow sheet. */}
+      <div className="inbox-meta notif-meta-line">
+        <span className="inbox-meta-note" aria-live="polite">{list.data && unreadHere > 0 ? t("notif.unreadCount", { count: unreadHere }) : ""}</span>
+        <span className="inbox-meta-acts">
+          <button type="button" className="btn btn-sm btn-ghost inbox-meta-act" onClick={readAll} disabled={!list.data || unread.length === 0}>{t("notif.markAll")}</button>
+          <IconButton label={t("notif.more")} icon={MoreIcon} aria-haspopup="dialog" onClick={() => setMore(true)} />
+        </span>
       </div>
+      <ActionSheet open={more} onClose={close} title={t("notif.title")}>
+        <ActionItem glyph="bell" href="/settings#notifications">{t("notif.settings")}</ActionItem>
+        <ActionItem glyph="again" onClick={() => { close(); void list.reload(); }}>{t("notif.refresh")}</ActionItem>
+      </ActionSheet>
       {err && <p role="alert" className="alert alert-error">{err}</p>}
       {list.error ? <ErrorState message={t("notif.loadError", { error: list.error })} onRetry={list.reload} />
         : list.loading || !list.data ? <Skeleton variant="row" count={6} />
@@ -104,10 +120,12 @@ export default function NotificationsPage() {
                   filter === "all"
                     ? <EmptyState glyph="done" title={t("common.empty.caughtUp")} text={t("notif.empty.text")}
                         actions={[{ label: t("notif.settings"), href: "/settings#notifications" }]} />
-                    : <EmptyState compact glyph="empty" text={t("notif.empty.filtered")} actions={[{ label: t("notif.tab.all"), onClick: () => setFilter("all") }]} />
+                    : <EmptyState glyph={EMPTY[filter].glyph} title={t(EMPTY[filter].title)} text={t(EMPTY[filter].text)}
+                        actions={[{ label: t("notif.seeAll"), onClick: () => setFilter("all") }]} />
                 ) : (<>
-                  {group(t("notif.today"), today)}
-                  {group(t("notif.earlier"), earlier)}
+                  {group("notif-today", t("notif.today"), today)}
+                  {group("notif-week", t("notif.thisWeek"), week)}
+                  {group("notif-earlier", t("notif.earlier"), earlier)}
                 </>)}
                 {next && (
                   <div className="notif-more" ref={sentinel}>

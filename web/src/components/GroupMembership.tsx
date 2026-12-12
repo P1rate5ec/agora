@@ -7,13 +7,11 @@ import { groups, requests } from "@/lib/api";
 import { ApiError } from "@/lib/api/http";
 import { search, type SearchResult } from "@/lib/api/search";
 import { parseGroupRef } from "@/lib/groupLink";
-import type { GroupCard, GroupMember, GroupVisibility } from "@/lib/api/groups";
+import type { GroupCard, GroupMember } from "@/lib/api/groups";
 import { useApi } from "@/lib/useApi";
-import { InviteLinks, GroupVisibilityForm } from "@/components/groups/InviteLinks";
-import { GroupBans } from "@/components/groups/GroupBans";
 import { GroupPreviewCard, JoinByLink } from "@/components/groups/JoinPreview";
 import { MembershipBadge } from "@/components/groups/MembershipState";
-import { Avatar, toast } from "@/components/kit";
+import { Avatar, EmptyState, Skeleton, toast } from "@/components/kit";
 import "@/styles/chats.css";
 
 function errText(e: unknown, fallback: string): string {
@@ -64,14 +62,14 @@ export function GroupInvitations({ onJoined }: { onJoined: () => void }) {
 /** Join a group (audit Kimi M10). A signed invite link (`/join/<token>`) opens a preview and joins at once. Otherwise
  * paste a group link, type a group's name, or (old path) its id: a name is looked up with the groups search and an
  * admin approves every request. `initialRef` pre-fills it (the /join/<ref> page). */
-export function JoinGroupForm({ initialRef = "", fromLink = false }: { initialRef?: string; fromLink?: boolean }) {
+export function JoinGroupForm({ initialRef = "", fromLink = false, bare = false }: { initialRef?: string; fromLink?: boolean; bare?: boolean }) {
   const initial = parseGroupRef(initialRef);
   const [token, setToken] = useState<string | null>(fromLink && initial.kind === "token" ? initial.token : null);
   if (token) return <JoinByLink token={token} />;
-  return <AskToJoinForm initialRef={initialRef} fromLink={fromLink} onToken={setToken} />;
+  return <AskToJoinForm initialRef={initialRef} fromLink={fromLink} onToken={setToken} bare={bare} />;
 }
 
-function AskToJoinForm({ initialRef, fromLink, onToken }: { initialRef: string; fromLink: boolean; onToken: (t: string) => void }) {
+function AskToJoinForm({ initialRef, fromLink, onToken, bare }: { initialRef: string; fromLink: boolean; onToken: (t: string) => void; bare: boolean }) {
   const [ref, setRef] = useState(initialRef);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -134,8 +132,8 @@ function AskToJoinForm({ initialRef, fromLink, onToken }: { initialRef: string; 
     );
   }
   return (
-    <form className="card stack" onSubmit={submit} aria-labelledby="join-h" style={{ marginTop: 24 }}>
-      <h2 id="join-h">Ask to join a group</h2>
+    <form className={bare ? "stack" : "card stack"} onSubmit={submit} aria-labelledby="join-h" style={bare ? undefined : { marginTop: 24 }}>
+      <h2 id="join-h" className={bare ? "sr-only" : undefined}>Ask to join a group</h2>
       <p className="small muted">Paste the invite link someone sent you, or search public groups by name.{" "}
         <Link href="/groups/explore">Browse public groups</Link></p>
       <div className="field">
@@ -169,12 +167,9 @@ function AskToJoinForm({ initialRef, fromLink, onToken }: { initialRef: string; 
   );
 }
 
-/** Admin tools on a group page: invite a connection, answer join requests. */
-export function GroupAdminPanel({ groupId, members, onChange, visibility = "private" }: {
-  groupId: string; members: GroupMember[]; onChange: () => void; visibility?: GroupVisibility;
-}) {
+/** Admin: invite someone I am connected with (only connections can be invited). */
+export function InviteConnection({ groupId, members }: { groupId: string; members: GroupMember[] }) {
   const conns = useApi(() => requests.connections(), []);
-  const reqs = useApi(() => groups.joinRequests(groupId), [groupId]);
   const [pick, setPick] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const inGroup = new Set(members.map((m) => m.user_id));
@@ -189,42 +184,69 @@ export function GroupAdminPanel({ groupId, members, onChange, visibility = "priv
       setMsg({ ok: false, text: errText(err, "Could not invite") });
     }
   }
+  return (
+    <div className="stack">
+      <p className="small muted flush">Only people you are connected with can be invited. They choose whether to join.</p>
+      <form className="gform-row" onSubmit={invite} aria-label="Invite a connection">
+        <label htmlFor="invite-pick" className="sr-only">Connection to invite</label>
+        <Select id="invite-pick" value={pick} onChange={(v) => setPick(v)} required options={[{ value: "", label: candidates.length ? "Choose a connection" : "No connections to invite" }, ...candidates.map((c) => ({ value: String(c.user_id), label: c.display_name }))]} />
+        <button className="btn btn-primary" type="submit" disabled={!pick}>Invite</button>
+      </form>
+      {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</p>}
+    </div>
+  );
+}
+
+/** Admin: answer requests to join. `onChange` runs after an approval (the member list grows). */
+export function JoinRequests({ groupId, onChange, state }: {
+  groupId: string; onChange: () => void; state?: ReturnType<typeof useJoinRequests>;
+}) {
+  const own = useJoinRequests(state ? null : groupId);
+  const reqs = state ?? own;
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   async function decide(id: string, approve: boolean) {
     try {
       await groups.decideJoin(groupId, id, approve);
+      setMsg({ ok: true, text: approve ? "Request approved." : "Request declined." });
       reqs.reload();
       if (approve) onChange();
     } catch (err) {
       setMsg({ ok: false, text: errText(err, "Could not answer the request") });
     }
   }
+  const list = reqs.data ?? [];
   return (
-    <section className="card stack" style={{ marginTop: 16 }} aria-labelledby="admin-h">
-      <h2 id="admin-h">Members: invite and approve</h2>
-      <InviteLinks groupId={groupId} />
-      <GroupVisibilityForm groupId={groupId} initial={visibility} />
-      <h3 style={{ margin: 0 }}>Invite a connection</h3>
-      <form className="row" onSubmit={invite} aria-label="Invite a connection">
-        <label htmlFor="invite-pick" className="sr-only">Connection to invite</label>
-        <Select id="invite-pick" value={pick} onChange={(v) => setPick(v)} required options={[{ value: "", label: candidates.length ? "Choose a connection" : "No connections to invite" }, ...candidates.map((c) => ({ value: String(c.user_id), label: c.display_name }))]} />
-        <button className="btn btn-sm btn-primary" type="submit" disabled={!pick}>Invite</button>
-      </form>
-      {(reqs.data ?? []).length > 0 && (
-        <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }} aria-label="Join requests">
-          {reqs.data!.map((r) => (
-            <li key={r.id} className="spread">
-              <span><strong>{r.display_name}</strong> asks to join{r.note ? `: ${r.note}` : ""}
-                {r.was_removed && <span className="tag">Removed before</span>}</span>
-              <div className="row">
-                <button type="button" className="btn btn-sm btn-primary" onClick={() => decide(r.id, true)}>Approve</button>
-                <button type="button" className="btn btn-sm" onClick={() => decide(r.id, false)}>Decline</button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+    <div className="stack">
+      {reqs.error ? (
+        <div className="row">
+          <p role="alert" className="small alert-error flush">Could not load join requests: {reqs.error}</p>
+          <button type="button" className="btn btn-sm" onClick={reqs.reload}>Try again</button>
+        </div>
+      ) : reqs.loading && !reqs.data ? <Skeleton variant="row" count={2} />
+        : list.length === 0 ? <EmptyState compact glyph="wait" title="No requests right now" text="People who ask to join appear here." />
+          : (
+            <ul className="mlist" aria-label="Join requests">
+              {list.map((r) => (
+                <li key={r.id} className="greq">
+                  <Avatar name={r.display_name} userId={r.user_id} size="md" />
+                  <div className="greq-main">
+                    <strong>{r.display_name}</strong>{r.was_removed && <> <span className="tag">Removed before</span></>}
+                    {r.note && <p className="small muted flush">{r.note}</p>}
+                  </div>
+                  <div className="greq-acts">
+                    <button type="button" className="btn btn-sm btn-primary" onClick={() => decide(r.id, true)}>Approve</button>
+                    <button type="button" className="btn btn-sm" onClick={() => decide(r.id, false)}>Decline</button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
       {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</p>}
-      <GroupBans groupId={groupId} members={members} onChange={onChange} />
-    </section>
+    </div>
   );
+}
+
+/** Join requests for a group (null = do not load). */
+export function useJoinRequests(groupId: string | null) {
+  return useApi(() => (groupId ? groups.joinRequests(groupId) : Promise.resolve([])), [groupId]);
 }

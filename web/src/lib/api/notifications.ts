@@ -12,7 +12,11 @@ export interface Notification {
   data: Record<string, unknown>;
   read: boolean;
   created_at: string;
+  /** Who did it, only for kinds where naming a human is the point (connect request, accepted, group invite, chat
+   * message), as the recipient may see them; null otherwise (never guess one from `data`). */
+  actor?: NotificationActor | null;
 }
+export interface NotificationActor { user_id: string; display_name: string }
 export type ChannelFlags = { in_app: boolean; push: boolean; email_digest: boolean };
 export interface NotificationPrefs {
   kinds: Record<string, Partial<ChannelFlags>>;

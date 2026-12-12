@@ -6,16 +6,28 @@ import type { ChatConversation } from "@/lib/api/chat";
 import type { AiPolicy, Group } from "@/lib/api/groups";
 import type { Connection } from "@/lib/api/requests";
 import type { ApiState } from "@/lib/useApi";
-import { dmUrl } from "@/lib/chatLinks";
-import { Avatar, EmptyState, ErrorState, Skeleton } from "@/components/kit";
+import { channelUrl, dmUrl, narrowUrl } from "@/lib/chatLinks";
+import { Avatar, EmptyState, ErrorState, SectionHeading, Skeleton } from "@/components/kit";
 import { shortTime, unreadLabel } from "@/components/ChatPreviewCard";
 import "@/styles/chats.css";
 
-export const AI_POLICY_CHIP: Record<AiPolicy, { text: string; cls: string }> = {
-  humans_only: { text: "Humans only", cls: "chip chip-human" },
-  read: { text: "AI agents read only", cls: "chip chip-ai" },
-  post: { text: "AI agents may post", cls: "chip chip-ai" },
+/** Plain-language AI policy badge (never the raw value). */
+export const AI_POLICY_CHIP: Record<AiPolicy, { text: string; cls: string; help: string }> = {
+  humans_only: { text: "Humans only", cls: "chip chip-human", help: "No AI agents take part in this group." },
+  read: { text: "AI can read", cls: "chip chip-ai", help: "AI agents may read this group's chat, but not post. They are always labelled." },
+  post: { text: "AI can post", cls: "chip chip-ai", help: "AI agents may read and post in this group's chat. They are always labelled." },
 };
+export function AiPolicyBadge({ policy }: { policy: AiPolicy | null | undefined }) {
+  const chip = policy ? AI_POLICY_CHIP[policy] : undefined;
+  return chip ? <span className={chip.cls} title={chip.help}>{chip.text}</span> : null;
+}
+
+/** Where a group row leads: its conversation in the chat app when there is one, else the group page. */
+export function groupChatHref(g: Pick<Group, "chat_channel_id">, c?: ChatConversation): string | null {
+  if (c && c.membership === "member") return narrowUrl(c.narrow, c.url);
+  if (!c && g.chat_channel_id) return channelUrl(g.chat_channel_id);
+  return null;
+}
 
 export function members(n: number): string {
   return `${n} ${n === 1 ? "member" : "members"}`;
@@ -39,11 +51,14 @@ export function YourGroupRows({ state, conversations, query, agentsOn, onNew }: 
         const c = conversations.find((x) => x.group_id === g.id);
         const last = c?.last_message;
         const titleId = `grp-${g.id.replace(/[^A-Za-z0-9_-]/g, "_")}`;
-        const chip = AI_POLICY_CHIP[g.ai_policy];
+        const details = `/chats/${encodeURIComponent(g.id)}`;
+        const chatHref = groupChatHref(g, c);
         return (
           <li key={g.id}>
             <article className={`inbox-row${c?.unread ? " unread" : ""}`} aria-labelledby={titleId}>
-              <span className="inbox-av"><Avatar name={g.name} size="lg" kind="group" /></span>
+              <Link className="inbox-av" href={details}>
+                <Avatar name={g.name} size="lg" kind="group" /><span className="sr-only">Group details: {g.name}</span>
+              </Link>
               <div className="inbox-main">
                 <div className="inbox-top">
                   <h3 id={titleId} className="inbox-name">{g.name}</h3>
@@ -55,14 +70,20 @@ export function YourGroupRows({ state, conversations, query, agentsOn, onNew }: 
                       : g.description || "No messages yet"}
                   </p>
                   {c && c.unread > 0 && <span className="inbox-badge">{unreadLabel(c)}<span className="sr-only"> unread</span></span>}
+                  {c && c.membership !== "member" && <span className="tag inbox-tag" role="status">{c.membership === "failed" ? "Needs retry" : "Setting up"}</span>}
                 </div>
                 <p className="inbox-sub">
-                  {members(g.member_count)}{g.my_role === "admin" ? " · admin" : ""}
-                  {agentsOn && <> · <span className={chip.cls}>{chip.text}</span></>}
+                  {members(g.member_count)}{g.my_role === "admin" ? " · Admin" : ""}
+                  {agentsOn && <> · <AiPolicyBadge policy={g.ai_policy} /></>}
                 </p>
               </div>
-              <span className="inbox-chev" aria-hidden="true">›</span>
-              <Link className="inbox-hit" href={`/chats/${encodeURIComponent(g.id)}`}><span className="sr-only">Open group: {g.name}</span></Link>
+              {chatHref ? (
+                <a className="inbox-hit" href={chatHref} target="_blank" rel="noreferrer">
+                  <span className="sr-only">Open chat: {g.name} (opens in a new tab)</span>
+                </a>
+              ) : (
+                <Link className="inbox-hit" href={details}><span className="sr-only">Open group: {g.name}</span></Link>
+              )}
             </article>
           </li>
         );
@@ -83,7 +104,7 @@ export function ConnectionRows({ state, conversations, query }: { state: ApiStat
   }
   return (
     <section className="inbox-section" aria-labelledby="conns-h">
-      <h2 id="conns-h">People you can message</h2>
+      <SectionHeading id="conns-h" glyph="bond">People you can message</SectionHeading>
       <p className="small muted">Like group chat, direct messages are not end-to-end encrypted.</p>
       <ul className="inbox" aria-label="People you can message">
         {list.map((c) => (
@@ -97,9 +118,8 @@ export function ConnectionRows({ state, conversations, query }: { state: ApiStat
                 <h3 id={`cn-${c.user_id}`} className="inbox-name">{c.display_name}</h3>
                 <p className="inbox-preview">Say hello</p>
               </div>
-              <span className="inbox-chev" aria-hidden="true">›</span>
               <a className="inbox-hit" href={dmUrl(c.conversation_id)} target="_blank" rel="noreferrer">
-                <span className="sr-only">Message {c.display_name}</span>
+                <span className="sr-only">Message {c.display_name} (opens in a new tab)</span>
               </a>
             </article>
           </li>

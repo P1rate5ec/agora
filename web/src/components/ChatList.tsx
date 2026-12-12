@@ -2,9 +2,11 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { chat, type ChatAccount, type ChatConversation, type ChatOverview } from "@/lib/api/chat";
 import { useApi } from "@/lib/useApi";
-import { ChatPreviewCard } from "./ChatPreviewCard";
+import { config } from "@/lib/config";
+import { ChatPreviewCard, isMuted } from "./ChatPreviewCard";
+import { ChatPrivacyNote } from "./ChatPrivacyNote";
 import { Glyph } from "./Glyph";
-import { EmptyState, ErrorState, IconButton, PullToRefresh, Skeleton, TabPanel, Tabs, toast } from "./kit";
+import { ActionItem, ActionSheet, EmptyState, ErrorState, IconButton, PullToRefresh, Skeleton, TabPanel, Tabs, toast } from "./kit";
 import "@/styles/chats.css";
 
 /** Chat account set-up state: pending / failed with retry. Nothing is shown when the account is ready. */
@@ -38,7 +40,7 @@ export function ChatSetupStatus({ account, onRetried }: { account: ChatAccount; 
   );
 }
 
-export type ChatTab = "all" | "dm" | "group";
+export type ChatTab = "all" | "dm" | "group" | "muted";
 /** Extra content for a tab, given that tab's conversations (already filtered by the search text) and the text. */
 export type TabExtra = (conversations: ChatConversation[], query: string) => ReactNode;
 
@@ -48,18 +50,23 @@ function matches(c: ChatConversation, q: string): boolean {
   return hay.toLowerCase().includes(q.toLowerCase());
 }
 
+export const MoreIcon = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="4" cy="10" r="1.7" /><circle cx="10" cy="10" r="1.7" /><circle cx="16" cy="10" r="1.7" /></svg>;
+
 /** Recent conversations (groups + DMs) as a messenger inbox: search, Direct / Groups tabs, previews, unread counts and
  * exact deep links. `focus` = a conversation id to land on (from a notification or another screen: `/chats?c=<id>`).
  * `groupsTab` replaces the plain rows of the Groups tab (the page lists every group there); `directExtra` adds rows
- * under the Direct tab (connections without a conversation yet). */
-/** `intro` renders right under the tabs (S2: on phones the tabs come first, directly under the top bar). */
-export function ChatList({ focus, groupsTab, directExtra, intro }: {
-  focus?: string | null; groupsTab?: TabExtra; directExtra?: TabExtra; intro?: ReactNode;
+ * under the Direct tab (connections without a conversation yet). `intro` renders right under the tabs (S2: on phones
+ * the tabs come first, directly under the top bar). `menu` adds rows to the overflow sheet next to the search field
+ * (given a function that closes it). Layout (M6): tabs, then one row with search + overflow, then the meta line
+ * (privacy chip, "Mark all read" on the right, S6), then the first conversation. Muted chats (M9) never count. */
+export function ChatList({ focus, groupsTab, directExtra, intro, menu }: {
+  focus?: string | null; groupsTab?: TabExtra; directExtra?: TabExtra; intro?: ReactNode; menu?: (close: () => void) => ReactNode;
 }) {
   const ov = useApi(() => chat.conversations());
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<ChatTab>("all");
   const [q, setQ] = useState("");
+  const [more, setMore] = useState(false);
   const data = ov.data;
   const focusMissing = Boolean(focus && data && !data.conversations.some((c) => c.conversation_id === focus));
   const extra = useApi(() => (focusMissing && focus ? chat.conversation(focus).then((r) => r.conversation).catch(() => null)
@@ -102,7 +109,12 @@ export function ChatList({ focus, groupsTab, directExtra, intro }: {
   const shown = all.filter((c) => matches(c, q.trim()));
   const dms = shown.filter((c) => c.kind === "dm");
   const grps = shown.filter((c) => c.kind === "group");
-  const unreadIn = (list: ChatConversation[]) => list.reduce((n, c) => n + (c.unread ? 1 : 0), 0);
+  const muted = shown.filter(isMuted);
+  const anyMuted = all.some(isMuted);
+  // Tab badges count conversations with unread messages in that tab's own list; muted chats never count.
+  const unreadIn = (list: ChatConversation[]) => list.reduce((n, c) => n + (c.unread && !isMuted(c) ? 1 : 0), 0);
+  const anyUnread = all.some((c) => c.unread > 0);
+  const current = tab === "muted" && !anyMuted ? "all" : tab;
   const rows = (list: ChatConversation[]) => (
     <ul className="inbox" aria-label="Conversations">
       {list.map((c) => <li key={c.conversation_id}><ChatPreviewCard c={c} focused={c.conversation_id === focus} onOpen={opened} /></li>)}
@@ -110,14 +122,16 @@ export function ChatList({ focus, groupsTab, directExtra, intro }: {
   );
   const noMatch = <EmptyState compact glyph="search" title="No conversation matches" text={`Nothing found for “${q.trim()}”.`}
     actions={[{ label: "Clear search", onClick: () => setQ("") }]} />;
+  const close = () => setMore(false);
 
   return (
     <section aria-labelledby="recent-h" aria-busy={ov.fetching}>
       <h2 id="recent-h" className="sr-only">Recent conversations</h2>
-      <Tabs base="chats" label="Conversations" value={tab} onChange={(v) => setTab(v as ChatTab)} sticky items={[
+      <Tabs base="chats" label="Conversations" value={current} onChange={(v) => setTab(v as ChatTab)} sticky items={[
         { id: "all", label: "All", count: data ? unreadIn(shown) : undefined },
         { id: "dm", label: "Direct", count: data ? unreadIn(dms) : undefined },
         { id: "group", label: "Groups", count: data ? unreadIn(grps) : undefined },
+        ...(anyMuted ? [{ id: "muted", label: "Muted" }] : []),
       ]} />
       {intro}
       <div className="inbox-tools">
@@ -126,14 +140,18 @@ export function ChatList({ focus, groupsTab, directExtra, intro }: {
           <label htmlFor="chat-q" className="sr-only">Search conversations</label>
           <input id="chat-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search chats" autoComplete="off" />
         </form>
-        <IconButton label="Refresh conversations" icon="again" onClick={ov.reload} disabled={ov.fetching} />
+        <IconButton label="More chat actions" icon={MoreIcon} aria-haspopup="dialog" onClick={() => setMore(true)} />
       </div>
-      {data && data.total_unread > 0 && (
-        <div className="inbox-meta">
-          <span className="unread-pill" aria-label={`${data.total_unread} unread in total`}>{data.total_unread} unread</span>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={readAll}>Mark all read</button>
-        </div>
-      )}
+      <div className="inbox-meta">
+        <ChatPrivacyNote compact />
+        <button type="button" className="btn btn-sm btn-ghost inbox-meta-act" onClick={readAll} disabled={!anyUnread}>Mark all read</button>
+      </div>
+      <ActionSheet open={more} onClose={close} title="Chats">
+        {menu?.(close)}
+        <ActionItem glyph="again" onClick={() => { close(); void ov.reload(); }}>Refresh</ActionItem>
+        <ActionItem glyph="open" onClick={() => { close(); window.open(`${config.chatUrl}/#inbox`, "_blank", "noreferrer"); }}
+          hint="opens in a new tab">All chats in a new tab</ActionItem>
+      </ActionSheet>
       {error && <p role="alert" className="alert alert-error">{error}</p>}
       {ov.loading && <Skeleton variant="row" count={5} />}
       {ov.error && !data && <ErrorState message={`Could not load your conversations: ${ov.error}`} onRetry={ov.reload} />}
@@ -143,22 +161,20 @@ export function ChatList({ focus, groupsTab, directExtra, intro }: {
       )}
       {data && (
         <PullToRefresh onRefresh={refresh}>
-          <TabPanel base="chats" id={tab}>
-            {tab === "all" && (all.length === 0 && data.account.status === "ready"
+          <TabPanel base="chats" id={current}>
+            {current === "all" && (all.length === 0 && data.account.status === "ready"
               ? <EmptyState glyph="talk" title="No conversations yet" text="Start a group, or connect with someone to message them directly."
                   actions={[{ label: "Discover people", href: "/discover" }, { label: "Find a group", href: "/groups/explore" }]} />
               : shown.length === 0 && q.trim() ? noMatch : rows(shown))}
-            {tab === "dm" && (<>
+            {current === "dm" && (<>
               {dms.length > 0 ? rows(dms) : !directExtra && <EmptyState compact glyph="person" title="No direct messages"
                 text="Direct messages open with people who accepted your connect request." actions={[{ label: "Discover people", href: "/discover" }]} />}
               {directExtra?.(dms, q.trim())}
             </>)}
-            {tab === "group" && (groupsTab ? groupsTab(grps, q.trim())
+            {current === "group" && (groupsTab ? groupsTab(grps, q.trim())
               : grps.length > 0 ? rows(grps) : <EmptyState compact glyph="group" title="No group chats" actions={[{ label: "Find a group", href: "/groups/explore" }]} />)}
+            {current === "muted" && (muted.length > 0 ? rows(muted) : noMatch)}
           </TabPanel>
-          {data.unread_source === "agora" && data.total_unread > 0 && (
-            <p className="inbox-foot">Unread counts show messages since you last opened a conversation from Agora or replied in it.</p>
-          )}
         </PullToRefresh>
       )}
     </section>

@@ -6,6 +6,7 @@ import { mockDb, resetMock } from "@/lib/api/mock/router";
 import { groups } from "@/lib/api";
 import GroupPage from "@/app/(app)/chats/[groupId]/page";
 import ChatsPage from "@/app/(app)/chats/page";
+import ManagePage from "@/app/(app)/chats/[groupId]/manage/page";
 import { CHAT_PRIVACY_SECURE_HINT, CHAT_PRIVACY_TEXT } from "../ChatPrivacyNote";
 import { resetFeatures, setMockFeatures } from "@/lib/api/mock/features";
 
@@ -30,6 +31,11 @@ describe("group AI policy at launch (agents module off)", () => {
     await screen.findByRole("heading", { name: "Members" });
     expect(screen.queryByLabelText("Let AI agents read this group")).toBeNull();
     expect(screen.queryByRole("heading", { name: "AI policy" })).toBeNull();
+    expect(screen.queryByText(/Humans only|AI can read|AI can post/)).toBeNull();
+    const { unmount } = render(<ManagePage />);
+    await screen.findByRole("button", { name: /Who can find this group/ });
+    expect(screen.queryByRole("button", { name: /AI policy/ })).toBeNull();
+    unmount();
     render(<ChatsPage />);
     await user.click((await screen.findAllByRole("button", { name: "New group" }))[0]!); // desktop header copy and narrow-screen copy under the tabs
     expect(screen.queryByLabelText("Let AI agents read this group")).toBeNull();
@@ -56,7 +62,8 @@ describe("group AI policy: reading and posting are separate opt-ins", () => {
   it("lets an admin turn posting off and on again with a warning", async () => {
     const user = userEvent.setup();
     const set = vi.spyOn(groups, "setAiPolicy");
-    render(<GroupPage />);
+    render(<ManagePage />); // B4: the AI policy lives in Manage group > AI policy
+    await user.click(await screen.findByRole("button", { name: /AI policy/ }));
     const read = await screen.findByLabelText("Let AI agents read this group");
     const post = screen.getByLabelText("Also let AI agents post in this group");
     expect(read).toBeChecked();
@@ -114,6 +121,14 @@ describe("group chat privacy label (OPSEC P0-2)", () => {
   });
 });
 
+describe("AI policy badge on the group page", () => {
+  it("says it in plain words, never the raw value", async () => {
+    render(<GroupPage />);
+    expect(await screen.findByText("AI can post")).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/humans_only|\bpost\b policy/);
+  });
+});
+
 describe("AI consent prompt (review safety #5)", () => {
   it("tells a member who has not turned AI on that AI does not read them, and hides once they have", async () => {
     const { agents } = await import("@/lib/api");
@@ -124,7 +139,8 @@ describe("AI consent prompt (review safety #5)", () => {
     unmount();
     await agents.update({ ai_opt_in: true });
     render(<GroupPage />);
-    await screen.findByLabelText("Let AI agents read this group");
-    await vi.waitFor(() => expect(screen.queryByTestId("ai-consent-prompt")).toBeNull());
+    await screen.findByRole("heading", { name: "Members" });
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId("ai-consent-prompt")).toBeNull();
   });
 });

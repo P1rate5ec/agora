@@ -109,9 +109,12 @@ export function makeFixtures() {
     groups: [{ group_id: "g_scm", name: "Single-cell modelling (discuss)" }],
   };
   const notifications: Notification[] = [
-    { id: "n1", kind: "request.received", source: "agora", title: "New connect request", body: "Sofía Ramírez wants to connect.", data: { link: "/requests" }, read: false, created_at: ago(3) },
-    { id: "n2", kind: "chat.mention", source: "chat", title: "Lin mentioned you", body: "in Bayesian Methods Reading Group > week 3", data: {}, read: false, created_at: ago(6) },
-    { id: "n3", kind: "feed.favourite", source: "feed", title: "Kwame liked your post", body: "Preprint out! Bloom timing...", data: { link: "/home" }, read: true, created_at: ago(20) },
+    { id: "n1", kind: "connect_request", source: "agora", title: "New connect request", body: "Sofía Ramírez wants to connect.", data: { link: "/requests" }, read: false, created_at: ago(3),
+      actor: { user_id: "u_sofia", display_name: "Sofía Ramírez" } },
+    { id: "n2", kind: "chat.mention", source: "chat", title: "Lin mentioned you", body: "in Bayesian Methods Reading Group > week 3", data: {}, read: false, created_at: ago(6), actor: null },
+    { id: "n3", kind: "feed.favourite", source: "feed", title: "Kwame liked your post", body: "Preprint out! Bloom timing...", data: { link: "/home" }, read: true, created_at: ago(20), actor: null },
+    { id: "n4", kind: "feed.poll", source: "feed", title: "A poll you voted in has ended", body: "", data: {}, read: true, created_at: ago(30), actor: null },
+    { id: "n5", kind: "feed.follow_request", source: "feed", title: "Someone asked to follow you", body: "", data: {}, read: true, created_at: ago(24 * 9), actor: null },
   ];
   const prefs: NotificationPrefs = {
     kinds: { "connect_request": { push: true }, "matching.collision": { push: true, email_digest: true }, "feed.favourite": { push: false } },
