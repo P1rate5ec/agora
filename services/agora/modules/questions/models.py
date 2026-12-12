@@ -116,6 +116,9 @@ class QuestionCommunity(Base, IdMixin, TimestampMixin):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     review_note: Mapped[str] = mapped_column(String(500), default="")
     member_count: Mapped[int] = mapped_column(Integer, default=0)
+    # Audit P2-8: an admin's change of name, description or rules after approval waits here for staff
+    # ({name?, description?, rules?, by, at}); the approved text stays live until staff accept it.
+    pending_edit: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
 
 
 class QuestionCommunityRole(Base, IdMixin, TimestampMixin):
@@ -142,3 +145,21 @@ class QuestionCommunityBan(Base, IdMixin, TimestampMixin):
     banned_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # Banned from an anonymous post: the ban list never names them to the community's admins.
     from_anonymous: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class QuestionCommunityBanHandle(Base, IdMixin, TimestampMixin):
+    """Audit P2-3: what a community's admins see of a ban. One fresh handle per ban request, so two bans of the same
+    person (one from an anonymous post) never share an id. The member stays banned (`QuestionCommunityBan`) while any
+    live (non-inert) handle for them remains. `inert`: the post's writer is an admin of the community (or the
+    banning admin); such a ban changes nothing and goes to staff, but answers the same as any other."""
+
+    __tablename__ = "questions_community_ban_handles"
+
+    slug: Mapped[str] = mapped_column(String(40), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)  # never returned to community admins
+    source_kind: Mapped[str] = mapped_column(String(8), default="post")  # question | post
+    source_id: Mapped[str] = mapped_column(String(64), default="")
+    reason: Mapped[str] = mapped_column(String(300), default="")
+    banned_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    from_anonymous: Mapped[bool] = mapped_column(Boolean, default=False)
+    inert: Mapped[bool] = mapped_column(Boolean, default=False)

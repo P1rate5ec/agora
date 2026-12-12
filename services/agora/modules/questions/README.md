@@ -29,7 +29,20 @@ subreddits): members request them, Agora staff approve them, and each has its ow
   whom they may reach) and remove them (the owner steps down only by handing over to the longest-serving admin),
   remove or restore posts in it (never what staff removed) and ban members from asking, answering and voting there
   (they can still read). A ban is made from a post, so an anonymous writer is banned without the admins learning who
-  they are; the ban list shows them as "Anonymous member". Joining is open; member counts are public as on Reddit,
+  they are; the ban list shows them as "Anonymous member".
+  - **Unlinkable bans (audit P2-3, community_bans.py).** Each ban request gets a fresh `ban_id` (a handle,
+    `questions_community_ban_handles`); the real ban row keyed by the member is never exposed. Banning from an
+    anonymous post and then from a named post of the same person returns two different ids, both 201 with the same
+    shape, and the list grows by one each time. The member stays banned while any live handle remains. Banning from
+    an anonymous item whose writer is an admin (or yourself) also answers 201 with a handle, but the handle is inert
+    and staff get a moderation report; a NAMED item by an admin is still refused with 403 (nothing to hide there).
+    Residual: a ban that works is observable by watching whether the person keeps posting, which is inherent to bans.
+  - **Edits after approval (audit P2-8).** Once approved, a change of name, description or rules is stored in
+    `pending_edit` and the approved text stays live until staff accept it (`POST /staff/communities/{slug}/review-edit`
+    {approve, note}; queue `GET /staff/communities?status=edits`). Admins see `pending_edit` {name?, description?,
+    rules?, at} on the community; members never do. Fields (discovery tags) still apply at once.
+  - **Admin abuse limits (audit P2-9).** Moderate, ban, unban and edit share the `admin` limit (300 an hour); ban and
+    removal reasons go through `check_text`; a banned member gets at most one ban notice per community a day. Joining is open; member counts are public as on Reddit,
   who joined is not. `GET /communities` gives the member's own (joined, admin of, own requests in review), popular
   approved ones, their profile fields and tags, with question counts among what the viewer can see.
 - Edit or delete your own question or post. **No edit history is kept** (OPSEC: an edited-out secret is gone). A
@@ -80,8 +93,8 @@ name, description, rules, fields} -> 201 community · `GET|PATCH /communities/{s
 {on}` -> {slug, joined, members} · `POST /communities/{slug}/admins {user_id}` · `DELETE /communities/{slug}/admins/
 {user_id}` · `POST /communities/{slug}/moderate {kind, target_id, removed, reason}` · `GET|POST /communities/{slug}/
 bans` ({kind, target_id, reason}) · `DELETE /communities/{slug}/bans/{ban_id}` · staff (moderator role, audited):
-`GET /staff/communities?status=pending|approved|rejected|suspended`, `POST /staff/communities/{slug}/review
-{approve, note}`, `POST /staff/communities/{slug}/suspend {on, note}` ·
+`GET /staff/communities?status=pending|approved|rejected|suspended|edits`, `POST /staff/communities/{slug}/review
+{approve, note}`, `POST /staff/communities/{slug}/review-edit {approve, note}`, `POST /staff/communities/{slug}/suspend {on, note}` ·
 `GET /topics` (older shape) · `GET /similar?title=` -> `{items: [{id, title, answer_count, answered}]}` ·
 `GET /{id}?sort=` full · `PATCH /{id}` {title, body, fields, tags} · `DELETE /{id}` · `POST /{id}/close {on}` ·
 `POST /{id}/posts` {body, parent_id?, kind: answer|reply, anonymous} -> full + `post_id` · `PATCH /posts/{id}` {body} ·
@@ -119,7 +132,8 @@ Notification kinds: `questions.answer`, `questions.reply`, `questions.accepted`,
 ## Tables
 `questions_questions`, `questions_posts`, `questions_votes`, `questions_follows`, `questions_community_joins`,
 `questions_communities`, `questions_community_roles`, `questions_community_bans` (migration 611a8323bde3);
-`questions_posts.shadow_for` (b7d2e9a4c1f0).
+`questions_posts.shadow_for` (b7d2e9a4c1f0); `questions_community_ban_handles` and
+`questions_communities.pending_edit` (c8e3f1a5d2b9).
 
 ## Not done yet
 Lists scan at most 3,000 rows per request (fine at launch scale; add a search index later). No images or code

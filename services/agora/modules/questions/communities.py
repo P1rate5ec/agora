@@ -4,7 +4,8 @@ admins, and every community approved by Agora staff before it goes live.
 - A member requests a community (slug, name, description, rules, fields): status `pending`. Only the requester and
   staff see it. Staff approve or reject it with a note (`review`); the requester is notified. Staff can suspend an
   approved community (it and its questions disappear from lists) and lift that.
-- The requester becomes its `owner`. Owners and admins edit description and rules, add or remove admins (only members
+- The requester becomes its `owner`. Owners and admins edit description and rules (after approval a change of name,
+  description or rules waits for staff again, the approved text staying live: audit P2-8), add or remove admins (only members
   who joined, and only people they may reach), remove or restore posts in it (never what staff removed), and ban or
   unban members from posting, answering and voting in it. Bans can be made from a post, so an anonymous writer is
   banned without the admin learning who they are.
@@ -156,6 +157,10 @@ def suspend(db: Session, slug: str, on: bool, note: str, staff_id: str) -> Quest
 
 
 def queue(db: Session, status: str = "pending") -> list[QuestionCommunity]:
+    if status == "edits":  # approved communities with a change of text waiting (audit P2-8)
+        rows = db.scalars(select(QuestionCommunity).where(QuestionCommunity.status.in_(("approved", "suspended")))
+                          .order_by(QuestionCommunity.updated_at))
+        return [c for c in rows if c.pending_edit]
     return list(db.scalars(select(QuestionCommunity).where(QuestionCommunity.status == status)
                            .order_by(QuestionCommunity.created_at)))
 
@@ -185,21 +190,47 @@ def set_joined(db: Session, user_id: str, slug: str, on: bool, rate: bool = True
 # ---------------------------------------------------------------- admin tools
 def edit(db: Session, user_id: str, slug: str, name: str | None, description: str | None, rules: str | None,
          fields: list[str] | None) -> QuestionCommunity:
-    from .service import clean_fields
+    from .service import _rate, clean_fields
 
     c = require_admin(db, slug, user_id)
     _check_text(name or "", description or "", rules or "")
-    if name is not None:
-        if len(name.strip()) < 3:
-            raise BadRequest("give the community a name of at least 3 characters")
-        c.name = name.strip()
-    if description is not None:
-        c.description = description.strip()
-    if rules is not None:
-        c.rules = rules.strip()
+    _rate(db, user_id, "admin")
+    if name is not None and len(name.strip()) < 3:
+        raise BadRequest("give the community a name of at least 3 characters")
+    text = {k: v.strip() for k, v in (("name", name), ("description", description), ("rules", rules)) if v is not None}
+    text = {k: v for k, v in text.items() if v != getattr(c, k)}
+    if text and c.status == "approved":
+        # Audit P2-8: staff approved the text that is live; a change waits for them again (the old text stays live).
+        c.pending_edit = {**(c.pending_edit or {}), **text, "by": user_id, "at": utcnow().isoformat()}
+    else:
+        for k, v in text.items():
+            setattr(c, k, v)
     if fields is not None:
         c.fields = clean_fields(fields)
     db.flush()
+    return c
+
+
+def review_edit(db: Session, staff_id: str, slug: str, approve: bool, note: str) -> QuestionCommunity:
+    """Staff accept or turn down an admin's pending change of name, description or rules (audit P2-8)."""
+    c = get(db, slug)
+    if c is None:
+        raise NotFound("community not found")
+    edit_ = dict(c.pending_edit or {})
+    if not edit_:
+        raise Conflict("this community has no change waiting for review")
+    if approve:
+        for k in ("name", "description", "rules"):
+            if k in edit_:
+                setattr(c, k, edit_[k])
+    c.pending_edit = None
+    c.reviewed_by, c.reviewed_at = staff_id, utcnow()
+    db.flush()
+    if edit_.get("by"):
+        notify(db, edit_["by"], "questions.community",
+               f"Your change to a/{c.slug} is live" if approve else f"Your change to a/{c.slug} was not approved",
+               note.strip()[:300] or ("Agora staff approved it." if approve else "See the community rules."),
+               {"slug": c.slug, "url": f"/questions?c={c.slug}"})
     return c
 
 
@@ -258,51 +289,17 @@ def moderate(db: Session, user_id: str, slug: str, kind: str, target_id: str, re
     from .service import set_removed
 
     require_admin(db, slug, user_id)
+    _check_text(reason)  # the reason is shown to the author (audit P2-9)
+    from .service import _rate
+
+    _rate(db, user_id, "admin")
     row = _row_in(db, slug, kind, target_id)
     if row.removed_by == "staff":
         raise Forbidden("Agora staff removed this; only staff can restore it")
     return set_removed(db, kind, target_id, removed, f"Removed by a/{slug} admins: {reason}"[:200], "community")
 
 
-def ban(db: Session, user_id: str, slug: str, kind: str, target_id: str, reason: str) -> dict[str, Any]:
-    """Ban the writer of a post or question from this community, without telling the admin who an anonymous writer is."""
-    require_admin(db, slug, user_id)
-    row = _row_in(db, slug, kind, target_id)
-    if not row.author_id:
-        raise NotFound("not found")
-    if row.author_id == user_id or role_of(db, slug, row.author_id) is not None:
-        raise Forbidden("admins can't ban themselves or other admins")
-    existing = db.scalar(select(QuestionCommunityBan).where(QuestionCommunityBan.slug == slug,
-                                                            QuestionCommunityBan.user_id == row.author_id))
-    if existing is None:
-        existing = QuestionCommunityBan(slug=slug, user_id=row.author_id, reason=reason.strip()[:300], banned_by=user_id,
-                                        from_anonymous=bool(row.anonymous))
-        db.add(existing)
-        db.flush()
-        notify(db, row.author_id, "questions.community", f"You can no longer post in a/{slug}",
-               existing.reason or "The community's admins banned you from posting there.",
-               {"slug": slug, "url": f"/questions?c={slug}"})
-    return {"ban_id": existing.id, "slug": slug}
-
-
-def bans(db: Session, user_id: str, slug: str) -> list[dict[str, Any]]:
-    require_admin(db, slug, user_id)
-    out = []
-    for b in db.scalars(select(QuestionCommunityBan).where(QuestionCommunityBan.slug == slug)
-                        .order_by(QuestionCommunityBan.created_at.desc())):
-        u = db.get(User, b.user_id)
-        name = "Anonymous member" if b.from_anonymous else (u.display_name if u else "Former member")
-        out.append({"ban_id": b.id, "display_name": name, "reason": b.reason, "created_at": b.created_at.isoformat()})
-    return out
-
-
-def unban(db: Session, user_id: str, slug: str, ban_id: str) -> None:
-    require_admin(db, slug, user_id)
-    b = db.get(QuestionCommunityBan, ban_id)
-    if b is None or b.slug != slug:
-        raise NotFound("ban not found")
-    db.delete(b)
-    db.flush()
+# Bans live in community_bans.py (audit P2-3).
 
 
 # ---------------------------------------------------------------- shapes
@@ -323,6 +320,9 @@ def full(db: Session, c: QuestionCommunity, user_id: str) -> dict[str, Any]:
     out.update({"rules": c.rules, "created_at": c.created_at.isoformat() if c.created_at else None,
                 "banned": is_banned(db, c.slug, user_id)})
     if out["role"]:
+        if c.pending_edit:
+            out["pending_edit"] = {k: c.pending_edit[k] for k in ("name", "description", "rules", "at")
+                                   if k in c.pending_edit}
         out["admins"] = [{"user_id": r.user_id, "role": r.role,
                           "display_name": (db.get(User, r.user_id).display_name if db.get(User, r.user_id) else "")}
                          for r in admins(db, c.slug)]
@@ -333,4 +333,5 @@ def staff_card(db: Session, c: QuestionCommunity) -> dict[str, Any]:
     u = db.get(User, c.created_by) if c.created_by else None
     return {"slug": c.slug, "name": c.name, "description": c.description, "rules": c.rules, "fields": c.fields,
             "status": c.status, "created_by": c.created_by, "requester_name": u.display_name if u else "",
-            "created_at": c.created_at.isoformat() if c.created_at else None, "review_note": c.review_note}
+            "created_at": c.created_at.isoformat() if c.created_at else None, "review_note": c.review_note,
+            "pending_edit": dict(c.pending_edit) if c.pending_edit else None}
