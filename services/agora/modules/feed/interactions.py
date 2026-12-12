@@ -294,6 +294,16 @@ def thread(db: Session, viewer: User, status_id: str) -> dict[str, Any]:
             "descendants": decorate(db, viewer, service.enrich(db, ctx.get("descendants") or [], viewer.id))}
 
 
-def bookmarks(db: Session, viewer: User, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
-    items = _engine(_bridge("bookmarks").bookmarks, _acct(viewer), limit, max_id)
-    return decorate(db, viewer, service.enrich(db, items, viewer.id))
+def bookmarks(db: Session, viewer: User, limit: int = 20, max_id: str | None = None) -> tuple[list[dict[str, Any]], str | None]:
+    """One page of saved posts and the cursor for the next (the engine's own, which it reports beside the page; None at
+    the end or when the engine gives none). Asks again when `limit` is above one engine page (40)."""
+    bridge, acct = _bridge("bookmarks"), _acct(viewer)
+    raw: list[dict[str, Any]] = []
+    cursor: str | None = max_id
+    while len(raw) < limit:
+        page = _engine(bridge.bookmarks, acct, min(limit - len(raw), 40), cursor)
+        cursor = getattr(page, "next_max_id", None) if page else None
+        raw.extend(page or [])
+        if not page or not cursor:
+            break
+    return decorate(db, viewer, service.enrich(db, raw, viewer.id)), cursor

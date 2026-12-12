@@ -18,7 +18,7 @@ Connect requests, connections, intro interviews (pair and group) and private fit
 - Group interviews: `POST /group-interviews` {group_id, newcomer_id} (group admin; creates a `kind="interview"` group), `GET /group-interviews/{id}/ratings` (admin; counts only), `POST /group-interviews/{id}/decide` {admit} (admin; admit adds newcomer to the real group). Members rate; newcomer does not.
 - `GET /interviews`: my interviews (pair and group): id, kind, conversation_id, jitsi_url, created_at, rate_due_at, other_user_id/other_display_name (pair), my_rating_done, my_rating_due. Never the other side's rating; non-participants see nothing.
 - `POST /{id}/decline` takes an optional body {note (max 300, moderated lazily via `check_text`), share_note=false}. `GET /{id}` (participants only, else 404) shows `decline_note` to the requester only if share_note was true; the decliner always sees their own. New columns `decline_note`, `decline_note_shared` on `requests_requests` (no migration exists yet; tables come from metadata create_all).
-- `GET /connections` returns user ids as before; `?detail=true` returns [{user_id, display_name, conversation_id}] (the DM of the accepting request, null if none).
+- `GET /connections` returns user ids as before; `?detail=true` returns [{user_id, display_name, conversation_id, headline, connected_at}] (conversation_id: the DM of the accepting request, null if none; headline: career stage and up to two fields as the viewer may see them via `profile.api.visible_profile`, null when empty or hidden; connected_at: when the connection was made, ISO 8601). The plain id list is unchanged.
 - `GET /connections`, `DELETE /connections/{user_id}`, `POST /connections/{user_id}/follow` (social bridge follow, connections only).
 
 ## api.py

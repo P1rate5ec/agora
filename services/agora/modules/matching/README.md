@@ -110,6 +110,7 @@ directly. The remaining gap is in `profile.service.filtered` (a hidden name fall
 - A skip keeps a person out of suggestions for `AGORA_MATCHING_SKIP_DAYS` (default 90, 1-3650), then they may be
   suggested again (the outcome row stays as learning history). The skipped person is never told.
 - `GET /saved` -> `{items: [{user_id, display_name, saved_at, why, headline, fields}]}` (blocked people hidden)
+- `/suggestions` leaves out the member's current Collision of the Week partner (they are shown in the collision card); the list is refilled with the next candidate.
 - `POST /collision/opt-in` | `/collision/opt-out` (humans only) -> `{opted_in}`
 - `GET /collision/current` -> `{opted_in, collision: {week, user_id, display_name, bridge, score} | null}`
 

@@ -206,4 +206,22 @@ def test_connections_detail(client, db, make_user):
     _, iv = connect(client, a, b)
     assert client.get("/v1/requests/connections", headers=auth(a)).json() == [b.id]
     d = client.get("/v1/requests/connections?detail=true", headers=auth(b)).json()
-    assert d == [{"user_id": a.id, "display_name": "A", "conversation_id": iv["conversation_id"]}]
+    assert len(d) == 1 and d[0]["connected_at"]
+    assert {k: v for k, v in d[0].items() if k != "connected_at"} == {
+        "user_id": a.id, "display_name": "A", "conversation_id": iv["conversation_id"], "headline": None}
+
+
+def test_connections_detail_headline_respects_visibility(client, db, make_user):
+    from agora.modules.profile.models import Profile
+
+    a, b = make_user("A"), make_user("B")
+    connect(client, a, b)
+    row = Profile(user_id=a.id, display_name="A", fields=["Marine biology", "Phycology", "Ecology"], career_stage="postdoc")
+    db.add(row)
+    db.commit()
+    d = client.get("/v1/requests/connections?detail=true", headers=auth(b)).json()
+    assert d[0]["headline"] == "Postdoc · Marine biology, Phycology"
+    row.visibility = {**(row.visibility or {}), "fields": "private", "career_stage": "private"}
+    db.commit()
+    d = client.get("/v1/requests/connections?detail=true", headers=auth(b)).json()
+    assert d[0]["headline"] is None

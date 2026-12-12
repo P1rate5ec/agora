@@ -1,6 +1,7 @@
 """JSON shapes for Questions. Everything here is already filtered by rules.py for one viewer."""
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Any
 
@@ -19,9 +20,22 @@ def _iso(dt: Any) -> str | None:
     return dt.isoformat() if dt is not None else None
 
 
+_FENCE = re.compile(r"```.*?(?:```|\Z)", re.DOTALL)  # a fenced block; an unclosed fence runs to the end
+
+
+def has_code(text: str) -> bool:
+    return "```" in (text or "")
+
+
 def _excerpt(text: str) -> str:
-    t = " ".join((text or "").replace("```", " ").split())
-    return t if len(t) <= EXCERPT else t[: EXCERPT - 1].rstrip() + "…"
+    """Prose only: fenced code blocks are dropped (not flattened into the sentence), inline code keeps its text."""
+    t = " ".join(_FENCE.sub(" ", text or "").replace("`", "").split())
+    if len(t) <= EXCERPT:
+        return t
+    cut = t[: EXCERPT - 1]
+    if t[EXCERPT - 1] != " " and " " in cut:
+        cut = cut.rsplit(" ", 1)[0]  # word boundary
+    return cut.rstrip(" ,;:.-") + "…"
 
 
 def my_votes(db: Session, user_id: str, ids: list[str]) -> dict[str, int]:
@@ -85,7 +99,7 @@ def brief(db: Session, v: Viewer, q: Question, votes: dict[str, int], follows: s
     mine = q.author_id == v.user_id
     community = _community(db, v, q.community)
     return {
-        "id": q.id, "title": q.title or "[deleted]", "excerpt": _excerpt(q.body), "fields": list(q.fields or []),
+        "id": q.id, "title": q.title or "[deleted]", "excerpt": _excerpt(q.body), "has_code": has_code(q.body), "fields": list(q.fields or []),
         "community": community, "communities": [community] if community else [],
         "tags": list(q.tags or []), "audience": q.audience, "group": _group_label(db, v, q),
         "anonymous": bool(q.anonymous), "author": flair(db, v, author_card(db, v, q.author_id, q.anonymous)),
