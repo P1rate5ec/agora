@@ -193,7 +193,6 @@ const routes: [string, RegExp, Handler][] = [
     r.resolution = (body as { action: string }).action;
     return r;
   }],
-  ["GET", /^\/feed\/home$/, () => ({ items: db.timeline.filter((s) => !s.author || !db.blocks.includes(s.author.user_id)), feed_linked: true })],
   ["POST", /^\/feed\/posts\/([^/]+)\/discuss$/, () => ({ group_id: "g_bayes" })],
   ["POST", /^\/feed\/posts$/, (_m, body) => {
     try {
@@ -208,7 +207,6 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/requests\/interviews\/([^/]+)\/rate$/, () => ({ ok: true })],
   ["GET", /^\/feed\/suggestions$/, () => db.feedSuggestions],
   ["GET", /^\/feed\/users\/([^/]+)\/posts$/, ([uid], _b, q) => userPostsMock(db, uid!, q, me())],
-  ["POST", /^\/feed\/follow\/([^/]+)$/, () => ({ following: true })],
   ["GET", /^\/timelines\/home$/, () => []],
   ["GET", /^\/notifications$/, (_m, _b, q) => {
     const items = q.unread_only ? db.notifications.filter((n) => !n.read) : db.notifications;
@@ -296,7 +294,8 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   const rc = feedReconnectGate(method, path);
   if (rc) {
     if (rc.read) return structuredClone(rc.read) as T;
-    const e = new ApiError(409, FEED_RECONNECT_DETAIL, FEED_RECONNECT_DETAIL, { detail: FEED_RECONNECT_DETAIL, code: "feed_reconnect", feed_linked: false });
+    const d = rc.detail ?? FEED_RECONNECT_DETAIL;
+    const e = new ApiError(409, d, d, { detail: d, code: "feed_reconnect", feed_linked: false });
     reportApiError(e, method);
     throw e;
   }
@@ -321,7 +320,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
       throw e;
     }
   }
-  const fs = feedSocialMock(db, method, path, body, me(), { user_id: me(), display_name: db.profiles[me()]?.display_name ?? me() });
+  const fs = feedSocialMock(db, method, path, body, me(), { user_id: me(), display_name: db.profiles[me()]?.display_name ?? me() }, query ?? {});
   if (fs.hit) {
     if (fs.status) throw new ApiError(fs.status, fs.error ?? "Error");
     return structuredClone(fs.out) as T;

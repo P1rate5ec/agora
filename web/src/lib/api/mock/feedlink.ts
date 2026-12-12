@@ -20,11 +20,17 @@ export const FEED_RECONNECT_DETAIL = "Your feed connection expired or was revoke
 export function setMockFeedReconnect(on: boolean): void { st.reconnect = on; if (on) st.feedLinked = true; }
 const GUARDED_READS = /^\/feed\/(home|bookmarks|for-you)$/;
 const GUARDED = /^\/feed\/(follow\/|posts|media|groups\/[^/]+\/share-summary)/;
+/** The safety actions' 409 (services feed/reconnect.py SAFETY_DETAIL): it names reporting as the way to a takedown. */
+export const FEED_RECONNECT_SAFETY_DETAIL = "Your feed connection expired or was revoked, so Agora cannot act on the feed for you right now. "
+  + "Connect your feed again (Settings > Connect your feed) and try again. To have a post taken down at once, report it: "
+  + "staff can remove it without your feed connection.";
+/** Delete your post, unfollow, unlike, unrepost, unbookmark. */
+const SAFETY = /^\/feed\/(posts\/[^/]+(\/(like|repost|bookmark))?|follow\/[^/]+)$/;
 /** While the mark is set, guarded feed reads answer an empty list with feed_linked false and writes a 409. */
-export function feedReconnectGate(method: string, path: string): { read: Obj | null } | null {
+export function feedReconnectGate(method: string, path: string): { read: Obj | null; detail?: string } | null {
   if (!st.reconnect) return null;
   if (method === "GET" && GUARDED_READS.test(path)) return { read: { items: [], feed_linked: false } };
-  if (GUARDED.test(path)) return { read: null };
+  if (GUARDED.test(path)) return { read: null, ...(method === "DELETE" && SAFETY.test(path) ? { detail: FEED_RECONNECT_SAFETY_DETAIL } : {}) };
   return null;
 }
 const view = (m: Obj): Obj => {

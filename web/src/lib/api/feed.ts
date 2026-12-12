@@ -130,6 +130,14 @@ export interface Timeline {
   personalized?: boolean;
   /** Personalisation is on but there is no research profile to rank with yet. */
   cold_start?: boolean;
+  /** Paging (services feed/paging.py): pass it back as `max_id` for the next page; null or missing = the end. A page
+   * can hold few or no items while this is still set (posts the member does not see are dropped after paging). */
+  next_max_id?: string | null;
+}
+
+/** "Do I follow them?" for a batch of people (GET /feed/following, at most 100 ids). */
+export interface FollowingMap {
+  following: Record<string, boolean>;
 }
 
 const sid = (id: string) => encodeURIComponent(id);
@@ -164,10 +172,13 @@ export const feed = {
   home: async (limit = 40) => (await http.get<Timeline>("/feed/home", { limit })).items,
   forYou: async (limit = 40) => (await http.get<Timeline>("/feed/for-you", { limit })).items,
   /** Same lists with `feed_linked` (false until the member connects their feed: show "Connect your feed"). */
-  homeTimeline: (limit = 40) => http.get<Timeline>("/feed/home", { limit }),
-  /** `seen`: posts already shown in this tab (kept in the tab only). They go in the request body, never the URL. */
-  forYouTimeline: (limit = 40, seen: string[] = []) =>
-    seen.length ? http.post<Timeline>("/feed/for-you", { limit, seen }) : http.get<Timeline>("/feed/for-you", { limit }),
+  /** One page of Home, newest first. `maxId` = the previous page's `next_max_id` (leave it out for the first page). */
+  homeTimeline: (limit = 40, maxId?: string | null) => http.get<Timeline>("/feed/home", { limit, max_id: maxId ?? undefined }),
+  /** `seen`: posts already shown in this tab (kept in the tab only). They go in the request body, never the URL.
+   * `maxId`: a `fy1.*` cursor from the previous page; a 410 `cursor_expired` means start again from the first page. */
+  forYouTimeline: (limit = 40, seen: string[] = [], maxId?: string | null) =>
+    seen.length && !maxId ? http.post<Timeline>("/feed/for-you", { limit, seen })
+      : http.get<Timeline>("/feed/for-you", { limit, max_id: maxId ?? undefined }),
   forYouAbout: () => http.get<ForYouAbout>("/feed/for-you/about"),
   preferences: () => http.get<FeedPrefs>("/feed/preferences"),
   setPreferences: (changes: Partial<Pick<FeedPrefs, "home_default" | "personalize" | "learn_from_activity" | "recommendable">>) =>
@@ -180,6 +191,9 @@ export const feed = {
   resetSignals: () => http.del<{ deleted: number }>("/feed/signals"),
   suggestions: (limit = 5) => http.get<FeedSuggestions>("/feed/suggestions", { limit }),
   follow: (userId: string) => http.post<{ following: boolean }>(`/feed/follow/${encodeURIComponent(userId)}`),
+  /** Which of these people you follow (at most 100 per call). */
+  following: (userIds: string[]) => http.get<FollowingMap>("/feed/following", { user_ids: userIds.join(",") }),
+  followState: (userId: string) => http.get<{ user_id: string; following: boolean }>(`/feed/follow/${encodeURIComponent(userId)}`),
   unfollow: (userId: string) => http.del<{ following: boolean }>(`/feed/follow/${encodeURIComponent(userId)}`),
   discuss: (statusId: string) => http.post<{ group_id?: string; id?: string }>(`/feed/posts/${encodeURIComponent(statusId)}/discuss`),
 };
