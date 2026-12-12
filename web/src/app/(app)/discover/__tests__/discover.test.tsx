@@ -5,6 +5,7 @@ import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import { matching, requests } from "@/lib/api";
 import { ApiError } from "@/lib/api/http";
+import * as http from "@/lib/api/http";
 import { Toaster, clearToasts } from "@/components/kit";
 import { useDeferredCommit } from "@/components/useDeferredCommit";
 import DiscoverPage from "../page";
@@ -20,20 +21,43 @@ afterEach(() => { clearToasts(); vi.restoreAllMocks(); vi.useRealTimers(); });
 const page = () => render(<><Toaster /><DiscoverPage /></>);
 
 describe("useDeferredCommit", () => {
-  it("runs after the delay, not when cancelled, and at once on unmount", () => {
-    vi.useFakeTimers();
+  it("runs when the toast closes, not when cancelled, once only, and at once on unmount", () => {
     const a = vi.fn(), b = vi.fn(), c = vi.fn();
-    const { result, unmount } = renderHook(() => useDeferredCommit(1000));
-    result.current.schedule("a", a);
+    const { result, unmount } = renderHook(() => useDeferredCommit());
+    const commitA = result.current.schedule("a", a);
     result.current.schedule("b", b);
     expect(result.current.cancel("b")).toBe(true);
-    vi.advanceTimersByTime(1000);
+    expect(a).not.toHaveBeenCalled();
+    commitA();
+    commitA();
     expect(a).toHaveBeenCalledOnce();
     expect(b).not.toHaveBeenCalled();
     expect(result.current.cancel("a")).toBe(false); // already sent: too late to undo
     result.current.schedule("c", c);
     unmount();
     expect(c).toHaveBeenCalledOnce();
+  });
+
+  it("a stale commit from an earlier toast does not send a newer action early", () => {
+    const first = vi.fn(), second = vi.fn();
+    const { result } = renderHook(() => useDeferredCommit());
+    const old = result.current.schedule("x", first);
+    result.current.schedule("x", second);
+    old();
+    expect(first).not.toHaveBeenCalled();
+    expect(second).not.toHaveBeenCalled();
+  });
+
+  it("flushes waiting actions with keepalive when the page is hidden", () => {
+    const keep = vi.spyOn(http, "withKeepalive");
+    const run = vi.fn();
+    const { result } = renderHook(() => useDeferredCommit());
+    result.current.schedule("p", run);
+    window.dispatchEvent(new Event("pagehide"));
+    expect(run).toHaveBeenCalledOnce();
+    expect(keep).toHaveBeenCalledOnce();
+    window.dispatchEvent(new Event("pagehide"));
+    expect(run).toHaveBeenCalledOnce();
   });
 });
 
@@ -51,6 +75,19 @@ describe("Discover suggestions", () => {
     expect(screen.getAllByRole("article")).toHaveLength(3);
     expect(screen.getByRole("heading", { name: "Lin Haoran", level: 3 })).toBeInTheDocument();
     expect(skip).not.toHaveBeenCalled();
+  });
+
+  it("sends the skip exactly when the undo toast closes", async () => {
+    const skip = vi.spyOn(matching, "skip");
+    const user = userEvent.setup();
+    page();
+    await screen.findAllByRole("article");
+    await user.click(screen.getAllByRole("button", { name: "Skip" })[0]!);
+    await screen.findByText("Skipped Lin Haoran.");
+    expect(skip).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(skip).toHaveBeenCalledOnce();
+    expect(skip).toHaveBeenCalledWith("u_lin");
   });
 
   it("sends a waiting skip when the member leaves the page", async () => {

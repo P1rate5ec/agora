@@ -10,6 +10,8 @@ import { errText } from "@/components/questions/parts";
 import { ConfirmButton } from "@/components/Confirm";
 import { EmptyState, ErrorState, Skeleton, toast } from "@/components/kit";
 
+const EDITABLE = [["name", "Name"], ["description", "Description"], ["rules", "Rules"]] as const;
+
 /** /questions/communities/{slug}: the admins' page (description, rules, admins, bans). Others are sent to the list. */
 export default function ManageCommunityPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -25,9 +27,10 @@ export default function ManageCommunityPage() {
 
 function Manage({ initial }: { initial: CommunityFull }) {
   const [c, setC] = useState(initial);
-  const [name, setName] = useState(c.name);
-  const [description, setDescription] = useState(c.description ?? "");
-  const [rules, setRules] = useState(c.rules);
+  // The form shows the admins' latest wording: a change waiting for staff review, else the live text.
+  const [name, setName] = useState(c.pending_edit?.name ?? c.name);
+  const [description, setDescription] = useState(c.pending_edit?.description ?? c.description ?? "");
+  const [rules, setRules] = useState(c.pending_edit?.rules ?? c.rules);
   const [adminRef, setAdminRef] = useState("");
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -48,8 +51,11 @@ function Manage({ initial }: { initial: CommunityFull }) {
   }
   const save = (e: FormEvent) => {
     e.preventDefault();
-    run(() => questions.editCommunity(c.slug, { name: name.trim(), description: description.trim(), rules: rules.trim() }), "Saved.");
+    const live = c.status === "approved";
+    run(() => questions.editCommunity(c.slug, { name: name.trim(), description: description.trim(), rules: rules.trim() }),
+      live ? "Sent to Agora staff. The live text stays until they accept the change." : "Saved.");
   };
+  const waiting = c.pending_edit && EDITABLE.filter(([k]) => c.pending_edit?.[k] !== undefined);
   const addAdmin = (e: FormEvent) => {
     e.preventDefault();
     // Accepts a profile link (…/profile/<id>) or the id itself.
@@ -66,11 +72,26 @@ function Manage({ initial }: { initial: CommunityFull }) {
       <p className="q-staff-note small"><span className="q-role">{c.role}</span> Community admin tools. Agora&apos;s own rules and staff decisions still apply.</p>
       {msg && <p role="status" className="small muted">{msg}</p>}
       {err && <p role="alert" className="alert alert-error small">{err}</p>}
+      {waiting && waiting.length > 0 && (
+        <section className="q-pending-edit" aria-labelledby="q-pending-h">
+          <h2 id="q-pending-h" className="q-pending-h">Changes waiting for Agora staff review</h2>
+          <p className="small muted">
+            Members still see the live {waiting.map(([, l]) => l).join(", ").toLowerCase()} until staff accept your change
+            {c.pending_edit?.at && <> (sent {timeAgo(c.pending_edit.at)})</>}. Saving again replaces the waiting change.
+          </p>
+          <details><summary className="small">Live text now</summary>
+            <dl className="q-pending-live">
+              {waiting.map(([k, l]) => <div key={k}><dt className="q-label">{l}</dt><dd className="small q-body">{(k === "rules" ? c.rules : k === "name" ? c.name : c.description) || "(empty)"}</dd></div>)}
+            </dl>
+          </details>
+        </section>
+      )}
       <form className="q-panel-card stack" onSubmit={save} aria-label="Community details">
         <label className="field">Name<input value={name} maxLength={80} onChange={(e) => setName(e.target.value)} /></label>
         <label className="field">What it is for<textarea rows={3} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
         <label className="field">Rules<textarea rows={6} maxLength={5000} value={rules} onChange={(e) => setRules(e.target.value)} /></label>
-        <div className="row"><button type="submit" className="btn btn-sm btn-primary">Save</button></div>
+        <div className="row"><button type="submit" className="btn btn-sm btn-primary">{c.status === "approved" ? "Send for review" : "Save"}</button></div>
+        {c.status === "approved" && <p className="small muted">Name, description and rules changes go live once Agora staff accept them.</p>}
       </form>
       <section className="q-panel-card stack" aria-label="Admins">
         <h2 className="section-h">Admins</h2>

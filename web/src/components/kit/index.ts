@@ -1,6 +1,7 @@
 // Agora UI kit: shared primitives for every screen. See README.md in this folder. Styles: src/styles/kit.css.
 export { Skeleton, SkeletonGroup, SkeletonShape, type SkeletonVariant } from "./Skeleton";
 export { BottomSheet, Dialog, type BottomSheetProps } from "./BottomSheet";
+export { ActionSheet, ActionList, ActionItem, ActionNote } from "./ActionSheet";
 export { Toaster, toast, useToast, dismissToast, clearToasts, type ToastOptions, type ToastTone } from "./Toast";
 export { PullToRefresh } from "./PullToRefresh";
 export { useInfiniteScroll } from "./useInfiniteScroll";

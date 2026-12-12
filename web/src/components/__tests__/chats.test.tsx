@@ -32,7 +32,7 @@ describe("chat list", () => {
     render(<ChatList />);
     const dm = await card(/Lin Haoran/);
     expect(within(dm).getByTestId("chat-preview")).toHaveTextContent("Lin Haoran: Shared the IMEX notebook");
-    expect(within(dm).getByLabelText("2 unread")).toBeInTheDocument();
+    expect(dm.querySelector(".inbox-badge")).toHaveTextContent("2 unread");
     expect(dm.querySelector("time")).toHaveAttribute("dateTime");
     expect(screen.getByLabelText("3 unread in total")).toBeInTheDocument();
   });
@@ -60,7 +60,7 @@ describe("chat list", () => {
     unmount();
     render(<ChatList />); // reload: state comes from the server again
     expect(within(await card(/Lin Haoran/)).queryByLabelText(/unread/)).toBeNull();
-    expect(within(await card(/Bayesian/)).getByLabelText("1 unread")).toBeInTheDocument();
+    expect((await card(/Bayesian/)).querySelector(".inbox-badge")).toHaveTextContent("1 unread");
     expect((await chat.unread()).total).toBe(1); // the nav badge reads the same state
   });
 

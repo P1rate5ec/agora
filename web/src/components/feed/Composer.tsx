@@ -220,7 +220,7 @@ export function Composer({ replyTo, parentAudience, onPosted, onCancel, autoFocu
             <li key={p.key} className="cmp-photo">
               <span className="cmp-thumb">
                 {/* eslint-disable-next-line @next/next/no-img-element -- a local preview (blob:), not a remote image */}
-                <img src={p.preview} alt="" />
+                <img src={p.preview} alt="" width={88} height={88} />
                 <button type="button" className="kit-icon-btn cmp-thumb-x" onClick={() => removePhoto(p.key)}
                   aria-label={t("post.removePhoto", { n: i + 1 })} title={t("post.removePhoto", { n: i + 1 })} disabled={busy}>
                   <span aria-hidden="true">×</span></button>

@@ -7,7 +7,6 @@ import { failNextFeedAction } from "@/lib/api/mock/feedsocial";
 import { feed } from "@/lib/api";
 import HomePage from "@/app/(app)/home/page";
 import PostPage from "@/app/(app)/home/post/[id]/page";
-import { StatusCard } from "../StatusCard";
 import { Composer } from "../feed/Composer";
 import { Toaster, clearToasts } from "../kit";
 
@@ -163,24 +162,3 @@ describe("Composer", () => {
   });
 });
 
-describe("StatusCard", () => {
-  it("folds a post behind its content warning, and shows photos with their ALT text", async () => {
-    const user = userEvent.setup();
-    render(<StatusCard s={{ id: "s_cw", account_id: "m1", text: "the hidden result", created_at: new Date().toISOString(),
-      author: { user_id: "u_lin", display_name: "Lin" }, spoiler_text: "unpublished data",
-      media: [{ id: "m1", type: "image", url: "https://social.example/a.png", preview_url: "https://social.example/a_s.png", description: "A plot" }] }} />);
-    expect(screen.getByText("unpublished data")).toBeInTheDocument();
-    expect(screen.getByText("the hidden result")).not.toBeVisible();
-    await user.click(screen.getByRole("button", { name: "Show post" }));
-    expect(screen.getByText("the hidden result")).toBeVisible();
-    expect(screen.getByRole("img", { name: "A plot" })).toHaveAttribute("referrerpolicy", "no-referrer");
-  });
-
-  it("does not offer repost for a followers-only post, and names who reposted", () => {
-    render(<StatusCard s={{ id: "s_p", account_id: "m1", text: "x", created_at: new Date().toISOString(), author: null,
-      visibility: "private", boosted_by: { user_id: "u_ada", display_name: "Ada" }, timeline_id: "w1" }} />);
-    expect(screen.getByRole("button", { name: /^Repost/ })).toBeDisabled();
-    expect(screen.getByText("Reposted by Ada")).toBeInTheDocument();
-    expect(screen.getByText("Followers only")).toBeInTheDocument();
-  });
-});

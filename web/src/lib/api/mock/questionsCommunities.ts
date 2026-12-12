@@ -1,6 +1,6 @@
 /** Mock of the Questions communities routes (services/agora/modules/questions/community_routes.py): requests that
  * wait for staff review, join/leave, admins, removals and bans. `ME` in seeded data stands for the signed-in member. */
-import type { CommunityCard, CommunityFull, CommunityStatus } from "../questions";
+import type { CommunityCard, CommunityFull, CommunityStatus, PendingCommunityEdit } from "../questions";
 
 type Res = { hit: false } | { hit: true; out: unknown; status?: number; error?: string };
 const ok = (out: unknown): Res => ({ hit: true, out });
@@ -10,6 +10,8 @@ export interface MC {
   slug: string; name: string; description: string; rules: string; fields: string[]; status: CommunityStatus;
   createdBy: string; members: Set<string>; admins: Map<string, "owner" | "admin">; bans: { id: string; user: string; anonymous: boolean; reason: string }[];
   note: string; created: number;
+  /** An approved community's text change waiting for staff (audit P2-8). */
+  pending?: PendingCommunityEdit | null;
 }
 const ME = "ME";
 const NAMES: Record<string, string> = { u_ada: "Ada Okafor", u_lin: "Lin Haoran", u_sofia: "Sofía Ramírez", u_kwame: "Kwame Mensah", u_mira: "Mira Castell" };
@@ -25,7 +27,8 @@ export function resetCommunities(): void {
     members: new Set([owner, ...members]), admins: new Map([[owner, "owner"]]), bans: [], note: "", created: now - 30 * 86400_000, ...extra });
   communities = [
     mk("ocean-color", "Ocean colour", "Satellite ocean colour, blooms and sensor calibration.", "u_mira", ["u_kwame", "u_sofia"], { fields: ["Marine biology", "Remote sensing"] }),
-    mk("julia-numerics", "Julia numerics", "Solvers, stiffness and performance in Julia.", "u_lin", ["u_kwame"], { fields: ["Applied mathematics"] }),
+    mk("julia-numerics", "Julia numerics", "Solvers, stiffness and performance in Julia.", "u_lin", ["u_kwame"], { fields: ["Applied mathematics"],
+      pending: { description: "Solvers, stiffness, autodiff and performance in Julia.", at: new Date(now - 3600_000).toISOString() } }),
     mk("replication", "Replication help", "When results don't replicate: methods, people and next steps.", ME, ["u_sofia", "u_kwame"]),
   ];
 }
@@ -45,6 +48,7 @@ function card(c: MC, me: string, counts: Map<string, number>): CommunityCard {
 }
 function fullOf(c: MC, me: string, counts: Map<string, number>): CommunityFull {
   const out: CommunityFull = { ...card(c, me, counts), rules: c.rules, created_at: new Date(c.created).toISOString(), banned: isBanned(c, me) };
+  if (out.role && c.pending) out.pending_edit = { ...c.pending };
   if (out.role) out.admins = [...c.admins.entries()].map(([k, r]) => ({ user_id: who(k, me), role: r, display_name: k === ME ? "You" : NAMES[k] ?? "Member" }));
   return out;
 }
@@ -74,12 +78,18 @@ export function communitiesMock(method: string, path: string, body: unknown, que
     }
   }
   if (path === "/questions/staff/communities" && method === "GET") {
-    return ok({ items: communities.filter((c) => c.status === String(query.status ?? "pending")).map(staffCard) });
+    const status = String(query.status ?? "pending");
+    const rows = status === "edits" ? communities.filter((c) => c.status === "approved" && c.pending) : communities.filter((c) => c.status === status);
+    return ok({ items: rows.map(staffCard) });
   }
-  if ((r = path.match(/^\/questions\/staff\/communities\/([^/]+)\/(review|suspend)$/)) && method === "POST") {
+  if ((r = path.match(/^\/questions\/staff\/communities\/([^/]+)\/(review|review-edit|suspend)$/)) && method === "POST") {
     const c = communityOf(decodeURIComponent(r[1]!));
     if (!c) return err(404, "community not found");
-    if (r[2] === "review") { c.status = b.approve ? "approved" : "rejected"; if (b.approve) c.members.add(c.createdBy); }
+    if (r[2] === "review-edit") {
+      if (!c.pending) return err(404, "no change waiting");
+      if (b.approve) Object.assign(c, { name: c.pending.name ?? c.name, description: c.pending.description ?? c.description, rules: c.pending.rules ?? c.rules });
+      c.pending = null;
+    } else if (r[2] === "review") { c.status = b.approve ? "approved" : "rejected"; if (b.approve) c.members.add(c.createdBy); }
     else c.status = b.on ? "suspended" : "approved";
     c.note = String(b.note ?? "");
     return ok(staffCard(c));
@@ -93,7 +103,14 @@ export function communitiesMock(method: string, path: string, body: unknown, que
     case "GET ": return ok(fullOf(c, me, counts));
     case "PATCH ":
       if (!admin) return err(403, "community admins only");
-      Object.assign(c, { name: b.name ?? c.name, description: b.description ?? c.description, rules: b.rules ?? c.rules });
+      if (Array.isArray(b.fields)) c.fields = b.fields as string[];  // discovery tags apply at once
+      {
+        const text: PendingCommunityEdit = {};
+        for (const k of ["name", "description", "rules"] as const) if (typeof b[k] === "string" && b[k] !== c[k]) text[k] = b[k] as string;
+        // Before approval the text changes directly; afterwards it waits for staff and the live text stays.
+        if (c.status !== "approved") Object.assign(c, text);
+        else if (Object.keys(text).length) c.pending = { ...(c.pending ?? {}), ...text, at: new Date().toISOString() };
+      }
       return ok(fullOf(c, me, counts));
     case "PUT join":
       if (c.status !== "approved") return err(404, "community not found");
@@ -139,5 +156,6 @@ export function communitiesMock(method: string, path: string, body: unknown, que
 
 function staffCard(c: MC) {
   return { slug: c.slug, name: c.name, description: c.description, rules: c.rules, fields: c.fields, status: c.status, created_by: c.createdBy,
-    requester_name: NAMES[c.createdBy] ?? "Member", created_at: new Date(c.created).toISOString(), review_note: c.note };
+    requester_name: NAMES[c.createdBy] ?? "Member", created_at: new Date(c.created).toISOString(), review_note: c.note,
+    pending_edit: c.pending ? { ...c.pending } : null };
 }

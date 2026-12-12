@@ -1,11 +1,8 @@
 "use client";
-import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import type { FeedStatus } from "@/lib/api/feed";
 import { useT } from "@/lib/i18n";
-import { BottomSheet } from "@/components/kit";
-import { Glyph } from "@/components/Glyph";
-import type { GlyphName } from "@/lib/glyphs";
+import { ActionItem as Item, ActionList, ActionNote, BottomSheet } from "@/components/kit";
 import { ReportPostForm } from "./ReportPost";
 
 type View = "list" | "report" | "block" | "delete";
@@ -40,18 +37,18 @@ export function PostMenu({ open, onClose, s, name, detail, reported, onDiscuss, 
   return (
     <BottomSheet open={open} onClose={close} title={title} footer={footer} width={440}>
       {view === "list" && (
-        <ul className="pmenu" role="list">
+        <ActionList>
           {s.discuss_group_id
             ? <Item glyph="talk" href={`/chats/${encodeURIComponent(s.discuss_group_id)}`}>{t("feed.menu.discussion")}</Item>
             : <Item glyph="talk" onClick={() => { close(); onDiscuss(); }} hint={t("post.discussHint")}>{t("feed.menu.discuss")}</Item>}
           {!detail && <Item glyph="answer" href={threadHref}>{t("feed.menu.thread")}</Item>}
           {!s.mine && (reported
-            ? <li className="pmenu-done"><Glyph k="done" />{t("feed.menu.reported")}</li>
+            ? <ActionNote glyph="done">{t("feed.menu.reported")}</ActionNote>
             : <Item glyph="report" onClick={() => setView("report")} label={`${t("post.report")} ${t("post.reportHint", { name })}`}>
                 {t("feed.menu.report")}</Item>)}
           {!s.mine && s.author && <Item glyph="stop" danger onClick={() => setView("block")}>{t("feed.menu.block", { name })}</Item>}
           {s.mine && <Item glyph="erase" danger onClick={() => setView("delete")}>{t("feed.menu.delete")}</Item>}
-        </ul>
+        </ActionList>
       )}
       {view === "report" && (
         <ReportPostForm statusId={s.id} className="stack pmenu-form" onDone={(m) => { close(); onReported(m); }} />
@@ -62,15 +59,3 @@ export function PostMenu({ open, onClose, s, name, detail, reported, onDiscuss, 
   );
 }
 
-function Item({ glyph, children, href, onClick, danger = false, hint, label }: {
-  glyph: GlyphName; children: ReactNode; href?: string; onClick?: () => void; danger?: boolean; hint?: string; label?: string;
-}) {
-  const cls = `pmenu-item press${danger ? " is-danger" : ""}`;
-  const inner = <><Glyph k={glyph} /><span>{children}{hint && <span className="sr-only"> {hint}</span>}</span></>;
-  return (
-    <li>
-      {href ? <Link className={cls} href={href}>{inner}</Link>
-        : <button type="button" className={cls} onClick={onClick} aria-label={label}>{inner}</button>}
-    </li>
-  );
-}

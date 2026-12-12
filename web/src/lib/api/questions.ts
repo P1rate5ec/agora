@@ -71,8 +71,13 @@ export interface CommunityCard {
   slug: string; name: string; description?: string; fields?: string[]; status?: CommunityStatus; members?: number;
   questions: number; joined: boolean; role?: "owner" | "admin" | null; from_profile: boolean; review_note?: string;
 }
+/** An approved community's change of name, description or rules that waits for Agora staff (audit P2-8): the live
+ * text stays until they accept it. Only the community's admins (and staff) see it. */
+export interface PendingCommunityEdit { name?: string; description?: string; rules?: string; at?: string; by?: string }
 export interface CommunityFull extends CommunityCard {
   rules: string; created_at: string | null; banned: boolean;
+  /** Admins only: text changes waiting for staff review. */
+  pending_edit?: PendingCommunityEdit | null;
   /** Only for the community's admins. */
   admins?: { user_id: string; role: "owner" | "admin"; display_name: string }[];
 }
@@ -82,11 +87,16 @@ export interface Communities {
   fields?: { slug: string; name: string; from_profile: true }[];
 }
 export interface CommunityRequest { slug: string; name: string; description: string; rules: string; fields: string[] }
+/** `ban_id` is a fresh handle per ban request (audit P2-3): never cache, compare or derive anything from it across
+ * requests; only pass it back to lift that one ban. */
 export interface CommunityBan { ban_id: string; display_name: string; reason: string; created_at: string }
 export interface StaffCommunity {
   slug: string; name: string; description: string; rules: string; fields: string[]; status: CommunityStatus;
   created_by: string | null; requester_name: string; created_at: string | null; review_note: string;
+  pending_edit?: PendingCommunityEdit | null;
 }
+/** The staff queue filters: the four statuses plus "edits" (approved communities with a text change waiting). */
+export type StaffQueue = CommunityStatus | "edits";
 /** Same rule as the server: 3 to 40 lower-case letters, digits or single hyphens, not starting or ending with one. */
 export const COMMUNITY_SLUG = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 export const slugify = (v: string) => v.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
@@ -121,10 +131,12 @@ export const questions = {
     http.post<{ ban_id: string; slug: string }>(`/questions/communities/${enc(slug)}/bans`, { kind, target_id: targetId, reason }),
   bans: (slug: string) => http.get<{ items: CommunityBan[] }>(`/questions/communities/${enc(slug)}/bans`),
   unban: (slug: string, banId: string) => http.del<void>(`/questions/communities/${enc(slug)}/bans/${enc(banId)}`),
-  staffCommunities: (status: CommunityStatus = "pending") =>
+  staffCommunities: (status: StaffQueue = "pending") =>
     http.get<{ items: StaffCommunity[] }>("/questions/staff/communities", { status }),
   reviewCommunity: (slug: string, approve: boolean, note: string) =>
     http.post<StaffCommunity>(`/questions/staff/communities/${enc(slug)}/review`, { approve, note }),
+  reviewCommunityEdit: (slug: string, approve: boolean, note: string) =>
+    http.post<StaffCommunity>(`/questions/staff/communities/${enc(slug)}/review-edit`, { approve, note }),
   suspendCommunity: (slug: string, on: boolean, note: string) =>
     http.post<StaffCommunity>(`/questions/staff/communities/${enc(slug)}/suspend`, { on, note }),
   similar: (title: string) => http.get<{ items: Similar[] }>("/questions/similar", { title }),

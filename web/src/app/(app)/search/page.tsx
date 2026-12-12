@@ -54,7 +54,7 @@ function Search() {
   }, [urlQ]);
 
   const res = useApi<SearchResponse | null>(
-    () => (q.length >= MIN_QUERY ? search.query(q, type) : Promise.resolve(null)), [q, type]);
+    () => (q.length >= MIN_QUERY ? search.queryQuietly(q, type) : Promise.resolve(null)), [q, type]);
   // Keep the last answer on screen (dimmed) while the next one loads, so typing never flashes empty.
   const [last, setLast] = useState<SearchResponse | null>(null);
   if (res.data && res.data !== last) setLast(res.data);
@@ -99,7 +99,7 @@ function Search() {
             <ErrorState message={`Search did not work: ${res.error}`} onRetry={res.reload} />
           ) : shown ? (
             <div className={`sr-results${stale ? " is-stale" : ""}`} aria-busy={stale}>
-              <SearchResultsView data={shown} onShowType={go} />
+              <SearchResultsView data={shown} onShowType={go} onRetry={res.reload} />
             </div>
           ) : (
             <Skeleton variant="row" count={5} label="Searching" />

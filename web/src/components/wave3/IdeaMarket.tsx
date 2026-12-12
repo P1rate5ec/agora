@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth/session";
 import { useApi } from "@/lib/useApi";
 import { ApiProblem } from "./NotEnabled";
 import { EmptyState, StatusTag } from "@/components/ui";
+import { Skeleton } from "@/components/kit";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 
@@ -76,7 +77,7 @@ export function IdeaBrowse() {
           <label><input type="checkbox" checked={mine} onChange={(e) => setMine(e.target.checked)} /> My ideas</label>
         </div>
         {state.error ? <ApiProblem error={state.error} what="The Idea Market" />
-          : state.loading || !state.data ? <p className="muted" aria-live="polite">Loading…</p>
+          : state.loading || !state.data ? <Skeleton variant="card" count={2} label="Loading ideas" />
           : state.data.items.length === 0 ? <EmptyState k="market" text="No ideas yet." />
           : <ul className="stack" style={{ listStyle: "none", padding: 0 }}>
             {state.data.items.map((i) => (
@@ -196,7 +197,7 @@ export function IdeaDetail({ id }: { id: string }) {
   const [err, setErr] = useState<string | null>(null);
   const [wErr, setWErr] = useState<string | null>(null);
   if (idea.error) return <ApiProblem error={idea.error} what="This idea" />;
-  if (idea.loading || !idea.data) return <p className="muted" aria-live="polite">Loading…</p>;
+  if (idea.loading || !idea.data) return <Skeleton variant="post" count={1} label="Loading this idea" />;
   const d = idea.data;
   const isOwner = !!d.owner_id && d.owner_id === getSession()?.userId;
   const mine = (matches.data?.items ?? []).filter((m) => m.idea_id === id);

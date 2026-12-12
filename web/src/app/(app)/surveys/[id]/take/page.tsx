@@ -6,6 +6,7 @@ import { useApi } from "@/lib/useApi";
 import { PageHeader } from "@/components/ui";
 import { PreviewTag } from "@/components/FeatureScreen";
 import { TakeSurvey } from "@/components/surveys/TakeSurvey";
+import { Skeleton, ErrorState } from "@/components/kit";
 
 export default function TakeSurveyPage() {
   const { id } = useParams<{ id: string }>();
@@ -13,8 +14,8 @@ export default function TakeSurveyPage() {
   return (
     <>
       <div className="spread" style={{ marginBottom: 16 }}><Link href="/surveys">← Surveys</Link><PreviewTag /></div>
-      {s.error ? <p role="alert" className="alert alert-error">{s.error}</p>
-        : s.loading || !s.data ? <p className="muted">Loading…</p>
+      {s.error ? <ErrorState message={s.error} onRetry={s.reload} />
+        : s.loading || !s.data ? <Skeleton variant="field" count={3} label="Loading survey" />
         : (
           <>
             <PageHeader title={s.data.title} subtitle={`${s.data.sponsored ? "Sponsored by" : "By"} ${s.data.by}${s.data.description ? ` · ${s.data.description}` : ""}`}

@@ -66,14 +66,15 @@ export function BottomNav({ pathname, unread, chatUnread = 0 }: { pathname: stri
           const showDot = count > 0;
           return (
             <li key={n.href}>
-              <Link href={n.href} aria-current={isCurrent(pathname, n.href) ? "page" : undefined}
-                aria-label={showDot ? `${label}, ${t("shell.unread", { n: count })}` : undefined}>
+              <Link href={n.href} aria-current={isCurrent(pathname, n.href) ? "page" : undefined}>
                 <span className="tab-icon">
                   <span className="tab-pill" aria-hidden="true" />
                   {k ? <Glyph k={k} size="md" /> : null}
                   {showDot && <span className="tab-dot" aria-hidden="true" />}
                 </span>
                 <span className="tab-label">{label}</span>
+                {/* The name stays "<label>, N unread" from visible + hidden text (no aria-label that hides the label). */}
+                {showDot && <span className="sr-only">, {t("shell.unread", { n: count })}</span>}
               </Link>
             </li>
           );

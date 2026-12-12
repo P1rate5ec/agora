@@ -5,11 +5,12 @@ import { byoagent } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { Async } from "@/components/ui";
 import { Consent } from "@/components/ConnectAiConsent";
+import { Skeleton } from "@/components/kit";
 
 /** Consent screen: an AI app (Claude, ChatGPT, an IDE...) asks to use Agora for the signed-in member. */
 export default function AuthorizePage() {
   return (
-    <Suspense fallback={<p className="muted">Loading…</p>}>
+    <Suspense fallback={<Skeleton variant="card" count={1} label="Loading" />}>
       <Authorize />
     </Suspense>
   );

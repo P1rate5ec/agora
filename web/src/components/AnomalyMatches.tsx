@@ -3,6 +3,7 @@ import { useState } from "react";
 import { anomaly, type AnomalyMatch } from "@/lib/api/anomaly";
 import { useApi } from "@/lib/useApi";
 import { EmptyState, StatusTag } from "@/components/ui";
+import { Skeleton, ErrorState } from "@/components/kit";
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
 const persona = (m: AnomalyMatch) => {
@@ -39,8 +40,8 @@ function MatchItem({ m, onDone }: { m: AnomalyMatch; onDone: () => void }) {
 
 export function AnomalyMatches() {
   const state = useApi(() => anomaly.matches());
-  if (state.error) return <p role="alert" className="alert alert-error">{state.error}</p>;
-  if (state.loading || !state.data) return <p className="muted" aria-live="polite">Loading…</p>;
+  if (state.error) return <ErrorState message={state.error} onRetry={state.reload} />;
+  if (state.loading || !state.data) return <Skeleton variant="row" count={2} label="Loading matches" />;
   if (state.data.length === 0) return <EmptyState />;
   return (
     <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>

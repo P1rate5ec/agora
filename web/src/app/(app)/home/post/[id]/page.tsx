@@ -13,6 +13,8 @@ import { FeedSkeleton, OfflineNote } from "@/components/feed/FeedList";
 import { useReloadPromise } from "@/components/feed/hooks";
 import { useT } from "@/lib/i18n";
 import { Glyph } from "@/components/Glyph";
+import { FeedLinkCard } from "@/components/FeedLink";
+import { useFeedPaused } from "@/lib/feed/reconnect";
 import "@/styles/home.css";
 
 const MAX_DEPTH = 3;
@@ -27,13 +29,15 @@ export default function PostPage() {
   const refresh = useReloadPromise(th);
   const [replying, setReplying] = useState(false);
   const d = th.data;
+  const paused = useFeedPaused();
   const name = d?.status.author?.display_name ?? t("post.someone");
   return (
     <>
       <PageHeader title={t("post.threadTitle")} subtitle={t("post.threadSubtitle")} />
       <p className="thr-back"><Link href="/home">← {t("post.backHome")}</Link></p>
       <OfflineNote />
-      {th.error && !d ? <ErrorState message={th.error} onRetry={th.reload} retryLabel={t("post.retry")} />
+      {th.error && !d && paused ? <FeedLinkCard unavailable />
+        : th.error && !d ? <ErrorState message={th.error} onRetry={th.reload} retryLabel={t("post.retry")} />
         : !d ? <FeedSkeleton n={2} /> : (
         <PullToRefresh onRefresh={refresh} refreshingLabel={t("feed.refreshing")}>
           <div className="thr" key={d.status.id}>

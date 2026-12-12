@@ -7,7 +7,7 @@ import {
   communityLabel, questions, QUESTION_SORTS, TOP_WINDOWS, type CommunityCard, type QuestionSort, type TopWindow,
 } from "@/lib/api/questions";
 import { useQuery } from "@/lib/useApi";
-import { BottomSheet, IconButton } from "@/components/kit";
+import { ActionItem, ActionList, BottomSheet, IconButton } from "@/components/kit";
 
 const SearchIcon = (
   <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
@@ -54,14 +54,11 @@ export function SortControl({ sort, t, onSort, onWindow }: {
           onClick={() => setSheet(true)}>{label} <span aria-hidden="true">▾</span></button>
       )}
       <BottomSheet open={sheet} onClose={() => setSheet(false)} title="Time window" width={380}>
-        <div className="q-sheet-list" role="radiogroup" aria-label="Time window">
+        <ActionList radio label="Time window">
           {TOP_WINDOWS.map((w) => (
-            <button key={w.id} type="button" role="radio" aria-checked={t === w.id} className="q-sheet-item press"
-              onClick={() => { onWindow(w.id); setSheet(false); }}>
-              <span>{w.label}</span>{t === w.id && <span aria-hidden="true" className="q-check">✓</span>}
-            </button>
+            <ActionItem key={w.id} checked={t === w.id} onClick={() => { onWindow(w.id); setSheet(false); }}>{w.label}</ActionItem>
           ))}
-        </div>
+        </ActionList>
       </BottomSheet>
     </div>
   );

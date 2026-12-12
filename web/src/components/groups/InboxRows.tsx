@@ -43,7 +43,7 @@ export function YourGroupRows({ state, conversations, query, agentsOn, onNew }: 
         return (
           <li key={g.id}>
             <article className={`inbox-row${c?.unread ? " unread" : ""}`} aria-labelledby={titleId}>
-              <span className="inbox-av"><Avatar name={g.name} size="lg" className="inbox-tile" /></span>
+              <span className="inbox-av"><Avatar name={g.name} size="lg" shape="square" /></span>
               <div className="inbox-main">
                 <div className="inbox-top">
                   <h3 id={titleId} className="inbox-name">{g.name}</h3>
@@ -54,7 +54,7 @@ export function YourGroupRows({ state, conversations, query, agentsOn, onNew }: 
                     {last?.preview && last.hidden !== "blocked" ? <><span className="inbox-who">{last.sender_is_me ? "You" : last.sender_name}: </span>{last.preview}</>
                       : g.description || "No messages yet"}
                   </p>
-                  {c && c.unread > 0 && <span className="inbox-badge" aria-label={`${unreadLabel(c)} unread`}>{unreadLabel(c)}</span>}
+                  {c && c.unread > 0 && <span className="inbox-badge">{unreadLabel(c)}<span className="sr-only"> unread</span></span>}
                 </div>
                 <p className="inbox-sub">
                   {members(g.member_count)}{g.my_role === "admin" ? " · admin" : ""}
@@ -89,8 +89,9 @@ export function ConnectionRows({ state, conversations, query }: { state: ApiStat
         {list.map((c) => (
           <li key={c.user_id}>
             <article className="inbox-row" aria-labelledby={`cn-${c.user_id}`}>
-              <Link className="inbox-av" href={`/profile/${encodeURIComponent(c.user_id)}`} aria-label={`Profile: ${c.display_name}`}>
+              <Link className="inbox-av" href={`/profile/${encodeURIComponent(c.user_id)}`} >
                 <Avatar name={c.display_name} userId={c.user_id} size="lg" />
+                <span className="sr-only">Profile: {c.display_name}</span>
               </Link>
               <div className="inbox-main">
                 <h3 id={`cn-${c.user_id}`} className="inbox-name">{c.display_name}</h3>

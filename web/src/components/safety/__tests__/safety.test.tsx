@@ -46,7 +46,7 @@ describe("SafetySection", () => {
     await user.click(screen.getByRole("button", { name: "Mute word" }));
     expect(await screen.findByText(/Posts with "hot take" are hidden/)).toBeInTheDocument();
     expect((await safety.mutedWords()).find((w) => w.phrase === "hot take")?.expires_at).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Unmute word spoilers" }));
+    await user.click(screen.getByRole("button", { name: /^Remove ?muted word spoilers$/ }));
     await waitFor(() => expect(screen.queryByText("spoilers")).not.toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole("radio", { name: "Everyone" })).toBeChecked());
     await user.click(screen.getByRole("radio", { name: "People I share a group with" }));

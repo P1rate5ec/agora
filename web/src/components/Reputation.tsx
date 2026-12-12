@@ -1,4 +1,6 @@
 "use client";
+import { isReauthRequired } from "@/lib/vault/keyChange";
+import { REAUTH_ASK, ReauthAsk } from "./privacy/ReauthAsk";
 import Link from "next/link";
 import { useState } from "react";
 import { reputation, RANK_VISIBILITY, type RankVisibility } from "@/lib/api/reputation";
@@ -68,6 +70,42 @@ export function ReputationSettingsSection({ me }: { me?: string }) {
         </select>
       </div>
       <p role="status" className="small muted" style={{ margin: 0 }}>{msg}</p>
+      <ReputationExport />
     </section>
+  );
+}
+
+/** Download your reputation data (ledger, awards, settings). A sensitive download: an old sign-in is asked to sign
+ * in again first, the same step as the account export. */
+function ReputationExport() {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [reauth, setReauth] = useState(false);
+  async function download() {
+    setBusy(true);
+    setReauth(false);
+    setNote(null);
+    try {
+      const data = await reputation.exportMine();
+      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "agora-reputation.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      setNote("Your reputation data is downloaded.");
+    } catch (e) {
+      if (isReauthRequired(e)) { setReauth(true); setNote(REAUTH_ASK); }
+      else setNote(e instanceof Error && e.message ? e.message : "Could not prepare the download. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="stack" style={{ gap: 8 }}>
+      <div className="row"><button type="button" className="btn btn-sm" disabled={busy} onClick={() => void download()}>Download my reputation data</button></div>
+      {note && <p role="status" className="small muted" style={{ margin: 0 }}>{note}</p>}
+      {reauth && <ReauthAsk onCancel={() => { setReauth(false); setNote(null); }} />}
+    </div>
   );
 }

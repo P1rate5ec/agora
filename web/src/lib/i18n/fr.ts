@@ -11,7 +11,7 @@ export const fr: Record<MessageKey, string> = {
   "shell.allTools": "Tous les outils",
   "shell.signedInAs": "Connecté en tant que {name}",
   "shell.signOut": "Se déconnecter",
-  "shell.loading": "Chargement…",
+  "shell.loading": "Chargement d’Agora",
   "shell.unread": "{n} non lues",
   "shell.mockData": "Données fictives",
   "shell.tier.secondary": "Plus",
@@ -53,7 +53,7 @@ export const fr: Record<MessageKey, string> = {
   "theme.sumi": "Sumi (墨)",
 
   // Sign-in
-  "signin.loading": "Chargement…",
+  "signin.loading": "Chargement de la connexion",
   "signin.private": "Privé",
   "signin.welcome": "Bienvenue sur ",
   "signin.lead": "Trouvez des collaborateurs dans tous les domaines, entrez en contact et poursuivez la conversation en groupe.",

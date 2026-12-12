@@ -9,16 +9,16 @@ export function initialsOf(name: string): string {
   return name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => w[0]?.toUpperCase()).join("");
 }
 
-/** Circular avatar. With `userId` it shows the member's picture or builder avatar as the viewer may see it; with `src`
+/** Circular avatar (`shape="square"`: a rounded tile, for groups and communities). With `userId` it shows the member's picture or builder avatar as the viewer may see it; with `src`
  * an image; else the initials of `name`. `ring` draws a sunset ring (e.g. new activity), `status` a small dot.
  * Decorative by default (the name is written next to it); pass `labelled` when it stands alone. */
-export function Avatar({ name, userId, src, size = "md", ring = false, status, labelled = false, className }: {
-  name: string; userId?: string | null; src?: string | null; size?: AvatarSize; ring?: boolean;
+export function Avatar({ name, userId, src, size = "md", shape = "round", ring = false, status, labelled = false, className }: {
+  name: string; userId?: string | null; src?: string | null; size?: AvatarSize; shape?: "round" | "square"; ring?: boolean;
   status?: "online" | "away"; labelled?: boolean; className?: string;
 }) {
   const initials = initialsOf(name);
   const px = PX[size];
-  const cls = `kit-avatar kit-avatar-${size}${ring ? " kit-avatar-ring" : ""}${className ? ` ${className}` : ""}`;
+  const cls = `kit-avatar kit-avatar-${size}${shape === "square" ? " kit-avatar-square" : ""}${ring ? " kit-avatar-ring" : ""}${className ? ` ${className}` : ""}`;
   return (
     <span className={cls} style={{ ["--av" as string]: `${px}px` }} role={labelled ? "img" : undefined}
       aria-label={labelled ? name : undefined} aria-hidden={labelled ? undefined : true}>

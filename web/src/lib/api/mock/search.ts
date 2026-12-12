@@ -50,10 +50,14 @@ export function searchMock(method: string, path: string, _body: unknown, _me: st
   if (![...TYPES, "all"].includes(type)) return { hit: true, out: null, status: 422, error: "Type: unknown search type" };
   const kinds = type === "all" ? TYPES : [type as ResultType];
   const out = { query: q, type, results: [] as SearchResult[], counts: Object.fromEntries(kinds.map((k) => [k, 0])), unavailable: {} };
-  if (q.length < 2) return { hit: true, out };
+  if (q.length < 3) return { hit: true, out };
+  // "busy …" stands for a member who used up the people-search limit (limits.take_people).
+  const resting = q.toLowerCase().startsWith("busy");
+  if (resting && type === "people") return { hit: true, out: null, status: 429, error: "You are searching for people very fast. Wait a minute and try again." };
   const ql = q.toLowerCase();
   const per = type === "all" ? Math.min(limit, 5) : limit;
   for (const k of kinds) {
+    if (k === "people" && resting) { (out.unavailable as Record<string, string>).people = "You are searching for people very fast. Wait a minute and try again."; continue; }
     const found = DOCS.filter((d) => d.type === k)
       .map((d) => ({ d, s: score(d, ql) }))
       .filter((x) => x.s > 0)

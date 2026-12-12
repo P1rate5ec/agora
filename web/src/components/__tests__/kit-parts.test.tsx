@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -12,6 +12,9 @@ import { Fab, IconButton } from "../kit/Buttons";
 import { Avatar, initialsOf } from "../kit/Avatar";
 import { PullToRefresh } from "../kit/PullToRefresh";
 import { fadeIn, pop, prefersReducedMotion } from "../kit/motion";
+import { Toaster, clearToasts, toast } from "../kit/Toast";
+import { ActionItem, ActionList, ActionNote } from "../kit/ActionSheet";
+import { useDragDismiss } from "../kit/useDragDismiss";
 import { TopBarTitleProvider, useTopBarTitle, useTopBarTitleValue } from "../kit/topBar";
 
 vi.mock("next/link", () => ({
@@ -184,5 +187,95 @@ describe("top bar title", () => {
     expect(screen.getByTestId("bar")).toHaveTextContent("Question");
     rerender(<TopBarTitleProvider><Bar /></TopBarTitleProvider>);
     expect(screen.getByTestId("bar")).toHaveTextContent("none");
+  });
+});
+
+describe("wave 3 kit additions", () => {
+  it("IconButton renders a non-glyph string icon as text instead of crashing", () => {
+    render(<><IconButton label="Close" icon="×" /><IconButton label="More" icon="⋯" /><IconButton label="Write" icon="write" /></>);
+    expect(screen.getByRole("button", { name: "Close" })).toHaveTextContent("×");
+    expect(screen.getByRole("button", { name: "More" }).querySelector(".kit-icon-text")).toHaveTextContent("⋯");
+    expect(screen.getByRole("button", { name: "Write" }).querySelector(".kit-icon-text")).toBeNull();
+  });
+
+  it("Avatar shape square adds the rounded-tile class", () => {
+    const { container } = render(<><Avatar name="Plankton Club" shape="square" /><Avatar name="Ada Okafor" /></>);
+    const [a, b] = container.querySelectorAll(".kit-avatar");
+    expect(a).toHaveClass("kit-avatar-square");
+    expect(b).not.toHaveClass("kit-avatar-square");
+  });
+
+  it("Tabs show a neutral count badge when asked", () => {
+    render(<Tabs label="T" value="a" onChange={() => {}} items={[{ id: "a", label: "A", count: 3, countTone: "neutral" }, { id: "b", label: "B", count: 2 }]} />);
+    const [a, b] = screen.getAllByRole("tab");
+    expect(a!.querySelector(".kit-tab-count")).toHaveClass("is-neutral");
+    expect(b!.querySelector(".kit-tab-count")).not.toHaveClass("is-neutral");
+  });
+
+  it("toast onClose fires once when the toast leaves, never when its action is pressed", async () => {
+    const user = userEvent.setup();
+    render(<Toaster />);
+    const closedA = vi.fn(), closedB = vi.fn(), undo = vi.fn();
+    act(() => { toast({ message: "A", action: { label: "Undo", onAction: undo }, onClose: closedA }); });
+    act(() => { toast({ message: "B", onClose: closedB }); });
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(undo).toHaveBeenCalledOnce();
+    expect(closedA).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(closedB).toHaveBeenCalledOnce();
+    act(() => { clearToasts(); });
+    expect(closedB).toHaveBeenCalledOnce();
+  });
+
+  it("toast onClose fires on time-out and when pushed out by newer toasts", () => {
+    vi.useFakeTimers();
+    try {
+      render(<Toaster />);
+      const timed = vi.fn(), pushed = vi.fn();
+      act(() => { toast({ message: "T", duration: 1000, onClose: timed }); });
+      act(() => { vi.advanceTimersByTime(1200); });
+      expect(timed).toHaveBeenCalledOnce();
+      act(() => { toast({ message: "P", duration: 0, onClose: pushed }); toast("1"); toast("2"); toast("3"); });
+      expect(pushed).toHaveBeenCalledOnce();
+      act(() => { clearToasts(); });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("ActionSheet rows: actions, links, radio choice and a note", async () => {
+    const user = userEvent.setup();
+    const pick = vi.fn(), act1 = vi.fn();
+    render(<>
+      <ActionList label="Menu"><ActionItem glyph="write" onClick={act1}>Edit</ActionItem><ActionItem href="/x">Open</ActionItem><ActionNote>Reported</ActionNote></ActionList>
+      <ActionList radio label="Window"><ActionItem checked onClick={() => pick("day")}>Day</ActionItem><ActionItem onClick={() => pick("week")}>Week</ActionItem></ActionList>
+    </>);
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(act1).toHaveBeenCalled();
+    expect(screen.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/x");
+    const group = screen.getByRole("radiogroup", { name: "Window" });
+    expect(within(group).getByRole("radio", { name: "Day" })).toHaveAttribute("aria-checked", "true");
+    await user.click(within(group).getByRole("radio", { name: "Week" }));
+    expect(pick).toHaveBeenCalledWith("week");
+  });
+
+  it("useDragDismiss horizontal follows both ways and reports the side", () => {
+    const sides: string[] = [];
+    function Card() {
+      const d = useDragDismiss({ direction: "horizontal", threshold: 50, onDismiss: (s) => sides.push(s) });
+      return <div data-testid="c" data-offset={d.offset} {...d.handlers} />;
+    }
+    render(<Card />);
+    const el = screen.getByTestId("c");
+    const swipe = (to: number) => {
+      fireEvent.pointerDown(el, { clientX: 100, clientY: 100, pointerId: 1, button: 0, pointerType: "touch" });
+      fireEvent.pointerMove(el, { clientX: 100 + to / 2, clientY: 102, pointerId: 1, pointerType: "touch" });
+      fireEvent.pointerMove(el, { clientX: 100 + to, clientY: 102, pointerId: 1, pointerType: "touch" });
+      fireEvent.pointerUp(el, { clientX: 100 + to, clientY: 102, pointerId: 1, pointerType: "touch" });
+    };
+    swipe(-120);
+    swipe(120);
+    swipe(20);
+    expect(sides).toEqual(["left", "right"]);
   });
 });

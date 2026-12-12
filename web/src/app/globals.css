@@ -601,3 +601,13 @@ kbd { display: inline-block; min-width: 1.6em; text-align: center; font: 500 12p
   .glyph-xl { font-size: 44px; }
   .empty { padding: var(--space-4) 0; }
 }
+
+/* Touch targets (T1-T4, e2e/viewports.mock.mjs): on touch-sized screens every control in the content is at least
+   44px tall, icon-only controls 44x44. Small meta links (tags, fields, names, times) grow their hit area with padding
+   and an equal negative margin, so the row they sit in keeps its look. */
+@media (max-width: 860px) {
+  .btn, .btn-sm, select, summary, input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]) { min-height: 44px; }
+  .kit-icon-btn { min-width: 44px; min-height: 44px; }
+  .legal-footer a { display: inline-flex; align-items: center; min-height: 44px; }
+  :is(.q-tag, .q-field, .q-community, .q-author, .pc-time) { display: inline-flex; align-items: center; padding-block: 13px; margin-block: -13px; }
+}

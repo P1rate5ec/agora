@@ -1,37 +1,49 @@
 "use client";
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { withKeepalive } from "@/lib/api/http";
 
 /** How long an undo toast offers its button (the kit's default for a toast with an action). */
 export const UNDO_MS = 6000;
-/** The API call waits this much longer than the toast, so a tap on Undo near the end still lands first. */
-const GRACE_MS = 800;
 
 /** Holds an API call back while an undo toast is showing, for actions the server cannot undo (skip, save, decline,
- * withdraw). `schedule(id, run)` starts the wait; `cancel(id)` is the Undo button (true if nothing was sent yet).
- * Anything still waiting when the screen unmounts is sent at once, so leaving the page never loses an action. */
-export function useDeferredCommit(delayMs = UNDO_MS + GRACE_MS) {
-  const pending = useRef(new Map<string, { timer: ReturnType<typeof setTimeout>; run: () => void }>());
+ * withdraw). `schedule(id, run)` parks the call and returns `commit`: pass it as the toast's `onClose`, so the call is
+ * sent exactly when the undo window ends (timed out, closed or pushed out), never twice. `cancel(id)` is the Undo
+ * button (true if nothing was sent yet). Anything still waiting is sent at once when the screen unmounts, and with
+ * fetch keepalive when the page is hidden or closed (pagehide / visibility hidden), so leaving never loses an action. */
+export function useDeferredCommit() {
+  const pending = useRef(new Map<string, { token: number; run: () => void }>());
+  const seq = useRef(0);
 
-  const schedule = useCallback((id: string, run: () => void) => {
-    const prev = pending.current.get(id);
-    if (prev) clearTimeout(prev.timer);
-    const timer = setTimeout(() => { pending.current.delete(id); run(); }, delayMs);
-    pending.current.set(id, { timer, run });
-  }, [delayMs]);
-
-  const cancel = useCallback((id: string): boolean => {
+  const flush = useCallback((id: string, token?: number) => {
     const p = pending.current.get(id);
-    if (!p) return false;
-    clearTimeout(p.timer);
+    if (!p || (token !== undefined && p.token !== token)) return;
     pending.current.delete(id);
-    return true;
+    p.run();
   }, []);
+
+  const schedule = useCallback((id: string, run: () => void): (() => void) => {
+    const token = ++seq.current;
+    pending.current.set(id, { token, run });
+    return () => flush(id, token);
+  }, [flush]);
+
+  const cancel = useCallback((id: string): boolean => pending.current.delete(id), []);
 
   useEffect(() => {
     const map = pending.current;
-    return () => {
-      for (const p of map.values()) { clearTimeout(p.timer); p.run(); }
+    const flushAll = () => {
+      const runs = [...map.values()];
       map.clear();
+      for (const p of runs) p.run();
+    };
+    const hidden = () => { if (map.size) withKeepalive(flushAll); };
+    const onVisibility = () => { if (document.visibilityState === "hidden") hidden(); };
+    window.addEventListener("pagehide", hidden);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", hidden);
+      document.removeEventListener("visibilitychange", onVisibility);
+      flushAll();
     };
   }, []);
 

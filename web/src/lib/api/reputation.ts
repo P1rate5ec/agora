@@ -130,6 +130,8 @@ export const reputation = {
   me: () => http.get<MyReputation>("/reputation/me"),
   settings: () => http.get<ReputationSettings>("/reputation/settings"),
   setVisibility: (rank_visibility: RankVisibility) => http.put<ReputationSettings>("/reputation/settings", { rank_visibility }),
+  /** Everything Agora holds about your reputation, as JSON. Needs a recent sign-in: 401 `reauth_required` otherwise. */
+  exportMine: () => http.get<unknown>("/reputation/me/export"),
   user: (userId: string) => http.get<PublicRank>(`/reputation/user/${e(userId)}`),
   flair: (ids: string[]) => http.get<{ items: Record<string, Flair | null> }>("/reputation/flair", { ids: ids.join(",") }),
   giveAward: (body: { kind: AwardKind; receiver_id: string; group_id?: string; target_kind?: string; target_id?: string; note?: string }) =>

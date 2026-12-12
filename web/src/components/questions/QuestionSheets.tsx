@@ -1,10 +1,10 @@
 "use client";
 // The "More" sheets of a question page: member actions (share, edit, close, delete, report) first, then the community
 // admin tools, clearly apart. Report opens in the same sheet.
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { questions, type Post, type QuestionFull } from "@/lib/api/questions";
 import { ConfirmButton } from "@/components/Confirm";
-import { BottomSheet, toast } from "@/components/kit";
+import { ActionItem as Item, ActionList, BottomSheet, toast } from "@/components/kit";
 import { ReportForm } from "./parts";
 import { ModTools } from "./ModTools";
 
@@ -24,9 +24,6 @@ export async function shareLink(path: string, title: string): Promise<void> {
   }
 }
 
-function Item({ children, onClick, danger }: { children: ReactNode; onClick: () => void; danger?: boolean }) {
-  return <button type="button" className={`q-sheet-item press${danger ? " is-danger" : ""}`} onClick={onClick}>{children}</button>;
-}
 
 /** More actions for the question (post = null) or one post. */
 export function MoreSheet({ q, post, open, onClose, onEdit, onDeleted, onChanged }: {
@@ -60,31 +57,31 @@ export function MoreSheet({ q, post, open, onClose, onEdit, onDeleted, onChanged
         <ReportForm onSend={(r, d) => (post ? questions.reportPost(post.id, r, d) : questions.report(q.id, r, d))}
           onDone={(m) => { setNote(m); setReporting(false); toast({ message: m, tone: "success" }); }} />
       ) : (
-        <div className="q-sheet-list">
-          {!gone && <Item onClick={() => { close(); void shareLink(path, q.title); }}>Share link</Item>}
-          {can.edit && !gone && <Item onClick={() => { close(); onEdit(); }}>Edit</Item>}
+        <ActionList>
+          {!gone && <Item glyph="send" onClick={() => { close(); void shareLink(path, q.title); }}>Share link</Item>}
+          {can.edit && !gone && <Item glyph="write" onClick={() => { close(); onEdit(); }}>Edit</Item>}
           {!post && q.can.close && (
-            <Item onClick={() => { void run(() => questions.close(q.id, q.status === "open")); close(); }}>
+            <Item glyph={q.status === "open" ? "shut" : "open"} onClick={() => { void run(() => questions.close(q.id, q.status === "open")); close(); }}>
               {q.status === "open" ? "Close to new answers" : "Reopen to new answers"}
             </Item>
           )}
           {can.delete && post?.status !== "deleted" && (
-            <div className="q-sheet-confirm">
+            <li className="q-sheet-confirm">
               <ConfirmButton label="Delete" className="btn-sm"
                 question={post ? "Delete this for good? The text is erased, not archived." : "Delete this question? Its text is erased for good."}
                 yesLabel="Delete" onConfirm={async () => {
                   try { await onDeleted(); close(); } catch (e) { setErr(e instanceof Error ? e.message : "Could not delete."); }
                 }} />
-            </div>
+            </li>
           )}
-          {!mine && !gone && <Item danger onClick={() => setReporting(true)}>Report</Item>}
-          {note && <p role="status" className="small muted">{note}</p>}
-          {err && <p role="alert" className="alert alert-error small">{err}</p>}
+          {!mine && !gone && <Item glyph="report" danger onClick={() => setReporting(true)}>Report</Item>}
+          {note && <li><p role="status" className="small muted">{note}</p></li>}
+          {err && <li><p role="alert" className="alert alert-error small">{err}</p></li>}
           {can.moderate && q.community && (
-            <ModTools slug={q.community.slug} kind={post ? "post" : "question"} targetId={post ? post.id : q.id} removed={removed}
-              onDone={() => void run(() => questions.get(q.id, q.comment_sort))} />
+            <li><ModTools slug={q.community.slug} kind={post ? "post" : "question"} targetId={post ? post.id : q.id} removed={removed}
+              onDone={() => void run(() => questions.get(q.id, q.comment_sort))} /></li>
           )}
-        </div>
+        </ActionList>
       )}
     </BottomSheet>
   );

@@ -111,7 +111,7 @@ export function GroupPreviewCard({ card, onAsk, busy }: { card: GroupCard; onAsk
   return (
     <article className="gcard" aria-labelledby={`gp-${card.id}`}>
       <div className="gcard-head">
-        <Avatar name={card.name} size="lg" className="inbox-tile" />
+        <Avatar name={card.name} size="lg" shape="square" />
         <div style={{ minWidth: 0, flex: 1 }}>
           <h3 id={`gp-${card.id}`}>{card.name}</h3>
           <div className="gcard-meta">

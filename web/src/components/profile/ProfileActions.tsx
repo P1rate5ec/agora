@@ -58,7 +58,7 @@ export function ProfileActions({ userId, name }: { userId: string; name: string 
       {err && <p role="alert" className="small alert alert-error pv-err">{err}</p>}
       <BottomSheet open={more} onClose={() => setMore(false)} title={name} width={480}
         description="Block, mute and restrict are private: they are not told. Reports go to Agora's moderators.">
-        <BlockReport targetId={userId} userId={userId} name={name} />
+        <BlockReport targetId={userId} userId={userId} name={name} layout="sheet" />
       </BottomSheet>
     </>
   );

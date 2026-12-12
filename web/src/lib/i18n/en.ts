@@ -9,7 +9,7 @@ export const en = {
   "shell.allTools": "All tools",
   "shell.signedInAs": "Signed in as {name}",
   "shell.signOut": "Sign out",
-  "shell.loading": "Loading…",
+  "shell.loading": "Loading Agora",
   "shell.unread": "{n} unread",
   "shell.mockData": "Mock data",
   "shell.tier.secondary": "More",
@@ -51,7 +51,7 @@ export const en = {
   "theme.sumi": "Sumi (墨)",
 
   // Sign-in
-  "signin.loading": "Loading…",
+  "signin.loading": "Loading sign-in",
   "signin.private": "Private",
   "signin.welcome": "Welcome to ",
   "signin.lead": "Find collaborators across fields, connect, and keep talking in groups.",

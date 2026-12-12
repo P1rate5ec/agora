@@ -2,11 +2,14 @@
 import Link from "next/link";
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { Glyph } from "../Glyph";
-import type { GlyphName } from "@/lib/glyphs";
+import { GLYPHS, type GlyphName } from "@/lib/glyphs";
 
 type IconSpec = GlyphName | ReactNode;
+const isGlyphName = (s: string): s is GlyphName => Object.prototype.hasOwnProperty.call(GLYPHS, s);
+/** A glyph name renders as its kanji; any other string ("×", "⋯") or node renders as decorative text. */
 const renderIcon = (icon: IconSpec, size: "sm" | "md" | "lg" = "md") =>
-  typeof icon === "string" ? <Glyph k={icon as GlyphName} size={size} /> : <span aria-hidden="true" className="kit-icon">{icon}</span>;
+  typeof icon === "string" && isGlyphName(icon) ? <Glyph k={icon} size={size} />
+    : <span aria-hidden="true" className={`kit-icon${typeof icon === "string" ? " kit-icon-text" : ""}`}>{icon}</span>;
 
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   /** Accessible name (required: the button shows only an icon). Also the hover tooltip. */
@@ -25,9 +28,12 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
   { label, icon, variant = "ghost", pressed, count, className, type = "button", ...rest }, ref,
 ) {
   return (
-    <button ref={ref} type={type} aria-label={label} title={label} aria-pressed={pressed}
+    // The name is visually hidden text, not aria-label: an aria-label that differs from the visible count or glyph
+    // trips WCAG 2.5.3 (label in name) for speech users. Callers may still pass aria-label to override.
+    <button ref={ref} type={type} title={label} aria-pressed={pressed}
       className={`kit-icon-btn kit-icon-btn-${variant}${count !== undefined ? " has-count" : ""}${className ? ` ${className}` : ""}`} {...rest}>
       {renderIcon(icon)}
+      <span className="sr-only">{label}</span>
       {count !== undefined && <span className="kit-count" aria-hidden="true">{count}</span>}
     </button>
   );
@@ -36,8 +42,8 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
 /** Link styled as an icon button (same 44x44 target and accessible name). */
 export function IconLink({ href, label, icon, className }: { href: string; label: string; icon: IconSpec; className?: string }) {
   return (
-    <Link href={href} aria-label={label} title={label} className={`kit-icon-btn kit-icon-btn-ghost${className ? ` ${className}` : ""}`}>
-      {renderIcon(icon)}
+    <Link href={href} title={label} className={`kit-icon-btn kit-icon-btn-ghost${className ? ` ${className}` : ""}`}>
+      {renderIcon(icon)}<span className="sr-only">{label}</span>
     </Link>
   );
 }
@@ -48,7 +54,7 @@ export function Fab({ label, icon = "voice", onClick, href, extended = false, cl
   label: string; icon?: IconSpec; onClick?: () => void; href?: string; extended?: boolean; className?: string;
 }) {
   const cls = `kit-fab${extended ? " kit-fab-extended" : ""}${className ? ` ${className}` : ""}`;
-  const inner = <>{renderIcon(icon, "lg")}{extended && <span className="kit-fab-label">{label}</span>}</>;
-  if (href) return <Link href={href} className={cls} aria-label={extended ? undefined : label} title={label}>{inner}</Link>;
-  return <button type="button" className={cls} onClick={onClick} aria-label={extended ? undefined : label} title={label}>{inner}</button>;
+  const inner = <>{renderIcon(icon, "lg")}{extended ? <span className="kit-fab-label">{label}</span> : <span className="sr-only">{label}</span>}</>;
+  if (href) return <Link href={href} className={cls} title={label}>{inner}</Link>;
+  return <button type="button" className={cls} onClick={onClick} title={label}>{inner}</button>;
 }

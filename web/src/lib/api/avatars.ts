@@ -1,6 +1,6 @@
 // Matches services/agora/modules/avatars/router.py: Reddit-style avatar builder and an optional uploaded picture.
 import { authedFetch, http, isMock, upload } from "./http";
-import { mockPhoto } from "./mock/avatars";
+import type { Visibility } from "./types";
 
 export type AvatarSpec = Record<string, string>;
 export interface AvatarOption {
@@ -34,7 +34,11 @@ export interface MyAvatar {
   photo_url: string | null;
   photo_removed_reason: string | null;
   step: number;
+  /** Who sees the uploaded picture (audit P2-7). */
+  photo_visibility?: Visibility;
 }
+/** GET/PUT /avatars/me/photo-visibility. `default` is "matches" (connections only) for everyone. */
+export interface PhotoVisibility { photo_visibility: Visibility; levels: Visibility[]; default: Visibility }
 
 export const avatars = {
   catalogue: () => http.get<AvatarCatalogue>("/avatars/catalogue"),
@@ -46,12 +50,14 @@ export const avatars = {
     form.append("file", file);
     return upload<MyAvatar>("/avatars/me/photo", form, onProgress);
   },
+  photoVisibility: () => http.get<PhotoVisibility>("/avatars/me/photo-visibility"),
+  setPhotoVisibility: (v: Visibility) => http.put<PhotoVisibility>("/avatars/me/photo-visibility", { photo_visibility: v }),
   deletePhoto: () => http.del<MyAvatar>("/avatars/me/photo"),
   batch: (ids: string[]) => http.get<{ items: Record<string, PublicAvatar | null> }>("/avatars/batch", { ids: ids.join(",") }),
   /** The picture as a blob (the route needs the Agora token, so a plain <img src> cannot load it). */
   photoBlob: async (url: string): Promise<Blob> => {
     if (isMock()) {
-      const b = mockPhoto();
+      const b = (await import("./mock/avatars")).mockPhoto();
       if (!b) throw new Error("picture unavailable");
       return b;
     }
