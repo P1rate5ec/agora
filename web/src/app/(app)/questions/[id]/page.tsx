@@ -153,7 +153,7 @@ function Question({ initial, sort, onSort }: { initial: QuestionFull; sort: Comm
             <VotePill score={q.score} myVote={q.my_vote} disabled={!q.can.vote} label="this question" onVote={(v) => questions.vote(q.id, v)} />
             {q.can.follow && (
               <button type="button" className={`q-act q-follow press${following ? " is-on" : ""}`} aria-pressed={following} onClick={follow}
-                aria-label="Follow this question" title={following ? "Following: you hear about new answers" : "Follow: hear about new answers"}>
+                title={following ? "Following: you hear about new answers" : "Follow: hear about new answers"}>
                 <Glyph k="ear" size="sm" /><span className="q-follow-text">{following ? "Following" : "Follow"}</span>
               </button>
             )}

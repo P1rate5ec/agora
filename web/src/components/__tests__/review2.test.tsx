@@ -132,8 +132,8 @@ describe("Discover saved list (review 736d350 #19)", () => {
     const save = (await screen.findAllByRole("button", { name: /^Save/ }))[0]!;
     fireEvent.click(save);
     const list = await screen.findByRole("region", { name: "Saved for later" });
-    expect(await within(list).findByRole("link", { name: "Lin Haoran" })).toBeInTheDocument();
-    expect(within(list).getByText(/Applied mathematician/)).toBeInTheDocument();
+    expect(await within(list).findByRole("link", { name: "Sofía Ramírez" })).toBeInTheDocument();
+    expect(within(list).getByText(/single-cell biology/)).toBeInTheDocument();
   });
 });
 

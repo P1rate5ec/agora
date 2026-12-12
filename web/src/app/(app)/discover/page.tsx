@@ -154,6 +154,7 @@ export default function DiscoverPage() {
   const stack = phone && view === "stack";
   // Collision of the Week is shown above: the same person is not also the first card of the queue (M38).
   const featured = collision.data?.collision?.user_id;
+  const queue = (list.data ?? []).filter((s) => !gone.has(s.user_id) && s.user_id !== featured);
 
   return (
     <div className="dc-page">
@@ -163,7 +164,7 @@ export default function DiscoverPage() {
           {(st) => <CollisionCard st={st} busy={collisionBusy} onToggle={(on) => { void toggleCollision(on); }} />}
         </Async>
         <SectionHeading glyph="seek" id="dc-suggestions-h" className="dc-bar"
-          action={phone ? (
+          action={phone && queue.length > 1 ? (
             <button type="button" className="dc-view-toggle press" aria-pressed={view === "list"}
               onClick={() => setView((v) => (v === "stack" ? "list" : "stack"))}>
               {view === "stack" ? "Show as list" : "Show as cards"}
