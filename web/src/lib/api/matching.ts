@@ -11,6 +11,8 @@ export interface Suggestion {
   cross_field: boolean;
   shared_methods?: string[];
   shared_topics?: string[];
+  /** Network ranker only: why the person is listed. */
+  shelf?: "periphery_contact" | "same_shelf" | "known_colleague";
 }
 
 export interface Collision {
@@ -28,6 +30,8 @@ export interface CollisionState {
 export const matching = {
   suggestions: async (limit = 20) => (await http.get<{ items: Suggestion[] }>("/matching/suggestions", { limit })).items,
   saved: async () => (await http.get<{ items: Suggestion[] }>("/matching/saved")).items,
+  /** People the member already publishes with (empty unless the network ranker is on). */
+  colleagues: async () => (await http.get<{ items: Suggestion[] }>("/matching/colleagues")).items,
   save: (userId: string) => http.post<{ ok: boolean }>(`/matching/suggestions/${encodeURIComponent(userId)}/save`),
   skip: (userId: string) => http.post<{ ok: boolean }>(`/matching/suggestions/${encodeURIComponent(userId)}/skip`),
   /** Undo a save (idempotent). */

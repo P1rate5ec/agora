@@ -130,6 +130,7 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/integrations\/verified-import$/, (_m, body) => ob.verifiedImport(db, (body as { sources?: string[] }).sources ?? ["orcid"])],
   ["GET", /^\/matching\/suggestions$/, () => ({ items: db.suggestions.filter((s) => !db.blocks.includes(s.user_id)) })],
   ["GET", /^\/matching\/saved$/, () => ({ items: savedMock })],
+  ["GET", /^\/matching\/colleagues$/, () => ({ items: [] })],  // network ranker only: empty in the mock, as by default
   ["POST", /^\/matching\/suggestions\/([^/]+)\/(save|skip)$/, ([id, kind]) => {
     const s = db.suggestions.find((x) => x.user_id === id);
     if (s && id) handledMock[id] = { s, kind: kind as "save" | "skip" };

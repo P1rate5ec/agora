@@ -92,7 +92,7 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
 - In this mode `fingerprint.refresh` reads co-authors from every verified work (classic: the newest 30). After
   switching modes, rebuild fingerprints (`api.reindex_stale` only rebuilds on an `INDEX_VERSION` change, so bump it
   when this becomes the default).
-- Not yet: the "people you already publish with" row in the web and mobile apps (the route exists, below), Missing
+- Not yet: the "people you already publish with" row in the mobile app (web Discover shows it), Missing
   Volume shelf, new onboarding questions (see the design doc).
 
 ### Further switches (all OFF by default, all network mode only; measurements in `docs/matching-redesign.md`)

@@ -177,6 +177,33 @@ describe("Discover suggestions", () => {
     expect(spy).toHaveBeenCalledTimes(2);
   });
 
+  it("shows no colleagues section when there are none (the default)", async () => {
+    page();
+    await screen.findAllByRole("article");
+    await act(async () => {});
+    expect(screen.queryByRole("heading", { name: "People you already publish with" })).toBeNull();
+  });
+
+  it("lists people the member already publishes with, apart from the suggestions", async () => {
+    vi.spyOn(matching, "colleagues").mockResolvedValue([
+      { user_id: "u_col", display_name: "Col Ito", headline: "Postdoc · Biology", fields: ["Biology"], score: 0.4, why: "", cross_field: false, shelf: "known_colleague" },
+    ]);
+    page();
+    const section = (await screen.findByRole("heading", { name: "People you already publish with" })).closest("section")!;
+    expect(within(section).getByRole("link", { name: "Col Ito" })).toHaveAttribute("href", "/profile/u_col");
+    expect(within(section).getByText("Postdoc · Biology")).toBeInTheDocument();
+    expect(within(section).queryByText(/0\.4/)).toBeNull(); // no score
+  });
+
+  it("stays quiet when the colleagues list cannot be loaded", async () => {
+    vi.spyOn(matching, "colleagues").mockRejectedValue(new ApiError(500, "Colleagues are down."));
+    page();
+    await screen.findAllByRole("article");
+    await act(async () => {});
+    expect(screen.queryByText("Colleagues are down.")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "People you already publish with" })).toBeNull();
+  });
+
   it("shows one error box, not one per section, when matching is down", async () => {
     vi.spyOn(matching, "suggestions").mockRejectedValueOnce(new ApiError(500, "Matching is down."));
     vi.spyOn(matching, "collision").mockRejectedValueOnce(new ApiError(500, "Matching is down."));

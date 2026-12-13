@@ -147,13 +147,14 @@ a member's list is counted once per week. Only counts per person are stored, nev
 
 ### 4. "People you already publish with" list (`GET /v1/matching/colleagues`)
 No accuracy number applies: these are the people the ranker already sets aside (on the test set about four of a
-new member's first ten under the classic ranking). Server side only so far; the app does not show the list yet.
+new member's first ten under the classic ranking). The web Discover page shows the list under the suggestions when it is not empty (it never is unless the
+network ranker is on); the mobile app does not show it yet.
 Open question for the founder, in `colleagues.py`: should a member be able to opt out of being recognised by their
 co-authors (matters for someone using an account name their co-authors would not know)?
 
 ## Next steps (design doc: project thread "Find a better way to match researchers")
 
-1. Show the "people you already publish with" list in the web and mobile apps; whole-term need/offer matching in
+1. Show the "people you already publish with" list in the mobile app (web: done); whole-term need/offer matching in
    the score (today: card text only, network mode only).
 2. Missing Volume shelf from new offer/need questions with a shared vocabulary; per-answer privacy choice
    (shown / used for matching only / not used).
