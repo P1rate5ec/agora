@@ -158,7 +158,7 @@ def add_member(db: Session, group_id: str, user_id: str, role: str = "member") -
     index `uq_group_members_active` allows one active row per (group, user); the loser of a race catches the
     IntegrityError inside a SAVEPOINT and returns the winner's row (audit M1). The chat channel change runs after
     commit through the side-effect outbox (audit H2), so a rolled-back join never adds anyone to the channel."""
-    group = get_group(db, group_id)
+    group = _group_for_change(db, group_id)
     existing = membership(db, group_id, user_id)
     if existing:
         return existing
@@ -185,8 +185,20 @@ def add_member(db: Session, group_id: str, user_id: str, role: str = "member") -
     return m
 
 
-def remove_member(db: Session, group_id: str, user_id: str) -> None:
+def _group_for_change(db: Session, group_id: str) -> Group:
+    """The group, for a join or leave. On Postgres a FOR SHARE lock waits for a running channel create or full sync
+    (they hold FOR UPDATE), so the change commits either before they read membership or after they are done. The
+    channel id is read fresh: once it exists the per-user add/remove is queued, whatever else is pending."""
     group = get_group(db, group_id)
+    if db.get_bind().dialect.name == "postgresql":
+        db.execute(select(Group.id).where(Group.id == group_id).with_for_update(read=True))
+    if group.zulip_channel_id is None and group not in db.new:
+        db.refresh(group, ["zulip_channel_id"])  # set after commit by another session (the side-effect runner)
+    return group
+
+
+def remove_member(db: Session, group_id: str, user_id: str) -> None:
+    group = _group_for_change(db, group_id)
     m = membership(db, group_id, user_id)
     if m is None:
         return
@@ -270,20 +282,23 @@ def _enqueue_group_sync(db: Session, group_id: str) -> None:
 
 @sideeffects.handler(CHAT_GROUP_SYNC)
 def _group_sync(db: Session, payload: dict) -> None:
-    group = db.get(Group, payload.get("group_id"))
-    if group is None:
+    """Holds the group row lock (Postgres) while it runs, so joins and leaves (FOR SHARE in `_group_for_change`)
+    commit before it or after it; membership is read right before the engine calls, after the engine listing."""
+    q = select(Group).where(Group.id == payload.get("group_id")).execution_options(populate_existing=True)
+    if db.get_bind().dialect.name == "postgresql":
+        q = q.with_for_update()
+    group = db.scalars(q).first()
+    if group is None or not group.zulip_channel_id:
         return
-    db.refresh(group, ["zulip_channel_id"])
-    if not group.zulip_channel_id:
-        return
-    rows = db.execute(select(GroupMember.user_id, GroupMember.left_at).where(GroupMember.group_id == group.id)).all()
+    chat = get_chat_bridge()
+    lister = getattr(chat, "list_channel_members", None)  # optional: call the engine only for real differences
+    engine = {str(z) for z in (lister(group.zulip_channel_id) or [])} if lister is not None else None
+    rows = db.execute(select(GroupMember.user_id, GroupMember.left_at).where(GroupMember.group_id == group.id)
+                      .execution_options(populate_existing=True)).all()
     active = {uid for uid, left in rows if left is None}
     gone = {uid for uid, left in rows if left is not None} - active
-    chat = get_chat_bridge()
     add, remove = _zulip_ids(db, sorted(active)), _zulip_ids(db, sorted(gone))
-    lister = getattr(chat, "list_channel_members", None)  # optional: call the engine only for real differences
-    if lister is not None:
-        engine = {str(z) for z in (lister(group.zulip_channel_id) or [])}
+    if engine is not None:
         add, remove = [z for z in add if str(z) not in engine], [z for z in remove if str(z) in engine]
     if add:
         chat.add_channel_members(group.zulip_channel_id, add)
