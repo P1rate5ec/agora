@@ -192,7 +192,8 @@ def _world(client, db, make_user, relation: str, writer_anon: bool) -> dict[str,
 
 @pytest.mark.parametrize("writer_anon", [False, True])
 @pytest.mark.parametrize("relation", ["p_blocks_s", "s_blocks_p", "s_mutes_p", "teen"])
-def test_shadowing_is_invisible_to_the_writer_and_third_parties(client, db, make_user, relation, writer_anon):
+def test_shadowing_is_invisible_to_the_writer_and_third_parties(client, db, make_user, relation, writer_anon, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     base = _world(client, db, make_user, "teen_ok" if relation == "teen" else "none", writer_anon)
     shadowed = _world(client, db, make_user, relation, writer_anon)
     for who in ("P", "T", "F", "edit", "P_after_delete", "T_after_delete"):

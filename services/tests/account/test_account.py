@@ -19,6 +19,7 @@ def kc_post(client, body, **headers):
 
 def new_user(db, **kw):
     kw.setdefault("age_checked", True)  # third-pass N5: the chat account is made only after the age check
+    kw.setdefault("adult_confirmed", True)  # under the default minimum (18) only an adult's check counts
     u = User(display_name=kw.pop("display_name", "Ann Lee"), email="ann@x.org", status="pending", **kw)
     db.add(u)
     db.flush()
@@ -203,6 +204,7 @@ def test_late_chat_account_joins_existing_group_channels(db, chat, monkeypatch, 
     monkeypatch.setattr(chat, "create_user", lambda *a: (_ for _ in ()).throw(RuntimeError("zulip down")))
     service.provision_user(db, u.id)
     g = create_group(db, "Reading group", owner.id)
+    sideeffects.drain(db)  # the channel is made after commit (Kimi M5)
     add_member(db, g.id, u.id)
     assert not [c for c in chat.called("add_channel_members") if c[0][0] == g.zulip_channel_id]
     monkeypatch.undo()

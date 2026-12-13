@@ -50,6 +50,11 @@ def hidden_for(db: Session, viewer_id: str) -> set[str]:
     return set(_mod().blocked_ids(db, viewer_id))
 
 
+def reachable_of(db: Session, user_ids: list[str]) -> set[str]:
+    """The members of `user_ids` who may be shown to others at all (moderation.api.reachable_ids, one batch)."""
+    return set(_mod().reachable_ids(db, user_ids))
+
+
 # ---------------------------------------------------------------- invites without a connection (system paths)
 def offer_invite(db: Session, group: Group, user_id: str, invited_by: str) -> GroupInvite:
     """A pending invite that the person (or an agent's owner) must accept. Used where the person must consent instead

@@ -99,6 +99,20 @@ def is_listed(group: Group, hidden_creators: set[str]) -> bool:
     return discovery.listable(group, hidden_creators)
 
 
+def off_kinds() -> set[str]:
+    """Group kinds whose owning module is switched off now (origin.py): such groups are not listed or opened."""
+    from . import origin
+
+    return origin.off_kinds()
+
+
+def is_shown(group: Group | None, hidden_kinds: set[str] | None = None) -> bool:
+    """False for a missing group or one whose owning module is off (`hidden_kinds` = a precomputed `off_kinds()`)."""
+    from . import origin
+
+    return origin.shown(group, hidden_kinds)
+
+
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     """For the account export: the person's own membership states and provenance."""
     from . import states

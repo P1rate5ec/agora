@@ -45,6 +45,17 @@ def _hidden_for(db: Session, viewer_id: str) -> set[str]:
     return set(blocked_ids(db, viewer_id)) | set(muted_ids(db, viewer_id))
 
 
+def _reachable(db: Session, author: User) -> bool:
+    """The one rule for who may be reached or shown (moderation.api.is_reachable): not banned, deactivated, deleted,
+    age-held or never checked. Without the moderation module, only the account status."""
+    try:
+        from agora.modules.moderation import api
+    except ImportError:
+        return author.status == "active"
+    fn = getattr(api, "is_reachable", None)
+    return bool(fn(db, author.id)) if fn is not None else author.status == "active"
+
+
 def _teen_ok(db: Session, a: str, b: str) -> bool:
     try:
         from agora.modules.moderation.api import teen_pair_allowed
@@ -105,12 +116,13 @@ def _acct(viewer: User) -> str:
 
 def _visible_status(db: Session, viewer: User, status_id: str) -> dict[str, Any]:
     """The status as this member sees it, or 404 if they can't see it, either side blocked the other, or the author
-    is banned or deleted."""
+    may not be reached (banned, deactivated, deleted, age-held or never checked: moderation.api.is_reachable)."""
     s = _engine(_bridge("status_as").status_as, _acct(viewer), status_id)
     if not s:
         raise NotFound("post not found")
     author = service.user_for_account(db, str(s.get("account_id")))
-    if author is not None and (author.status in ("banned", "deleted") or _blocked_either(db, viewer.id, author.id)):
+    if author is not None and author.id != viewer.id and (
+            not _reachable(db, author) or _blocked_either(db, viewer.id, author.id)):
         raise NotFound("post not found")
     s["_author"] = author
     return s

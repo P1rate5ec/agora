@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 
-from . import claim, mail, providers, webpush
+from . import claim, hidden, mail, providers, sendcheck, webpush
 from .models import EmailOutbox, NotificationItem, NotificationPreference, PushDevice, PushOutbox
 from .pushprivacy import GENERIC_PUSH_TITLES, generic_title, prune_items, push_payload, relay_payload  # noqa: F401
 
@@ -146,6 +146,11 @@ def quiet_until(now: datetime, prefs: NotificationPreference | None) -> datetime
     return end.astimezone(UTC) if inside else None
 
 
+# Kinds a paused or unchecked account still gets in-app (never pushed or e-mailed while paused): what moderation and
+# support tell the member about their own account.
+KEPT_WHILE_PAUSED = ("moderation.", "support.")
+
+
 # ---- items -----------------------------------------------------------------------------------
 
 def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", data: dict | None = None,
@@ -156,6 +161,12 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     Pause skips push; quiet hours defer it. `security.*` kinds ignore both and are also e-mailed at once.
     `immediate` (the member's own test notification) ignores both too."""
     now = now or utcnow()
+    if hidden.kind_hidden(kind):  # an off module reaches no one (release registry)
+        log.info("notification of a switched-off module dropped kind=%s", kind.split(".", 1)[0][:32])
+        return None
+    held = not mail.is_security(kind) and mail.paused_recipient(db, user_id)
+    if held and not kind.startswith(KEPT_WHILE_PAUSED):
+        return None  # a paused or unchecked account: only notices about its own security reach it
     if ref and db.execute(select(NotificationItem.id).where(
             NotificationItem.user_id == user_id, NotificationItem.ref == ref)).first():
         return None
@@ -173,9 +184,13 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
             if not ref:
                 raise
             return None
+    if held:
+        return item  # a moderation notice or support reply: kept in-app for after the release or the age check
     urgent = immediate or mail.is_security(kind)
     if flags["push"] and (urgent or paused_until(prefs, now) is None):
         message = push_payload(prefs, kind, title, body, item.id if item else None, own_test=immediate)
+        if actor := sendcheck.subject_id(kind, data):  # re-checked at send time; never sent to the push service
+            message["actor_id"] = actor
         db.add(PushOutbox(user_id=user_id, item_id=item.id if item else None, message=message,
                           next_attempt_at=now if urgent else (quiet_until(now, prefs) or now)))
         db.flush()
@@ -211,7 +226,8 @@ def list_items(db: Session, user_id: str, *, unread_only: bool = False, limit: i
                before: datetime | None = None, cursor: str | None = None) -> list[NotificationItem]:
     """Newest first, ordered by (created_at, id) descending. `cursor` (from `encode_cursor`, or a legacy ISO
     timestamp) continues after the last item of the previous page; `before` is the legacy timestamp filter."""
-    stmt = select(NotificationItem).where(NotificationItem.user_id == user_id)
+    stmt = select(NotificationItem).where(NotificationItem.user_id == user_id,
+                                          hidden.visible_clause(NotificationItem.kind))
     if unread_only:
         stmt = stmt.where(NotificationItem.read_at.is_(None))
     after_id: str | None = None
@@ -231,7 +247,8 @@ def list_items(db: Session, user_id: str, *, unread_only: bool = False, limit: i
 
 def unread_count(db: Session, user_id: str) -> int:
     return db.execute(select(func.count()).select_from(NotificationItem).where(
-        NotificationItem.user_id == user_id, NotificationItem.read_at.is_(None))).scalar_one()
+        NotificationItem.user_id == user_id, NotificationItem.read_at.is_(None),
+        hidden.visible_clause(NotificationItem.kind))).scalar_one()
 
 
 def mark_read(db: Session, user_id: str, item_id: str) -> NotificationItem:
@@ -326,6 +343,19 @@ def _send_one(db: Session, row_id: str, now: datetime, stats: dict[str, int], du
     if row.attempts > MAX_ATTEMPTS:  # claimed again after senders kept dying mid-send: give up
         claim.finish(db, PushOutbox, row, token, status="failed", last_error="sender lease expired")
         stats["failed"] += 1
+        claim.commit_point(db, durable)
+        return
+    if not mail.is_security(str((row.message or {}).get("kind") or "")) and mail.paused_recipient(db, row.user_id):
+        claim.finish(db, PushOutbox, row, token, status="skipped")  # queued before the account was paused
+        stats["skipped"] = stats.get("skipped", 0) + 1
+        claim.commit_point(db, durable)
+        return
+    msg_kind, actor = str((row.message or {}).get("kind") or ""), (row.message or {}).get("actor_id")
+    if reason := sendcheck.drop_reason(db, row.user_id, msg_kind, str(actor) if actor else None):
+        # Queued before its module was switched off, or before the recipient or the actor became unreachable or a
+        # block was made: dropped for good, never sent or retried.
+        claim.finish(db, PushOutbox, row, token, status="dropped", last_error=reason, remaining=[])
+        stats["dropped"] = stats.get("dropped", 0) + 1
         claim.commit_point(db, durable)
         return
     claim.commit_point(db, durable)  # the claim is durable before any provider call

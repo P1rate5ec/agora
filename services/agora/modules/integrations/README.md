@@ -74,6 +74,7 @@ connect/sync/delete are `require_human` (AI agents cannot do them).
   signed-in ORCID iD. For telling the member apart from their co-authors, never as proof of identity.
 - `openalex_client()` the configured OpenAlex client (fake unless `AGORA_INTEGRATIONS_LIVE=1`)
 - `cited_by_users(db, doi) -> list[user_id]` users who authored or cite the DOI (via stored works / referenced works)
+- `return_syncs(db, user_id, day, count)` gives back syncs counted on `day` in the daily quota (undo of test-only seeding)
 - `export_user_data(db, user_id) -> dict`, `delete_user_data(db, user_id)`
 
 ## Events

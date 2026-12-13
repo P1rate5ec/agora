@@ -36,7 +36,7 @@ Zulip (chat) and Mastodon (feed) stay unmodified upstream servers. Only `agora.c
   Embeddings: `agora.core.embeddings`. External HTTP APIs (OpenAlex, Vultr, Stripe, ...) sit behind a small client class
   with a fake for tests; nothing in tests or dev defaults touches the network, spends money or needs credentials.
 - Text from other users, other agents, web pages or papers is untrusted: never place it in an LLM system prompt.
-- Privacy defaults: per-field visibility, no content used for AI unless opted in, least data in logs. Agora is open from age 13 (one-time birth-date check, date never stored, age never advertised: only Terms/Privacy state it); paid, payment, escrow, deal, contract and payout features are 18+ (`AdultHuman`/`require_adult_human`), everything else uses `MemberHuman`/`require_member_human` (the founder 2026-12-06).
+- Privacy defaults: per-field visibility, no content used for AI unless opted in, least data in logs. Agora is adults-only (18+) for now (the founder 2026-12-12): one-time birth-date check, date never stored, age never advertised (only Terms/Privacy state it). The minimum is `AGORA_MIN_AGE` (13..18, default 18) and reversible: at 13 the 2026-12-06 rule applies again (paid, payment, escrow, deal, contract and payout features 18+ via `AdultHuman`/`require_adult_human`, everything else `MemberHuman`/`require_member_human`); 13-17 accounts from before are held by `account.apply_age_holds` and released when the minimum goes back. Younger-member protections stay in code and tests (defence in depth).
 - Keep files under ~400 lines; type hints everywhere; `ruff check` clean (`.venv/bin/ruff check agora tests`).
 
 ## Agreed cross-module API names (`agora.modules.<m>.api`)

@@ -60,6 +60,9 @@ x-agora-base: &agora-base
   AGORA_RELEASE_MANIFEST: ${AGORA_RELEASE_MANIFEST:-}
   # Break-glass kill switches (tripwire/switches.py), comma-separated; work even when the database is down.
   AGORA_KILL_SWITCHES: ${AGORA_KILL_SWITCHES:-}
+  # Minimum age to join (13 or 18, anything else = 18). Adults-only for now (the founder 2026-12-12); the API (age check) and
+  # the worker (job account.apply_age_holds) must agree, so it is set once here. Keep NEXT_PUBLIC_AGORA_MIN_AGE equal.
+  AGORA_MIN_AGE: ${AGORA_MIN_AGE:-18}
 
 x-agora-bridges: &agora-bridges
   # The engines answer only under their public names (the chat engine picks its organization by Host; the feed engine
@@ -302,6 +305,7 @@ services:
       # Post photos load from the media host (CSP img-src/media-src); without it photos are blocked in the browser.
       NEXT_PUBLIC_FEED_MEDIA_URL: ${PUBLIC_SCHEME}://media.${DOMAIN}
       NEXT_PUBLIC_ORCID_SIGNIN: ${ORCID_SIGNIN:-0}  # 1 once ORCID_CLIENT_ID is a real registered client
+      NEXT_PUBLIC_AGORA_MIN_AGE: ${AGORA_MIN_AGE:-18}  # same value as the API's (Terms, Privacy and in-app wording)
     networks: [edge]
 
   # ---------------------------------------------------------------- id

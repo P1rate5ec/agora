@@ -27,7 +27,7 @@ export function RankBadge({ userId, own }: { userId: string; own?: boolean }) {
       <div className="spread">
         <div className="row" style={{ alignItems: "center", flexWrap: "nowrap" }}>
           <CosmicBadge step={d.rank.step} size={56} label="" />
-          <div className="stack" style={{ gap: 2 }}>
+          <div className="stack" style={{ gap: 2, minWidth: 0, overflowWrap: "anywhere" }}>
             <strong title={`Step ${d.rank.step} of ${d.rank.steps}`}>{d.rank.name}</strong>
             {d.radiants && (
               <span className="small muted">

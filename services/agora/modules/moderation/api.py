@@ -21,9 +21,40 @@ def blocked_by(db: Session, user_id: str) -> set[str]:
 
 
 def may_reach(db: Session, a: str, b: str) -> bool:
-    """No block either way and the rule for younger members holds (audit N2). Use on every path that creates contact
-    or a shared space: invites, interviews, AI rooms, paper rooms, secure messages, chat DMs."""
+    """THE contact rule: both accounts may be reached at all (`is_reachable`), no block either way and the rule for
+    younger members holds (audit N2). Use on every path that creates contact or a shared space or shows one member
+    to another: requests, invites, follows, replies, mentions, answers, awards, interviews, DMs, suggestions."""
     return _safety.may_reach(db, a, b)
+
+
+def is_reachable(db: Session, user_id: str) -> bool:
+    """May this account be reached or shown to others at all? Active and past the sign-up age check (an owned agent:
+    while its owner is). False for banned, deactivated, deleted, age-held, new or never-checked accounts."""
+    from . import reach
+
+    return reach.is_reachable(db, user_id)
+
+
+def reachable_ids(db: Session, user_ids: Any) -> set[str]:
+    """The subset of `user_ids` that `is_reachable` (batch, for lists and search results)."""
+    from . import reach
+
+    return reach.reachable_ids(db, user_ids)
+
+
+def requestable_ids(db: Session, sender: str, targets: Any) -> set[str]:
+    """Batch `can_request(...)[0]`: the targets `sender` may send a connect request to (filtered or not), in a fixed
+    number of queries (people search, suggestions)."""
+    from . import batch
+
+    return batch.requestable_ids(db, sender, targets)
+
+
+def minor_ids(db: Session, user_ids: Any) -> set[str]:
+    """Batch `is_minor`: the younger members among `user_ids`."""
+    from . import batch
+
+    return batch.minor_ids(db, user_ids)
 
 
 def blocked_ids(db: Session, user_id: str) -> set[str]:
@@ -94,7 +125,8 @@ TEEN_MESSAGE = _safety.TEEN_MESSAGE
 
 
 def is_minor(db: Session, user_id: str) -> bool:
-    """Passed the 13+ check but not 18+ (account.api.is_member and not is_adult). The one place this rule lives."""
+    """Passed the age check as 13-17, whatever the current minimum (account.api.is_younger_member: not adult-confirmed,
+    and checked or age-held). The one place this rule lives."""
     return _safety.is_minor(db, user_id)
 
 

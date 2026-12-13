@@ -30,7 +30,7 @@ describe("Home tabs", () => {
   it("opens on Following, newest first, and says it is not ranked", async () => {
     render(<HomePage />);
     expect(await screen.findByRole("tab", { name: "Following" })).toHaveAttribute("aria-selected", "true");
-    expect(await screen.findByText("Newest first, from people you follow. Nothing here is ranked.")).toBeInTheDocument();
+    expect(await screen.findByText("Newest first. Nothing here is ranked.")).toBeInTheDocument();
     await screen.findAllByRole("article");
     expect(screen.queryByText("Why this post?")).not.toBeInTheDocument();  // no ranking, nothing to explain
   });

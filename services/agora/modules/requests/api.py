@@ -18,6 +18,11 @@ def has_pending(db: Session, a: str, b: str) -> bool:
     return service.has_pending(db, a, b)
 
 
+def pending_with(db: Session, user_id: str) -> set[str]:
+    """Everyone with an open connect request to or from `user_id` (one query; batch of `has_pending`)."""
+    return service.pending_with(db, user_id)
+
+
 def export_user_data(db: Session, user_id: str) -> dict:
     return service.export_user_data(db, user_id)
 

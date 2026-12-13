@@ -9,8 +9,8 @@ import { blocksText } from "@/content/help/types";
 import { itemText, WHATS_NEW } from "@/content/help/whatsNew";
 import { setMockFeatures } from "@/lib/api/mock/features";
 import WhatsNewPage from "@/app/help/whats-new/page";
-import { TERMS } from "@/content/legal/terms";
-import { PRIVACY } from "@/content/legal/privacy";
+import { TERMS, termsFor } from "@/content/legal/terms";
+import { PRIVACY, privacyFor } from "@/content/legal/privacy";
 import { RULES } from "@/content/legal/rules";
 import { DRAFT_NOTICE, type LegalDoc } from "@/content/legal/types";
 import { finalText } from "../legalText";
@@ -77,6 +77,18 @@ describe("legal drafts", () => {
     expect(JSON.stringify(TERMS)).toMatch(/\[TBD by lawyer/);
   });
 
+  it("Terms and Privacy state the minimum age, and the open-from-13 wording comes back with AGORA_MIN_AGE 13", () => {
+    const pv = legalText(PRIVACY);
+    expect(pv).toMatch(/18 or older/);
+    expect(pv).not.toMatch(/Profiles of members under 18/);
+    expect(pv).toMatch(/paused/);
+    const t13 = legalText(termsFor(13));
+    expect(t13).toMatch(/at least 13/);
+    expect(t13).toMatch(/under 18/);
+    expect(JSON.stringify(termsFor(13))).toMatch(/\[TBD by lawyer: parental consent wording/);
+    expect(legalText(privacyFor(13))).toMatch(/Members aged 13 to 17 get protective defaults/);
+  });
+
   it("drops a placeholder cleanly, and a sentence that needs the missing value", () => {
     expect(finalText("Governed by the laws of Ontario [TBD by lawyer: confirm province] and Canada.")).toBe("Governed by the laws of Ontario and Canada.");
     expect(finalText("Done here. [TBD by lawyer: more.]")).toBe("Done here.");
@@ -86,8 +98,8 @@ describe("legal drafts", () => {
 
   it("states the agreed terms", () => {
     const t = legalText(TERMS);
-    expect(t).toMatch(/at least 13/);
-    expect(t).toMatch(/under 18/);
+    expect(t).toMatch(/at least 18/);  // adults-only for now (the founder 2026-12-12)
+    expect(t).not.toMatch(/at least 13|under 18/);
     expect(t).toMatch(/Ontario \[TBD by lawyer/);
     expect(t).toMatch(/hate propaganda as defined in the Criminal Code/i);
     expect(t).toMatch(/misleading advertising/);

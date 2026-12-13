@@ -6,8 +6,12 @@ resolves to an Agora member the author may not reach (teen rule, or a block) is 
 full-width "＠", which the engine does not treat as a mention, so no notification and no link. Nothing tells the author
 which mentions were defused (that would reveal who is a younger member).
 
+Blocks and accounts that may not be reached at all (banned, deactivated, held, never checked) are defused the same
+way: the caller's `may_reach` is the one contact rule (moderation.api.may_reach).
+
 Fail closed: when the engine lookup is unavailable or fails, every mention is defused (the post still goes out).
-When no younger member has a feed account, nothing needs checking and the text is left alone.
+When no account could need it (every feed account belongs to an ordinary adult member and the author is in no
+block), nothing is looked up and the text is left alone.
 """
 from __future__ import annotations
 
@@ -15,7 +19,7 @@ import logging
 import re
 from collections.abc import Callable
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from agora.core.bridge import get_social_bridge
@@ -28,17 +32,33 @@ MENTION = re.compile(r"(?<![\w/@.=])@([A-Za-z0-9_](?:[A-Za-z0-9_.-]*[A-Za-z0-9_]
 SAFE_AT = "＠"
 
 
-def _minors_with_feed(db: Session) -> bool:
-    return db.execute(select(User.id).where(
-        User.mastodon_account_id.is_not(None), User.is_agent.is_(False), User.age_checked.is_(True),
-        User.adult_confirmed.is_(False)).limit(1)).first() is not None
+def _lookup_needed(db: Session, author: User) -> bool:
+    """Could any mention need defusing? Only when an account with a feed account is not an ordinary adult member in
+    good standing (a younger member, banned, deactivated, held, never checked: a conservative superset; the
+    caller's `may_reach` decides each one), or when the author is in a block with anyone. Otherwise every mention is
+    reachable and nothing is looked up."""
+    unusual = db.execute(select(User.id).where(
+        User.mastodon_account_id.is_not(None), User.is_agent.is_(False), User.id != author.id,
+        or_(User.status != "active", User.adult_confirmed.is_(False))).limit(1)).first() is not None
+    return unusual or _in_a_block(db, author.id)
+
+
+def _in_a_block(db: Session, user_id: str) -> bool:
+    try:
+        from agora.modules.moderation import api as mod
+    except ImportError:
+        return False
+    try:
+        return bool(mod.blocked_ids(db, user_id))
+    except Exception:  # noqa: BLE001 - unknown means look (fail closed)
+        return True
 
 
 def guard_mentions(db: Session, author: User, text: str, may_reach: Callable[[str, str], bool]) -> str:
     """`text` with every mention of a member `author` may not reach defused. `may_reach(a, b)` is the caller's
     fail-closed pair check (teen rule and blocks)."""
     names = {m.group(1).lower() for m in MENTION.finditer(text)}
-    if not names or not _minors_with_feed(db):
+    if not names or not _lookup_needed(db, author):
         return text
     finder = getattr(get_social_bridge(), "find_accounts", None)
     unsafe: set[str] = set()

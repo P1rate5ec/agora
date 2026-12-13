@@ -46,9 +46,20 @@ export default function DiscoverPage() {
   const [savedExtra, setSavedExtra] = useState<Suggestion[]>([]);
   const [unsaved, setUnsaved] = useState<ReadonlySet<string>>(new Set());
   const [collisionBusy, setCollisionBusy] = useState(false);
+  // People skipped on this page: never shown again as the big weekly card, even before the server answers again.
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const setSkippedFlag = (id: string, on: boolean) =>
+    setSkipped((k) => { const n = new Set(k); if (on) n.add(id); else n.delete(id); return n; });
+  // Cards just brought back by Undo: they settle in with a short scale/fade instead of popping into place.
+  const [back, setBack] = useState<ReadonlySet<string>>(new Set());
 
   const hide = (id: string) => setGone((g) => new Set(g).add(id));
-  const show = (id: string) => setGone((g) => { const n = new Set(g); n.delete(id); return n; });
+  const show = (id: string) => {
+    setGone((g) => { const n = new Set(g); n.delete(id); return n; });
+    if (prefersReducedMotion()) return;
+    setBack((b) => new Set(b).add(id));
+    setTimeout(() => setBack((b) => { const n = new Set(b); n.delete(id); return n; }), LEAVE_MS + 40);
+  };
   const dropExtra = (id: string) => setSavedExtra((x) => x.filter((y) => y.user_id !== id));
   const setUnsavedFlag = (id: string, on: boolean) =>
     setUnsaved((u) => { const n = new Set(u); if (on) n.add(id); else n.delete(id); return n; });
@@ -71,12 +82,14 @@ export default function DiscoverPage() {
     const name = s.display_name;
     leave(s, kind === "save" ? "right" : "left", () => {
       if (kind === "save") { setUnsavedFlag(s.user_id, false); setSavedExtra((x) => [s, ...x.filter((y) => y.user_id !== s.user_id)]); }
+      else setSkippedFlag(s.user_id, true);
       let failed = false;
       const call = kind === "save" ? matching.save(s.user_id) : matching.skip(s.user_id);
       call.catch((e) => {
         failed = true;
         show(s.user_id);
         dropExtra(s.user_id);
+        if (kind === "skip") setSkippedFlag(s.user_id, false);
         toast({ message: errText(e, `Could not ${kind} ${name}. Try again.`), tone: "error" });
       });
       toast({
@@ -88,10 +101,12 @@ export default function DiscoverPage() {
             if (failed) return;
             show(s.user_id);
             dropExtra(s.user_id);
+            if (kind === "skip") setSkippedFlag(s.user_id, false);
             void call.then((): Promise<unknown> => (kind === "save" ? matching.unsave(s.user_id) : matching.unskip(s.user_id)))
               .then(() => { if (kind === "save") invalidate(["matching", "saved"]); })
               .catch((e) => {
                 hide(s.user_id);
+                if (kind === "skip") setSkippedFlag(s.user_id, true);
                 toast({ message: errText(e, `Could not undo. ${name} stays ${kind === "save" ? "saved" : "skipped"}.`), tone: "error" });
               });
           },
@@ -152,37 +167,67 @@ export default function DiscoverPage() {
 
   const refresh = async () => { list.reload(); collision.reload(); saved.reload(); };
   const stack = phone && view === "stack";
-  // Collision of the Week is shown above: the same person is not also the first card of the queue (M38).
+  // The queue keeps the API's order (best match first) at every width. The Collision of the Week comes after the first
+  // card, so it never pushes the closest match below the fold; when that person is also a suggestion, their card
+  // carries the badge and the weekly card shrinks to a one-line strip (no second big card for the same person).
   const featured = collision.data?.collision?.user_id;
-  const queue = (list.data ?? []).filter((s) => !gone.has(s.user_id) && s.user_id !== featured);
+  const queue = (list.data ?? []).filter((s) => !gone.has(s.user_id));
+  const savedCount = savedTotal(saved.data, savedExtra, unsaved);
+  const weekly = collision.error ? null : (
+    <Async state={collision} skeleton="row" skeletonCount={1}>
+      {(st) => (
+        <CollisionCard st={featured && skipped.has(featured) ? { ...st, collision: null } : st}
+          busy={collisionBusy} compact={phone}
+          inQueue={!!featured && queue.some((s) => s.user_id === featured)} onToggle={(on) => { void toggleCollision(on); }} />
+      )}
+    </Async>
+  );
+  const jumpToSaved = () => {
+    const h = document.getElementById("saved-h");
+    if (!h) return;
+    h.setAttribute("tabindex", "-1");
+    h.scrollIntoView({ behavior: prefersReducedMotion() ? "auto" : "smooth", block: "start" });
+    h.focus({ preventScroll: true });
+  };
 
   return (
     <div className="dc-page">
       <PageHeader title="Discover" subtitle="People whose work fits yours, including in other fields." />
       <PullToRefresh onRefresh={refresh}>
-        {/* The weekly intro is optional: when it fails to load, the suggestions below carry the error (one box, not three). */}
-        {!collision.error && (
-          <Async state={collision} skeleton="card" skeletonCount={1}>
-            {(st) => <CollisionCard st={st} busy={collisionBusy} onToggle={(on) => { void toggleCollision(on); }} />}
-          </Async>
-        )}
         <SectionHeading glyph="seek" id="dc-suggestions-h" className="dc-bar"
-          action={phone && queue.length > 1 ? (
-            <button type="button" className="dc-view-toggle press" aria-pressed={view === "list"}
-              onClick={() => setView((v) => (v === "stack" ? "list" : "stack"))}>
-              {view === "stack" ? "Show as list" : "Show as cards"}
-            </button>
-          ) : undefined}>
+          action={(
+            <>
+              <button type="button" className="dc-view-toggle press" onClick={jumpToSaved}
+                aria-label={savedCount ? `Saved for later, ${savedCount}` : "Saved for later"}>
+                Saved{savedCount > 0 && <span className="dc-saved-count" aria-hidden="true">{savedCount}</span>}
+              </button>
+              {phone && queue.length > 1 && (
+                <button type="button" className="dc-view-toggle press" aria-pressed={view === "list"}
+                  aria-label={view === "stack" ? "Show as list" : "Show as cards"}
+                  onClick={() => setView((v) => (v === "stack" ? "list" : "stack"))}>
+                  {view === "stack" ? "List" : "Cards"}
+                </button>
+              )}
+            </>
+          )}>
           Suggestions
         </SectionHeading>
         <Async state={list} skeleton="card" skeletonCount={phone ? 1 : 2}>
           {(items) => (
-            <Deck items={items.filter((s) => !gone.has(s.user_id) && s.user_id !== featured)} stack={stack} leaving={leaving}
-              hint={hint} onSave={(s) => act(s, "save")} onSkip={(s) => act(s, "skip")} onConnect={connect} onReload={list.reload} />
+            <Deck items={items.filter((s) => !gone.has(s.user_id))} stack={stack} leaving={leaving} back={back}
+              featured={featured} after={weekly} hint={hint} onSave={(s) => act(s, "save")} onSkip={(s) => act(s, "skip")}
+              onConnect={connect} onReload={list.reload} />
           )}
         </Async>
         <SavedList saved={saved} extra={savedExtra} removed={unsaved} onRemove={unsave} />
       </PullToRefresh>
     </div>
   );
+}
+
+/** How many people Saved for later shows (fresh saves included, removed ones not). */
+function savedTotal(data: Suggestion[] | undefined, extra: Suggestion[], removed: ReadonlySet<string>): number {
+  const ids = new Set([...extra, ...(data ?? [])].map((s) => s.user_id));
+  for (const id of removed) ids.delete(id);
+  return ids.size;
 }

@@ -82,6 +82,21 @@ def _muted_words(db: Session, user_id: str) -> tuple[list[str], Any]:
         return [], None
 
 
+def _reachable(db: Session, user_id: str) -> bool:
+    """moderation.api.is_reachable: the account may be reached at all (active, age check passed). Uncertain = no;
+    without the moderation module (development only) the account status decides."""
+    try:
+        mod = _moderation_api()
+        fn = getattr(mod, "is_reachable", None) if mod is not None else None
+        if fn is None:
+            u = db.get(User, user_id)
+            return bool(u is not None and u.status == "active")
+        return bool(fn(db, user_id))
+    except Exception:
+        log.warning("safety_check_failed check=is_reachable", exc_info=True)
+        return False
+
+
 def _teen_ok(db: Session, a: str, b: str) -> bool:
     """Teen/adult pair policy. Uncertain (check failed) means no: never introduce an uncertain pair."""
     try:
@@ -134,20 +149,52 @@ def enrich(db: Session, statuses: list[dict[str, Any]], viewer_id: str) -> list[
         select(User).where(User.mastodon_account_id.in_(accounts))).scalars().all()} if accounts else {}
     disc = {d.status_id: d.group_id for d in db.execute(select(FeedDiscussion).where(
         FeedDiscussion.status_id.in_([str(s.get("id")) for s in statuses]))).scalars().all()} if statuses else {}
+    # One batch for the page (no query per post): who may be shown at all, their author cards, discussion memberships.
+    cards = _cards(db, {u.id: u for u in users.values()}, viewer_id)
+    member_of = _member_groups(db, viewer_id, set(disc.values()))
     out = []
     for s in statuses:
         u = users.get(s.get("account_id"))
-        if u is not None and (u.id in blocked or u.status in ("banned", "deleted")):
-            continue
+        if u is not None and (u.id in blocked or u.status in ("banned", "deleted") or u.id not in cards):
+            continue  # blocked either way, muted, or an author who may not be reached (deactivated, held, ...)
         if words and matches is not None and matches(words, str(s.get("text") or "")):
             continue
         item = dict(s)
-        item["author"] = _display(db, u, viewer_id) if u else None
+        item["author"] = cards[u.id] if u else None
         gid = disc.get(str(s.get("id")))
         # Only members get the group link; others get "Discuss", which joins them first (review #12).
-        item["discuss_group_id"] = gid if gid and is_member(db, gid, viewer_id) else None
+        item["discuss_group_id"] = gid if gid and gid in member_of else None
         out.append(item)
     return out
+
+
+def _cards(db: Session, users: dict[str, User], viewer_id: str) -> dict[str, dict[str, Any]]:
+    """Author cards (`_display`) for many authors at once; authors the viewer may not see are left out. Without the
+    profile module, the account names of reachable authors. Fails closed."""
+    if not users:
+        return {}
+    try:
+        try:
+            from agora.modules.profile.api import visible_cards
+        except ImportError:
+            visible_cards = None
+        if visible_cards is not None:
+            return dict(visible_cards(db, set(users), viewer_id, AUTHOR_PROFILE_FIELDS))
+        mod = _moderation_api()
+        shown = set(mod.reachable_ids(db, set(users))) | ({viewer_id} & set(users)) if mod is not None else set(users)
+        return {uid: {"user_id": uid, "display_name": users[uid].display_name} for uid in shown}
+    except Exception:
+        log.warning("safety_check_failed check=visible_cards", exc_info=True)
+        return {}
+
+
+def _member_groups(db: Session, viewer_id: str, group_ids: set[str]) -> set[str]:
+    if not group_ids:
+        return set()
+    from agora.core.models import GroupMember
+
+    return set(db.scalars(select(GroupMember.group_id).where(
+        GroupMember.user_id == viewer_id, GroupMember.group_id.in_(group_ids), GroupMember.left_at.is_(None))))
 
 
 def home(db: Session, viewer: User, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
@@ -230,7 +277,7 @@ def suggestions(db: Session, viewer: User, limit: int = 5) -> dict[str, Any]:
             hits = search_people(db, text, exclude_user_ids=tuple(exclude), limit=limit)
         for r in hits:
             u = db.get(User, r["user_id"])
-            if u is None or u.status != "active" or not _teen_ok(db, viewer.id, u.id):
+            if u is None or not _reachable(db, u.id) or not _teen_ok(db, viewer.id, u.id):
                 continue
             people.append({**_display(db, u, viewer.id), "score": r.get("score"), "why": r.get("why")})
     except Exception:  # noqa: BLE001
@@ -254,7 +301,7 @@ def follow(db: Session, viewer: User, target_id: str, on: bool = True) -> None:
         raise NotFound("user not found")
     if _is_blocked(db, viewer.id, target.id):
         raise Forbidden("not allowed")
-    if on and not _teen_ok(db, viewer.id, target.id):
+    if on and not (_reachable(db, target.id) and _teen_ok(db, viewer.id, target.id)):
         # Third-pass N8: the teen rule (share a group or be connected) applies to follows as to every other contact
         # path. Same neutral answer as a block. Unfollowing is always allowed.
         raise Forbidden("not allowed")
@@ -310,7 +357,8 @@ def _safe_mentions(db: Session, viewer: User, text: str) -> str:
     """Review safety #1: no @mention reaches a younger member the author may not contact (mentions.py)."""
     from .mentions import guard_mentions
 
-    return guard_mentions(db, viewer, text, lambda a, b: _teen_ok(db, a, b) and not _is_blocked(db, a, b))
+    return guard_mentions(db, viewer, text, lambda a, b: _reachable(db, b) and _teen_ok(db, a, b)
+                          and not _is_blocked(db, a, b))
 
 
 def _check_post_text(text: str) -> None:

@@ -8,6 +8,12 @@ from agora.modules.feed.mentions import SAFE_AT
 from tests.conftest import auth
 
 
+@pytest.fixture(autouse=True)
+def _open_from_13(monkeypatch):
+    """This file is about younger (13-17) members, who are members only while the minimum age is 13 (default 18)."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
+
+
 @pytest.fixture
 def directory(social):
     accounts: dict[str, str] = {}

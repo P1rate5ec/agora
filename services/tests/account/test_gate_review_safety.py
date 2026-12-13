@@ -28,6 +28,7 @@ def test_agent_of_an_unchecked_owner_is_refused(client, db, make_user):
     bot = make_user("Bot", is_agent=True, owner_user_id=owner.id)
     assert client.get("/v1/notifications", headers=auth(bot)).status_code == 403  # before: 200
     owner.age_checked = True
+    owner.adult_confirmed = True  # the birth-date check as an adult (the default minimum is 18)
     db.commit()
     assert client.get("/v1/notifications", headers=auth(bot)).status_code == 200
 

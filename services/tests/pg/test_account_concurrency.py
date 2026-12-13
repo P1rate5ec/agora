@@ -43,7 +43,8 @@ def _race(work) -> list:
     return out
 
 
-def test_concurrent_age_checks_write_once(db):
+def test_concurrent_age_checks_write_once(db, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # teen vs adult outcomes race (the open-from-13 rule)
     u = User(display_name="Racer", adult_confirmed=False, status="pending")
     db.add(u)
     db.commit()

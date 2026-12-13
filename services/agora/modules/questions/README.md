@@ -168,3 +168,8 @@ Notification kinds: `questions.answer`, `questions.reply`, `questions.accepted`,
 Lists scan at most 3,000 rows per request (fine at launch scale; add a search index later). No images or code
 attachments in posts (plain text with line breaks; the web app renders code blocks in backticks). Karma and rank
 flair belong to the reputation module (Radiants), which subscribes to the events above.
+
+## Lists in batches
+`Viewer.prefetch` loads each scanned batch's authors at once (status, reachability, age class) and, for the page shown,
+their author cards (`profile.api.visible_cards`) and rank flair (`reputation.api.flair_for`, batched in
+`reputation/flairs.py`). Connections-only questions read the viewer's own connections once.

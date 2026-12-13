@@ -6,6 +6,7 @@ import pytest
 
 from agora.core import events
 from agora.core import groups as core
+from agora.core.sideeffects import drain as drain_side_effects
 from agora.modules.bots import service, webhook
 from agora.modules.bots.builtin import papers
 from agora.modules.bots.builtin.reading import propose_slots
@@ -18,6 +19,7 @@ NOW = datetime(2026, 12, 5, 12, 0, tzinfo=UTC)
 def world(db, make_user):
     a, b = make_user("Ada"), make_user("Bo")
     g = core.create_group(db, "Stats club", a.id, [b.id], "Bayesian methods", ai_policy="post")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     return SimpleNamespace(a=a, b=b, g=g)
 
@@ -238,6 +240,7 @@ def test_third_party_rate_limit_and_humans_only(client, db, world, chat):
             say(db, w, w.b, f"msg {i}")
         assert len(fake.sent) == 20
         g2 = core.create_group(db, "Humans", w.a.id, [], ai_policy="humans_only")
+        drain_side_effects(db)  # the channel is made after commit (Kimi M5)
         db.commit()
         assert client.post(f"/v1/bots/groups/{g2.id}", json={"bot_id": bot_id}, headers=auth(w.a)).status_code == 403
     finally:

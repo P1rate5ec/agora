@@ -30,7 +30,7 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
                             "answers": t.answers if t.member_id == user_id else None,
                             "my_messages": [{"body": m.body, "created_at": m.created_at.isoformat()} for m in msgs]})
     return {
-        "affiliations": verified_labs_of(db, user_id),
+        "affiliations": [service.aff_view(a) for a in service.my_affiliations(db, user_id)],  # unguarded (off)
         "inquiries": [{"id": i.id, "lab_id": i.lab_id, "status": i.status}
                       for i in db.execute(select(Inquiry).where(Inquiry.candidate_id == user_id)).scalars()],
         "invites": [{"id": v.id, "status": v.status}

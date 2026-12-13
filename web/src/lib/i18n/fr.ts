@@ -79,6 +79,9 @@ export const fr: Record<MessageKey, string> = {
   "signin.continue": "Continuer",
   "signin.dobMissing": "Entrez votre date de naissance.",
   "signin.confirmFailed": "La vérification n'a pas fonctionné.",
+  "signin.pausedTitle": "Votre compte est en pause",
+  "signin.paused": "Votre compte Agora est en pause pour le moment. Vos données sont conservées. Pour les télécharger, pour supprimer votre compte, ou si vous pensez qu'il s'agit d'une erreur, contactez le soutien.",
+  "signin.pausedContact": "Contacter le soutien",
   "signin.promise": "Aucune publicité, aucune vente de données, aucun entraînement d'IA sur votre contenu.",
   "signin.glance": "En bref",
   "signin.cell.free": "Gratuit",
@@ -349,7 +352,7 @@ export const fr: Record<MessageKey, string> = {
 
   // Settings
   // For you and Home feed settings
-  "home.followingNote": "Les plus récentes d'abord, des personnes que vous suivez. Rien n'est classé ici.",
+  "home.followingNote": "Plus récentes d'abord, sans classement.",
   "fy.why": "Pourquoi cette publication?",
   "fy.note": "Choisi pour vous à partir de votre profil de recherche et de votre réseau.",
   "fy.cold": "Pour vous s'améliore quand votre profil indique sur quoi vous travaillez.",

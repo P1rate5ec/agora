@@ -143,9 +143,10 @@ def test_only_admins_manage_links(client, make_user):
         assert client.post(f"/v1/groups/{gid}/links", json=bad, headers=auth(admin)).status_code == 422
 
 
-def test_minor_restricted_and_teen_choice(client, db, make_user):
+def test_minor_restricted_and_teen_choice(client, db, make_user, monkeypatch):
     """Minor-restricted: an account without the 13+ check (or an AI agent) cannot redeem. A 13-17 member can: joining
     is their own choice, recorded as an `invite` by the link creator and not vetted for the teen rule."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     admin = make_user(age_checked=True)
     unchecked = make_user("Unchecked", adult_confirmed=False, age_checked=False)
     teen = make_user("Teen", adult_confirmed=False, age_checked=True)

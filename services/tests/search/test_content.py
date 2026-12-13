@@ -71,6 +71,8 @@ def test_messages_only_my_own_chats(client, db, make_user, chat):
     g = groups.create_group(db, "Kelp lab", me.id, [ann.id, bad.id])
     other = groups.create_group(db, "Not mine", ann.id)
     db.commit()
+    db.refresh(g)  # the channel ids are written after commit (Kimi M5)
+    db.refresh(other)
     chat.send_as_user(ann.zulip_user_id, g.zulip_channel_id, "kelp samples arrive Monday", topic="general")
     chat.send_as_user(bad.zulip_user_id, g.zulip_channel_id, "kelp from blocked", topic="general")
     chat.send_as_user(ann.zulip_user_id, other.zulip_channel_id, "kelp secret elsewhere", topic="general")
