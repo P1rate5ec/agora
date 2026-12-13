@@ -41,6 +41,14 @@ def visible_profile(db: Session, user_id: str, viewer_id: str | None) -> dict[st
     return service.visible(db, user_id, viewer_id)
 
 
+def visible_names(db: Session, user_ids: list[str] | set[str], viewer_id: str) -> dict[str, str]:
+    """{user_id: display name as `viewer_id` may see it} for many members in a fixed number of queries; members the
+    viewer may not see (a block either way, or not reachable at all) are left out."""
+    from . import names
+
+    return names.visible_names(db, user_ids, viewer_id)
+
+
 def viewer_follows(db: Session, viewer_id: str, user_ids: list[str]) -> dict[str, bool]:
     """{user_id: bool} "does the viewer follow them on the feed", one engine read for the whole batch (<= 100 ids)."""
     from . import follows

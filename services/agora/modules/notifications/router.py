@@ -29,12 +29,13 @@ ENDPOINT_Q = Query(min_length=8, max_length=2048)
 UNSUB_Q = Query(min_length=3, max_length=300)
 
 
-def _item(i: NotificationItem, db: Session | None = None, cache: dict | None = None) -> dict:
-    """`actor` {user_id, display_name} | null: only for the kinds in actors.ACTOR_KEYS, as the recipient sees them."""
-    return {"id": i.id, "kind": i.kind, "title": i.title, "body": i.body, "data": i.data, "source": i.source,
+def _item(i: NotificationItem, names: dict[str, str] | None = None) -> dict:
+    """`actor` {user_id, display_name} | null: only for the kinds in actors.ACTOR_KEYS, as the recipient sees them.
+    `names` = actors.names_for(...) of the page; without it, items naming another member are shown neutral."""
+    v = actors.view(i.user_id, i.kind, i.title, i.body, i.data, names or {})
+    return {"id": i.id, "kind": i.kind, "title": v["title"], "body": v["body"], "data": v["data"], "source": i.source,
             "read": i.read_at is not None, "read_at": i.read_at.isoformat() if i.read_at else None,
-            "created_at": i.created_at.isoformat(),
-            "actor": actors.resolve(db, i.user_id, i.kind, i.data, {} if cache is None else cache) if db else None}
+            "created_at": i.created_at.isoformat(), "actor": v["actor"]}
 
 
 def _prefs(p) -> dict:
@@ -53,8 +54,8 @@ def list_notifications(unread_only: bool = False, limit: int = LIMIT, before: st
     cursor and is accepted back as `before` (older clients); a bare ISO timestamp in `before` still works too."""
     items = service.list_items(db, p.user_id, unread_only=unread_only, limit=limit, cursor=cursor or before)
     nxt = service.encode_cursor(items[-1]) if len(items) == limit else None
-    cache: dict = {}
-    return {"items": [_item(i, db, cache) for i in items], "unread_count": service.unread_count(db, p.user_id),
+    names = actors.names_for(db, p.user_id, items)  # one batch for the page (no query per item)
+    return {"items": [_item(i, names) for i in items], "unread_count": service.unread_count(db, p.user_id),
             "next_cursor": nxt, "next_before": nxt}
 
 
@@ -199,7 +200,8 @@ def delete_device(token: str = TOKEN_Q, p: Principal = CURRENT,
 
 @router.post("/{item_id}/read")
 def read_one(item_id: str, p: Principal = CURRENT, db: Session = DB):
-    return _item(service.mark_read(db, p.user_id, item_id), db)
+    item = service.mark_read(db, p.user_id, item_id)
+    return _item(item, actors.names_for(db, p.user_id, [item]))
 
 
 # ---- Zulip push bouncer compatibility (shape partly UNVERIFIED, see README) -------------------

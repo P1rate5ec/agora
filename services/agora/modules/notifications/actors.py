@@ -7,16 +7,15 @@ anonymous activity, never carries an actor). Each entry was checked against its 
 - `group_invite` (groups/service.invite and groups/membership.offer_invite: the invite list already shows the inviter),
 - `chat.message` (notifications/handlers.on_chat_message: the title already names the sender; blocked senders are
   never delivered).
-The name is resolved when the list is read, as the recipient may see it now (profile.api.visible_profile): a block
-either way, a removed account or a hidden profile gives `actor: null`."""
+The name is resolved when the list is read, as the recipient may see it now (profile.api.visible_names, one batch per
+page). An item about or caused by someone the recipient may no longer see (a block either way, an account that may not
+be reached) is shown neutral: generic title, no body, no actor, no id of that person (`view`)."""
 from __future__ import annotations
 
 import logging
 from typing import Any
 
 from sqlalchemy.orm import Session
-
-from agora.core.models import User
 
 log = logging.getLogger("agora.notifications")
 
@@ -34,27 +33,40 @@ def actor_id(kind: str, data: dict[str, Any] | None) -> str | None:
     return str(val) if val else None
 
 
-def resolve(db: Session, recipient_id: str, kind: str, data: dict[str, Any] | None,
-            cache: dict[str, dict[str, Any] | None]) -> dict[str, Any] | None:
-    uid = actor_id(kind, data)
-    if uid is None or uid == recipient_id:
-        return None
-    if uid not in cache:
-        cache[uid] = _lookup(db, recipient_id, uid)
-    return cache[uid]
+NEUTRAL_BODY = ""
 
 
-def _lookup(db: Session, recipient_id: str, uid: str) -> dict[str, Any] | None:
-    u = db.get(User, uid)
-    if u is None or u.status != "active":
-        return None
+def names_for(db: Session, recipient_id: str, items: list[Any]) -> dict[str, str]:
+    """{member id: name as the recipient may see it now} for every member the items name, in one batch
+    (profile.api.visible_names). Members the recipient may not see are left out. Fails closed (an empty answer)."""
+    from .sendcheck import subject_id
+
+    ids = {uid for i in items if (uid := subject_id(i.kind, i.data)) and uid != recipient_id}
+    if not ids:
+        return {}
     try:
-        from agora.modules.profile.api import visible_profile
+        from agora.modules.profile.api import visible_names
 
-        p = visible_profile(db, uid, recipient_id)
-    except Exception:  # noqa: BLE001 - fail closed: no actor rather than a name the recipient may not see
-        log.warning("safety_check_failed check=visible_profile")
-        return None
-    if not p:
-        return None
-    return {"user_id": uid, "display_name": p.get("display_name") or u.display_name}
+        return dict(visible_names(db, ids, recipient_id))
+    except Exception:  # noqa: BLE001 - fail closed: no names rather than names the recipient may not see
+        log.warning("safety_check_failed check=visible_names")
+        return {}
+
+
+def view(recipient_id: str, kind: str, title: str, body: str, data: dict[str, Any] | None,
+         names: dict[str, str]) -> dict[str, Any]:
+    """{title, body, data, actor} as the recipient may see the item now. An item about or caused by someone the
+    recipient may no longer see (a block either way, banned, deactivated, deleted, held) keeps only a generic title:
+    no name, no text, no id to open (the same answer for every reason)."""
+    from .pushprivacy import generic_title
+    from .sendcheck import subject_id
+
+    data = dict(data or {})
+    uid = subject_id(kind, data)
+    if uid and uid != recipient_id and uid not in names:
+        kept = {k: v for k, v in data.items() if not (isinstance(v, str) and uid in v)}
+        return {"title": generic_title(kind), "body": NEUTRAL_BODY, "data": kept, "actor": None, "hidden": True}
+    actor = None
+    if uid and uid != recipient_id and actor_id(kind, data) == uid:
+        actor = {"user_id": uid, "display_name": names[uid]}
+    return {"title": title, "body": body, "data": data, "actor": actor, "hidden": False}

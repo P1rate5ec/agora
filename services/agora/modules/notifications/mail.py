@@ -112,8 +112,16 @@ def send_row(db: Session, row: EmailOutbox, now: datetime | None = None, durable
         return "claimed"
     token = got.claimed_by
     user = db.get(User, row.user_id)
-    if user is None or not user.email or user.status == "deleted" \
-            or (not is_security(row.kind) and paused_recipient(db, row.user_id)):
+    paused = not is_security(row.kind) and paused_recipient(db, row.user_id)
+    if user is not None and not paused:
+        from .sendcheck import drop_reason
+
+        # Queued before its module was switched off or the recipient was banned, deactivated or deleted: dropped
+        # for good (never sent, never retried). Security notices about the account itself are exempt.
+        if reason := drop_reason(db, row.user_id, row.kind):
+            claim.finish(db, EmailOutbox, row, token, status="dropped", last_error=reason)
+            return row.status
+    if user is None or not user.email or user.status == "deleted" or paused:
         claim.finish(db, EmailOutbox, row, token, status="skipped")
         return row.status
     if row.attempts > MAX_ATTEMPTS:  # claimed again after senders kept dying mid-send
@@ -141,7 +149,7 @@ def send_row(db: Session, row: EmailOutbox, now: datetime | None = None, durable
 def process_email_outbox(db: Session, now: datetime | None = None, limit: int = 100,
                          durable: bool = False) -> dict[str, int]:
     now = now or utcnow()
-    stats = {"sent": 0, "retry": 0, "failed": 0, "skipped": 0}
+    stats = {"sent": 0, "retry": 0, "failed": 0, "skipped": 0, "dropped": 0}
     clock = claim.pass_clock(now)
     for row_id in claim.due_ids(db, EmailOutbox, now, limit):
         row = db.get(EmailOutbox, row_id)

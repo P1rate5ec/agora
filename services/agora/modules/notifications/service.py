@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 
-from . import claim, hidden, mail, providers, webpush
+from . import claim, hidden, mail, providers, sendcheck, webpush
 from .models import EmailOutbox, NotificationItem, NotificationPreference, PushDevice, PushOutbox
 from .pushprivacy import GENERIC_PUSH_TITLES, generic_title, prune_items, push_payload, relay_payload  # noqa: F401
 
@@ -181,6 +181,8 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     urgent = immediate or mail.is_security(kind)
     if flags["push"] and (urgent or paused_until(prefs, now) is None):
         message = push_payload(prefs, kind, title, body, item.id if item else None, own_test=immediate)
+        if actor := sendcheck.subject_id(kind, data):  # re-checked at send time; never sent to the push service
+            message["actor_id"] = actor
         db.add(PushOutbox(user_id=user_id, item_id=item.id if item else None, message=message,
                           next_attempt_at=now if urgent else (quiet_until(now, prefs) or now)))
         db.flush()
@@ -338,6 +340,14 @@ def _send_one(db: Session, row_id: str, now: datetime, stats: dict[str, int], du
     if not mail.is_security(str((row.message or {}).get("kind") or "")) and mail.paused_recipient(db, row.user_id):
         claim.finish(db, PushOutbox, row, token, status="skipped")  # queued before the account was paused
         stats["skipped"] = stats.get("skipped", 0) + 1
+        claim.commit_point(db, durable)
+        return
+    msg_kind, actor = str((row.message or {}).get("kind") or ""), (row.message or {}).get("actor_id")
+    if reason := sendcheck.drop_reason(db, row.user_id, msg_kind, str(actor) if actor else None):
+        # Queued before its module was switched off, or before the recipient or the actor became unreachable or a
+        # block was made: dropped for good, never sent or retried.
+        claim.finish(db, PushOutbox, row, token, status="dropped", last_error=reason, remaining=[])
+        stats["dropped"] = stats.get("dropped", 0) + 1
         claim.commit_point(db, durable)
         return
     claim.commit_point(db, durable)  # the claim is durable before any provider call
