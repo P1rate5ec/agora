@@ -124,6 +124,19 @@ def blocked_ids(db: Session, user_id: str) -> set[str]:
     return set(api.blocked_ids(db, user_id) or ())
 
 
+def reachable_ids(db: Session, user_ids: set[str]) -> set[str]:
+    """moderation.api.reachable_ids: who may be shown at all (active, past the age check). Missing module
+    (development only): everyone given. A failing check shows no one (fail closed)."""
+    api = _api("moderation")
+    if api is None or not hasattr(api, "reachable_ids"):
+        return set(user_ids)
+    try:
+        return set(api.reachable_ids(db, user_ids) or ())
+    except Exception:
+        log.exception("moderation.reachable_ids failed")
+        return set()
+
+
 def is_blocked(db: Session, a: str, b: str) -> bool:
     api = _api("moderation")
     if api is None or not hasattr(api, "is_blocked"):

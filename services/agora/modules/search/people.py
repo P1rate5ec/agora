@@ -33,7 +33,12 @@ def _active_humans(db: Session, ids: set[str]) -> dict[str, User]:
     if not ids:
         return {}
     rows = db.execute(select(User).where(User.id.in_(ids), User.status == "active", User.is_agent.is_(False))).scalars()
-    return {u.id: u for u in rows}
+    users = {u.id: u for u in rows}
+    mod = lazy("moderation.api")
+    if mod is None or not hasattr(mod, "reachable_ids"):
+        return users
+    live = set(mod.reachable_ids(db, set(users)))  # the one rule: age-held and never-checked accounts are not shown
+    return {k: u for k, u in users.items() if k in live}
 
 
 def _profile_candidates(db: Session, q: str) -> set[str]:

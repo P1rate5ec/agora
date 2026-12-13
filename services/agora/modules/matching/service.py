@@ -27,7 +27,9 @@ def _active_humans(db: Session, ids: list[str]) -> dict[str, User]:
     rows = db.execute(
         select(User).where(User.id.in_(ids), User.status == "active", User.is_agent.is_(False))
     ).scalars()
-    return {u.id: u for u in rows}
+    users = {u.id: u for u in rows}
+    live = deps.reachable_ids(db, set(users))  # the one rule: age-held and never-checked accounts are not shown
+    return {k: u for k, u in users.items() if k in live}
 
 
 SKIP_DAYS_ENV = "AGORA_MATCHING_SKIP_DAYS"
