@@ -331,7 +331,43 @@ def feed_home_post(c: Ctx, prepare: bool) -> bool:
     return c.data["sid"] in [i.get("id") for i in r.json()["items"]]
 
 
+def _connect(c: Ctx) -> None:
+    from agora.modules.requests.models import Connection
+
+    a, b = sorted((c.viewer.id, c.target.id))
+    c.db.add(Connection(user_a=a, user_b=b))
+    c.db.commit()
+
+
+def connection_list(c: Ctx, prepare: bool) -> bool:
+    """An existing connection: not in either form of the viewer's connection list once the target is unreachable."""
+    if prepare:
+        _connect(c)
+        ids = c.client.get("/v1/requests/connections", headers=auth(c.viewer)).json()
+        assert c.target.id in ids, "setup: listed while ordinary"
+        return False
+    ids = c.client.get("/v1/requests/connections", headers=auth(c.viewer))
+    detail = c.client.get("/v1/requests/connections?detail=true", headers=auth(c.viewer))
+    assert ids.status_code == detail.status_code == 200, detail.text
+    return c.target.id in ids.json() or c.target.id in detail.text or NAME in detail.text
+
+
+def request_detail(c: Ctx, prepare: bool) -> bool:
+    """A request the target sent before the state changed: the recipient gets the same 404 as a missing request."""
+    if prepare:
+        accept_request(c, True)
+        assert _ok(c.client.get(f"/v1/requests/{c.data['rid']}", headers=auth(c.viewer))), "setup: readable"
+        return False
+    r = c.client.get(f"/v1/requests/{c.data['rid']}", headers=auth(c.viewer))
+    if not _ok(r):
+        missing = c.client.get("/v1/requests/no-such-request", headers=auth(c.viewer))
+        assert (r.status_code, r.json()) == (missing.status_code, missing.json())
+    return _ok(r)
+
+
 FEATURES: dict[str, Callable[[Ctx, bool], bool]] = {
+    "connection_list": connection_list,
+    "request_detail": request_detail,
     "chat_dm": chat_dm,
     "chat_group_preview": chat_group_preview,
     "group_member_list": group_member_list,

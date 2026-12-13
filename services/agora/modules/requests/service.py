@@ -55,9 +55,12 @@ def connections_of(db: Session, user_id: str) -> list[str]:
 
 def connection_details(db: Session, user_id: str) -> list[dict]:
     rows = db.execute(select(Connection).where(or_(Connection.user_a == user_id, Connection.user_b == user_id))).scalars().all()
+    shown = shown_others(db, user_id, {c.user_b if c.user_a == user_id else c.user_a for c in rows})
     out = []
     for c in rows:
         other = c.user_b if c.user_a == user_id else c.user_a
+        if other not in shown:
+            continue
         conv = None
         if c.request_id:
             conv = db.execute(select(Interview.conversation_id).where(
@@ -65,6 +68,13 @@ def connection_details(db: Session, user_id: str) -> list[dict]:
         out.append({"user_id": other, "display_name": _name(db, other), "conversation_id": conv,
                     "headline": _headline(db, other, user_id), "connected_at": c.created_at})
     return out
+
+
+def shown_others(db: Session, viewer_id: str, others: set[str]) -> set[str]:
+    """The people in `others` the viewer may see listed, as the profile page would (moderation.api): reachable
+    accounts with no block either way. One batch each, so a list never tells "blocked me" from "gone"."""
+    mod = _moderation()
+    return set(mod.reachable_ids(db, others)) - set(mod.blocked_ids(db, viewer_id))
 
 
 def _headline(db: Session, other_id: str, viewer_id: str) -> str | None:
