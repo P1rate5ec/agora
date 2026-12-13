@@ -10,7 +10,7 @@ from agora.core import events
 from agora.core.embeddings import embed_one, tokenize
 from agora.core.models import User
 
-from . import deps, network
+from . import coauthor_index, deps, network
 from .models import Fingerprint
 
 MAX_WORKS = 30
@@ -79,6 +79,7 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
         if fp is not None:
             db.delete(fp)
             db.flush()
+        coauthor_index.sync(db, user_id, None)
         return None
 
     # Audit N4: only what the member lets matching use. Private fields never reach the vector or the labels, and a
@@ -149,6 +150,7 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
     fp.career_stage = norm(profile.get("career_stage") or "")
     fp.n_works = len(works)
     db.flush()
+    coauthor_index.sync(db, user_id, fp.coauthors)  # the indexed copy of the co-author list
     events.publish(db, "matching.fingerprint_updated", {"user_id": user_id})
     return fp
 
@@ -158,3 +160,4 @@ def delete_for(db: Session, user_id: str) -> None:
     if fp is not None:
         db.delete(fp)
         db.flush()
+    coauthor_index.sync(db, user_id, None)

@@ -97,13 +97,68 @@ Run the harness with it: `AGORA_MATCHING_RANKER=network python -m agora.modules.
 6. Skip is permanent; career stage, availability and time zone are stored and unused; nothing models the other
    side's interest or limits how often one member is shown.
 
+## Four more pieces behind their own switches (added 2026-12-13)
+
+All are OFF by default and only act in network mode. Nothing here changes what a member sees until a switch is
+set. Module README: `services/agora/modules/matching/README.md`, "Further switches".
+
+**Scope of every number below:** the same public-papers test set as above (about 570 authors in two hard-science
+areas, 624 held-out first-time co-author queries, 99 clusters), new-server case (nobody connected, everyone has a
+known author identity). Not Agora members. The exposure figures come from an offline model of the network ranker
+written in numpy (`lab6.py`: it reproduces the real ranker's accuracy, 0.296 against 0.291), with every one of the
+about 270 people per slice taken as a viewer once; the real code path was then run for accuracy (`lab7.py`).
+
+### 1. Co-author index table (`AGORA_MATCHING_COAUTHOR_INDEX=on`)
+Same answers as the scan, by construction and by test; every list on the test set must be identical through the
+real code path (`lab7.py`; that run was still going when this was written, result in the pull request).
+Speed, on Postgres with 20,000 made-up members of about 59 co-author keys each (a dense worst case: nearly
+everyone shares someone with everyone): scan 1,117 ms per viewer (median of 20), index 126 ms. The migration filled
+1.17 million index rows from those fingerprints in about a minute. Not measured: a real member base.
+
+### 2. Both-direction scoring (`AGORA_MATCHING_MUTUAL=on`)
+| variant (offline model) | recall@10 | change | most-shown person | never shown to anyone |
+|---|---|---|---|---|
+| network ranker as merged | 0.296 | | in 53 lists | 6.0% |
+| both directions, whole list, harmonic mean | 0.307 | +0.011 [-0.008, +0.025] | 30 | 0.6% |
+| both directions, whole list, own view + half of theirs | 0.311 | +0.015 [+0.001, +0.027] | 34 | 1.7% |
+| **built: first 30 per shelf, their 50 nearest + hub share** | 0.304 | +0.008 [-0.005, +0.019] | 38 | 2.9% |
+
+The whole-list forms need every member's view of every other member on each request, which production cannot
+afford; the built form is the cheapest one that kept most of the effect (`lab6b.py` compares nine).
+Real code path (`lab7.py`): still running when this was written; result in the pull request.
+Reading: accuracy does not get worse and may get slightly better (the gain is not significant); the clear effect
+is fairness: about half as many people are shown to nobody.
+Cost: up to 30 extra vector queries per suggestions call. On Postgres with 20,000 made-up members and no vector
+index: about 0.5 s more per call (`mutual_speed.py`); at a few hundred members it is a few milliseconds.
+
+### 3. Exposure cap (`AGORA_MATCHING_EXPOSURE_CAP=<n>`)
+| variant (offline model) | recall@10 | change | most-shown person | never shown | share of all places taken by the top 5% |
+|---|---|---|---|---|---|
+| no cap | 0.296 | | 53 | 6.0% | 18.3% |
+| cap 30 | 0.297 | +0.002 [-0.010, +0.012] | 30 | 5.2% | 14.6% |
+| cap 20 | 0.293 | -0.002 [-0.016, +0.013] | 20 | 4.3% | 9.8% |
+| cap 15 | 0.268 | -0.028 [-0.051, -0.007] | 15 | 2.9% | 7.3% |
+| both directions (whole list, mild) + cap 20 | 0.303 | +0.007 [-0.011, +0.022] | 20 | 1.6% | 9.8% |
+
+Reading: a cap at two to three times the list length costs no accuracy; a tighter one does. A cap protects the
+most-shown people; it does little for people nobody is shown (both-direction scoring does that).
+The model applies the cap over one round in which every member looks once; production counts per ISO week, and
+a member's list is counted once per week. Only counts per person are stored, never who saw whom.
+
+### 4. "People you already publish with" list (`GET /v1/matching/colleagues`)
+No accuracy number applies: these are the people the ranker already sets aside (on the test set about four of a
+new member's first ten under the classic ranking). Server side only so far; the app does not show the list yet.
+Open question for the founder, in `colleagues.py`: should a member be able to opt out of being recognised by their
+co-authors (matters for someone using an account name their co-authors would not know)?
+
 ## Next steps (design doc: project thread "Find a better way to match researchers")
 
-1. Index table for co-author keys; a separate "people you already publish with" row in the app (the ranker already
-   sets them aside); whole-term need/offer matching in the score (today: card text only, network mode only).
+1. Show the "people you already publish with" list in the web and mobile apps; whole-term need/offer matching in
+   the score (today: card text only, network mode only).
 2. Missing Volume shelf from new offer/need questions with a shared vocabulary; per-answer privacy choice
    (shown / used for matching only / not used).
-3. Both-direction scoring, weekly exposure caps, newcomer slots.
+3. Decide which of the four switches above go on (test server first); make both-direction scoring
+   cheaper at scale (a vector index or a stored neighbour list); newcomer slots.
 4. Wider offline test (3 fields incl. one outside the hard sciences, about 2,000 authors each), then a blind
    design-partner rating test before any default changes.
 
@@ -114,3 +169,7 @@ Run the harness with it: `AGORA_MATCHING_RANKER=network python -m agora.modules.
 `scikit-learn` and `scipy` on top of the dev install and the two dataset files (not in git; see
 `docs/matching-evaluation.md`). Example, from `services/`:
 `python ../docs/matching-eval-results/2026-12-11-lab/lab4.py 2020,2022,2024 <compbio.json> <compchem.json>`.
+
+`docs/matching-eval-results/2026-12-13-lab/`: `lab6.py` (both directions and exposure caps, offline model),
+`lab6b.py` (affordable forms of both directions), `lab7.py` (the switches through the production path),
+`index_seed.py` + `index_speed.py` (scan against index on Postgres), result summaries.

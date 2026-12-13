@@ -92,8 +92,31 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
 - In this mode `fingerprint.refresh` reads co-authors from every verified work (classic: the newest 30). After
   switching modes, rebuild fingerprints (`api.reindex_stale` only rebuilds on an `INDEX_VERSION` change, so bump it
   when this becomes the default).
-- Not yet: an index table for co-author keys (one scan per request today), a separate "people you already publish
-  with" row in the app, Missing Volume shelf, both-direction scoring, exposure caps (see the design doc).
+- Not yet: the "people you already publish with" row in the web and mobile apps (the route exists, below), Missing
+  Volume shelf, new onboarding questions (see the design doc).
+
+### Further switches (all OFF by default, all network mode only; measurements in `docs/matching-redesign.md`)
+- **Co-author index** (`coauthor_index.py`, table `matching_coauthor_keys`: one row per member and co-author key,
+  with the key as written and its normalised form, both indexed). Written with every fingerprint whatever the
+  switch says, deleted with it; the migration fills it from the existing fingerprints and
+  `coauthor_index.rebuild(db)` rewrites it. `AGORA_MATCHING_COAUTHOR_INDEX=on` makes the ranker read candidates from
+  it instead of scanning every fingerprint: same answers (tested), about 9 times faster at 20,000 members.
+- **Both-direction scoring** (`mutual.py`, `AGORA_MATCHING_MUTUAL=on`). The first 30 people of each shelf are
+  re-ordered with the other person's view mixed in at half weight: on the text shelf, where the viewer stands
+  among that person's 50 nearest members (one vector query per person); on the network shelf, the share of that
+  person's whole co-author weight the viewer accounts for (needs the co-author index; without it that shelf keeps
+  its order). Nobody is added or removed, nothing is stored, and the other view is never returned.
+- **Exposure cap** (`exposure.py`, `AGORA_MATCHING_EXPOSURE_CAP=<n>`, 0 = off, suggested 20). A person who was
+  already in n members' lists this ISO week waits behind everyone who was not; they still appear when a list
+  cannot be filled without them. Stored: `matching_exposure` (person, week, one count: never who saw them) and
+  `matching_exposure_counted` (viewer, last week counted, so a reload is not counted twice; never whom they saw).
+  No (viewer, person) pair is written. Counts are in the member's data export (`shown_in_lists`), deleted with
+  the account, and purged after 8 weeks (job `matching.exposure_purge`). `known_colleague` fill-ins are not counted.
+- **People you already publish with** (`colleagues.py`, `GET /colleagues`). The people the ranker sets aside, as
+  their own list: recognised from known author keys in either direction, same hard rules as a suggestion except
+  goals and languages, never a person the viewer may see nothing of, empty for a viewer without a known identity
+  and in classic mode. Open question in `colleagues.py`: a member whose account name their co-authors would not
+  recognise is linked to their record by this list (and by the existing `known_colleague` label).
 
 Names (audit B9, matching side): cards, the saved list and Collision of the Week show `service.shown_name(visible)`,
 the `display_name` of the profile as the viewer may see it ("Member" when unknown or absent), never `User.display_name`
@@ -103,6 +126,8 @@ directly. The remaining gap is in `profile.service.filtered` (a hidden name fall
 - `GET /suggestions?limit=10` -> `{items: [{user_id, display_name, score (text similarity 0..1 in steps of 0.05; not
   a rank), why, headline (visible career stage + fields), fields, cross_field, shared_methods, shared_topics}]}`
   (AI agents get an empty list; with the network ranker each item also has `shelf`)
+- `GET /colleagues?limit=10` -> `{items: [...]}`: same card shape with `shelf: "known_colleague"`; network ranker
+  only, otherwise always empty (`colleagues.py`)
 - `POST /suggestions/{user_id}/save` | `/skip` (humans only; 400 self, 404 unknown/blocked)
 - `DELETE /suggestions/{user_id}/save` -> `{ok: true, saved: false}` (undo save; records `unsave`) and
   `DELETE /suggestions/{user_id}/skip` -> `{ok: true, skipped: false}` (undo skip: deletes the pair's skip outcomes, so

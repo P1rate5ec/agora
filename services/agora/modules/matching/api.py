@@ -6,9 +6,10 @@ from sqlalchemy.orm import Session
 
 from agora.core.db import cosine
 
+from . import exposure as _exposure
 from . import fingerprint as _fp
 from . import service as _service
-from .models import Collision, CollisionOptIn, Fingerprint, Outcome, Saved
+from .models import Collision, CollisionOptIn, Exposure, Fingerprint, Outcome, Saved
 
 
 def refresh_fingerprint(db: Session, user_id: str) -> None:
@@ -46,7 +47,7 @@ def reindex_stale(db: Session, limit: int = 200) -> dict:
     return {"reindexed": len(rows)}
 
 
-PERIODIC_JOBS = [("matching.reindex_stale", reindex_stale, 600)]
+PERIODIC_JOBS = [("matching.reindex_stale", reindex_stale, 600), ("matching.exposure_purge", _exposure.purge, 86400)]
 
 
 def fields_of(db: Session, user_id: str) -> set[str]:
@@ -63,7 +64,10 @@ def export_user_data(db: Session, user_id: str) -> dict:
     cols = db.execute(
         select(Collision).where(or_(Collision.user_a == user_id, Collision.user_b == user_id))
     ).scalars().all()
+    shown = db.execute(select(Exposure).where(Exposure.user_id == user_id)).scalars().all()
     return {
+        # Only when the exposure cap is on: in how many members' lists the person appeared, per week (never whose).
+        "shown_in_lists": {e.week: e.shown for e in shown},
         "fingerprint": None if fp is None else {
             k: getattr(fp, k) for k in
             ("fields", "methods", "topics", "keywords", "goals", "languages", "career_stage", "n_works")
@@ -84,4 +88,5 @@ def delete_user_data(db: Session, user_id: str) -> None:
     db.execute(delete(Saved).where(or_(Saved.user_id == user_id, Saved.other_id == user_id)))
     db.execute(delete(CollisionOptIn).where(CollisionOptIn.user_id == user_id))
     db.execute(delete(Collision).where(or_(Collision.user_a == user_id, Collision.user_b == user_id)))
+    _exposure.delete_for(db, user_id)
     db.flush()

@@ -1,0 +1,237 @@
+"""Pieces around the network ranker, each behind its own switch (all off by default): the co-author index table,
+both-direction scoring, the exposure cap, and the "people you already publish with" list."""
+from __future__ import annotations
+
+import pytest
+
+from agora.modules.matching import api, coauthor_index, colleagues, exposure, mutual, network, service
+from agora.modules.matching.fingerprint import get_fingerprint
+from agora.modules.matching.models import CoauthorKey, Exposure, ExposureCounted
+from tests.conftest import auth
+from tests.matching.fixtures import BIOLOGIST, ECONOMIST, PHYSICIST, STRING_THEORIST
+from tests.matching.test_network_ranker import _ids, _member, _refresh, _work
+
+A_ID, B_ID = "0000-0002-1825-0097", "0000-0001-5109-3700"
+
+
+@pytest.fixture
+def on(monkeypatch):
+    monkeypatch.setenv(network.MODE_ENV, "network")
+
+
+def _village(db, make_user, world):
+    """Ana shares co-authors with several people; Col has published with her (her ORCID iD is in his record)."""
+    ana = _member(db, make_user, world, "Ana", PHYSICIST, [_work("p1", A_ID, "x1", "x2", "x3")], orcid=A_ID)
+    col = _member(db, make_user, world, "Col", BIOLOGIST, [_work("p1", "https://orcid.org/" + A_ID, B_ID, "x1")],
+                  orcid=B_ID)
+    two = _member(db, make_user, world, "Two", ECONOMIST, [_work("p2", "t", "x1", "x2")])
+    one = _member(db, make_user, world, "One", STRING_THEORIST, [_work("p3", "o", "X3")])  # other case: no link
+    rare = _member(db, make_user, world, "Rare", ECONOMIST, [_work("p4", "r", "x3")])
+    lone = _member(db, make_user, world, "Lone", BIOLOGIST)
+    people = [ana, col, two, one, rare, lone]
+    _refresh(db, *people)
+    return people
+
+
+# --- co-author index
+
+def test_index_gives_the_same_answers_as_the_scan(db, make_user, world, on, monkeypatch):
+    people = _village(db, make_user, world)
+    for viewer in people:
+        fp = get_fingerprint(db, viewer.id)
+        own = network.identity_keys(db, viewer.id, viewer.orcid)
+        for excluded in ({viewer.id}, {viewer.id, people[2].id}):
+            assert coauthor_index.candidates(db, fp, excluded, own) == network.network_candidates(db, fp, excluded, own)
+    scan = [service.suggestions(db, p.id) for p in people]
+    monkeypatch.setenv(coauthor_index.READ_ENV, "on")
+    assert coauthor_index.enabled()
+    assert [service.suggestions(db, p.id) for p in people] == scan
+
+
+def test_index_follows_the_fingerprint_and_can_be_rebuilt(db, make_user, world, on):
+    ana, col, *_ = _village(db, make_user, world)
+
+    def rows(uid):
+        return sorted(db.query(CoauthorKey.key).filter(CoauthorKey.user_id == uid).all())
+
+    assert rows(ana.id) == [("x1",), ("x2",), ("x3",)]  # her own key is not her co-author
+    world.works[ana.id] = [_work("p9", A_ID, "x9")]
+    _refresh(db, ana)
+    assert rows(ana.id) == [("x9",)]
+    before = sorted(db.query(CoauthorKey.user_id, CoauthorKey.key, CoauthorKey.norm).all())
+    db.query(CoauthorKey).delete()
+    assert coauthor_index.rebuild(db, batch=2) == 6
+    assert sorted(db.query(CoauthorKey.user_id, CoauthorKey.key, CoauthorKey.norm).all()) == before
+    assert ("https://orcid.org/" + A_ID, A_ID) in {(k, n) for _, k, n in before}  # stored as written, plus bare form
+    api.delete_user_data(db, col.id)
+    assert rows(col.id) == []
+    col.status = "deactivated"
+    _refresh(db, col)
+    assert rows(col.id) == []
+
+
+def test_index_is_not_read_unless_switched_on(db, make_user, world, on, monkeypatch):
+    people = _village(db, make_user, world)
+    db.query(CoauthorKey).delete()  # as on a server whose fingerprints are older than the table
+    db.commit()
+    assert not coauthor_index.enabled()
+    assert people[2].id in _ids(db, people[0])  # the scan still finds the shared co-authors
+
+
+# --- both-direction scoring
+
+def test_mutual_is_off_by_default_and_only_changes_the_order(db, make_user, world, on, monkeypatch):
+    people = _village(db, make_user, world)
+    extra = [_member(db, make_user, world, f"E{i}", BIOLOGIST if i % 2 else PHYSICIST,
+                     [_work(f"e{i}", f"e{i}", "x1")]) for i in range(6)]
+    _refresh(db, *extra)
+    assert not mutual.enabled()
+    before = _ids(db, people[0], limit=50)
+    monkeypatch.setenv(mutual.MUTUAL_ENV, "on")
+    monkeypatch.setenv(coauthor_index.READ_ENV, "on")
+    after = _ids(db, people[0], limit=50)
+    assert sorted(after) == sorted(before) and len(after) == len(set(after))
+
+
+def test_reorder_lets_the_other_view_move_people_but_keeps_the_tail(monkeypatch):
+    shelf = ["a", "b", "c", "d", "e"]
+    assert mutual._reorder(shelf, {}) == shelf
+    assert mutual._reorder(shelf, {"c": 1.0}) == ["c", "a", "b", "d", "e"]  # 0.6 + 0.5 beats 1.0
+    assert mutual._reorder(shelf, {"e": 1.0}) == ["a", "b", "e", "c", "d"]  # 0.2 + 0.5: up, not to the top
+    monkeypatch.setattr(mutual, "HEAD", 2)
+    assert mutual._reorder(shelf, {"e": 1.0}) == shelf  # beyond the head: untouched
+    assert mutual._reorder(["a"], {"a": 1.0}) == ["a"]
+
+
+def test_text_view_asks_where_the_viewer_stands_for_the_other_person(db, make_user, world, on, monkeypatch):
+    ana = _member(db, make_user, world, "Ana", PHYSICIST)
+    twin = _member(db, make_user, world, "Twin", PHYSICIST)
+    far = _member(db, make_user, world, "Far", STRING_THEORIST)
+    far_twin = _member(db, make_user, world, "FarTwin", STRING_THEORIST)
+    _refresh(db, ana, twin, far, far_twin)
+    fps = {u.id: get_fingerprint(db, u.id) for u in (twin, far)}
+    view = mutual.text_view(db, ana.id, fps)
+    assert view[twin.id] == 1.0  # Ana is the twin's nearest member
+    assert 0.0 < view[far.id] < 1.0  # for Far, someone else comes first
+    monkeypatch.setattr(mutual, "K_NEAREST", 1)
+    assert mutual.text_view(db, ana.id, fps) == {twin.id: 1.0}  # not among Far's nearest: no credit
+
+
+def test_network_view_ranks_a_hub_below_a_person_with_few_links(db, make_user, world, on, monkeypatch):
+    ana = _member(db, make_user, world, "Ana", PHYSICIST, [_work("p1", "ana", "x1")])
+    hub = _member(db, make_user, world, "Hub", ECONOMIST, [_work("h", "hub", "x1", *[f"k{i}" for i in range(5)])])
+    quiet = _member(db, make_user, world, "Quiet", ECONOMIST, [_work("q", "q", "x1")])
+    crowd = [_member(db, make_user, world, f"C{i}", BIOLOGIST, [_work(f"c{i}", f"c{i}", f"k{i}")]) for i in range(5)]
+    _refresh(db, ana, hub, quiet, *crowd)
+    aa, _, _ = network.network_candidates(db, get_fingerprint(db, ana.id), {ana.id})
+    assert aa[hub.id] == aa[quiet.id]  # the same shared co-author: equal for the viewer
+    assert mutual.network_view(db, aa, [hub.id, quiet.id]) == {}  # needs the index
+    monkeypatch.setenv(coauthor_index.READ_ENV, "on")
+    mass = coauthor_index.hub_mass(db, [hub.id, quiet.id])
+    assert mass[hub.id] > mass[quiet.id] > 0.0
+    view = mutual.network_view(db, aa, [hub.id, quiet.id])
+    assert view[quiet.id] == 1.0 and view[hub.id] == 0.5
+
+
+# --- exposure cap
+
+def test_cap_is_off_by_default_and_then_nothing_is_stored(db, make_user, world, on):
+    people = _village(db, make_user, world)
+    assert exposure.cap() == 0
+    assert _ids(db, people[0])
+    assert db.query(Exposure).count() == 0 and db.query(ExposureCounted).count() == 0
+
+
+def test_capped_person_waits_behind_the_others_and_is_never_removed(db, make_user, world, on, monkeypatch):
+    monkeypatch.setenv(exposure.CAP_ENV, "1")
+    ana = _member(db, make_user, world, "Ana", PHYSICIST)
+    twin = _member(db, make_user, world, "Twin", PHYSICIST)
+    bio = _member(db, make_user, world, "Bio", BIOLOGIST)
+    eco = _member(db, make_user, world, "Eco", ECONOMIST)
+    _refresh(db, ana, twin, bio, eco)
+    assert _ids(db, ana, limit=1) == [twin.id]
+    assert {(e.user_id, e.shown) for e in db.query(Exposure)} == {(twin.id, 1)}
+    assert _ids(db, ana, limit=1) == [bio.id]  # Twin reached the cap: the next person takes the place
+    assert db.query(Exposure).count() == 1  # a second look in the same week is not counted again
+    assert _ids(db, eco, limit=3)[-1] == twin.id and len(_ids(db, eco, limit=3)) == 3  # last, but still there
+    world.block(ana.id, bio.id)
+    world.block(ana.id, eco.id)
+    assert _ids(db, ana, limit=1) == [twin.id]  # nobody else left: the capped person is shown
+
+
+def test_counts_hold_no_viewer_and_follow_export_delete_and_purge(db, make_user, world, on, monkeypatch):
+    monkeypatch.setenv(exposure.CAP_ENV, "5")
+    ana = _member(db, make_user, world, "Ana", PHYSICIST)
+    twin = _member(db, make_user, world, "Twin", PHYSICIST)
+    _refresh(db, ana, twin)
+    week = exposure.week_of()
+    assert _ids(db, ana) == [twin.id] and _ids(db, twin) == [ana.id]
+    assert {c.name for c in Exposure.__table__.columns} == {"id", "user_id", "week", "shown"}
+    assert {c.name for c in ExposureCounted.__table__.columns} == {"id", "user_id", "week"}
+    assert api.export_user_data(db, twin.id)["shown_in_lists"] == {week: 1}
+    assert not exposure.record(db, ana.id, [twin.id])  # same viewer, same week
+    db.add(Exposure(user_id=twin.id, week="2020-W01", shown=3))
+    db.add(ExposureCounted(user_id="gone", week="2020-W01"))
+    db.flush()
+    assert exposure.purge(db) == {"deleted": 1}
+    assert api.export_user_data(db, twin.id)["shown_in_lists"] == {week: 1}
+    api.delete_user_data(db, twin.id)
+    assert db.query(Exposure).filter(Exposure.user_id == twin.id).count() == 0
+    assert db.query(ExposureCounted).filter(ExposureCounted.user_id == twin.id).count() == 0
+
+
+def test_bad_cap_value_means_no_cap(monkeypatch):
+    for value in ("", "many", "-3"):
+        monkeypatch.setenv(exposure.CAP_ENV, value)
+        assert exposure.cap() == 0
+
+
+# --- people you already publish with
+
+def test_colleagues_list_shows_co_authors_from_either_side_and_nobody_else(client, db, make_user, world, on):
+    ana, col, two, *_ = _village(db, make_user, world)
+    # The other direction: Dee imported nothing, but her sign-in ORCID iD is in Ana's own record.
+    dee = _member(db, make_user, world, "Dee", ECONOMIST, orcid="0000-0002-9079-593X")
+    world.works[ana.id].append(_work("p7", A_ID, "0000-0002-9079-593x"))
+    _refresh(db, ana, dee)
+    items = client.get("/v1/matching/colleagues", headers=auth(ana)).json()["items"]
+    assert {i["user_id"] for i in items} == {col.id, dee.id}
+    assert {i["shelf"] for i in items} == {"known_colleague"} and all(i["display_name"] for i in items)
+    cards = service.suggestions(db, ana.id)  # in the suggestions they stay set aside: fill-in places only, last
+    assert [c["shelf"] for c in cards if c["user_id"] in (col.id, dee.id)] == ["known_colleague"] * 2
+    assert {c["user_id"] for c in cards[-2:]} == {col.id, dee.id}
+    assert [c["user_id"] for c in colleagues.cards(db, col.id)] == [ana.id]
+    assert colleagues.cards(db, two.id) == []
+
+
+def test_colleagues_list_is_empty_in_classic_mode_and_without_identity(client, db, make_user, world, monkeypatch):
+    monkeypatch.setenv(network.MODE_ENV, "network")
+    ana, *_ = _village(db, make_user, world)
+    assert colleagues.cards(db, ana.id)
+    monkeypatch.setattr("agora.modules.matching.deps.own_author_keys", lambda db, uid: None)
+    assert colleagues.cards(db, ana.id) == []  # integrations not answering: identity unknown, fail safe
+    monkeypatch.undo()
+    monkeypatch.delenv(network.MODE_ENV, raising=False)
+    assert client.get("/v1/matching/colleagues", headers=auth(ana)).json() == {"items": []}
+    assert client.get("/v1/matching/colleagues").status_code == 401
+
+
+def test_colleagues_list_keeps_the_hard_rules_and_hides_hidden_profiles(db, make_user, world, on, monkeypatch):
+    ana, col, *_ = _village(db, make_user, world)
+    assert [c["user_id"] for c in colleagues.cards(db, ana.id)] == [col.id]
+    world.visible[col.id] = {}  # Ana may see nothing of Col: he is not linked to her record
+    assert colleagues.cards(db, ana.id) == []
+    del world.visible[col.id]
+    for rule in ("block", "pending", "connect"):
+        if rule == "block":
+            world.block(col.id, ana.id)
+        elif rule == "pending":
+            world.blocks.clear()
+            world.pending.add((col.id, ana.id))
+        else:
+            world.pending.clear()
+            world.connect(ana.id, col.id)
+        assert colleagues.cards(db, ana.id) == [], rule
+    world.connections.clear()
+    monkeypatch.setenv(coauthor_index.READ_ENV, "on")
+    assert [c["user_id"] for c in colleagues.cards(db, ana.id)] == [col.id]  # same answer from the index
