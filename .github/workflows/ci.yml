@@ -39,6 +39,14 @@ jobs:
       # shut down at ~92% (PR 10). Failures in any folder still fail the job.
       - name: ruff + pytest per folder (SQLite)
         run: CI_PY="$(dirname "$(command -v python)")" CI_PARALLEL=2 scripts/ci_local.sh lint services-sqlite
+      # Without these, a failure shows only "FAIL <folder>" and cannot be traced to a test.
+      - name: per-folder logs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: logs-services-sqlite
+          path: /tmp/agora-ci
+          retention-days: 14
 
   # The same suite, the Postgres concurrency pack and the migrations on Postgres 16 + pgvector (audit H10): row locks,
   # skip_locked, pgvector and JSONB are never exercised on SQLite.
