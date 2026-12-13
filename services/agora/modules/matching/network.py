@@ -44,8 +44,14 @@ Needs and offers on the card: classic says "they work with mouse model, which yo
 question was about a statistical model (any shared word counts). Here every word of the method must be in the
 viewer's open questions.
 
-Scale note: network candidates come from one scan over the stored co-author lists (no index table yet). That is
-fine for thousands of members; before tens of thousands it needs a `(user_id, coauthor_key)` table with an index.
+Scale note: by default network candidates come from one scan over the stored co-author lists, which is fine for
+thousands of members. `AGORA_MATCHING_COAUTHOR_INDEX=on` reads them from an indexed table instead (same answers;
+coauthor_index.py).
+
+Further switches, all off by default and all network mode only: `AGORA_MATCHING_MUTUAL=on` mixes in the other
+person's view (mutual.py), `AGORA_MATCHING_EXPOSURE_CAP=<n>` makes a person who was already in n lists this week
+wait behind the others (exposure.py), `AGORA_MATCHING_MISSING_VOLUME=on` gives one place in five to people with
+a need and offer fit (missing.py). The "people you already publish with" list is colleagues.py.
 """
 from __future__ import annotations
 
@@ -62,7 +68,7 @@ from sqlalchemy.orm import Session
 from agora.core.db import cosine, nearest
 from agora.core.embeddings import tokenize
 
-from . import ranking
+from . import answers, coauthor_index, exposure, missing, mutual, ranking
 from .models import Fingerprint
 
 if TYPE_CHECKING:
@@ -244,7 +250,8 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     if not own:
         return _fallback(db, user_id, limit)  # fail safe (module docstring, audit P2-4)
     excluded = service.excluded_ids(db, user_id)
-    aa, _, colleagues = network_candidates(db, viewer, excluded, own)
+    find = coauthor_index.candidates if coauthor_index.enabled() else network_candidates
+    aa, _, colleagues = find(db, viewer, excluded, own)
     wrote_with = {_key(k) for k in viewer.coauthors or []}  # the other direction: their keys in my record
     users: dict[str, User] = {}
     verdict: dict[str, bool] = {}
@@ -299,13 +306,29 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     network_shelf = sorted((u for u in ranked if u in net), key=lambda u: (-fused[u], u))
     text_shelf = sorted(ranked, key=lambda u: (-z_sim[u], u))
 
+    if mutual.enabled():  # the other person's view re-orders the head of each shelf (mutual.py)
+        network_shelf, text_shelf = mutual.rerank(db, user_id, network_shelf, text_shelf, net,
+                                                  {uid: row[0] for uid, row in ranked.items()})
+    reach: dict[str, bool] = {}
+
     def reachable(uid: str) -> bool:
         """Per-pair rules, one query each: blocked by the other side, pending request, younger-member rule."""
-        if deps.is_blocked(db, user_id, uid) or deps.has_pending(db, user_id, uid):
-            return False
-        return bool(deps.teen_pair_allowed(db, user_id, uid))  # adults and younger members meet through groups
+        if uid not in reach:
+            reach[uid] = (not deps.is_blocked(db, user_id, uid) and not deps.has_pending(db, user_id, uid)
+                          and bool(deps.teen_pair_allowed(db, user_id, uid)))  # younger members: through groups
+        return reach[uid]
 
-    picks = interleave(network_shelf, text_shelf, limit, allowed=reachable)
+    waiting = exposure.over_cap(db, list(ranked))  # already in many lists this week: behind the others (exposure.py)
+    picks = interleave(network_shelf, text_shelf, limit, allowed=lambda u: u not in waiting and reachable(u))
+    if waiting and len(picks) < limit:  # never removed: they fill the places nobody else can
+        taken = {uid for uid, _ in picks}
+        picks += interleave([u for u in network_shelf if u in waiting and u not in taken],
+                            [u for u in text_shelf if u in waiting and u not in taken], limit - len(picks),
+                            allowed=reachable)
+    if missing.enabled():  # one place in five for people with a need and offer fit (missing.py)
+        pool = {uid: row[0] for uid, row in ranked.items()}
+        fit = missing.shelf(viewer, pool, z_sim, answers.given(db, [viewer.user_id, *pool]))
+        picks = missing.place(picks, fit, limit, reachable)
 
     if len(picks) < limit and colleagues:
         # Places nobody else can fill go to people the viewer already publishes with (strongest record first), and
@@ -335,4 +358,5 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
         # The shelf says something about the person's publication record: name it only to a viewer who may see them.
         card["shelf"] = shelf if is_shown(uid) else "same_shelf"
         cards.append(card)
+    exposure.record(db, user_id, [uid for uid, shelf in picks if shelf != "known_colleague"])
     return cards

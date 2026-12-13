@@ -1,4 +1,4 @@
-"""Matching tables: fingerprints, outcomes, learned weights, Collision of the Week."""
+"""Matching tables: fingerprints, co-author index, exposure counts, outcomes, learned weights, Collision of the Week."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -31,6 +31,52 @@ class Fingerprint(Base, IdMixin, TimestampMixin):
     languages: Mapped[list] = mapped_column(JSONType, default=list)
     career_stage: Mapped[str] = mapped_column(String(64), default="")
     n_works: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class CoauthorKey(Base, IdMixin):
+    """One row per (member, co-author key): `Fingerprint.coauthors` as an indexed table, so "who shares a co-author
+    with me" is an index lookup instead of a scan of every fingerprint (coauthor_index.py). Derived data: written
+    with the fingerprint, deleted with it."""
+
+    __tablename__ = "matching_coauthor_keys"
+    __table_args__ = (UniqueConstraint("user_id", "key", name="uq_matching_coauthor_keys_pair"),)
+
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    key: Mapped[str] = mapped_column(String(200), index=True)  # as stored in Fingerprint.coauthors
+    norm: Mapped[str] = mapped_column(String(200), index=True)  # fingerprint._key(key): bare id, lower case
+
+
+class Exposure(Base, IdMixin):
+    """How many members' suggestion lists a person appeared in during one ISO week (exposure.py). A bare count:
+    never who saw them."""
+
+    __tablename__ = "matching_exposure"
+    __table_args__ = (UniqueConstraint("user_id", "week", name="uq_matching_exposure_user_week"),)
+
+    user_id: Mapped[str] = mapped_column(String(64), index=True)  # the person shown
+    week: Mapped[str] = mapped_column(String(16), index=True)  # ISO week, e.g. 2026-W49
+    shown: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class ExposureCounted(Base, IdMixin):
+    """The last ISO week in which a member's list was counted, so reloading the page never counts twice. It says
+    that the member opened suggestions that week, not whom they saw."""
+
+    __tablename__ = "matching_exposure_counted"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # the viewer
+    week: Mapped[str] = mapped_column(String(16), default="")
+
+
+class Answers(Base, IdMixin, TimestampMixin):
+    """A member's answers to the two matching questions (answers.py). `levels`: offers/wants -> shown | matching | off."""
+
+    __tablename__ = "matching_answers"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    offers: Mapped[list] = mapped_column(JSONType, default=list)
+    wants: Mapped[list] = mapped_column(JSONType, default=list)
+    levels: Mapped[dict] = mapped_column(JSONType, default=dict)
 
 
 class Outcome(Base, IdMixin):

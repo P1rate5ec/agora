@@ -13,7 +13,7 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import deps, network, ranking
+from . import answers, deps, evidence, network, ranking
 from .fingerprint import get_fingerprint, refresh
 from .models import Fingerprint, Outcome, Saved
 
@@ -73,7 +73,7 @@ def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats
     visible = deps.visible_profile(db, other.user_id, viewer.user_id)
     shown = ranking.shown_features(feats, visible)  # audit N4: never name what the viewer may not see
     fields = list((visible or {}).get("fields") or [])
-    return {
+    out = {
         "user_id": other.user_id,
         "display_name": shown_name(visible),
         "score": ranking.display_score(feats["sim"]),  # text similarity only, bucketed (audit P2-5)
@@ -84,6 +84,11 @@ def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats
         "shared_methods": shown["methods"],
         "shared_topics": shown["topics"],
     }
+    if evidence.enabled():  # AGORA_MATCHING_EVIDENCE=on: separate, checkable reasons (evidence.py)
+        ans = answers.given(db, [viewer.user_id, other.user_id])
+        out["evidence"] = evidence.items(viewer, other, feats, visible, ans.get(viewer.user_id, answers.NOTHING),
+                                         ans.get(other.user_id, answers.NOTHING))
+    return out
 
 
 def shown_name(visible: dict | None) -> str:

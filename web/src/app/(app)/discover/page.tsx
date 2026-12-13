@@ -9,6 +9,8 @@ import { PullToRefresh, SectionHeading, prefersReducedMotion, toast } from "@/co
 import type { LeaveDir } from "@/components/SuggestionCard";
 import { usePhoneWidth } from "@/components/useDeferredCommit";
 import { CollisionCard } from "./CollisionCard";
+import { ColleaguesRow } from "./ColleaguesRow";
+import { MatchQuestions } from "./MatchQuestions";
 import { SavedList } from "./SavedList";
 import { Deck } from "./Deck";
 import "@/styles/discover.css";
@@ -36,6 +38,8 @@ export default function DiscoverPage() {
   const list = useQuery(["matching", "suggestions"], () => matching.suggestions());
   const collision = useQuery(["matching", "collision"], () => matching.collision());
   const saved = useQuery(["matching", "saved"], () => matching.saved());
+  const colleagues = useQuery(["matching", "colleagues"], () => matching.colleagues());
+  const answers = useQuery(["matching", "answers"], () => matching.answers());
   const phone = usePhoneWidth();
   const hint = useFirstVisitHint();
   const [view, setView] = useState<"stack" | "list">("stack");
@@ -150,7 +154,7 @@ export default function DiscoverPage() {
     }
   }
 
-  const refresh = async () => { list.reload(); collision.reload(); saved.reload(); };
+  const refresh = async () => { list.reload(); collision.reload(); saved.reload(); colleagues.reload(); };
   const stack = phone && view === "stack";
   // Collision of the Week is shown above: the same person is not also the first card of the queue (M38).
   const featured = collision.data?.collision?.user_id;
@@ -181,6 +185,8 @@ export default function DiscoverPage() {
               hint={hint} onSave={(s) => act(s, "save")} onSkip={(s) => act(s, "skip")} onConnect={connect} onReload={list.reload} />
           )}
         </Async>
+        <ColleaguesRow state={colleagues} />
+        <MatchQuestions state={answers} onSaved={() => { answers.reload(); list.reload(); }} />
         <SavedList saved={saved} extra={savedExtra} removed={unsaved} onRemove={unsave} />
       </PullToRefresh>
     </div>

@@ -130,6 +130,15 @@
 
 /* Saved for later */
 .dc-saved { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); }
+.dc-colleagues-note { margin: 0; }
+.dc-evidence { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); font-size: 13px; color: var(--text-2, var(--text)); }
+.dc-evidence-item { padding-left: var(--space-3); border-left: 2px solid var(--line-1); overflow-wrap: anywhere; }
+.dc-evidence-item.is-offers, .dc-evidence-item.is-wants { border-left-color: var(--green, var(--orange)); }
+.dc-mq { display: grid; gap: var(--space-3); }
+.dc-mq-row { display: grid; gap: var(--space-2); }
+.dc-mq-row textarea { width: 100%; min-height: 4.5em; }
+.dc-mq-level { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.dc-mq-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .dc-saved-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .dc-saved-row { position: relative; display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3) 0; border-bottom: 1px solid var(--line-1); }
 .dc-saved-name { color: var(--text); text-decoration: none; }

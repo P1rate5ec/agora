@@ -97,13 +97,127 @@ Run the harness with it: `AGORA_MATCHING_RANKER=network python -m agora.modules.
 6. Skip is permanent; career stage, availability and time zone are stored and unused; nothing models the other
    side's interest or limits how often one member is shown.
 
+## Four more pieces behind their own switches (added 2026-12-13)
+
+All are OFF by default and only act in network mode. Nothing here changes what a member sees until a switch is
+set. Module README: `services/agora/modules/matching/README.md`, "Further switches".
+
+**Scope of every number below:** the same public-papers test set as above (about 570 authors in two hard-science
+areas, 624 held-out first-time co-author queries, 99 clusters), new-server case (nobody connected, everyone has a
+known author identity). Not Agora members. The exposure figures come from an offline model of the network ranker
+written in numpy (`lab6.py`: it reproduces the real ranker's accuracy, 0.296 against 0.291), with every one of the
+about 270 people per slice taken as a viewer once; the real code path was then run for accuracy (`lab7.py`).
+
+### 1. Co-author index table (`AGORA_MATCHING_COAUTHOR_INDEX=on`)
+Same answers as the scan, by construction and by test; through the real code path all 624 lists on the test set
+are identical, person for person and place for place (`lab7.py`).
+Speed, on Postgres with 20,000 made-up members of about 59 co-author keys each (a dense worst case: nearly
+everyone shares someone with everyone): scan 1,117 ms per viewer (median of 20), index 126 ms. The migration filled
+1.17 million index rows from those fingerprints in about a minute. Not measured: a real member base.
+
+### 2. Both-direction scoring (`AGORA_MATCHING_MUTUAL=on`)
+| variant (offline model) | recall@10 | change | most-shown person | never shown to anyone |
+|---|---|---|---|---|
+| network ranker as merged | 0.296 | | in 53 lists | 6.0% |
+| both directions, whole list, harmonic mean | 0.307 | +0.011 [-0.008, +0.025] | 30 | 0.6% |
+| both directions, whole list, own view + half of theirs | 0.311 | +0.015 [+0.001, +0.027] | 34 | 1.7% |
+| **built: first 30 per shelf, their 50 nearest + hub share** | 0.304 | +0.008 [-0.005, +0.019] | 38 | 2.9% |
+
+The whole-list forms need every member's view of every other member on each request, which production cannot
+afford; the built form is the cheapest one that kept most of the effect (`lab6b.py` compares nine).
+Real code path (`lab7.py`, recall@10, then recall@20):
+- network ranker as merged: 0.291 [0.237, 0.355], 0.426
+- both directions with the co-author index (text and network shelves): 0.299, +0.008 [-0.010, +0.024], 0.441
+- both directions without the index (text shelf only): 0.290, -0.001 [-0.008, +0.005], 0.432
+
+The real path agrees with the offline model (+0.008 in both). Without the index the switch does nothing useful
+for accuracy, so turn the two on together.
+Reading: accuracy does not get worse and may get slightly better (the gain is not significant); the clear effect
+is fairness: about half as many people are shown to nobody.
+Cost: up to 30 extra vector queries per suggestions call. On Postgres with 20,000 made-up members and no vector
+index: about 0.5 s more per call (`mutual_speed.py`); at a few hundred members it is a few milliseconds.
+
+### 3. Exposure cap (`AGORA_MATCHING_EXPOSURE_CAP=<n>`)
+| variant (offline model) | recall@10 | change | most-shown person | never shown | share of all places taken by the top 5% |
+|---|---|---|---|---|---|
+| no cap | 0.296 | | 53 | 6.0% | 18.3% |
+| cap 30 | 0.297 | +0.002 [-0.010, +0.012] | 30 | 5.2% | 14.6% |
+| cap 20 | 0.293 | -0.002 [-0.016, +0.013] | 20 | 4.3% | 9.8% |
+| cap 15 | 0.268 | -0.028 [-0.051, -0.007] | 15 | 2.9% | 7.3% |
+| both directions (whole list, mild) + cap 20 | 0.303 | +0.007 [-0.011, +0.022] | 20 | 1.6% | 9.8% |
+
+Reading: a cap at two to three times the list length costs no accuracy; a tighter one does. A cap protects the
+most-shown people; it does little for people nobody is shown (both-direction scoring does that).
+The model applies the cap over one round in which every member looks once; production counts per ISO week, and
+a member's list is counted once per week. Only counts per person are stored, never who saw whom.
+
+### 4. "People you already publish with" list (`GET /v1/matching/colleagues`)
+No accuracy number applies: these are the people the ranker already sets aside (on the test set about four of a
+new member's first ten under the classic ranking). The web Discover page shows the list under the suggestions when it is not empty (it never is unless the
+network ranker is on); the mobile app does not show it yet.
+Open question for the founder, in `colleagues.py`: should a member be able to opt out of being recognised by their
+co-authors (matters for someone using an account name their co-authors would not know)?
+
+## Three pieces that need members' answers (added 2026-12-13, all off by default)
+
+None of these has an accuracy number, and none can get one from publication records: the test set has no open
+questions, needs or offers, so the shelf is empty there and every list is identical with the switches on (a test
+checks this). They need a rating test with design partners. What was checked is behaviour and privacy, by tests.
+
+### 5. Missing Volume shelf (`AGORA_MATCHING_MISSING_VOLUME=on`, network mode only)
+One place in five (the 3rd, 8th, 13th) goes to a person with a need and offer fit in either direction. A need
+matches an offer only when every word of the offer is among the need words ("statistical model" does not match
+"mouse model") and the seeker does not already list it. People where it fits both ways come first. Limits: it only
+looks at the ranker's candidate pool (nearest by text plus network links), so a far-away person with the exact
+offer is not found yet (a needs index would fix that); and a viewer without known author identity gets the classic
+ranking, so the shelf does not reach them.
+
+### 6. Evidence on cards (`AGORA_MATCHING_EVIDENCE=on`, both rankers)
+Each card carries up to four separate reasons (shared co-authors, shared methods, what they offer that you asked
+about, what they asked about that you work with, shared topics, a different field). The web card lists them under
+"Why you match". Nothing is named that the viewer could not read on the person's profile, except an answer its
+owner chose to show.
+
+### 7. Two matching questions with a three-way choice (`AGORA_MATCHING_QUESTIONS=on`)
+"What could you help someone with?" and "What are you looking for?", asked in a section of the web Discover page.
+Per question the member picks: show on my match cards / use for matching only (the default) / keep but do not use.
+A matching-only answer can put two people on each other's Missing Volume shelf, which tells each that some need
+and offer fit, never which one; the page says so next to the choice. Of the ten questions in the design, these
+two are built; importance per wish, the "how far afield" dial and the example cards are not. They live in the
+matching module's own table, so the profile and its four visibility levels are untouched.
+
+### Specter2, one run (2026-12-13, `lab8.py`)
+Scope first: one cut-off (2022), 174 queries in 31 clusters, two hard-science slices, publication records, not
+Agora members. Intervals are wide. Model: `allenai/specter2_base` with the `allenai/specter2` proximity adapter
+(Apache-2.0 on its model card; built for paper-to-paper similarity), title and abstract, 512 tokens, 768
+dimensions, one vector per paper (12,888 papers; about 53 minutes on 4 CPU cores).
+
+| Text signal alone (recall@10) | Result | Against nomic (paired) |
+|---|---|---|
+| nomic, mean of a person's paper vectors (768 dims) | 0.221 [0.157, 0.323] | |
+| Specter2, mean of a person's paper vectors | 0.222 [0.164, 0.306] | +0.001 [-0.049, +0.045] |
+| plain words (tf-idf, one text per person) | 0.212 [0.141, 0.349] | -0.009 [-0.111, +0.080] |
+| Specter2, centred | 0.186 | -0.035 [-0.119, +0.022] |
+| Specter2, best-matching papers, centred | 0.176 | -0.045 [-0.113, +0.032] |
+| words + Specter2 together | 0.256 [0.188, 0.383] | +0.035 [-0.021, +0.126] |
+
+Reading: Specter2 and nomic are the same on this test (difference +0.001), and neither is distinguishable from
+plain words. Words and Specter2 together look a little better (+0.045 [-0.014, +0.087] over words alone) but the
+interval includes zero. So a model swap is not worth its cost (a second 440 MB model, a re-embed of every
+profile, 768 instead of 256 dimensions); this agrees with the earlier finding that the co-author network, not
+the text model, is where the accuracy is. The classic ranking as merged scores 0.153 on these 174 queries in the
+new-server case; that row is not comparable with the 0.236 of the 2026-12-11 run (older code, different handling
+of earlier co-authors), so the table compares text signals with each other only.
+
 ## Next steps (design doc: project thread "Find a better way to match researchers")
 
-1. Index table for co-author keys; a separate "people you already publish with" row in the app (the ranker already
-   sets them aside); whole-term need/offer matching in the score (today: card text only, network mode only).
-2. Missing Volume shelf from new offer/need questions with a shared vocabulary; per-answer privacy choice
-   (shown / used for matching only / not used).
-3. Both-direction scoring, weekly exposure caps, newcomer slots.
+1. Show the "people you already publish with" list in the mobile app (web: done); whole-term need/offer matching in
+   the score (today: card text only, network mode only).
+2. Missing Volume: a needs index (reach beyond the candidate pool), a shared vocabulary for offers and needs, the
+   shelf for members without author identity; the remaining questions (importance, "how far afield", example
+   cards); the questions in onboarding and in the mobile app.
+3. Decide which of the four switches above go on (test server first); make both-direction scoring
+   cheaper at scale (a vector index or a stored neighbour list); newcomer slots.
 4. Wider offline test (3 fields incl. one outside the hard sciences, about 2,000 authors each), then a blind
    design-partner rating test before any default changes.
 
@@ -114,3 +228,7 @@ Run the harness with it: `AGORA_MATCHING_RANKER=network python -m agora.modules.
 `scikit-learn` and `scipy` on top of the dev install and the two dataset files (not in git; see
 `docs/matching-evaluation.md`). Example, from `services/`:
 `python ../docs/matching-eval-results/2026-12-11-lab/lab4.py 2020,2022,2024 <compbio.json> <compchem.json>`.
+
+`docs/matching-eval-results/2026-12-13-lab/`: `lab6.py` (both directions and exposure caps, offline model),
+`lab6b.py` (affordable forms of both directions), `lab7.py` (the switches through the production path),
+`index_seed.py` + `index_speed.py` (scan against index on Postgres), result summaries.

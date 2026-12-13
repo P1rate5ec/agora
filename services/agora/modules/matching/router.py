@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 
-from . import collision, service
+from . import answers, colleagues, collision, service
 
 router = APIRouter(prefix="/matching", tags=["matching"])
 
@@ -23,6 +23,23 @@ def get_suggestions(
     p: Anyone, db: DB, limit: Annotated[int, Query(ge=1, le=50)] = 10
 ) -> dict:
     return {"items": service.suggestions(db, p.user_id, limit=limit)}
+
+
+@router.get("/colleagues")
+def get_colleagues(p: Anyone, db: DB, limit: Annotated[int, Query(ge=1, le=50)] = 10) -> dict:
+    """People the member already publishes with (network ranker only; otherwise empty). See colleagues.py."""
+    return {"items": colleagues.cards(db, p.user_id, limit=limit)}
+
+
+@router.get("/answers")
+def get_answers(p: Anyone, db: DB) -> dict:
+    """The member's own answers to the two matching questions (answers.py); `{enabled: false}` when switched off."""
+    return answers.view(db, p.user_id)
+
+
+@router.put("/answers")
+def put_answers(body: answers.MatchAnswersIn, p: Human, db: DB) -> dict:
+    return answers.save(db, p.user_id, body)
 
 
 @router.post("/suggestions/{user_id}/save")
