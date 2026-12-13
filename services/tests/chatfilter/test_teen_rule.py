@@ -99,12 +99,14 @@ def test_harmless_message_to_a_teen_passes(db, chat, people):
 def test_group_channel_with_a_teen_member(db, chat, people):
     adult, adult2, teen, _ = people
     g = core.create_group(db, "Reading circle", adult.id, kind="private")
+    sideeffects.drain(db)  # the channel is made after commit (Kimi M5)
     core.add_member(db, g.id, teen.id)
     m = chan(adult, g.zulip_channel_id, content="kys")
     inbound.ingest_chat_message(db, m, "poll")
     sideeffects.drain(db)
     assert chat.called("delete_message") == [((str(m["id"]),), {})]
     g2 = core.create_group(db, "Adults only", adult.id, kind="private")
+    sideeffects.drain(db)  # the channel is made after commit (Kimi M5)
     core.add_member(db, g2.id, adult2.id)
     m2 = chan(adult, g2.zulip_channel_id, content="kys")
     inbound.ingest_chat_message(db, m2, "poll")

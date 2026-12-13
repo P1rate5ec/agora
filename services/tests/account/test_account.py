@@ -203,6 +203,7 @@ def test_late_chat_account_joins_existing_group_channels(db, chat, monkeypatch, 
     monkeypatch.setattr(chat, "create_user", lambda *a: (_ for _ in ()).throw(RuntimeError("zulip down")))
     service.provision_user(db, u.id)
     g = create_group(db, "Reading group", owner.id)
+    sideeffects.drain(db)  # the channel is made after commit (Kimi M5)
     add_member(db, g.id, u.id)
     assert not [c for c in chat.called("add_channel_members") if c[0][0] == g.zulip_channel_id]
     monkeypatch.undo()

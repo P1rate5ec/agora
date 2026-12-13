@@ -252,6 +252,8 @@ def post_to_group(db: Session, group_id: str, content: str, topic: str = "genera
     one whose create is still retrying) the message is queued after the channel and None is returned."""
     group = get_group(db, group_id)
     if not group.zulip_channel_id:
+        db.refresh(group, ["zulip_channel_id"])  # the after-commit create may have set it from another session
+    if not group.zulip_channel_id:
         if channel_pending(db, group_id):
             sideeffects.enqueue(db, CHAT_POST, {"group_id": group_id, "topic": topic, "content": content,
                                                 "as_bot": as_bot})

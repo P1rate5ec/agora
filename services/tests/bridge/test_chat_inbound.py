@@ -70,6 +70,7 @@ def world(db, make_user):
     a, b = make_user("Ann", zulip_user_id="11"), make_user("Bob", zulip_user_id="12")
     g = core.create_group(db, "Bio group", a.id, [b.id], ai_policy="post")
     db.commit()
+    db.refresh(g)  # the channel id is written by the after-commit side effect (Kimi M5)
     return a, b, g
 
 

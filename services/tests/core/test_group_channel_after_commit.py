@@ -92,3 +92,11 @@ def test_is_isolated_is_public():
     finally:
         sideeffects._handlers.pop("test.iso_kind", None)
         sideeffects._isolated.discard("test.iso_kind")
+
+
+def test_post_from_a_session_that_loaded_the_group_before_the_channel_was_made(db, make_user, chat):
+    a = make_user("Ann")
+    g = groups.create_group(db, "Reading club", a.id)
+    db.commit()  # the channel is made in the after-commit session; `g` here still says None
+    groups.post_to_group(db, g.id, "hello", topic="t")
+    assert [c[0][2] for c in chat.called("send_channel_message")] == ["hello"]
