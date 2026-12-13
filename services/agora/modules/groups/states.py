@@ -177,7 +177,10 @@ def my_states(db: Session, user_id: str) -> list[dict[str, Any]]:
         GroupMemberRecord.user_id == user_id, GroupMemberRecord.state.in_(("removed", "banned")))).scalars())
     if not ids:
         return []
-    groups = db.execute(select(Group).where(Group.id.in_(ids), Group.status != "archived")).scalars().all()
+    from .origin import off_kinds
+
+    groups = db.execute(select(Group).where(Group.id.in_(ids), Group.status != "archived",
+                                            Group.kind.notin_(off_kinds()))).scalars().all()
     out = [{"group_id": g.id, "group_name": g.name, "state": state_of(db, g.id, user_id)} for g in groups]
     order = {s: i for i, s in enumerate(STATES)}
     return sorted(out, key=lambda r: (order[r["state"]], r["group_name"].lower()))

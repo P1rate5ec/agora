@@ -161,12 +161,16 @@ def describe(db: Session, group: Group, viewer_id: str | None = None) -> dict[st
 
 
 def list_members(db: Session, group_id: str, viewer_id: str | None = None) -> list[dict[str, Any]]:
-    """With a viewer: members who blocked the viewer, or whom the viewer blocked, are left out (audit N14)."""
+    """With a viewer: members who blocked the viewer, or whom the viewer blocked, are left out (audit N14), and so are
+    members who may not be reached at all (moderation.api.reachable_ids). The member count stays the group's size."""
     hidden = ms.hidden_for(db, viewer_id) if viewer_id else set()
     rows = db.execute(
         select(GroupMember, User).join(User, User.id == GroupMember.user_id)
         .where(GroupMember.group_id == group_id, GroupMember.left_at.is_(None)).order_by(GroupMember.joined_at)
     ).all()
+    if viewer_id:  # and people who may not be shown at all (banned, closed, paused, held): one batch, no per-row query
+        shown = ms.reachable_of(db, [u.id for _m, u in rows]) | {viewer_id}
+        hidden |= {u.id for _m, u in rows if u.id not in shown}
     return [{"user_id": u.id, "display_name": u.display_name, "role": m.role, "is_agent": u.is_agent,
              "joined_at": m.joined_at.isoformat() if m.joined_at else None} for m, u in rows if u.id not in hidden]
 

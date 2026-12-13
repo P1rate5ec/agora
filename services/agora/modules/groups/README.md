@@ -32,6 +32,15 @@ AI policy, archiving, signed invite links, membership states, bans and the publi
   `/join/<group id>` ask-to-join path still works for people who have the id; admins still approve). Directory reads blocks
   and fails closed (503).
 
+## Groups of switched-off features (`origin.py`)
+Features that make their own groups tag them with a `kind` (`paper_room` paperrooms, `ai_room` agents, `team`
+missingpiece, `coop` coopmodel, `datafinder_conversation` datafinder, `interview` requests, `discuss` feed). While the
+owning module is off such groups are left out of `GET /`, Explore, search, `memberships/mine`, `invites/mine`, the Chats
+screen and link previews, and `GET /{id}`, `/{id}/members` and `/{id}/preview` answer 404; nothing is changed and they come
+back when the module is on. A test scans the code so every `kind` passed to `create_group` has an owner.
+`GET /{id}/members` also leaves out members who may not be shown at all (`moderation.api.reachable_ids`, one batch);
+`member_count` stays the group's size.
+
 ## Routes (`/v1/groups`)
 `GET /explore?q=&limit=&offset=` (public groups, MemberHuman), `GET /memberships/mine`, `GET /links/{token}` (preview),
 `POST /links/{token}/accept` (MemberHuman), `GET /{id}/preview` (public group or one the viewer has a state with; else 404),
@@ -52,7 +61,8 @@ group's own channel (LIVE-052).
 `membership_state(db, group_id, user_id) -> str`, `membership_provenance(db, group_id, user_id) -> {via, by_user_id, link, vetted} | None`
 (`vetted`: an admin, the creator or a direct inviter picked the person; link joins and memberships made straight through
 core are not vetted. The rule for younger members uses `membership_origin` instead, see below),
-`is_public(db, group_id) -> bool`, `is_listed(group, hidden_creators) -> bool`, `export_user_data(db, user_id) -> dict`
+`is_public(db, group_id) -> bool`, `is_listed(group, hidden_creators) -> bool`, `off_kinds() -> set[str]`,
+`is_shown(group, hidden_kinds=None) -> bool`, `export_user_data(db, user_id) -> dict`
 (the person's own states and provenance). On `user.deleted` the module also drops the person's records, invites and join
 requests, forgets them as inviter/actor, and revokes and anonymises their invite links.
 

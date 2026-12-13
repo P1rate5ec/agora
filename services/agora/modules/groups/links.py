@@ -129,6 +129,12 @@ def _public(group: Group) -> bool:
     return is_public(group)
 
 
+def _shown(group: Group) -> bool:
+    from .origin import shown
+
+    return shown(group)
+
+
 def preview(db: Session, token: str, viewer_id: str) -> dict[str, Any]:
     """What a link holder may see before joining: name, member count, and the description only for public groups
     (a private group's description can hold unpublished research; the link may have been forwarded). Never member
@@ -136,7 +142,7 @@ def preview(db: Session, token: str, viewer_id: str) -> dict[str, Any]:
     link = _from_token(db, token)
     group = db.get(Group, link.group_id)
     status = link_status(link)
-    if group is None or group.status == "archived":
+    if group is None or group.status == "archived" or not _shown(group):
         status = "revoked"
     out: dict[str, Any] = {"status": status, "expires_at": _aware(link.expires_at).isoformat(), "group": None,
                            "my_state": None}
@@ -160,7 +166,7 @@ def accept(db: Session, token: str, user_id: str) -> dict[str, Any]:
 
     link = _from_token(db, token)
     group = db.get(Group, link.group_id)
-    if group is None or group.status == "archived":
+    if group is None or group.status == "archived" or not _shown(group):
         raise Conflict("this invite link no longer works")
     user = db.get(User, user_id)
     if user is None or user.status != "active":

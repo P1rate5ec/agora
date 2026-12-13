@@ -156,8 +156,11 @@ def search_groups(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[
         func.lower(Group.name).like(pat, escape="\\"), func.lower(Group.description).like(pat, escape="\\")))
         .limit(CANDIDATES)).scalars().all()
     hidden = blocked(db, viewer_id, strict=True)
+    off = gapi.off_kinds() if hasattr(gapi, "off_kinds") else set()  # groups of a switched-off feature
     out = []
     for g in rows:
+        if g.kind in off:
+            continue
         member = core_groups.is_member(db, g.id, viewer_id)
         if not member and not gapi.is_listed(g, hidden):
             continue
