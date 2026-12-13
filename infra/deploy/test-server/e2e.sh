@@ -2,7 +2,7 @@
 # Test server only: run a live browser walk (web/e2e/<name>.live.mjs) on the server itself against the public URLs,
 # in the official Playwright image. Each run signs up two FRESH Keycloak members (e2e-<run>-ada/-bea, random password
 # kept only in this process), so every walk starts from a new account. Screenshots: /opt/agora/e2e-shots.
-# Usage: e2e.sh [mvp|screens|forms|escrow|sweep|video|personas|questions|core|...]
+# Usage: e2e.sh [matching-network|mvp|screens|forms|escrow|sweep|video|personas|questions|core|...]
 # personas: six fresh persona-<run>-<role> users instead (adult, adult2, kid, stranger, teen, quit; none has the
 # agora-member role), and the walk joins the app network to read the test mail catcher (password reset mail).
 set -euo pipefail
@@ -13,6 +13,9 @@ tok="$(curl -sf "$KC/realms/master/protocol/openid-connect/token" -d grant_type=
   --data-urlencode "username=$(sudo sed -n 's/^KC_ADMIN_USER=//p' .env)" \
   --data-urlencode "password=$(sudo sed -n 's/^KC_ADMIN_PASSWORD=//p' .env)" | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')"
 prefix="e2e-$run"; who_list="ada:Ada:Lovelace bea:Bea:Okafor cy:Cy:Tanaka"
+if [ "$which" = matching-network ]; then  # six members: the seeded community (matching/devseed.py), viewer = ada
+  who_list="ada:Ada:Lovelace bea:Bea:Okafor cy:Cy:Tanaka dee:Dee:Mbeki eli:Eli:Novak fay:Fay:Haddad"
+fi
 if [ "$which" = personas ]; then
   prefix="persona-$run"; who_list="adult:Ada:Persona$run adult2:Bo:Persona$run kid:Kit:Persona$run stranger:Sam:Persona$run teen:Tea:Persona$run quit:Quinn:Persona$run"
 fi
@@ -68,9 +71,28 @@ for x in c.queue(s, "pending"):
 s.commit()' >/dev/null 2>&1 || true; done ) &
   approver=$!; trap 'kill $approver 2>/dev/null || true' EXIT
 fi
-sudo docker run --rm --ipc=host "${extra[@]}" -v /opt/agora/web/e2e:/e2e:ro -v /opt/agora/e2e-shots:/shots \
+run_walk() {  # $1.. = extra `docker run` arguments (stage / seeded roles)
+  local stage=("$@")
+sudo docker run --rm --ipc=host "${extra[@]}" "${stage[@]}" -v /opt/agora/web/e2e:/e2e:ro -v /opt/agora/e2e-shots:/shots \
   -e AGORA_LIVE_WEB_URL="https://app.$domain" -e AGORA_LIVE_API_URL="https://api.$domain" \
   -e AGORA_LIVE_KEYCLOAK_URL="$KC" -e AGORA_LIVE_CHAT_HOST="chat.$domain" -e AGORA_LIVE_SOCIAL_HOST="social.$domain" \
   -e AGORA_LIVE_WEB_PASSWORD="$pw" -e AGORA_LIVE_ADA="e2e-$run-ada" -e AGORA_LIVE_BEA="e2e-$run-bea" -e AGORA_LIVE_CY="e2e-$run-cy" -e AGORA_LIVE_WEB_SHOTS=/shots -e AGORA_LIVE_ROUTES=/w/routes.json \
   -e AGORA_LIVE_JITSI_EXPIRED="$xt" -e AGORA_LIVE_JITSI_EXPIRED_ROOM="$xr" \
   mcr.microsoft.com/playwright:v$PWV-noble sh -c "mkdir -p /w && cd /w && npm i -s playwright@$PWV >/dev/null 2>&1 && cp /e2e/*.mjs /e2e/*.json /w/ 2>/dev/null; true && node /w/$which.live.mjs"
+}
+if [ "$which" = matching-network ]; then
+  # Test-only seeding (matching/devseed.py) inside the api container: stage 1 signs the members in (creates their
+  # Agora accounts, age check), the seed writes the synthetic community, stage 2 walks Discover, --remove undoes it.
+  # The seed needs AGORA_TEST_DEPLOYMENT=1 in the api env (setup.sh writes it) and refuses otherwise.
+  seed() { sudo docker exec -e AGORA_ALLOW_DEV_SEED=1 agora-api-1 python -m agora.modules.matching.devseed "$@"; }
+  accounts="$prefix-ada,$prefix-bea,$prefix-cy,$prefix-dee,$prefix-eli,$prefix-fay"
+  run_walk -e AGORA_LIVE_STAGE=signin -e AGORA_LIVE_MEMBERS="$accounts"
+  trap 'seed --remove >/dev/null 2>&1 || true' EXIT
+  roles="$(seed --accounts "$accounts" | tee /dev/stderr | sed -n 's/^ROLES //p')"
+  [ -n "$roles" ]
+  rc=0; run_walk -e AGORA_LIVE_STAGE=walk -e AGORA_LIVE_MEMBERS="$accounts" -e AGORA_LIVE_SEED_ROLES="$roles" || rc=$?
+  seed --remove
+  trap - EXIT
+  exit "$rc"
+fi
+run_walk

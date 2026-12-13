@@ -46,8 +46,10 @@ for f in env/api-transitional.env env/worker-transitional.env; do
   # AGORA_MATCHING_RANKER=network: the co-author network ranker, on for this private test server only (reversible
   # default approved by the project coordinator, 2026-12-12; production and infra/env examples stay classic). It
   # fails safe per viewer (matching README, audit P2-4). Turn off: set it to classic in both files, restart api + worker.
+  # AGORA_TEST_DEPLOYMENT=1 marks this deployment as a test one: the only thing that lets the test-only seeding command
+  # (matching/devseed.py, e2e.sh matching-network) run when AGORA_ENV=production. Never set it anywhere else.
   for kv in AGORA_SEAL_ALLOW_SELF_ATTESTED=true AGORA_PUSH_DISABLED=true AGORA_INTEGRATIONS_LIVE=1 AGORA_WORKSPACES_ACCESS=public AGORA_KEY_SERVICE=local_file AGORA_KEY_DIR=/app/.cache/agora-keys \
-            AGORA_MATCHING_RANKER=network; do
+            AGORA_MATCHING_RANKER=network AGORA_TEST_DEPLOYMENT=1; do
     k="${kv%%=*}"; if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$kv|" "$f"; else echo "$kv" >>"$f"; fi
   done
 done

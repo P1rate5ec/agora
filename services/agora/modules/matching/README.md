@@ -95,6 +95,19 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
 - Not yet: an index table for co-author keys (one scan per request today), a separate "people you already publish
   with" row in the app, Missing Volume shelf, both-direction scoring, exposure caps (see the design doc).
 
+## Test seeding (`devseed.py`, `devseed_data.py`; TEST DEPLOYMENTS ONLY)
+`python -m agora.modules.matching.devseed --accounts a,b,c,d,e[,...] [--dry-run | --remove] [--state PATH]` writes a
+synthetic, deterministic research community (invented `synthetic:A0001` author keys, templated titles, no real people
+or papers) for 5 to 12 EXISTING test accounts, through `profile.service.apply`, `integrations.service.connect/sync` (an
+in-process fake OpenAlex client; verified works under a synthetic ORCID iD in an unissued range) and
+`matching.api.refresh_fingerprint`. The first account is the viewer; roles and the expected result are in
+`devseed_data.py` (colleague set aside, two-shared-co-author member first on the network shelf, same-topic member on
+the text shelf, unrelated member low). Refuses unless `AGORA_ALLOW_DEV_SEED=1` and (not production, or
+`AGORA_TEST_DEPLOYMENT=1`, which `infra/deploy/test-server/setup.sh` writes); only accounts whose e-mail name starts
+with `e2e-`, `weblive-`, `tester`, `persona-`, with no ORCID iD, works or connections of their own. `--remove` restores the
+snapshot taken on the first run (profile, ORCID iD, fingerprint presence). Events, notifications and chat/feed mirror
+jobs the writes caused are not undone. Walk: `infra/deploy/test-server/e2e.sh matching-network`.
+
 Names (audit B9, matching side): cards, the saved list and Collision of the Week show `service.shown_name(visible)`,
 the `display_name` of the profile as the viewer may see it ("Member" when unknown or absent), never `User.display_name`
 directly. The remaining gap is in `profile.service.filtered` (a hidden name falls back to the account name).
