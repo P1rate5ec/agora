@@ -143,3 +143,20 @@ def test_route_variants_do_not_reach_search_outside_its_class(client, make_user)
     assert client.head("/v1/search?q=x", headers=auth(u)).status_code == 405  # not served, so no class needed
     assert client.get("/v1/Search?q=x", headers=auth(u)).status_code == 404
     assert classify("GET", "/v1/matching/suggestions/") == classify("GET", "/v1/search") == "search"
+
+
+def test_rotating_client_ids_stay_under_the_per_ip_token_ceiling(app_with):
+    app = app_with(AGORA_RATE_CLASS_AUTH_PER_MINUTE="2", AGORA_ANON_RATE_LIMIT_PER_MINUTE="2",
+                   AGORA_FEATURE_BYOAGENT="ga")
+    codes = [_post_from(app, "203.0.113.50", TOKEN,
+                        data={"grant_type": "refresh_token", "refresh_token": f"guess{i}", "client_id": f"fake-{i}"})
+             for i in range(30)]
+    assert 429 not in codes[:8] and set(codes[8:]) == {429}  # ceiling: 4 x the auth budget, all client_ids together
+    assert _post_from(app, "203.0.113.51", TOKEN, data={"grant_type": "refresh_token", "client_id": "fake-0"}) != 429
+
+
+def test_the_token_ceiling_is_configurable(app_with):
+    app = app_with(AGORA_RATE_CLASS_AUTH_PER_MINUTE="2", AGORA_OAUTH_TOKEN_IP_PER_MINUTE="3")
+    codes = [_post_from(app, "203.0.113.52", TOKEN, data={"grant_type": "refresh_token", "client_id": f"c{i}"})
+             for i in range(5)]
+    assert 429 not in codes[:3] and codes[3:] == [429, 429]

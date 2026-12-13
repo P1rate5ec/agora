@@ -151,6 +151,8 @@ def install_middleware(app: FastAPI, settings: Settings) -> None:
                     cid = oauth_client_key(await request.body(), request.headers.get("content-type", ""),
                                            request.headers.get("authorization"))
                     caller = f"tok:{cid}:{client}"
+                    if limits.oauth_ip is not None and not await allow_async(limits.oauth_ip, f"tokip:{client}"):
+                        return _too_many(rid, request.url.path)  # every client_id together, per IP
                 if anonymous and not await allow_async(limits.anon, f"anon:{caller}"):
                     return _too_many(rid, request.url.path)
                 # Cost class budget (Kimi H7): per IP for anonymous callers and for the `auth` class; signed-in

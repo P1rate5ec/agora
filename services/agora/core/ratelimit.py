@@ -50,11 +50,13 @@ log = logging.getLogger("agora.http")
 #
 # Caller keys. Per-IP counts group an IPv6 address by its /64 (one subscriber's network; an IPv4-mapped address counts
 # as the IPv4 one). The agent OAuth token route counts its anonymous and `auth` budgets per (hash of client_id, IP),
-# so the AI apps behind one provider egress do not share them; the general `ip` limit stays per IP. Owned AI agents
+# so the AI apps behind one provider egress do not share them; the general `ip` limit stays per IP, and the route has
+# a per-IP ceiling over all client_ids together (oauth_token_ip_ceiling, fail closed). Owned AI agents
 # share their owner's cost-class budgets.
 DEFAULT_IP_PER_MINUTE = 600
 DEFAULT_USER_PER_MINUTE = 600
 DEFAULT_WEBHOOK_PER_MINUTE = 3000
+DEFAULT_OAUTH_TOKEN_IP_MULTIPLIER = 4
 # Server-to-server webhooks that verify a signature or shared secret in the route (chat engine outgoing webhook, feed
 # engine, Keycloak events, the chat push relay, payment and card providers). The engines post from one IP, so these
 # paths are not counted as anonymous or per-IP traffic; they have their own per-IP limit (AGORA_WEBHOOK_RATE_LIMIT_
@@ -262,6 +264,7 @@ class RateLimits:
     classes: dict[str, Any] = field(default_factory=dict)  # cost-class budgets (agora.core.costclasses)
     client: Any = None  # the shared Redis client, or None (in-process store)
     shared: dict[str, Any] = field(default_factory=dict)  # module limiters built by `shared_limiter`, by scope
+    oauth_ip: Any = None  # the agent OAuth token route, every client_id together, by client IP (None: off)
 
 
 def _redis_client(settings: Settings) -> Any:
@@ -295,7 +298,20 @@ def build_rate_limits(settings: Settings, redis_client: Any = None) -> RateLimit
     built: dict[str, Any] = {scope: make_limiter(client, scope, n) for scope, n in per.items()}  # fail open
     classes = {name: make_limiter(client, f"class_{name}", n, fail_closed)
                for name, (n, fail_closed) in class_budgets().items()}
-    return RateLimits(**built, classes=classes, client=client)
+    auth_budget = class_budgets().get("auth", (0, True))[0]
+    ceiling = oauth_token_ip_ceiling(auth_budget)
+    oauth_ip = make_limiter(client, "oauth_token_ip", ceiling, True) if ceiling > 0 else None
+    return RateLimits(**built, classes=classes, client=client, oauth_ip=oauth_ip)
+
+
+def oauth_token_ip_ceiling(auth_budget: int) -> int:
+    """Per-IP ceiling on the agent OAuth token route, summed over every client_id: AGORA_OAUTH_TOKEN_IP_PER_MINUTE
+    when set, else AGORA_OAUTH_TOKEN_IP_MULTIPLIER (default 4) times the `auth` class budget. The client_id is not
+    verified before the route, so per-client buckets alone would let a caller mint fresh budgets by varying it."""
+    explicit = _env_int("AGORA_OAUTH_TOKEN_IP_PER_MINUTE", -1)
+    if explicit >= 0:
+        return explicit
+    return max(0, auth_budget) * max(0, _env_int("AGORA_OAUTH_TOKEN_IP_MULTIPLIER", DEFAULT_OAUTH_TOKEN_IP_MULTIPLIER))
 
 
 def _app_client(app_state: Any) -> Any:
