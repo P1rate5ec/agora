@@ -28,13 +28,13 @@ def test_default_minimum_is_18(monkeypatch):
     assert minimum_age() == 18
 
 
-@pytest.mark.parametrize("value", ["", "abc", "12", "19", "0", "-3", "13.5", "None"])
+@pytest.mark.parametrize("value", ["", "abc", "12", "14", "15", "16", "17", "19", "0", "-3", "13.5", "None"])
 def test_garbage_or_out_of_range_value_means_18(monkeypatch, value):
     monkeypatch.setenv("AGORA_MIN_AGE", value)
     assert minimum_age() == 18
 
 
-@pytest.mark.parametrize("value,expected", [("13", 13), ("15", 15), ("17", 17), ("18", 18), (" 13 ", 13)])
+@pytest.mark.parametrize("value,expected", [("13", 13), ("18", 18), (" 13 ", 13), (" 18", 18)])
 def test_valid_values_are_read(monkeypatch, value, expected):
     monkeypatch.setenv("AGORA_MIN_AGE", value)
     assert minimum_age() == expected

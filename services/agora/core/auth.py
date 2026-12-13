@@ -392,12 +392,9 @@ def require_human(p: Principal = Depends(get_principal)) -> Principal:
 
 
 def minimum_age() -> int:
-    """AGORA_MIN_AGE, 13..18, default 18; anything else means 18 (the same reading as account.agegate.min_age)."""
-    try:
-        value = int(os.environ.get("AGORA_MIN_AGE", "18").strip())
-    except ValueError:
-        return 18
-    return value if 13 <= value <= 18 else 18
+    """AGORA_MIN_AGE: 13 or 18, default 18; anything else means 18 (the same reading as account.agegate.min_age).
+    Only two values: a check passed under 18 records no age band, so a minimum between them could not be enforced."""
+    return 13 if os.environ.get("AGORA_MIN_AGE", "18").strip() == "13" else 18
 
 
 def age_passed(user: User) -> bool:

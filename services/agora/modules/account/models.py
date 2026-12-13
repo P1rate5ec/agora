@@ -71,7 +71,7 @@ class AccountAgeRefusal(Base, IdMixin):
 
 class AccountAgeHold(Base, IdMixin, TimestampMixin):
     """A 13-17 member paused because Agora's minimum age is now 18 (the founder 2026-12-12; agehold.py). Reversible: the
-    row is what lets the release (AGORA_MIN_AGE back to 13..17) restore the earlier age-check outcome and status.
+    row is what lets the release (AGORA_MIN_AGE back to 13) restore the earlier age-check outcome and status.
 
     Holds only the user id and the account status before the hold: never a date or an age. Nothing else is deleted."""
 

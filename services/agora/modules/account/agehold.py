@@ -11,7 +11,7 @@ lets it reach only the routes for an unchecked account: see the account, downloa
   handlers as a staff age-check reset); owned AI agents stop with their owner (core auth).
 - A held account cannot redo the check (agegate answers HELD_DETAIL): only staff can reset it (`agegate.staff_reset`
   clears the hold), so a member who has turned 18 since can ask support.
-Release (minimum back to 13..17): flags and status are restored, the row is deleted, and `user.age_checked` is
+Release (minimum back to 13): flags and status are restored, the row is deleted, and `user.age_checked` is
 published again, which re-grants the role, re-applies the younger members' feed settings and switches the engine
 accounts back on. Nothing is ever deleted by a hold.
 
@@ -88,7 +88,7 @@ def release(db: Session, row: AccountAgeHold) -> bool:
 
 
 def apply(db: Session) -> dict[str, Any]:
-    """Job: with the minimum at 18, hold every 13-17 account; below 18, release every hold."""
+    """Job: with the minimum at 18, hold every 13-17 account; at 13, release every hold."""
     from .agegate import min_age, younger_members_open
 
     held = released = 0

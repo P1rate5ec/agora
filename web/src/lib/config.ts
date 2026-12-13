@@ -14,7 +14,7 @@ export interface PublicConfig {
   socialUrl: string;
   /** Show "Sign in with ORCID" only once the ORCID sign-in is registered (NEXT_PUBLIC_ORCID_SIGNIN=1). */
   orcidSignin: boolean;
-  /** Minimum age to join (NEXT_PUBLIC_AGORA_MIN_AGE, 13..18, default 18 = adults-only, the founder 2026-12-12). Keep it
+  /** Minimum age to join (NEXT_PUBLIC_AGORA_MIN_AGE, 13 or 18, default 18 = adults-only, the founder 2026-12-12). Keep it
    * equal to the API's AGORA_MIN_AGE. Only the Terms and Privacy pages state it; elsewhere it only hides wording
    * about younger members. */
   minAge: number;
@@ -31,10 +31,9 @@ function flag(v: string | undefined): boolean {
 }
 const trim = (u: string) => u.replace(/\/$/, "");
 
-/** 13..18; anything else (unset, not a whole number, out of range) is 18, so a typo can only make Agora stricter. */
+/** 13 or 18; anything else (unset, another number, not a number) is 18, so a typo can only make Agora stricter. */
 export function parseMinAge(v: string | undefined): number {
-  const n = Number((v ?? "").trim());
-  return Number.isInteger(n) && n >= 13 && n <= 18 && (v ?? "").trim() !== "" ? n : 18;
+  return (v ?? "").trim() === "13" ? 13 : 18;
 }
 
 /** Build-time values (Next inlines these literal references). Also used on the server for injection. */

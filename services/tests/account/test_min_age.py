@@ -30,8 +30,9 @@ def _run(db):
     return sideeffects.run_pending(db, due_before=utcnow() + timedelta(days=3650))
 
 
-@pytest.mark.parametrize(("raw", "want"), [(None, 18), ("18", 18), ("13", 13), ("16", 16), (" 13 ", 13),
-                                           ("12", 18), ("19", 18), ("0", 18), ("", 18), ("thirteen", 18)])
+@pytest.mark.parametrize(("raw", "want"), [(None, 18), ("18", 18), ("13", 13), (" 13 ", 13), ("14", 18),
+                                           ("16", 18), ("17", 18), ("12", 18), ("19", 18), ("0", 18), ("", 18),
+                                           ("013", 18), ("13.0", 18), ("thirteen", 18)])
 def test_min_age_setting_falls_back_to_18(monkeypatch, raw, want):
     if raw is None:
         monkeypatch.delenv("AGORA_MIN_AGE", raising=False)
@@ -171,3 +172,19 @@ def test_account_deletion_drops_the_hold(db, make_user, adults_only):
 
 def test_the_hold_job_is_scheduled():
     assert "account.apply_age_holds" in {name for name, _fn, _every in api.PERIODIC_JOBS}
+
+
+@pytest.mark.parametrize("between", ["14", "15", "16", "17"])
+def test_a_minimum_between_13_and_18_keeps_holds_and_refuses_younger_members(db, make_user, monkeypatch, between):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
+    kid = make_user("Kid", status="pending", adult_confirmed=False, keycloak_sub="kc-kid-" + between)
+    agegate.confirm_age(db, kid, date(2012, 6, 1), now=NOON)  # 14 under the open-from-13 rule
+    monkeypatch.setenv("AGORA_MIN_AGE", "18")
+    assert agehold.apply(db)["held"] == 1
+    monkeypatch.setenv("AGORA_MIN_AGE", between)  # read as 18: nothing is released
+    assert agehold.apply(db) == {"min_age": 18, "held": 0, "released": 0}
+    db.refresh(kid)
+    assert agehold.is_held(db, kid.id) and not kid.age_checked and kid.status == "pending"
+    other = make_user("Other", status="pending", adult_confirmed=False, keycloak_sub="kc-other-" + between)
+    with pytest.raises(agegate.AgeCheckError):
+        agegate.confirm_age(db, other, date(2009, 6, 1), now=NOON)  # 17

@@ -55,7 +55,7 @@ def purge_age_refusals(db: Session, now=None) -> dict[str, int]:
 
 
 def apply_age_holds(db: Session, now=None) -> dict:
-    """Job: hold 13-17 accounts while the minimum age is 18; release them when it goes back below 18 (agehold.py)."""
+    """Job: hold 13-17 accounts while the minimum age is 18; release them when it goes back to 13 (agehold.py)."""
     from . import agehold
 
     return agehold.apply(db)
