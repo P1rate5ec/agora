@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.db import cosine
 
+from . import answers as _answers
 from . import exposure as _exposure
 from . import fingerprint as _fp
 from . import service as _service
@@ -68,6 +69,7 @@ def export_user_data(db: Session, user_id: str) -> dict:
     return {
         # Only when the exposure cap is on: in how many members' lists the person appeared, per week (never whose).
         "shown_in_lists": {e.week: e.shown for e in shown},
+        "answers": _answers.export_for(db, user_id),
         "fingerprint": None if fp is None else {
             k: getattr(fp, k) for k in
             ("fields", "methods", "topics", "keywords", "goals", "languages", "career_stage", "n_works")
@@ -89,4 +91,5 @@ def delete_user_data(db: Session, user_id: str) -> None:
     db.execute(delete(CollisionOptIn).where(CollisionOptIn.user_id == user_id))
     db.execute(delete(Collision).where(or_(Collision.user_a == user_id, Collision.user_b == user_id)))
     _exposure.delete_for(db, user_id)
+    _answers.delete_for(db, user_id)
     db.flush()

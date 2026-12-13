@@ -118,6 +118,20 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
   goals and languages, never a person the viewer may see nothing of, empty for a viewer without a known identity
   and in classic mode. Open question in `colleagues.py`: a member whose account name their co-authors would not
   recognise is linked to their record by this list (and by the existing `known_colleague` label).
+- **Missing Volume shelf** (`missing.py`, `AGORA_MATCHING_MISSING_VOLUME=on`). One place in five (3rd, 8th, ...)
+  goes to a person with a need and offer fit in either direction: every word of an offer (a method, or an `offers`
+  answer) is among the other person's need words (their open questions, or a `wants` answer), and the seeker does
+  not list it already. Card `shelf: "missing_volume"`. Only people already in the ranker's candidate pool, same
+  hard rules, label fails closed. Not measurable on the publication test set (no needs there: lists identical).
+- **Card evidence** (`evidence.py`, `AGORA_MATCHING_EVIDENCE=on`, both rankers). Each card gets `evidence`: up to 4
+  `{kind, text}` reasons (`coauthors`, `methods`, `offers`, `wants`, `topics`, `fields`). Same fail-closed rules as
+  the `why` line; an answer to the matching questions is named only at level `shown`.
+- **Matching questions** (`answers.py`, `AGORA_MATCHING_QUESTIONS=on`, table `matching_answers`). Two optional
+  questions, `offers` ("What could you help someone with?") and `wants` ("What are you looking for?"), up to 8
+  answers of 80 characters each, moderated. Each list has a level chosen by the member: `shown` (used and may be
+  named on cards), `matching` (default: used, never shown or named), `off` (kept, not used). Read only by the
+  Missing Volume shelf and card evidence; never embedded, never sent to a language model; in the data export
+  (`answers`) and deleted with the account.
 
 Names (audit B9, matching side): cards, the saved list and Collision of the Week show `service.shown_name(visible)`,
 the `display_name` of the profile as the viewer may see it ("Member" when unknown or absent), never `User.display_name`
@@ -129,6 +143,9 @@ directly. The remaining gap is in `profile.service.filtered` (a hidden name fall
   (AI agents get an empty list; with the network ranker each item also has `shelf`)
 - `GET /colleagues?limit=10` -> `{items: [...]}`: same card shape with `shelf: "known_colleague"`; network ranker
   only, otherwise always empty (`colleagues.py`)
+- `GET /answers` -> the member's own `{enabled, offers, wants, levels: {offers, wants}, limits}` (`{enabled: false}`
+  when `AGORA_MATCHING_QUESTIONS` is off); `PUT /answers` `{offers?, wants?, levels?}` (humans only; 404 when off,
+  400 when moderation refuses the text). Nobody can read another member's answers through any route.
 - `POST /suggestions/{user_id}/save` | `/skip` (humans only; 400 self, 404 unknown/blocked)
 - `DELETE /suggestions/{user_id}/save` -> `{ok: true, saved: false}` (undo save; records `unsave`) and
   `DELETE /suggestions/{user_id}/skip` -> `{ok: true, skipped: false}` (undo skip: deletes the pair's skip outcomes, so

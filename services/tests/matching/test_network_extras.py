@@ -235,3 +235,101 @@ def test_colleagues_list_keeps_the_hard_rules_and_hides_hidden_profiles(db, make
     world.connections.clear()
     monkeypatch.setenv(coauthor_index.READ_ENV, "on")
     assert [c["user_id"] for c in colleagues.cards(db, ana.id)] == [col.id]  # same answer from the index
+
+
+# --- Missing Volume shelf and evidence on cards
+
+STATS = {"fields": ["Statistics"], "methods": ["bayesian hierarchical model", "survival analysis"], "topics": ["biostatistics"],
+         "bio": "Statistician building bayesian hierarchical model code for clinical trial survival analysis.",
+         "goals": ["collaborator"], "languages": ["en"]}
+MOUSE = {"fields": ["Neuroscience"], "methods": ["mouse model"], "topics": ["memory"],
+         "bio": "Neuroscientist studying memory with a mouse model.", "goals": ["collaborator"], "languages": ["en"]}
+
+
+def _lab(db, make_user, world, n_fill: int = 6):
+    """Ana (physicist) asks for a bayesian hierarchical model; Sta offers it; Mo only shares the word "model"."""
+    ana = _member(db, make_user, world, "Ana", PHYSICIST | {"open_questions": ["Who can fit a bayesian hierarchical model to tracking data?"]})
+    sta = _member(db, make_user, world, "Sta", STATS)
+    mo = _member(db, make_user, world, "Mo", MOUSE)
+    fill = [_member(db, make_user, world, f"F{i}", PHYSICIST if i % 2 else BIOLOGIST) for i in range(n_fill)]
+    world.matchable = None
+    _refresh(db, ana, sta, mo, *fill)
+    return ana, sta, mo, fill
+
+
+def test_missing_volume_is_off_by_default_and_then_takes_the_third_place(db, make_user, world, on, monkeypatch):
+    from agora.modules.matching import missing
+
+    ana, sta, mo, _ = _lab(db, make_user, world)
+    assert get_fingerprint(db, ana.id).needs  # open questions reach the fingerprint
+    before = service.suggestions(db, ana.id, limit=5)
+    assert not missing.enabled() and all(c["shelf"] != "missing_volume" for c in before)
+    assert sta.id not in [c["user_id"] for c in before[:3]]  # far in wording: not near the top by text
+    monkeypatch.setenv(missing.MV_ENV, "on")
+    after = service.suggestions(db, ana.id, limit=5)
+    assert (after[2]["user_id"], after[2]["shelf"]) == (sta.id, "missing_volume")
+    assert "bayesian hierarchical model, which you asked about" in after[2]["why"]
+    assert [c["user_id"] for c in after[:2]] == [c["user_id"] for c in before[:2]]  # the others keep their order
+    assert all(c["shelf"] != "missing_volume" for c in after if c["user_id"] == mo.id)  # "mouse model" is no match
+    assert len(after) == 5 and len({c["user_id"] for c in after}) == 5
+
+
+def test_missing_volume_works_from_the_other_side_and_keeps_hard_rules(db, make_user, world, on, monkeypatch):
+    from agora.modules.matching import missing
+
+    monkeypatch.setenv(missing.MV_ENV, "on")
+    ana, sta, _, _ = _lab(db, make_user, world)
+    cards = service.suggestions(db, sta.id, limit=5)  # Sta has what Ana asked about
+    assert [c["shelf"] for c in cards if c["user_id"] == ana.id] == ["missing_volume"]
+    world.block(sta.id, ana.id)
+    assert sta.id not in _ids(db, ana) and ana.id not in _ids(db, sta)
+
+
+def test_missing_volume_names_nothing_the_viewer_may_not_see(db, make_user, world, on, monkeypatch):
+    from agora.modules.matching import missing
+
+    monkeypatch.setenv(missing.MV_ENV, "on")
+    ana, sta, _, _ = _lab(db, make_user, world)
+    world.visible[sta.id] = {"career_stage": "postdoc"}  # methods are for matching only
+    card = next(c for c in service.suggestions(db, ana.id, limit=5) if c["user_id"] == sta.id)
+    assert card["shelf"] == "missing_volume" and "bayesian" not in str(card)
+    world.visible[sta.id] = {}  # nothing visible at all: no shelf label either
+    card = next(c for c in service.suggestions(db, ana.id, limit=5) if c["user_id"] == sta.id)
+    assert card["shelf"] == "same_shelf" and "bayesian" not in str(card)
+
+
+def test_place_gives_every_fifth_place_and_never_repeats():
+    from agora.modules.matching import missing
+
+    picks = [(f"p{i}", "same_shelf") for i in range(10)]
+    out = missing.place(picks, ["m1", "p4", "m2", "bad", "m3"], 10, lambda u: u != "bad")
+    assert [u for u, _ in out] == ["p0", "p1", "m1", "p2", "p3", "p4", "p5", "m2", "p6", "p7"]
+    assert dict(out)["p4"] == "missing_volume" and dict(out)["m2"] == "missing_volume" and dict(out)["p0"] == "same_shelf"
+    assert missing.place(picks, [], 10, lambda u: True) == picks
+    assert [u for u, _ in missing.place([], ["m1"], 3, lambda u: True)] == ["m1"]
+
+
+def test_evidence_is_off_by_default_and_lists_only_what_the_viewer_may_see(db, make_user, world, monkeypatch):
+    from agora.modules.matching import evidence
+
+    monkeypatch.delenv(network.MODE_ENV, raising=False)
+    ana = _member(db, make_user, world, "Ana", PHYSICIST | {"methods": [*PHYSICIST["methods"], "optical tweezers"],
+                                                          "open_questions": ["Who can fit a bayesian hierarchical model?"]},
+                  [_work("p1", "ana", "x1", "x2")])
+    bio = _member(db, make_user, world, "Bio", BIOLOGIST | {"methods": [*BIOLOGIST["methods"], "bayesian hierarchical model"],
+                                                           "open_questions": ["Looking for optical tweezers time"]},
+                  [_work("p2", "bio", "x1", "x2")])
+    _refresh(db, ana, bio)
+    assert "evidence" not in service.suggestions(db, ana.id)[0]
+    monkeypatch.setenv(evidence.EVIDENCE_ENV, "on")
+    items = service.suggestions(db, ana.id)[0]["evidence"]
+    kinds = [i["kind"] for i in items]
+    assert kinds == ["coauthors", "methods", "offers", "wants"] and len(items) <= evidence.MAX_ITEMS
+    assert items[0]["text"] == "You share 2 co-authors"
+    assert "bayesian hierarchical model, which you asked about" in items[2]["text"]
+    assert items[3]["text"] == "They asked about optical tweezers, which you work with"
+    world.visible[bio.id] = {"methods": ["single-particle tracking"]}  # one method shown, questions not
+    items = service.suggestions(db, ana.id)[0]["evidence"]
+    assert [i["kind"] for i in items] == ["coauthors", "methods"] and "tweezers" not in str(items)
+    world.visible[bio.id] = {}
+    assert service.suggestions(db, ana.id)[0]["evidence"] == []

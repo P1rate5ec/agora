@@ -50,7 +50,8 @@ coauthor_index.py).
 
 Further switches, all off by default and all network mode only: `AGORA_MATCHING_MUTUAL=on` mixes in the other
 person's view (mutual.py), `AGORA_MATCHING_EXPOSURE_CAP=<n>` makes a person who was already in n lists this week
-wait behind the others (exposure.py). The "people you already publish with" list is colleagues.py.
+wait behind the others (exposure.py), `AGORA_MATCHING_MISSING_VOLUME=on` gives one place in five to people with
+a need and offer fit (missing.py). The "people you already publish with" list is colleagues.py.
 """
 from __future__ import annotations
 
@@ -67,7 +68,7 @@ from sqlalchemy.orm import Session
 from agora.core.db import cosine, nearest
 from agora.core.embeddings import tokenize
 
-from . import coauthor_index, exposure, mutual, ranking
+from . import answers, coauthor_index, exposure, missing, mutual, ranking
 from .models import Fingerprint
 
 if TYPE_CHECKING:
@@ -324,6 +325,10 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
         picks += interleave([u for u in network_shelf if u in waiting and u not in taken],
                             [u for u in text_shelf if u in waiting and u not in taken], limit - len(picks),
                             allowed=reachable)
+    if missing.enabled():  # one place in five for people with a need and offer fit (missing.py)
+        pool = {uid: row[0] for uid, row in ranked.items()}
+        fit = missing.shelf(viewer, pool, z_sim, answers.given(db, [viewer.user_id, *pool]))
+        picks = missing.place(picks, fit, limit, reachable)
 
     if len(picks) < limit and colleagues:
         # Places nobody else can fill go to people the viewer already publishes with (strongest record first), and

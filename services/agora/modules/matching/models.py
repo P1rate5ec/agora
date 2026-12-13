@@ -68,6 +68,17 @@ class ExposureCounted(Base, IdMixin):
     week: Mapped[str] = mapped_column(String(16), default="")
 
 
+class Answers(Base, IdMixin, TimestampMixin):
+    """A member's answers to the two matching questions (answers.py). `levels`: offers/wants -> shown | matching | off."""
+
+    __tablename__ = "matching_answers"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    offers: Mapped[list] = mapped_column(JSONType, default=list)
+    wants: Mapped[list] = mapped_column(JSONType, default=list)
+    levels: Mapped[dict] = mapped_column(JSONType, default=dict)
+
+
 class Outcome(Base, IdMixin):
     """Every observed outcome of a suggestion. `features` is the ranking feature snapshot used by the learner."""
 

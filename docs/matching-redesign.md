@@ -158,12 +158,41 @@ network ranker is on); the mobile app does not show it yet.
 Open question for the founder, in `colleagues.py`: should a member be able to opt out of being recognised by their
 co-authors (matters for someone using an account name their co-authors would not know)?
 
+## Three pieces that need members' answers (added 2026-12-13, all off by default)
+
+None of these has an accuracy number, and none can get one from publication records: the test set has no open
+questions, needs or offers, so the shelf is empty there and every list is identical with the switches on (a test
+checks this). They need a rating test with design partners. What was checked is behaviour and privacy, by tests.
+
+### 5. Missing Volume shelf (`AGORA_MATCHING_MISSING_VOLUME=on`, network mode only)
+One place in five (the 3rd, 8th, 13th) goes to a person with a need and offer fit in either direction. A need
+matches an offer only when every word of the offer is among the need words ("statistical model" does not match
+"mouse model") and the seeker does not already list it. People where it fits both ways come first. Limits: it only
+looks at the ranker's candidate pool (nearest by text plus network links), so a far-away person with the exact
+offer is not found yet (a needs index would fix that); and a viewer without known author identity gets the classic
+ranking, so the shelf does not reach them.
+
+### 6. Evidence on cards (`AGORA_MATCHING_EVIDENCE=on`, both rankers)
+Each card carries up to four separate reasons (shared co-authors, shared methods, what they offer that you asked
+about, what they asked about that you work with, shared topics, a different field). The web card lists them under
+"Why you match". Nothing is named that the viewer could not read on the person's profile, except an answer its
+owner chose to show.
+
+### 7. Two matching questions with a three-way choice (`AGORA_MATCHING_QUESTIONS=on`)
+"What could you help someone with?" and "What are you looking for?", asked in a section of the web Discover page.
+Per question the member picks: show on my match cards / use for matching only (the default) / keep but do not use.
+A matching-only answer can put two people on each other's Missing Volume shelf, which tells each that some need
+and offer fit, never which one; the page says so next to the choice. Of the ten questions in the design, these
+two are built; importance per wish, the "how far afield" dial and the example cards are not. They live in the
+matching module's own table, so the profile and its four visibility levels are untouched.
+
 ## Next steps (design doc: project thread "Find a better way to match researchers")
 
 1. Show the "people you already publish with" list in the mobile app (web: done); whole-term need/offer matching in
    the score (today: card text only, network mode only).
-2. Missing Volume shelf from new offer/need questions with a shared vocabulary; per-answer privacy choice
-   (shown / used for matching only / not used).
+2. Missing Volume: a needs index (reach beyond the candidate pool), a shared vocabulary for offers and needs, the
+   shelf for members without author identity; the remaining questions (importance, "how far afield", example
+   cards); the questions in onboarding and in the mobile app.
 3. Decide which of the four switches above go on (test server first); make both-direction scoring
    cheaper at scale (a vector index or a stored neighbour list); newcomer slots.
 4. Wider offline test (3 fields incl. one outside the hard sciences, about 2,000 authors each), then a blind
