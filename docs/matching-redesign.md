@@ -109,8 +109,8 @@ written in numpy (`lab6.py`: it reproduces the real ranker's accuracy, 0.296 aga
 about 270 people per slice taken as a viewer once; the real code path was then run for accuracy (`lab7.py`).
 
 ### 1. Co-author index table (`AGORA_MATCHING_COAUTHOR_INDEX=on`)
-Same answers as the scan, by construction and by test; every list on the test set must be identical through the
-real code path (`lab7.py`; that run was still going when this was written, result in the pull request).
+Same answers as the scan, by construction and by test; through the real code path all 624 lists on the test set
+are identical, person for person and place for place (`lab7.py`).
 Speed, on Postgres with 20,000 made-up members of about 59 co-author keys each (a dense worst case: nearly
 everyone shares someone with everyone): scan 1,117 ms per viewer (median of 20), index 126 ms. The migration filled
 1.17 million index rows from those fingerprints in about a minute. Not measured: a real member base.
@@ -125,7 +125,13 @@ everyone shares someone with everyone): scan 1,117 ms per viewer (median of 20),
 
 The whole-list forms need every member's view of every other member on each request, which production cannot
 afford; the built form is the cheapest one that kept most of the effect (`lab6b.py` compares nine).
-Real code path (`lab7.py`): still running when this was written; result in the pull request.
+Real code path (`lab7.py`, recall@10, then recall@20):
+- network ranker as merged: 0.291 [0.237, 0.355], 0.426
+- both directions with the co-author index (text and network shelves): 0.299, +0.008 [-0.010, +0.024], 0.441
+- both directions without the index (text shelf only): 0.290, -0.001 [-0.008, +0.005], 0.432
+
+The real path agrees with the offline model (+0.008 in both). Without the index the switch does nothing useful
+for accuracy, so turn the two on together.
 Reading: accuracy does not get worse and may get slightly better (the gain is not significant); the clear effect
 is fairness: about half as many people are shown to nobody.
 Cost: up to 30 extra vector queries per suggestions call. On Postgres with 20,000 made-up members and no vector

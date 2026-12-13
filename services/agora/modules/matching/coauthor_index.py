@@ -7,7 +7,8 @@ shares a co-author with me and who lists one of my own author keys", from two in
 The rows are written with every fingerprint (`sync`, called by `fingerprint.refresh`), whatever the switch says.
 Reading from them is OFF unless `AGORA_MATCHING_COAUTHOR_INDEX=on`: fingerprints written before the table existed
 have no rows until the migration's backfill (or `rebuild`) has run, and a half-filled index would silently drop
-people from the network shelf. The answers are identical to the scan (tests/matching/test_coauthor_index.py).
+people from the network shelf. The answers are identical to the scan (tests/matching/test_network_extras.py;
+blank keys are not indexed).
 """
 from __future__ import annotations
 

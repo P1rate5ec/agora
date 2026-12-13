@@ -105,7 +105,8 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
   re-ordered with the other person's view mixed in at half weight: on the text shelf, where the viewer stands
   among that person's 50 nearest members (one vector query per person); on the network shelf, the share of that
   person's whole co-author weight the viewer accounts for (needs the co-author index; without it that shelf keeps
-  its order). Nobody is added or removed, nothing is stored, and the other view is never returned.
+  its order). Nobody is added or removed, nothing is stored, and the other view is never returned. Turn it on
+  together with the index: measured without it, accuracy does not move.
 - **Exposure cap** (`exposure.py`, `AGORA_MATCHING_EXPOSURE_CAP=<n>`, 0 = off, suggested 20). A person who was
   already in n members' lists this ISO week waits behind everyone who was not; they still appear when a list
   cannot be filled without them. Stored: `matching_exposure` (person, week, one count: never who saw them) and
