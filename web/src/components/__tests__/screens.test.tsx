@@ -45,12 +45,12 @@ describe("Discover screen", () => {
   it("shows the Collision of the Week and removes a skipped card", async () => {
     const user = userEvent.setup();
     render(<><Toaster /><DiscoverPage /></>);  // skip feedback is an undo toast
-    expect(await screen.findByText(/Collision of the week/i)).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: /Collision of the week/i })).toBeInTheDocument();
     const cards = await screen.findAllByRole("article");
-    expect(cards.length).toBe(2); // the Collision of the Week person is not also in the queue
+    expect(cards.length).toBe(3); // every suggestion, in the API's order; the weekly person is badged, not removed
     await user.click(screen.getAllByRole("button", { name: "Skip" })[0]!);
     expect(await screen.findByText(/Skipped/)).toBeInTheDocument();
-    expect(screen.getAllByRole("article").length).toBe(1);
+    expect(screen.getAllByRole("article").length).toBe(2);
   });
 });
 

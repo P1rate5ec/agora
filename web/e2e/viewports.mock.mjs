@@ -152,6 +152,75 @@ for (const width of WIDTHS) {
   await context.close();
 }
 
+// ---------------------------------------------------------------- 1b. Discover on phones: the best match is reachable
+// D1: at 360x740, 390x844 and 430x932 the first suggestion card, its "Why you match" line and its Skip / Connect
+//     buttons sit fully inside the viewport and above the bottom nav, with no scrolling (the weekly intro comes after it);
+// D2: the cards keep the API's order at every width (the phone list equals the desktop grid);
+// D3: skipping the top card does not move what is below the stack (no layout shift), and Undo brings the card back;
+// D4: Saved for later is one tap from the top of the screen.
+{
+  const orderAt = async (width, height) => {
+    const context = await browser.newContext({ bypassCSP: true, viewport: { width, height }, isMobile: width <= 860, hasTouch: width <= 860, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    await open(page, "/discover?mockState=off");
+    const list = page.getByRole("button", { name: "Show as list" });
+    if (await list.isVisible().catch(() => false)) await list.click();
+    const names = await page.locator(".dc-card .dc-name").allTextContents();
+    await context.close();
+    return names;
+  };
+  const desktop = await orderAt(1280, 900);
+  for (const [width, height] of [[360, 740], [390, 844], [430, 932]]) {
+    const problems = [];
+    const context = await browser.newContext({ bypassCSP: true, viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    try {
+      await open(page, "/discover?mockState=off");
+      await page.locator(".dc-card").first().waitFor();
+      const m = await page.evaluate(() => {
+        const card = document.querySelector(".dc-card:not(.is-behind)");
+        const nav = document.querySelector(".bottom-nav");
+        const limit = Math.min(window.innerHeight, nav && nav.getBoundingClientRect().height ? nav.getBoundingClientRect().top : Infinity);
+        const box = (sel) => { const el = card?.querySelector(sel); return el ? el.getBoundingClientRect() : null; };
+        const parts = { card: card?.getBoundingClientRect(), why: box(".dc-why"), skip: box(".dc-acts .dc-act"), connect: box(".dc-connect-btn") };
+        return { scrollY: window.scrollY, limit, parts: Object.fromEntries(Object.entries(parts).map(([k, r]) => [k, r ? { top: r.top, bottom: r.bottom } : null])) };
+      });
+      if (m.scrollY > 0) problems.push(`D1 page scrolled on load (${m.scrollY})`);
+      for (const [k, r] of Object.entries(m.parts)) {
+        if (!r) problems.push(`D1 first card has no ${k}`);
+        else if (r.top < 0 || r.bottom > m.limit + 0.5) problems.push(`D1 first card ${k} ${Math.round(r.top)}..${Math.round(r.bottom)} not within 0..${Math.round(m.limit)}`);
+      }
+      const saved = page.getByRole("button", { name: /^Saved for later/ });
+      const sb = await saved.boundingBox();
+      if (!sb || sb.y + sb.height > m.limit) problems.push("D4 no Saved for later button above the fold");
+      const phone = await orderAt(width, height);
+      if (JSON.stringify(phone) !== JSON.stringify(desktop)) problems.push(`D2 order ${phone.join(", ")} differs from desktop ${desktop.join(", ")}`);
+      // D3: skip the top card; what follows the stack must not move.
+      const below = page.locator(".dc-left");
+      const y0 = (await below.boundingBox())?.y;
+      const first = (await page.locator(".dc-card:not(.is-behind) .dc-name").textContent())?.trim();
+      await page.locator(".dc-card:not(.is-behind)").getByRole("button", { name: "Skip" }).click();
+      await page.getByText(`Skipped ${first}.`).first().waitFor();
+      await page.waitForTimeout(400);
+      const y1 = (await below.boundingBox())?.y;
+      if (y0 === undefined || y1 === undefined) problems.push("D3 no line under the stack");
+      else if (Math.abs(y1 - y0) > 1) problems.push(`D3 content under the stack moved ${Math.round(y1 - y0)}px after Skip`);
+      await page.getByRole("button", { name: "Undo" }).click();
+      await page.waitForTimeout(400);
+      const back = (await page.locator(".dc-card:not(.is-behind) .dc-name").textContent())?.trim();
+      if (back !== first) problems.push(`D3 Undo did not bring ${first} back to the top (top is ${back})`);
+      await saved.click();
+      await page.waitForTimeout(700);
+      const focused = await page.evaluate(() => document.activeElement?.id);
+      if (focused !== "saved-h") problems.push(`D4 Saved for later did not move to the saved list (focus on ${focused})`);
+    } catch (e) {
+      problems.push(String(e.message || e).split("\n")[0]);
+    }
+    report(`discover ${width}x${height}`, problems);
+    await context.close();
+  }
+}
+
 // ---------------------------------------------------------------- 2. focus visible and reduced motion
 for (const width of [390, 1280]) {
   const touch = width <= 860;

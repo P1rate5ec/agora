@@ -1,18 +1,16 @@
 "use client";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { notifications, profile } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { Async } from "@/components/ui";
 import { FeedLinkCard } from "@/components/FeedLink";
 import { FeedSettingsSection } from "@/components/feed/FeedSettings";
-import { CodePrefsSection } from "@/components/CodePrefs";
 import { Glyph } from "@/components/Glyph";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { ReputationSettingsSection } from "@/components/Reputation";
 import { AccessibilitySection } from "@/components/a11y/AccessibilitySection";
 import { LanguageSection } from "@/components/a11y/LanguageSection";
 import { SecuritySection } from "@/components/security/SecuritySection";
-import { VaultRecoverySection } from "@/components/vault/KeyBackup";
 import { SafetySection } from "@/components/safety/SafetySection";
 import { NotificationExtrasSection } from "@/components/notifications/NotificationControls";
 import { PrivacyCheckup } from "@/components/privacy/PrivacyCheckup";
@@ -26,6 +24,12 @@ import { useT } from "@/lib/i18n";
 import { AiSettingsCard, NotifSection, PrivacySection } from "./SettingsForms";
 import { RowList, SettingsRow } from "./Rows";
 import type { SectionId } from "./sections";
+import { Skeleton } from "@/components/kit";
+
+// Rarely opened and heavy: vault recovery (key backup) and the code-block look (with its live preview) load on demand.
+const VaultRecoverySection = lazy(() => import("@/components/vault/KeyBackup").then((m) => ({ default: m.VaultRecoverySection })));
+const CodePrefsSection = lazy(() => import("@/components/CodePrefs").then((m) => ({ default: m.CodePrefsSection })));
+const later = <Skeleton variant="field" count={2} />;
 
 /** The OAuth return of "Connect your feed" lands on /settings?feed=linked|error(&reason=). */
 function useFeedResult(): { feed: string; reason?: string } | null {
@@ -44,7 +48,7 @@ function Account() {
     <>
       <SecuritySection />
       <FeedLinkCard result={result} />
-      <WhenEnabled module="vault"><VaultRecoverySection /></WhenEnabled>
+      <WhenEnabled module="vault"><Suspense fallback={later}><VaultRecoverySection /></Suspense></WhenEnabled>
     </>
   );
 }
@@ -84,7 +88,7 @@ function Appearance() {
       </section>
       <LanguageSection />
       <AccessibilitySection />
-      <CodePrefsSection />
+      <Suspense fallback={later}><CodePrefsSection /></Suspense>
     </>
   );
 }

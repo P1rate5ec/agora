@@ -350,7 +350,7 @@ export const en = {
 
   // Settings
   // For you and Home feed settings
-  "home.followingNote": "Newest first, from people you follow. Nothing here is ranked.",
+  "home.followingNote": "Newest first. Nothing here is ranked.",
   "fy.why": "Why this post?",
   "fy.note": "Picked for you from your research profile and your network.",
   "fy.cold": "For you gets better once your profile says what you work on.",

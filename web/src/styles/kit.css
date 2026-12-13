@@ -10,6 +10,15 @@
 @media (hover: hover) and (pointer: fine) {
   a.card:hover, .card.is-link:hover { transform: translateY(-1px); }
 }
+/* Rows (lists, settings, sheets, search): a wash while pressed, no scale (a row is too wide to shrink). Pressing a
+   button inside the row presses only that button. `.press-row` gives any other row the same feedback. */
+.press-row, .kit-action-item, .st-row, .rq-conn, .dc-saved-row, .q-card, .sr-row, .help-row {
+  -webkit-tap-highlight-color: transparent; transition: background-color var(--dur-fast) var(--ease-standard); }
+:is(.press-row, .kit-action-item, .st-row, .rq-conn, .dc-saved-row, .q-card, .sr-row, .help-row):active:not(:has(button:active, .btn:active, .kit-icon-btn:active)):not(:disabled) {
+  background-color: color-mix(in srgb, var(--text) 7%, transparent); }
+/* Skeleton to content: the content fades in where the placeholder was (opacity only, so nothing moves). */
+.kit-reveal { animation: kit-reveal 200ms var(--ease-out); }
+@keyframes kit-reveal { from { opacity: 0; } }
 
 /* ---- Skeleton ---- */
 .kit-sk-group { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -79,7 +88,7 @@
 .kit-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2);
   padding: var(--space-7) var(--space-4); max-width: 46ch; margin: 0 auto; }
 .kit-empty-glyph { color: var(--glyph-dim); margin-bottom: var(--space-2); }
-.kit-empty-title { margin: 0; font-size: 17px; letter-spacing: -0.02em; color: var(--text); }
+.kit-empty-title { margin: 0; font-size: 17px; letter-spacing: -0.02em; color: var(--text); overflow-wrap: anywhere; }
 .kit-empty-text { margin: 0; color: var(--muted); font-size: 14px; }
 .kit-empty-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-3); }
 .kit-empty-compact { padding: var(--space-5) var(--space-3); }
@@ -118,7 +127,7 @@
 .kit-sheet { position: relative; display: flex; flex-direction: column; width: 100%; max-height: 90vh; max-height: 90dvh;
   background: var(--surface-raised); color: var(--text); border: 1px solid var(--line-2); border-bottom: 0;
   border-radius: var(--radius-xl) var(--radius-xl) 0 0; box-shadow: var(--elev-3); outline: none;
-  padding-bottom: var(--safe-bottom); animation: kit-sheet-in var(--dur-slow) var(--ease-sheet);
+  padding-bottom: var(--safe-bottom); animation: kit-sheet-in var(--dur-medium) var(--ease-sheet);
   transition: transform var(--dur-medium) var(--ease-sheet); }
 .kit-sheet-full { height: calc(100dvh - var(--safe-top) - var(--space-4)); max-height: none; }
 .kit-sheet-head { position: relative; display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-4) var(--space-2) var(--space-2) var(--space-5);
@@ -180,6 +189,12 @@
 .kit-toast-warning { border-left: 4px solid var(--warning); }
 .kit-toast-error { border-left: 4px solid var(--danger); }
 @keyframes kit-toast-in { from { opacity: 0; transform: translateY(12px); } }
+/* Leaving (dismissed, timed out or replaced): a copy fades down in place while the next one rises (Toast.tsx). */
+.kit-toast-ghosts { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: inherit;
+  padding: inherit; pointer-events: none; }
+.kit-toast.is-leaving { animation: kit-toast-out 180ms var(--ease-in) forwards; pointer-events: none; }
+.kit-toast.is-leaving .kit-toast-action { display: inline-flex; align-items: center; }
+@keyframes kit-toast-out { to { opacity: 0; transform: translateY(8px); } }
 @media (min-width: 861px) {
   .kit-toaster:not([data-over-sheet]) { left: auto; right: var(--space-5); bottom: var(--space-5); align-items: flex-end; width: 420px; padding: 0; }
 }
@@ -196,7 +211,7 @@
 @keyframes kit-spin { to { transform: rotate(360deg); } }
 
 /* ---- Pop (like / save) ---- */
-.kit-pop { animation: kit-pop 360ms var(--ease-spring); }
+.kit-pop { animation: kit-pop 240ms var(--ease-spring); }
 @keyframes kit-pop { 0% { transform: scale(1); } 40% { transform: scale(1.28); } 100% { transform: scale(1); } }
 
 /* ---- Page fade (functional; the shell uses the Web Animations API, this class is for screens that want it in CSS) ---- */
@@ -205,12 +220,12 @@
 
 /* ---- Reduced motion: no transforms or keyframes at all (A6). globals.css shortens durations; this removes them. ---- */
 @media (prefers-reduced-motion: reduce) {
-  :root:not([data-motion="allow"]) :is(.kit-sk, .kit-fab, .kit-scrim, .kit-sheet, .kit-toast, .kit-pop, .kit-fade-in, .kit-ptr-spinner),
+  :root:not([data-motion="allow"]) :is(.kit-sk, .kit-fab, .kit-scrim, .kit-sheet, .kit-toast, .kit-pop, .kit-fade-in, .kit-ptr-spinner, .kit-reveal),
   :root:not([data-motion="allow"]) .kit-sk::after { animation: none !important; }
   :root:not([data-motion="allow"]) :is(.btn, .kit-icon-btn, .press, a.card, .kit-fab, .bottom-nav a, .nav a):active { transform: none !important; }
 @media (hover: hover) { :root:not([data-motion="allow"]) a.card:hover { transform: none !important; } }
 }
-:root[data-motion="reduce"] :is(.kit-sk, .kit-fab, .kit-scrim, .kit-sheet, .kit-toast, .kit-pop, .kit-fade-in, .kit-ptr-spinner),
+:root[data-motion="reduce"] :is(.kit-sk, .kit-fab, .kit-scrim, .kit-sheet, .kit-toast, .kit-pop, .kit-fade-in, .kit-ptr-spinner, .kit-reveal),
 :root[data-motion="reduce"] .kit-sk::after { animation: none !important; }
 :root[data-motion="reduce"] :is(.btn, .kit-icon-btn, .press, a.card, .kit-fab, .bottom-nav a, .nav a):active { transform: none !important; }
 @media (hover: hover) { :root[data-motion="reduce"] a.card:hover { transform: none !important; } }
