@@ -402,7 +402,7 @@ services:
   zulip:
     <<: *restart
     # [verified 2026-12-12] 12.6-0 (security release, 2026-12-08, blog.zulip.com/2026/12/08/zulip-server-12-6-security-release/) is the newest 12.x; pulled from ghcr.io, image label version=12.6-0, digest = the index digest. Tags are fully pinned, no floating tags. 12.5 made OIDC logins use PKCE (our Keycloak client accepts it).
-    image: ghcr.io/zulip/zulip-server:12.6-0@sha256:164499fb203de01ef3facd7acbf4c1e4104b2a86f4fa64923971164f55406e33
+    image: ghcr.io/zulip/zulip-server:13.5-0@sha256:1c928100b3e7744ab34da01418dbf8529a2403188ad4d7e1c5bc20792cf95fa6
     profiles: [chat, all]
     depends_on: [zulip-db, zulip-memcached, zulip-rabbitmq, zulip-redis]
     env_file: [./zulip/zulip.env]
