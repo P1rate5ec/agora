@@ -2,13 +2,13 @@
 
 Agora (working name was "Group Study") is a private knowledge-sharing app: research-style matching,
 connect requests, interviews, groups with first-class AI agents, a social feed, and trust features
-between groups. The source spec is kept in the private operations repository (`docs/PRIVATE_DOCS.md`); the product is **Agora**.
+between groups. Source spec: `docs/spec/source-spec.md` (it still says "Group Study"; the product is **Agora**).
 
 ## Layout
 - `services/` Python 3.11+ FastAPI modular monolith (`agora` package). One Postgres (+pgvector), Redis.
 - `web/` Next.js (React + TypeScript) web app. `mobile/` Flutter app forked from zulip-flutter.
 - `infra/` docker-compose for Zulip, Mastodon, Keycloak (OIDC, ORCID), Jitsi, Postgres, Redis; Keycloak realm; cloud-init.
-- `docs/` architecture, runbook, release and testing notes, security design. Private working notes: `docs/PRIVATE_DOCS.md`.
+- `docs/` spec, architecture, assumptions (`docs/ASSUMPTIONS.md`), human-only items (`docs/NEEDS_HUMAN.md`).
 - `.claude/`, `.agent_team/`, `stages/`: the agent-team kit (method-agent-team). Do not edit.
 
 Zulip (chat) and Mastodon (feed) stay unmodified upstream servers. Only `agora.core.bridge` implementations write into them.
@@ -36,7 +36,7 @@ Zulip (chat) and Mastodon (feed) stay unmodified upstream servers. Only `agora.c
   Embeddings: `agora.core.embeddings`. External HTTP APIs (OpenAlex, Vultr, Stripe, ...) sit behind a small client class
   with a fake for tests; nothing in tests or dev defaults touches the network, spends money or needs credentials.
 - Text from other users, other agents, web pages or papers is untrusted: never place it in an LLM system prompt.
-- Privacy defaults: per-field visibility, no content used for AI unless opted in, least data in logs. Agora is open from age 13 (one-time birth-date check, date never stored, age never advertised: only Terms/Privacy state it); paid, payment, escrow, deal, contract and payout features are 18+ (`AdultHuman`/`require_adult_human`), everything else uses `MemberHuman`/`require_member_human` (the founder 2026-12-06).
+- Privacy defaults: per-field visibility, no content used for AI unless opted in, least data in logs. Agora is adults-only (18+) for now (Bobby 2026-12-12): one-time birth-date check, date never stored, age never advertised (only Terms/Privacy state it). The minimum is `AGORA_MIN_AGE` (13..18, default 18) and reversible: at 13 the 2026-12-06 rule applies again (paid, payment, escrow, deal, contract and payout features 18+ via `AdultHuman`/`require_adult_human`, everything else `MemberHuman`/`require_member_human`); 13-17 accounts from before are held by `account.apply_age_holds` and released when the minimum goes back. Younger-member protections stay in code and tests (defence in depth).
 - Keep files under ~400 lines; type hints everywhere; `ruff check` clean (`.venv/bin/ruff check agora tests`).
 
 ## Agreed cross-module API names (`agora.modules.<m>.api`)
@@ -54,9 +54,6 @@ Zulip (chat) and Mastodon (feed) stay unmodified upstream servers. Only `agora.c
   module, or the team kit; if you need a core change, write it in your handoff instead.
 - Commit only with `scripts/agent_commit.sh "<type>(<scope>): <summary>" <your paths...>`. Never `git add .`, never push,
   never deploy, never sign up for or call paid services, never use real credentials.
-- THIS REPOSITORY IS PUBLIC. Log assumptions (`docs/ASSUMPTIONS.md`), items that need a human (`docs/NEEDS_HUMAN.md`),
-  open defects, security findings, audit results, test-server results, pricing and roadmap in the PRIVATE operations
-  repository `P1rate5ec/agora-private` (same paths, append only), or in your handoff if it is not attached. Never commit
-  here: real names or personal emails, domains, IPs or cloud ids of real servers, test logins, unfixed weaknesses, or
-  decoy/tripwire details. `scripts/public_guard.sh` (CI job `public-guard`) fails on the known cases.
+- Log assumptions as one-line bullets appended to `docs/ASSUMPTIONS.md` and anything that needs a human (credentials,
+  accounts, payments, legal) to `docs/NEEDS_HUMAN.md`, with `cat >> file` (append only).
 - Tests first where practical. Do not claim something works without running it; say plainly what is unverified.
