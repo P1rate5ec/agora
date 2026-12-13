@@ -109,7 +109,7 @@ def test_code_single_use_pkce_and_client_checks(client, make_user):
     again = client.post("/v1/byoagent/oauth/token", data={"grant_type": "authorization_code", "code": code, "client_id": cid,
                                                           "code_verifier": verifier})
     assert again.status_code == 400 and again.json()["error"] == "invalid_grant"
-    # wrong verifier burns the code
+    # a wrong verifier (or client, or redirect_uri) is refused and leaves the code usable by its rightful client
     v, ch = pkce()
     r = authorize(client, cid, ch)
     req_id = parse_qs(urlparse(r.headers["location"]).query)["request"][0]
@@ -118,9 +118,19 @@ def test_code_single_use_pkce_and_client_checks(client, make_user):
     bad = client.post("/v1/byoagent/oauth/token", data={"grant_type": "authorization_code", "code": code2, "client_id": cid,
                                                         "code_verifier": "x" * 50})
     assert bad.json()["error"] == "invalid_grant"
+    other = client.post("/v1/byoagent/oauth/token", data={"grant_type": "authorization_code", "code": code2,
+                                                          "client_id": "someone-else", "code_verifier": v})
+    assert other.json()["error"] == "invalid_grant"
+    wrong_cb = client.post("/v1/byoagent/oauth/token", data={"grant_type": "authorization_code", "code": code2,
+                                                             "client_id": cid, "code_verifier": v,
+                                                             "redirect_uri": "https://evil.example/cb"})
+    assert wrong_cb.json()["error"] == "invalid_grant"
     good = client.post("/v1/byoagent/oauth/token", data={"grant_type": "authorization_code", "code": code2, "client_id": cid,
                                                          "code_verifier": v})
-    assert good.status_code == 400  # already burned
+    assert good.status_code == 200 and good.json()["access_token"]
+    replay = client.post("/v1/byoagent/oauth/token", data={"grant_type": "authorization_code", "code": code2,
+                                                           "client_id": cid, "code_verifier": v})
+    assert replay.status_code == 400  # single use
 
 
 def test_authorize_rejections(client):

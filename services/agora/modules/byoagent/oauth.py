@@ -328,17 +328,13 @@ def exchange_code(db: Session, form: dict[str, str]) -> dict:
     if not code:
         raise OAuthError("invalid_grant", "code is invalid, used or expired")
     code_hash = service._hash(code)
-    # Consume first, atomically: exactly one concurrent exchange can flip approved -> used (row lock on Postgres,
-    # write lock on SQLite); every other one sees rowcount 0. Single use whatever happens next.
-    won = db.execute(update(OAuthRequest).where(OAuthRequest.code_hash == code_hash, OAuthRequest.status == "approved")
-                     .values(status="used").execution_options(synchronize_session=False)).rowcount == 1
     req = db.execute(select(OAuthRequest).where(OAuthRequest.code_hash == code_hash)
                      .execution_options(populate_existing=True)).scalar_one_or_none()
-    if not won:
+    if req is None or req.status != "approved":
         if req is not None and req.status == "used" and req.family_id:
             revoke_family(db, req.family_id)  # RFC 6749 4.1.2: a replayed code revokes what it issued
         raise OAuthError("invalid_grant", "code is invalid, used or expired")
-    assert req is not None
+    # Validate before consuming, so a request with the wrong client, redirect_uri or verifier leaves the code usable.
     if service._aware(req.expires_at) <= utcnow():
         raise OAuthError("invalid_grant", "code is invalid, used or expired")
     if client_id != req.client_id:
@@ -350,6 +346,13 @@ def exchange_code(db: Session, form: dict[str, str]) -> dict:
     resource = form.get("resource", "").rstrip("/")
     if resource and resource not in accepted_resources():
         raise OAuthError("invalid_target", "resource is not this MCP server")
+    # Then consume atomically: exactly one concurrent exchange can flip approved -> used (row lock on Postgres, write
+    # lock on SQLite); every other one sees rowcount 0 and fails. Single use whatever happens next.
+    won = db.execute(update(OAuthRequest).where(OAuthRequest.id == req.id, OAuthRequest.status == "approved")
+                     .values(status="used").execution_options(synchronize_session=False)).rowcount == 1
+    if not won:
+        raise OAuthError("invalid_grant", "code is invalid, used or expired")
+    req.status = "used"
     agent = db.get(ByoAgent, req.agent_id or "")
     grant = current_grant(db, None, req.owner_id or "", req.client_id, req.agent_id or "", None)
     if agent is None or grant is None:
