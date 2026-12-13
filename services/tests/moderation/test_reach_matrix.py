@@ -260,7 +260,83 @@ def feed_suggestion(c: Ctx, prepare: bool) -> bool:
     return c.target.id in [p.get("user_id") for p in r.json()["people"]]
 
 
+def _chat_list(c: Ctx) -> str:
+    r = c.client.get("/v1/chat/conversations", headers=auth(c.viewer))
+    assert r.status_code == 200, r.text
+    return r.text
+
+
+def chat_dm(c: Ctx, prepare: bool) -> bool:
+    """An existing direct chat with the target: no row (name, avatar link, preview, unread) once they are unreachable."""
+    from agora.core.bridge import get_chat_bridge
+
+    if prepare:
+        chat = get_chat_bridge()
+        dm = chat.open_dm([c.viewer.zulip_user_id, c.target.zulip_user_id], "hello")
+        chat.send_as_user(c.target.zulip_user_id, dm, "kelp tanks at 18C")
+        assert NAME in _chat_list(c), "setup: listed while ordinary"
+        return False
+    text = _chat_list(c)
+    return NAME in text or c.target.id in text or "kelp tanks" in text
+
+
+def chat_group_preview(c: Ctx, prepare: bool) -> bool:
+    """The group conversation stays; the target's latest message shows neither their name nor its text."""
+    from agora.core.bridge import get_chat_bridge
+    from agora.core.sideeffects import drain
+
+    if prepare:
+        g = core.create_group(c.db, "Kelp lab", c.viewer.id, [c.target.id])
+        drain(c.db)
+        c.db.commit()
+        get_chat_bridge().send_as_user(c.target.zulip_user_id, g.zulip_channel_id, "kelp tanks at 18C", topic="t")
+        assert NAME in _chat_list(c), "setup: shown while ordinary"
+        return False
+    text = _chat_list(c)
+    return NAME in text or "kelp tanks" in text
+
+
+def group_member_list(c: Ctx, prepare: bool) -> bool:
+    if prepare:
+        c.data["g"] = core.create_group(c.db, "Kelp lab", c.viewer.id, [c.target.id]).id
+        c.db.commit()
+        return False
+    r = c.client.get(f"/v1/groups/{c.data['g']}/members", headers=auth(c.viewer))
+    assert r.status_code == 200, r.text
+    return c.target.id in [m["user_id"] for m in r.json()]
+
+
+def notification_name(c: Ctx, prepare: bool) -> bool:
+    """A notification the target caused earlier: no name, actor or id once they are unreachable."""
+    if prepare:
+        from agora.core.notify import notify
+
+        notify(c.db, c.viewer.id, "connect_request", "New connect request", f"{NAME} would like to connect.",
+               {"request_id": "r1", "from_user_id": c.target.id})
+        c.db.commit()
+        return False
+    r = c.client.get("/v1/notifications", headers=auth(c.viewer))
+    assert r.status_code == 200, r.text
+    return NAME in r.text or c.target.id in r.text
+
+
+def feed_home_post(c: Ctx, prepare: bool) -> bool:
+    """A post by someone the viewer follows: not on the viewer's home feed once the author is unreachable."""
+    if prepare:
+        c.social.follow(c.viewer.mastodon_account_id, c.target.mastodon_account_id)
+        c.data["sid"] = c.social.post_status(c.target.mastodon_account_id, "kelp tanks at 18C")
+        return False
+    r = c.client.get("/v1/feed/home", headers=auth(c.viewer))
+    assert r.status_code == 200, r.text
+    return c.data["sid"] in [i.get("id") for i in r.json()["items"]]
+
+
 FEATURES: dict[str, Callable[[Ctx, bool], bool]] = {
+    "chat_dm": chat_dm,
+    "chat_group_preview": chat_group_preview,
+    "group_member_list": group_member_list,
+    "notification_name": notification_name,
+    "feed_home_post": feed_home_post,
     "connect_request": connect_request,
     "accept_request": accept_request,
     "group_invite": group_invite,
