@@ -12,6 +12,10 @@ updates:
     directory: /services
     schedule: {interval: weekly}
   - package-ecosystem: docker
+    directory: /web
+    schedule: {interval: weekly}
+  # infra/ has compose files, not Dockerfiles: the docker ecosystem found nothing there and failed every run.
+  - package-ecosystem: docker-compose
     directory: /infra
     schedule: {interval: weekly}
   - package-ecosystem: github-actions
