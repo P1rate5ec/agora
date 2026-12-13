@@ -43,13 +43,17 @@ def skip_days() -> int:
         return 90
 
 
-def _skipped_and_saved(db: Session, user_id: str) -> set[str]:
+def skipped_ids(db: Session, user_id: str) -> set[str]:
+    """People the member skipped within `skip_days()` (kept out of suggestions and the Collision card)."""
     since = utcnow() - timedelta(days=skip_days())
-    skipped = db.execute(
+    return set(db.execute(
         select(Outcome.other_id).where(Outcome.user_id == user_id, Outcome.kind == "skip", Outcome.created_at >= since)
-    ).scalars()
+    ).scalars())
+
+
+def _skipped_and_saved(db: Session, user_id: str) -> set[str]:
     saved = db.execute(select(Saved.other_id).where(Saved.user_id == user_id)).scalars()
-    return set(skipped) | set(saved)
+    return skipped_ids(db, user_id) | set(saved)
 
 
 def excluded_ids(db: Session, user_id: str) -> set[str]:

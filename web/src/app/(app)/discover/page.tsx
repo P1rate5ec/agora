@@ -46,6 +46,10 @@ export default function DiscoverPage() {
   const [savedExtra, setSavedExtra] = useState<Suggestion[]>([]);
   const [unsaved, setUnsaved] = useState<ReadonlySet<string>>(new Set());
   const [collisionBusy, setCollisionBusy] = useState(false);
+  // People skipped on this page: never shown again as the big weekly card, even before the server answers again.
+  const [skipped, setSkipped] = useState<ReadonlySet<string>>(new Set());
+  const setSkippedFlag = (id: string, on: boolean) =>
+    setSkipped((k) => { const n = new Set(k); if (on) n.add(id); else n.delete(id); return n; });
   // Cards just brought back by Undo: they settle in with a short scale/fade instead of popping into place.
   const [back, setBack] = useState<ReadonlySet<string>>(new Set());
 
@@ -78,12 +82,14 @@ export default function DiscoverPage() {
     const name = s.display_name;
     leave(s, kind === "save" ? "right" : "left", () => {
       if (kind === "save") { setUnsavedFlag(s.user_id, false); setSavedExtra((x) => [s, ...x.filter((y) => y.user_id !== s.user_id)]); }
+      else setSkippedFlag(s.user_id, true);
       let failed = false;
       const call = kind === "save" ? matching.save(s.user_id) : matching.skip(s.user_id);
       call.catch((e) => {
         failed = true;
         show(s.user_id);
         dropExtra(s.user_id);
+        if (kind === "skip") setSkippedFlag(s.user_id, false);
         toast({ message: errText(e, `Could not ${kind} ${name}. Try again.`), tone: "error" });
       });
       toast({
@@ -95,10 +101,12 @@ export default function DiscoverPage() {
             if (failed) return;
             show(s.user_id);
             dropExtra(s.user_id);
+            if (kind === "skip") setSkippedFlag(s.user_id, false);
             void call.then((): Promise<unknown> => (kind === "save" ? matching.unsave(s.user_id) : matching.unskip(s.user_id)))
               .then(() => { if (kind === "save") invalidate(["matching", "saved"]); })
               .catch((e) => {
                 hide(s.user_id);
+                if (kind === "skip") setSkippedFlag(s.user_id, true);
                 toast({ message: errText(e, `Could not undo. ${name} stays ${kind === "save" ? "saved" : "skipped"}.`), tone: "error" });
               });
           },
@@ -168,7 +176,8 @@ export default function DiscoverPage() {
   const weekly = collision.error ? null : (
     <Async state={collision} skeleton="row" skeletonCount={1}>
       {(st) => (
-        <CollisionCard st={st} busy={collisionBusy} compact={phone}
+        <CollisionCard st={featured && skipped.has(featured) ? { ...st, collision: null } : st}
+          busy={collisionBusy} compact={phone}
           inQueue={!!featured && queue.some((s) => s.user_id === featured)} onToggle={(on) => { void toggleCollision(on); }} />
       )}
     </Async>

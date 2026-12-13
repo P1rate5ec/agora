@@ -113,6 +113,21 @@ describe("Discover suggestions", () => {
     await waitFor(() => expect(unskip).toHaveBeenCalledWith("u_sofia"));
   });
 
+  it("skipping this week's Collision person never brings them back as the big weekly card", async () => {
+    const user = userEvent.setup();
+    page();
+    const lin = (await screen.findAllByRole("article")).find((a) => within(a).queryByRole("heading", { name: "Lin Haoran" }))!;
+    await user.click(within(lin).getByRole("button", { name: "Skip" }));
+    expect(await screen.findByText("Skipped Lin Haoran.")).toBeInTheDocument();
+    const weekly = await screen.findByRole("region", { name: /Collision of the week/i });
+    expect(within(weekly).queryByRole("heading", { name: "Lin Haoran" })).toBeNull();
+    expect(weekly).not.toHaveTextContent("Lin Haoran");
+    expect((await matching.collision()).collision).toBeNull(); // the (mock) server agrees after a reload
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: /Collision of the week/i }))
+      .toHaveTextContent("Lin Haoran is marked in your suggestions."));
+  });
+
   it("save shows the person under Saved for later at once; Undo unsaves", async () => {
     const save = vi.spyOn(matching, "save");
     const unsave = vi.spyOn(matching, "unsave");
