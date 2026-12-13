@@ -15,6 +15,11 @@ else means 18). At 13 (the 2026-12-06 rule) paid, payment, escrow, deal, contrac
   deleting the account and signing up again gets a new subject), with an expiry (AGORA_AGE_REFUSAL_COOLDOWN_HOURS,
   default 168), so the check cannot be retried right away with another date. No date, age, email or user id is kept;
   the row is deleted when it expires (`purge_refusals`, a worker job) or when staff reset the check.
+- The e-mail marker is written and honoured only when the sign-in token said the e-mail is verified (`email_verified`
+  claim; `token_email_verified`), so nobody can put a cooldown on an address they do not own. The subject marker
+  always applies.
+- Each marker records its origin (`refusal`, `hold`, `held_deletion`). When the minimum goes back to 13, markers
+  written by a hold or by deleting a held account are cleared (`clear_hold_markers`); genuine refusals stay.
 """
 from __future__ import annotations
 
@@ -96,17 +101,39 @@ def _email_hash(user: User) -> str | None:
     return hmac.new(key, f"{local}@{domain}".encode(), hashlib.sha256).hexdigest()
 
 
-def _marker_hashes(user: User) -> list[str]:
-    return [h for h in (_subject_hash(user), _email_hash(user)) if h]
+ORIGIN_REFUSAL, ORIGIN_HOLD, ORIGIN_HELD_DELETION = "refusal", "hold", "held_deletion"
+HOLD_ORIGINS = (ORIGIN_HOLD, ORIGIN_HELD_DELETION)
+
+
+def token_email_verified(authorization: str | None) -> bool:
+    """Did the caller's sign-in token say the e-mail is verified (OIDC `email_verified` claim is true)? The token was
+    already verified by core auth for this request; `decode_token` checks it again (cached keys). A dev token (dev and
+    test only) counts as verified unless it carries `ev=0` (dev:<user>:<roles>:ev=0). Any doubt: not verified."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        return False
+    token = authorization.split(" ", 1)[1].strip()
+    if token.startswith("dev:"):
+        return "ev=0" not in token.split(":")[3:]
+    try:
+        from agora.core.auth import decode_token
+
+        return decode_token(token).get("email_verified") is True
+    except Exception:  # noqa: BLE001 - unreadable here means "not verified", never an error for the member
+        return False
+
+
+def _marker_hashes(user: User, email_verified: bool = False) -> list[str]:
+    return [h for h in (_subject_hash(user), _email_hash(user) if email_verified else None) if h]
 
 
 def _aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
-def _refusal(db: Session, user: User, now: datetime) -> AccountAgeRefusal | None:
+def _refusal(db: Session, user: User, now: datetime, email_verified: bool = False) -> AccountAgeRefusal | None:
     live = None
-    for row in db.scalars(select(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash.in_(_marker_hashes(user)))):
+    hashes = _marker_hashes(user, email_verified)
+    for row in db.scalars(select(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash.in_(hashes))):
         if _aware(row.expires_at) <= now:
             db.delete(row)
         else:
@@ -115,28 +142,43 @@ def _refusal(db: Session, user: User, now: datetime) -> AccountAgeRefusal | None
     return live
 
 
-def write_markers(db: Session, user: User, now: datetime | None = None) -> None:
-    """Write (or extend) the keyed subject and e-mail refusal markers for `user`, expiring after the cooldown. Safe
-    when another worker writes the same marker at the same time (the later expiry wins)."""
+def write_markers(db: Session, user: User, now: datetime | None = None, *, email_verified: bool = False,
+                  origin: str = ORIGIN_REFUSAL) -> None:
+    """Write (or extend) the keyed subject refusal marker for `user`, and the e-mail one when the sign-in e-mail is
+    verified, expiring after the cooldown. Safe when another worker writes the same marker at the same time (the later
+    expiry wins). A genuine refusal makes the marker a refusal one (no longer cleared with the holds)."""
     expires = (now or utcnow()) + cooldown()
-    for h in _marker_hashes(user):
+    for h in _marker_hashes(user, email_verified):
         row = db.scalar(select(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash == h))
         if row is None:
             try:
                 with db.begin_nested():
-                    db.add(AccountAgeRefusal(subject_hash=h, expires_at=expires))
+                    db.add(AccountAgeRefusal(subject_hash=h, expires_at=expires, origin=origin))
                     db.flush()
                 continue
             except IntegrityError:
                 row = db.scalar(select(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash == h))
         if row is not None and _aware(row.expires_at) < expires:
             row.expires_at = expires
+        if row is not None and origin == ORIGIN_REFUSAL:
+            row.origin = ORIGIN_REFUSAL
     db.flush()
 
 
-def clear_markers(db: Session, user: User) -> None:
-    db.execute(delete(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash.in_(_marker_hashes(user))))
+def clear_markers(db: Session, user: User, origins: tuple[str, ...] | None = None) -> None:
+    """Delete `user`'s subject and e-mail markers (only those of `origins` when given)."""
+    q = delete(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash.in_(_marker_hashes(user, True)))
+    if origins is not None:
+        q = q.where(AccountAgeRefusal.origin.in_(origins))
+    db.execute(q)
     db.flush()
+
+
+def clear_hold_markers(db: Session) -> int:
+    """Minimum back to 13: delete every marker written by a hold or by deleting a held account (not refusals)."""
+    res = db.execute(delete(AccountAgeRefusal).where(AccountAgeRefusal.origin.in_(HOLD_ORIGINS)))
+    db.flush()
+    return int(res.rowcount or 0)  # type: ignore[attr-defined]
 
 
 def is_checked(user: User) -> bool:
@@ -154,7 +196,10 @@ def _activate(db: Session, user: User) -> None:
     events.publish(db, "user.age_checked", {"user_id": user.id, "adult": user.adult_confirmed})
 
 
-def confirm_age(db: Session, user: User, birth_date: date, now: datetime | None = None) -> dict[str, bool]:
+def confirm_age(db: Session, user: User, birth_date: date, now: datetime | None = None,
+                email_verified: bool = False) -> dict[str, bool]:
+    """`email_verified`: the sign-in token said the e-mail is verified (`token_email_verified`); only then is the
+    e-mail cooldown marker honoured and written."""
     now = now or utcnow()
     today = now.astimezone(UTC).date()
     from . import agehold
@@ -169,14 +214,14 @@ def confirm_age(db: Session, user: User, birth_date: date, now: datetime | None 
         if age >= minimum and adult == bool(user.adult_confirmed):
             return status(user)
         raise AgeCheckError(409, ALREADY_DONE_DETAIL)
-    if _refusal(db, user, now) is not None:
+    if _refusal(db, user, now, email_verified) is not None:
         raise AgeCheckError(403, REFUSED_DETAIL)  # same neutral answer as the refusal itself
     if age < minimum:
         if age_on(birth_date, today + timedelta(days=1)) >= minimum:
             # Of age tomorrow (UTC), so possibly already today in the member's own time zone: the same neutral answer,
             # but no cooldown, so they can try again the next day. Nobody is admitted before the UTC date allows it.
             raise AgeCheckError(403, REFUSED_DETAIL)
-        write_markers(db, user, now)
+        write_markers(db, user, now, email_verified=email_verified)
         if user.zulip_user_id or user.mastodon_account_id:  # made by an older flow: switch it off (audit N5)
             from . import remote
 

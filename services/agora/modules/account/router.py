@@ -6,7 +6,7 @@ from datetime import date
 from typing import Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -162,14 +162,16 @@ def _age_call(fn: Any, *args: Any) -> dict[str, Any] | JSONResponse:
 
 
 @router.post("/confirm-age", response_model=None)
-def confirm_age(body: ConfirmAge, p: Principal = HUMAN, db: Session = DB) -> dict[str, Any] | JSONResponse:
+def confirm_age(body: ConfirmAge, p: Principal = HUMAN, db: Session = DB,
+                authorization: str | None = Header(default=None)) -> dict[str, Any] | JSONResponse:
     """One-time age check at sign-up (agegate.py). Only the outcome is kept (age_checked, adult_confirmed), never
     the date. Write-once: the same outcome again is answered as before; a different one is 409. Under 13: refused
     with a neutral message, and a hashed marker blocks an immediate retry."""
     user = db.get(User, p.user_id)
     if user is None:
         raise NotFound()
-    return _age_call(agegate.confirm_age, db, user, body.birth_date)
+    verified = agegate.token_email_verified(authorization)  # the e-mail cooldown marker only for a verified e-mail
+    return _age_call(agegate.confirm_age, db, user, body.birth_date, None, verified)
 
 
 @router.post("/confirm-adult", response_model=None)
@@ -197,9 +199,12 @@ def export(format: str = "json", p: Principal = HUMAN, db: Session = DB) -> dict
 
 
 @router.delete("/me")
-def delete_me(now: bool = False, p: Principal = HUMAN, db: Session = DB) -> dict[str, Any]:
+def delete_me(now: bool = False, p: Principal = HUMAN, db: Session = DB,
+              authorization: str | None = Header(default=None)) -> dict[str, Any]:
     """Schedules deletion 30 days out (account deactivated meanwhile; cancel with POST /me/cancel-deletion).
     `?now=true` deletes at once (the web asks the member to type DELETE first)."""
+    if agehold.is_held(db, p.user_id):  # a paused account: its deletion writes the e-mail marker only if verified
+        agehold.note_email_verified(db, p.user_id, agegate.token_email_verified(authorization))
     if now:
         require_recent_auth(p, "delete your account at once")  # audit N16 (the 30-day schedule stays reversible)
         er = erasure.start(db, p.user_id, source="member")

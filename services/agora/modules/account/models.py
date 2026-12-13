@@ -67,6 +67,9 @@ class AccountAgeRefusal(Base, IdMixin):
 
     subject_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # Why it was written: "refusal" (under the minimum at the check), "hold" (a 13-17 account paused at minimum 18) or
+    # "held_deletion" (a paused account deleted). Hold markers are cleared when the minimum goes back to 13.
+    origin: Mapped[str] = mapped_column(String(16), default="refusal", server_default="refusal")
 
 
 class AccountAgeHold(Base, IdMixin, TimestampMixin):
@@ -79,6 +82,9 @@ class AccountAgeHold(Base, IdMixin, TimestampMixin):
 
     user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     prior_status: Mapped[str] = mapped_column(String(16), default="active")
+    # The held member signed in with a token that said their e-mail is verified (seen on their own requests, e.g.
+    # deleting the account): only then does deleting it write the e-mail cooldown marker.
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class AccountErasure(Base, IdMixin, TimestampMixin):

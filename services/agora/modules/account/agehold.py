@@ -9,8 +9,10 @@ lets it reach only the routes for an unchecked account: see the account, downloa
   that has not finished the check). Banned, deactivated and pending accounts keep their status.
 - The sign-in role for the chat and feed engines is revoked and both engine accounts are switched off (the same
   handlers as a staff age-check reset); owned AI agents stop with their owner (core auth).
-- The same keyed subject and e-mail markers as a refusal at the check are written (agegate.write_markers, normal
-  cooldown), and again when a held account is deleted, so a new sign-up after deleting it meets the cooldown.
+- The same keyed subject marker as a refusal at the check is written (agegate.write_markers, normal cooldown, origin
+  "hold"), and again when a held account is deleted (origin "held_deletion"; with the e-mail marker too when the
+  member's own sign-in token showed a verified e-mail, `note_email_verified`), so a new sign-up after deleting it
+  meets the cooldown. When the minimum goes back to 13 these markers are cleared; genuine refusals are not.
   Two workers holding the same account at once is harmless (the unique hold row decides; the second one stops).
 - A held account cannot redo the check (agegate answers HELD_DETAIL): only staff can reset it (`agegate.staff_reset`
   clears the hold), so a member who has turned 18 since can ask support.
@@ -64,15 +66,26 @@ def hold(db: Session, user: User) -> bool:
             db.flush()
     except IntegrityError:
         return False
-    from .agegate import write_markers
+    from .agegate import ORIGIN_HOLD, write_markers
 
-    write_markers(db, user)  # deleting the account and signing up again meets the same cooldown as a refusal
+    # The subject marker (the e-mail one only when its verification is known: never from this job). Origin "hold":
+    # cleared again when the minimum goes back to 13.
+    write_markers(db, user, origin=ORIGIN_HOLD)
     user.age_checked = False
     if user.status == "active":
         user.status = "pending"
     db.flush()
     events.publish(db, "account.age_hold", {"user_id": user.id, "held": True})
     return True
+
+
+def note_email_verified(db: Session, user_id: str, verified: bool) -> None:
+    """A held member's own request showed whether their sign-in e-mail is verified (agegate.token_email_verified).
+    Deleting the account then writes the e-mail cooldown marker only if it was."""
+    row = db.scalar(select(AccountAgeHold).where(AccountAgeHold.user_id == user_id))
+    if row is not None and bool(row.email_verified) != verified:
+        row.email_verified = verified
+        db.flush()
 
 
 def park_reactivated(db: Session, user: User) -> None:
@@ -91,9 +104,9 @@ def release(db: Session, row: AccountAgeHold) -> bool:
     if user is None or user.status == "deleted" or user.age_checked or user.adult_confirmed:
         db.flush()  # gone, or checked again since (staff reset and a new check): nothing to restore
         return False
-    from .agegate import clear_markers
+    from .agegate import HOLD_ORIGINS, clear_markers
 
-    clear_markers(db, user)
+    clear_markers(db, user, HOLD_ORIGINS)  # a genuine refusal marker for the same hash stays
     user.age_checked = True
     if user.status == "pending" and row.prior_status in ("active", "pending"):
         user.status = row.prior_status
@@ -105,12 +118,13 @@ def release(db: Session, row: AccountAgeHold) -> bool:
 
 def apply(db: Session) -> dict[str, Any]:
     """Job: with the minimum at 18, hold every 13-17 account; at 13, release every hold."""
-    from .agegate import min_age, younger_members_open
+    from .agegate import clear_hold_markers, min_age, younger_members_open
 
     held = released = 0
     if younger_members_open():
         for row in db.scalars(select(AccountAgeHold).limit(BATCH)).all():
             released += int(release(db, row))
+        clear_hold_markers(db)  # also those of held accounts deleted since (no hold row left to release)
     else:
         users = db.scalars(select(User).where(User.is_agent.is_(False), User.age_checked.is_(True),
                                               User.adult_confirmed.is_(False), User.status != "deleted")

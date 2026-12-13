@@ -147,16 +147,18 @@ def test_under_13_cooldown_survives_delete_and_sign_up_again_with_the_same_email
     import pytest
 
     first = make_user("Kid", email="Kid+one@Example.org", keycloak_sub="kc-1", adult_confirmed=False, status="pending")
-    with pytest.raises(agegate.AgeCheckError):
-        agegate.confirm_age(db, first, date.today().replace(year=date.today().year - 10, day=1))
+    with pytest.raises(agegate.AgeCheckError):  # both sign-ins say the e-mail is verified
+        agegate.confirm_age(db, first, date.today().replace(year=date.today().year - 10, day=1), email_verified=True)
     markers = db.scalars(select(AccountAgeRefusal)).all()
     assert len(markers) == 2 and all("kid" not in m.subject_hash for m in markers)
     again = make_user("Kid again", email="kid@example.org", keycloak_sub="kc-2", adult_confirmed=False, status="pending")
     with pytest.raises(agegate.AgeCheckError) as e:
-        agegate.confirm_age(db, again, date(date.today().year - 20, 1, 1))
+        agegate.confirm_age(db, again, date(date.today().year - 20, 1, 1), email_verified=True)
     assert e.value.status == 403  # before the fix: accepted as an adult
     other = make_user("Other", email="other@example.org", keycloak_sub="kc-3", adult_confirmed=False, status="pending")
-    assert agegate.confirm_age(db, other, date(date.today().year - 20, 1, 1))["adult_confirmed"] is True
+    assert agegate.confirm_age(db, other, date(date.today().year - 20, 1, 1),
+                               email_verified=True)["adult_confirmed"] is True
     agegate.staff_reset(db, again)  # clears the e-mail marker; the first account's own subject marker stays
     assert len(db.scalars(select(AccountAgeRefusal)).all()) == 1
-    assert agegate.confirm_age(db, again, date(date.today().year - 20, 1, 1))["adult_confirmed"] is True
+    assert agegate.confirm_age(db, again, date(date.today().year - 20, 1, 1),
+                               email_verified=True)["adult_confirmed"] is True

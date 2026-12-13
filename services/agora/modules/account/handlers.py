@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import sideeffects
@@ -9,6 +10,7 @@ from agora.core.events import subscribe
 from agora.core.models import User
 
 from . import erasure, membership, remote, service
+from .models import AccountAgeHold
 
 
 @subscribe("user.created")
@@ -70,10 +72,12 @@ def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
     forget_user(db, payload["user_id"])
     forget(db, payload["user_id"])
     user = db.get(User, payload["user_id"])
-    if user is not None and agehold.is_held(db, user.id):  # runs before the e-mail is scrubbed (erasure.py)
-        from .agegate import write_markers
+    hold = db.scalar(select(AccountAgeHold).where(AccountAgeHold.user_id == payload["user_id"]))
+    if user is not None and hold is not None:  # runs before the e-mail is scrubbed (erasure.py)
+        from .agegate import ORIGIN_HELD_DELETION, write_markers
 
-        write_markers(db, user)  # signing up again after deleting a paused account meets the refusal cooldown
+        # signing up again after deleting a paused account meets the refusal cooldown
+        write_markers(db, user, email_verified=bool(hold.email_verified), origin=ORIGIN_HELD_DELETION)
     agehold.forget(db, payload["user_id"])
 
 

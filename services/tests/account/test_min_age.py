@@ -215,15 +215,16 @@ def test_a_paused_account_deleted_cannot_sign_up_again_with_an_adult_date(db, ma
     assert agegate._refusal(db, kid, utcnow()) is not None  # the pause leaves the refusal markers
     db.execute(AccountAgeRefusal.__table__.delete())  # as if they had expired while the account stayed paused
     db.flush()
+    agehold.note_email_verified(db, kid.id, True)  # the member's own sign-in showed a verified e-mail
     service.delete_account(db, kid.id)
     db.commit()
     again = make_user("Kid again", status="pending", adult_confirmed=False, email="kid@example.org", keycloak_sub="kc-k2")
     with pytest.raises(agegate.AgeCheckError) as e:
-        agegate.confirm_age(db, again, date(1990, 1, 1))
+        agegate.confirm_age(db, again, date(1990, 1, 1), email_verified=True)
     assert (e.value.status, e.value.detail) == (403, agegate.REFUSED_DETAIL)
     assert not again.age_checked
     later = utcnow() + agegate.cooldown() + timedelta(minutes=1)
-    assert agegate.confirm_age(db, again, date(1990, 1, 1), now=later)["adult_confirmed"] is True
+    assert agegate.confirm_age(db, again, date(1990, 1, 1), now=later, email_verified=True)["adult_confirmed"] is True
 
 
 def test_release_clears_the_markers_of_the_pause(db, make_user, monkeypatch):
@@ -250,8 +251,8 @@ def test_two_workers_holding_the_same_account_do_not_fail(db, make_user, adults_
 
 def test_markers_written_twice_extend_one_row(db, make_user):
     u = make_user("Twice", email="twice@example.org", keycloak_sub="kc-twice")
-    agegate.write_markers(db, u, NOON)
-    agegate.write_markers(db, u, NOON + timedelta(days=1))
+    agegate.write_markers(db, u, NOON, email_verified=True)
+    agegate.write_markers(db, u, NOON + timedelta(days=1), email_verified=True)
     rows = db.scalars(select(AccountAgeRefusal)).all()
     assert len(rows) == 2 and all(agegate._aware(r.expires_at) == NOON + timedelta(days=1) + agegate.cooldown()
                                   for r in rows)
