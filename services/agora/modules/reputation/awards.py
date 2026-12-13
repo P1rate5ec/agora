@@ -19,6 +19,19 @@ from . import service as svc
 from .models import ReputationAward
 
 TARGET_KINDS = {"post", "answer", "message", "assist", "missingpiece", "vault_entry", "group", "other"}
+# The module that owns each target kind (None: no module). A kind whose module is switched off is refused like an
+# unknown kind until the module is on again (release registry, launch guarantee A).
+TARGET_KIND_MODULE: dict[str, str | None] = {
+    "post": "feed", "answer": "questions", "message": "chat", "group": "groups", "other": None,
+    "assist": "assists", "missingpiece": "missingpiece", "vault_entry": "vault",
+}
+
+
+def target_kinds() -> set[str]:
+    """The target kinds accepted now: TARGET_KINDS minus those of switched-off modules."""
+    from agora.core import release
+
+    return {k for k in TARGET_KINDS if (m := TARGET_KIND_MODULE.get(k)) is None or release.is_running(m)}
 
 
 def award_view(a: ReputationAward, include_people: bool = True) -> dict[str, Any]:
@@ -61,7 +74,7 @@ def give(db: Session, giver_id: str, kind: str, receiver_id: str, *, giver_is_mo
     if state == "hidden":
         # agents hold no awards; blocks and the teen rule already hide the receiver's profile: "missing"
         raise NotFound("receiver not found")
-    if target_kind is not None and target_kind not in TARGET_KINDS:
+    if target_kind is not None and target_kind not in target_kinds():
         raise BadRequest("unknown target_kind")
     note = (note or "").strip()
     _check_note(note)
