@@ -1,7 +1,15 @@
+import pytest
+
 """Adults and younger members meet only through groups: suggestions, search and collisions honour it."""
 from agora.modules.matching import api, service
 from tests.matching.fixtures import BIOLOGIST, PHYSICIST
 from tests.moderation.teen_helpers import chosen_group
+
+
+@pytest.fixture(autouse=True)
+def _open_from_13(monkeypatch):
+    """This file is about younger (13-17) members, who are members only while the minimum age is 13 (default 18)."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
 
 
 def _pair(db, make_user, world, minor_name):

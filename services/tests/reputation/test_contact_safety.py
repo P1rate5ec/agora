@@ -30,7 +30,8 @@ def _adult_and_teen(db, make_user):
     return adult, teen
 
 
-def test_stranger_adult_cannot_send_a_peer_award_to_a_teen(client, db, make_user):
+def test_stranger_adult_cannot_send_a_peer_award_to_a_teen(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     adult, teen = _adult_and_teen(db, make_user)
     assert not mod.may_reach(db, adult.id, teen.id)
     r = client.post(AWARDS, json={"kind": "peer", "receiver_id": teen.id, "note": "DM me on another app, handle xyz"},
@@ -128,7 +129,8 @@ def test_award_calls_the_single_may_reach_rule(client, db, make_user, monkeypatc
 
 
 # ---- P2-11 -----------------------------------------------------------------------------------------------------
-def test_teen_rank_is_not_public_by_default(client, db, make_user):
+def test_teen_rank_is_not_public_by_default(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     adult, teen = _adult_and_teen(db, make_user)
     service.credit(db, teen.id, 20, "test", "x", from_user_id=make_user().id)
     db.commit()

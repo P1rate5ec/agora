@@ -88,7 +88,8 @@ def test_blocked_writer_cannot_reach_the_blocker_through_anonymity(client, db, m
     assert len(get(client, blocker, anon_q["id"])["answers"]) == 1
 
 
-def test_reply_flag_on_anonymous_posts_does_not_depend_on_the_author(client, db, make_user):
+def test_reply_flag_on_anonymous_posts_does_not_depend_on_the_author(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     kid, kid2, adult, peer = teen(make_user, "Kid"), teen(make_user, "Kid2"), make_user("Adult"), teen(make_user, "Peer")
     connect(db, kid2, adult)
     q = ask(client, kid2, title="How do I culture kelp at school?")

@@ -19,6 +19,7 @@ def kc_post(client, body, **headers):
 
 def new_user(db, **kw):
     kw.setdefault("age_checked", True)  # third-pass N5: the chat account is made only after the age check
+    kw.setdefault("adult_confirmed", True)  # under the default minimum (18) only an adult's check counts
     u = User(display_name=kw.pop("display_name", "Ann Lee"), email="ann@x.org", status="pending", **kw)
     db.add(u)
     db.flush()

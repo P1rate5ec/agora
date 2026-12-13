@@ -18,7 +18,8 @@ def test_feed_hides_muted_people_and_words_for_viewer_only(client, db, social, m
     assert len(client.get("/v1/feed/home", headers=auth(other)).json()["items"]) == 3  # nobody else is affected
 
 
-def test_is_minor_uses_account_flags(db, make_user):
+def test_is_minor_uses_account_flags(db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     assert not api.is_minor(db, make_user().id)
     assert api.is_minor(db, make_user(age_checked=True, adult_confirmed=False).id)
     assert not api.is_minor(db, make_user(age_checked=False, adult_confirmed=False).id)  # not checked yet: not a member

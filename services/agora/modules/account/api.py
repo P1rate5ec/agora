@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_member_human
+from agora.core.auth import Principal, age_passed, get_principal, require_adult_human, require_member_human
 from agora.core.db import get_db
 
 from . import lifecycle, service
@@ -180,7 +180,7 @@ def _owner(db: Session, user_id: str):
 def is_member(db: Session, user_id: str) -> bool:
     """True when the member passed the age check (13+); for an AI agent, when its owner did."""
     u = _owner(db, user_id)
-    return bool(u is not None and (u.age_checked or u.adult_confirmed))
+    return bool(u is not None and age_passed(u))
 
 
 def is_adult(db: Session, user_id: str) -> bool:

@@ -106,6 +106,7 @@ def _teen(make_user, **kw):
 
 
 def test_hold_pauses_a_younger_account_and_release_restores_it(client, db, make_user, monkeypatch, kc):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # first the open-from-13 world, then the minimum goes up to 18
     teen = _teen(make_user, keycloak_sub="kc-teen")
     adult = make_user("Adult", age_checked=True)
     membership.sync_role(db, teen.id)

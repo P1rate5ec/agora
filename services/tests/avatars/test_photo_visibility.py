@@ -60,6 +60,7 @@ def test_public_private_and_followers_levels(client, db, make_user, monkeypatch)
 
 
 def test_younger_members_default_and_blocks(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     kid = make_user("Kid", age_checked=True, adult_confirmed=False)
     adult = make_user("Adult", age_checked=True, adult_confirmed=True)
     _upload(client, kid)

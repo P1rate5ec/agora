@@ -131,7 +131,8 @@ def test_hard_rules_hold_on_both_shelves(db, make_user, world, on):
     assert _ids(db, a) == [ok.id]
 
 
-def test_adult_and_younger_member_need_a_shared_group_even_with_shared_co_authors(db, make_user, world, on):
+def test_adult_and_younger_member_need_a_shared_group_even_with_shared_co_authors(db, make_user, world, on, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     adult = _member(db, make_user, world, "Adult", PHYSICIST, [_work("p1", "a", "x1")])
     kid = _member(db, make_user, world, "Kid", BIOLOGIST, [_work("p2", "k", "x1")], age_checked=True,
                   adult_confirmed=False)

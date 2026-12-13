@@ -13,6 +13,12 @@ HARVEST = "add me on whatsapp, my number is +1 555 123 4567"
 _n = {"id": 5000}
 
 
+@pytest.fixture(autouse=True)
+def _open_from_13(monkeypatch):
+    """This file is about younger (13-17) members, who are members only while the minimum age is 13 (default 18)."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
+
+
 def dm(sender, *others, content=HARVEST):
     _n["id"] += 1
     return {"id": _n["id"], "sender_id": int(sender.zulip_user_id), "type": "private", "content": content,

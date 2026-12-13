@@ -145,7 +145,8 @@ def test_absolute_links_when_public_url_is_set(client, db, make_user, chat, monk
     assert grp["url"] == "https://chat.example.org/" + grp["narrow"]
 
 
-def test_agents_and_unchecked_members_are_refused(client, db, make_user):
+def test_agents_and_unchecked_members_are_refused(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     owner = make_user()
     agent = make_user(is_agent=True, owner_user_id=owner.id)
     assert client.get("/v1/chat/conversations", headers=auth(agent)).status_code == 403

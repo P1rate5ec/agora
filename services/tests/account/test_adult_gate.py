@@ -25,6 +25,7 @@ def _every_module_on(monkeypatch):
     under the launch manifest the switched-off modules answer 404 before any gate, which tests/release covers)."""
     monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
     monkeypatch.setenv("AGORA_PAYMENTS_ACTIVATED", "1")
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # this file is about the 13-17 rule: member gates open at 13, paid gates at 18
 
 
 

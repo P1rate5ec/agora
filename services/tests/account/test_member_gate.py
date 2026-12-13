@@ -156,7 +156,8 @@ def test_erasure_without_any_feed_account_completes(db, make_user, kc, social, f
 
 
 # ---- younger members' feed accounts (N8) --------------------------------------------------------------------------
-def test_minor_feed_is_locked_and_stranger_followers_removed(db, make_user, social, feed_accounts):
+def test_minor_feed_is_locked_and_stranger_followers_removed(db, make_user, social, feed_accounts, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member
     kid = make_user(age_checked=True, adult_confirmed=False)
     stranger = make_user(age_checked=True)
     peer = make_user(age_checked=True, adult_confirmed=False)
@@ -237,6 +238,7 @@ def test_policy_failure_is_retried_after_the_lock_and_follower_cleanup(db, make_
                                                                        monkeypatch):
     """Failure injection: an engine refusing the policy (e.g. older than 4.3) still gets the lock and the clean-up,
     and the outbox row stays retryable instead of reporting success."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member
     kid = make_user(age_checked=True, adult_confirmed=False)
     stranger = make_user(age_checked=True)
     feed_accounts["followers"][kid.mastodon_account_id] = [stranger.mastodon_account_id]
