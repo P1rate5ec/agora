@@ -352,7 +352,7 @@ export const fr: Record<MessageKey, string> = {
 
   // Settings
   // For you and Home feed settings
-  "home.followingNote": "Les plus récentes d'abord, des personnes que vous suivez. Rien n'est classé ici.",
+  "home.followingNote": "Plus récentes d'abord, sans classement.",
   "fy.why": "Pourquoi cette publication?",
   "fy.note": "Choisi pour vous à partir de votre profil de recherche et de votre réseau.",
   "fy.cold": "Pour vous s'améliore quand votre profil indique sur quoi vous travaillez.",

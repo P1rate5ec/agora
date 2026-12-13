@@ -184,8 +184,9 @@ a.inbox-av:has(.kit-avatar-square) { border-radius: var(--radius-md); }
 .notif-list > li + li { margin-top: 4px; }
 .notif-row:focus-within { background: var(--wash); }
 @media (hover: hover) { .notif-row:hover { background: var(--wash); } }
-.notif-row.unread { background: color-mix(in srgb, var(--primary) 7%, transparent); }
-@media (hover: hover) { .notif-row.unread:hover { background: color-mix(in srgb, var(--primary) 11%, transparent); } }
+.notif-row:active { background: color-mix(in srgb, var(--text) 7%, transparent); }
+/* Unread looks like an unread chat (one rule across inboxes): same background as read rows; bold title, body in the
+ * text colour, pink time and the pink dot. No tint. */
 .notif-icon-actor { background: none; }
 .notif-icon { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px;
   border-radius: var(--radius-round); background: var(--surface-2); color: var(--primary); font-size: 18px; }
@@ -197,6 +198,8 @@ a.inbox-av:has(.kit-avatar-square) { border-radius: var(--radius-md); }
 .notif-body { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
   -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .notif-meta { margin: 4px 0 0; font-size: 11px; color: var(--muted); letter-spacing: 0.06em; }
+.notif-row.unread .notif-body { color: var(--text); }
+.notif-row.unread .notif-meta time { color: var(--pink); }
 .notif-dot { position: relative; z-index: 2; flex: none; align-self: center; }
 .notif-dot .notif-dot-mark { display: block; width: 10px; height: 10px; border-radius: 50%; background: var(--pink); }
 .notif-more { display: flex; justify-content: center; margin: var(--space-2) 0 var(--space-6); }
