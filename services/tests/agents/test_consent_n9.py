@@ -25,8 +25,10 @@ def _prompt(fake_llm) -> str:
     return fake_llm.calls[-1]["messages"][0]["content"]
 
 
-def test_switching_a_humans_only_group_to_ai_is_forward_only_and_per_sender(client, db, make_user, chat, fake_llm):
-    admin, alice, minor = make_user("Admin"), make_user("Alice"), make_user("Teen", adult_confirmed=False)
+def test_switching_a_humans_only_group_to_ai_is_forward_only_and_per_sender(client, db, make_user, chat, fake_llm,
+                                                                           monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member is in the group: only possible at minimum 13
+    admin, alice, minor = make_user("Admin"), make_user("Alice"), make_user("Teen", age_checked=True, adult_confirmed=False)
     g = core_groups.create_group(db, "Lab", admin.id, [alice.id, minor.id])  # humans_only by default
     drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
