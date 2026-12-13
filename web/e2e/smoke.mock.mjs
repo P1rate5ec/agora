@@ -37,7 +37,7 @@ for (const route of ROUTES) {
     if (status >= 500) errors.push(`HTTP ${status}`);
     if (BROKEN.test(text)) errors.push(`error text: ${text.match(BROKEN)[0]}`);
     if (!text) errors.push("empty body");
-    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${route === "/" ? "root" : route.slice(1).replace(/\//g, "_")}.png` });
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${route === "/" ? "root" : route.slice(1).replace(/[^A-Za-z0-9._-]/g, "_")}.png` });
   } catch (e) {
     errors.push(String(e.message || e).split("\n")[0]);
   }
