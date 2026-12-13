@@ -255,14 +255,14 @@ def _age_gate_passes(db: Session, user: User, request: Request | None) -> bool:
     return age_passed(user) or _unchecked_may(request)
 
 
-def _check_user_rate(request: Request | None, user_id: str) -> None:
-    """Per-member rate limit (audit H6), counted once per request."""
+def _check_user_rate(request: Request | None, user_id: str, budget_id: str | None = None) -> None:
+    """Per-member rate limit (audit H6), counted once per request; cost-class budgets for `budget_id`."""
     if request is None or getattr(request.state, "agora_user_rate_checked", False):
         return
     request.state.agora_user_rate_checked = True
     from .http import check_user_rate
 
-    if not check_user_rate(request, user_id):
+    if not check_user_rate(request, user_id, budget_id):
         raise HTTPException(status_code=429, detail="too many requests", headers={"Retry-After": "60"})
 
 
@@ -309,7 +309,7 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
         roles.add("admin")
     if not _age_gate_passes(db, user, request):
         raise HTTPException(status_code=403, detail=AGE_CHECK_DETAIL)
-    _check_user_rate(request, user.id)
+    _check_user_rate(request, user.id, user.owner_user_id if user.is_agent and user.owner_user_id else None)
     return Principal(user_id=user.id, roles=roles, is_agent=user.is_agent, auth_time=auth_time)
 
 

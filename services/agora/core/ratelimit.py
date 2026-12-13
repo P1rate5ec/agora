@@ -1,8 +1,12 @@
 """Rate limits (audit H6; review findings 4 and 5), used by the HTTP middleware in agora.core.http."""
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import hmac
+import ipaddress
+import json
 import logging
 import os
 import re
@@ -11,6 +15,7 @@ import time
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import parse_qsl
 
 from .config import Settings
 
@@ -40,7 +45,13 @@ log = logging.getLogger("agora.http")
 # read routes) answers from its in-process sliding window; a FAIL-CLOSED limiter (the expensive and security-
 # sensitive classes: search, auth, ai, external, upload, messaging, and module limiters of those classes) denies
 # (429) until Redis answers again. The outage is logged once per limiter (scope and exception type only, never a key)
-# and the recovery once; a circuit breaker stops calling a failing Redis for OPEN_SECONDS.
+# and the recovery once; a circuit breaker stops calling a failing Redis for OPEN_SECONDS. A fail-closed limiter lets one
+# probe call through to Redis at most once per PROBE_SECONDS while its circuit is open, so it reopens promptly.
+#
+# Caller keys. Per-IP counts group an IPv6 address by its /64 (one subscriber's network; an IPv4-mapped address counts
+# as the IPv4 one). The agent OAuth token route counts its anonymous and `auth` budgets per (hash of client_id, IP),
+# so the AI apps behind one provider egress do not share them; the general `ip` limit stays per IP. Owned AI agents
+# share their owner's cost-class budgets.
 DEFAULT_IP_PER_MINUTE = 600
 DEFAULT_USER_PER_MINUTE = 600
 DEFAULT_WEBHOOK_PER_MINUTE = 3000
@@ -134,17 +145,35 @@ class RedisRateLimiter:
 
     SLOW_SECONDS = 0.1
     OPEN_SECONDS = 30.0
+    PROBE_SECONDS = 1.0  # fail-closed only: one call to Redis at most this often while the circuit is open
 
     def __init__(self, client: Any, scope: str, per_minute: int, fallback: AnonRateLimiter,
                  fail_closed: bool = False) -> None:
         self.client, self.scope, self.per_minute, self.fallback = client, scope, per_minute, fallback
         self.fail_closed = fail_closed
         self._open_until = 0.0
+        self._next_probe = 0.0
+        self._probe_lock = threading.Lock()
         self._degraded = False
         self.trips = 0
 
     def circuit_open(self) -> bool:
         return time.monotonic() < self._open_until
+
+    def probe_due(self) -> bool:
+        """Fail-closed and circuit open: is it time to let one call through to see whether Redis answers again?"""
+        return self.fail_closed and self.circuit_open() and time.monotonic() >= self._next_probe
+
+    def _take_probe(self) -> bool:
+        with self._probe_lock:
+            if not self.probe_due():
+                return False
+            self._next_probe = time.monotonic() + self.PROBE_SECONDS
+            return True
+
+    def uses_redis_now(self) -> bool:
+        """Would a call now go to Redis (circuit closed, or a fail-closed probe is due)?"""
+        return self.per_minute > 0 and (not self.circuit_open() or self.probe_due())
 
     def _trip(self, why: str) -> None:
         if not self.circuit_open():
@@ -154,11 +183,14 @@ class RedisRateLimiter:
             log.warning("rate limiter %s: redis %s; %s until it answers", self.scope, why,
                         "denying" if self.fail_closed else "using the in-process limiter")
         self._open_until = time.monotonic() + self.OPEN_SECONDS
+        self._next_probe = time.monotonic() + self.PROBE_SECONDS
 
     def _ok(self, t0: float) -> None:
         if not self.fail_closed and time.monotonic() - t0 > self.SLOW_SECONDS:
             self._trip("slow")  # fail-open only: a slow but working Redis never denies a fail-closed class
-        elif self._degraded:
+        else:
+            self._open_until = 0.0  # a successful probe closes the circuit
+        if self._degraded and not self.circuit_open():
             self._degraded = False
             log.info("rate limiter %s: redis answers again", self.scope)
 
@@ -171,7 +203,7 @@ class RedisRateLimiter:
     def allow(self, key: str, now: float | None = None) -> bool:
         if self.per_minute <= 0:
             return True
-        if self.circuit_open():
+        if self.circuit_open() and not self._take_probe():
             return self._unavailable_allow(key)
         rkey = self._rkey(key, now)
         t0 = time.monotonic()
@@ -190,7 +222,7 @@ class RedisRateLimiter:
         """True when `key` has used up this window (reads only; counts nothing)."""
         if self.per_minute <= 0:
             return False
-        if self.circuit_open():
+        if self.circuit_open() and not self._take_probe():
             return True if self.fail_closed else self.fallback.blocked(key)
         t0 = time.monotonic()
         try:
@@ -205,7 +237,7 @@ class RedisRateLimiter:
 async def allow_async(limiter: Any, key: str) -> bool:
     """`limiter.allow(key)` from async code: an in-process limiter (or a Redis one with its circuit open) answers
     inline; a Redis call runs in the thread pool so a slow Redis never blocks the event loop (review finding 4)."""
-    if isinstance(limiter, RedisRateLimiter) and limiter.per_minute > 0 and not limiter.circuit_open():
+    if isinstance(limiter, RedisRateLimiter) and limiter.uses_redis_now():
         from starlette.concurrency import run_in_threadpool
 
         return await run_in_threadpool(limiter.allow, key)
@@ -213,7 +245,7 @@ async def allow_async(limiter: Any, key: str) -> bool:
 
 
 async def blocked_async(limiter: Any, key: str) -> bool:
-    if isinstance(limiter, RedisRateLimiter) and limiter.per_minute > 0 and not limiter.circuit_open():
+    if isinstance(limiter, RedisRateLimiter) and limiter.uses_redis_now():
         from starlette.concurrency import run_in_threadpool
 
         return await run_in_threadpool(limiter.blocked, key)
@@ -325,9 +357,49 @@ def has_plausible_credential(authorization: str | None) -> bool:
     return True
 
 
-def check_user_rate(request: Any, user_id: str) -> bool:
+def ip_bucket(host: str) -> str:
+    """The per-IP caller key: an IPv6 address grouped by its /64, an IPv4-mapped one as the IPv4 address; anything
+    that is not an IP address (a test client name, "unknown") as given."""
+    try:
+        addr = ipaddress.ip_address((host or "").strip())
+    except ValueError:
+        return host
+    if isinstance(addr, ipaddress.IPv6Address):
+        if addr.ipv4_mapped is not None:
+            return str(addr.ipv4_mapped)
+        return str(ipaddress.IPv6Network(f"{addr}/64", strict=False))
+    return str(addr)
+
+
+OAUTH_TOKEN_PATH = re.compile(r"^/v1/byoagent/oauth/token/?$")
+
+
+def oauth_client_key(body: bytes, content_type: str, authorization: str | None) -> str:
+    """A short hash of the client_id of an OAuth token request (form or JSON body, or HTTP Basic), "-" without one.
+    Only used to key rate limits; never logged."""
+    cid = ""
+    if authorization and authorization.lower().startswith("basic "):
+        try:
+            cid = base64.b64decode(authorization.split(" ", 1)[1].strip()).decode("utf-8", "replace").split(":", 1)[0]
+        except (ValueError, binascii.Error):
+            cid = ""
+    if not cid:
+        raw = body[:16_384].decode("utf-8", "replace")
+        if "json" in (content_type or ""):
+            try:
+                data = json.loads(raw)
+            except ValueError:
+                data = None
+            cid = str(data.get("client_id") or "") if isinstance(data, dict) else ""
+        else:
+            cid = dict(parse_qsl(raw, keep_blank_values=True)).get("client_id", "")
+    return hashed_key("oauth-client:" + cid[:256])[:16] if cid else "-"
+
+
+def check_user_rate(request: Any, user_id: str, budget_id: str | None = None) -> bool:
     """Per-member limits, called by the auth dependency after the token is verified. True = allowed.
-    The general per-member limit, then the budget of the route's cost class (Kimi H7), if it has one."""
+    The general per-member limit, then the budget of the route's cost class (Kimi H7), if it has one, counted for
+    `budget_id` (an owned AI agent's owner, so several agents do not multiply a member's budget)."""
     limits = getattr(getattr(getattr(request, "app", None), "state", None), "rate_limits", None)
     if limits is None:
         return True
@@ -339,4 +411,4 @@ def check_user_rate(request: Any, user_id: str) -> bool:
     if name in PER_IP_ALWAYS:  # counted per IP by the middleware
         return True
     lim = (getattr(limits, "classes", None) or {}).get(name or "")
-    return lim is None or lim.allow(f"u:{user_id}")
+    return lim is None or lim.allow(f"u:{budget_id or user_id}")

@@ -16,6 +16,9 @@ budget per caller, counted on the shared store (agora.core.ratelimit) on top of 
 | messaging | 120         | member (anonymous: client IP)  | closed           | connect requests, posts/replies, invites, join  |
 |           |             |                                |                  | requests, secure messages, questions/answers    |
 
+Per-IP keys group IPv6 addresses by /64. The agent OAuth token route counts `auth` per (hash of client_id, IP).
+"member" means the member; an owned AI agent counts for its owner (N agents do not multiply the budget).
+
 Budgets: AGORA_RATE_CLASS_<CLASS>_PER_MINUTE (0 switches a class budget off). The module's own limits (search
 60/min, integrations 12/min, ...) still apply and are usually tighter; a class budget caps the class as a whole.
 Members are counted by the auth dependency after the token is verified; requests with no plausible credential are
