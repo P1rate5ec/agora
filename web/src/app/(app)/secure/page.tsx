@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { account } from "@/lib/api";
 import { securemsg } from "@/lib/api/securemsg";
@@ -8,8 +8,10 @@ import { useApi } from "@/lib/useApi";
 import { Async, PageHeader } from "@/components/ui";
 import { Notices, PreviewTag } from "@/components/FeatureScreen";
 import { DeviceSetup } from "@/components/securemsg/DeviceSetup";
-import { SecureInbox } from "@/components/securemsg/SecureInbox";
 import { Skeleton } from "@/components/kit";
+
+// The inbox (and the safety-number hashing it uses) loads after the device is unlocked.
+const SecureInbox = lazy(() => import("@/components/securemsg/SecureInbox").then((m) => ({ default: m.SecureInbox })));
 
 const NOTICES = [
   "Encrypted on your device: messages are encrypted in this browser and only your recipients' devices can open them. Agora stores ciphertext until it is picked up, then deletes it.",
@@ -30,7 +32,7 @@ export default function SecureMessagesPage() {
       {!ready || (session && me.loading) ? <Skeleton variant="card" count={2} label="Loading secure messages" /> : !userId ? <p className="muted">Sign in to use secure messages.</p> : (
         <Async state={config}>
           {(cfg) => device
-            ? <SecureInbox device={device} onLock={() => setDevice(null)} />
+            ? <Suspense fallback={<Skeleton variant="card" count={2} label="Loading secure messages" />}><SecureInbox device={device} onLock={() => setDevice(null)} /></Suspense>
             : <DeviceSetup userId={userId} config={cfg} store={window.localStorage} onReady={setDevice} />}
         </Async>
       )}

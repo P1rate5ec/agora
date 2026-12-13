@@ -4,7 +4,7 @@
  * rounds, AES-256-GCM) and kept in this browser's localStorage. Nothing in here is ever sent to Agora.
  * The derived key is a non-extractable WebCrypto key held in memory only while the device is unlocked.
  */
-import { b64d, b64e } from "./protocol";
+import { b64d, b64e } from "./base";
 
 export interface KeyValueStore {
   getItem(key: string): string | null;

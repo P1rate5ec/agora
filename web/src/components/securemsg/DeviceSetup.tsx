@@ -2,8 +2,16 @@
 import { Select } from "@/components/kit/Select";
 import { useState, type FormEvent } from "react";
 import { securemsg, type SecureConfig, type Suite } from "@/lib/api/securemsg";
-import { SecureDevice, hasDevice } from "@/lib/securemsg/client";
-import { forgetBlob, MIN_PASSPHRASE, type KeyValueStore } from "@/lib/securemsg/localStore";
+import type { SecureDevice } from "@/lib/securemsg/client";
+import { forgetBlob, loadBlob, MIN_PASSPHRASE, type KeyValueStore } from "@/lib/securemsg/localStore";
+
+/** The crypto (keys, X-Wing, ML-DSA, OpenPGP) loads when the member creates or unlocks keys, not with the screen. */
+const crypto = () => import("@/lib/securemsg/client");
+/** Same as client.hasDevice, without loading the crypto: is there a sealed device for this member on this browser? */
+function savedDevice(store: KeyValueStore, userId: string): { mode: string; device_id: string } | null {
+  const b = loadBlob(store, userId);
+  return b ? { mode: b.mode, device_id: b.device_id } : null;
+}
 import { Glyph } from "@/components/Glyph";
 import { ConfirmButton } from "@/components/Confirm";
 
@@ -16,7 +24,7 @@ export const MODE_LABELS: Record<Suite, string> = {
 export function DeviceSetup({ userId, config, store, onReady }: {
   userId: string; config: SecureConfig; store: KeyValueStore; onReady: (d: SecureDevice) => void;
 }) {
-  const [existing, setExisting] = useState(() => hasDevice(store, userId));
+  const [existing, setExisting] = useState(() => savedDevice(store, userId));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [mode, setMode] = useState<Suite>(config.default_suite);
@@ -36,7 +44,7 @@ export function DeviceSetup({ userId, config, store, onReady }: {
     if (pass !== String(fd.get("pass2") ?? "")) { setErr("The passphrases do not match"); return; }
     if (pass.length < MIN_PASSPHRASE) { setErr(`Use a passphrase of at least ${MIN_PASSPHRASE} characters`); return; }
     const importPrivateKey = importing ? String(fd.get("import_key") ?? "").trim() : "";
-    void guard(async () => onReady(await SecureDevice.create({
+    void guard(async () => onReady(await (await crypto()).SecureDevice.create({
       api: securemsg, store, userId, mode, passphrase: pass,
       ...(importPrivateKey ? { importPrivateKey, importPassphrase: String(fd.get("import_pass") ?? "") } : {}),
     })));
@@ -45,7 +53,7 @@ export function DeviceSetup({ userId, config, store, onReady }: {
     e.preventDefault();
     const pass = String(new FormData(e.currentTarget).get("pass") ?? "");
     void guard(async () => {
-      const d = await SecureDevice.unlock(securemsg, store, userId, pass);
+      const d = await (await crypto()).SecureDevice.unlock(securemsg, store, userId, pass);
       await d.rotateIfDue().catch(() => false);
       onReady(d);
     });
