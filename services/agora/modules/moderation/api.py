@@ -21,9 +21,25 @@ def blocked_by(db: Session, user_id: str) -> set[str]:
 
 
 def may_reach(db: Session, a: str, b: str) -> bool:
-    """No block either way and the rule for younger members holds (audit N2). Use on every path that creates contact
-    or a shared space: invites, interviews, AI rooms, paper rooms, secure messages, chat DMs."""
+    """THE contact rule: both accounts may be reached at all (`is_reachable`), no block either way and the rule for
+    younger members holds (audit N2). Use on every path that creates contact or a shared space or shows one member
+    to another: requests, invites, follows, replies, mentions, answers, awards, interviews, DMs, suggestions."""
     return _safety.may_reach(db, a, b)
+
+
+def is_reachable(db: Session, user_id: str) -> bool:
+    """May this account be reached or shown to others at all? Active and past the sign-up age check (an owned agent:
+    while its owner is). False for banned, deactivated, deleted, age-held, new or never-checked accounts."""
+    from . import reach
+
+    return reach.is_reachable(db, user_id)
+
+
+def reachable_ids(db: Session, user_ids: Any) -> set[str]:
+    """The subset of `user_ids` that `is_reachable` (batch, for lists and search results)."""
+    from . import reach
+
+    return reach.reachable_ids(db, user_ids)
 
 
 def blocked_ids(db: Session, user_id: str) -> set[str]:

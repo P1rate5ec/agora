@@ -43,6 +43,7 @@ def test_stranger_adult_cannot_send_a_peer_award_to_a_teen(client, db, make_user
 
 
 def test_connected_adult_can_award_a_teen(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # at 18 a 13-17 account is held and may be reached by no one
     adult, teen = _adult_and_teen(db, make_user)
     from agora.modules.requests import api as requests_api
 
@@ -172,3 +173,13 @@ def test_rank_is_hidden_when_the_teen_rule_cannot_be_checked(client, db, make_us
     monkeypatch.delattr(moderation_pkg, "api")
     assert awards._teen_pair_ok(db, owner.id, viewer.id) is False
     assert awards.public_view(db, owner.id, viewer.id) == {"user_id": owner.id, "visible": False}
+
+
+def test_no_award_reaches_a_13_17_account_while_the_minimum_is_18(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "18")
+    adult, teen = _adult_and_teen(db, make_user)
+    from agora.modules.requests import api as requests_api
+
+    monkeypatch.setattr(requests_api, "are_connected", lambda d, a, b: True)
+    r = client.post(AWARDS, json={"kind": "peer", "receiver_id": teen.id, "note": "Great answer"}, headers=auth(adult))
+    assert r.status_code == 404 and _award_notes(db, teen.id) == []
