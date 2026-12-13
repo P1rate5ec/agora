@@ -70,17 +70,28 @@ class Viewer:
     # ---------------------------------------------------------------- per-author facts
     def author_active(self, author_id: str | None, anonymous: bool = False) -> bool:
         """Review L10: an ANONYMOUS item stays up when its author deactivates (a deactivation that made anonymous
-        posts vanish at the same moment would link them to the account). Banned, suspended and deleted authors'
-        content goes for everyone else, anonymous or not."""
+        posts vanish at the same moment would link them to the account); the same for an age hold. Banned, suspended
+        and deleted authors' content goes for everyone else, anonymous or not; named content also goes while the
+        author may not be reached (moderation.api.is_reachable: deactivated, held, never checked)."""
         if not author_id:
             return False
         if author_id not in self._status:
             u = self.db.get(User, author_id)
             self._status[author_id] = u.status if u else "deleted"
         status = self._status[author_id]
-        if anonymous and status == "deactivated":
-            return True
-        return status not in GONE
+        if anonymous:  # an age hold or a reset age check must not unmask anonymous posts either
+            return status not in GONE or status == "deactivated"
+        return status not in GONE and self._reachable(author_id)
+
+    def _reachable(self, author_id: str) -> bool:
+        """moderation.api.is_reachable: named content of an age-held or never-checked account is shown to no one."""
+        key = f"reach:{author_id}"
+        if key not in self._status:
+            from agora.modules.moderation import api as mod
+
+            fn = getattr(mod, "is_reachable", None)
+            self._status[key] = "yes" if fn is None or fn(self.db, author_id) else "no"
+        return self._status[key] == "yes"
 
     def _is_minor(self, user_id: str) -> bool:
         if user_id not in self._minor:

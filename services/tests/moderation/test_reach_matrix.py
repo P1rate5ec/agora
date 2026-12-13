@@ -178,6 +178,15 @@ def question_answer(c: Ctx, prepare: bool) -> bool:
     return _ok(r)
 
 
+def question_shown(c: Ctx, prepare: bool) -> bool:
+    """The target's own (named) question: shown to others only while they may be reached. Blocks hide it too."""
+    if prepare:
+        return question_answer(c, True)
+    r = c.client.get(f"/v1/questions/{c.data['qid']}", headers=auth(c.viewer))
+    listed = c.client.get("/v1/questions", headers=auth(c.viewer)).json()["items"]
+    return _ok(r) or c.data["qid"] in [q["id"] for q in listed]
+
+
 def award(c: Ctx, prepare: bool) -> bool:
     if prepare:
         return False
@@ -253,6 +262,7 @@ FEATURES: dict[str, Callable[[Ctx, bool], bool]] = {
     "feed_like": feed_like,
     "feed_mention": feed_mention,
     "question_answer": question_answer,
+    "question_shown": question_shown,
     "award": award,
     "profile_view": profile_view,
     "avatar_view": avatar_view,
