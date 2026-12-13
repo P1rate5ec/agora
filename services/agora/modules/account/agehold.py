@@ -1,5 +1,5 @@
 """Age holds: members who passed the age check as 13-17 while Agora was open from 13 (the 2026-12-06 rule), now that
-the minimum age is 18 (Bobby 2026-12-12, AGORA_MIN_AGE). Callers own the transaction (flush only).
+the minimum age is 18 (the founder 2026-12-12, AGORA_MIN_AGE). Callers own the transaction (flush only).
 
 Hold (minimum 18): the account goes back to the "age check not passed" state, so the one front door (core auth)
 lets it reach only the routes for an unchecked account: see the account, download or delete its data, deactivate.

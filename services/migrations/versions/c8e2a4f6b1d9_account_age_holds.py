@@ -1,4 +1,4 @@
-"""account: age holds (Bobby 2026-12-12: adults-only for now, AGORA_MIN_AGE). Expand-only: a new table; the worker job
+"""account: age holds (the founder 2026-12-12: adults-only for now, AGORA_MIN_AGE). Expand-only: a new table; the worker job
 account.apply_age_holds fills it.
 
 Revision ID: c8e2a4f6b1d9

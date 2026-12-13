@@ -1,4 +1,4 @@
-"""Adults-only for now (Bobby 2026-12-12): AGORA_MIN_AGE, default 18, reversible. Members who passed the check as
+"""Adults-only for now (the founder 2026-12-12): AGORA_MIN_AGE, default 18, reversible. Members who passed the check as
 13-17 under the earlier rule are held (paused, nothing deleted) and released when the minimum goes back below 18."""
 from __future__ import annotations
 

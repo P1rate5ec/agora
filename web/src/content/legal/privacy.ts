@@ -2,7 +2,7 @@ import { config } from "@/lib/config";
 import { type Block, h, p, ul } from "../help/types";
 import { COMPANY, type LegalDoc } from "./types";
 
-/** Adults-only (18+) for now (Bobby 2026-12-12); NEXT_PUBLIC_AGORA_MIN_AGE below 18 restores the 13-17 wording. */
+/** Adults-only (18+) for now (the founder 2026-12-12); NEXT_PUBLIC_AGORA_MIN_AGE below 18 restores the 13-17 wording. */
 function ageSection(adultsOnly: boolean): Block[] {
   if (adultsOnly) {
     return [

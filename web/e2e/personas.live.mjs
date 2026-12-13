@@ -6,7 +6,7 @@
 // Personas: a) adult member, b) refused under-13, c) stranger who never does the age check, d) teen and adults (teen rule
 // in requests, groups, chat, feed), e) member who deactivates (and comes back), f) money routes. Every check prints
 // PASS/FAIL with its evidence (HTTP status, final URL, screenshot); the exit code is the number of failed checks.
-// AGORA_WALK_MIN_AGE (13..18, default 18; set it to the server's AGORA_MIN_AGE): with 18 (adults-only, Bobby 2026-12-12)
+// AGORA_WALK_MIN_AGE (13..18, default 18; set it to the server's AGORA_MIN_AGE): with 18 (adults-only, the founder 2026-12-12)
 // the teen's sign-up must be REFUSED at the age check, and the steps that need a teen account are reported as SKIP
 // (not passed); with 13 the full teen walk (d) runs as before.
 import { createRequire } from "node:module";

@@ -1,6 +1,6 @@
 """The one-time sign-up age check (audit C1). Callers own the transaction (flush only).
 
-Rules: adults-only (18+) for now (Bobby 2026-12-12), reversible with AGORA_MIN_AGE (13..18, default 18; anything else
+Rules: adults-only (18+) for now (the founder 2026-12-12), reversible with AGORA_MIN_AGE (13..18, default 18; anything else
 means 18). At 13 (the 2026-12-06 rule) paid, payment, escrow, deal, contract and payout features still need 18+.
 - The birth date is used once to work out `age_checked` (minimum age or older) and `adult_confirmed` (18+), then
   dropped: never stored, never logged, never echoed. With the minimum at 18, everyone who passes is both.
@@ -45,7 +45,7 @@ class AgeCheckError(Exception):
 
 
 def min_age() -> int:
-    """The minimum age to join: AGORA_MIN_AGE, 13..18, default 18 (adults-only, Bobby 2026-12-12). Anything else
+    """The minimum age to join: AGORA_MIN_AGE, 13..18, default 18 (adults-only, the founder 2026-12-12). Anything else
     (unset, not a number, out of range) means 18, so a typo can only make Agora stricter."""
     try:
         value = int(os.environ.get("AGORA_MIN_AGE", str(ADULT_AGE)).strip())

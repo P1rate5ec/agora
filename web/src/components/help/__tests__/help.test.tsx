@@ -98,7 +98,7 @@ describe("legal drafts", () => {
 
   it("states the agreed terms", () => {
     const t = legalText(TERMS);
-    expect(t).toMatch(/at least 18/);  // adults-only for now (Bobby 2026-12-12)
+    expect(t).toMatch(/at least 18/);  // adults-only for now (the founder 2026-12-12)
     expect(t).not.toMatch(/at least 13|under 18/);
     expect(t).toMatch(/Ontario \[TBD by lawyer/);
     expect(t).toMatch(/hate propaganda as defined in the Criminal Code/i);

@@ -2,7 +2,7 @@ import { config } from "@/lib/config";
 import { type Block, h, p, ul } from "../help/types";
 import { COMPANY, type LegalDoc } from "./types";
 
-/** Who can use Agora. Adults-only (18+) for now (Bobby 2026-12-12); NEXT_PUBLIC_AGORA_MIN_AGE below 18 restores the
+/** Who can use Agora. Adults-only (18+) for now (the founder 2026-12-12); NEXT_PUBLIC_AGORA_MIN_AGE below 18 restores the
  * open-from-13 wording (2026-12-06), which the lawyer still has to review before it is used again. */
 function eligibility(minAge: number): Block[] {
   if (minAge >= 18) {

@@ -14,7 +14,7 @@ export interface PublicConfig {
   socialUrl: string;
   /** Show "Sign in with ORCID" only once the ORCID sign-in is registered (NEXT_PUBLIC_ORCID_SIGNIN=1). */
   orcidSignin: boolean;
-  /** Minimum age to join (NEXT_PUBLIC_AGORA_MIN_AGE, 13..18, default 18 = adults-only, Bobby 2026-12-12). Keep it
+  /** Minimum age to join (NEXT_PUBLIC_AGORA_MIN_AGE, 13..18, default 18 = adults-only, the founder 2026-12-12). Keep it
    * equal to the API's AGORA_MIN_AGE. Only the Terms and Privacy pages state it; elsewhere it only hides wording
    * about younger members. */
   minAge: number;
