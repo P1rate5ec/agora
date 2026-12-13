@@ -206,7 +206,13 @@ def list_requests(db: Session, user_id: str, incoming: bool, folder: str | None 
     stmt = select(ConnectRequest).where(col == user_id, ConnectRequest.status == "pending")
     if incoming:  # the recipient sees inbox and filtered separately; the sender's outgoing list never shows the folder
         stmt = stmt.where(ConnectRequest.folder == (folder or gate.INBOX))
-    return list(db.execute(stmt.order_by(ConnectRequest.created_at.desc())).scalars().all())
+    rows = list(db.execute(stmt.order_by(ConnectRequest.created_at.desc())).scalars().all())
+    if not incoming:
+        return rows
+    # A sender banned, closed or paused since stays out of the inbox (moderation.api.is_reachable); the row is kept.
+    batch = getattr(_moderation(), "reachable_ids", None)
+    live = set(batch(db, {r.from_user_id for r in rows})) if batch else {r.from_user_id for r in rows}
+    return [r for r in rows if r.from_user_id in live]
 
 
 def withdraw(db: Session, request_id: str, user_id: str) -> ConnectRequest:
@@ -275,8 +281,9 @@ def accept(db: Session, request_id: str, user_id: str) -> tuple[ConnectRequest, 
         return _already_accepted(db, req)
     if req.status != "pending":
         raise Conflict("request is not pending")
-    if _blocked(db, req.from_user_id, req.to_user_id):
-        raise Forbidden("you cannot accept this request")
+    reachable = getattr(_moderation(), "is_reachable", lambda _db, _uid: True)
+    if _blocked(db, req.from_user_id, req.to_user_id) or not reachable(db, req.from_user_id):
+        raise Forbidden("you cannot accept this request")  # blocked, or the sender was banned, closed or paused since
     now = utcnow()
     won = db.execute(update(ConnectRequest).where(ConnectRequest.id == req.id, ConnectRequest.status == "pending")
                      .values(status="accepted", responded_at=now).execution_options(synchronize_session=False)).rowcount
