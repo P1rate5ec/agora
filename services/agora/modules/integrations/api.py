@@ -176,3 +176,17 @@ def verified_orcid(db: Session, user_id: str) -> str | None:
 def import_verified_works(db: Session, user_id: str, sources: tuple[str, ...] = service.VERIFIED_SOURCES) -> dict[str, Any]:
     """Connect + sync ORCID/OpenAlex with the signed-in ORCID iD only. Raises service.IntegrationError (409) without one."""
     return service.import_verified(db, user_id, list(sources))
+
+
+def return_syncs(db: Session, user_id: str, day: str, count: int) -> None:
+    """Give back `count` syncs counted on `day` (UTC date) in the member's daily sync quota, e.g. when test-only
+    seeding is undone. Nothing changes when the quota has moved to another day; an emptied row is deleted."""
+    from .models import SyncQuota
+
+    row = db.execute(select(SyncQuota).where(SyncQuota.user_id == user_id)).scalar_one_or_none()
+    if row is None or row.day != day or count <= 0:
+        return
+    row.syncs = max(0, (row.syncs or 0) - count)
+    if row.syncs == 0:
+        db.delete(row)
+    db.flush()

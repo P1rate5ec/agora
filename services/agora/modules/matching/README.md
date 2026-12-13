@@ -105,8 +105,10 @@ in-process fake OpenAlex client; verified works under a synthetic ORCID iD in an
 the text shelf, unrelated member low). Refuses unless `AGORA_ALLOW_DEV_SEED=1` and (not production, or
 `AGORA_TEST_DEPLOYMENT=1`, which `infra/deploy/test-server/setup.sh` writes); only accounts whose e-mail name starts
 with `e2e-`, `weblive-`, `tester`, `persona-`, with no ORCID iD, works or connections of their own. `--remove` restores the
-snapshot taken on the first run (profile, ORCID iD, fingerprint presence). Events, notifications and chat/feed mirror
-jobs the writes caused are not undone. Walk: `infra/deploy/test-server/e2e.sh matching-network`.
+snapshot taken on the first run (profile, ORCID iD, fingerprint presence), kept in the database (`matching_devseed_state`)
+so any container can undo it (`--state` only imports a file from an older version), gives back the syncs the seed
+counted, and drops Collisions of seeded accounts made since the seed with their notifications. Events and chat/feed
+mirror jobs the writes caused are not undone. Walk: `infra/deploy/test-server/e2e.sh matching-network`.
 
 Names (audit B9, matching side): cards, the saved list and Collision of the Week show `service.shown_name(visible)`,
 the `display_name` of the profile as the viewer may see it ("Member" when unknown or absent), never `User.display_name`

@@ -35,7 +35,8 @@ only to the devices that still failed); `unregistered` responses delete the devi
 
 ## api.py
 `unread_count(db, user_id) -> int`, `export_user_data(db, user_id) -> dict`, `process_outbox(db) -> dict` (stats; push + e-mail),
-`send_digests(db, now=None) -> dict`. Jobs: `notifications.process_outbox` (registry, every minute) and
+`send_digests(db, now=None) -> dict`, `delete_items(db, user_id, kind, data_match=None) -> int` (undo of test-only seeding;
+also drops their queued pushes). Jobs: `notifications.process_outbox` (registry, every minute) and
 `notifications.email_digest` (`PERIODIC_JOBS` in api.py, hourly; one digest per member per ~day).
 
 ## E-mail (`emailer.py`, `mail.py`)

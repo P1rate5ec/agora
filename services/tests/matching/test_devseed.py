@@ -142,3 +142,64 @@ def test_classic_ranker_still_works_on_the_seeded_community(db, client, make_use
     items = _suggest(client, users[0])
     assert items and all("shelf" not in i for i in items)
     assert {i["user_id"] for i in items} <= {u.id for u in users[1:]}
+
+
+def _quota(db, users):
+    from agora.modules.integrations.models import SyncQuota
+
+    return {q.user_id: q.syncs for q in db.query(SyncQuota).filter(SyncQuota.user_id.in_([u.id for u in users]))}
+
+
+def test_remove_needs_no_state_file_and_clears_what_the_seed_produced(db, make_user, monkeypatch):
+    """The snapshot lives in the database: a new container (no temp file) can undo the seed. Remove also gives back
+    the syncs the seed counted and drops Collisions of seeded accounts made since, with their notifications."""
+    from agora.modules.matching import collision
+    from agora.modules.matching.models import Collision, DevSeedState
+    from agora.modules.notifications.models import NotificationItem
+
+    monkeypatch.setenv("AGORA_ALLOW_DEV_SEED", "1")
+    users, names = _accounts(make_user)
+    outsider = make_user("Outsider")
+    before = _state(db, users)
+    devseed.apply(db, names)
+    db.commit()
+    assert db.query(DevSeedState).count() == 6 and set(_quota(db, users).values()) == {1}
+    old = collision.Collision(pair_key=collision.pair_key(outsider.id, users[1].id), user_a=outsider.id,
+                              user_b=users[1].id, week="2020-W01", bridge="x", score=0.1,
+                              created_at=devseed.utcnow().replace(year=2020))
+    db.add(old)
+    for u in users:
+        collision.set_opt_in(db, u.id, True)
+    db.commit()
+    made = collision.run_weekly_collisions(db, devseed.utcnow())
+    db.commit()
+    assert made, "setup: the seeded community produces a Collision"
+    seeded_ids = {u.id for u in users}
+    assert db.query(NotificationItem).filter(NotificationItem.kind == "matching.collision",
+                                             NotificationItem.user_id.in_(seeded_ids)).count() >= 2
+
+    assert devseed.remove(db) and not devseed.remove(db)  # nothing left the second time
+    db.commit()
+    db.expire_all()
+    after = _state(db, users)
+    assert after["works"] == 0 and after["conns"] == 0 and after["orcid"] == before["orcid"]
+    assert db.query(DevSeedState).count() == 0 and _quota(db, users) == {}
+    left = db.query(Collision).all()
+    assert [c.pair_key for c in left] == [old.pair_key]  # older than the seed: not the seed's doing, kept
+    assert db.query(NotificationItem).filter(NotificationItem.kind == "matching.collision").count() == 0
+
+
+def test_a_legacy_state_file_is_imported(db, make_user, allowed):
+    import json
+
+    from agora.modules.matching.models import DevSeedState
+
+    users, names = _accounts(make_user)
+    allowed.write_text(json.dumps({users[0].id: devseed._snapshot(db, users[0])}))
+    devseed.apply(db, names)  # seeds and snapshots the others in the database
+    db.commit()
+    db.query(DevSeedState).filter(DevSeedState.user_id == users[0].id).delete()
+    db.commit()
+    assert sorted(devseed.remove(db, None, allowed)) == sorted(u.id for u in users)
+    db.commit()
+    assert _state(db, users)["works"] == 0 and db.query(DevSeedState).count() == 0
