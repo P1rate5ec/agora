@@ -381,7 +381,7 @@ services:
 
   zulip-rabbitmq:
     <<: *restart
-    image: rabbitmq:4.2@sha256:0b7d3c89232873db9efac8827086e3a886be3a44e5fd44ad6576988458e1925f # [verified] as in docker-zulip compose.yaml
+    image: rabbitmq:4.4@sha256:101603b0ffd8ab0ccd537394aeb96521c5f35bc1ac794114658c430cbcde3fc1 # [verified] as in docker-zulip compose.yaml
     profiles: [chat, all]
     environment:
       RABBITMQ_DEFAULT_USER: zulip
