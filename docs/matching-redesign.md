@@ -186,6 +186,29 @@ and offer fit, never which one; the page says so next to the choice. Of the ten 
 two are built; importance per wish, the "how far afield" dial and the example cards are not. They live in the
 matching module's own table, so the profile and its four visibility levels are untouched.
 
+### Specter2, one run (2026-12-13, `lab8.py`)
+Scope first: one cut-off (2022), 174 queries in 31 clusters, two hard-science slices, publication records, not
+Agora members. Intervals are wide. Model: `allenai/specter2_base` with the `allenai/specter2` proximity adapter
+(Apache-2.0 on its model card; built for paper-to-paper similarity), title and abstract, 512 tokens, 768
+dimensions, one vector per paper (12,888 papers; about 53 minutes on 4 CPU cores).
+
+| Text signal alone (recall@10) | Result | Against nomic (paired) |
+|---|---|---|
+| nomic, mean of a person's paper vectors (768 dims) | 0.221 [0.157, 0.323] | |
+| Specter2, mean of a person's paper vectors | 0.222 [0.164, 0.306] | +0.001 [-0.049, +0.045] |
+| plain words (tf-idf, one text per person) | 0.212 [0.141, 0.349] | -0.009 [-0.111, +0.080] |
+| Specter2, centred | 0.186 | -0.035 [-0.119, +0.022] |
+| Specter2, best-matching papers, centred | 0.176 | -0.045 [-0.113, +0.032] |
+| words + Specter2 together | 0.256 [0.188, 0.383] | +0.035 [-0.021, +0.126] |
+
+Reading: Specter2 and nomic are the same on this test (difference +0.001), and neither is distinguishable from
+plain words. Words and Specter2 together look a little better (+0.045 [-0.014, +0.087] over words alone) but the
+interval includes zero. So a model swap is not worth its cost (a second 440 MB model, a re-embed of every
+profile, 768 instead of 256 dimensions); this agrees with the earlier finding that the co-author network, not
+the text model, is where the accuracy is. The classic ranking as merged scores 0.153 on these 174 queries in the
+new-server case; that row is not comparable with the 0.236 of the 2026-12-11 run (older code, different handling
+of earlier co-authors), so the table compares text signals with each other only.
+
 ## Next steps (design doc: project thread "Find a better way to match researchers")
 
 1. Show the "people you already publish with" list in the mobile app (web: done); whole-term need/offer matching in
