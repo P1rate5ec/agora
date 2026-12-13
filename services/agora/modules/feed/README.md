@@ -3,7 +3,7 @@
 Agora's layer on top of Mastodon (clients call Mastodon directly for posting and the plain timeline). Everything goes through `get_social_bridge()`.
 
 ## Routes (`/v1/feed`)
-- `GET /home` chronological Mastodon home timeline, enriched (`author` = Agora user id + display profile, `discuss_group_id`, set only when the viewer is a member), blocked and muted users and posts with the viewer's muted words (`moderation.api.muted_words`) removed for that viewer only. Members without a linked feed get `{items: [], feed_linked: false}` (not an error); otherwise `feed_linked: true`. Same for `/for-you`.
+- `GET /home` chronological Mastodon home timeline, enriched (`author` = Agora user id + display profile, `discuss_group_id`, set only when the viewer is a member), blocked and muted users, authors who may not be reached (banned, deactivated, deleted, held, never checked) and posts with the viewer's muted words (`moderation.api.muted_words`) removed for that viewer only. Author cards come from one batch per page (`profile.api.visible_cards`), never a query per post. Members without a linked feed get `{items: [], feed_linked: false}` (not an error); otherwise `feed_linked: true`. Same for `/for-you`.
 - `GET /for-you` (and `POST /for-you` `{limit, seen: [status ids]}`): the For you list. Which ranker answers is the
   server setting `AGORA_FEED_FOR_YOU`:
   - `classic` (default): the launch ranker in `ranking.py` (similarity to the research fingerprint, recency,

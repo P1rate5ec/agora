@@ -170,3 +170,9 @@ Published: `matching.fingerprint_updated` {user_id}, `matching.collision_created
 
 ## Measuring match quality
 The held-out co-author evaluation harness lives in `evaluation/` (never mounted as routes). See `docs/matching-evaluation.md`. Matching quality has not been measured on real data yet.
+
+## Lists in batches
+Suggestions load the per-pair rules once per request (`service.PairRules`: blocks either way, open requests via
+`requests.api.pending_with`, age class via `moderation.api.minor_ids`) and the cards' visible profiles in one batch
+(`deps.visible_profiles` -> `profile.api.visible_cards`). A helper replaced in `deps` (tests) is asked per member instead.
+The network ranker (`AGORA_MATCHING_RANKER=network`, off by default) still checks per pair.

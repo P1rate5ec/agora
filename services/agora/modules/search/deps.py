@@ -109,6 +109,19 @@ def may_find(db: Session, viewer_id: str, target_id: str) -> bool:
     return True
 
 
+def may_find_many(db: Session, viewer_id: str, target_ids: set[str]) -> set[str]:
+    """`may_find` for many members in a fixed number of queries (moderation.api.requestable_ids); per member only
+    when that batch is not offered."""
+    mod = lazy("moderation.api")
+    fn = getattr(mod, "requestable_ids", None) if mod else None
+    single = getattr(mod, "can_request", None) if mod else None
+    # The batch is the same rule as moderation's own can_request; any other helper in front of it decides one by one.
+    if fn is not None and getattr(single, "__module__", None) == mod.__name__ \
+            and not any(getattr(mod, n, None) for n in ("can_discover", "can_contact")):
+        return set(fn(db, viewer_id, target_ids))
+    return {t for t in target_ids if may_find(db, viewer_id, t)}
+
+
 def discoverable_by_email(db: Session, user_id: str) -> bool:
     """The member's own opt-in; missing setting or module means no."""
     acct = lazy("account.api")

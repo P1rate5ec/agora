@@ -42,6 +42,21 @@ def reachable_ids(db: Session, user_ids: Any) -> set[str]:
     return reach.reachable_ids(db, user_ids)
 
 
+def requestable_ids(db: Session, sender: str, targets: Any) -> set[str]:
+    """Batch `can_request(...)[0]`: the targets `sender` may send a connect request to (filtered or not), in a fixed
+    number of queries (people search, suggestions)."""
+    from . import batch
+
+    return batch.requestable_ids(db, sender, targets)
+
+
+def minor_ids(db: Session, user_ids: Any) -> set[str]:
+    """Batch `is_minor`: the younger members among `user_ids`."""
+    from . import batch
+
+    return batch.minor_ids(db, user_ids)
+
+
 def blocked_ids(db: Session, user_id: str) -> set[str]:
     """Ids of users blocked by, or blocking, `user_id`."""
     return service.blocked_ids(db, user_id)

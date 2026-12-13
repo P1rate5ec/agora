@@ -71,8 +71,14 @@ def _collision_partner(db: Session, user_id: str) -> set[str]:
     return set() if other is None else {other}
 
 
-def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats: dict, s: float) -> dict:
-    visible = deps.visible_profile(db, other.user_id, viewer.user_id)
+_UNSET: dict = {}
+
+
+def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats: dict, s: float,
+         visible: dict | None = _UNSET) -> dict:
+    """`visible`: the other's profile as the viewer sees it, when the caller loaded it in a batch."""
+    if visible is _UNSET:
+        visible = deps.visible_profile(db, other.user_id, viewer.user_id)
     shown = ranking.shown_features(feats, visible)  # audit N4: never name what the viewer may not see
     fields = list((visible or {}).get("fields") or [])
     return {
@@ -132,7 +138,33 @@ def classic_suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict
         if len(pool) < k:
             break  # nobody left to look at
     scored.sort(key=lambda t: (-t[0], t[1].user_id))
-    return [card(db, viewer, o, u, f, s) for s, o, u, f in scored[:limit]]
+    top = scored[:limit]
+    seen_as = deps.visible_profiles(db, {o.user_id for _s, o, _u, _f in top}, user_id)  # one batch for the cards
+    return [card(db, viewer, o, u, f, s, seen_as.get(o.user_id)) for s, o, u, f in top]
+
+
+class PairRules:
+    """The per-pair rules of a suggestion list, loaded once per request: blocks either way, open requests, the rule
+    for younger members (per pair only for a younger/adult pair). Same answers as the per-pair deps calls."""
+
+    def __init__(self, db: Session, user_id: str, candidates: set[str]) -> None:
+        self.db, self.user_id = db, user_id
+        self.blocked = deps.blocked_ids(db, user_id)
+        self.pending = deps.pending_with(db, user_id)
+        self.minors = deps.minor_ids(db, candidates | {user_id})
+        # Blocks come from the batch (moderation.api.blocked_ids: either direction) unless is_blocked was replaced.
+        self.per_pair = not deps.own(deps.is_blocked)
+
+    def ok(self, other_id: str) -> bool:
+        if other_id in self.blocked or deps.is_blocked(self.db, self.user_id, other_id) if self.per_pair \
+                else other_id in self.blocked:
+            return False
+        if (other_id in self.pending) if self.pending is not None else deps.has_pending(self.db, self.user_id, other_id):
+            return False
+        if self.minors is not None and (other_id in self.minors) == (self.user_id in self.minors):
+            return True  # same age class: the younger-member rule has nothing to say
+        return bool(deps.teen_pair_allowed(self.db, self.user_id, other_id))
+
 
 
 def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, float]],
@@ -140,17 +172,18 @@ def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, fl
     """Score the candidates that pass every per-pair rule."""
     user_id = viewer.user_id
     users = _active_humans(db, [fp.user_id for fp, _ in pool])
+    rules = PairRules(db, user_id, set(users))  # one batch for the pool, no query per candidate
+    co = {o.user_id for o, _ in pool if o.user_id in users and (o.coauthors or [])}
+    seen_as = deps.visible_profiles(db, co, user_id) if co else {}
     out = []
     for other, sim in pool:
         user = users.get(other.user_id)
         if user is None or not ranking.pair_allowed(viewer, other):
             continue
-        if deps.is_blocked(db, user_id, other.user_id) or deps.has_pending(db, user_id, other.user_id):
-            continue
-        if not deps.teen_pair_allowed(db, user_id, other.user_id):  # adults and younger members meet through groups
+        if not rules.ok(other.user_id):  # blocks, open requests; adults and younger members meet through groups
             continue
         feats = ranking.features(viewer, other, sim)
-        if feats["coauthors"] and not ranking.is_shown(deps.visible_profile(db, other.user_id, user_id)):
+        if feats["coauthors"] and not ranking.is_shown(seen_as.get(other.user_id)):
             # Audit P2-5: the place in the list must not reveal co-authors of someone the viewer may see nothing of.
             feats = {**feats, "coauthors": 0.0, "_n_coauthors": 0}
         out.append((ranking.score(feats, w), other, user, feats))

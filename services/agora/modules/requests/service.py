@@ -118,6 +118,13 @@ def has_pending(db: Session, a: str, b: str) -> bool:
     return db.execute(stmt).first() is not None
 
 
+def pending_with(db: Session, user_id: str) -> set[str]:
+    rows = db.execute(select(ConnectRequest.from_user_id, ConnectRequest.to_user_id).where(
+        ConnectRequest.status == "pending",
+        or_(ConnectRequest.from_user_id == user_id, ConnectRequest.to_user_id == user_id))).all()
+    return {b if a == user_id else a for a, b in rows}
+
+
 def _moderation() -> ModuleType:
     """Fail closed: without the moderation module blocks and note checks cannot be honoured, so refuse (503)."""
     try:

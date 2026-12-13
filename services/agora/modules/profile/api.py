@@ -49,6 +49,15 @@ def visible_names(db: Session, user_ids: list[str] | set[str], viewer_id: str) -
     return names.visible_names(db, user_ids, viewer_id)
 
 
+def visible_cards(db: Session, user_ids: list[str] | set[str], viewer_id: str,
+                  fields: tuple[str, ...] = ()) -> dict[str, dict[str, Any]]:
+    """{user_id: {user_id, display_name, <each of `fields` the viewer may see>}} for many members in a fixed number of
+    queries (author cards in lists); members the viewer may not see are left out."""
+    from . import names
+
+    return names.visible_cards(db, user_ids, viewer_id, fields)
+
+
 def viewer_follows(db: Session, viewer_id: str, user_ids: list[str]) -> dict[str, bool]:
     """{user_id: bool} "does the viewer follow them on the feed", one engine read for the whole batch (<= 100 ids)."""
     from . import follows

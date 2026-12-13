@@ -149,20 +149,52 @@ def enrich(db: Session, statuses: list[dict[str, Any]], viewer_id: str) -> list[
         select(User).where(User.mastodon_account_id.in_(accounts))).scalars().all()} if accounts else {}
     disc = {d.status_id: d.group_id for d in db.execute(select(FeedDiscussion).where(
         FeedDiscussion.status_id.in_([str(s.get("id")) for s in statuses]))).scalars().all()} if statuses else {}
+    # One batch for the page (no query per post): who may be shown at all, their author cards, discussion memberships.
+    cards = _cards(db, {u.id: u for u in users.values()}, viewer_id)
+    member_of = _member_groups(db, viewer_id, set(disc.values()))
     out = []
     for s in statuses:
         u = users.get(s.get("account_id"))
-        if u is not None and (u.id in blocked or u.status in ("banned", "deleted")):
-            continue
+        if u is not None and (u.id in blocked or u.status in ("banned", "deleted") or u.id not in cards):
+            continue  # blocked either way, muted, or an author who may not be reached (deactivated, held, ...)
         if words and matches is not None and matches(words, str(s.get("text") or "")):
             continue
         item = dict(s)
-        item["author"] = _display(db, u, viewer_id) if u else None
+        item["author"] = cards[u.id] if u else None
         gid = disc.get(str(s.get("id")))
         # Only members get the group link; others get "Discuss", which joins them first (review #12).
-        item["discuss_group_id"] = gid if gid and is_member(db, gid, viewer_id) else None
+        item["discuss_group_id"] = gid if gid and gid in member_of else None
         out.append(item)
     return out
+
+
+def _cards(db: Session, users: dict[str, User], viewer_id: str) -> dict[str, dict[str, Any]]:
+    """Author cards (`_display`) for many authors at once; authors the viewer may not see are left out. Without the
+    profile module, the account names of reachable authors. Fails closed."""
+    if not users:
+        return {}
+    try:
+        try:
+            from agora.modules.profile.api import visible_cards
+        except ImportError:
+            visible_cards = None
+        if visible_cards is not None:
+            return dict(visible_cards(db, set(users), viewer_id, AUTHOR_PROFILE_FIELDS))
+        mod = _moderation_api()
+        shown = set(mod.reachable_ids(db, set(users))) | ({viewer_id} & set(users)) if mod is not None else set(users)
+        return {uid: {"user_id": uid, "display_name": users[uid].display_name} for uid in shown}
+    except Exception:
+        log.warning("safety_check_failed check=visible_cards", exc_info=True)
+        return {}
+
+
+def _member_groups(db: Session, viewer_id: str, group_ids: set[str]) -> set[str]:
+    if not group_ids:
+        return set()
+    from agora.core.models import GroupMember
+
+    return set(db.scalars(select(GroupMember.group_id).where(
+        GroupMember.user_id == viewer_id, GroupMember.group_id.in_(group_ids), GroupMember.left_at.is_(None))))
 
 
 def home(db: Session, viewer: User, limit: int = 40, max_id: str | None = None) -> list[dict[str, Any]]:
