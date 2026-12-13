@@ -131,6 +131,7 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/matching\/suggestions$/, () => ({ items: db.suggestions.filter((s) => !db.blocks.includes(s.user_id)) })],
   ["GET", /^\/matching\/saved$/, () => ({ items: savedMock })],
   ["GET", /^\/matching\/colleagues$/, () => ({ items: [] })],  // network ranker only: empty in the mock, as by default
+  ["GET", /^\/matching\/answers$/, () => ({ enabled: false })],  // the matching questions are off by default
   ["POST", /^\/matching\/suggestions\/([^/]+)\/(save|skip)$/, ([id, kind]) => {
     const s = db.suggestions.find((x) => x.user_id === id);
     if (s && id) handledMock[id] = { s, kind: kind as "save" | "skip" };

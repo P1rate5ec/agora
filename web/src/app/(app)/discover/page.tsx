@@ -10,6 +10,7 @@ import type { LeaveDir } from "@/components/SuggestionCard";
 import { usePhoneWidth } from "@/components/useDeferredCommit";
 import { CollisionCard } from "./CollisionCard";
 import { ColleaguesRow } from "./ColleaguesRow";
+import { MatchQuestions } from "./MatchQuestions";
 import { SavedList } from "./SavedList";
 import { Deck } from "./Deck";
 import "@/styles/discover.css";
@@ -38,6 +39,7 @@ export default function DiscoverPage() {
   const collision = useQuery(["matching", "collision"], () => matching.collision());
   const saved = useQuery(["matching", "saved"], () => matching.saved());
   const colleagues = useQuery(["matching", "colleagues"], () => matching.colleagues());
+  const answers = useQuery(["matching", "answers"], () => matching.answers());
   const phone = usePhoneWidth();
   const hint = useFirstVisitHint();
   const [view, setView] = useState<"stack" | "list">("stack");
@@ -184,6 +186,7 @@ export default function DiscoverPage() {
           )}
         </Async>
         <ColleaguesRow state={colleagues} />
+        <MatchQuestions state={answers} onSaved={() => { answers.reload(); list.reload(); }} />
         <SavedList saved={saved} extra={savedExtra} removed={unsaved} onRemove={unsave} />
       </PullToRefresh>
     </div>

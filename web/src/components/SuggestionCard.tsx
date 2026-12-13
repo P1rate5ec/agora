@@ -59,6 +59,11 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
         </div>
       </header>
       <p className="dc-why"><span className="dc-why-label">Why you match<span className="sr-only">: </span></span>{s.why}</p>
+      {s.evidence && s.evidence.length > 0 && (
+        <ul className="dc-evidence" aria-label="What this is based on">
+          {s.evidence.map((e) => <li key={e.kind} className={`dc-evidence-item is-${e.kind}`}>{e.text}</li>)}
+        </ul>
+      )}
       {(s.fields.length > 0 || s.cross_field) && (
         <div className="dc-meta">
           {s.cross_field && <span className="tag tag-accent dc-badge"><Glyph k="bridge" size="sm" />Cross-field</span>}

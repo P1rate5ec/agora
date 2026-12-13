@@ -204,6 +204,58 @@ describe("Discover suggestions", () => {
     expect(screen.queryByRole("heading", { name: "People you already publish with" })).toBeNull();
   });
 
+  it("shows the evidence lines of a card only when the server sends them", async () => {
+    const base = { headline: "", fields: ["Biology"], score: 0.4, cross_field: false };
+    vi.spyOn(matching, "suggestions").mockResolvedValue([
+      { ...base, user_id: "u_a", display_name: "Ana Ito", why: "Similar research profile",
+        evidence: [{ kind: "coauthors", text: "You share 2 co-authors" }, { kind: "offers", text: "They work with flow cytometry, which you asked about" }] },
+      { ...base, user_id: "u_b", display_name: "Bo Lind", why: "Similar research profile" },
+    ]);
+    page();
+    const cards = await screen.findAllByRole("article");
+    const lists = screen.getAllByRole("list", { name: "What this is based on" });
+    expect(lists).toHaveLength(1);
+    expect(within(lists[0]!).getAllByRole("listitem").map((li) => li.textContent)).toEqual(
+      ["You share 2 co-authors", "They work with flow cytometry, which you asked about"]);
+    expect(cards.length).toBeGreaterThan(0);
+  });
+
+  it("shows no matching questions when they are switched off (the default) or cannot be loaded", async () => {
+    page();
+    await screen.findAllByRole("article");
+    await act(async () => {});
+    expect(screen.queryByRole("heading", { name: "Help us find the right people" })).toBeNull();
+  });
+
+  it("stays quiet when the matching questions cannot be loaded", async () => {
+    vi.spyOn(matching, "answers").mockRejectedValue(new ApiError(500, "Answers are down."));
+    page();
+    await screen.findAllByRole("article");
+    await act(async () => {});
+    expect(screen.queryByText("Answers are down.")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Help us find the right people" })).toBeNull();
+  });
+
+  it("saves the two answers with the member's choice of who each is for, and says why a save failed", async () => {
+    vi.spyOn(matching, "answers").mockResolvedValue(
+      { enabled: true, offers: ["flow cytometry"], wants: [], levels: { offers: "matching", wants: "matching" }, limits: { items: 8, length: 80 } });
+    const save = vi.spyOn(matching, "saveAnswers").mockRejectedValueOnce(new ApiError(400, "this text is not allowed"))
+      .mockResolvedValue({ enabled: true });
+    page();
+    const offers = await screen.findByLabelText("What could you help someone with?");
+    await waitFor(() => expect(offers).toHaveValue("flow cytometry"));
+    const levels = screen.getAllByLabelText("Who is this for?");
+    expect(levels[0]).toHaveValue("matching"); // nobody sees an answer unless the member says so
+    await userEvent.type(screen.getByLabelText("What are you looking for?"), "beam time{enter} cryostat ");
+    await userEvent.selectOptions(levels[1]!, "shown");
+    await userEvent.click(screen.getByRole("button", { name: "Save answers" }));
+    expect(await screen.findByText("this text is not allowed")).toHaveAttribute("role", "alert");
+    await userEvent.click(screen.getByRole("button", { name: "Save answers" }));
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
+    expect(save).toHaveBeenLastCalledWith({ offers: ["flow cytometry"], wants: ["beam time", "cryostat"], levels: { offers: "matching", wants: "shown" } });
+    await screen.findByText("Saved. Your suggestions will take it into account.");
+  });
+
   it("shows one error box, not one per section, when matching is down", async () => {
     vi.spyOn(matching, "suggestions").mockRejectedValueOnce(new ApiError(500, "Matching is down."));
     vi.spyOn(matching, "collision").mockRejectedValueOnce(new ApiError(500, "Matching is down."));
