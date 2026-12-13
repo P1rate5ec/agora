@@ -321,3 +321,22 @@ def test_one_rule_answers_for_every_state(db, make_user):
             assert mod.is_reachable(db, target.id) is False, state
     ordinary = make_user("Ordinary", age_checked=True)
     assert mod.may_reach(db, viewer.id, ordinary.id) and mod.is_reachable(db, ordinary.id)
+
+
+@pytest.mark.parametrize("state", sorted(set(STATES) - set(BLOCKS)))
+def test_no_digest_email_reaches_an_account_that_may_not_be_reached(db, make_user, state):
+    from datetime import timedelta
+
+    from agora.core.ids import utcnow
+    from agora.modules.notifications import mail, service
+    from agora.modules.notifications.models import EmailOutbox, NotificationItem
+
+    viewer = make_user("Viewer", age_checked=True)
+    target = make_user(NAME, age_checked=True)
+    service.update_prefs(db, target.id, kinds={"*": {"email_digest": True}})
+    db.add(NotificationItem(user_id=target.id, kind="questions.answered", title="Answer", body="", data={},
+                            created_at=utcnow() - timedelta(hours=1)))
+    db.commit()
+    STATES[state](Ctx(None, db, None, viewer, target, {}))
+    mail.send_digests(db, now=utcnow())
+    assert db.query(EmailOutbox).filter(EmailOutbox.user_id == target.id).count() == 0

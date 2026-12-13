@@ -170,6 +170,16 @@ def digest_text(user_id: str, items: list[NotificationItem], include_body: bool)
     return "\n".join(lines) + "\n" + _footer(user_id, False)
 
 
+def _reachable(db: Session, user_id: str) -> bool:
+    """moderation.api.is_reachable (the one contact rule): no digest to a held or never-checked account."""
+    try:
+        from agora.modules.moderation import api as mod
+    except ImportError:
+        return True
+    fn = getattr(mod, "is_reachable", None)
+    return bool(fn(db, user_id)) if fn is not None else True
+
+
 def send_digests(db: Session, now: datetime | None = None) -> dict[str, int]:
     """Job (hourly): queue one digest per member per day with the unread items whose kinds have email_digest on."""
     from .hidden import visible_clause
@@ -186,7 +196,7 @@ def send_digests(db: Session, now: datetime | None = None) -> dict[str, int]:
             stats["skipped"] += 1
             continue
         user = db.get(User, prefs.user_id)
-        if user is None or not user.email or user.status != "active" or user.is_agent:
+        if user is None or not user.email or user.status != "active" or user.is_agent or not _reachable(db, user.id):
             stats["skipped"] += 1
             continue
         since = last or now - timedelta(days=1)
