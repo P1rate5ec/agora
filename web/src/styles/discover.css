@@ -23,7 +23,9 @@
 .dc-left { margin: 0; text-align: center; }
 /* N25: the view switch is a quiet pill, not an underlined link. */
 .dc-view-toggle { min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--line-1); border-radius: var(--radius-pill);
-  background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; position: relative; }
+  background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; position: relative;
+  display: inline-flex; align-items: center; white-space: nowrap; }
+.dc-bar .kit-section-action { display: flex; gap: var(--space-2); }
 
 @media (hover: hover) { .dc-view-toggle:hover { color: var(--text); border-color: var(--line-2); } }
 .dc-deck-wrap { display: flex; flex-direction: column; gap: var(--space-3); }
@@ -117,16 +119,25 @@
   .dc-why { font-size: 16px; }
 }
 
-/* M37: short phones fold Collision of the Week into a ~72px banner (avatar, name, one line), so a suggestion shows. */
-@media (max-width: 680px) and (max-height: 720px) {
-  .dc-cotw:not(.is-quiet) { grid-template-areas: "avatar eyebrow more" "avatar who more"; row-gap: 0; padding: var(--space-2) var(--space-3); align-items: center; }
-  .dc-cotw:not(.is-quiet) .dc-cotw-foot { display: none; }
-  .dc-cotw:not(.is-quiet) .dc-cotw-avatar .kit-avatar { --av: 40px !important; }
-  .dc-cotw:not(.is-quiet) .dc-eyebrow { font-size: 10px; }
-  .dc-cotw:not(.is-quiet) .dc-name { font-size: 15px; }
-  .dc-cotw:not(.is-quiet) .dc-cotw-bridge { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dc-cotw:not(.is-quiet) .dc-cotw-more { margin: 0 -8px 0 0; align-self: center; }
-}
+/* M37 + phones: Collision of the Week folds into a ~72px banner (avatar, name, one line) after the first suggestion. */
+.dc-cotw.is-compact { grid-template-areas: "avatar eyebrow more" "avatar who more"; row-gap: 0; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); align-items: center; }
+.dc-cotw.is-compact .dc-cotw-foot { display: none; }
+.dc-cotw.is-compact .dc-cotw-avatar .kit-avatar { --av: 40px !important; }
+.dc-cotw.is-compact .dc-eyebrow { font-size: 10px; }
+.dc-cotw.is-compact .dc-name { font-size: 15px; }
+.dc-cotw.is-compact .dc-cotw-bridge { margin: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dc-cotw.is-compact .dc-cotw-more, .dc-cotw.is-strip .dc-cotw-more { margin: 0; align-self: center; }
+/* The weekly person is also a suggestion: a one-line strip that points at their badged card. */
+.dc-cotw.is-strip { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "eyebrow more" "line more"; row-gap: 2px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4); align-items: center; }
+.dc-cotw-line { grid-area: line; margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.dc-deck-insert { grid-column: 1 / -1; display: flex; flex-direction: column; }
+.dc-badge-week { color: var(--orange); border-color: color-mix(in srgb, var(--orange) 45%, var(--line-1)); }
+.dc-saved-count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 6px;
+  padding: 0 5px; border-radius: var(--radius-pill); background: var(--surface-2); color: var(--text); font-size: 11px; font-variant-numeric: tabular-nums; }
+/* Undo brings a card back: it settles in (transform/opacity only). */
+.dc-card.dc-back { animation: dc-back 200ms var(--ease-out); }
+@keyframes dc-back { from { opacity: 0; transform: scale(0.96); } }
 
 /* Saved for later */
 .dc-saved { display: flex; flex-direction: column; gap: var(--space-3); margin-top: var(--space-3); }
@@ -233,10 +244,10 @@
 /* ---------- reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion="allow"]) :is(.dc-card, .dc-act, .rq-card, .sr-results) { transition: none; }
-  :root:not([data-motion="allow"]) :is(.dc-leave-left, .dc-leave-right, .dc-leave-up) { animation: none; }
+  :root:not([data-motion="allow"]) :is(.dc-leave-left, .dc-leave-right, .dc-leave-up, .dc-back) { animation: none; }
 }
 :root[data-motion="reduce"] :is(.dc-card, .dc-act, .rq-card, .sr-results) { transition: none; }
-:root[data-motion="reduce"] :is(.dc-leave-left, .dc-leave-right, .dc-leave-up) { animation: none; }
+:root[data-motion="reduce"] :is(.dc-leave-left, .dc-leave-right, .dc-leave-up, .dc-back) { animation: none; }
 .sr-resting { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; padding: var(--space-2) var(--space-3);
   border: 1px solid var(--line-1); border-radius: var(--radius-lg); color: var(--muted); font-size: 13px; }
 .sr-resting .dc-quiet { margin-left: auto; }

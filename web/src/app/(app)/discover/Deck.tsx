@@ -1,32 +1,67 @@
 "use client";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { Suggestion } from "@/lib/api/matching";
 import { EmptyState } from "@/components/kit";
 import { SuggestionCard, type LeaveDir } from "@/components/SuggestionCard";
 
-/** The suggestions: a grid on wide screens, a swipe stack (or a plain list) on phones. In the stack the next person is
- * already drawn underneath, smaller and faded, so a swipe reveals a face, not an empty outline. */
-export function Deck({ items, stack, leaving, hint, onSave, onSkip, onConnect, onReload }: {
-  items: Suggestion[]; stack: boolean; leaving: Record<string, LeaveDir>; hint: boolean;
+/** Keeps the stack at the tallest height it has had, so a shorter next card never pulls the page up under the finger. */
+function useHoldHeight(on: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!on || !el || typeof ResizeObserver === "undefined") return;
+    let max = 0;
+    const ro = new ResizeObserver(() => {
+      const h = el.getBoundingClientRect().height;
+      if (h > max + 0.5) { max = h; el.style.minHeight = `${Math.ceil(h)}px`; }
+    });
+    ro.observe(el);
+    return () => { ro.disconnect(); el.style.minHeight = ""; };
+  }, [on]);
+  return ref;
+}
+
+/** The suggestions, in the API's order (best match first): a grid on wide screens, a swipe stack (or a plain list) on
+ * phones. In the stack the next person is already drawn underneath, smaller and faded, so a swipe reveals a face, not
+ * an empty outline. `after` (the weekly intro) goes after the first card, or under the stack, never above the best
+ * match. */
+export function Deck({ items, stack, leaving, back, featured, after, hint, onSave, onSkip, onConnect, onReload }: {
+  items: Suggestion[]; stack: boolean; leaving: Record<string, LeaveDir>; back?: ReadonlySet<string>; featured?: string;
+  after?: ReactNode; hint: boolean;
   onSave: (s: Suggestion) => void; onSkip: (s: Suggestion) => void; onConnect: (s: Suggestion, note: string) => void; onReload: () => void;
 }) {
+  const deckRef = useHoldHeight(stack && items.length > 0);
   if (items.length === 0) {
     return (
-      <EmptyState glyph="seek" title="You are all caught up"
-        text="New suggestions arrive as people join and profiles change. A fuller profile brings better matches."
-        actions={[{ label: "Check again", onClick: onReload }, { label: "Improve your profile", href: "/profile" }]} />
+      <>
+        <EmptyState glyph="seek" title="You are all caught up"
+          text="New suggestions arrive as people join and profiles change. A fuller profile brings better matches."
+          actions={[{ label: "Check again", onClick: onReload }, { label: "Improve your profile", href: "/profile" }]} />
+        {after}
+      </>
     );
   }
+  const shown = stack ? items.slice(0, 2) : items;
   return (
     <div className="dc-deck-wrap">
       <p className="sr-only" aria-live="polite">{items.length} {items.length === 1 ? "suggestion" : "suggestions"}</p>
       {stack && hint && <p className="dc-count">Swipe right to connect, left to skip. Buttons do the same.</p>}
-      <div className={`dc-deck${stack ? " is-stack" : ""}`}>
-        {(stack ? items.slice(0, 2) : items).map((s, i) => (
-          <SuggestionCard key={s.user_id} s={s} onSave={onSave} onSkip={onSkip} onConnect={onConnect}
-            swipe={stack && i === 0} behind={stack && i > 0} leaving={leaving[s.user_id] ?? null} />
+      <div ref={deckRef} className={`dc-deck${stack ? " is-stack" : ""}`}>
+        {shown.map((s, i) => (
+          <DeckItem key={s.user_id} insert={!stack && i === 0 ? after : null}>
+            <SuggestionCard s={s} onSave={onSave} onSkip={onSkip} onConnect={onConnect} featured={s.user_id === featured}
+              swipe={stack && i === 0} behind={stack && i > 0} leaving={leaving[s.user_id] ?? null} back={!!back?.has(s.user_id)} />
+          </DeckItem>
         ))}
       </div>
       {stack && items.length > 1 && <p className="dc-left small muted">{items.length - 1} more after this one</p>}
+      {stack && after}
     </div>
   );
+}
+
+/** A card, and after it (first card only, list and grid) the weekly intro spanning the row. */
+function DeckItem({ children, insert }: { children: ReactNode; insert: ReactNode }) {
+  if (!insert) return <>{children}</>;
+  return <>{children}<div className="dc-deck-insert">{insert}</div></>;
 }
