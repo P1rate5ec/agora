@@ -134,3 +134,12 @@ def test_fail_open_limiter_does_not_probe():
 
 def test_core_http_reexports_the_key_helpers():
     assert core_http.ip_bucket is ip_bucket and core_http.oauth_client_key is oauth_client_key
+
+
+def test_route_variants_do_not_reach_search_outside_its_class(client, make_user):
+    from agora.core.costclasses import classify
+
+    u = make_user("Ann")
+    assert client.head("/v1/search?q=x", headers=auth(u)).status_code == 405  # not served, so no class needed
+    assert client.get("/v1/Search?q=x", headers=auth(u)).status_code == 404
+    assert classify("GET", "/v1/matching/suggestions/") == classify("GET", "/v1/search") == "search"
