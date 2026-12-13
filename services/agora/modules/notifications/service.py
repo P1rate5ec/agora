@@ -146,6 +146,11 @@ def quiet_until(now: datetime, prefs: NotificationPreference | None) -> datetime
     return end.astimezone(UTC) if inside else None
 
 
+# Kinds a paused or unchecked account still gets in-app (never pushed or e-mailed while paused): what moderation and
+# support tell the member about their own account.
+KEPT_WHILE_PAUSED = ("moderation.", "support.")
+
+
 # ---- items -----------------------------------------------------------------------------------
 
 def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", data: dict | None = None,
@@ -159,7 +164,8 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     if hidden.kind_hidden(kind):  # an off module reaches no one (release registry)
         log.info("notification of a switched-off module dropped kind=%s", kind.split(".", 1)[0][:32])
         return None
-    if not mail.is_security(kind) and mail.paused_recipient(db, user_id):
+    held = not mail.is_security(kind) and mail.paused_recipient(db, user_id)
+    if held and not kind.startswith(KEPT_WHILE_PAUSED):
         return None  # a paused or unchecked account: only notices about its own security reach it
     if ref and db.execute(select(NotificationItem.id).where(
             NotificationItem.user_id == user_id, NotificationItem.ref == ref)).first():
@@ -178,6 +184,8 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
             if not ref:
                 raise
             return None
+    if held:
+        return item  # a moderation notice or support reply: kept in-app for after the release or the age check
     urgent = immediate or mail.is_security(kind)
     if flags["push"] and (urgent or paused_until(prefs, now) is None):
         message = push_payload(prefs, kind, title, body, item.id if item else None, own_test=immediate)

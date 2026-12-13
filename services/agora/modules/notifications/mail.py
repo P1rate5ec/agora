@@ -182,7 +182,8 @@ def digest_text(user_id: str, items: list[NotificationItem], include_body: bool)
 def paused_recipient(db: Session, user_id: str) -> bool:
     """An account that is paused or never finished the age check (status "pending", or the check not passed for
     the current minimum age; an AI agent goes with its owner). It gets only `security.*` notices about itself:
-    nothing from other people or features is stored, pushed or e-mailed."""
+    nothing from other people or features is stored, pushed or e-mailed (moderation
+    notices and support replies are stored in-app only: service.KEPT_WHILE_PAUSED)."""
     from agora.core.auth import age_passed
 
     user = db.get(User, user_id)

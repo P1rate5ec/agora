@@ -6,7 +6,7 @@ One inbox and one push relay for Agora. Stores in-app notifications, honours per
 `agora.core.notify.notify(...)` publishes `notify` -> `handlers.on_notify` -> `service.deliver`: stores a `notifications_items` row
 (if `in_app` on for the kind) and queues a `notifications_outbox` row (if `push` on; deferred to the end of the user's quiet hours).
 `process_outbox(db)` (job, every minute) sends due rows, and due e-mails. Each push/e-mail row is claimed before sending (`claim.py`: conditional UPDATE to `sending` with a 5-minute lease, `FOR UPDATE SKIP LOCKED` on Postgres, owner-checked finish, commit per row inside the worker), so parallel workers and the test send never send one row twice; a crashed sender's row is recovered after the lease, and every delivery carries the row id as idempotency key (APNs `apns-collapse-id`, FCM `collapse_key`/tag, Web Push `Topic`, stable e-mail `Message-ID`). `(user_id, ref)` is unique on `notifications_items` (concurrent duplicates become no-ops).
-An account that is paused or has not passed the age check (status `pending`, or `age_passed` false; an agent goes with its owner: `mail.paused_recipient`) gets only `security.*` notices: other kinds are not stored, and pushes or e-mails queued before the pause are marked `skipped` when their turn comes.
+An account that is paused or has not passed the age check (status `pending`, or `age_passed` false; an agent goes with its owner: `mail.paused_recipient`) gets only `security.*` notices, plus `moderation.*` notices and `support.*` replies kept in-app (never pushed or e-mailed while paused, so they are there after a release or the age check): other kinds are not stored, and pushes or e-mails queued before the pause are marked `skipped` when their turn comes.
 Send-time check (`sendcheck.py`): when a queued push or e-mail comes up it is read again against the release registry
 and the one contact rule. Its module switched off since, the recipient banned, deactivated or deleted since, or the
 member who caused it (`actor_id`, kept in the push row and never sent to a push service) no longer reachable or in a
@@ -83,3 +83,5 @@ Real network transports untested (SMTP server, browser push services).
   stored before this change (returns `chat_text_cleared` and `feed_text_cleared`; idempotent, keeps title and link).
 - Chat-engine relay: the iOS `aps.alert` is replaced by a generic line unless the device's member allows previews
   (Android payloads are app-rendered data; content is already redacted by the engine setting).
+
+Kinds of a switched-off module are not stored, listed, counted, pushed or e-mailed (`hidden.py`). A kind belongs to module `m` when it is `m` or starts with `m.`; kinds named otherwise are listed in `hidden.KIND_ALIASES` / `PREFIX_ALIASES` (a test scans the source for kinds without an owner). `security.*` is never hidden.

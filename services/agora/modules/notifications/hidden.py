@@ -10,26 +10,72 @@ from typing import Any
 
 from sqlalchemy import not_, or_
 
-# Kinds whose prefix is not the module's own name.
-ALIASES = {"assist.": "assists", "escrow_": "escrow", "club_session_": "paperrooms"}
+# A kind belongs to module `m` when it is `m` itself or starts with `m.`. Kinds named otherwise are listed here, by
+# exact kind and by prefix (a test scans the source so that a new kind cannot be left without an owner).
+KIND_ALIASES = {
+    "group.ai_policy": "agents", "chat_safety": "bridge", "system.test": "notifications",
+    "connect_request": "requests", "request_accepted": "requests", "interview_rating_due": "requests",
+    "group_interview": "requests", "group_interview_decision": "requests",
+    "group_invite": "groups", "group_join_approved": "groups", "group_join_request": "groups",
+    "group_link_joined": "groups",
+}
+PREFIX_ALIASES = {"assist.": "assists", "escrow_": "escrow", "club_session_": "paperrooms"}
+ALIASES = PREFIX_ALIASES  # older name
+NEVER_HIDDEN_PREFIX = "security."  # notices about the member's own account security reach them whatever is off
 
 
-def _off_prefixes() -> list[str]:
+def _modules() -> dict[str, Any]:
+    from agora.core import release
+
+    return release.state().modules
+
+
+def owner(kind: str, modules: Any = None) -> str | None:
+    """The module a notification kind belongs to, or None (unknown kind, or a security notice)."""
+    kind = kind or ""
+    if kind.startswith(NEVER_HIDDEN_PREFIX):
+        return None
+    if kind in KIND_ALIASES:
+        return KIND_ALIASES[kind]
+    names = modules if modules is not None else _modules()
+    head = kind.split(".", 1)[0]
+    if head in names:
+        return head
+    return next((m for p, m in PREFIX_ALIASES.items() if kind.startswith(p)), None)
+
+
+def _off() -> set[str]:
     from agora.core import release
 
     st = release.state()
-    out = [f"{n}." for n, m in st.modules.items() if not m.running]
-    out += [p for p, m in ALIASES.items() if st.channel(m) == "off"]
-    return out
+    off = {n for n, m in st.modules.items() if not m.running}
+    off |= {m for m in set(KIND_ALIASES.values()) | set(PREFIX_ALIASES.values()) if st.channel(m) == "off"}
+    return off
 
 
 def kind_hidden(kind: str) -> bool:
-    return any((kind or "").startswith(p) for p in _off_prefixes())
+    off = _off()
+    return bool(off) and owner(kind) in off
 
 
 def visible_clause(column: Any) -> Any:
-    """SQL condition: the kind belongs to no switched-off module (True when every module is running)."""
-    prefixes = _off_prefixes()
-    if not prefixes:
+    """SQL condition: the kind belongs to no switched-off module (True when every module is running). Same rule as
+    `owner`: the module name exactly or followed by a dot, the exact and prefix aliases; security notices always."""
+    off = _off()
+    conds: list[Any] = []
+    for name in sorted(off):
+        conds.append(column == name)
+        conds.append(column.like(_esc(name + ".") + "%", escape="\\"))
+    conds += [column.like(_esc(p) + "%", escape="\\") for p, m in PREFIX_ALIASES.items() if m in off]
+    exact_off = [k for k, m in KIND_ALIASES.items() if m in off]
+    if exact_off:
+        conds.append(column.in_(exact_off))
+    if not conds:
         return column.is_not(None) | column.is_(None)
-    return not_(or_(*[column.like(p.replace("_", "\\_") + "%", escape="\\") for p in prefixes]))
+    exact_on = [k for k, m in KIND_ALIASES.items() if m not in off]  # an alias wins over a name-shaped prefix
+    keep = [column.like(_esc(NEVER_HIDDEN_PREFIX) + "%", escape="\\")] + ([column.in_(exact_on)] if exact_on else [])
+    return or_(not_(or_(*conds)), *keep)
+
+
+def _esc(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
