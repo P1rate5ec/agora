@@ -9,6 +9,8 @@ else means 18). At 13 (the 2026-12-06 rule) paid, payment, escrow, deal, contrac
   anything: the member enters their date again.
 - `adult_confirmed` comes ONLY from the birth-date check. The old `/confirm-adult` route reports the derived status
   and never upgrades anyone.
+- "Today" is the UTC date. A refusal one day before the birthday that makes the person old enough gets the same
+  neutral answer but no cooldown marker (it may already be that birthday in their time zone; they retry tomorrow).
 - A refusal (under the minimum age) stores a keyed hash of the sign-in subject, and one of the verified e-mail (review safety #10:
   deleting the account and signing up again gets a new subject), with an expiry (AGORA_AGE_REFUSAL_COOLDOWN_HOURS,
   default 168), so the check cannot be retried right away with another date. No date, age, email or user id is kept;
@@ -170,6 +172,10 @@ def confirm_age(db: Session, user: User, birth_date: date, now: datetime | None 
     if _refusal(db, user, now) is not None:
         raise AgeCheckError(403, REFUSED_DETAIL)  # same neutral answer as the refusal itself
     if age < minimum:
+        if age_on(birth_date, today + timedelta(days=1)) >= minimum:
+            # Of age tomorrow (UTC), so possibly already today in the member's own time zone: the same neutral answer,
+            # but no cooldown, so they can try again the next day. Nobody is admitted before the UTC date allows it.
+            raise AgeCheckError(403, REFUSED_DETAIL)
         write_markers(db, user, now)
         if user.zulip_user_id or user.mastodon_account_id:  # made by an older flow: switch it off (audit N5)
             from . import remote

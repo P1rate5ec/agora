@@ -47,13 +47,29 @@ def adults_only(monkeypatch):
     monkeypatch.delenv("AGORA_MIN_AGE", raising=False)  # the default
 
 
-def test_one_day_before_the_18th_birthday_is_refused_with_the_neutral_answer(db, make_user, adults_only):
+def test_one_day_before_the_18th_birthday_is_refused_without_a_cooldown(db, make_user, adults_only):
+    """UTC decides; it may already be the birthday in the person's own time zone, so they can retry tomorrow."""
     u = make_user("Almost", adult_confirmed=False, status="pending", keycloak_sub="kc-almost")
     with pytest.raises(agegate.AgeCheckError) as e:
-        agegate.confirm_age(db, u, date(2008, 12, 13), now=NOON)  # 17 years and 364 days
+        agegate.confirm_age(db, u, date(2008, 12, 13), now=NOON)  # 17 years and 364 days in UTC
     assert (e.value.status, e.value.detail) == (403, agegate.REFUSED_DETAIL)
     assert not u.age_checked and not u.adult_confirmed and u.status == "pending"
+    assert db.scalars(select(AccountAgeRefusal)).all() == []  # no cooldown marker
+    late = datetime(2026, 12, 12, 23, 30, tzinfo=UTC)  # already the 13th east of UTC: still refused (UTC decides)
+    with pytest.raises(agegate.AgeCheckError):
+        agegate.confirm_age(db, u, date(2008, 12, 13), now=late)
+    out = agegate.confirm_age(db, u, date(2008, 12, 13), now=NOON + timedelta(days=1))  # the next UTC day
+    assert out == {"age_checked": True, "adult_confirmed": True}
+
+
+def test_two_days_before_the_18th_birthday_is_refused_with_the_cooldown(db, make_user, adults_only):
+    u = make_user("Almost2", adult_confirmed=False, status="pending", keycloak_sub="kc-almost2")
+    with pytest.raises(agegate.AgeCheckError) as e:
+        agegate.confirm_age(db, u, date(2008, 12, 14), now=NOON)
+    assert (e.value.status, e.value.detail) == (403, agegate.REFUSED_DETAIL)
     assert db.scalars(select(AccountAgeRefusal)).all()  # the cooldown marker (keyed hashes only)
+    with pytest.raises(agegate.AgeCheckError):
+        agegate.confirm_age(db, u, date(2008, 12, 13), now=NOON + timedelta(days=1))  # cooldown still running
 
 
 def test_the_18th_birthday_is_accepted_as_member_and_adult(db, make_user, adults_only):
