@@ -327,6 +327,10 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
         other, user, sim = ranked[uid]
         feats = ranking.features(viewer, other, sim)
         feats["_complement"] = complement_items(viewer, other)  # whole method names only (module docstring)
+        if shelf != "known_colleague" and not networkable(uid):
+            # The ranker did not count this person's co-authors (no known author identity, or nothing shown): the
+            # card must not claim "you share N co-authors" either (they could be one of those co-authors).
+            feats["_n_coauthors"] = 0
         card = service.card(db, viewer, other, user, feats, ranking.score(feats, w))  # score: text only (P2-5)
         # The shelf says something about the person's publication record: name it only to a viewer who may see them.
         card["shelf"] = shelf if is_shown(uid) else "same_shelf"

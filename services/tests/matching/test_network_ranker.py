@@ -237,3 +237,15 @@ def test_need_is_matched_on_the_whole_method_name(db, make_user, world, on):
     assert network.complement_items(fa, fm) == [] and network.complement_items(fa, fs) == ["statistical model"]
     why = {c["user_id"]: c["why"] for c in service.suggestions(db, a.id)}
     assert "mouse model" not in why[mouse.id] and "statistical model, which you asked about" in why[stats.id]
+
+
+def test_card_does_not_claim_co_authors_the_ranker_did_not_count(db, make_user, world, on):
+    """Ben has verified works but no known author identity: the ranker ranks him on text alone, so his card must
+    not say "you share N co-authors" (he could be one of them). Cy, with an identity, keeps the line."""
+    a = _member(db, make_user, world, "Ana", PHYSICIST, [_work("p1", A_ID, "x1", "x2")], orcid=A_ID)
+    ben = _member(db, make_user, world, "Ben", BIOLOGIST, [_work("p2", "ben-key", "x1", "x2")], orcid=None)
+    cy = _member(db, make_user, world, "Cy", ECONOMIST, [_work("p3", B_ID, "x1", "x2")], orcid=B_ID)
+    _refresh(db, a, ben, cy)
+    cards = {c["user_id"]: c for c in service.suggestions(db, a.id)}
+    assert cards[cy.id]["shelf"] == "periphery_contact" and "share 2 co-authors" in cards[cy.id]["why"]
+    assert cards[ben.id]["shelf"] == "same_shelf" and "co-author" not in cards[ben.id]["why"]
