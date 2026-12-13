@@ -76,11 +76,22 @@ def markers_for(db: Session, user_id: str) -> dict[str, str]:
 
 
 # ---- membership
+def _off_kinds() -> set[str]:
+    """Group kinds of switched-off features (groups.api.off_kinds): their channels are not listed."""
+    try:
+        from agora.modules.groups import api as groups
+    except ImportError:
+        return set()
+    return set(groups.off_kinds())
+
+
 def groups_of(db: Session, user_id: str) -> list[Group]:
     q = (select(Group).join(GroupMember, GroupMember.group_id == Group.id)
-         .where(GroupMember.user_id == user_id, GroupMember.left_at.is_(None), Group.status != "archived")
-         .order_by(Group.name).limit(MAX_GROUPS))
-    return list(db.scalars(q).all())
+         .where(GroupMember.user_id == user_id, GroupMember.left_at.is_(None), Group.status != "archived"))
+    off = _off_kinds()
+    if off:
+        q = q.where(Group.kind.notin_(sorted(off)))
+    return list(db.scalars(q.order_by(Group.name).limit(MAX_GROUPS)).all())
 
 
 def _muted(db: Session, user_id: str) -> set[str]:
@@ -99,6 +110,18 @@ def _blocked(db: Session, user_id: str) -> set[str]:
     except ImportError:
         return set()
     return set(moderation.blocked_ids(db, user_id))
+
+
+def _not_shown(db: Session, user_id: str, users: dict[str, User]) -> set[str]:
+    """Agora ids the member must not see in the list: a block either way, or an account that may not be reached at
+    all (banned, deactivated, deleted, held, never checked; moderation.api.reachable_ids, one batch). The same set for
+    every reason, so a row never tells "they blocked me" from "they are gone". Fails closed."""
+    ids = {u.id for u in users.values()} - {user_id}
+    if not ids:
+        return set()
+    from agora.modules.moderation import api as moderation  # core module; an import error fails the request
+
+    return _blocked(db, user_id) | (ids - set(moderation.reachable_ids(db, ids)))
 
 
 def _dm_members(conversation_id: str) -> list[str] | None:
@@ -125,16 +148,28 @@ def _users_by_zulip(db: Session, zids: set[str]) -> dict[str, User]:
     return {str(u.zulip_user_id): u for u in db.scalars(select(User).where(User.zulip_user_id.in_(sorted(zids))))}
 
 
-def _last(msgs: list[dict[str, Any]], me: str, users: dict[str, User], blocked: set[str]) -> dict[str, Any] | None:
+def _hidden_sender(m: dict[str, Any], users: dict[str, User], hidden: set[str]) -> bool:
+    sender = users.get(str(m.get("sender_id")))
+    return bool(sender and sender.id in hidden)
+
+
+def _last(msgs: list[dict[str, Any]], me: str, users: dict[str, User], hidden: set[str]) -> dict[str, Any] | None:
+    """The latest message; one by someone the member may not see keeps only its time and id ("hidden": neither the
+    sender's name nor the text, and the same marker whether the sender blocked the member or left Agora)."""
     if not msgs:
         return None
     m = msgs[-1]
     sender = users.get(str(m.get("sender_id")))
-    hidden = bool(sender and sender.id in blocked)
+    gone = _hidden_sender(m, users, hidden)
     return {"id": str(m["id"]), "at": _iso(m.get("timestamp")), "topic": m.get("topic"),
-            "sender_name": "" if hidden else (sender.display_name if sender else str(m.get("sender_name") or "")),
+            "sender_name": "" if gone else (sender.display_name if sender else str(m.get("sender_name") or "")),
             "sender_is_me": str(m.get("sender_id")) == me,
-            "preview": None if hidden else preview_text(m.get("content", "")), "hidden": "blocked" if hidden else None}
+            "preview": None if gone else preview_text(m.get("content", "")), "hidden": "hidden" if gone else None}
+
+
+def _counted(msgs: list[dict[str, Any]], users: dict[str, User], hidden: set[str]) -> list[dict[str, Any]]:
+    """Messages that count as unread: none by people the member may not see (an unread badge would show they wrote)."""
+    return [m for m in msgs if not _hidden_sender(m, users, hidden)]
 
 
 def list_conversations(db: Session, user_id: str, only: str | None = None) -> dict[str, Any]:
@@ -163,12 +198,12 @@ def list_conversations(db: Session, user_id: str, only: str | None = None) -> di
         except Exception as exc:  # noqa: BLE001 - shown as "unreachable", the list still renders from Agora's data
             log.warning("chat overview unavailable (%s)", type(exc).__name__)
             engine = "unreachable"
-    blocked = _blocked(db, user_id)
     muted = _muted(db, user_id)
     markers = markers_for(db, user_id)
     zids = {str(s.get("sender_id")) for c in convs.values() for s in c.get("messages", [])}
     zids |= {str(z) for c in convs.values() for z in c.get("member_ids", [])}
     users = _users_by_zulip(db, zids)
+    hidden = _not_shown(db, user_id, users)
     items: list[dict[str, Any]] = []
     for cid, g in by_channel.items():
         if only is not None and cid != only:
@@ -176,8 +211,8 @@ def list_conversations(db: Session, user_id: str, only: str | None = None) -> di
         # Previews only for channels the member is actually in (an engine answer for any other channel is ignored).
         c = convs.get(cid, {}) if states.get(cid) == "ready" else {}
         msgs = c.get("messages", [])
-        n, capped = _unread(msgs, markers.get(cid), me)
-        last = _last(msgs, me, users, blocked)
+        n, capped = _unread(_counted(msgs, users, hidden), markers.get(cid), me)
+        last = _last(msgs, me, users, hidden)
         items.append({"conversation_id": cid, "kind": "group", "title": g.name, "group_id": g.id, "user_ids": [],
                       "membership": {"ready": "member"}.get(states[cid], states[cid]),
                       "available": bool(c) and not c.get("error"), "last_message": last, "unread": n, "muted": False,
@@ -191,13 +226,15 @@ def list_conversations(db: Session, user_id: str, only: str | None = None) -> di
         if not me or me not in members:
             continue  # never a preview of a DM the member is not in, whatever the engine answered
         humans = [users[z] for z in members if z != me and z in users and not users[z].is_agent]
-        if any(u.id in blocked for u in humans):
-            continue  # a DM with someone blocked either way is not listed
+        if any(users[z].id in hidden for z in members if z != me and z in users):
+            # Not listed while anyone in it is blocked either way or may not be reached (banned, deactivated,
+            # deleted, held): no name, avatar, preview or unread count, and the same answer for every reason.
+            continue
         msgs = c.get("messages", [])
         names = [u.display_name for u in humans] or sorted({str(m.get("sender_name") or "") for m in msgs
                                                               if str(m.get("sender_id")) != me} - {""})
         n, capped = _unread(msgs, markers.get(cid), me)
-        last = _last(msgs, me, users, blocked)
+        last = _last(msgs, me, users, hidden)
         items.append({"conversation_id": cid, "kind": "dm", "title": ", ".join(names) or "Agora", "group_id": None,
                       "user_ids": [u.id for u in humans], "membership": "member", "available": True,
                       "last_message": last, "unread": n, "unread_capped": capped,

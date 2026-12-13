@@ -60,7 +60,7 @@ export function ChatPreviewCard({ c, focused, onOpen }: { c: ChatConversation; f
         <div className="inbox-bottom">
           {last ? (
             <p className="inbox-preview" data-testid="chat-preview">
-              {last.hidden === "blocked" ? <span>Message hidden (blocked)</span>
+              {last.hidden ? <span>Message hidden</span>
                 : <>{who && <span className="inbox-who">{who}: </span>}<span>{last.preview}</span></>}
             </p>
           ) : (

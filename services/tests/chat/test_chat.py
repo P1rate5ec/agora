@@ -124,7 +124,7 @@ def test_blocked_people(client, db, make_user, chat):
     body = client.get("/v1/chat/conversations", headers=auth(ann)).json()
     assert all(c["conversation_id"] != dm for c in body["conversations"])
     last = _conv(body, cid)["last_message"]
-    assert last["preview"] is None and last["hidden"] == "blocked" and last["sender_name"] == ""
+    assert last["preview"] is None and last["hidden"] == "hidden" and last["sender_name"] == ""
 
 
 def test_engine_unreachable_still_lists_groups(client, db, make_user, chat):
