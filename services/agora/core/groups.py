@@ -87,6 +87,9 @@ def ensure_group_channel(db: Session, group_id: str) -> str | None:
         cid = chat.create_private_channel(group.name, zulip_ids, group.description)
     group.zulip_channel_id = str(cid)
     db.flush()
+    # The engine channel may come from an earlier attempt (members as of then), and members may have joined or left
+    # while the create was pending or running: a full sync after this commit makes the channel match Agora.
+    _enqueue_group_sync(db, group_id)
     events.publish(db, "group.channel_ready", {"group_id": group_id, "channel_id": group.zulip_channel_id})
     return group.zulip_channel_id
 
@@ -176,6 +179,8 @@ def add_member(db: Session, group_id: str, user_id: str, role: str = "member") -
         return existing
     if group.zulip_channel_id and user.zulip_user_id:
         _enqueue_chat_sync(db, CHAT_ADD, group, user)
+    elif not group.zulip_channel_id and channel_pending(db, group_id):
+        _enqueue_group_sync(db, group_id)  # runs once the channel exists (see _group_sync)
     events.publish(db, "group.member_joined", {"group_id": group_id, "user_id": user_id})
     return m
 
@@ -189,6 +194,8 @@ def remove_member(db: Session, group_id: str, user_id: str) -> None:
     user = db.get(User, user_id)
     if group.zulip_channel_id and user and user.zulip_user_id:
         _enqueue_chat_sync(db, CHAT_REMOVE, group, user)
+    elif not group.zulip_channel_id and channel_pending(db, group_id):
+        _enqueue_group_sync(db, group_id)
     events.publish(db, "group.member_left", {"group_id": group_id, "user_id": user_id})
 
 
@@ -245,6 +252,43 @@ def _chat_add(db: Session, payload: dict) -> None:
 @sideeffects.handler(CHAT_REMOVE)
 def _chat_remove(db: Session, payload: dict) -> None:
     _chat_sync(db, CHAT_REMOVE, payload)
+
+
+# Full channel membership sync of one group (add every current member, remove everyone who left), queued after the
+# channel id is saved and by joins and leaves while the channel is pending. It reads membership when it RUNS; with no
+# channel yet it does nothing, because the sync queued by the create runs after that commit and reads it then.
+CHAT_GROUP_SYNC = "chat.sync_group_channel"
+
+
+def group_sync_key(group_id: str) -> str:
+    return f"chat.group_sync:{group_id}"
+
+
+def _enqueue_group_sync(db: Session, group_id: str) -> None:
+    sideeffects.enqueue(db, CHAT_GROUP_SYNC, {"group_id": group_id}, key=group_sync_key(group_id))
+
+
+@sideeffects.handler(CHAT_GROUP_SYNC)
+def _group_sync(db: Session, payload: dict) -> None:
+    group = db.get(Group, payload.get("group_id"))
+    if group is None:
+        return
+    db.refresh(group, ["zulip_channel_id"])
+    if not group.zulip_channel_id:
+        return
+    rows = db.execute(select(GroupMember.user_id, GroupMember.left_at).where(GroupMember.group_id == group.id)).all()
+    active = {uid for uid, left in rows if left is None}
+    gone = {uid for uid, left in rows if left is not None} - active
+    chat = get_chat_bridge()
+    add, remove = _zulip_ids(db, sorted(active)), _zulip_ids(db, sorted(gone))
+    lister = getattr(chat, "list_channel_members", None)  # optional: call the engine only for real differences
+    if lister is not None:
+        engine = {str(z) for z in (lister(group.zulip_channel_id) or [])}
+        add, remove = [z for z in add if str(z) not in engine], [z for z in remove if str(z) in engine]
+    if add:
+        chat.add_channel_members(group.zulip_channel_id, add)
+    if remove:
+        chat.remove_channel_members(group.zulip_channel_id, remove)
 
 
 def post_to_group(db: Session, group_id: str, content: str, topic: str = "general", as_bot: str | None = None) -> str | None:

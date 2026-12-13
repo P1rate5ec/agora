@@ -100,3 +100,65 @@ def test_post_from_a_session_that_loaded_the_group_before_the_channel_was_made(d
     db.commit()  # the channel is made in the after-commit session; `g` here still says None
     groups.post_to_group(db, g.id, "hello", topic="t")
     assert [c[0][2] for c in chat.called("send_channel_message")] == ["hello"]
+
+
+def _members(chat, cid) -> set[str]:
+    return set(chat.channels[cid]["members"])
+
+
+def test_crash_retry_then_leave_and_join_while_pending_end_in_the_right_channel(db, make_user, chat):
+    a, b, c = make_user("Ann"), make_user("Ben"), make_user("Cy")
+    g = groups.create_group(db, "Reading club", a.id, [b.id])
+    gid = g.id
+    # a crash after the engine made the channel (with Ann and Ben) but before the id was saved
+    chat.ensure_private_channel("Reading club", [a.zulip_user_id, b.zulip_user_id], "",
+                                idem_key=groups._channel_idem_key(gid))
+    groups.remove_member(db, gid, b.id)  # leaves while the channel is pending
+    groups.add_member(db, gid, c.id)  # joins while the channel is pending
+    sideeffects.drain(db)  # the retried create finds the earlier channel and queues a full sync
+    sideeffects.drain(db)
+    cid = db.get(Group, gid).zulip_channel_id
+    assert cid and _creates(chat) == 1
+    assert _members(chat, cid) == {a.zulip_user_id, c.zulip_user_id}
+
+
+def test_join_and_leave_during_the_create_are_synced_after_it(db, make_user, chat):
+    a, b, c = make_user("Ann"), make_user("Ben"), make_user("Cy")
+    g = groups.create_group(db, "Reading club", a.id, [b.id])
+    gid = g.id
+
+    def concurrent(_cid):  # the engine has the channel; the id is not saved yet
+        chat.on_ensure = None
+        groups.remove_member(db, gid, b.id)
+        groups.add_member(db, gid, c.id)
+
+    chat.on_ensure = concurrent
+    sideeffects.drain(db)  # the create runs (members read before the join and the leave)
+    sideeffects.drain(db)  # then the queued sync
+    cid = db.get(Group, gid).zulip_channel_id
+    assert cid and _members(chat, cid) == {a.zulip_user_id, c.zulip_user_id}
+
+
+def test_group_sync_waits_for_the_channel_and_is_one_row_per_group(db, make_user, chat, monkeypatch):
+    a, b = make_user("Ann"), make_user("Ben")
+
+    def down(*args, **kw):
+        raise RuntimeError("engine down")
+
+    real = chat.create_private_channel
+    monkeypatch.setattr(chat, "create_private_channel", down)
+    g = groups.create_group(db, "Reading club", a.id)
+    db.commit()
+    groups.add_member(db, g.id, b.id)
+    groups.remove_member(db, g.id, b.id)
+    groups.add_member(db, g.id, b.id)
+    db.flush()
+    pending = db.scalars(select(SideEffect).where(SideEffect.key == groups.group_sync_key(g.id),
+                                                  SideEffect.status == "pending")).all()
+    assert len(pending) == 1
+    groups._group_sync(db, {"group_id": g.id})  # no channel yet: nothing to do, nothing fails
+    monkeypatch.setattr(chat, "create_private_channel", real)
+    sideeffects.drain(db)
+    sideeffects.drain(db)
+    db.refresh(g)
+    assert _members(chat, g.zulip_channel_id) == {a.zulip_user_id, b.zulip_user_id}
