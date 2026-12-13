@@ -69,6 +69,11 @@ def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
 
     forget_user(db, payload["user_id"])
     forget(db, payload["user_id"])
+    user = db.get(User, payload["user_id"])
+    if user is not None and agehold.is_held(db, user.id):  # runs before the e-mail is scrubbed (erasure.py)
+        from .agegate import write_markers
+
+        write_markers(db, user)  # signing up again after deleting a paused account meets the refusal cooldown
     agehold.forget(db, payload["user_id"])
 
 

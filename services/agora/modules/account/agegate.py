@@ -23,6 +23,7 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core import events
@@ -112,6 +113,30 @@ def _refusal(db: Session, user: User, now: datetime) -> AccountAgeRefusal | None
     return live
 
 
+def write_markers(db: Session, user: User, now: datetime | None = None) -> None:
+    """Write (or extend) the keyed subject and e-mail refusal markers for `user`, expiring after the cooldown. Safe
+    when another worker writes the same marker at the same time (the later expiry wins)."""
+    expires = (now or utcnow()) + cooldown()
+    for h in _marker_hashes(user):
+        row = db.scalar(select(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash == h))
+        if row is None:
+            try:
+                with db.begin_nested():
+                    db.add(AccountAgeRefusal(subject_hash=h, expires_at=expires))
+                    db.flush()
+                continue
+            except IntegrityError:
+                row = db.scalar(select(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash == h))
+        if row is not None and _aware(row.expires_at) < expires:
+            row.expires_at = expires
+    db.flush()
+
+
+def clear_markers(db: Session, user: User) -> None:
+    db.execute(delete(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash.in_(_marker_hashes(user))))
+    db.flush()
+
+
 def is_checked(user: User) -> bool:
     return bool(user.age_checked)
 
@@ -145,9 +170,7 @@ def confirm_age(db: Session, user: User, birth_date: date, now: datetime | None 
     if _refusal(db, user, now) is not None:
         raise AgeCheckError(403, REFUSED_DETAIL)  # same neutral answer as the refusal itself
     if age < minimum:
-        for h in _marker_hashes(user):
-            db.add(AccountAgeRefusal(subject_hash=h, expires_at=now + cooldown()))
-        db.flush()
+        write_markers(db, user, now)
         if user.zulip_user_id or user.mastodon_account_id:  # made by an older flow: switch it off (audit N5)
             from . import remote
 
@@ -182,8 +205,7 @@ def staff_reset(db: Session, user: User) -> dict[str, Any]:
     before = status(user)
     agehold.forget(db, user.id)
     user.age_checked, user.adult_confirmed = False, False
-    db.execute(delete(AccountAgeRefusal).where(AccountAgeRefusal.subject_hash.in_(_marker_hashes(user))))
-    db.flush()
+    clear_markers(db, user)
     events.publish(db, "account.age_check_reset", {"user_id": user.id})
     return {"user_id": user.id, "before": before, **status(user)}
 

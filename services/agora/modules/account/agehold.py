@@ -9,14 +9,18 @@ lets it reach only the routes for an unchecked account: see the account, downloa
   that has not finished the check). Banned, deactivated and pending accounts keep their status.
 - The sign-in role for the chat and feed engines is revoked and both engine accounts are switched off (the same
   handlers as a staff age-check reset); owned AI agents stop with their owner (core auth).
+- The same keyed subject and e-mail markers as a refusal at the check are written (agegate.write_markers, normal
+  cooldown), and again when a held account is deleted, so a new sign-up after deleting it meets the cooldown.
+  Two workers holding the same account at once is harmless (the unique hold row decides; the second one stops).
 - A held account cannot redo the check (agegate answers HELD_DETAIL): only staff can reset it (`agegate.staff_reset`
   clears the hold), so a member who has turned 18 since can ask support.
-Release (minimum back to 13): flags and status are restored, the row is deleted, and `user.age_checked` is
-published again, which re-grants the role, re-applies the younger members' feed settings and switches the engine
+Release (minimum back to 13): flags and status are restored, the row and the markers are deleted, and
+`user.age_checked` is published again, which re-grants the role, re-applies the younger members' feed settings and switches the engine
 accounts back on. Nothing is ever deleted by a hold.
 
-Runs as the worker job `account.apply_age_holds` (api.PERIODIC_JOBS). Until it runs after a deploy, a 13-17 account
-still passes core auth: see the module README (core change proposed so the gate itself reads the minimum age).
+Runs as the worker job `account.apply_age_holds` (api.PERIODIC_JOBS). Before it reaches an account, core auth
+(`age_passed`) already refuses a 13-17 check while the minimum is 18, and the account is still a younger member
+(account.api.is_younger_member), shown to and reachable by no one else.
 """
 from __future__ import annotations
 
@@ -24,6 +28,7 @@ import logging
 from typing import Any
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core import events
@@ -53,7 +58,15 @@ def hold(db: Session, user: User) -> bool:
         return False
     if is_held(db, user.id):
         return False
-    db.add(AccountAgeHold(user_id=user.id, prior_status=user.status))
+    try:  # two workers running the job at once: the second one's insert meets the unique index and stops here
+        with db.begin_nested():
+            db.add(AccountAgeHold(user_id=user.id, prior_status=user.status))
+            db.flush()
+    except IntegrityError:
+        return False
+    from .agegate import write_markers
+
+    write_markers(db, user)  # deleting the account and signing up again meets the same cooldown as a refusal
     user.age_checked = False
     if user.status == "active":
         user.status = "pending"
@@ -78,6 +91,9 @@ def release(db: Session, row: AccountAgeHold) -> bool:
     if user is None or user.status == "deleted" or user.age_checked or user.adult_confirmed:
         db.flush()  # gone, or checked again since (staff reset and a new check): nothing to restore
         return False
+    from .agegate import clear_markers
+
+    clear_markers(db, user)
     user.age_checked = True
     if user.status == "pending" and row.prior_status in ("active", "pending"):
         user.status = row.prior_status

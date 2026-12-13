@@ -188,3 +188,54 @@ def test_a_minimum_between_13_and_18_keeps_holds_and_refuses_younger_members(db,
     other = make_user("Other", status="pending", adult_confirmed=False, keycloak_sub="kc-other-" + between)
     with pytest.raises(agegate.AgeCheckError):
         agegate.confirm_age(db, other, date(2009, 6, 1), now=NOON)  # 17
+
+
+def test_a_paused_account_deleted_cannot_sign_up_again_with_an_adult_date(db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
+    kid = make_user("Kid", status="pending", adult_confirmed=False, email="kid+x@example.org", keycloak_sub="kc-k1")
+    agegate.confirm_age(db, kid, date(2011, 6, 1), now=NOON)
+    monkeypatch.delenv("AGORA_MIN_AGE", raising=False)
+    assert agehold.apply(db)["held"] == 1
+    assert agegate._refusal(db, kid, utcnow()) is not None  # the pause leaves the refusal markers
+    db.execute(AccountAgeRefusal.__table__.delete())  # as if they had expired while the account stayed paused
+    db.flush()
+    service.delete_account(db, kid.id)
+    db.commit()
+    again = make_user("Kid again", status="pending", adult_confirmed=False, email="kid@example.org", keycloak_sub="kc-k2")
+    with pytest.raises(agegate.AgeCheckError) as e:
+        agegate.confirm_age(db, again, date(1990, 1, 1))
+    assert (e.value.status, e.value.detail) == (403, agegate.REFUSED_DETAIL)
+    assert not again.age_checked
+    later = utcnow() + agegate.cooldown() + timedelta(minutes=1)
+    assert agegate.confirm_age(db, again, date(1990, 1, 1), now=later)["adult_confirmed"] is True
+
+
+def test_release_clears_the_markers_of_the_pause(db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
+    kid = make_user("Kid", status="pending", adult_confirmed=False, email="teen@example.org", keycloak_sub="kc-t1")
+    agegate.confirm_age(db, kid, date(2011, 6, 1), now=NOON)
+    monkeypatch.delenv("AGORA_MIN_AGE", raising=False)
+    agehold.apply(db)
+    assert db.scalars(select(AccountAgeRefusal)).all()
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
+    assert agehold.apply(db)["released"] == 1
+    assert db.scalars(select(AccountAgeRefusal)).all() == []
+
+
+def test_two_workers_holding_the_same_account_do_not_fail(db, make_user, adults_only, monkeypatch):
+    teen = _teen(make_user)
+    db.add(AccountAgeHold(user_id=teen.id, prior_status="active"))  # the other worker's row, not seen by is_held yet
+    db.flush()
+    monkeypatch.setattr(agehold, "is_held", lambda _db, _uid: False)
+    assert agehold.hold(db, teen) is False
+    db.commit()  # the session is still usable
+    assert len(db.scalars(select(AccountAgeHold).where(AccountAgeHold.user_id == teen.id)).all()) == 1
+
+
+def test_markers_written_twice_extend_one_row(db, make_user):
+    u = make_user("Twice", email="twice@example.org", keycloak_sub="kc-twice")
+    agegate.write_markers(db, u, NOON)
+    agegate.write_markers(db, u, NOON + timedelta(days=1))
+    rows = db.scalars(select(AccountAgeRefusal)).all()
+    assert len(rows) == 2 and all(agegate._aware(r.expires_at) == NOON + timedelta(days=1) + agegate.cooldown()
+                                  for r in rows)
