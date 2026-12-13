@@ -172,6 +172,7 @@ def digest_text(user_id: str, items: list[NotificationItem], include_body: bool)
 
 def send_digests(db: Session, now: datetime | None = None) -> dict[str, int]:
     """Job (hourly): queue one digest per member per day with the unread items whose kinds have email_digest on."""
+    from .hidden import visible_clause
     from .service import flags_for
 
     now = now or utcnow()
@@ -191,7 +192,8 @@ def send_digests(db: Session, now: datetime | None = None) -> dict[str, int]:
         since = last or now - timedelta(days=1)
         items = [i for i in db.execute(select(NotificationItem).where(
             NotificationItem.user_id == prefs.user_id, NotificationItem.read_at.is_(None),
-            NotificationItem.created_at > since).order_by(NotificationItem.created_at)).scalars()
+            NotificationItem.created_at > since, visible_clause(NotificationItem.kind))
+            .order_by(NotificationItem.created_at)).scalars()
             if not is_security(i.kind) and flags_for(prefs, i.kind)["email_digest"]]
         prefs.digest_last_sent_at = now
         if not items:

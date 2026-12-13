@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 
-from . import claim, mail, providers, webpush
+from . import claim, hidden, mail, providers, webpush
 from .models import EmailOutbox, NotificationItem, NotificationPreference, PushDevice, PushOutbox
 from .pushprivacy import GENERIC_PUSH_TITLES, generic_title, prune_items, push_payload, relay_payload  # noqa: F401
 
@@ -156,6 +156,9 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     Pause skips push; quiet hours defer it. `security.*` kinds ignore both and are also e-mailed at once.
     `immediate` (the member's own test notification) ignores both too."""
     now = now or utcnow()
+    if hidden.kind_hidden(kind):  # an off module reaches no one (release registry)
+        log.info("notification of a switched-off module dropped kind=%s", kind.split(".", 1)[0][:32])
+        return None
     if ref and db.execute(select(NotificationItem.id).where(
             NotificationItem.user_id == user_id, NotificationItem.ref == ref)).first():
         return None
@@ -211,7 +214,8 @@ def list_items(db: Session, user_id: str, *, unread_only: bool = False, limit: i
                before: datetime | None = None, cursor: str | None = None) -> list[NotificationItem]:
     """Newest first, ordered by (created_at, id) descending. `cursor` (from `encode_cursor`, or a legacy ISO
     timestamp) continues after the last item of the previous page; `before` is the legacy timestamp filter."""
-    stmt = select(NotificationItem).where(NotificationItem.user_id == user_id)
+    stmt = select(NotificationItem).where(NotificationItem.user_id == user_id,
+                                          hidden.visible_clause(NotificationItem.kind))
     if unread_only:
         stmt = stmt.where(NotificationItem.read_at.is_(None))
     after_id: str | None = None
@@ -231,7 +235,8 @@ def list_items(db: Session, user_id: str, *, unread_only: bool = False, limit: i
 
 def unread_count(db: Session, user_id: str) -> int:
     return db.execute(select(func.count()).select_from(NotificationItem).where(
-        NotificationItem.user_id == user_id, NotificationItem.read_at.is_(None))).scalar_one()
+        NotificationItem.user_id == user_id, NotificationItem.read_at.is_(None),
+        hidden.visible_clause(NotificationItem.kind))).scalar_one()
 
 
 def mark_read(db: Session, user_id: str, item_id: str) -> NotificationItem:
