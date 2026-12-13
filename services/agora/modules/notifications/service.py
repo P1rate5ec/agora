@@ -159,6 +159,8 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     if hidden.kind_hidden(kind):  # an off module reaches no one (release registry)
         log.info("notification of a switched-off module dropped kind=%s", kind.split(".", 1)[0][:32])
         return None
+    if not mail.is_security(kind) and mail.paused_recipient(db, user_id):
+        return None  # a paused or unchecked account: only notices about its own security reach it
     if ref and db.execute(select(NotificationItem.id).where(
             NotificationItem.user_id == user_id, NotificationItem.ref == ref)).first():
         return None
@@ -331,6 +333,11 @@ def _send_one(db: Session, row_id: str, now: datetime, stats: dict[str, int], du
     if row.attempts > MAX_ATTEMPTS:  # claimed again after senders kept dying mid-send: give up
         claim.finish(db, PushOutbox, row, token, status="failed", last_error="sender lease expired")
         stats["failed"] += 1
+        claim.commit_point(db, durable)
+        return
+    if not mail.is_security(str((row.message or {}).get("kind") or "")) and mail.paused_recipient(db, row.user_id):
+        claim.finish(db, PushOutbox, row, token, status="skipped")  # queued before the account was paused
+        stats["skipped"] = stats.get("skipped", 0) + 1
         claim.commit_point(db, durable)
         return
     claim.commit_point(db, durable)  # the claim is durable before any provider call

@@ -66,7 +66,7 @@ class PushOutbox(Base, IdMixin, TimestampMixin):
     item_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     message: Mapped[dict] = mapped_column(JSONType, default=dict)  # minimal push payload
     remaining: Mapped[list | None] = mapped_column(JSONType, nullable=True)  # device ids still to try
-    # pending | sending (claimed by one sender, see claimed_until) | sent | failed | no_devices
+    # pending | sending (claimed by one sender, see claimed_until) | sent | failed | no_devices | skipped
     status: Mapped[str] = mapped_column(String(12), default="pending", index=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

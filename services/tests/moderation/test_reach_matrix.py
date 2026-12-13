@@ -59,6 +59,13 @@ def _held(c: Ctx) -> None:
     c.db.commit()
 
 
+def _younger(c: Ctx) -> None:
+    """A 13-17 account under the 18+ minimum that the hold job has not reached yet (default AGORA_MIN_AGE)."""
+    c.target.adult_confirmed = False
+    c.target.age_checked = True
+    c.db.commit()
+
+
 def _unchecked(c: Ctx) -> None:
     """An account that signed in but never passed the age check (status stays "active")."""
     c.target.adult_confirmed = False
@@ -73,6 +80,7 @@ STATES = {
     "deactivated": _status("deactivated"),
     "deleted": _status("deleted"),
     "held": _held,
+    "younger_not_yet_held": _younger,
     "unchecked": _unchecked,
 }
 BLOCKS = ("blocked_by_target", "blocked_by_viewer")

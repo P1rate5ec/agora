@@ -112,7 +112,8 @@ def send_row(db: Session, row: EmailOutbox, now: datetime | None = None, durable
         return "claimed"
     token = got.claimed_by
     user = db.get(User, row.user_id)
-    if user is None or not user.email or user.status == "deleted":
+    if user is None or not user.email or user.status == "deleted" \
+            or (not is_security(row.kind) and paused_recipient(db, row.user_id)):
         claim.finish(db, EmailOutbox, row, token, status="skipped")
         return row.status
     if row.attempts > MAX_ATTEMPTS:  # claimed again after senders kept dying mid-send
@@ -168,6 +169,20 @@ def digest_text(user_id: str, items: list[NotificationItem], include_body: bool)
     if len(items) > DIGEST_MAX_ITEMS:
         lines.append(f"...and {len(items) - DIGEST_MAX_ITEMS} more in your Agora notifications.")
     return "\n".join(lines) + "\n" + _footer(user_id, False)
+
+
+def paused_recipient(db: Session, user_id: str) -> bool:
+    """An account that is paused or never finished the age check (status "pending", or the check not passed for
+    the current minimum age; an AI agent goes with its owner). It gets only `security.*` notices about itself:
+    nothing from other people or features is stored, pushed or e-mailed."""
+    from agora.core.auth import age_passed
+
+    user = db.get(User, user_id)
+    if user is not None and user.is_agent and user.owner_user_id:
+        user = db.get(User, user.owner_user_id)
+    if user is None or user.is_agent:
+        return False  # group and system agents (no owner): not a person's account
+    return user.status == "pending" or not age_passed(user)
 
 
 def _reachable(db: Session, user_id: str) -> bool:

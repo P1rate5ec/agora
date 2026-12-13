@@ -110,7 +110,8 @@ TEEN_MESSAGE = _safety.TEEN_MESSAGE
 
 
 def is_minor(db: Session, user_id: str) -> bool:
-    """Passed the 13+ check but not 18+ (account.api.is_member and not is_adult). The one place this rule lives."""
+    """Passed the age check as 13-17, whatever the current minimum (account.api.is_younger_member: not adult-confirmed,
+    and checked or age-held). The one place this rule lives."""
     return _safety.is_minor(db, user_id)
 
 

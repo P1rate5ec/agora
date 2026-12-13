@@ -189,6 +189,20 @@ def is_adult(db: Session, user_id: str) -> bool:
     return bool(u is not None and u.adult_confirmed)
 
 
+def is_younger_member(db: Session, user_id: str) -> bool:
+    """True for a member who passed the age check as 13-17: not `adult_confirmed`, and `age_checked` or currently
+    age-held (agehold.py). Independent of the minimum age, so every protection for younger members keeps applying
+    while Agora is adults-only and such an account is paused or not yet paused. For an AI agent, its owner decides."""
+    u = _owner(db, user_id)
+    if u is None or u.adult_confirmed:
+        return False
+    if u.age_checked:
+        return True
+    from . import agehold
+
+    return agehold.is_held(db, u.id)
+
+
 def require_member(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> Principal:
     if not is_member(db, p.user_id):
         raise HTTPException(status_code=403, detail=AGE_CHECK_DETAIL)

@@ -56,7 +56,7 @@ def teen_hidden(db: Session, viewer_id: str, author_ids: set[str]) -> set[str]:
                 continue
             if mod is None:
                 acct = lazy("account.api")
-                if acct is not None and _flag(acct, "is_member", db, uid) and not _flag(acct, "is_adult", db, uid):
+                if acct is not None and _flag(acct, "is_younger_member", db, uid):
                     out.add(uid)
                 continue
             if mod.is_minor(db, uid) and not mod.teen_pair_allowed(db, viewer_id, uid):

@@ -33,12 +33,13 @@ TEEN_MESSAGE = "This member only accepts requests from people they share a group
 
 # ---------------------------------------------------------------- who is a younger member
 def is_minor(db: Session, user_id: str) -> bool:
-    """A member who passed the 13+ check but not the 18+ one. Uses account.api only; no age is stored or shown."""
+    """A member who passed the age check as 13-17 (account.api.is_younger_member): not adult-confirmed and checked or
+    age-held, whatever the current minimum age. No age is stored or shown."""
     try:
         from agora.modules.account import api as account
     except ImportError:
         return False
-    return bool(account.is_member(db, user_id) and not account.is_adult(db, user_id))
+    return bool(account.is_younger_member(db, user_id))
 
 
 def share_group(db: Session, a: str, b: str) -> bool:
