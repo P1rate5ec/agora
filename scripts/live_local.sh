@@ -3,6 +3,7 @@
 #   scripts/live_local.sh up      start the stack and wait until healthy
 #   scripts/live_local.sh test    migrations check + full backend suite on Postgres/pgvector (incl. tests/live
 #                                 against Keycloak, Mastodon and Zulip) + one worker pass
+#   scripts/live_local.sh wait-zulip  wait until the chat engine answers (it has no healthcheck; up does not wait for it)
 #   scripts/live_local.sh brand   apply the engines' Agora admin settings (also run by `test` after bootstrap)
 #   scripts/live_local.sh down    stop and delete everything (containers and data)
 #   scripts/live_local.sh all     up, test, down (down runs even if tests fail)
@@ -101,6 +102,7 @@ case "${1:-all}" in
   down) down ;;
   test) run_tests ;;
   brand) brand ;;
+  wait-zulip) wait_zulip ;;
   all) up; trap down EXIT; run_tests ;;
-  *) echo "usage: $0 up|test|brand|down|all" >&2; exit 2 ;;
+  *) echo "usage: $0 up|test|brand|wait-zulip|down|all" >&2; exit 2 ;;
 esac

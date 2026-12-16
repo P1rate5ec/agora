@@ -248,12 +248,25 @@ job_e2e_mock() {  # build the web app in mock mode, serve it, walk the main scre
   return $rc
 }
 
+e2e_live_logs() {  # on failure: container states and the last engine log lines, uploaded with the screenshots
+  local out="${LIVE_WEB_SHOTS:-/tmp/agora-ci/live-shots}"
+  mkdir -p "$out"
+  { docker compose -f "$ROOT/infra/live-local/compose.yml" ps -a
+    docker compose -f "$ROOT/infra/live-local/compose.yml" logs --no-color --tail 150
+  } >"$out/engine-logs.txt" 2>&1 || true
+  echo "e2e-live: container states and engine logs saved to $out/engine-logs.txt" >&2
+}
+
 job_e2e_live() {  # one live walk (web/e2e/mvp.live.mjs) against real Keycloak, chat and feed engines in containers
   local nm rc; nm="$(playwright_path)" || return 1
   export NODE_PATH="$nm"
   docker image inspect agora-api:dev >/dev/null 2>&1 || docker build -t agora-api:dev "$SVC" || return 1
-  "$ROOT/scripts/live_local.sh" up || { "$ROOT/scripts/live_local.sh" down; return 1; }
+  "$ROOT/scripts/live_local.sh" up || { e2e_live_logs; "$ROOT/scripts/live_local.sh" down; return 1; }
+  # Zulip has no healthcheck, so `up --wait` returns while it is still booting (minutes); live_web.sh's bootstrap
+  # would then fail on a half-started server.
+  "$ROOT/scripts/live_local.sh" wait-zulip
   "$ROOT/scripts/live_web.sh" all; rc=$?
+  [ "$rc" -eq 0 ] || e2e_live_logs
   "$ROOT/scripts/live_web.sh" down; "$ROOT/scripts/live_local.sh" down
   return $rc
 }

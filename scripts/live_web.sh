@@ -82,7 +82,10 @@ up() {
   (cd "$ROOT/services" && AGORA_DATABASE_URL="$DB_HOST_URL" "$PY/alembic" upgrade head >/dev/null)
 
   local boot mboot app
-  boot="$("$ROOT/infra/live-local/zulip/bootstrap.sh" "$("${COMPOSE[@]}" ps -q zulip)" 2>/dev/null)"
+  boot="$("$ROOT/infra/live-local/zulip/bootstrap.sh" "$("${COMPOSE[@]}" ps -q zulip)" 2>/dev/null)" || {
+    echo "ERROR: the chat engine (Zulip) bootstrap failed; is it up? (scripts/live_local.sh wait-zulip)" >&2
+    exit 1
+  }
   # The script is passed inline (not /harness/bootstrap.rb) so it also works when the running stack was started from
   # another checkout whose bind-mounted harness folder no longer exists.
   mboot="$("${COMPOSE[@]}" exec -T mastodon-web bin/rails runner "$(cat "$ROOT/infra/live-local/mastodon/bootstrap.rb")" 2>/dev/null)"
