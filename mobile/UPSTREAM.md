@@ -51,6 +51,7 @@ Update the commit hash and Flutter pin above.
 | `ios/Flutter/Zulip.xcconfig` | `AGORA_BUNDLE_ID=org.agora.app` (one place); `ZULIP_APP_GROUP_IDENTIFIER=group.org.agora.app`; `DEVELOPMENT_TEAM` blanked (was Zulip's team) | Bundle id placeholder |
 | `ios/Runner.xcodeproj/project.pbxproj` | All `PRODUCT_BUNDLE_IDENTIFIER = org.zulip.Zulip...` -> `$(AGORA_BUNDLE_ID)...` | Single definition of the bundle id (unverified: no Xcode here) |
 | `ios/Runner/Info.plist` | `CFBundleURLName` -> `$(AGORA_BUNDLE_ID)`; camera/photo permission prompts say "Agora messages" | Member-visible permission text |
+| `ios/Runner/Info.plist` | URL scheme `org.agora.app` added next to `zulip` in `CFBundleURLSchemes` | flutter_appauth's iOS setup asks for the redirect scheme (`org.agora.app:/oauth2redirect`) to be registered |
 | `lib/model/store.dart` | `iosAppGroupIdentifier` -> `group.org.agora.app` | Must match the xcconfig |
 | `android/app/src/main/res/mipmap-*/ic_launcher_background.webp`, `drawable-*/zulip_notification.webp`, `mipmap-anydpi/ic_launcher.xml`; `ic_launcher_monochrome.webp` removed | Plain solid-colour (#2f5d8a) placeholders, no mark; adaptive icon has a transparent foreground; notification icon is a plain white square (resource name kept: referenced from Dart and `keep.xml`) | No logo for now |
 | `ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png` | Solid #2f5d8a squares, same sizes | No logo for now |
