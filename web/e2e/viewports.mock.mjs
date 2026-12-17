@@ -173,7 +173,11 @@ for (const width of [390, 1280]) {
       const seen = new Set();
       for (let i = 0; i < 30; i += 1) {
         await page.keyboard.press("Tab");
-        const f = await page.evaluate(() => {
+        const f = await page.evaluate(async () => {
+          // Under reduced motion every property still transitions for 0.01 ms (globals.css; transition-property
+          // defaults to all), so read the style after two frames: right after the key press a loaded machine still
+          // computes the transition's start (outline 0px), which reported focus rings that are there as missing.
+          await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
           const el = document.activeElement;
           if (!el || el === document.body) return null;
           const cs = getComputedStyle(el);
