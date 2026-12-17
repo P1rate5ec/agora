@@ -140,11 +140,12 @@ def connected_or_pending(db: Session, user_id: str) -> set[str]:
 
 
 def has_pending(db: Session, a: str, b: str) -> bool:
-    """An open connect request between a and b, in either direction."""
+    """An open connect request between a and b, in either direction. requests.api.has_pending already checks both
+    directions in one query; asking twice doubled this per-candidate query in every suggestions call."""
     api = _api("requests")
     if api is None or not hasattr(api, "has_pending"):
         return False
-    return bool(api.has_pending(db, a, b) or api.has_pending(db, b, a))
+    return bool(api.has_pending(db, a, b))
 
 
 def are_connected(db: Session, a: str, b: str) -> bool:
