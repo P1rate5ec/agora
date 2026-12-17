@@ -81,7 +81,7 @@ FALLBACKS = {"no_identity": 0}  # process-wide count of viewers sent to the clas
 NETWORK_SHARE = 0.6  # share of the list taken from the network shelf when it has enough people
 W_NETWORK = 1.0  # weights on standardised signals inside the network shelf
 W_TEXT = 0.25
-PEER_GOALS = frozenset({"collaborator", "co-author", "study group"})
+PEER_GOALS = ranking.PEER_GOALS
 
 
 def enabled() -> bool:
@@ -89,11 +89,7 @@ def enabled() -> bool:
 
 
 def goals_compatible(a: list[str], b: list[str]) -> bool:
-    """Like `ranking.goals_compatible`, plus: any two peer goals fit each other."""
-    if not a or not b:
-        return True
-    if set(a) & PEER_GOALS and set(b) & PEER_GOALS:
-        return True
+    """Same as `ranking.goals_compatible` (peer goals moved there on 2026-12-17); kept for callers."""
     return ranking.goals_compatible(a, b)
 
 
