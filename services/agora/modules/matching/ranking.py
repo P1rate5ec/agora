@@ -53,6 +53,10 @@ RETRAIN_EVERY = 10
 
 # Goals are what a person is looking for. Mentor-seekers fit mentee-seekers (people offering mentorship).
 GOAL_COMPLEMENT: dict[str, set[str]] = {"mentor": {"mentee"}, "mentee": {"mentor"}}
+# Peer goals all fit each other: someone after a collaborator is a fit for someone after a co-author or a study group.
+# (Before 2026-12-17 only the network ranker knew this, so the default ranking never paired "collaborator" with
+# "co-author".)
+PEER_GOALS = frozenset({"collaborator", "co-author", "study group"})
 
 
 def _jaccard(a: set[str], b: set[str]) -> float:
@@ -214,6 +218,8 @@ def why_line(viewer: Fingerprint, other: Fingerprint, feats: dict, visible: dict
 
 def goals_compatible(a: list[str], b: list[str]) -> bool:
     if not a or not b:
+        return True
+    if set(a) & PEER_GOALS and set(b) & PEER_GOALS:
         return True
     return any(gb in GOAL_COMPLEMENT.get(ga, {ga}) for ga in a for gb in b)
 

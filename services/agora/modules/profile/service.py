@@ -108,10 +108,28 @@ def level_of(row: Profile, field: str) -> str:
     return lvl if lvl in LEVELS else "private"
 
 
-def shareable(row: Profile, field: str) -> bool:
+def levels_of(row: Profile) -> dict[str, str]:
+    """`level_of` for every content field, asking whether the owner is a younger member at most once. Per field that
+    check cost two user lookups each time (24 is_minor checks, ~50 queries, for one GET /profile/me)."""
+    saved = row.visibility or {}
+    defaults: dict[str, str] | None = None
+    out: dict[str, str] = {}
+    for f in CONTENT_FIELDS:
+        lvl = saved.get(f)
+        if not lvl:
+            if defaults is None:
+                defaults = defaults_for(row)
+            lvl = defaults.get(f, "private")
+        out[f] = lvl if lvl in LEVELS else "private"
+    return out
+
+
+def shareable(row: Profile, field: str, levels: dict[str, str] | None = None) -> bool:
     """Agents may share a field only if the person said so; default: only fields that are public anyway."""
     explicit = (row.agent_shareable or {}).get(field)
-    return bool(explicit) if explicit is not None else level_of(row, field) == "public"
+    if explicit is not None:
+        return bool(explicit)
+    return (levels[field] if levels is not None else level_of(row, field)) == "public"
 
 
 def _is_filled(value: Any) -> bool:
@@ -127,8 +145,9 @@ def to_dict(row: Profile) -> dict[str, Any]:
 
 def full_view(row: Profile) -> dict[str, Any]:
     d = to_dict(row)
-    d["visibility"] = {f: level_of(row, f) for f in CONTENT_FIELDS}
-    d["agent_shareable"] = {f: shareable(row, f) for f in CONTENT_FIELDS}
+    levels = levels_of(row)
+    d["visibility"] = levels
+    d["agent_shareable"] = {f: shareable(row, f, levels) for f in CONTENT_FIELDS}
     return d
 
 
@@ -279,19 +298,24 @@ def visible(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, Any]
     if user is not None and user.status in ("banned", "deleted", "deactivated"):
         return None
     follows = connected = False
-    if viewer_id and any(level_of(row, f) in ("followers", "matches") for f in CONTENT_FIELDS):
-        need_follows = any(level_of(row, f) == "followers" for f in CONTENT_FIELDS)
+    saved = levels_of(row)
+    if viewer_id and any(lvl in ("followers", "matches") for lvl in saved.values()):
+        need_follows = any(lvl == "followers" for lvl in saved.values())
         follows, connected = _viewer_relation(db, owner_id, viewer_id, need_follows)
-    return filtered(row, user, follows=follows, connected=connected)
+    return filtered(row, user, follows=follows, connected=connected, saved=saved)
 
 
 def filtered(row: Profile, user: User | None, *, follows: bool, connected: bool,
-             levels: dict[str, str] | None = None) -> dict[str, Any]:
+             levels: dict[str, str] | None = None, saved: dict[str, str] | None = None) -> dict[str, Any]:
     """The fields a viewer with this relation sees. `levels` overrides the saved visibility (onboarding preview of
-    choices not saved yet); the row itself is never changed."""
+    choices not saved yet); the row itself is never changed. `saved` = levels_of(row) when the caller has it."""
     out: dict[str, Any] = {"user_id": row.user_id}
     for f in CONTENT_FIELDS:
-        lvl = (levels or {}).get(f) or level_of(row, f)
+        lvl = (levels or {}).get(f)
+        if not lvl:
+            if saved is None:
+                saved = levels_of(row)
+            lvl = saved[f]
         ok = lvl == "public" or (lvl == "followers" and (follows or connected)) or (lvl == "matches" and connected)
         if ok:
             out[f] = getattr(row, f)
@@ -330,14 +354,18 @@ def matching_view(db: Session, user_id: str) -> dict[str, Any] | None:
     row = get_row(db, user_id)
     if row is None:
         return None
-    return {"user_id": user_id} | {f: getattr(row, f) for f in CONTENT_FIELDS if level_of(row, f) != "private"}
+    levels = levels_of(row)
+    return {"user_id": user_id} | {f: getattr(row, f) for f in CONTENT_FIELDS if levels[f] != "private"}
 
 
 def hidden_from_matching(db: Session, user_id: str) -> bool:
     """True when the member marked every research field private: they are then neither suggested nor found by
     meaning-based search (audit N4: no fallback to the raw profile)."""
     row = get_row(db, user_id)
-    return row is not None and all(level_of(row, f) == "private" for f in MATCH_FIELDS)
+    if row is None:
+        return False
+    levels = levels_of(row)
+    return all(levels[f] == "private" for f in MATCH_FIELDS)
 
 
 def text_for_embedding(db: Session, user_id: str) -> str:
@@ -356,7 +384,8 @@ def agent_view(db: Session, user_id: str) -> dict[str, Any] | None:
     row = get_row(db, user_id)
     if row is None:
         return None
-    return {"user_id": user_id} | {f: getattr(row, f) for f in CONTENT_FIELDS if shareable(row, f)}
+    levels = levels_of(row)
+    return {"user_id": user_id} | {f: getattr(row, f) for f in CONTENT_FIELDS if shareable(row, f, levels)}
 
 
 def erase(db: Session, user_id: str) -> None:

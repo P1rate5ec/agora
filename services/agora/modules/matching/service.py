@@ -118,6 +118,10 @@ def classic_suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict
     viewer = get_fingerprint(db, user_id) or refresh(db, user_id)
     if viewer is None or not viewer.vector:
         return []  # cold start: nothing to match on until the profile or works exist
+    # Hold the viewer's row for the whole call: the session's identity map keeps only weak references, so without it
+    # every per-candidate age/teen check (deps.teen_pair_allowed, visible_profile) loaded the viewer again (~80 user
+    # queries per call in the 2026-12-16 load test).
+    me = db.get(User, user_id)
     excluded = excluded_ids(db, user_id)
     w = ranking.get_weights(db)
     scored: list[tuple[float, Fingerprint, User, dict]] = []
@@ -135,7 +139,9 @@ def classic_suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict
         if len(pool) < k:
             break  # nobody left to look at
     scored.sort(key=lambda t: (-t[0], t[1].user_id))
-    return [card(db, viewer, o, u, f, s) for s, o, u, f in scored[:limit]]
+    cards = [card(db, viewer, o, u, f, s) for s, o, u, f in scored[:limit]]
+    del me  # (kept alive until here on purpose, see above)
+    return cards
 
 
 def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, float]],
