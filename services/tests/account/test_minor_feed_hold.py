@@ -15,6 +15,12 @@ from agora.core.ids import utcnow
 from agora.modules.account import api, feedlink, lifecycle, remote
 
 
+@pytest.fixture(autouse=True)
+def _open_from_13(monkeypatch):
+    """This file is about 13-17 members, who are members only while the minimum is 13."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
+
+
 @pytest.fixture
 def directory(social):
     accounts: list[dict] = []

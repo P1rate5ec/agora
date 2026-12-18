@@ -49,13 +49,18 @@ def revoke_agent(db: Session, agent_id: str, reason: str = "", actor_id: str | N
 
 
 def agents_of(db: Session, owner_id: str) -> list[dict[str, Any]]:
+    return _agents_of(db, owner_id)
+
+
+def _agents_of(db: Session, owner_id: str) -> list[dict[str, Any]]:
+    """Unguarded: export_user_data uses it while the module is off (the release gate guards public names only)."""
     rows = db.execute(select(ByoAgent).where(ByoAgent.owner_id == owner_id)).scalars()
     return [{"agent_id": a.id, "user_id": a.user_id, "name": a.name, "status": a.status, "created_at": a.created_at,
              "revoked_at": a.revoked_at} for a in rows]
 
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
-    agents = agents_of(db, user_id)
+    agents = _agents_of(db, user_id)
     ids = [a["agent_id"] for a in agents]
     toks = db.execute(select(ByoToken).where(ByoToken.agent_id.in_(ids))).scalars().all() if ids else []
     audit = db.execute(select(ByoAudit).where(ByoAudit.owner_id == user_id)).scalars().all()

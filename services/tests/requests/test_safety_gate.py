@@ -1,9 +1,17 @@
+import pytest
+
 """Connect requests honour contact preferences, restricts and the protective rule for younger members."""
 from agora.core import groups
 from agora.core.models import EventLog
 from agora.modules.moderation import safety
 from tests.conftest import auth
 from tests.moderation.teen_helpers import chosen_group
+
+
+@pytest.fixture(autouse=True)
+def _open_from_13(monkeypatch):
+    """This file is about younger (13-17) members, who are members only while the minimum age is 13 (default 18)."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
 
 
 def teen(make_user, name="Teen"):

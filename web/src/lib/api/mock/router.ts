@@ -1,4 +1,5 @@
 /** In-memory mock of the Agora API + Mastodon timeline. State resets on page reload (or resetMock()). */
+import { config } from "@/lib/config";
 import { makeFixtures, type Fixtures } from "./fixtures";
 import type { Group } from "../groups";
 import { genericMock, resetGeneric } from "./generic";
@@ -90,7 +91,7 @@ const routes: [string, RegExp, Handler][] = [
     const now = new Date();
     const age = now.getUTCFullYear() - d.getUTCFullYear()
       - (now.getUTCMonth() * 100 + now.getUTCDate() < d.getUTCMonth() * 100 + d.getUTCDate() ? 1 : 0);
-    if (age < 13) throw new MockError(403, "We can't create an Agora account for you right now.");
+    if (age < config.minAge) throw new MockError(403, "We can't create an Agora account for you right now.");
     db.me = { ...db.me, age_checked: true, adult_confirmed: age >= 18 };
     return { age_checked: true, adult_confirmed: age >= 18 };
   }],
@@ -150,7 +151,9 @@ const routes: [string, RegExp, Handler][] = [
     }
     return kind === "save" ? { ok: true, saved: false } : { ok: true, skipped: false };
   }],
-  ["GET", /^\/matching\/collision\/current$/, () => (db.collision.opted_in ? db.collision : { opted_in: false, collision: null })],
+  // Like the server: no card for someone the member skipped.
+  ["GET", /^\/matching\/collision\/current$/, () => (!db.collision.opted_in ? { opted_in: false, collision: null }
+    : handledMock[db.collision.collision?.user_id ?? ""]?.kind === "skip" ? { ...db.collision, collision: null } : db.collision)],
   ["POST", /^\/matching\/collision\/(opt-in|opt-out)$/, ([which]) => {
     db.collision = { ...db.collision, opted_in: which === "opt-in" };
     return { opted_in: db.collision.opted_in };

@@ -47,6 +47,7 @@ def test_delayed_add_retried_after_leave_does_not_readd(db, make_user, chat, fla
     ann, bo = make_user("Ann"), make_user("Bo")
     g = create_group(db, "G", ann.id)
     db.commit()
+    db.refresh(g)  # the channel id is written after commit (Kimi M5)
     flaky["down"] = True
     add_member(db, g.id, bo.id)
     db.commit()  # after-commit add fails: pending, retried later
@@ -77,6 +78,7 @@ def test_stale_add_row_removes_when_member_left(db, make_user, chat):
 def test_delayed_remove_retried_after_rejoin_keeps_member(db, make_user, chat, flaky):
     ann, bo = make_user("Ann"), make_user("Bo")
     g = create_group(db, "G", ann.id)
+    sideeffects.drain(db)  # the channel is made after commit (Kimi M5)
     add_member(db, g.id, bo.id)
     db.commit()
     assert bo.zulip_user_id in _members(chat, g)
@@ -95,6 +97,7 @@ def test_delayed_remove_retried_after_rejoin_keeps_member(db, make_user, chat, f
 def test_legacy_rows_without_ids_still_run(db, make_user, chat):
     ann = make_user("Ann")
     g = create_group(db, "G", ann.id)
+    sideeffects.drain(db)  # the channel is made after commit (Kimi M5)
     sideeffects.enqueue(db, CHAT_ADD, {"channel_id": g.zulip_channel_id, "zulip_user_ids": ["zx"]})
     sideeffects.drain(db)
     assert "zx" in _members(chat, g)

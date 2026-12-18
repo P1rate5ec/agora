@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core import groups as core_groups
 from agora.core.models import Group, User
 
-from .deps import Unavailable, blocked, discoverable_by_email, lazy, log, may_find
+from .deps import Unavailable, blocked, discoverable_by_email, lazy, log, may_find, may_find_many
 from .text import contains, like_pattern, result, snippet, title_score
 
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -29,11 +29,26 @@ def _visible(db: Session, user: User, viewer_id: str) -> dict[str, Any] | None:
     return prof.visible_profile(db, user.id, viewer_id)
 
 
+def _visible_many(db: Session, users: dict[str, User], viewer_id: str) -> dict[str, dict[str, Any]]:
+    """`_visible` for many members: profile.api.visible_cards (one batch) when offered, else one by one."""
+    prof = lazy("profile.api")
+    fn = getattr(prof, "visible_cards", None) if prof is not None else None
+    if fn is not None:
+        fields = tuple(dict.fromkeys((*DISCOVERABLE_FIELDS, *SNIPPET_FIELDS)))
+        return dict(fn(db, set(users), viewer_id, fields))
+    return {uid: v for uid, u in users.items() if (v := _visible(db, u, viewer_id))}
+
+
 def _active_humans(db: Session, ids: set[str]) -> dict[str, User]:
     if not ids:
         return {}
     rows = db.execute(select(User).where(User.id.in_(ids), User.status == "active", User.is_agent.is_(False))).scalars()
-    return {u.id: u for u in rows}
+    users = {u.id: u for u in rows}
+    mod = lazy("moderation.api")
+    if mod is None or not hasattr(mod, "reachable_ids"):
+        return users
+    live = set(mod.reachable_ids(db, set(users)))  # the one rule: age-held and never-checked accounts are not shown
+    return {k: u for k, u in users.items() if k in live}
 
 
 def _profile_candidates(db: Session, q: str) -> set[str]:
@@ -119,20 +134,24 @@ def search_people(db: Session, viewer_id: str, q: str, limit: int, whole_word_on
     by_name = set(db.execute(select(User.id).where(cond).limit(CANDIDATES)).scalars().all())
     sem = {} if whole_word_only else _semantic(db, viewer_id, q, hidden | {viewer_id}, limit)
     ids = (by_name | (set() if whole_word_only else _profile_candidates(db, q)) | set(sem)) - hidden - {viewer_id}
+    # One batch for every candidate (no query per person): who may be shown, what of them, who may be found.
+    users = _active_humans(db, ids)
+    cards = _visible_many(db, users, viewer_id)
+    findable = may_find_many(db, viewer_id, set(cards))
     out = []
-    for uid, user in _active_humans(db, ids).items():
-        vis = _visible(db, user, viewer_id)
-        if not vis:
+    for uid in users:
+        vis = cards.get(uid)
+        if not vis or uid not in findable:
             continue
         if whole_word_only:
-            if whole_word_name(vis.get("display_name") or "", q) and may_find(db, viewer_id, uid):
+            if whole_word_name(vis.get("display_name") or "", q):
                 out.append(_person(vis, q, title_score(vis.get("display_name") or "", q) or 0.5))
             continue
         text = name_score(vis, q)
         if not text and any(contains(vis.get(f), q) for f in SNIPPET_FIELDS):
             text = 0.5
         score = max(text, 0.6 * sem.get(uid, 0.0))
-        if score <= 0 or not may_find(db, viewer_id, uid):  # a hidden field alone never makes a hit
+        if score <= 0:  # a hidden field alone never makes a hit
             continue
         out.append(_person(vis, q, score))
     out.sort(key=lambda r: -r["score"])
@@ -151,8 +170,11 @@ def search_groups(db: Session, viewer_id: str, q: str, limit: int) -> list[dict[
         func.lower(Group.name).like(pat, escape="\\"), func.lower(Group.description).like(pat, escape="\\")))
         .limit(CANDIDATES)).scalars().all()
     hidden = blocked(db, viewer_id, strict=True)
+    off = gapi.off_kinds() if hasattr(gapi, "off_kinds") else set()  # groups of a switched-off feature
     out = []
     for g in rows:
+        if g.kind in off:
+            continue
         member = core_groups.is_member(db, g.id, viewer_id)
         if not member and not gapi.is_listed(g, hidden):
             continue

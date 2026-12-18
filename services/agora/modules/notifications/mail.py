@@ -112,7 +112,16 @@ def send_row(db: Session, row: EmailOutbox, now: datetime | None = None, durable
         return "claimed"
     token = got.claimed_by
     user = db.get(User, row.user_id)
-    if user is None or not user.email or user.status == "deleted":
+    paused = not is_security(row.kind) and paused_recipient(db, row.user_id)
+    if user is not None and not paused:
+        from .sendcheck import drop_reason
+
+        # Queued before its module was switched off or the recipient was banned, deactivated or deleted: dropped
+        # for good (never sent, never retried). Security notices about the account itself are exempt.
+        if reason := drop_reason(db, row.user_id, row.kind):
+            claim.finish(db, EmailOutbox, row, token, status="dropped", last_error=reason)
+            return row.status
+    if user is None or not user.email or user.status == "deleted" or paused:
         claim.finish(db, EmailOutbox, row, token, status="skipped")
         return row.status
     if row.attempts > MAX_ATTEMPTS:  # claimed again after senders kept dying mid-send
@@ -140,7 +149,7 @@ def send_row(db: Session, row: EmailOutbox, now: datetime | None = None, durable
 def process_email_outbox(db: Session, now: datetime | None = None, limit: int = 100,
                          durable: bool = False) -> dict[str, int]:
     now = now or utcnow()
-    stats = {"sent": 0, "retry": 0, "failed": 0, "skipped": 0}
+    stats = {"sent": 0, "retry": 0, "failed": 0, "skipped": 0, "dropped": 0}
     clock = claim.pass_clock(now)
     for row_id in claim.due_ids(db, EmailOutbox, now, limit):
         row = db.get(EmailOutbox, row_id)
@@ -170,8 +179,34 @@ def digest_text(user_id: str, items: list[NotificationItem], include_body: bool)
     return "\n".join(lines) + "\n" + _footer(user_id, False)
 
 
+def paused_recipient(db: Session, user_id: str) -> bool:
+    """An account that is paused or never finished the age check (status "pending", or the check not passed for
+    the current minimum age; an AI agent goes with its owner). It gets only `security.*` notices about itself:
+    nothing from other people or features is stored, pushed or e-mailed (moderation
+    notices and support replies are stored in-app only: service.KEPT_WHILE_PAUSED)."""
+    from agora.core.auth import age_passed
+
+    user = db.get(User, user_id)
+    if user is not None and user.is_agent and user.owner_user_id:
+        user = db.get(User, user.owner_user_id)
+    if user is None or user.is_agent:
+        return False  # group and system agents (no owner): not a person's account
+    return user.status == "pending" or not age_passed(user)
+
+
+def _reachable(db: Session, user_id: str) -> bool:
+    """moderation.api.is_reachable (the one contact rule): no digest to a held or never-checked account."""
+    try:
+        from agora.modules.moderation import api as mod
+    except ImportError:
+        return True
+    fn = getattr(mod, "is_reachable", None)
+    return bool(fn(db, user_id)) if fn is not None else True
+
+
 def send_digests(db: Session, now: datetime | None = None) -> dict[str, int]:
     """Job (hourly): queue one digest per member per day with the unread items whose kinds have email_digest on."""
+    from .hidden import visible_clause
     from .service import flags_for
 
     now = now or utcnow()
@@ -185,13 +220,14 @@ def send_digests(db: Session, now: datetime | None = None) -> dict[str, int]:
             stats["skipped"] += 1
             continue
         user = db.get(User, prefs.user_id)
-        if user is None or not user.email or user.status != "active" or user.is_agent:
+        if user is None or not user.email or user.status != "active" or user.is_agent or not _reachable(db, user.id):
             stats["skipped"] += 1
             continue
         since = last or now - timedelta(days=1)
         items = [i for i in db.execute(select(NotificationItem).where(
             NotificationItem.user_id == prefs.user_id, NotificationItem.read_at.is_(None),
-            NotificationItem.created_at > since).order_by(NotificationItem.created_at)).scalars()
+            NotificationItem.created_at > since, visible_clause(NotificationItem.kind))
+            .order_by(NotificationItem.created_at)).scalars()
             if not is_security(i.kind) and flags_for(prefs, i.kind)["email_digest"]]
         prefs.digest_last_sent_at = now
         if not items:

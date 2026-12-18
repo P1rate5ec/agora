@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from agora.core import groups as core_groups
+from agora.core.sideeffects import drain as drain_side_effects
 from agora.modules.byoagent import api, service
 from agora.modules.byoagent.models import ByoAudit
 from tests.agents.chat_helpers import post
@@ -120,9 +121,13 @@ def test_scope_denied_and_audited(client, make_user, db):
 def test_groups_policy_read_post(client, make_user, db, chat):
     o, other = make_user(), make_user()
     gp = core_groups.create_group(db, "post", o.id, [other.id], ai_policy="post")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     gr = core_groups.create_group(db, "read", o.id, ai_policy="read")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     gh = core_groups.create_group(db, "human", o.id, ai_policy="humans_only")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     foreign = core_groups.create_group(db, "foreign", other.id, ai_policy="post")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     from agora.modules.agents import runtime as agents_rt
 
     agents_rt.get_settings_row(db, o.id).ai_opt_in = True  # review safety #5: AI reads only opted-in senders
@@ -156,6 +161,7 @@ def test_groups_policy_read_post(client, make_user, db, chat):
 def test_post_moderation_and_rate_limit(client, make_user, db, monkeypatch):
     o = make_user()
     g = core_groups.create_group(db, "post", o.id, ai_policy="post")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     a, t = mk(client, o)
     grant(client, o, a["id"], g.id)

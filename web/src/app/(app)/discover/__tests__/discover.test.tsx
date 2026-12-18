@@ -19,6 +19,8 @@ beforeEach(() => { setMockMode(true); resetMock(); });
 afterEach(() => { clearToasts(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 const page = () => render(<><Toaster /><DiscoverPage /></>);
+/** Sofía Ramírez's card (the second suggestion in the fixtures). */
+const sofia = async () => (await screen.findAllByRole("article")).find((a) => within(a).queryByRole("heading", { name: "Sofía Ramírez" }))!;
 
 describe("useDeferredCommit", () => {
   it("runs when the toast closes, not when cancelled, once only, and at once on unmount", () => {
@@ -62,12 +64,39 @@ describe("useDeferredCommit", () => {
 });
 
 describe("Discover suggestions", () => {
-  it("leaves the Collision of the Week person out of the queue", async () => {
+  it("keeps the API's order, best match first, even when that person is this week's Collision", async () => {
+    page();
+    const cards = await screen.findAllByRole("article");
+    const api = await matching.suggestions();
+    expect(cards.map((c) => within(c).getByRole("heading", { level: 3 }).textContent)).toEqual(api.map((s) => s.display_name));
+    // The weekly person is badged on their card; the weekly section is a one-line strip, not a second card for them.
+    expect(within(cards[0]!).getByText("Collision of the week")).toBeInTheDocument();
+    const weekly = await screen.findByRole("region", { name: /Collision of the week/i });
+    expect(weekly).toHaveTextContent("Lin Haoran is marked in your suggestions.");
+    expect(within(weekly).queryByRole("heading", { name: "Lin Haoran" })).toBeNull();
+    // It comes after the first suggestion, never above it.
+    expect(cards[0]!.compareDocumentPosition(weekly) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows the weekly person as a card after the first suggestion when they are not in the queue", async () => {
+    vi.spyOn(matching, "suggestions").mockResolvedValue((await matching.suggestions()).filter((s) => s.user_id !== "u_lin"));
+    page();
+    const cards = await screen.findAllByRole("article");
+    const weekly = await screen.findByRole("region", { name: "Lin Haoran" });
+    expect(cards).toHaveLength(2);
+    expect(cards[0]!.compareDocumentPosition(weekly) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(weekly.compareDocumentPosition(cards[1]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("jumps to Saved for later in one tap", async () => {
+    const user = userEvent.setup();
+    const scroll = vi.fn();
+    Element.prototype.scrollIntoView = scroll;
     page();
     await screen.findAllByRole("article");
-    expect(await screen.findByRole("heading", { name: "Lin Haoran", level: 2 })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Lin Haoran", level: 3 })).toBeNull();
-    expect(screen.getAllByRole("article")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: /^Saved for later/ }));
+    expect(scroll).toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Saved for later" })).toHaveFocus();
   });
 
   it("skip is sent at once; Undo calls the server's undo and brings the card back", async () => {
@@ -75,14 +104,28 @@ describe("Discover suggestions", () => {
     const unskip = vi.spyOn(matching, "unskip");
     const user = userEvent.setup();
     page();
-    await screen.findAllByRole("article");
-    await user.click(screen.getAllByRole("button", { name: "Skip" })[0]!);
+    await user.click(within(await sofia()).getByRole("button", { name: "Skip" }));
     expect(await screen.findByText("Skipped Sofía Ramírez.")).toBeInTheDocument();
     expect(skip).toHaveBeenCalledWith("u_sofia");
-    expect(screen.getAllByRole("article")).toHaveLength(1);
-    await user.click(screen.getByRole("button", { name: "Undo" }));
     expect(screen.getAllByRole("article")).toHaveLength(2);
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getAllByRole("article")).toHaveLength(3);
     await waitFor(() => expect(unskip).toHaveBeenCalledWith("u_sofia"));
+  });
+
+  it("skipping this week's Collision person never brings them back as the big weekly card", async () => {
+    const user = userEvent.setup();
+    page();
+    const lin = (await screen.findAllByRole("article")).find((a) => within(a).queryByRole("heading", { name: "Lin Haoran" }))!;
+    await user.click(within(lin).getByRole("button", { name: "Skip" }));
+    expect(await screen.findByText("Skipped Lin Haoran.")).toBeInTheDocument();
+    const weekly = await screen.findByRole("region", { name: /Collision of the week/i });
+    expect(within(weekly).queryByRole("heading", { name: "Lin Haoran" })).toBeNull();
+    expect(weekly).not.toHaveTextContent("Lin Haoran");
+    expect((await matching.collision()).collision).toBeNull(); // the (mock) server agrees after a reload
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(screen.getByRole("region", { name: /Collision of the week/i }))
+      .toHaveTextContent("Lin Haoran is marked in your suggestions."));
   });
 
   it("save shows the person under Saved for later at once; Undo unsaves", async () => {
@@ -90,8 +133,7 @@ describe("Discover suggestions", () => {
     const unsave = vi.spyOn(matching, "unsave");
     const user = userEvent.setup();
     page();
-    await screen.findAllByRole("article");
-    await user.click(screen.getAllByRole("button", { name: "Save" })[0]!);
+    await user.click(within(await sofia()).getByRole("button", { name: "Save" }));
     expect(await screen.findByText("Saved Sofía Ramírez for later.")).toBeInTheDocument();
     expect(save).toHaveBeenCalledWith("u_sofia");
     const savedSec = screen.getByRole("region", { name: "Saved for later" });
@@ -99,17 +141,16 @@ describe("Discover suggestions", () => {
     await user.click(screen.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(unsave).toHaveBeenCalledWith("u_sofia"));
     expect(within(savedSec).queryByRole("link", { name: "Sofía Ramírez" })).toBeNull();
-    expect(screen.getAllByRole("article")).toHaveLength(2);
+    expect(screen.getAllByRole("article")).toHaveLength(3);
   });
 
   it("a refused skip puts the card back and says why", async () => {
     vi.spyOn(matching, "skip").mockRejectedValue(new ApiError(404, "This member is no longer here."));
     const user = userEvent.setup();
     page();
-    await screen.findAllByRole("article");
-    await user.click(screen.getAllByRole("button", { name: "Skip" })[0]!);
+    await user.click(within(await sofia()).getByRole("button", { name: "Skip" }));
     expect(await screen.findByText("This member is no longer here.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(3));
   });
 
   it("never shows the match score", async () => {
@@ -123,8 +164,7 @@ describe("Discover suggestions", () => {
     const send = vi.spyOn(requests, "send");
     const user = userEvent.setup();
     page();
-    const card = (await screen.findAllByRole("article"))[0]!;
-    await user.click(within(card).getByRole("button", { name: "Connect" }));
+    await user.click(within(await sofia()).getByRole("button", { name: "Connect" }));
     const sheet = await screen.findByRole("dialog", { name: "Connect with Sofía Ramírez" });
     expect(within(sheet).getByLabelText("Short note")).toHaveAttribute("maxLength", "500");
     expect(sheet).toHaveTextContent(/AI agents cannot send connect requests/);
@@ -133,18 +173,17 @@ describe("Discover suggestions", () => {
     expect(await screen.findByText("Request sent to Sofía Ramírez.")).toBeInTheDocument();
     expect(send).toHaveBeenCalledWith("u_sofia", "Bayes for counts?");
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.getAllByRole("article")).toHaveLength(2);
   });
 
   it("a refused connect puts the card back and says why", async () => {
     vi.spyOn(requests, "send").mockRejectedValue(new ApiError(403, "This member blocked you."));
     const user = userEvent.setup();
     page();
-    const card = (await screen.findAllByRole("article"))[0]!;
-    await user.click(within(card).getByRole("button", { name: "Connect" }));
+    await user.click(within(await sofia()).getByRole("button", { name: "Connect" }));
     await user.click(await screen.findByRole("button", { name: "Send request" }));
     expect(await screen.findByText("This member blocked you.")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(3));
   });
 
   it("stops weekly intros from the card's More sheet, with an undo", async () => {

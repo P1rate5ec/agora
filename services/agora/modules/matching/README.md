@@ -133,6 +133,21 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
   Missing Volume shelf and card evidence; never embedded, never sent to a language model; in the data export
   (`answers`) and deleted with the account.
 
+## Test seeding (`devseed.py`, `devseed_data.py`; TEST DEPLOYMENTS ONLY)
+`python -m agora.modules.matching.devseed --accounts a,b,c,d,e[,...] [--dry-run | --remove] [--state PATH]` writes a
+synthetic, deterministic research community (invented `synthetic:A0001` author keys, templated titles, no real people
+or papers) for 5 to 12 EXISTING test accounts, through `profile.service.apply`, `integrations.service.connect/sync` (an
+in-process fake OpenAlex client; verified works under a synthetic ORCID iD in an unissued range) and
+`matching.api.refresh_fingerprint`. The first account is the viewer; roles and the expected result are in
+`devseed_data.py` (colleague set aside, two-shared-co-author member first on the network shelf, same-topic member on
+the text shelf, unrelated member low). Refuses unless `AGORA_ALLOW_DEV_SEED=1` and (not production, or
+`AGORA_TEST_DEPLOYMENT=1`, which `infra/deploy/test-server/setup.sh` writes); only accounts whose e-mail name starts
+with `e2e-`, `weblive-`, `tester`, `persona-`, with no ORCID iD, works or connections of their own. `--remove` restores the
+snapshot taken on the first run (profile, ORCID iD, fingerprint presence), kept in the database (`matching_devseed_state`)
+so any container can undo it (`--state` only imports a file from an older version), gives back the syncs the seed
+counted, and drops Collisions of seeded accounts made since the seed with their notifications. Events and chat/feed
+mirror jobs the writes caused are not undone. Walk: `infra/deploy/test-server/e2e.sh matching-network`.
+
 Names (audit B9, matching side): cards, the saved list and Collision of the Week show `service.shown_name(visible)`,
 the `display_name` of the profile as the viewer may see it ("Member" when unknown or absent), never `User.display_name`
 directly. The remaining gap is in `profile.service.filtered` (a hidden name falls back to the account name).
@@ -200,3 +215,9 @@ Published: `matching.fingerprint_updated` {user_id}, `matching.collision_created
 
 ## Measuring match quality
 The held-out co-author evaluation harness lives in `evaluation/` (never mounted as routes). See `docs/matching-evaluation.md`. Matching quality has not been measured on real data yet.
+
+## Lists in batches
+Suggestions load the per-pair rules once per request (`service.PairRules`: blocks either way, open requests via
+`requests.api.pending_with`, age class via `moderation.api.minor_ids`) and the cards' visible profiles in one batch
+(`deps.visible_profiles` -> `profile.api.visible_cards`). A helper replaced in `deps` (tests) is asked per member instead.
+The network ranker (`AGORA_MATCHING_RANKER=network`, off by default) still checks per pair.

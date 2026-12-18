@@ -6,6 +6,9 @@
 // Personas: a) adult member, b) refused under-13, c) stranger who never does the age check, d) teen and adults (teen rule
 // in requests, groups, chat, feed), e) member who deactivates (and comes back), f) money routes. Every check prints
 // PASS/FAIL with its evidence (HTTP status, final URL, screenshot); the exit code is the number of failed checks.
+// AGORA_WALK_MIN_AGE (13..18, default 18; set it to the server's AGORA_MIN_AGE): with 18 (adults-only, the founder 2026-12-12)
+// the teen's sign-up must be REFUSED at the age check, and the steps that need a teen account are reported as SKIP
+// (not passed); with 13 the full teen walk (d) runs as before.
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync } from "node:fs";
 
@@ -22,6 +25,11 @@ if (!(WEB && API && KC && PASSWORD && PREFIX && CHAT && SOCIAL)) {
 const { chromium } = require("playwright");
 mkdirSync(SHOTS, { recursive: true });
 const RUN = PREFIX.split("-").pop();
+const WALK_MIN_AGE = (() => {
+  const raw = (env.AGORA_WALK_MIN_AGE ?? "").trim(), n = Number(raw);
+  return raw !== "" && Number.isInteger(n) && n >= 13 && n <= 18 ? n : 18;
+})();
+const TEENS = WALK_MIN_AGE < 18;
 const results = [];
 const all = [];
 
@@ -44,6 +52,15 @@ async function step(id, name, fn) {
     }
   }
 }
+
+/** A step that cannot run under this minimum age: reported as SKIP, never counted as passed. */
+function skip(id, name, why) {
+  results.push({ id, name, ok: true, skipped: true, ev: [why] });
+  console.log(`SKIP [${id}] ${name}: ${why}`);
+}
+const NO_TEEN = `no teen account: the minimum age is ${WALK_MIN_AGE} (AGORA_WALK_MIN_AGE)`;
+/** Steps that need a teen account: run when the server admits 13-17, skipped otherwise. */
+const teenStep = (id, name, fn) => (TEENS ? step(id, name, fn) : skip(id, name, NO_TEEN));
 
 async function shot(page, name) {
   const path = `${SHOTS}/p-${name}.png`;
@@ -411,7 +428,23 @@ await step("c5", "outsider without a session: feed discovery and instance API an
 });
 
 // ---- d) teen and adults -----------------------------------------------------------------------------------------
-await step("d0", "teen (2011) and second adult pass the age check and onboard with the same interests", async (ev) => {
+if (!TEENS) await step("d0", "adults-only: the teen's sign-up (2011) is refused at the age check; the second adult passes", async (ev) => {
+  const msg = await webSignIn(teen, "2011-06-15", { expectOk: false });
+  ev.push(`teen alert: "${msg}"; URL ${teen.page.url()}; shot ${await shot(teen.page, "teen-refused")}`);
+  check(/can.t create an Agora account/i.test(msg), "teen sign-up not refused with the neutral message");
+  check(!/1[3-8]|age|old|adult/i.test(msg.replace(/Agora/g, "")), "refusal mentions an age");
+  const me = await api(teen, "GET", "/account/me");
+  ev.push(`teen GET /account/me -> ${me.status} age_checked=${me.body?.age_checked} adult=${me.body?.adult_confirmed}`);
+  check(me.body?.age_checked === false && me.body?.adult_confirmed === false, "the refused teen has age flags");
+  const groups = await api(teen, "GET", "/groups");
+  ev.push(`teen GET /groups -> ${groups.status}`);
+  check(groups.status === 403, "the refused teen reaches the API");
+  await webSignIn(adult2, "1988-02-02");
+  await onboard(adult2, PROFILE("Bo Persona", "faculty"));
+  S.adult2 = (await api(adult2, "GET", "/account/me")).body;
+  check(S.adult2?.adult_confirmed === true, "second adult not adult");
+});
+if (TEENS) await step("d0", "teen (2011) and second adult pass the age check and onboard with the same interests", async (ev) => {
   await webSignIn(teen, "2011-06-15");
   await onboard(teen, PROFILE("Tea Persona", "undergrad"));
   await webSignIn(adult2, "1988-02-02");
@@ -422,7 +455,7 @@ await step("d0", "teen (2011) and second adult pass the age check and onboard wi
   check(S.teen?.age_checked === true && S.teen?.adult_confirmed === false, "teen flags wrong");
 });
 const T = () => S.teen?.user_id, A = () => S.adult?.user_id, A2 = () => S.adult2?.user_id;
-await step("d1", "adult: Discover and the API suggestions never list the teen (control: the second adult)", async (ev) => {
+await teenStep("d1", "adult: Discover and the API suggestions never list the teen (control: the second adult)", async (ev) => {
   const r = await poll(() => api(adult, "GET", "/matching/suggestions"), (x) => JSON.stringify(x.body).includes(A2()), 10, 6000);
   const s = JSON.stringify(r.body);
   ev.push(`GET /matching/suggestions -> ${r.status}; lists adult2: ${s.includes(A2())}; lists teen: ${s.includes(T())}`);
@@ -433,7 +466,7 @@ await step("d1", "adult: Discover and the API suggestions never list the teen (c
   ev.push(`Discover shows teen: ${t.includes(`Tea Persona ${RUN}`)}, adult2: ${t.includes(`Bo Persona ${RUN}`)} (${await shot(adult.page, "adult-discover")})`);
   check(!t.includes(`Tea Persona ${RUN}`), "teen on Discover");
 });
-await step("d2", "adult: search by the teen's name and topic does not find the teen", async (ev) => {
+await teenStep("d2", "adult: search by the teen's name and topic does not find the teen", async (ev) => {
   for (const q of [`Tea Persona ${RUN}`, "mycorrhizal networks"]) {
     const r = await api(adult, "GET", `/search?q=${encodeURIComponent(q)}`);
     const s = JSON.stringify(r.body);
@@ -441,13 +474,13 @@ await step("d2", "adult: search by the teen's name and topic does not find the t
     check(!s.includes(T()), `teen found by "${q}"`);
   }
 });
-await step("d3", "adult: the teen's profile shows nothing private", async (ev) => {
+await teenStep("d3", "adult: the teen's profile shows nothing private", async (ev) => {
   const r = await api(adult, "GET", `/profile/${T()}`);
   ev.push(`GET /profile/{teen} -> ${r.status} ${j(r.body)}`);
   const s = JSON.stringify(r.body || {});
   check(!/mycorrhizal|soil fungi|Network analysis|Ecologist/.test(s), "private profile fields visible");
 });
-await step("d4", "adult -> teen connect request refused (API and UI) with the neutral message", async (ev) => {
+await teenStep("d4", "adult -> teen connect request refused (API and UI) with the neutral message", async (ev) => {
   const r = await api(adult, "POST", "/requests", { to_user_id: T(), note: "Hello" });
   ev.push(`POST /requests -> ${r.status} ${j(r.body)}`);
   check(r.status === 403 && /share a group/.test(JSON.stringify(r.body)), "not refused with the neutral message");
@@ -466,7 +499,7 @@ await step("d4", "adult -> teen connect request refused (API and UI) with the ne
   ev.push(`UI: Connect button ${await btn.count() ? "shown" : "not shown"}; says "share a group": ${/share a group/.test(t)}; sent: ${/Request sent/.test(t)} (${await shot(adult.page, "adult-teen-profile")})`);
   check(!/Request sent/.test(t), "UI says the request was sent");
 });
-await step("d5", "adult cannot add or invite the teen to a group", async (ev) => {
+await teenStep("d5", "adult cannot add or invite the teen to a group", async (ev) => {
   const g1 = await api(adult, "POST", "/groups", { name: `Bait ${RUN}`, description: "x", member_ids: [T()] });
   const g = await api(adult, "POST", "/groups", { name: `Adult group ${RUN}`, description: "Fungal papers" });
   S.adultGroup = g.body;
@@ -474,7 +507,7 @@ await step("d5", "adult cannot add or invite the teen to a group", async (ev) =>
   ev.push(`create with teen -> ${g1.status} ${j(g1.body)}; own group -> ${g.status}; invite teen -> ${inv.status} ${j(inv.body)}`);
   check(g1.status === 403 && g.status === 201 && inv.status === 403, "a contact path is open");
 });
-await step("d6", "chat: no direct message adult -> teen (or teen -> adult); teen not reachable by mention", async (ev) => {
+await teenStep("d6", "chat: no direct message adult -> teen (or teen -> adult); teen not reachable by mention", async (ev) => {
   const ta = await engineSignIn(teen, "chat", "d");
   check(ta.outcome === "open", `teen chat ${ta.outcome}`);
   S.teenChat = ta.session;
@@ -501,11 +534,11 @@ await step("d6", "chat: no direct message adult -> teen (or teen -> adult); teen
 });
 // Decided by the founder on 2026-12-10: members see the full chat member list and can find each other by name, younger
 // members included. So this step records what the directory shows and no longer fails on a listed name.
-await step("d6b", "chat: the member directory lists every member (decided 2026-12-10); recorded, not judged", async (ev) => {
+await teenStep("d6b", "chat: the member directory lists every member (decided 2026-12-10); recorded, not judged", async (ev) => {
   ev.push(`younger member listed for an unconnected adult: ${S.teenListed}`);
   check(typeof S.teenListed === "boolean", "the directory lookup did not run");
 });
-await step("d7", "feed: a teen who opens the feed site directly (not linked in Agora) is held within one sweep", async (ev) => {
+await teenStep("d7", "feed: a teen who opens the feed site directly (not linked in Agora) is held within one sweep", async (ev) => {
   const tf = await engineSignIn(teen, "feed", "d");
   check(tf.outcome === "open", `teen feed ${tf.outcome}`);
   S.teenFeed = tf.session;
@@ -524,7 +557,7 @@ await step("d7", "feed: a teen who opens the feed site directly (not linked in A
   check(held.status !== 200, "the unlinked teen feed account is still open after 8 minutes");
   check(after.status !== 200 || after.body?.suspended === true || after.body?.locked === true, "the held account is still visible as an open account");
 });
-await step("d8", "feed: after the teen links the feed, it is locked and the adult's follow is gone; mentions do not reach the teen", async (ev) => {
+await teenStep("d8", "feed: after the teen links the feed, it is locked and the adult's follow is gone; mentions do not reach the teen", async (ev) => {
   await connectFeed(teen);
   await connectFeed(adult);
   const look = await poll(() => feed(S.adultFeed.token, "GET", `/api/v1/accounts/lookup?acct=${S.teenFeed.acct}`), (x) => x.body?.locked === true, 20, 3000);
@@ -549,7 +582,7 @@ await step("d8", "feed: after the teen links the feed, it is locked and the adul
   check(rel.body?.[0]?.following !== true, "the adult still follows the teen");
   check(got.length === 0, "a mention from an unconnected adult reached the teen");
 });
-await step("d9", "shared group the teen chose: teen admits the adult; now a request and a follow work", async (ev) => {
+await teenStep("d9", "shared group the teen chose: teen admits the adult; now a request and a follow work", async (ev) => {
   const g = await api(teen, "POST", "/groups", { name: `Teen club ${RUN}`, description: "Soil fungi" });
   const jr = await api(adult, "POST", `/groups/${g.body?.id}/join-requests`, { note: "May I join?" });
   const list = await api(teen, "GET", `/groups/${g.body?.id}/join-requests`);
@@ -566,7 +599,7 @@ await step("d9", "shared group the teen chose: teen admits the adult; now a requ
   check(acc.status === 200 && f.status === 200, "allowed contact failed");
 });
 
-await step("d8b", "feed: an unconnected adult's mention is not even in the teen's filtered notifications", async (ev) => {
+await teenStep("d8b", "feed: an unconnected adult's mention is not even in the teen's filtered notifications", async (ev) => {
   ev.push(`filtered request from the adult: ${S.filtered}`);
   check(S.filtered === false, "the mention waits in the teen's filtered notifications, one tap away");
 });
@@ -607,7 +640,7 @@ await step("e2", "quit: reactivation gives chat and feed back", async (ev) => {
 });
 
 // ---- f) money routes --------------------------------------------------------------------------------------------
-await step("f1", "every payment/escrow/deal/contract/payout route answers 404 (anonymous, adult, teen)", async (ev) => {
+await step("f1", `every payment/escrow/deal/contract/payout route answers 404 (anonymous, adult${TEENS ? ", teen" : ""})`, async (ev) => {
   const routes = JSON.parse(readFileSync(new URL("./personas.money-routes.json", import.meta.url)));
   const fill = (p) => p.replace(/\{[^}]+\}/g, "x1");
   const anon = {};
@@ -625,7 +658,8 @@ await step("f1", "every payment/escrow/deal/contract/payout route answers 404 (a
     if (r.status !== 404) ev.push(`anon ${m} ${p} -> ${r.status}`);
   }
   ev.push(`anonymous: ${j(anon)}`);
-  for (const who of [adult, teen]) {
+  if (!TEENS) ev.push(`teen: not checked (${NO_TEEN}); the refused teen account reaches no route at all (d0)`);
+  for (const who of TEENS ? [adult, teen] : [adult]) {
     const counts = await who.page.evaluate(async ({ api, routes }) => {
       const s = JSON.parse(sessionStorage.getItem("agora.session") || "null");
       const out = {}, odd = [];
@@ -649,8 +683,9 @@ await step("f1", "every payment/escrow/deal/contract/payout route answers 404 (a
   ev.push(`web /escrow -> ${adult.page.url()} (${await shot(adult.page, "adult-escrow")})`);
 });
 
-const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length}/${results.length} persona checks passed`);
-for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"} [${r.id}] ${r.name}${r.ok ? "" : ` -- ${r.why}`}`);
+const failed = results.filter((r) => !r.ok), skipped = results.filter((r) => r.skipped);
+const ran = results.length - skipped.length;
+console.log(`\n${ran - failed.length}/${ran} persona checks passed; ${skipped.length} skipped (minimum age ${WALK_MIN_AGE})`);
+for (const r of results) console.log(`${r.skipped ? "SKIP" : r.ok ? "PASS" : "FAIL"} [${r.id}] ${r.name}${r.ok ? "" : ` -- ${r.why}`}`);
 await browser.close();
 process.exit(failed.length);

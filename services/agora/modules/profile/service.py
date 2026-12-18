@@ -281,6 +281,8 @@ def _teen_pair_ok(db: Session, a: str, b: str) -> bool:
 
 def visible(db: Session, owner_id: str, viewer_id: str | None) -> dict[str, Any] | None:
     row = get_row(db, owner_id)
+    if viewer_id != owner_id and not _reachable(db, owner_id):
+        return None  # banned, deactivated, deleted, age-held or never checked: shown to no one
     if row is None:  # never opened their profile: the account name members already see elsewhere, nothing more
         u = db.get(User, owner_id)
         if u is None or u.status != "active" or _blocked(db, owner_id, viewer_id):
@@ -323,6 +325,21 @@ def filtered(row: Profile, user: User | None, *, follows: bool, connected: bool,
         # A hidden profile name falls back to the account name, which requests, groups and matching already show.
         out["display_name"] = user.display_name
     return out
+
+
+def _reachable(db: Session, owner_id: str) -> bool:
+    """moderation.api.is_reachable (the one rule for who may be shown at all). Uncertain = no; without the moderation
+    module (development only) the account status decides."""
+    try:
+        mod = _moderation_api()
+        fn = None if mod is _ABSENT else getattr(mod, "is_reachable", None)
+        if fn is None:
+            u = db.get(User, owner_id)
+            return bool(u is not None and u.status == "active")
+        return bool(fn(db, owner_id))
+    except Exception:
+        log.warning("safety_check_failed check=is_reachable", exc_info=True)
+        return False
 
 
 def _blocked(db: Session, owner_id: str, viewer_id: str | None) -> bool:

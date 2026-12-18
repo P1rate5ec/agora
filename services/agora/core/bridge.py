@@ -92,6 +92,9 @@ class FakeChatBridge:
     messages: dict[str, list[dict[str, Any]]] = field(default_factory=dict)
     channels: dict[str, dict[str, Any]] = field(default_factory=dict)
     mutes: dict[str, set[str]] = field(default_factory=dict)
+    # Test hook: called inside ensure_private_channel after the engine has the channel and before the id is returned,
+    # as a concurrent join or leave (or a crash, by raising) would happen in that window.
+    on_ensure: Any = None
 
     def _rec(self, name: str, *a: Any, **k: Any) -> None:
         self.calls.append((name, a, k))
@@ -126,9 +129,23 @@ class FakeChatBridge:
         self.channels[cid] = {"kind": "channel", "name": name, "members": list(member_zulip_user_ids), "description": description}
         return cid
 
+    def ensure_private_channel(self, name, member_zulip_user_ids, description="", idem_key=""):
+        """Idempotent create (Kimi M5): the same `idem_key` returns the same channel, with the members added."""
+        found = next((cid for cid, ch in self.channels.items() if idem_key and ch.get("idem_key") == idem_key), None)
+        if found is not None:  # like the engine: subscribing again adds members, never removes anyone
+            ch = self.channels[found]
+            ch["members"].extend(z for z in member_zulip_user_ids if z not in ch["members"])
+        else:
+            found = self.create_private_channel(name, member_zulip_user_ids, description)
+            self.channels[found]["idem_key"] = idem_key
+        if self.on_ensure is not None:
+            self.on_ensure(found)
+        return found
+
     def add_channel_members(self, channel_id, zulip_user_ids):
         self._rec("add_channel_members", channel_id, zulip_user_ids)
-        self.channels.setdefault(channel_id, {"members": []})["members"].extend(zulip_user_ids)
+        members = self.channels.setdefault(channel_id, {"members": []})["members"]
+        members.extend(z for z in dict.fromkeys(zulip_user_ids) if z not in members)  # idempotent, like the engine
 
     def remove_channel_members(self, channel_id, zulip_user_ids):
         self._rec("remove_channel_members", channel_id, zulip_user_ids)

@@ -101,7 +101,8 @@ def test_old_posts_age_out(db, social, make_user, me):
 
 
 # ---- younger members
-def test_younger_authors_are_never_suggested_and_strangers_never_cross_the_age_line(db, social, make_user):
+def test_younger_authors_are_never_suggested_and_strangers_never_cross_the_age_line(db, social, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     adult, other_adult = make_user("Adult", age_checked=True), make_user("Other", age_checked=True)
     kid, kid2 = (make_user(n, age_checked=True, adult_confirmed=False) for n in ("Kid", "Kid2"))
     kid_post, adult_post, kid2_post = post(social, kid, "kid"), post(social, other_adult, "adult"), post(social, kid2, "kid2")
@@ -113,7 +114,8 @@ def test_younger_authors_are_never_suggested_and_strangers_never_cross_the_age_l
     assert kid2_post not in ids(seen_by_kid)
 
 
-def test_younger_member_sees_an_adult_they_may_reach(db, social, make_user):
+def test_younger_member_sees_an_adult_they_may_reach(db, social, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     adult = make_user("Teacher", age_checked=True)
     kid = make_user("Kid", age_checked=True, adult_confirmed=False)
     sid = post(social, adult, "lab notes")
@@ -126,7 +128,8 @@ def test_younger_member_sees_an_adult_they_may_reach(db, social, make_user):
     assert ids(run(db, kid)) == [sid]  # content-warned suggestions are not shown to younger members
 
 
-def test_stale_follow_across_the_age_line_is_not_shown(db, social, make_user):
+def test_stale_follow_across_the_age_line_is_not_shown(db, social, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     adult = make_user("Adult", age_checked=True)
     kid = make_user("Kid", age_checked=True, adult_confirmed=False)
     social.follow(adult.mastodon_account_id, kid.mastodon_account_id)  # e.g. approved in the engine's own screens

@@ -225,7 +225,8 @@ a:focus-visible { border-radius: var(--radius-xs); }
 
 /* Tags, badges, the "why" rule, avatars */
 .tag { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--line-2); border-radius: var(--radius-chip);
-  background: transparent; font: 500 10.5px/1.3 var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  background: transparent; font: 500 10.5px/1.3 var(--font); letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted);
+  max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
 .tag-accent { color: var(--orange); border-color: color-mix(in srgb, var(--orange) 55%, transparent); background: transparent; }
 .tag-ai { color: var(--pink); border-color: color-mix(in srgb, var(--pink) 55%, transparent); background: transparent; }
 .badge { display: inline-block; min-width: 20px; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--pink) 55%, transparent);

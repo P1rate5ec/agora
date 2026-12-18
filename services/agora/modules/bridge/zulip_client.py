@@ -226,16 +226,31 @@ class ZulipBridge(ConversationReads, MemberKeys):
         """`name` is the group's human name (any length, not unique). The engine channel gets a unique name within
         the engine's 60-character limit (`channel_name`) and the human name leads its description; callers keep the
         returned channel id, never the name. Refuses to reuse an existing channel."""
+        return self._subscribe_private(name, member_zulip_user_ids, description, None)
+
+    def ensure_private_channel(self, name: str, member_zulip_user_ids: list[str], description: str = "",
+                               idem_key: str = "") -> str:
+        """Idempotent create, for the retried after-commit side effect (Kimi M5). The engine name ends with
+        `idem_key` (core passes a server-secret HMAC of the group id, so it cannot be guessed and pre-created), and a
+        channel of that name the bridge bot is already in is the one an earlier attempt made: the subscribe call adds
+        the members and its id is returned instead of a 409."""
+        if not idem_key:
+            return self.create_private_channel(name, member_zulip_user_ids, description)
+        return self._subscribe_private(name, member_zulip_user_ids, description, idem_key)
+
+    def _subscribe_private(self, name: str, member_zulip_user_ids: list[str], description: str,
+                           idem_key: str | None) -> str:
         # The bridge bot subscribes itself: Zulip hides a private channel from non-subscribers (admins included),
         # so without this it could not look the channel up, post to it or read it.
         members = sorted({int(i) for i in member_zulip_user_ids} | {int(self._my_id())} | set(self._webhook_bot_ids()))
-        engine_name = channel_name(name)
+        engine_name = channel_name(name, suffix=idem_key)
         desc = (f"{name}: {description}" if description else name)[:CHANNEL_DESCRIPTION_MAX]
         resp = self._call("POST", "/users/me/subscriptions", data={
             "subscriptions": [{"name": engine_name, "description": desc}], "principals": members,
             "invite_only": True, "history_public_to_subscribers": True})
         already = resp.get("already_subscribed") or {}
-        if already.get(self._my_id()) or already.get(self.bot_email):  # the channel existed before this call
+        existed = already.get(self._my_id()) or already.get(self.bot_email)  # the channel existed before this call
+        if existed and idem_key is None:
             raise BridgeError("zulip create_private_channel", 409, f"channel {engine_name!r} already exists")
         sid = str(self._call("GET", "/get_stream_id", params={"stream": engine_name})["stream_id"])
         self._stream_names[sid] = engine_name

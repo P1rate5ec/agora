@@ -4,7 +4,8 @@ from agora.modules.profile.schemas import ProfileIn
 from tests.conftest import auth
 
 
-def test_minor_defaults_to_matches_and_hidden_from_signed_out(client, db, make_user):
+def test_minor_defaults_to_matches_and_hidden_from_signed_out(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     kid = make_user("Kid", age_checked=True, adult_confirmed=False)
     adult, viewer = make_user("Adult"), make_user("Viewer")
     for u in (kid, adult):
@@ -22,7 +23,8 @@ def test_minor_defaults_to_matches_and_hidden_from_signed_out(client, db, make_u
     assert me["visibility"]["timezone"] == "matches"
 
 
-def test_minor_without_profile_hidden_from_signed_out(db, make_user):
+def test_minor_without_profile_hidden_from_signed_out(db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     kid = make_user("Kid", age_checked=True, adult_confirmed=False)
     assert api.visible_profile(db, kid.id, None) is None
     assert api.visible_profile(db, kid.id, make_user().id) == {"user_id": kid.id, "display_name": "Kid"}

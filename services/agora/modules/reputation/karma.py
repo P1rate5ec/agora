@@ -72,12 +72,23 @@ def _item(db: Session, source: str, item_id: str) -> ReputationItem | None:
                                                    ReputationItem.item_id == item_id)).scalar_one_or_none()
 
 
+# The module each vote source belongs to: votes from a switched-off module count for nothing while it is off.
+SOURCE_MODULE = {"questions": "questions", "home": "feed"}
+
+
+def source_running(source: str) -> bool:
+    from agora.core import release
+
+    module = SOURCE_MODULE.get(source, source)
+    return module in release.state().modules and release.is_running(module)
+
+
 def record_vote(db: Session, *, source: str, kind: str, item_id: str, voter_id: str, value: int,
                 author_id: str | None = None, group_id: str | None = None, anonymous: bool = False) -> bool:
     """Store one member's current vote on an item. Returns True when the author's Radiants may have changed."""
     if kind not in KINDS or value not in (-1, 0, 1) or not item_id or not voter_id:
         return False
-    if not (cfg().get("sources") or {}).get(source, False):
+    if not (cfg().get("sources") or {}).get(source, False) or not source_running(source):
         return False
     item = _item(db, source, item_id)
     if item is None:

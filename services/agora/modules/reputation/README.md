@@ -112,3 +112,9 @@ receiver_id, group_id}; notifications `reputation.rank_up`, `reputation.award`.
 - Unlocks are exposed (`api.unlocks`) but not yet enforced by requests/tickles/groups/moderation.
 - "Under review" is a manual moderator flag; moderation has no account-takeover event to set it automatically.
 - Finn artwork is not in the repo yet; the web page uses a text placeholder.
+
+## Switched-off modules
+Award `target_kind`s belong to modules (`awards.TARGET_KIND_MODULE`: `assist` assists, `missingpiece` missingpiece,
+`vault_entry` vault, `post` feed, `answer` questions, `message` chat, `group` groups, `other` none). A kind whose module
+is off is refused with the same 400 as an unknown kind (`awards.target_kinds()`), and comes back when the module is on.
+Votes from a source whose module is off (`karma.SOURCE_MODULE`) count for nothing.

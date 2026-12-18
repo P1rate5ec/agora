@@ -84,14 +84,29 @@ def _check_capacity(db: Session, group: Group, extra: int = 1) -> None:
         raise Conflict(f"group is full (limit {max_members(group)})")
 
 
+def is_reachable(db: Session, user_id: str) -> bool:
+    """moderation.api.is_reachable: active and past the age check (the one contact rule). Fails closed."""
+    try:
+        from agora.modules.moderation import api
+    except ImportError as exc:
+        raise _moderation_unavailable() from exc
+    fn = getattr(api, "is_reachable", None)
+    if fn is None:  # an older moderation api: the account status alone
+        u = db.get(User, user_id)
+        return bool(u is not None and u.status == "active")
+    return bool(fn(db, user_id))
+
+
 def _check_pair(db: Session, a: str, b: str) -> None:
     if is_blocked(db, a, b):
         raise Forbidden("not possible between these users")
+    if not is_reachable(db, b):  # banned, closed, paused or never checked since (a join request waiting)
+        raise NotFound("user not found")
 
 
 def _user(db: Session, user_id: str) -> User:
     u = db.get(User, user_id)
-    if u is None or u.status in ("banned", "deleted"):
+    if u is None or not is_reachable(db, user_id):
         raise NotFound("user not found")
     return u
 
@@ -146,12 +161,16 @@ def describe(db: Session, group: Group, viewer_id: str | None = None) -> dict[st
 
 
 def list_members(db: Session, group_id: str, viewer_id: str | None = None) -> list[dict[str, Any]]:
-    """With a viewer: members who blocked the viewer, or whom the viewer blocked, are left out (audit N14)."""
+    """With a viewer: members who blocked the viewer, or whom the viewer blocked, are left out (audit N14), and so are
+    members who may not be reached at all (moderation.api.reachable_ids). The member count stays the group's size."""
     hidden = ms.hidden_for(db, viewer_id) if viewer_id else set()
     rows = db.execute(
         select(GroupMember, User).join(User, User.id == GroupMember.user_id)
         .where(GroupMember.group_id == group_id, GroupMember.left_at.is_(None)).order_by(GroupMember.joined_at)
     ).all()
+    if viewer_id:  # and people who may not be shown at all (banned, closed, paused, held): one batch, no per-row query
+        shown = ms.reachable_of(db, [u.id for _m, u in rows]) | {viewer_id}
+        hidden |= {u.id for _m, u in rows if u.id not in shown}
     return [{"user_id": u.id, "display_name": u.display_name, "role": m.role, "is_agent": u.is_agent,
              "joined_at": m.joined_at.isoformat() if m.joined_at else None} for m, u in rows if u.id not in hidden]
 
@@ -305,7 +324,7 @@ def list_join_requests(db: Session, group_id: str) -> list[dict[str, Any]]:
         GroupJoinRequest.group_id == group_id, GroupJoinRequest.status == "pending")).all()
     return [{"id": r.id, "user_id": u.id, "display_name": u.display_name, "note": r.note,
              "created_at": r.created_at.isoformat(), "was_removed": states.was_removed(db, group_id, u.id)}
-            for r, u in rows]
+            for r, u in rows if is_reachable(db, u.id)]  # a requester banned, closed or paused since is not shown
 
 
 def decide_join(db: Session, group_id: str, request_id: str, admin_id: str, approve: bool) -> GroupJoinRequest:

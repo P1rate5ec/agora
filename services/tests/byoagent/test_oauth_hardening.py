@@ -156,6 +156,34 @@ def test_interleaved_code_exchange_exactly_one_wins(file_db):
         assert service.authenticate(s, out["access_token"]) is None  # the replay revoked what the code issued
 
 
+def test_a_second_exchange_racing_inside_validation_still_fails(file_db, monkeypatch):
+    """Both exchanges read the code as approved and pass validation; only the one whose consume UPDATE matches wins."""
+    with file_db() as setup:
+        cid, code, verifier = _approved_code(setup)
+    form = {"code": code, "client_id": cid, "redirect_uri": CLAUDE_CB, "code_verifier": verifier}
+    a, b = file_db(), file_db()
+    real, won, busy = oauth._pkce_ok, [], []
+
+    def pkce_ok(v, ch):  # while b validates, a completes its exchange and commits
+        if not busy:
+            busy.append(1)
+            won.append(oauth.exchange_code(a, form))
+            a.commit()
+        return real(v, ch)
+
+    try:
+        monkeypatch.setattr(oauth, "_pkce_ok", pkce_ok)
+        with pytest.raises(oauth.OAuthError):
+            oauth.exchange_code(b, form)
+        b.commit()
+    finally:
+        a.close()
+        b.close()
+    assert won and won[0]["access_token"]
+    with file_db() as s:
+        assert s.execute(select(func.count(OAuthRefresh.id))).scalar_one() == 1
+
+
 def test_interleaved_refresh_exactly_one_wins_and_family_dies(file_db):
     with file_db() as setup:
         cid, code, verifier = _approved_code(setup)

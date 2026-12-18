@@ -6,12 +6,17 @@ One inbox and one push relay for Agora. Stores in-app notifications, honours per
 `agora.core.notify.notify(...)` publishes `notify` -> `handlers.on_notify` -> `service.deliver`: stores a `notifications_items` row
 (if `in_app` on for the kind) and queues a `notifications_outbox` row (if `push` on; deferred to the end of the user's quiet hours).
 `process_outbox(db)` (job, every minute) sends due rows, and due e-mails. Each push/e-mail row is claimed before sending (`claim.py`: conditional UPDATE to `sending` with a 5-minute lease, `FOR UPDATE SKIP LOCKED` on Postgres, owner-checked finish, commit per row inside the worker), so parallel workers and the test send never send one row twice; a crashed sender's row is recovered after the lease, and every delivery carries the row id as idempotency key (APNs `apns-collapse-id`, FCM `collapse_key`/tag, Web Push `Topic`, stable e-mail `Message-ID`). `(user_id, ref)` is unique on `notifications_items` (concurrent duplicates become no-ops).
+An account that is paused or has not passed the age check (status `pending`, or `age_passed` false; an agent goes with its owner: `mail.paused_recipient`) gets only `security.*` notices, plus `moderation.*` notices and `support.*` replies kept in-app (never pushed or e-mailed while paused, so they are there after a release or the age check): other kinds are not stored, and pushes or e-mails queued before the pause are marked `skipped` when their turn comes.
+Send-time check (`sendcheck.py`): when a queued push or e-mail comes up it is read again against the release registry
+and the one contact rule. Its module switched off since, the recipient banned, deactivated or deleted since, or the
+member who caused it (`actor_id`, kept in the push row and never sent to a push service) no longer reachable or in a
+block with the recipient: the row is marked `dropped` (never sent, never retried). `security.*` notices are exempt.
 Pause all (`paused_until`) skips push and the e-mail digest while it lasts (in-app items still collect). `security.*` kinds ignore
 pause and quiet hours and are also e-mailed at once (when the member has an e-mail address). Transient errors retry with exponential backoff (30s x 2^n, 6 attempts,
 only to the devices that still failed); `unregistered` responses delete the device token.
 
 ## Routes (`/v1/notifications`, all need auth, scoped to the caller)
-- `GET /` merged list `{items, unread_count, next_cursor, next_before}` ordered by (created_at, id) desc; query `unread_only`, `limit`, `cursor` (opaque keyset cursor = `next_cursor`), `before` (accepts the same cursor, which `next_before` now carries, or a legacy ISO time). Each item: `{id, kind, title, body, data, source, read, read_at, created_at, actor}`; `actor` is `{user_id, display_name}` only for kinds where naming a human actor is the point (`actors.ACTOR_KEYS`: `connect_request`, `request_accepted`, `group_invite`, `chat.message`; each producer checked), resolved at read time as the recipient may see them (`profile.api.visible_profile`; block either way, removed or hidden: null); every other kind (Questions, votes, feed likes/reposts, anonymous activity) is always `actor: null`
+- `GET /` merged list `{items, unread_count, next_cursor, next_before}` ordered by (created_at, id) desc; query `unread_only`, `limit`, `cursor` (opaque keyset cursor = `next_cursor`), `before` (accepts the same cursor, which `next_before` now carries, or a legacy ISO time). Each item: `{id, kind, title, body, data, source, read, read_at, created_at, actor}`; `actor` is `{user_id, display_name}` only for kinds where naming a human actor is the point (`actors.ACTOR_KEYS`: `connect_request`, `request_accepted`, `group_invite`, `chat.message`; each producer checked), resolved at read time as the recipient may see them (`profile.api.visible_names`, one batch per page). An item about or caused by someone the recipient may no longer see (a block either way, banned, deactivated, deleted, held; `sendcheck.subject_id`) is shown neutral: generic title, empty body, `actor: null` and no value naming that member in `data`; the same for every reason; every other kind (Questions, votes, feed likes/reposts, anonymous activity) is always `actor: null`
 - `GET /unread-count`, `POST /{id}/read`, `POST /read-all`
 - `GET|PUT /preferences`: `{kinds: {"<kind or prefix or *>": {in_app, push, email_digest}}, quiet_start "HH:MM", quiet_end, timezone, push_include_body, clear_quiet}`.
   Most specific kind wins (`chat.message` > `chat` > `*`). Defaults: in_app on, push on, email_digest off.
@@ -30,7 +35,8 @@ only to the devices that still failed); `unregistered` responses delete the devi
 
 ## api.py
 `unread_count(db, user_id) -> int`, `export_user_data(db, user_id) -> dict`, `process_outbox(db) -> dict` (stats; push + e-mail),
-`send_digests(db, now=None) -> dict`. Jobs: `notifications.process_outbox` (registry, every minute) and
+`send_digests(db, now=None) -> dict`, `delete_items(db, user_id, kind, data_match=None) -> int` (undo of test-only seeding;
+also drops their queued pushes). Jobs: `notifications.process_outbox` (registry, every minute) and
 `notifications.email_digest` (`PERIODIC_JOBS` in api.py, hourly; one digest per member per ~day).
 
 ## E-mail (`emailer.py`, `mail.py`)
@@ -78,3 +84,5 @@ Real network transports untested (SMTP server, browser push services).
   stored before this change (returns `chat_text_cleared` and `feed_text_cleared`; idempotent, keeps title and link).
 - Chat-engine relay: the iOS `aps.alert` is replaced by a generic line unless the device's member allows previews
   (Android payloads are app-rendered data; content is already redacted by the engine setting).
+
+Kinds of a switched-off module are not stored, listed, counted, pushed or e-mailed (`hidden.py`). A kind belongs to module `m` when it is `m` or starts with `m.`; kinds named otherwise are listed in `hidden.KIND_ALIASES` / `PREFIX_ALIASES` (a test scans the source for kinds without an owner). `security.*` is never hidden.

@@ -254,14 +254,16 @@ def _visible_owner(db: Session, owner_id: str, viewer_id: str | None) -> User | 
     owner = db.get(User, owner_id)
     if owner is None or owner.status != "active":
         return None
-    if viewer_id and viewer_id != owner_id:
+    if viewer_id != owner_id:
         try:
             from agora.modules.moderation import api as mod
-
-            if mod.is_blocked(db, owner_id, viewer_id):
-                return None
         except ImportError:
-            pass
+            return owner
+        # the one rule for who may be shown (age-held or never checked accounts too), then blocks
+        reachable = getattr(mod, "is_reachable", None)
+        if (reachable is not None and not reachable(db, owner_id)) or (
+                viewer_id and mod.is_blocked(db, owner_id, viewer_id)):
+            return None
     return owner
 
 

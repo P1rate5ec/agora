@@ -1,5 +1,19 @@
 "use client";
-import type { CSSProperties } from "react";
+import { Children, Fragment, cloneElement, isValidElement, type CSSProperties, type ReactElement, type ReactNode } from "react";
+
+/** Skeleton to content: adds `.kit-reveal` (a 200ms opacity fade-in, nothing moves; off under reduced motion) to the
+ * content that replaces a placeholder. Works on DOM elements and on a fragment of DOM elements; a component element is
+ * returned as it is (give its root `className="kit-reveal"` yourself if it should fade). `Async` does this for you. */
+export function reveal(node: ReactNode): ReactNode {
+  if (!isValidElement(node)) return node;
+  if (node.type === Fragment) {
+    const kids = (node as ReactElement<{ children?: ReactNode }>).props.children;
+    return <>{Children.map(kids, (k) => reveal(k))}</>;
+  }
+  if (typeof node.type !== "string") return node;
+  const el = node as ReactElement<{ className?: string }>;
+  return cloneElement(el, { className: el.props.className ? `${el.props.className} kit-reveal` : "kit-reveal" });
+}
 
 export type SkeletonVariant = "line" | "avatar" | "card" | "post" | "row" | "field";
 const WIDTHS = ["92%", "78%", "64%", "86%", "54%"];

@@ -132,3 +132,14 @@ class Collision(Base, IdMixin):
     bridge: Mapped[str] = mapped_column(String(500), default="")
     score: Mapped[float] = mapped_column(Float, default=0.0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DevSeedState(Base, IdMixin, TimestampMixin):
+    """TEST-ONLY (matching/devseed.py): what an account looked like before the synthetic community was seeded, kept in
+    the database so `--remove` works from any container. `created_at` is when this account was first seeded."""
+
+    __tablename__ = "matching_devseed_state"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    snapshot: Mapped[dict] = mapped_column(JSONType, default=dict)
+    syncs: Mapped[dict] = mapped_column(JSONType, default=dict)  # {"YYYY-MM-DD": syncs the seed counted that day}

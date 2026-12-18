@@ -123,6 +123,9 @@ def reactivate(db: Session, user_id: str) -> dict[str, Any]:
     if user.status != "deactivated":
         raise BadRequest("this account is not deactivated")
     user.status = row.prior_status if row and row.prior_status in ("active", "pending") else "active"
+    from .agehold import park_reactivated
+
+    park_reactivated(db, user)  # an age-held account comes back paused ("pending"), not active
     if row is not None:
         row.deactivated_at = row.deletion_scheduled_at = None
     db.flush()

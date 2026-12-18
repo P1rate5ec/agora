@@ -10,6 +10,7 @@ from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
 from agora.core import events
+from agora.core.auth import age_passed
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import GroupMember, User
@@ -28,7 +29,7 @@ WEIGHT_SAME_GROUP = 0.5
 
 
 def _verified_human(user: User | None) -> bool:
-    return bool(user and not user.is_agent and user.status == "active" and (user.age_checked or user.adult_confirmed))
+    return bool(user and not user.is_agent and user.status == "active" and age_passed(user))
 
 
 def _shared_group(db: Session, a: str, b: str) -> str | None:

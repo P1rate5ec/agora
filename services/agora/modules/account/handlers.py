@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import sideeffects
@@ -9,6 +10,7 @@ from agora.core.events import subscribe
 from agora.core.models import User
 
 from . import erasure, membership, remote, service
+from .models import AccountAgeHold
 
 
 @subscribe("user.created")
@@ -63,11 +65,20 @@ def on_user_unbanned(db: Session, payload: dict[str, Any]) -> None:
 @subscribe("user.deleted")
 def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
     """Account's own data only. The chat, feed and Keycloak accounts are erased by erasure.py's outbox steps."""
+    from . import agehold
     from .feedlink import forget_user
     from .lifecycle import forget
 
     forget_user(db, payload["user_id"])
     forget(db, payload["user_id"])
+    user = db.get(User, payload["user_id"])
+    hold = db.scalar(select(AccountAgeHold).where(AccountAgeHold.user_id == payload["user_id"]))
+    if user is not None and hold is not None:  # runs before the e-mail is scrubbed (erasure.py)
+        from .agegate import ORIGIN_HELD_DELETION, write_markers
+
+        # signing up again after deleting a paused account meets the refusal cooldown
+        write_markers(db, user, email_verified=bool(hold.email_verified), origin=ORIGIN_HELD_DELETION)
+    agehold.forget(db, payload["user_id"])
 
 
 # ---- engine gate (third-pass N1, N8): the sign-in role and younger members' feed settings (membership.py) --------
@@ -91,6 +102,13 @@ def on_age_checked_membership(db: Session, payload: dict[str, Any]) -> None:
     user = db.get(User, uid)
     if user is not None and not (user.zulip_user_id or user.mastodon_account_id):  # linked: on_age_checked syncs
         remote.sync(db, user)
+
+
+@subscribe("account.age_hold")
+def on_age_hold(db: Session, payload: dict[str, Any]) -> None:
+    """Held (agehold.py): revoke the sign-in role and switch the engine accounts off, as for a reset. A release also
+    publishes user.age_checked, whose handlers switch everything back on; this only re-queues the same convergence."""
+    on_age_check_reset(db, payload)
 
 
 @subscribe("account.age_check_reset")

@@ -14,10 +14,12 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from .config import Settings
+from .costclasses import PER_IP_ALWAYS, classify
 from .ratelimit import (  # noqa: F401 - re-exported for existing imports
     DEFAULT_IP_PER_MINUTE,
     DEFAULT_USER_PER_MINUTE,
     DEFAULT_WEBHOOK_PER_MINUTE,
+    OAUTH_TOKEN_PATH,
     WEBHOOK_PATHS,
     WEBHOOK_REJECTED,
     AnonRateLimiter,
@@ -28,6 +30,9 @@ from .ratelimit import (  # noqa: F401 - re-exported for existing imports
     build_rate_limits,
     check_user_rate,
     has_plausible_credential,
+    ip_bucket,
+    oauth_client_key,
+    shared_limiter,
 )
 
 log = logging.getLogger("agora.http")
@@ -130,7 +135,7 @@ def install_middleware(app: FastAPI, settings: Settings) -> None:
         start = time.perf_counter()
         hook_client: str | None = None
         if request.method != "OPTIONS":
-            client = request.client.host if request.client else "unknown"
+            client = ip_bucket(request.client.host if request.client else "unknown")  # IPv6: per /64
             if request.method == "POST" and limits.webhook is not None and WEBHOOK_PATHS.match(request.url.path):
                 if await blocked_async(limits.webhook_fail, f"whf:{client}") or not await allow_async(
                         limits.webhook, f"wh:{client}"):
@@ -139,8 +144,23 @@ def install_middleware(app: FastAPI, settings: Settings) -> None:
             else:
                 if not await allow_async(limits.ip, f"ip:{client}"):
                     return _too_many(rid, request.url.path)
-                if not has_plausible_credential(request.headers.get("authorization")) and not await allow_async(
-                        limits.anon, f"anon:{client}"):
+                anonymous = not has_plausible_credential(request.headers.get("authorization"))
+                caller = f"ip:{client}"
+                if request.method == "POST" and OAUTH_TOKEN_PATH.match(request.url.path):
+                    # AI apps behind one provider egress: their own budget per client (ratelimit.py)
+                    cid = oauth_client_key(await request.body(), request.headers.get("content-type", ""),
+                                           request.headers.get("authorization"))
+                    caller = f"tok:{cid}:{client}"
+                    if limits.oauth_ip is not None and not await allow_async(limits.oauth_ip, f"tokip:{client}"):
+                        return _too_many(rid, request.url.path)  # every client_id together, per IP
+                if anonymous and not await allow_async(limits.anon, f"anon:{caller}"):
+                    return _too_many(rid, request.url.path)
+                # Cost class budget (Kimi H7): per IP for anonymous callers and for the `auth` class; signed-in
+                # members are counted per member by the auth dependency (ratelimit.check_user_rate).
+                cls = classify(request.method, request.url.path)
+                cls_limiter = limits.classes.get(cls or "")
+                if cls_limiter is not None and (anonymous or cls in PER_IP_ALWAYS) and not await allow_async(
+                        cls_limiter, caller):
                     return _too_many(rid, request.url.path)
         response = await call_next(request)
         if hook_client is not None and response.status_code in WEBHOOK_REJECTED:

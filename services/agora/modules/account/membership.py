@@ -29,6 +29,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core import sideeffects
+from agora.core.auth import age_passed
 from agora.core.bridge import get_social_bridge
 from agora.core.ids import new_id, utcnow
 from agora.core.models import User
@@ -42,7 +43,7 @@ FEED_PRIVACY_KIND = "account.feed_privacy"
 def eligible(user: User | None) -> bool:
     """May this account sign in to the chat and feed engines?"""
     return bool(user is not None and not user.is_agent and user.status == "active"
-                and (user.age_checked or user.adult_confirmed))
+                and age_passed(user))
 
 
 def is_minor(user: User) -> bool:

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
@@ -45,12 +45,12 @@ describe("Discover screen", () => {
   it("shows the Collision of the Week and removes a skipped card", async () => {
     const user = userEvent.setup();
     render(<><Toaster /><DiscoverPage /></>);  // skip feedback is an undo toast
-    expect(await screen.findByText(/Collision of the week/i)).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: /Collision of the week/i })).toBeInTheDocument();
     const cards = await screen.findAllByRole("article");
-    expect(cards.length).toBe(2); // the Collision of the Week person is not also in the queue
+    expect(cards.length).toBe(3); // every suggestion, in the API's order; the weekly person is badged, not removed
     await user.click(screen.getAllByRole("button", { name: "Skip" })[0]!);
     expect(await screen.findByText(/Skipped/)).toBeInTheDocument();
-    expect(screen.getAllByRole("article").length).toBe(1);
+    expect(screen.getAllByRole("article").length).toBe(2);
   });
 });
 
@@ -101,7 +101,10 @@ describe("AppShell", () => {
 });
 
 describe("Sign-in age check", () => {
-  it("asks for a date of birth, never mentions an age, and continues", async () => {
+  afterEach(() => { delete window.__AGORA_CONFIG__; });
+
+  it("asks for a date of birth, never mentions an age, and continues (minimum 13)", async () => {
+    window.__AGORA_CONFIG__ = { minAge: 13 };  // the open-from-13 rule, kept for when the minimum goes back
     setSession(devSession("u_ada"));
     mockDb().me = { ...mockDb().me, adult_confirmed: false, age_checked: false };
     const user = userEvent.setup();
@@ -113,6 +116,27 @@ describe("Sign-in age check", () => {
     await vi.waitFor(() => expect(replace).toHaveBeenCalledWith("/home"));
     expect(mockDb().me.age_checked).toBe(true);
     expect(mockDb().me.adult_confirmed).toBe(false);
+  });
+
+  it("adults-only by default: a 16-year-old gets the same neutral refusal, and an adult continues", async () => {
+    setSession(devSession("u_ada"));
+    mockDb().me = { ...mockDb().me, adult_confirmed: false, age_checked: false };
+    const user = userEvent.setup();
+    const { container } = render(<AuthProvider><SignInPage /></AuthProvider>);
+    await user.type(await screen.findByLabelText("Date of birth"), `${new Date().getFullYear() - 16}-01-01`);
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/can't create an Agora account/);
+    expect(container.textContent).not.toMatch(/18|adult|teen|younger/i);
+    expect(mockDb().me.age_checked).toBe(false);
+  });
+
+  it("a paused account sees a neutral notice instead of the form", async () => {
+    setSession(devSession("u_ada"));
+    mockDb().me = { ...mockDb().me, adult_confirmed: false, age_checked: false, age_hold: true };
+    const { container } = render(<AuthProvider><SignInPage /></AuthProvider>);
+    expect(await screen.findByText(/account is paused for now/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Date of birth")).toBeNull();
+    expect(container.textContent).not.toMatch(/\bage\b|18|13|adult|teen|younger/i);
   });
 
   it("a member who already did the check never sees the form, not even while their account loads", async () => {

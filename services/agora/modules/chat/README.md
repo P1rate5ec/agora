@@ -13,7 +13,11 @@ bridge (`recent_conversations`, `dm_members`; optional methods, used with `getat
   and only once their channel add went through) and DMs that include the member (`dm-including`; every DM includes
   the bridge bot by the realm policy, see `bridge/realm_policy.py`). The client also drops any DM whose participants
   do not include the member.
-- DMs with someone blocked (either direction) are not listed; a group preview whose sender is blocked is hidden.
+- One contact rule (`moderation.api.blocked_ids` + `reachable_ids`, one batch per request): a DM with anyone blocked
+  either way, banned, deactivated, deleted, age-held or never checked is not listed (no name, avatar link, preview or
+  unread count). In a group channel such a member's latest message keeps only its time (`hidden: "hidden"`, no sender
+  name, no text) and their messages do not count as unread. Every reason gives the same answer. Channels of groups made
+  by a switched-off feature (`groups.api.off_kinds`) are not listed until it is on again.
 - Group chat and DMs are not end-to-end encrypted (the web screen keeps saying so).
 
 ## Unread state

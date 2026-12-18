@@ -23,7 +23,7 @@ Connect requests, connections, intro interviews (pair and group) and private fit
 
 ## api.py
 - `reconcile_intro_dms(db) -> int`: re-queue intro DMs of open pair interviews that have none (nightly reconcile job).
-`are_connected(db, a, b) -> bool`, `connections_of(db, user_id) -> list[str]`, `has_pending(db, a, b) -> bool`, `export_user_data(db, user_id) -> dict`.
+`are_connected(db, a, b) -> bool`, `connections_of(db, user_id) -> list[str]`, `has_pending(db, a, b) -> bool`, `pending_with(db, user_id) -> set[str]` (everyone with an open request to or from the member, one query), `export_user_data(db, user_id) -> dict`.
 Job: `service.due_ratings(db, now) -> int` reminds participants who have not rated once the interview is past due (call from a scheduler).
 
 ## Events

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { EXIT_MS, canAnimate } from "./motion";
 
 export type ToastTone = "info" | "success" | "warning" | "error";
 export interface ToastOptions {
@@ -28,6 +29,15 @@ const emit = () => listeners.forEach((l) => l());
 /** One toast at a time (M2): a newer one replaces the current one (whose onClose still runs). */
 const MAX = 1;
 
+// Toasts that just left, kept on screen (inert, hidden from assistive tech) while their exit plays.
+let leaving: ToastItem[] = [];
+function retire(gone: ToastItem[]): void {
+  if (!gone.length || !canAnimate()) return;
+  leaving = [...leaving, ...gone];
+  emit();
+  window.setTimeout(() => { leaving = leaving.filter((x) => !gone.includes(x)); emit(); }, EXIT_MS);
+}
+
 /** Calls each leaving toast's onClose once (never throws into the caller). */
 function closed(gone: ToastItem[]): void {
   for (const t of gone) {
@@ -44,6 +54,7 @@ export function toast(opts: ToastOptions | string): number {
   const evicted = all.slice(0, Math.max(0, all.length - MAX));
   items = all.slice(-MAX);
   emit();
+  retire(evicted);
   closed(evicted);
   return id;
 }
@@ -56,13 +67,15 @@ function remove(id: number, byAction: boolean): void {
   if (!t) return;
   items = items.filter((x) => x.id !== id);
   emit();
+  retire([t]);
   if (!byAction) closed([t]);
 }
 /** Drop every toast (their onClose callbacks run). Tests call it in afterEach. */
-export function clearToasts(): void { const gone = items; items = []; emit(); closed(gone); }
+export function clearToasts(): void { const gone = items; items = []; leaving = []; emit(); closed(gone); }
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 const snapshot = () => items;
+const leavingSnapshot = () => leaving;
 const empty: ToastItem[] = [];
 
 /** Hook form: `const toast = useToast(); toast.undo("Post hidden", restore)`. */
@@ -72,7 +85,8 @@ export function useToast(): typeof toast { return toast; }
  * assertive. Timers pause while the pointer or keyboard focus is on a toast. */
 export function Toaster({ label = "Notifications", closeLabel = "Dismiss" }: { label?: string; closeLabel?: string }) {
   const list = useSyncExternalStore(subscribe, snapshot, () => empty);
-  const place = useSheetAvoidance(list.length > 0);
+  const gone = useSyncExternalStore(subscribe, leavingSnapshot, () => empty);
+  const place = useSheetAvoidance(list.length > 0 || gone.length > 0);
   return (
     <section className="kit-toaster" aria-label={label} data-over-sheet={place?.mode}
       style={place?.mode === "above" ? { ["--toast-bottom" as string]: `${place.bottom}px` } : undefined}>
@@ -82,6 +96,17 @@ export function Toaster({ label = "Notifications", closeLabel = "Dismiss" }: { l
       <div role="alert" aria-live="assertive" className="kit-toast-list">
         {list.filter((t) => t.tone === "error").map((t) => <ToastView key={t.id} t={t} closeLabel={closeLabel} />)}
       </div>
+      {gone.length > 0 && (
+        <div className="kit-toast-ghosts" aria-hidden="true" inert>
+          {gone.map((t) => (
+            <div key={t.id} className={`kit-toast kit-toast-${t.tone} is-leaving`}>
+              <span className="kit-toast-msg">{t.message}</span>
+              {t.action && <span className="kit-toast-action">{t.action.label}</span>}
+              <span className="kit-icon-btn kit-toast-close"><span aria-hidden="true">×</span></span>
+            </div>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

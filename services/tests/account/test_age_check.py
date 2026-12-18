@@ -22,8 +22,9 @@ def _birth(years_ago: int) -> str:
     return date(t.year - years_ago, t.month, min(t.day, 28)).isoformat()
 
 
-def test_teen_cannot_upgrade_with_confirm_adult(client, db, make_user):
+def test_teen_cannot_upgrade_with_confirm_adult(client, db, make_user, monkeypatch):
     """The audit's proof of concept: a 14-year-old called /confirm-adult and became an adult."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # the open-from-13 rule (kept for when the minimum goes back)
     teen = make_user("Teen", adult_confirmed=False, status="pending")
     assert client.post(AGE, json={"birth_date": _birth(14)}, headers=auth(teen)).json() == \
         {"age_checked": True, "adult_confirmed": False}
@@ -34,7 +35,8 @@ def test_teen_cannot_upgrade_with_confirm_adult(client, db, make_user):
     assert not is_adult(db, teen.id)
 
 
-def test_age_check_is_write_once(client, db, make_user):
+def test_age_check_is_write_once(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # the open-from-13 rule (kept for when the minimum goes back)
     teen = make_user("Teen", adult_confirmed=False)
     assert client.post(AGE, json={"birth_date": _birth(15)}, headers=auth(teen)).status_code == 200
     # the same outcome again is answered the same; a different (older) date is refused
@@ -54,7 +56,8 @@ def test_adult_cannot_be_downgraded_by_a_second_call(client, db, make_user):
     assert grown.adult_confirmed
 
 
-def test_legacy_self_declared_flag_is_replaced_by_the_check(client, db, make_user):
+def test_legacy_self_declared_flag_is_replaced_by_the_check(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # the open-from-13 rule (kept for when the minimum goes back)
     legacy = make_user("Legacy", adult_confirmed=True, age_checked=False)  # old bare /confirm-adult
     assert client.post(AGE, json={"birth_date": _birth(15)}, headers=auth(legacy)).json()["adult_confirmed"] is False
     db.refresh(legacy)
@@ -144,16 +147,18 @@ def test_under_13_cooldown_survives_delete_and_sign_up_again_with_the_same_email
     import pytest
 
     first = make_user("Kid", email="Kid+one@Example.org", keycloak_sub="kc-1", adult_confirmed=False, status="pending")
-    with pytest.raises(agegate.AgeCheckError):
-        agegate.confirm_age(db, first, date.today().replace(year=date.today().year - 10, day=1))
+    with pytest.raises(agegate.AgeCheckError):  # both sign-ins say the e-mail is verified
+        agegate.confirm_age(db, first, date.today().replace(year=date.today().year - 10, day=1), email_verified=True)
     markers = db.scalars(select(AccountAgeRefusal)).all()
     assert len(markers) == 2 and all("kid" not in m.subject_hash for m in markers)
     again = make_user("Kid again", email="kid@example.org", keycloak_sub="kc-2", adult_confirmed=False, status="pending")
     with pytest.raises(agegate.AgeCheckError) as e:
-        agegate.confirm_age(db, again, date(date.today().year - 20, 1, 1))
+        agegate.confirm_age(db, again, date(date.today().year - 20, 1, 1), email_verified=True)
     assert e.value.status == 403  # before the fix: accepted as an adult
     other = make_user("Other", email="other@example.org", keycloak_sub="kc-3", adult_confirmed=False, status="pending")
-    assert agegate.confirm_age(db, other, date(date.today().year - 20, 1, 1))["adult_confirmed"] is True
+    assert agegate.confirm_age(db, other, date(date.today().year - 20, 1, 1),
+                               email_verified=True)["adult_confirmed"] is True
     agegate.staff_reset(db, again)  # clears the e-mail marker; the first account's own subject marker stays
     assert len(db.scalars(select(AccountAgeRefusal)).all()) == 1
-    assert agegate.confirm_age(db, again, date(date.today().year - 20, 1, 1))["adult_confirmed"] is True
+    assert agegate.confirm_age(db, again, date(date.today().year - 20, 1, 1),
+                               email_verified=True)["adult_confirmed"] is True

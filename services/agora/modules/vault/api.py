@@ -36,7 +36,8 @@ def export_user_data(db: Session, user_id: str) -> dict:
     shares = db.execute(select(VaultShare).where(or_(VaultShare.owner_id == user_id,
                                                      VaultShare.recipient_id == user_id))).scalars()
     access = db.execute(select(VaultAccess).where(VaultAccess.user_id == user_id)).scalars()
-    return {"public_key": public_key(db, user_id),
+    key = service.get_key(db, user_id)  # not public_key(): the release gate guards it while vault is off
+    return {"public_key": key.public_key if key else None,
             "entries": [service.entry_dict(db, e) for e in entries],
             "shares": [service.share_dict(s) for s in shares],
             "my_access_log": [{"entry_id": a.entry_id, "action": a.action, "at": a.at.isoformat()} for a in access],

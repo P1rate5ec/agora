@@ -77,6 +77,9 @@ export const en = {
   "signin.continue": "Continue",
   "signin.dobMissing": "Enter your date of birth.",
   "signin.confirmFailed": "Could not confirm.",
+  "signin.pausedTitle": "Your account is paused",
+  "signin.paused": "Your Agora account is paused for now. Your data is kept. To download it, to delete your account, or if you think this is a mistake, contact support.",
+  "signin.pausedContact": "Contact support",
   "signin.promise": "No ads, no selling data, no training AI on your content.",
   "signin.glance": "At a glance",
   "signin.cell.free": "Free",
@@ -347,7 +350,7 @@ export const en = {
 
   // Settings
   // For you and Home feed settings
-  "home.followingNote": "Newest first, from people you follow. Nothing here is ranked.",
+  "home.followingNote": "Newest first. Nothing here is ranked.",
   "fy.why": "Why this post?",
   "fy.note": "Picked for you from your research profile and your network.",
   "fy.cold": "For you gets better once your profile says what you work on.",

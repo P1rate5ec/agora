@@ -81,3 +81,20 @@ def forget_push_devices(db: Session, user_id: str) -> int:
                    .execution_options(synchronize_session=False)).rowcount or 0
     db.flush()
     return int(n)
+
+
+def delete_items(db: Session, user_id: str, kind: str, data_match: dict | None = None) -> int:
+    """Delete the member's stored items of `kind` whose data holds every key/value of `data_match` (used to undo
+    test-only seeding). Returns how many were deleted."""
+    rows = db.execute(select(NotificationItem).where(NotificationItem.user_id == user_id,
+                                                     NotificationItem.kind == kind)).scalars().all()
+    gone = [r for r in rows if all((r.data or {}).get(k) == v for k, v in (data_match or {}).items())]
+    from .models import PushOutbox
+
+    if gone:  # and their queued pushes
+        for p in db.execute(select(PushOutbox).where(PushOutbox.item_id.in_([r.id for r in gone]))).scalars():
+            db.delete(p)
+    for r in gone:
+        db.delete(r)
+    db.flush()
+    return len(gone)

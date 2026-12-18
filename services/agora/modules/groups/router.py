@@ -10,9 +10,10 @@ from sqlalchemy.orm import Session
 from agora.core import groups as core
 from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
+from agora.core.errors import NotFound
 from agora.core.models import Group
 
-from . import discovery
+from . import discovery, origin
 from . import service as svc
 from .models import GroupInvite
 from .routes_join import sub as _join_routes
@@ -60,6 +61,14 @@ class PolicyIn(BaseModel):
 router.include_router(_join_routes)
 
 
+def _shown_group(db: Session, group_id: str) -> Group:
+    """The group, or 404 while the feature that made it is switched off (origin.py)."""
+    g = core.get_group(db, group_id)
+    if not origin.shown(g):
+        raise NotFound("group not found")
+    return g
+
+
 def _admin(db: Session, group_id: str, p: Principal) -> None:
     core.require_group_admin(db, group_id, p.user_id)
 
@@ -77,12 +86,18 @@ def create(body: GroupIn, p: Principal = Depends(require_member_human), db: Sess
     g = svc.create_group(db, p.user_id, body.name, body.description, body.kind, body.ai_policy, body.member_ids, body.max_members)
     if body.visibility != "private":
         discovery.set_visibility(g, body.visibility)
+    # Commit first (Kimi M5): the chat channel is created by the after-commit side effect, so the answer carries
+    # `chat_channel_id` when the engine is up, and null ("not ready yet", retried by the worker) when it is not.
+    db.commit()
+    db.refresh(g)
     return svc.describe(db, g, p.user_id)
 
 
 @router.get("")
 def list_mine(p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
-    return [svc.describe(db, g, p.user_id) for g in core.groups_of(db, p.user_id) if g.status != "archived"]
+    off = origin.off_kinds()  # groups of a switched-off feature stay out of every list until it is on again
+    return [svc.describe(db, g, p.user_id) for g in core.groups_of(db, p.user_id)
+            if g.status != "archived" and origin.shown(g, off)]
 
 
 @router.get("/invites/mine")
@@ -91,7 +106,7 @@ def my_invites(p: Principal = Depends(get_principal), db: Session = Depends(get_
     out = []
     for i in rows:
         g = db.get(Group, i.group_id)
-        if g and g.status != "archived":
+        if g and g.status != "archived" and origin.shown(g):
             out.append({"id": i.id, "group_id": g.id, "group_name": g.name, "invited_by": i.invited_by})
     return out
 
@@ -110,7 +125,7 @@ def decline_invite(invite_id: str, p: Principal = Depends(require_human), db: Se
 @router.get("/{group_id}")
 def get_one(group_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     core.require_member(db, group_id, p.user_id)
-    return svc.describe(db, core.get_group(db, group_id), p.user_id)
+    return svc.describe(db, _shown_group(db, group_id), p.user_id)
 
 
 @router.patch("/{group_id}")
@@ -124,6 +139,7 @@ def update(group_id: str, body: GroupPatch, p: Principal = Depends(require_human
 @router.get("/{group_id}/members")
 def members(group_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     core.require_member(db, group_id, p.user_id)
+    _shown_group(db, group_id)
     return svc.list_members(db, group_id, viewer_id=p.user_id)
 
 

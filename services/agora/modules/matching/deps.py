@@ -90,6 +90,43 @@ def visible_profile(db: Session, user_id: str, viewer_id: str | None) -> dict | 
         return None
 
 
+def own(helper: Any) -> bool:
+    """True while `helper` is this module's own function. A replaced helper (tests stand in for other modules this
+    way) is then asked per member, so the batch helpers below never bypass it."""
+    return getattr(helper, "__module__", None) == __name__
+
+
+def visible_profiles(db: Session, user_ids: set[str], viewer_id: str) -> dict[str, dict | None]:
+    """`visible_profile` for many members: profile.api.visible_cards (a fixed number of queries) when offered.
+    A member the viewer may not see maps to {} (as visible_profile's None); a failure maps everyone to None."""
+    api = _api("profile")
+    fn = getattr(api, "visible_cards", None) if api is not None else None
+    if fn is None or not own(visible_profile):
+        return {uid: visible_profile(db, uid, viewer_id) for uid in user_ids}
+    try:
+        from agora.modules.profile.service import CONTENT_FIELDS
+
+        got = fn(db, set(user_ids), viewer_id, tuple(f for f in CONTENT_FIELDS if f != "display_name"))
+    except Exception:
+        log.exception("profile.visible_cards failed")
+        return dict.fromkeys(user_ids)
+    return {uid: got.get(uid) or {} for uid in user_ids}
+
+
+def pending_with(db: Session, user_id: str) -> set[str] | None:
+    """Everyone with an open request to or from `user_id` (one query), or None when requests cannot say in one go."""
+    api = _api("requests")
+    fn = getattr(api, "pending_with", None) if api is not None else None
+    return set(fn(db, user_id)) if fn is not None and own(has_pending) else None
+
+
+def minor_ids(db: Session, user_ids: set[str]) -> set[str] | None:
+    """The younger members among `user_ids` (one query), or None when moderation cannot say in one go."""
+    api = _api("moderation")
+    fn = getattr(api, "minor_ids", None) if api is not None else None
+    return set(fn(db, user_ids)) if fn is not None else None
+
+
 def works_for(db: Session, user_id: str) -> list[dict]:
     """The member's works. Fails closed on the flag: a work that does not say `unverified: False` counts as
     unverified (it may feed the vector, never co-authors or labels; see fingerprint.refresh)."""
@@ -122,6 +159,19 @@ def blocked_ids(db: Session, user_id: str) -> set[str]:
     if api is None or not hasattr(api, "blocked_ids"):
         return set()
     return set(api.blocked_ids(db, user_id) or ())
+
+
+def reachable_ids(db: Session, user_ids: set[str]) -> set[str]:
+    """moderation.api.reachable_ids: who may be shown at all (active, past the age check). Missing module
+    (development only): everyone given. A failing check shows no one (fail closed)."""
+    api = _api("moderation")
+    if api is None or not hasattr(api, "reachable_ids"):
+        return set(user_ids)
+    try:
+        return set(api.reachable_ids(db, user_ids) or ())
+    except Exception:
+        log.exception("moderation.reachable_ids failed")
+        return set()
 
 
 def is_blocked(db: Session, a: str, b: str) -> bool:

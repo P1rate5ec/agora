@@ -79,7 +79,9 @@ def connections(detail: bool = False, p: Principal = Depends(require_human), db:
     # default stays a list of user ids (existing clients); ?detail=true gives {user_id, display_name, conversation_id}
     if detail:
         return service.connection_details(db, p.user_id)
-    return service.connections_of(db, p.user_id)
+    ids = service.connections_of(db, p.user_id)
+    shown = service.shown_others(db, p.user_id, set(ids))
+    return [i for i in ids if i in shown]
 
 
 @router.get("/interviews")
@@ -148,4 +150,6 @@ def get_one(request_id: str, p: Principal = Depends(require_human), db: Session 
     req = service.get_request(db, request_id)
     if p.user_id not in (req.from_user_id, req.to_user_id):
         raise NotFound("request not found")
+    if p.user_id == req.to_user_id and not service.shown_others(db, p.user_id, {req.from_user_id}):
+        raise NotFound("request not found")  # as the inbox: a sender who may not be reached or shown is not there
     return _req(req, p.user_id)
