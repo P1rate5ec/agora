@@ -104,13 +104,13 @@ export function ShellSidebar({ pathname, features, isStaff, hidden, myName, user
   );
 }
 
-/** The nav item's kanji (decorative: the visible label names the link). */
+/** The nav item's icon (decorative: the visible label names the link). */
 export function NavGlyph({ href }: { href: string }) {
   const k = ROUTE_GLYPHS[href];
   return k ? <Glyph k={k} size="sm" className="nav-g" /> : <span className="nav-g" aria-hidden="true" />;
 }
 
-/** One nav link with its kanji, unread badge and release-state label (Labs, Alpha, Beta). */
+/** One nav link with its icon, unread badge and release-state label (Labs, Alpha, Beta). */
 function NavLink({ n, pathname, features, label, unread, desktopHidden = false }: {
   n: NavItem; pathname: string; features: FeatureSet | undefined; label: string; unread: number; desktopHidden?: boolean;
 }) {

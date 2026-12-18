@@ -322,3 +322,17 @@ const reportReasons = ['spam', 'harassment', 'hate', 'sexual', 'violence',
 /// YYYY-MM-DD for a birth date (date only, no time zone).
 String birthDateString(DateTime d) =>
   '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// `POST /v1/chat/session`: the member's own chat account, so Chats opens with the Agora sign-in.
+class ChatSession {
+  const ChatSession({required this.realmUrl, required this.email, required this.userId, required this.apiKey});
+
+  factory ChatSession.fromJson(Json j) => ChatSession(
+    realmUrl: Uri.parse(str(j['realm_url'])), email: str(j['email']),
+    userId: integer(j['user_id']), apiKey: str(j['api_key']));
+
+  final Uri realmUrl;
+  final String email;
+  final int userId;
+  final String apiKey;
+}

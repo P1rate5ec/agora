@@ -80,7 +80,7 @@ void main() {
     await shellWith(tester, FakeBackend());
     expect(find.byTooltip('Tools'), findsNothing);
     expect(find.byTooltip('Groups'), findsOneWidget);
-    for (final t in ['Home', 'Discover', 'Chats', 'Notifications', 'Profile']) {
+    for (final t in ['Home', 'Discover', 'Questions', 'Chats', 'Alerts', 'Profile']) {
       expect(find.text(t), findsWidgets);
     }
   });

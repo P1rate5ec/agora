@@ -1,7 +1,8 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../api/agora_models.dart';
 import '../api/mvp_models.dart';
@@ -11,6 +12,7 @@ import '../widgets/loader.dart';
 import 'about.dart';
 import 'policy.dart';
 import '../widgets/agora_glyph.dart';
+import '../widgets/errors.dart';
 
 /// Settings: per-field visibility, AI opt-in, notification preferences,
 /// data export, delete account, sign out, policy and About.
@@ -26,31 +28,24 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(children: [
-        ListTile(leading: const AgoraGlyph('key'), title: const Text('Profile visibility'),
+        ListTile(leading: const AgoraGlyph('private'), title: const Text('Profile visibility'),
           subtitle: const Text('Who sees each field'), onTap: () => _go(context, const VisibilityScreen())),
         ListTile(leading: const AgoraGlyph('know'), title: const Text('AI features'),
           subtitle: const Text('Opt in or out'), onTap: () => _go(context, const AiSettingsScreen())),
-        ListTile(leading: const AgoraGlyph('report'), title: const Text('Notifications'),
+        ListTile(leading: const AgoraGlyph('bell'), title: const Text('Notifications'),
           onTap: () => _go(context, const NotificationPrefsScreen())),
         const Divider(),
-        ListTile(leading: const AgoraGlyph('resources'), title: const Text('Export my data'),
-          onTap: () async {
-            try {
-              final data = await s.agora.exportMyData();
-              if (!context.mounted) return;
-              await Clipboard.setData(ClipboardData(text: const JsonEncoder.withIndent('  ').convert(data)));
-              if (context.mounted) showAgoraSnack(context, 'Export copied to the clipboard');
-            } catch (e) {
-              if (context.mounted) showAgoraSnack(context, 'Failed: $e');
-            }
-          }),
+        ListTile(key: const Key('export-data'), leading: const AgoraGlyph('record'),
+          title: const Text('Export my data'),
+          subtitle: const Text('A copy of everything Agora holds about you, as a file'),
+          onTap: () => exportMyData(context, s)),
         ListTile(leading: const AgoraGlyph('erase'), title: const Text('Delete my account'),
-          textColor: Theme.of(context).colorScheme.error,
+          textColor: Theme.of(context).colorScheme.error, iconColor: Theme.of(context).colorScheme.error,
           onTap: () => confirmDeleteAccount(context)),
         const Divider(),
-        ListTile(leading: const AgoraGlyph('protect'), title: const Text('Community rules and safety contact'),
+        ListTile(leading: const AgoraGlyph('rule'), title: const Text('Community rules and safety contact'),
           onTap: () => _go(context, const ModerationPolicyScreen())),
-        ListTile(leading: const AgoraGlyph('star'), title: const Text('About Agora'),
+        ListTile(leading: const AgoraGlyph('help'), title: const Text('About Agora'),
           onTap: () => _go(context, const AboutAgoraScreen())),
         ListTile(key: const Key('sign-out'), leading: const AgoraGlyph('withdraw'), title: const Text('Sign out'),
           subtitle: const Text('Removes your chats and feed from this phone; your vault key stays unless you ask'),
@@ -60,6 +55,34 @@ class SettingsScreen extends StatelessWidget {
           subtitle: const Text('Ends every session on every device, then signs out here'),
           onTap: () => _signOut(context, everywhere: true)),
       ]));
+  }
+}
+
+/// Export (Settings): asks first, then hands the file to the system share sheet (Save to Files, AirDrop...).
+/// Never the clipboard: other apps can read it, and one stray tap used to copy everything there.
+Future<void> exportMyData(BuildContext context, AgoraServices s) async {
+  final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+    title: const Text('Export your data?'),
+    content: const Text('Agora prepares a file with your profile, requests, groups, posts and settings. '
+      'You choose where to save or send it. Keep it somewhere private.'),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+      FilledButton(key: const Key('confirm-export'), onPressed: () => Navigator.pop(c, true),
+        child: const Text('Export')),
+    ]));
+  if (ok != true || !context.mounted) return;
+  final box = context.findRenderObject() as RenderBox?;
+  final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+  try {
+    final data = await s.agora.exportMyData();
+    final bytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(data));
+    final day = DateTime.now().toIso8601String().substring(0, 10);
+    final name = 'agora-export-$day.json';
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile.fromData(Uint8List.fromList(bytes), mimeType: 'application/json', name: name)],
+      fileNameOverrides: [name], sharePositionOrigin: origin));
+  } catch (e) {
+    if (context.mounted) showAgoraError(context, e, doing: 'export your data');
   }
 }
 
@@ -74,7 +97,7 @@ Future<void> _signOut(BuildContext context, {bool everywhere = false}) async {
   try {
     await signOutAndWipe(s, everywhere: everywhere, removeVaultKey: removeKey);
   } catch (e) {
-    if (context.mounted) showAgoraSnack(context, 'Could not sign out everywhere: $e');
+    if (context.mounted) showAgoraError(context, e, doing: 'sign out everywhere');
     return;
   }
   if (nav.mounted) nav.popUntil((r) => r.isFirst);
@@ -128,7 +151,7 @@ Future<void> confirmDeleteAccount(BuildContext context) async {
     await signOutAndWipe(s, removeVaultKey: true);
     if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
   } catch (e) {
-    if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+    if (context.mounted) showAgoraError(context, e);
   }
 }
 
@@ -160,7 +183,7 @@ class VisibilityScreen extends StatelessWidget {
                 try {
                   await api.setVisibility({f: l});
                 } catch (e) {
-                  if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+                  if (context.mounted) showAgoraError(context, e);
                 }
                 await reload();
               })),
@@ -183,7 +206,7 @@ class AiSettingsScreen extends StatelessWidget {
             try {
               await call();
             } catch (e) {
-              if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+              if (context.mounted) showAgoraError(context, e);
             }
             await reload();
           }
@@ -229,7 +252,7 @@ class NotificationPrefsScreen extends StatelessWidget {
             try {
               await call();
             } catch (e) {
-              if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+              if (context.mounted) showAgoraError(context, e);
             }
             await reload();
           }

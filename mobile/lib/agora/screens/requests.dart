@@ -9,6 +9,7 @@ import '../push/push.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import 'profile.dart';
+import '../widgets/errors.dart';
 
 /// Requests: incoming (accept / decline), outgoing (withdraw), and
 /// interviews opened by accepting (open the Zulip DM, join the Jitsi call,
@@ -88,7 +89,7 @@ class _RequestList extends StatelessWidget {
             await call();
             if (context.mounted) showAgoraSnack(context, done);
           } catch (e) {
-            if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+            if (context.mounted) showAgoraError(context, e);
           }
           await reload();
         }
@@ -101,7 +102,7 @@ class _RequestList extends StatelessWidget {
                 builder: (_) => InterviewSheet(interview: res.interview, otherUserId: r.fromUserId));
             }
           } catch (e) {
-            if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+            if (context.mounted) showAgoraError(context, e);
           }
           await reload();
         }
@@ -240,7 +241,7 @@ class _FitRatingDialogState extends State<FitRatingDialog> {
             goodFit: _fit!, note: _note.text.trim());
           if (context.mounted) Navigator.pop(context, true);
         } catch (e) {
-          if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+          if (context.mounted) showAgoraError(context, e);
         }
       }, child: const Text('Save')),
     ]);

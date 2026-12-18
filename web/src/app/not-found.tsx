@@ -1,11 +1,12 @@
 import Link from "next/link";
 import "@/styles/entry.css";
+import { Glyph } from "@/components/Glyph";
 
 export default function NotFound() {
   return (
     <main className="nf">
       <div className="entry-glow" aria-hidden="true" />
-      <span className="nf-glyph" lang="ja" aria-hidden="true">空</span>
+      <Glyph k="empty" className="nf-glyph" />
       <h1>Page not found</h1>
       <p>This page does not exist, or you do not have access to it.</p>
       <div className="row">

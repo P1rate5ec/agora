@@ -11,6 +11,7 @@ Extras beyond the protocol: `reactivate_user`, `register_bot_key`. `as_bot` post
 - Verified on 11.6: all endpoints above; `POST /bots` returns no `email` (read from `GET /users/{id}`); `PATCH /bots/{id}` `bot_owner_id` works with the admin key; deactivate/reactivate return 400 when already in that state.
 - Optional social calls `mute`, `unmute`, `set_filters(account_id, [{phrase, expires_in}])` (one engine filter per muted phrase, titled `Agora muted: ...`; UNVERIFIED live). Callers use getattr.
 - `set_muted` is a logged no-op: Zulip has no admin API to mute for another user. Blocks are enforced in Agora (`moderation.api.is_blocked`).
+- `member_api_key(zulip_user_id) -> {email, api_key, user_id}` (`zulip_member_keys.py`, used by `POST /v1/chat/session`): reads the account's delivery e-mail with the admin key, signs a 60-second HS256 token with `AGORA_CHAT_JWT_KEY` (32+ chars) and trades it at `POST /api/v1/jwt/fetch_api_key` (Zulip 7.0+, the engine's `JWT_AUTH_KEYS`); refuses (409) if the engine answers for another account. Never logs the key or the e-mail. UNVERIFIED live until the engine has the setting.
 - `search_messages(zulip_user_id, query, limit)` (search module): `GET /messages` with a `search` narrow, sent with that member's own key from `user_keys`; returns `[]` when no key is known (never searches as the bridge bot). UNVERIFIED against a live engine.
 
 ## Mastodon (`MastodonBridge(base_url, admin_token, token_store, app_token=None, transport=None)`)

@@ -5,6 +5,7 @@ import '../api/agora_models.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import 'profile.dart';
+import '../widgets/errors.dart';
 
 /// Discover: one suggestion card at a time, swipe right to save, left to
 /// skip, or press Connect to send a request with a short note.
@@ -53,7 +54,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       if (mounted) showAgoraSnack(context, done);
     } catch (e) {
       if (!mounted) return;
-      showAgoraSnack(context, 'Failed: $e');
+      showAgoraError(context, e);
       setState(() => _cards = [card, ...?_cards]);
     }
   }
@@ -76,10 +77,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   Widget build(BuildContext context) {
     if (_loading && _cards == null) return const Center(child: CircularProgressIndicator());
     if (_error != null && _cards == null) {
-      return Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('Could not load suggestions: $_error'),
-        TextButton(onPressed: _load, child: const Text('Try again')),
-      ]));
+      return AgoraErrorState(error: _error!, onRetry: _load, title: "Couldn't load suggestions");
     }
     final cards = _cards ?? const [];
     if (cards.isEmpty) {

@@ -164,9 +164,18 @@ abstract final class AgoraBrand {
         backgroundColor: p.surface2, selectedColor: p.primary.withValues(alpha: 0.16),
         side: BorderSide(color: p.border), shape: sm,
         labelStyle: TextStyle(color: p.text, fontFamily: fontFamily)),
+      // Six tabs on a 375pt phone leave ~62pt each: labels are one short word at 11pt with tightened
+      // tracking, so none wraps (shell.dart keeps them unscaled, like iOS tab bars).
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: p.surface, surfaceTintColor: Colors.transparent,
-        indicatorColor: p.primary.withValues(alpha: 0.16)),
+        indicatorColor: p.primary.withValues(alpha: 0.16),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+          fontFamily: fontFamily, fontFamilyFallback: fontFallback,
+          fontSize: 11, height: 1.2, letterSpacing: -0.4,
+          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+          color: states.contains(WidgetState.selected) ? p.text : p.muted)),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(size: 24,
+          color: states.contains(WidgetState.selected) ? p.primaryStrong : p.muted))),
       bottomNavigationBarTheme: BottomNavigationBarThemeData(
         backgroundColor: p.surface, selectedItemColor: p.primary,
         unselectedItemColor: p.muted),

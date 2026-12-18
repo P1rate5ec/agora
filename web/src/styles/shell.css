@@ -188,7 +188,7 @@ details.nav-group .nav { padding-left: var(--space-2); }
 .topbar-end { margin-left: auto; }
 .topbar .page-back { margin: 0; min-height: 44px; font-size: 13px; }
 .topbar .tag-mock { white-space: nowrap; }
-/* Desktop header search: the 検 glyph inside the field, like the search screen (design review). */
+/* Desktop header search: the search icon inside the field, like the search screen (design review). */
 .search-box-compact { position: relative; }
 .search-box-compact > .glyph { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .drawer-only-row { display: none; }

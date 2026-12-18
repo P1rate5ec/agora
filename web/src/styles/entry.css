@@ -89,7 +89,7 @@
 /* 404 */
 .nf { position: relative; min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
   gap: var(--space-4); padding: var(--space-6) var(--space-5); isolation: isolate; }
-.nf-glyph { font-family: var(--jp); font-size: clamp(120px, 30vw, 220px); line-height: 1; color: var(--glyph-dim); opacity: 0.5; }
+.nf-glyph { font-size: clamp(120px, 30vw, 220px); line-height: 1; color: var(--glyph-dim); opacity: 0.5; }
 .nf h1 { margin: 0; font-size: clamp(28px, 6vw, 40px); }
 .nf p { margin: 0; color: var(--muted); max-width: 40ch; }
 .nf .row { justify-content: center; }

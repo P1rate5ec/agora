@@ -8,6 +8,7 @@ import { BriefItem } from "./Briefs";
 import { PlanCards } from "./Plans";
 import { Section } from "./Section";
 import s from "./business.module.css";
+import { Glyph } from "@/components/Glyph";
 
 function NewBrief({ slug, onDone }: { slug: string; onDone: () => void }) {
   const [category, setCategory] = useState<Category>("beta_testing");
@@ -46,7 +47,7 @@ function OwnerTools({ org, reload }: { org: Org; reload: () => void }) {
   const [planMsg, setPlanMsg] = useState<string | null>(null);
   return (
     <>
-      <Section num="03" kanji="手" title="Raised hands" id="hands" lede="Members who said they are interested. You see their pen name, badges and note. Accepting opens a direct chat.">
+      <Section num="03" glyph="hand" title="Raised hands" id="hands" lede="Members who said they are interested. You see their pen name, badges and note. Accepting opens a direct chat.">
         <Async state={hands} empty={(d) => d.length === 0}>
           {(items) => (
             <div className="stack">
@@ -66,10 +67,10 @@ function OwnerTools({ org, reload }: { org: Org; reload: () => void }) {
           )}
         </Async>
       </Section>
-      <Section num="04" kanji="書" title="Post a brief" id="new-brief">
+      <Section num="04" glyph="write" title="Post a brief" id="new-brief">
         <NewBrief slug={org.slug} onDone={() => { reload(); usage.reload(); }} />
       </Section>
-      <Section num="05" kanji="価" title="Plan and usage" id="usage">
+      <Section num="05" glyph="money" title="Plan and usage" id="usage">
         <Async state={usage}>
           {(u) => (
             <p className="small">
@@ -109,15 +110,15 @@ export function OrgDetail({ slug }: { slug: string }) {
               <h1 className={s.title}>{org.name}{org.verified && <span className={s.verified} title="Verified by Agora staff"> ✓</span>}</h1>
               {org.tagline && <p className={s.lede}>{org.tagline}</p>}
             </div>
-            <span className={s.mark} lang="ja" aria-hidden="true">{org.kind === "startup" ? "創" : "商"}</span>
+            <Glyph k={org.kind === "startup" ? "make" : "market"} className={s.mark} />
           </header>
-          <Section num="01" kanji="誌" title="About" id="about">
+          <Section num="01" glyph="read" title="About" id="about">
             {org.about && <p>{org.about}</p>}
             <p className={s.meta}>{org.fields.join(" · ")}{org.team_size ? ` · team of ${org.team_size}` : ""}{org.founded_year ? ` · since ${org.founded_year}` : ""}</p>
             {org.looking_for.length > 0 && <p className="small">Looking for: {org.looking_for.map((c) => CATEGORY_LABEL[c]).join(", ")}</p>}
             {org.website && <p className="small"><a href={org.website} rel="noopener noreferrer nofollow" target="_blank">{org.website}</a></p>}
           </Section>
-          <Section num="02" kanji="募" title="Open briefs" id="org-briefs">
+          <Section num="02" glyph="chance" title="Open briefs" id="org-briefs">
             {org.open_briefs.length === 0 ? <p className="muted small">No open briefs.</p> : org.open_briefs.map((b) => <BriefItem key={b.id} brief={b} showOrg={false} canRaise={!org.my_role} />)}
           </Section>
           {org.my_role && <OwnerTools org={org} reload={st.reload} />}

@@ -157,7 +157,7 @@ def test_allow_action_window(db, monkeypatch):
 
 def test_policy_public_and_api_report_export_and_delete(client, db, make_user):
     p = client.get("/v1/moderation/policy").json()
-    assert p["minimum_age"] == 13 and p["contact_email"]
+    assert p["minimum_age"] == 18 and p["contact_email"]
     a, b = make_user(), make_user()
     rid = api.report(db, a.id, "group", "g1", "spam", "bad group")
     api.report(db, b.id, "user", a.id, "spam")

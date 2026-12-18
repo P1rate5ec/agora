@@ -46,6 +46,12 @@ it, e.g. `https://chat.example.org`), else null and the client prefixes its own 
 - `POST /chat/conversations/read` `{conversation_id, message_id}` (403 unless the member is in it); `POST /chat/read-all`.
 - `GET /chat/status` -> `{account: {status: ready|pending|failed|unavailable, attempts, last_attempt_at, can_retry},
   groups: [{group_id, title, membership: member|pending|failed|unavailable}]}`.
+- `POST /chat/session` -> `{realm_url, email, user_id, api_key}`: the member's OWN chat key, for the Agora phone app's
+  Chats tab, so it opens with the Agora sign-in and never shows the engine's log-in (session.py). Through the bridge's
+  optional `member_api_key` (the engine's JWT key fetch, `AGORA_CHAT_JWT_KEY` = the engine's `JWT_AUTH_KEYS` entry).
+  `Cache-Control: private, no-store`; never stored or logged; 20 per member per hour (429). 409 while the chat account
+  is being set up, 503 when the server has no shared key or bridge support, 502 when the engine refuses. Plain-language
+  `detail` in every case. [UNVERIFIED live: needs the engine setting deployed]
 - `POST /chat/status/retry` -> re-queues the chat account (account `retry_chat_provisioning`, 30 s cooldown) and
   replays dead channel adds (`core.groups.CHAT_ADD`) for groups the member is in now. Never calls the engine itself.
 

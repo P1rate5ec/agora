@@ -15,8 +15,17 @@ from .models import Appeal, AuditLog, Report
 
 router = APIRouter(prefix="/moderation", tags=["moderation"])
 
+def minimum_age() -> int:
+    """The minimum age to join, stated only in the policy, Terms and Privacy, never advertised. Adults only for now
+    (the founder 2026-12-12): the account module's setting (AGORA_MIN_AGE) when it has one, else 18."""
+    try:
+        from agora.modules.account.agegate import min_age  # type: ignore[attr-defined]
+    except ImportError:
+        return 18
+    return int(min_age())
+
+
 POLICY = {
-    "minimum_age": 13,  # stated only in the policy, Terms and Privacy, never advertised (the founder 2026-12-06)
     "summary": [
         "Agora is for people doing research and study together.",
         "Be respectful: no harassment, hate, threats, sexual content involving minors, or impersonation.",
@@ -73,7 +82,7 @@ def _appeal(a: Appeal) -> dict:
 
 @router.get("/policy")
 def policy() -> dict:
-    return POLICY
+    return {"minimum_age": minimum_age(), **POLICY}
 
 
 @router.post("/blocks/{user_id}", status_code=201)

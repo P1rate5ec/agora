@@ -26,6 +26,10 @@ class AgoraClient {
   Future<void> confirmAge(DateTime birthDate) =>
     http.post('$_v/account/confirm-age', body: {'birth_date': birthDateString(birthDate)});
 
+  /// The member's own chat account for the Chats tab (`POST /v1/chat/session`, never cached).
+  Future<ChatSession> chatSession() async =>
+    ChatSession.fromJson(obj(await http.post('$_v/chat/session')));
+
   Future<Json> exportMyData() async => obj(await http.post('$_v/account/export'));
 
   Future<void> deleteAccount() => http.delete('$_v/account/me');

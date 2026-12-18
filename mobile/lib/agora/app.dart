@@ -11,6 +11,7 @@ import 'screens/onboarding.dart';
 import 'services.dart';
 import 'shell.dart';
 import 'theme.dart';
+import 'widgets/errors.dart';
 
 /// Root widget of the Agora app. Wraps Zulip's unmodified [ZulipApp] in the
 /// Chats tab of [AgoraShell]. Wired in from `lib/main.dart` (one-line edit).
@@ -68,7 +69,10 @@ class _AgoraGateState extends State<AgoraGate> {
     final s = AgoraScope.of(context);
     if (!identical(s, _services)) {
       _services?.tokens.removeListener(_onAuthChanged);
-      _services = s..tokens.addListener(_onAuthChanged);
+      _services?.ageCheckRequired.removeListener(_onAgeCheckRequired);
+      _services = s
+        ..tokens.addListener(_onAuthChanged)
+        ..ageCheckRequired.addListener(_onAgeCheckRequired);
     }
     if (_state == _GateState.loading) _start();
   }
@@ -76,7 +80,15 @@ class _AgoraGateState extends State<AgoraGate> {
   @override
   void dispose() {
     _services?.tokens.removeListener(_onAuthChanged);
+    _services?.ageCheckRequired.removeListener(_onAgeCheckRequired);
     super.dispose();
+  }
+
+  /// A screen was refused because the age check is not done (e.g. a staff reset): back to the age step.
+  void _onAgeCheckRequired() {
+    if (!mounted || _state != _GateState.ready) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    setState(() { _needsAdult = true; _state = _GateState.onboarding; });
   }
 
   /// Signed out elsewhere (Settings, or a refresh that failed): back to sign-in.
@@ -104,11 +116,17 @@ class _AgoraGateState extends State<AgoraGate> {
       final me = await api.me();
       // Data left by another member (or of unknown owner) is wiped before anything is shown (audit N6).
       await claimDeviceFor(services, me.userId, keep: {KeycloakTokenProvider.storeKey});
+      if (!me.ageChecked) {
+        // Every other route answers 403 until the age check is done (core/auth.py UNCHECKED_ROUTES), so
+        // the age step comes first and nothing else is asked of the server yet.
+        if (mounted) setState(() { _needsAdult = true; _state = _GateState.onboarding; });
+        return;
+      }
       final ob = await api.onboarding();
       if (!mounted) return;
       setState(() {
-        _needsAdult = !me.ageChecked;
-        _state = (!me.ageChecked || !ob.completed) ? _GateState.onboarding : _GateState.ready;
+        _needsAdult = false;
+        _state = ob.completed ? _GateState.ready : _GateState.onboarding;
       });
       // Register for push once signed in (no-op without a token source).
       unawaited(services.push.start());
@@ -116,8 +134,19 @@ class _AgoraGateState extends State<AgoraGate> {
       unawaited(services.launchFeatures.refresh());
     } catch (e) {
       if (!mounted) return;
+      if (isAgeCheckRequired(e)) {
+        setState(() { _needsAdult = true; _state = _GateState.onboarding; });
+        return;
+      }
       setState(() { _error = e; _state = _GateState.error; });
     }
+  }
+
+  /// After the age step (or the whole onboarding) is done: check again, so the profile steps
+  /// follow only if the server still lists them.
+  void _afterOnboarding() {
+    setState(() => _state = _GateState.loading);
+    _check();
   }
 
   @override
@@ -127,20 +156,21 @@ class _AgoraGateState extends State<AgoraGate> {
       setState(() => _state = _GateState.loading);
       _check();
     }),
-    _GateState.onboarding => OnboardingFlow(needsAdultConfirm: _needsAdult,
-      onDone: () => setState(() => _state = _GateState.ready)),
+    _GateState.onboarding => OnboardingFlow(key: ValueKey(_needsAdult), needsAdultConfirm: _needsAdult,
+      onAgeConfirmed: _afterOnboarding, onDone: _afterOnboarding),
     _GateState.ready => AgoraShell(chats: widget.chats),
-    _GateState.error => Scaffold(body: Center(child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text('Could not reach Agora: $_error', textAlign: TextAlign.center),
-        const SizedBox(height: 12),
-        FilledButton(onPressed: () {
+    // No way past this screen without a working account: every tab needs it.
+    _GateState.error => Scaffold(body: SafeArea(child: Column(children: [
+      Expanded(child: AgoraErrorState(error: _error ?? '', title: "Couldn't open Agora",
+        onRetry: () {
           setState(() => _state = _GateState.loading);
           _check();
-        }, child: const Text('Try again')),
-        TextButton(onPressed: () => setState(() => _state = _GateState.ready),
-          child: const Text('Continue to chats')),
-      ])))),
+        })),
+      if (_services?.tokens.interactive ?? false) Padding(padding: const EdgeInsets.only(bottom: 16),
+        child: TextButton(onPressed: () async {
+          await signOutAndWipe(_services!);
+          if (mounted) setState(() => _state = _GateState.signIn);
+        }, child: const Text('Sign out'))),
+    ]))),
   };
 }

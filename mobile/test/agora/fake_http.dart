@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:zulip/agora/api/agora_client.dart';
+import 'package:zulip/agora/api/agora_models.dart' show ChatSession;
 import 'package:zulip/agora/api/json_http.dart';
 import 'package:zulip/agora/api/mastodon.dart';
 import 'package:zulip/agora/auth/device_wipe.dart';
@@ -72,9 +73,23 @@ class FakeChatSessions implements ChatSessions {
   int signOuts = 0;
   final Set<String> accounts = {};
 
+  /// Whether the phone already holds the member's chat account (most tests: yes).
+  bool connected = true;
+  final List<ChatSession> added = [];
+
   @override
   Future<void> signOutAll() async {
     signOuts++;
     accounts.clear();
+    connected = false;
+  }
+
+  @override
+  Future<bool> hasAccount() async => connected;
+
+  @override
+  Future<void> add(ChatSession session) async {
+    added.add(session);
+    connected = true;
   }
 }

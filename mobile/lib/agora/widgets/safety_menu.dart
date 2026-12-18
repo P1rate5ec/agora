@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../screens/profile.dart' show ReportDialog;
 import '../services.dart';
 import 'loader.dart';
+import 'errors.dart';
 
 /// Asks for a reason and files `POST /v1/moderation/reports`.
 /// [kind] is one of `reportKinds` (moderation/router.py ReportIn).
@@ -17,7 +18,7 @@ Future<void> reportContent(BuildContext context, {required String kind,
       reason: r.$1, details: r.$2);
     if (context.mounted) showAgoraSnack(context, 'Report sent to moderators');
   } catch (e) {
-    if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+    if (context.mounted) showAgoraError(context, e);
   }
 }
 
@@ -37,7 +38,7 @@ Future<void> confirmBlock(BuildContext context, String name,
     await block();
     if (context.mounted) showAgoraSnack(context, 'Blocked');
   } catch (e) {
-    if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+    if (context.mounted) showAgoraError(context, e);
   }
 }
 

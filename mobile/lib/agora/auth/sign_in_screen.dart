@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services.dart';
 import '../widgets/agora_mark.dart';
+import '../widgets/errors.dart';
 
 /// Shown when Keycloak mode has no saved session. One button opens the
 /// system browser (authorization code + PKCE, `agora-mobile` client).
@@ -24,7 +25,7 @@ class _SignInScreenState extends State<SignInScreen> {
       await AgoraScope.of(context).tokens.signIn();
       if (mounted) widget.onSignedIn();
     } catch (e) {
-      if (mounted) setState(() => _error = 'Sign-in did not complete. ($e)');
+      if (mounted) setState(() => _error = "Sign-in didn't finish. ${friendlyError(e)}");
     } finally {
       if (mounted) setState(() => _busy = false);
     }

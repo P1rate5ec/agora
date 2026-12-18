@@ -9,6 +9,7 @@ import '../widgets/loader.dart';
 import '../widgets/safety_menu.dart';
 import 'profile.dart';
 import '../widgets/agora_glyph.dart';
+import '../widgets/errors.dart';
 
 /// My groups (`GET /v1/groups`). Group chat itself happens in Chats (Zulip).
 class GroupsScreen extends StatelessWidget {
@@ -84,7 +85,7 @@ class GroupDetailScreen extends StatelessWidget {
                 try {
                   await api.setGroupAiPolicy(g.id, p);
                 } catch (e) {
-                  if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+                  if (context.mounted) showAgoraError(context, e);
                 }
                 await reload();
               }),
@@ -124,7 +125,7 @@ class GroupDetailScreen extends StatelessWidget {
                     await api.openBotDm(b.id);
                     if (context.mounted) showAgoraSnack(context, 'Conversation with ${b.name} is open in Chats.');
                   } catch (e) {
-                    if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+                    if (context.mounted) showAgoraError(context, e);
                   }
                 },
                 child: Text('Message', semanticsLabel: 'Message ${b.name}'))),
@@ -137,7 +138,7 @@ class GroupDetailScreen extends StatelessWidget {
                   await api.leaveGroup(g.id);
                   if (context.mounted) Navigator.pop(context);
                 } catch (e) {
-                  if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+                  if (context.mounted) showAgoraError(context, e);
                 }
               }),
           ]));
@@ -174,7 +175,7 @@ class _GroupAssistantScreenState extends State<GroupAssistantScreen> {
       setState(() => _log[_log.length - 1] = (asked, a));
     } catch (e) {
       setState(() => _log[_log.length - 1] =
-        (asked, AssistantAnswer(answer: 'Failed: $e', label: 'error')));
+        (asked, AssistantAnswer(answer: friendlyError(e), label: 'error')));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

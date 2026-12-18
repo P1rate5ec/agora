@@ -1,14 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../api/json_http.dart';
 import '../api/questions.dart';
 import '../theme.dart';
+import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 
 /// Small pieces shared by the Questions screens (list, page, ask form).
 
-/// The server's own words for a failed call (e.g. the rule for younger members), else the error.
-String questionsError(Object e) => e is AgoraApiException ? e.message : '$e';
+/// The server's own words for a failed call when they are written for people (e.g. a community rule),
+/// else a plain-language line (widgets/errors.dart).
+String questionsError(Object e) => friendlyError(e);
 
 Future<void> showQuestionsError(BuildContext context, Object e) async {
   if (context.mounted) showAgoraSnack(context, questionsError(e));
