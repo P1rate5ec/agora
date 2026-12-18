@@ -343,6 +343,7 @@ services:
       SMTP_AUTH: ${SMTP_AUTH:-true}  # realm import: "false" for a relay without a login (the test server's mail catcher)
     volumes:
       - ./keycloak/agora-realm.json:/opt/keycloak/data/import/agora-realm.json:ro
+      - ./keycloak/themes/agora:/opt/keycloak/themes/agora:ro  # Agora Dusk sign-in theme (realm loginTheme "agora")
     networks: [edge, app, data]
 
   # ---------------------------------------------------------------- chat (Zulip)

@@ -1,0 +1,122 @@
+/* Agora Dusk for the sign-in pages (tokens mirror web/src/app/globals.css). Dusk dark by default, Dusk light when the
+   device prefers light, JetBrains Mono throughout, and no engine names or logos. Loaded after keycloak.v2's styles. */
+@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-display: swap;
+  src: url("../fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 500; font-display: swap;
+  src: url("../fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "JetBrains Mono"; font-weight: 700; font-display: swap;
+  src: url("../fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2"); }
+
+:root {
+  --ag-bg: #15111e; --ag-surface: #1d1729; --ag-text: #ebe4f7; --ag-muted: #a99cc6; --ag-border: #8a7aab;
+  --ag-primary: #bb9af7; --ag-primary-strong: #d4bcff; --ag-on-primary: #1a1326;
+  --ag-pink: #f479b8; --ag-orange: #ff9e64; --ag-green: #9ece6a; --ag-danger: #ff7a93;
+  --ag-font: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --ag-bg: #faf7fd; --ag-surface: #f2ecfa; --ag-text: #1f1730; --ag-muted: #5f5475; --ag-border: #8c7fa6;
+    --ag-primary: #6b3fc6; --ag-primary-strong: #55309f; --ag-on-primary: #ffffff;
+    --ag-pink: #b02a73; --ag-orange: #a84a0c; --ag-green: #3b7a1e; --ag-danger: #b3261e;
+    color-scheme: light;
+  }
+}
+
+/* PatternFly reads these for text, links, inputs and buttons, in both its light and dark modes. */
+:root, .pf-v5-theme-dark {
+  --pf-v5-global--FontFamily--text: var(--ag-font);
+  --pf-v5-global--FontFamily--heading: var(--ag-font);
+  --pf-v5-global--Color--100: var(--ag-text);
+  --pf-v5-global--Color--200: var(--ag-muted);
+  --pf-v5-global--BackgroundColor--100: var(--ag-surface);
+  --pf-v5-global--BackgroundColor--200: var(--ag-bg);
+  --pf-v5-global--link--Color: var(--ag-primary);
+  --pf-v5-global--link--Color--hover: var(--ag-primary-strong);
+  --pf-v5-global--primary-color--100: var(--ag-primary);
+  --pf-v5-global--primary-color--200: var(--ag-primary-strong);
+  --pf-v5-global--active-color--100: var(--ag-primary);
+  --pf-v5-global--BorderColor--100: var(--ag-border);
+  --pf-v5-global--danger-color--100: var(--ag-danger);
+  --pf-v5-global--danger-color--200: var(--ag-danger);
+  --keycloak-card-top-color: var(--ag-primary);
+}
+
+html.login-pf body, .login-pf body {
+  background: var(--ag-bg);
+  background-image: radial-gradient(60rem 30rem at 85% -10%, color-mix(in srgb, var(--ag-pink) 14%, transparent), transparent 70%),
+                    radial-gradient(50rem 30rem at -10% 110%, color-mix(in srgb, var(--ag-orange) 10%, transparent), transparent 70%);
+  background-attachment: fixed;
+  color: var(--ag-text);
+  font-family: var(--ag-font);
+}
+body, input, button, select, textarea, .pf-v5-c-button, .pf-v5-c-form-control, .pf-v5-c-title { font-family: var(--ag-font); }
+
+/* Header: the Eridian "stars" glyph above a plain wordmark. */
+#kc-header-wrapper {
+  color: var(--ag-text) !important; font-weight: 500; letter-spacing: 0.35em; text-transform: uppercase; font-size: 1.5rem;
+  display: flex; flex-direction: column; align-items: center; gap: 0.75rem; background: none;
+}
+#kc-header-wrapper::before {
+  content: ""; width: 44px; height: 51px; background: url("../img/agora-glyph.svg") center / contain no-repeat;
+}
+
+/* Card: one hairline border, small corners, no heavy shadow; a thin Dusk gradient on top. */
+.pf-v5-c-login__main {
+  background: var(--ag-surface); border: 1px solid color-mix(in srgb, var(--ag-border) 45%, transparent);
+  border-radius: 6px; box-shadow: 0 10px 30px rgb(0 0 0 / 25%); overflow: hidden;
+}
+.pf-v5-c-login__main-header { border-top: 3px solid transparent;
+  border-image: linear-gradient(90deg, var(--ag-primary), var(--ag-pink), var(--ag-orange)) 1; }
+#kc-page-title { font-weight: 500; font-size: 1.6rem; color: var(--ag-text); }
+
+/* Inputs */
+.pf-v5-c-form-control { --pf-v5-c-form-control--BackgroundColor: var(--ag-bg); border-radius: 4px; color: var(--ag-text); }
+.pf-v5-c-form-control:focus-within { outline: 2px solid var(--ag-green); outline-offset: 1px; }
+.pf-v5-c-form__label-text { color: var(--ag-text); font-weight: 500; }
+
+/* Email + password is the main way in: a solid Dusk button. */
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--ag-primary);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--ag-primary-strong);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--ag-primary-strong);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--ag-primary-strong);
+  --pf-v5-c-button--m-primary--Color: var(--ag-on-primary);
+  --pf-v5-c-button--m-primary--hover--Color: var(--ag-on-primary);
+  --pf-v5-c-button--m-primary--focus--Color: var(--ag-on-primary);
+  --pf-v5-c-button--m-primary--active--Color: var(--ag-on-primary);
+  font-weight: 700; border-radius: 4px;
+}
+.pf-v5-c-button:focus-visible { outline: 2px solid var(--ag-green); outline-offset: 2px; }
+
+/* Passkey: a quiet secondary choice under an "or" rule, so nobody mistakes it for the main button. */
+#authenticateWebAuthnButton {
+  position: relative; margin-top: 2.75rem !important; border-radius: 4px;
+  --pf-v5-c-button--m-secondary--Color: var(--ag-muted);
+  --pf-v5-c-button--m-secondary--BorderColor: color-mix(in srgb, var(--ag-border) 60%, transparent);
+  --pf-v5-c-button--m-secondary--hover--Color: var(--ag-text);
+  --pf-v5-c-button--m-secondary--hover--BorderColor: var(--ag-primary);
+  --pf-v5-c-button--after--BorderColor: color-mix(in srgb, var(--ag-border) 60%, transparent);
+}
+#authenticateWebAuthnButton::before {
+  content: "or"; position: absolute; left: 0; right: 0; top: -1.9rem; text-align: center;
+  font-size: 0.8rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ag-muted);
+  background: linear-gradient(var(--ag-muted), var(--ag-muted)) left 50% / 42% 1px no-repeat,
+              linear-gradient(var(--ag-muted), var(--ag-muted)) right 50% / 42% 1px no-repeat;
+  opacity: 0.8; pointer-events: none;
+}
+
+/* Alerts: readable, not shouting. */
+.pf-v5-c-alert { border-radius: 4px; background: color-mix(in srgb, var(--ag-danger) 8%, var(--ag-surface)); }
+.pf-v5-c-alert__title, .kc-feedback-text { font-weight: 400; }
+
+a, .pf-v5-c-button.pf-m-link { color: var(--ag-primary); }
+a:hover, .pf-v5-c-button.pf-m-link:hover { color: var(--ag-primary-strong); }
+
+/* Show/hide password button sits flush with the input. */
+.pf-v5-c-button.pf-m-control {
+  --pf-v5-c-button--m-control--BackgroundColor: var(--ag-bg);
+  --pf-v5-c-button--m-control--Color: var(--ag-muted);
+  --pf-v5-c-button--m-control--hover--Color: var(--ag-text);
+  --pf-v5-c-button--m-control--after--BorderBottomColor: var(--ag-border);
+}
