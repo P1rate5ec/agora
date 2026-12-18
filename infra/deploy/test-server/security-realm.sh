@@ -64,6 +64,9 @@ kc update realms/$R -b '{"webAuthnPolicyPasswordlessRpEntityName":"Agora","webAu
   "webAuthnPolicyPasswordlessUserVerificationRequirement":"required","webAuthnPolicyPasswordlessRequireResidentKey":"Yes",
   "webAuthnPolicyPasswordlessAttestationConveyancePreference":"none","webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister":true,
   "webAuthnPolicyPasswordlessPasskeysEnabled":true}'
+# Agora Dusk sign-in pages (infra/keycloak/themes/agora, mounted by docker-compose.yml). The realm import only runs on a
+# fresh database, so an existing realm is switched here. Keycloak must have been (re)created with the theme mounted.
+kc update realms/$R -s loginTheme=agora
 kc update events/config -r $R -b '{"eventsEnabled":true,"eventsExpiration":604800,"eventsListeners":["jboss-logging"],
   "enabledEventTypes":["REGISTER","LOGIN","LOGIN_ERROR","UPDATE_EMAIL","VERIFY_EMAIL","DELETE_ACCOUNT","UPDATE_PROFILE",
   "IDENTITY_PROVIDER_LINK_ACCOUNT","UPDATE_TOTP","REMOVE_TOTP","UPDATE_CREDENTIAL","REMOVE_CREDENTIAL","UPDATE_PASSWORD"]}'

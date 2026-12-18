@@ -2,6 +2,7 @@
   "realm": "agora",
   "enabled": true,
   "displayName": "Agora",
+  "loginTheme": "agora",
   "registrationAllowed": true,
   "registrationEmailAsUsername": false,
   "loginWithEmailAllowed": true,
