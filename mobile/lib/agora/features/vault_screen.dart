@@ -10,6 +10,7 @@ import '../widgets/loader.dart';
 import 'features_client.dart';
 import 'vault_key_change.dart';
 import '../widgets/agora_glyph.dart';
+import '../widgets/errors.dart';
 
 /// Idea Vault: list, create, open. Content is encrypted on the phone;
 /// the server only gets ciphertext plus a SHA-256 that is sealed with a
@@ -127,7 +128,7 @@ class _NewVaultEntryScreenState extends State<NewVaultEntryScreen> {
       await features.createVaultEntry(enc.body);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) showAgoraSnack(context, 'Could not save: $e');
+      if (mounted) showAgoraError(context, e, doing: 'save');
     } finally {
       if (mounted) setState(() => _busy = false);
     }

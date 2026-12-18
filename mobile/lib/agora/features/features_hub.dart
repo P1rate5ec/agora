@@ -10,6 +10,7 @@ import 'features_client.dart';
 import 'launch_features.dart';
 import 'vault_screen.dart';
 import '../widgets/agora_glyph.dart';
+import '../widgets/errors.dart';
 
 /// Entry list for the phone-first tools. Only tools whose module GET /v1/features lists are shown (third-pass N3:
 /// non-core features are switched off on the server at launch), each with its release-state label
@@ -116,7 +117,7 @@ class _OverMyShoulderScreenState extends State<OverMyShoulderScreen> {
       // switching cameras is in Jitsi's own UI.
       if (mounted) await openJitsi(context, s.url);
     } catch (e) {
-      if (mounted) showAgoraSnack(context, 'Failed: $e');
+      if (mounted) showAgoraError(context, e);
     }
   }
 
@@ -134,7 +135,7 @@ class _OverMyShoulderScreenState extends State<OverMyShoulderScreen> {
               await c.setOnCall(v ? 120 : 0);
               setState(() => _onCall = v);
             } catch (e) {
-              if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+              if (context.mounted) showAgoraError(context, e);
             }
           }),
         const Divider(),
@@ -151,7 +152,7 @@ class _OverMyShoulderScreenState extends State<OverMyShoulderScreen> {
             }
             setState(() => _reload++);
           } catch (e) {
-            if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+            if (context.mounted) showAgoraError(context, e);
           }
         }, child: const Text('Request help')),
         const SizedBox(height: 16),
@@ -162,7 +163,7 @@ class _OverMyShoulderScreenState extends State<OverMyShoulderScreen> {
             final (mine, pings) = data;
             return ListView(children: [
               for (final r in pings) ListTile(
-                leading: const AgoraGlyph('report'),
+                leading: const AgoraGlyph('aid'),
                 title: Text('${r.instrument}: ${r.problem}'),
                 subtitle: Text('Asked for help · ${r.pingStatus ?? r.state}'),
                 trailing: r.pingStatus == 'accepted' || r.youAreHelper
@@ -226,7 +227,7 @@ Future<void> askSecondOpinion(BuildContext context, {String contextKind = 'other
       contextKind: contextKind, contextId: contextId, groupId: groupId);
     if (context.mounted) showAgoraSnack(context, 'Asked. You will be notified when someone answers.');
   } catch (e) {
-    if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+    if (context.mounted) showAgoraError(context, e);
   }
 }
 
@@ -319,7 +320,7 @@ class _ColdReadScreenState extends State<ColdReadScreen> {
         if (_left <= 0) t.cancel();
       });
     } catch (e) {
-      if (mounted) showAgoraSnack(context, 'Failed: $e');
+      if (mounted) showAgoraError(context, e);
     }
   }
 
@@ -355,7 +356,7 @@ class _ColdReadScreenState extends State<ColdReadScreen> {
                 matters: _ans['matters']!.text, confused: _ans['confused']!.text);
               if (context.mounted) Navigator.pop(context);
             } catch (e) {
-              if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+              if (context.mounted) showAgoraError(context, e);
             }
           }, child: const Text('Send')),
         ],
@@ -396,7 +397,7 @@ class FrontDeskScreen extends StatelessWidget {
                   try {
                     await c.answerDeskQuestion(d.id, q.id, text);
                   } catch (e) {
-                    if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+                    if (context.mounted) showAgoraError(context, e);
                   }
                   await reload();
                 }),

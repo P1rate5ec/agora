@@ -47,7 +47,7 @@ class NotificationsScreen extends StatelessWidget {
               leading: AgoraGlyph(switch (n.source) {
                 'feed' => 'voice',
                 'chat' => 'talk',
-                _ => 'report',
+                _ => 'bell',
               }),
               title: Text(n.title,
                 style: n.read ? null : const TextStyle(fontWeight: FontWeight.bold)),

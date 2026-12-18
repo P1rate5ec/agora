@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { ACTION_GLYPHS, GLYPHS, GROUP_GLYPHS, ROUTE_GLYPHS, STATUS_GLYPHS, glyphForPath, statusGlyph } from "../glyphs";
+import { ACTION_GLYPHS, GLYPHS, GLYPH_PATHS, GROUP_GLYPHS, ROUTE_GLYPHS, STATUS_GLYPHS, glyphForPath, statusGlyph } from "../glyphs";
 import { FEATURES, NAV_GROUPS } from "../features";
 import { MAIN_NAV } from "../nav";
 import { Glyph } from "@/components/Glyph";
@@ -12,7 +12,7 @@ const source = JSON.parse(readFileSync(path.resolve(import.meta.dirname, "../../
 
 describe("glyph map", () => {
   it("matches infra/branding/glyphs.json (run infra/branding/scripts/gen-glyphs.mjs after editing it)", () => {
-    const fromTs = Object.fromEntries(Object.entries(GLYPHS).map(([k, g]) => [k, { kanji: g.kanji, en: g.en }]));
+    const fromTs = Object.fromEntries(Object.entries(GLYPHS).map(([k, g]) => [k, { icon: g.icon, en: g.en }]));
     expect(fromTs).toEqual(source.glyphs);
     expect(ROUTE_GLYPHS).toEqual(source.routes);
     expect(GROUP_GLYPHS).toEqual(source.groups);
@@ -21,8 +21,8 @@ describe("glyph map", () => {
   });
 
   // S8 (design review 2026-12-12): one glyph per meaning. A nav destination, the search and tools pages, an action
-  // (like, report, block, content warning...) and a settings section must never share a kanji with a different
-  // meaning; a tool page must not reuse a destination's or an action's kanji either. Same meaning, same kanji is fine:
+  // (like, report, block, content warning...) and a settings section must never share an icon with a different
+  // meaning; a tool page must not reuse a destination's or an action's icon either. Same meaning, same icon is fine:
   // the settings section about a destination (Feed and AI = Home, Notifications = Alerts, Help = Help) says so here.
   const SAME_MEANING: Record<string, string> = {
     "settings.feed": "/home", "settings.notifications": "/notifications", "settings.help": "/help", discuss: "/chats", compose: "edit",
@@ -37,7 +37,7 @@ describe("glyph map", () => {
     for (const n of MAIN_NAV) add(n.href, ROUTE_GLYPHS[n.href]);
     for (const h of ["/search", "/tools"]) add(h, ROUTE_GLYPHS[h]);
     for (const [k, g] of Object.entries(ACTION_GLYPHS)) add(k, g);
-    const clashes = [...owners].filter(([, m]) => m.size > 1).map(([g, m]) => `${GLYPHS[g as keyof typeof GLYPHS].kanji} (${g}): ${[...m].join(", ")}`);
+    const clashes = [...owners].filter(([, m]) => m.size > 1).map(([g, m]) => `${GLYPHS[g as keyof typeof GLYPHS].icon} (${g}): ${[...m].join(", ")}`);
     expect(clashes, "one glyph per meaning (edit infra/branding/glyphs.json)").toEqual([]);
     const taken = new Set(owners.keys());
     const toolClashes = FEATURES.map((f) => `/${f.slug}`).filter((h) => taken.has(ROUTE_GLYPHS[h]!))
@@ -45,10 +45,34 @@ describe("glyph map", () => {
     expect(toolClashes, "a tool reuses a destination's or an action's glyph").toEqual([]);
   });
 
-  it("uses each kanji once, one character each", () => {
-    const ks = Object.values(GLYPHS).map((g) => g.kanji);
-    expect(new Set(ks).size).toBe(ks.length);
-    for (const k of ks) expect([...k]).toHaveLength(1);
+  it("uses each icon once, and every icon has path data", () => {
+    const icons = Object.values(GLYPHS).map((g) => g.icon);
+    expect(new Set(icons).size).toBe(icons.length);
+    for (const [k, shapes] of Object.entries(GLYPH_PATHS)) {
+      expect(shapes.length, k).toBeGreaterThan(0);
+      for (const s of shapes) expect(s.d, k).toMatch(/^[Mm]/);
+    }
+  });
+
+  // The founder (2026-12-18): no kanji, kana or other CJK characters as icons or decoration anywhere in the app.
+  // Only the motto (アイデアの自由市場, his choice) may use Japanese.
+  it("has no kanji or kana outside the motto", () => {
+    const cjk = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;
+    const root = path.resolve(import.meta.dirname, "../..");
+    const offenders: string[] = [];
+    const walk = (dir: string) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const f = path.join(dir, e.name);
+        if (e.isDirectory()) { if (e.name !== "__tests__") walk(f); continue; }
+        if (!/\.(tsx?|css)$/.test(e.name)) continue;
+        readFileSync(f, "utf8").split("\n").forEach((line, i) => {
+          if (!cjk.test(line) || line.includes("MOTTO") || /^\s*(\/\/|\/?\*)/.test(line)) return;
+          offenders.push(`${path.relative(root, f)}:${i + 1}`);
+        });
+      }
+    };
+    walk(root);
+    expect(offenders).toEqual(["components/CodePrefs.tsx:8"]);
   });
 
   it("covers every main nav item, tool and tools group", () => {
@@ -67,26 +91,30 @@ describe("glyph map", () => {
 });
 
 describe("Glyph", () => {
-  it("is decorative by default and inherits colour", () => {
+  it("draws a decorative Material icon in the text colour, with no text", () => {
     const { container } = render(<Glyph k="seek" />);
     const el = container.querySelector(".glyph")!;
+    expect(el.tagName.toLowerCase()).toBe("svg");
     expect(el).toHaveAttribute("aria-hidden", "true");
-    expect(el).toHaveAttribute("lang", "ja");
-    expect(el.textContent).toBe("探");
+    expect(el).toHaveAttribute("data-icon", "explore");
+    expect(el).toHaveAttribute("viewBox", "0 0 24 24");
+    expect(el.querySelectorAll("path").length).toBeGreaterThan(0);
+    expect(el.textContent).toBe("");
     expect(el.getAttribute("style")).toBeNull();
   });
 
   it("gives a labelled glyph an accessible name and a title", () => {
     render(<Glyph k="key" label="Privacy" size="lg" />);
     expect(screen.getByText("Privacy")).toHaveClass("sr-only");
-    expect(screen.getByTitle("鍵: key")).toHaveClass("glyph-lg");
+    expect(screen.getByTitle("Privacy")).toHaveClass("glyph-lg");
   });
 
-  it("prefixes known statuses and shows an empty state with a faint kanji", () => {
+  it("prefixes known statuses with an icon and shows an empty state with a faint icon", () => {
     const { container } = render(<><StatusTag status="pending" /><StatusTag status="odd_one" /><EmptyState /></>);
-    expect(screen.getByText("pending").textContent).toBe("待pending");
+    expect(screen.getByText("pending").querySelector("svg.glyph")).toHaveAttribute("data-icon", "hourglass_empty");
+    expect(screen.getByText("pending").textContent).toBe("pending");
     expect(screen.getByText("odd one").querySelector(".glyph")).toBeNull();
-    expect(container.querySelector(".empty-glyph")?.textContent).toBe("空");
+    expect(container.querySelector(".empty-glyph")?.getAttribute("data-icon")).toBe("inbox");
     expect(screen.getByText("Nothing here yet.")).toBeInTheDocument();
   });
 });

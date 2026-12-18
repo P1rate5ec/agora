@@ -68,7 +68,7 @@ export function PageHeader({ title, subtitle, actions, topBarTitle, showTitleOnP
   );
 }
 
-/** Empty state: a large faint kanji (空, empty, unless the caller picks one), an optional title, a short line of
+/** Empty state: a large faint icon (empty, unless the caller picks one), an optional title, a short line of
  * text and up to two actions (redesign 5.1). The kit's EmptyState (components/kit) with the old prop names. */
 export function EmptyState({ text = "Nothing here yet.", k = "empty", title, actions, compact, children }: {
   text?: string; k?: GlyphName; title?: ReactNode; actions?: StateAction[]; compact?: boolean; children?: ReactNode;
@@ -76,13 +76,13 @@ export function EmptyState({ text = "Nothing here yet.", k = "empty", title, act
   return <KitEmpty glyph={k} title={title} text={text} actions={actions} compact={compact}>{children}</KitEmpty>;
 }
 
-/** A status chip with a small glyph prefix when the status is a known word (pending 待, accepted 承, declined 否...). */
+/** A status chip with a small glyph prefix when the status is a known word (pending, accepted, declined...). */
 export function StatusTag({ status, label }: { status: string; label?: string }) {
   const k = statusGlyph(status);
   return <span className="tag tag-status">{k && <Glyph k={k} size="sm" />}{label ?? status.replace(/_/g, " ")}</span>;
 }
 
-/** Ryoku-style feature row: columns split by hairline verticals, each led by a bold kanji, a heading, then dim text. */
+/** Ryoku-style feature row: columns split by hairline verticals, each led by an icon, a heading, then dim text. */
 export function GlyphColumns({ items, label }: { items: { k: GlyphName; title: ReactNode; body?: ReactNode; href?: string }[]; label?: string }) {
   return (
     <ul className="gcols" aria-label={label}>

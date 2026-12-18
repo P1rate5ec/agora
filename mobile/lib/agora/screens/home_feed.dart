@@ -6,6 +6,7 @@ import '../api/mastodon.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/safety_menu.dart';
+import '../widgets/errors.dart';
 
 /// Home feed, read only through Agora's API (`GET /v1/feed/home`, the same as the web), so
 /// the member's blocks, mutes and muted words apply on the phone too (audit N18). New posts
@@ -37,7 +38,7 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       final ok = await launchUrl(url, mode: LaunchMode.externalApplication);
       if (!ok && mounted) showAgoraSnack(context, 'Could not open $url');
     } catch (e) {
-      if (mounted) showAgoraSnack(context, 'Could not connect the feed: $e');
+      if (mounted) showAgoraError(context, e, doing: 'connect your feed');
     }
   }
 
@@ -83,7 +84,7 @@ Future<bool> ensureFeedToken(BuildContext context) async {
     await mt.signIn();
     return true;
   } catch (e) {
-    if (context.mounted) showAgoraSnack(context, 'Could not connect the feed: $e');
+    if (context.mounted) showAgoraError(context, e, doing: 'connect your feed');
     return false;
   }
 }
@@ -118,7 +119,7 @@ class _StatusTileState extends State<StatusTile> {
         });
       }
     } catch (e) {
-      if (mounted) showAgoraSnack(context, 'Failed: $e');
+      if (mounted) showAgoraError(context, e);
     }
   }
 
@@ -153,7 +154,7 @@ class _StatusTileState extends State<StatusTile> {
                 await api.agora.discussPost(s.id);
                 if (context.mounted) showAgoraSnack(context, 'Discussion group opened in Chats');
               } catch (e) {
-                if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+                if (context.mounted) showAgoraError(context, e);
               }
             }),
           SafetyMenu(name: s.label,
@@ -213,7 +214,7 @@ class _ComposeSheetState extends State<ComposeSheet> {
     } catch (e) {
       if (mounted) {
         setState(() => _sending = false);
-        showAgoraSnack(context, 'Could not post: $e');
+        showAgoraError(context, e, doing: 'post');
       }
     }
   }

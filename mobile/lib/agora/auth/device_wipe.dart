@@ -1,8 +1,12 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import 'package:drift/drift.dart' show Value;
+
 import '../../model/actions.dart' show logOutAccount;
 import '../../model/binding.dart';
+import '../../model/database.dart' show AccountsCompanion, AccountAlreadyExistsException;
+import '../api/agora_models.dart' show ChatSession;
 import '../../model/settings.dart' show IntGlobalSetting;
 import '../services.dart';
 import '../vault/vault_keys.dart';
@@ -12,10 +16,53 @@ abstract class ChatSessions {
   /// Logs out every chat account here: unregisters its push device on the chat server,
   /// removes its notifications, deletes its stored API key and cached data.
   Future<void> signOutAll();
+
+  /// Whether this phone already holds a chat account (the member's, after [claimDeviceFor]); makes it
+  /// the one the Chats tab opens.
+  Future<bool> hasAccount();
+
+  /// Stores the member's chat account from `POST /v1/chat/session` and makes it the one Chats opens.
+  Future<void> add(ChatSession session);
 }
 
 /// Zulip's own global store (drift database with the accounts and their API keys).
 class ZulipChatSessions implements ChatSessions {
+  @override
+  Future<bool> hasAccount() async {
+    final store = await ZulipBinding.instance.getGlobalStore();
+    if (store.accounts.isEmpty) return false;
+    if (store.lastVisitedAccount == null) await store.setLastVisitedAccount(store.accounts.first.id);
+    return true;
+  }
+
+  @override
+  Future<void> add(ChatSession session) async {
+    final store = await ZulipBinding.instance.getGlobalStore();
+    final settings = await store.fetchServerSettings(session.realmUrl);
+    int id;
+    try {
+      id = await store.insertAccount(AccountsCompanion.insert(
+        realmUrl: settings.realmUrl,
+        realmName: Value(settings.realmName),
+        realmIcon: Value(settings.realmIcon),
+        email: session.email,
+        apiKey: session.apiKey,
+        userId: session.userId,
+        zulipFeatureLevel: settings.zulipFeatureLevel,
+        zulipVersion: settings.zulipVersion,
+        zulipMergeBase: Value(settings.zulipMergeBase),
+        possibleLegacyPushToken: const Value(false)));
+    } on AccountAlreadyExistsException {
+      // Same account stored before (e.g. its key was replaced on the server): refresh its key.
+      final existing = store.accounts.firstWhere((a) =>
+        a.realmUrl.origin == settings.realmUrl.origin && a.userId == session.userId);
+      await store.updateAccount(existing.id,
+        AccountsCompanion(email: Value(session.email), apiKey: Value(session.apiKey)));
+      id = existing.id;
+    }
+    await store.setLastVisitedAccount(id);
+  }
+
   @override
   Future<void> signOutAll() async {
     final store = await ZulipBinding.instance.getGlobalStore();

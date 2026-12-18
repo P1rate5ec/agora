@@ -87,3 +87,13 @@ def retry(p: Principal = MEMBER, db: Session = DB) -> dict[str, Any]:
     """Retry a failed or stuck chat set-up. Runs after commit / on the worker's next pass, never in this request."""
     channels = {g.zulip_channel_id for g in service.groups_of(db, p.user_id) if g.zulip_channel_id}
     return status.retry(db, p.user_id, channels)
+
+
+@router.post("/session")
+def chat_session(response: Response, p: Principal = MEMBER, db: Session = DB) -> dict[str, Any]:
+    """The member's own chat key for the Agora phone app (session.py): {realm_url, email, user_id, api_key}.
+    409 while the chat account is being set up, 503 when this server cannot hand out chat keys, 429 when rate-limited."""
+    _private(response)
+    from . import session
+
+    return session.mobile_session(db, p.user_id)

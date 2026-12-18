@@ -1,0 +1,53 @@
+"""The member's own chat-engine API key, for the Agora phone app's Chats tab (one Agora sign-in, no second login).
+
+The engine's JWT key fetch (`POST /api/v1/jwt/fetch_api_key`, Zulip 7.0+, feature level 160) answers a member's API
+key for a short-lived HS256 token signed with a secret shared with the engine: `AGORA_CHAT_JWT_KEY` here, the realm's
+entry in `JWT_AUTH_KEYS` on the engine (infra: SETTING_JWT_AUTH_KEYS + SECRETS_jwt_auth_key). The address in the token
+is the account's delivery e-mail, read by id with the realm admin key, so a changed or plus-addressed e-mail still
+resolves to the account Agora created. The key is returned to the member it belongs to and never stored or logged.
+[UNVERIFIED live until the engine has JWT_AUTH_KEYS]
+"""
+from __future__ import annotations
+
+import os
+import time
+from typing import Any
+
+import httpx
+import jwt
+
+from .http import BridgeError
+
+TOKEN_TTL_SECONDS = 60
+
+
+def jwt_key() -> str:
+    return os.environ.get("AGORA_CHAT_JWT_KEY", "").strip()
+
+
+class MemberKeys:
+    """Needs `_call`, `_admin_client`, `_transport` and `base_url` from `ZulipBridge`."""
+
+    def member_api_key(self, zulip_user_id: str) -> dict[str, Any]:
+        """{email, api_key, user_id} for the chat account `zulip_user_id`. Raises BridgeError (503 when the shared
+        key is not configured; the engine's status otherwise)."""
+        key = jwt_key()
+        if len(key) < 32:
+            raise BridgeError("zulip member_api_key", 503, "AGORA_CHAT_JWT_KEY is not set (32+ characters)")
+        uid = int(zulip_user_id)
+        user = self._call("GET", f"/users/{uid}", client=self._admin_client).get("user") or {}  # type: ignore[attr-defined]
+        email = str(user.get("delivery_email") or user.get("email") or "")
+        if not email or not user.get("is_active", True):
+            raise BridgeError("zulip member_api_key", 404, "chat account missing or deactivated")
+        now = int(time.time())
+        token = jwt.encode({"email": email, "iat": now, "exp": now + TOKEN_TTL_SECONDS}, key, algorithm="HS256")
+        base, transport = self.base_url, self._transport  # type: ignore[attr-defined]
+        with httpx.Client(base_url=f"{base}/api/v1", transport=transport, timeout=15.0) as anon:
+            resp = anon.post("/jwt/fetch_api_key", data={"token": token, "include_profile": "true"})
+        body: dict[str, Any] = resp.json() if resp.content else {}
+        if resp.status_code >= 400 or body.get("result") != "success":
+            raise BridgeError("zulip POST /jwt/fetch_api_key", resp.status_code, str(body.get("msg", ""))[:200])
+        got = int((body.get("user") or {}).get("user_id", -1))
+        if got != uid:  # the engine resolved the address to someone else: never hand that key out
+            raise BridgeError("zulip member_api_key", 409, "engine answered for a different account")
+        return {"email": str(body["email"]), "api_key": str(body["api_key"]), "user_id": uid}

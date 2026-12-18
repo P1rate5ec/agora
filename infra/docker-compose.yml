@@ -110,8 +110,12 @@ x-agora-bridges: &agora-bridges
   # Applying needs AGORA_ZULIP_ADMIN_* to be an organization OWNER (infra/zulip/README.md).
   AGORA_ZULIP_REALM_APPLY: ${AGORA_ZULIP_REALM_APPLY:-1}
   AGORA_CHAT_SAFETY_ENFORCE: ${AGORA_CHAT_SAFETY_ENFORCE:-strict}
-  # The chat web app as members' browsers reach it (chat/links.py deep links).
+  # The chat web app as members' browsers reach it (chat/links.py deep links), also the phone app's chat address.
   AGORA_CHAT_PUBLIC_URL: ${AGORA_CHAT_PUBLIC_URL:-${PUBLIC_SCHEME}://chat.${DOMAIN}}
+  # Signs the short-lived token the chat engine trades for a member's own chat key (chat/session.py,
+  # bridge/zulip_member_keys.py); the same value is the engine's JWT_AUTH_KEYS entry below. Empty = the phone app
+  # cannot open Chats (503 with a plain message).
+  AGORA_CHAT_JWT_KEY: ${AGORA_CHAT_JWT_KEY:-}
   # Home "For you" ranking (feed/foryou): classic = the launch ranker (default); personal = the personalised
   # pipeline with "Why this post?" (docs/feed/for-you-design.md). Switch back at any time; no data is lost.
   AGORA_FEED_FOR_YOU: ${AGORA_FEED_FOR_YOU:-classic}
@@ -421,6 +425,11 @@ services:
       SECRETS_redis_password: ${ZULIP_REDIS_PASSWORD}
       SECRETS_secret_key: ${ZULIP_SECRET_KEY}
       SECRETS_social_auth_oidc_secret: ${KC_ZULIP_CLIENT_SECRET}
+      # Agora's phone app: the api trades a 60-second HS256 token for the member's own chat key
+      # (POST /api/v1/jwt/fetch_api_key). Key per realm subdomain; Agora's chat realm is the root ("").
+      SECRETS_jwt_auth_key: ${AGORA_CHAT_JWT_KEY:-}
+      SETTING_JWT_AUTH_KEYS: >-
+        {"": {"key": get_secret("jwt_auth_key"), "algorithms": ["HS256"]}}
       # Single sign-on through Keycloak, same Agora account as the feed engine and the app. docker-zulip writes
       # ZULIP_AUTH_BACKENDS into AUTHENTICATION_BACKENDS and SETTING_SOCIAL_AUTH_OIDC_ENABLED_IDPS as a raw Python
       # dict (checked in the docker-zulip 11.6 entrypoint; 12.x unverified, see docs/DEFECTS.md LIVE-022). The

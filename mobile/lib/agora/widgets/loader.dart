@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'errors.dart';
+
 /// FutureBuilder with a spinner, an error-and-retry state and pull-to-refresh.
 class AgoraLoader<T> extends StatefulWidget {
   const AgoraLoader({super.key, required this.load, required this.builder});
@@ -33,13 +35,7 @@ class _AgoraLoaderState<T> extends State<AgoraLoader<T>> {
           return const Center(child: CircularProgressIndicator());
         }
         if (snap.hasError) {
-          return Center(child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('Could not load: ${snap.error}', textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              FilledButton(onPressed: _reload, child: const Text('Try again')),
-            ])));
+          return AgoraErrorState(error: snap.error!, onRetry: _reload);
         }
         return RefreshIndicator(
           onRefresh: _reload,

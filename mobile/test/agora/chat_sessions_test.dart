@@ -1,6 +1,7 @@
 import 'package:checks/checks.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zulip/agora/api/agora_models.dart';
 import 'package:zulip/agora/auth/device_wipe.dart';
 import 'package:zulip/model/settings.dart';
 import 'package:zulip/notifications/receive.dart';
@@ -33,4 +34,51 @@ void main() {
     check(global.lastVisitedAccount).isNull();
     check(global.settings.getInt(IntGlobalSetting.lastVisitedAccountId)).isNull();
   }));
+
+  test('ZulipChatSessions.add stores the member\'s chat account and opens it', () async {
+    addTearDown(testBinding.reset);
+    final global = testBinding.globalStore;
+    final settings = eg.serverSettings();
+    global.useCachedApiConnections = true;
+    global.apiConnection(realmUrl: settings.realmUrl, zulipFeatureLevel: null)
+      .prepare(json: settings.toJson());
+    check(await ZulipChatSessions().hasAccount()).isFalse();
+
+    await ZulipChatSessions().add(ChatSession(realmUrl: settings.realmUrl,
+      email: 'user7@chat.test', userId: 7, apiKey: 'KEY'));
+
+    final account = global.accounts.single;
+    check(account.realmUrl).equals(settings.realmUrl);
+    check(account.userId).equals(7);
+    check(account.email).equals('user7@chat.test');
+    check(account.apiKey).equals('KEY');
+    check(global.lastVisitedAccount?.id).equals(account.id);
+    check(await ZulipChatSessions().hasAccount()).isTrue();
+  });
+
+  test('ZulipChatSessions.add refreshes the key of an account already on the phone', () async {
+    addTearDown(testBinding.reset);
+    final global = testBinding.globalStore;
+    await global.add(eg.selfAccount, eg.initialSnapshot());
+    final settings = eg.serverSettings(realmUrl: eg.selfAccount.realmUrl);
+    global.useCachedApiConnections = true;
+    global.apiConnection(realmUrl: settings.realmUrl, zulipFeatureLevel: null)
+      .prepare(json: settings.toJson());
+
+    await ZulipChatSessions().add(ChatSession(realmUrl: settings.realmUrl,
+      email: eg.selfAccount.email, userId: eg.selfAccount.userId, apiKey: 'NEWKEY'));
+
+    check(global.accounts.single.apiKey).equals('NEWKEY');
+    check(global.lastVisitedAccount?.id).equals(eg.selfAccount.id);
+  });
+
+  test('hasAccount picks the stored account when none was opened last', () async {
+    addTearDown(testBinding.reset);
+    final global = testBinding.globalStore;
+    await global.add(eg.selfAccount, eg.initialSnapshot());
+    await global.settings.setInt(IntGlobalSetting.lastVisitedAccountId, null);
+    check(global.lastVisitedAccount).isNull();
+    check(await ZulipChatSessions().hasAccount()).isTrue();
+    check(global.lastVisitedAccount?.id).equals(eg.selfAccount.id);
+  });
 }

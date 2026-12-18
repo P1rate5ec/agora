@@ -20,6 +20,7 @@ from agora.core.config import get_settings
 
 from .http import BridgeError, error_detail
 from .zulip_conversations import ConversationReads
+from .zulip_member_keys import MemberKeys
 
 log = logging.getLogger("agora.bridge.zulip")
 
@@ -42,7 +43,7 @@ def channel_name(group_name: str, suffix: str | None = None) -> str:
     return slug + tail
 
 
-class ZulipBridge(ConversationReads):
+class ZulipBridge(ConversationReads, MemberKeys):
     def __init__(self, base_url: str, bot_email: str, api_key: str, transport: httpx.BaseTransport | None = None,
                  admin_auth: tuple[str, str] | None = None):
         self.base_url = base_url.rstrip("/")

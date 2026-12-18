@@ -19,7 +19,7 @@ export function ActionList({ children, radio = false, label, className }: {
   return <ul role="list" aria-label={label} className={cls}>{children}</ul>;
 }
 
-/** One row. Action rows: a button (`onClick`) or a link (`href`), optional kanji, `danger` in red, `hint` read to screen
+/** One row. Action rows: a button (`onClick`) or a link (`href`), optional icon, `danger` in red, `hint` read to screen
  * readers only. In a `radio` list: `checked` marks the chosen row. `trailing` adds something at the row's end. */
 export function ActionItem({ children, glyph, href, onClick, danger = false, hint, label, checked, pressed, expanded, trailing, disabled, className }: {
   children: ReactNode; glyph?: GlyphName; href?: string; onClick?: () => void; danger?: boolean; hint?: string; label?: string;

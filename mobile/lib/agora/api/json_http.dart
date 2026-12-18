@@ -20,6 +20,9 @@ class AgoraApiException implements Exception {
 
   bool get isUnauthorized => statusCode == 401;
 
+  /// The account has not passed the sign-up age check (services/agora/core/auth.py AGE_CHECK_DETAIL).
+  bool get isAgeCheckRequired => statusCode == 403 && message.startsWith('finish the age check first');
+
   @override
   String toString() => 'AgoraApiException($statusCode): $message';
 }
@@ -34,6 +37,10 @@ class JsonHttp {
   final Uri baseUrl;
   final TokenProvider tokens;
   final http.Client _client;
+
+  /// Called when the server answers that this account has not passed the sign-up age check
+  /// (403 "finish the age check first"), so the app can show the age step (app.dart).
+  void Function()? onAgeCheckRequired;
 
   Uri url(String path, [Map<String, Object?>? query]) {
     final base = baseUrl.toString().replaceAll(RegExp(r'/+$'), '');
@@ -65,7 +72,9 @@ class JsonHttp {
       resp = await _once(method, path, body, query);
     }
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      throw AgoraApiException(resp.statusCode, _errorMessage(resp), _errorDetail(resp));
+      final error = AgoraApiException(resp.statusCode, _errorMessage(resp), _errorDetail(resp));
+      if (error.isAgeCheckRequired) onAgeCheckRequired?.call();
+      throw error;
     }
     if (resp.body.isEmpty) return null;
     return jsonDecode(utf8.decode(resp.bodyBytes));

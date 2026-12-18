@@ -12,7 +12,7 @@ function ActionButton({ a, primary }: { a: StateAction; primary: boolean }) {
     : <button type="button" className={cls} onClick={a.onClick}>{a.label}</button>;
 }
 
-/** Designed empty state (redesign 5.1): a faint kanji, a short title, one or two lines of guidance and up to two
+/** Designed empty state (redesign 5.1): a faint icon, a short title, one or two lines of guidance and up to two
  * actions (the first is primary). `compact` for inside cards and lists. */
 export function EmptyState({ glyph = "empty", title, text, actions = [], compact = false, children }: {
   glyph?: GlyphName; title?: ReactNode; text?: ReactNode; actions?: StateAction[]; compact?: boolean; children?: ReactNode;

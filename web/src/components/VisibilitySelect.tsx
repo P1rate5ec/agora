@@ -7,7 +7,7 @@ import { BottomSheet } from "./kit";
 import { Glyph } from "./Glyph";
 import "@/styles/profile.css";
 
-/** A kanji and a plain-language line for each level (shown on the control and in the explainer sheet). */
+/** An icon and a plain-language line for each level (shown on the control and in the explainer sheet). */
 export const VISIBILITY_INFO: Record<Visibility, { glyph: GlyphName; text: string }> = {
   public: { glyph: "open", text: "Everyone who can open your profile." },
   followers: { glyph: "voice", text: "People who follow you, and your connections." },
@@ -15,7 +15,7 @@ export const VISIBILITY_INFO: Record<Visibility, { glyph: GlyphName; text: strin
   private: { glyph: "shut", text: "Only you." },
 };
 
-/** Who-sees-this control for one profile field: the level's kanji, a native select (keyboard and screen-reader
+/** Who-sees-this control for one profile field: the level's icon, a native select (keyboard and screen-reader
  * friendly, and the phone's own picker) and an explainer sheet. `compact` hides the visible field name, for use
  * right under the field it controls; the select is then named "Who can see <label>". */
 export function VisibilitySelect({ id, label, value, onChange, compact = false, disabled = false, sheetNote, levelText }: {

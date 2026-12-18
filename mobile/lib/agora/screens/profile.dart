@@ -5,6 +5,7 @@ import '../features/features_hub.dart' show AssistsBadge;
 import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
+import '../widgets/errors.dart';
 
 /// Profile: own profile (view + edit) when [userId] is null, otherwise
 /// another person's visible profile with Block and Report.
@@ -109,7 +110,7 @@ class _OtherActions extends StatelessWidget {
               Navigator.of(context).maybePop();
             }
           } catch (e) {
-            if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+            if (context.mounted) showAgoraError(context, e);
           }
         }),
       OutlinedButton.icon(
@@ -124,7 +125,7 @@ class _OtherActions extends StatelessWidget {
               targetUserId: profile.userId, reason: r.$1, details: r.$2);
             if (context.mounted) showAgoraSnack(context, 'Report sent to moderators');
           } catch (e) {
-            if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+            if (context.mounted) showAgoraError(context, e);
           }
         }),
     ]);
@@ -205,7 +206,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         topics: splitList(_topics.text), availability: _availability.text.trim()));
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) showAgoraSnack(context, 'Could not save: $e');
+      if (mounted) showAgoraError(context, e, doing: 'save');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

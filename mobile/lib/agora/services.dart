@@ -25,7 +25,9 @@ class AgoraServices {
       features = features ?? FeaturesClient(agora.http),
       chat = chat ?? ZulipChatSessions(),
       launchFeatures = launchFeatures ?? LaunchFeatures(agora.http),
-      push = push ?? PushService(agora: agora, source: NoPushTokenSource());
+      push = push ?? PushService(agora: agora, source: NoPushTokenSource()) {
+    agora.http.onAgeCheckRequired = () => ageCheckRequired.value++;
+  }
 
   factory AgoraServices.fromConfig(AgoraConfig config, {http.Client? client}) {
     final store = SecureTokenStore();
@@ -72,6 +74,10 @@ class AgoraServices {
 
   /// Mastodon OAuth token (Keycloak mode); null when Mastodon shares [tokens] (dev mode, tests).
   final TokenProvider? mastodonTokens;
+
+  /// Bumped whenever an Agora call is refused because the age check is not done; the app gate
+  /// (app.dart) then shows the age step instead of screens that cannot load.
+  final ValueNotifier<int> ageCheckRequired = ValueNotifier(0);
 }
 
 class AgoraScope extends InheritedWidget {
