@@ -9,6 +9,7 @@ import 'screens/profile.dart';
 import 'screens/questions.dart';
 import 'screens/groups.dart';
 import 'screens/requests.dart';
+import 'screens/search.dart';
 import 'screens/settings.dart';
 import 'services.dart';
 import 'features/features_hub.dart';
@@ -89,6 +90,8 @@ class _AgoraShellState extends State<AgoraShell> {
     return Scaffold(
       // Chats brings its own app bar (Zulip's).
       appBar: title == null ? null : AppBar(title: Text(title), actions: [
+        IconButton(tooltip: 'Search', icon: const AgoraGlyph('search'),
+          onPressed: () => _push(const SearchScreen())),
         IconButton(tooltip: 'Groups', icon: const AgoraGlyph('group'),
           onPressed: () => _push(const GroupsScreen())),
         // Non-core tools are hidden at launch; shown once the server enables one (GET /v1/features).

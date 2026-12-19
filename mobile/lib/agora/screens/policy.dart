@@ -4,11 +4,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/mvp_models.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
-import 'onboarding.dart' show agoraMinimumAge;
 
 /// Community rules, how to report and block, and a safety contact
 /// (App Store Review Guideline 1.2, user-generated content). Text comes from
-/// `GET /v1/moderation/policy`; a built-in copy is shown if offline.
+/// `GET /v1/moderation/policy`; a built-in copy is shown if offline. No age is
+/// stated here: only the Terms and the Privacy policy state it.
 class ModerationPolicyScreen extends StatelessWidget {
   const ModerationPolicyScreen({super.key});
 
@@ -28,11 +28,6 @@ class ModerationPolicyScreen extends StatelessWidget {
       body: AgoraLoader<ModerationPolicy>(
         load: () => api.moderationPolicy().catchError((Object _) => fallback),
         builder: (context, p, _) => ListView(padding: const EdgeInsets.all(16), children: [
-          // Adults only for now (the founder, 2026-12-12): never state a lower age than that, even if an
-          // older server still answers 13.
-          Text('Agora is for adults ${p.minimumAge > agoraMinimumAge ? p.minimumAge : agoraMinimumAge} and over.',
-            style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 12),
           for (final line in p.summary) Padding(padding: const EdgeInsets.only(bottom: 8),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('•  '), Expanded(child: Text(line))])),

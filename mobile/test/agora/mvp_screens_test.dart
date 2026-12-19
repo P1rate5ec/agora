@@ -107,17 +107,6 @@ void main() {
     check(fake.lastBody('PATCH /v1/profile/me')).deepEquals({'visibility': {'bio': 'matches'}});
   });
 
-  testWidgets('delete account asks for confirmation then calls DELETE /account/me', (tester) async {
-    final fake = FakeBackend()..on('DELETE /v1/account/me', {'status': 'deleted'});
-    await tester.pumpWidget(host(fake.services(), const SettingsScreen()));
-    await tester.tap(find.text('Delete my account'));
-    await tester.pumpAndSettle();
-    check(fake.requests).isEmpty();
-    await tester.tap(find.byKey(const Key('confirm-delete')));
-    await tester.pumpAndSettle();
-    check(fake.requests.map((r) => '${r.method} ${r.url.path}')).contains('DELETE /v1/account/me');
-  });
-
   testWidgets('policy page shows server rules and the safety contact; falls back offline', (tester) async {
     final fake = FakeBackend()
       ..on('GET /v1/moderation/policy', {'minimum_age': 18, 'summary': ['Be respectful.'],

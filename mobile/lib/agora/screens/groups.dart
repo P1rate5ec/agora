@@ -7,6 +7,7 @@ import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/safety_menu.dart';
+import 'find_groups.dart';
 import 'profile.dart';
 import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
@@ -19,17 +20,77 @@ class GroupsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = AgoraScope.of(context).agora;
     return Scaffold(
-      appBar: AppBar(title: const Text('Groups')),
-      body: AgoraLoader<List<AgoraGroup>>(
-        load: api.myGroups,
-        builder: (context, groups, reload) => groups.isEmpty
-          ? emptyList('You are not in a group yet. Accepted requests and Discuss open groups.')
-          : ListView(children: [for (final g in groups) ListTile(
+      appBar: AppBar(title: const Text('Groups'), actions: [
+        IconButton(key: const Key('find-groups'), tooltip: 'Find groups', icon: const AgoraGlyph('search'),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => const FindGroupsScreen()))),
+      ]),
+      body: AgoraLoader<(List<AgoraGroup>, List<GroupInvite>)>(
+        load: () async {
+          final groups = await api.myGroups();
+          // Invites are a bonus row: a failure there must not hide the member's groups.
+          List<GroupInvite> invites = const [];
+          try {
+            invites = [for (final i in await api.myGroupInvites()) GroupInvite.fromJson(i)];
+          } on Exception {
+            invites = const [];
+          }
+          return (groups, invites);
+        },
+        builder: (context, data, reload) => data.$1.isEmpty && data.$2.isEmpty
+          ? emptyList('You are not in a group yet. Find a public group with the search button, or accept an invite.')
+          : ListView(children: [
+            for (final i in data.$2) GroupInviteTile(invite: i, onChanged: reload),
+            for (final g in data.$1) ListTile(
               title: Text(g.name),
               subtitle: Text('${g.memberCount} members · ${groupAiPolicies[g.aiPolicy] ?? g.aiPolicy}'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => GroupDetailScreen(groupId: g.id))))])));
+  }
+}
+
+/// A pending invite to a group (`GET /v1/groups/invites/mine`).
+class GroupInvite {
+  const GroupInvite({required this.id, this.groupName = 'a group'});
+
+  factory GroupInvite.fromJson(Map<String, Object?> j) {
+    final group = j['group'];
+    final name = j['group_name'] ?? (group is Map ? group['name'] : null);
+    return GroupInvite(id: '${j['id'] ?? ''}', groupName: name is String && name.isNotEmpty ? name : 'a group');
+  }
+
+  final String id;
+  final String groupName;
+}
+
+class GroupInviteTile extends StatelessWidget {
+  const GroupInviteTile({super.key, required this.invite, required this.onChanged});
+
+  final GroupInvite invite;
+  final Future<void> Function() onChanged;
+
+  Future<void> _answer(BuildContext context, Future<void> Function(String) call, String doing) async {
+    try {
+      await call(invite.id);
+    } catch (e) {
+      if (context.mounted) showAgoraError(context, e, doing: doing);
+    }
+    await onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final api = AgoraScope.of(context).agora;
+    return ListTile(
+      leading: const AgoraGlyph('group'),
+      title: Text('Invitation to ${invite.groupName}'),
+      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+        TextButton(key: Key('invite-decline-${invite.id}'),
+          onPressed: () => _answer(context, api.declineGroupInvite, 'decline'), child: const Text('Decline')),
+        FilledButton(key: Key('invite-accept-${invite.id}'),
+          onPressed: () => _answer(context, api.acceptGroupInvite, 'join'), child: const Text('Join')),
+      ]));
   }
 }
 

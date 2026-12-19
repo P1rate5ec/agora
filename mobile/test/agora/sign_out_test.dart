@@ -91,6 +91,8 @@ void main() {
 
   testWidgets('sign out asks first; cancel changes nothing', (tester) async {
     await tester.pumpWidget(_settings(s));
+    await tester.scrollUntilVisible(find.byKey(const Key('sign-out')), 200);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sign-out')));
     await tester.pumpAndSettle();
     expect(find.text(signOutKeepsKeyText), findsOneWidget);

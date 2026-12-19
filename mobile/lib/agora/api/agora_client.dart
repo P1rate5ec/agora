@@ -1,4 +1,5 @@
 import 'agora_models.dart';
+import 'care.dart';
 import 'feed_models.dart';
 import 'json_http.dart';
 import 'mvp_models.dart';
@@ -17,6 +18,9 @@ class AgoraClient {
   /// Questions forum (`/v1/questions`, api/questions.dart).
   late final QuestionsClient questions = QuestionsClient(http);
 
+  /// Search, safety, sessions, support and group discovery (api/care.dart).
+  late final CareClient care = CareClient(http);
+
   // ---- account ----------------------------------------------------------
 
   Future<AgoraAccount> me() async =>
@@ -32,7 +36,15 @@ class AgoraClient {
 
   Future<Json> exportMyData() async => obj(await http.post('$_v/account/export'));
 
-  Future<void> deleteAccount() => http.delete('$_v/account/me');
+  /// Schedules deletion: the account is switched off now and erased after the
+  /// grace period (30 days) unless the member keeps it. Returns the erase date.
+  Future<DateTime?> deleteAccount() async =>
+    date(obj(await http.delete('$_v/account/me'))['deletion_scheduled_at']);
+
+  /// Keeps an account that was switched off or scheduled for deletion.
+  /// `cancel-deletion` when a deletion is scheduled, else `reactivate`.
+  Future<void> keepAccount({required bool deletionScheduled}) =>
+    http.post(deletionScheduled ? '$_v/account/me/cancel-deletion' : '$_v/account/reactivate');
 
   /// Feed link status (`GET /v1/account/feed/link`): `{linked: bool, ...}`.
   Future<bool> feedLinked() async => boolean(obj(await http.get('$_v/account/feed/link'))['linked']);
