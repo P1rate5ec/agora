@@ -28,8 +28,11 @@ def authorize_agent_spend(db: Session, esc: Escalation) -> bool:
     fn = getattr(passport, "authorize_spend", None)
     if fn is None:
         return False
+    # esc.agent_id is the agent's own User id; passport keys allowances by the agent id (same mapping as escrow).
+    mapper = getattr(passport, "agent_id_for_user", None)
     try:
-        res = fn(db, esc.agent_id, esc.price_minor, "secondopinion", esc.claimed_by)
+        agent_id = (mapper(db, esc.agent_id) if mapper else None) or esc.agent_id
+        res = fn(db, agent_id, esc.price_minor, "secondopinion", esc.claimed_by)
     except Exception:
         log.exception("passport.authorize_spend failed")
         return False
