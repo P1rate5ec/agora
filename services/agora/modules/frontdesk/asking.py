@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import os
 import re
 import secrets
@@ -47,7 +48,12 @@ def min_similarity() -> float:
 
 
 def hash_ip(ip: str) -> str:
-    return hashlib.sha256(f"agora-frontdesk:{ip}".encode()).hexdigest()[:32]
+    """Keyed hash of an asker's address, for rate limits only. Keyed with a server secret (an unkeyed hash of an IPv4
+    address can be reversed by trying all four billion of them), so a copy of the table does not reveal addresses."""
+    from agora.core.config import get_settings
+
+    key = ("frontdesk-ip:" + get_settings().internal_webhook_secret).encode()
+    return hmac.new(key, ip.encode(), hashlib.sha256).hexdigest()[:32]
 
 
 def _allow(db: Session, key: str, action: str, which: str) -> bool:

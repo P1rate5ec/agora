@@ -128,7 +128,8 @@ def read_group_messages(db: Session, p: AgentPrincipal, a: dict) -> dict:
     except ImportError:
         msgs = []  # fail closed: without the consent filter an outside AI reads nothing
     return _wrap_result({"group_id": group.id, "messages": [
-        {"id": m.get("id"), "sender": m.get("sender_name"), "topic": m.get("topic"), "content": untrusted("group-message", m.get("content", ""))}
+        {"id": m.get("id"), "sender": untrusted("sender-name", m.get("sender_name") or ""),
+         "topic": untrusted("topic", m.get("topic") or ""), "content": untrusted("group-message", m.get("content", ""))}
         for m in msgs]})
 
 

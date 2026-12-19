@@ -310,3 +310,14 @@ def test_anonymous_ask_never_sends_private_notes_to_llm(client, author, desk, fa
     for call in fake_llm.calls:
         blob = call["system"] + " ".join(m["content"] for m in call["messages"])
         assert "13.56 MHz" not in blob and "PRIVATE" not in blob
+
+
+def test_ip_hash_is_keyed_with_a_server_secret():
+    import hashlib
+
+    from agora.modules.frontdesk import asking
+
+    h = asking.hash_ip("203.0.113.7")
+    assert len(h) == 32 and h == asking.hash_ip("203.0.113.7") and h != asking.hash_ip("203.0.113.8")
+    # not the old unkeyed form, which anyone could recompute for every address
+    assert h != hashlib.sha256(b"agora-frontdesk:203.0.113.7").hexdigest()[:32]
