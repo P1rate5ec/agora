@@ -3,13 +3,14 @@
 # .github/workflows/ci.yml calls this same script, so a job means the same thing in both places). docs/TESTING.md.
 #
 #   scripts/ci_local.sh                 the default set: lock-check lint services-sqlite services-postgres concurrency
-#                                       migrations web flutter e2e-mock compose
+#                                       migrations web flutter e2e-mock compose docs
 #   scripts/ci_local.sh <job> [job...]  only those jobs
 #   scripts/ci_local.sh lock            regenerate services/requirements*.lock after a pyproject change (needs uv)
 #
 # Jobs: lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock e2e-live compose
-#       docker-build pg-down. e2e-live (live-local harness: Keycloak, Zulip, Mastodon in containers, ~10 GB of images, ~20 min)
-#       and docker-build are not in the default set.
+#       docs docker-build container-smoke pg-down. e2e-live (live-local harness: Keycloak, Zulip, Mastodon in containers,
+#       ~10 GB of images, ~20 min), docker-build and container-smoke (builds the API and web images and starts them in
+#       production mode: scripts/container_smoke.sh) are not in the default set.
 # Settings (environment):
 #   CI_PY             directory with python/pytest/ruff/alembic (default services/.venv/bin)
 #   CI_PG_URL         an existing Postgres 16 + pgvector server (superuser), no database part. Unset (default): the script
@@ -281,13 +282,24 @@ job_compose() {
   [ -z "$unpinned" ] || { echo "images without a digest in infra/docker-compose.yml:"; echo "$unpinned"; return 1; }
   grep -qE '^FROM \$\{PYTHON_IMAGE\}' "$SVC/Dockerfile" && grep -qE '^ARG PYTHON_IMAGE=.*@sha256:' "$SVC/Dockerfile" \
     || { echo "services/Dockerfile base image is not pinned by digest"; return 1; }
+  grep -qE '^ARG NODE_IMAGE=.*@sha256:' "$ROOT/web/Dockerfile" \
+    || { echo "web/Dockerfile base image is not pinned by digest"; return 1; }
   echo "compose config ok, images pinned"
 }
 
-job_docker_build() { docker build -t agora-api:ci "$SVC" && docker build --build-arg EXTRAS=embeddings -t agora-api:ci-emb "$SVC"; }
+# Docs say what the code says (audit Kimi M11): core list and module count against the release manifest.
+job_docs() { python3 "$ROOT/scripts/check_docs.py"; }
+
+# The images a deployment runs, started in production mode on their fakes (audit Kimi H9).
+job_container_smoke() { "$ROOT/scripts/container_smoke.sh"; }
+
+job_docker_build() {
+  docker build --build-context "infra=$ROOT/infra" -t agora-api:ci "$SVC" \
+    && docker build --build-context "infra=$ROOT/infra" --build-arg EXTRAS=embeddings -t agora-api:ci-emb "$SVC"
+}
 
 # ------------------------------------------------------------------ main
-DEFAULT=(lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose)
+DEFAULT=(lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose docs)
 JOBS=("$@"); [ ${#JOBS[@]} -gt 0 ] || JOBS=("${DEFAULT[@]}")
 overall=0
 for j in "${JOBS[@]}"; do

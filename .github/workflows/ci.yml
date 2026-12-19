@@ -144,8 +144,21 @@ jobs:
       - name: secret generator works
         run: |
           cd infra && ./scripts/gen-secrets.sh && ! grep -q '=CHANGE_ME' .env && rm .env env/*.env
+      - name: docs match the code (core list, module count)
+        run: scripts/ci_local.sh docs
       - name: Dockerfile builds (hashed lock; default and embeddings images)
         run: scripts/ci_local.sh docker-build
+
+  # The images a deployment runs: build the API (with the infra build context) and the web app, start the core
+  # profile in production mode on throwaway secrets and named fakes, and require healthy containers, a finished
+  # migration and answering health/ready endpoints (scripts/container_smoke.sh). Nothing leaves the runner.
+  container-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: build, start in production mode, check, remove
+        run: scripts/ci_local.sh container-smoke
 
   pip-audit:
     runs-on: ubuntu-latest
