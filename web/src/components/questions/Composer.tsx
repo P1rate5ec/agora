@@ -67,13 +67,21 @@ export function ComposerSheet({ open, onClose, title, description, draftKey, err
   onSubmit: (body: string, anonymous: boolean) => Promise<void> | void;
 }) {
   const close = () => { onClose(); };
+  // Every opening gets its own composer. The key used to be the draft key plus "open", which a sheet re-opened while
+  // it was still sliding away shared with the copy that was leaving: the posted answer was still in the box.
+  const [gen, setGen] = useState(0);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setGen(gen + 1);
+  }
   return (
     <BottomSheet open={open} onClose={close} title={title} description={description} width={640}>
       <div onInput={(e) => {
         const t = e.target as HTMLElement;
         if (t instanceof HTMLTextAreaElement) drafts.set(draftKey, t.value);
       }}>
-        <Composer {...rest} key={draftKey + String(open)} initial={rest.initial ?? drafts.get(draftKey) ?? ""} initialAnon={anonymous}
+        <Composer {...rest} key={`${draftKey}:${gen}`} initial={rest.initial ?? drafts.get(draftKey) ?? ""} initialAnon={anonymous}
           initialError={error ?? null} autoFocus onCancel={close}
           onSubmit={async (body, anon) => { drafts.delete(draftKey); await rest.onSubmit(body, anon); }} />
       </div>

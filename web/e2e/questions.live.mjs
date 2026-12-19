@@ -310,7 +310,8 @@ await flow("answer anonymously and vote", "phone", async () => {
   await sheet.getByLabel("Write an answer").fill(ANSWER);
   await sheet.getByLabel("Post anonymously").check();
   await sheet.getByRole("button", { name: "Post answer" }).click();
-  await page.getByText(ANSWER).waitFor({ timeout: 15000 });
+  // Only the Answers region: while the sheet slides away its (inert) text box still holds the same words.
+  await page.getByRole("region", { name: "Answers" }).getByText(ANSWER).waitFor({ timeout: 15000 });
   await gates(cy, "question", "phone");
   const r = await apiAs(cy.page, "GET", `/questions/${st.qid}`);
   st.pid = r.body.answers.find((a) => a.body === ANSWER)?.id;
