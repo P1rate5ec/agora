@@ -81,6 +81,7 @@ The `web` service needs `../web/Dockerfile` (owned by the web app).
 `infra/backup/` (design: docs/security/BACKUP_AND_RESTORE.md): pg_dump of the Agora and Keycloak databases (plus the
 chat and feed databases when their containers run) -> age -> restic, nightly systemd timers, weekly repository check
 with a freshness limit (`BACKUP_MAX_AGE_HOURS`, 26h), failures leave a metric file and a syslog line.
+- restic 0.16 (what Ubuntu 24.04 packages) and 0.17+ both work: the first run tells a missing repository from a wrong password with either.
 - First run (third-pass audit N19; it used to fail): `backup-postgres.sh` creates the restic repository if it does not
   exist and creates or repairs the read-only role `agora_backup` (LOGIN, INHERIT, `pg_read_all_data`, password from
   `PGPASSFILE`) before dumping. A fresh database volume also gets the role from `infra/postgres/init-agora.sh`.
@@ -107,9 +108,9 @@ rebase onto each release tag.
 5. Keycloak: back up the DB first; upgrade one minor at a time. 6. Re-verify the image tags marked `[UNVERIFIED]` in the compose file.
 
 ## Not production-ready
-- Nothing has been run. Compose files, env names for Zulip's `SETTING_*`/`SECRETS_*`, Jitsi env and MinIO tag need a first-boot pass.
+- The `core` profile (database, cache, migration, API, worker, web) starts in production mode in `scripts/container_smoke.sh`; the engines, sign-in server, video and media services have only run on the harness and the private test server, not from this file as it is. Compose files, env names for Zulip's `SETTING_*`/`SECRETS_*`, Jitsi env and MinIO tag need a first-boot pass.
 - Image digests for Docker Hub and ghcr images are pinned in `docker-compose.yml`; Keycloak and MinIO (quay.io) are still tag-only (docs/security/SUPPLY_CHAIN.md). Tags marked `[UNVERIFIED]` were not checked for currency; MinIO's community distribution status needs a decision.
-- No HA, no CDN, no OpenSearch for Mastodon. Monitoring and log shipping have designs and config, **not run**; the backup scripts were run end to end only against a throw-away database on the build machine (selftest above), never on a real server: alert rules and redacting Vector configs in `infra/monitoring/` (docs/security/MONITORING.md; no `/metrics` endpoint exists in the app yet), encrypted append-only backups, systemd timers and a restore-drill script in `infra/backup/` (docs/security/BACKUP_AND_RESTORE.md). Until a human provisions the telemetry and backup hosts and runs the first restore drill, treat backups as not working.
+- No HA, no CDN, no OpenSearch for Mastodon. Monitoring and log shipping have designs and config: the files pass `promtool check rules/config`, `amtool check-config`, `vector validate` and Loki's `-verify-config` (2026-12-19), but the stack itself has **not run**; the backup scripts were run end to end only against a throw-away database on the build machine (selftest above), never on a real server: alert rules and redacting Vector configs in `infra/monitoring/` (docs/security/MONITORING.md; no `/metrics` endpoint exists in the app yet), encrypted append-only backups, systemd timers and a restore-drill script in `infra/backup/` (docs/security/BACKUP_AND_RESTORE.md). Until a human provisions the telemetry and backup hosts and runs the first restore drill, treat backups as not working.
 - Keycloak webhook extension for `/v1/account/keycloak/events` is not selected or installed.
 - Zulip mobile push for the branded app needs our own Apple/Google keys; until then it will not work.
 - Secrets are env variables on one host; move to a secret manager for production.

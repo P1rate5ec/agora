@@ -85,7 +85,7 @@ future route of that kind must use it (code review rule).
 - Caddy: one shared `access_log` snippet on every site: drops remote/client IP, port, all headers, TLS details and
   user id; replaces ids and the query string in the URI with `:id`; file `/data/logs/access.log` (caddy-data volume),
   rolled at 50 MiB, rolled files deleted after 14 days (`roll_keep_for 336h`, `roll_keep 14`).
-  [UNVERIFIED: not run through `caddy validate`.]
+  Checked with `caddy validate` on the pinned image (`scripts/ci_local.sh compose`).
 - **Retention: 14 days** for proxy access logs. Because Caddy rolls by size only, the host should also delete or
   truncate the live file daily when older than 14 days, e.g. a cron entry
   `find /var/lib/docker/volumes/*caddy-data/_data/logs -name 'access*.log*' -mtime +14 -delete` (or use
