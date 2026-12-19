@@ -43,6 +43,7 @@ export const en = {
   "nav./account-status": "Account status",
   "nav./help": "Help",
   "nav./support-queue": "Support queue",
+  "nav./waitlist-staff": "Waitlist",
   "nav./discover": "Discover",
   "nav./requests": "Requests",
   "nav./questions": "Q&A",

@@ -53,6 +53,7 @@ export function AccountMenu({ name, userId, pathname, onSignOut, isStaff = false
             {isStaff && <>
               <li><Link href="/moderation">{t("nav./moderation")}</Link></li>
               <li><Link href="/support-queue">{t("nav./support-queue")}</Link></li>
+              <li><Link href="/waitlist-staff">{t("nav./waitlist-staff")}</Link></li>
             </>}
             <li>
               <button type="button" onClick={() => { setOpenOn(null); window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT)); }}>
