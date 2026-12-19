@@ -15,8 +15,15 @@
 # the rest are [UNVERIFIED] floating-major pins that a human must check and pin before production.
 name: agora
 
+# Every service: restart policy and bounded container logs (OPSEC P1-2, docs/security/STAFF_ACCESS.md: the host copy
+# of a container's output is at most 5 x 10 MB and rolls over; nothing grows without limit or is kept for long).
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "5"}
+
 x-restart: &restart
   restart: unless-stopped
+  logging: *logging
 
 # Environment is split by need (docs/security/CREDENTIALS.md). Nothing is shared wholesale any more:
 #   x-agora-base     every Agora Python service: mode, database, cache, OIDC, secrets-at-rest key
@@ -171,9 +178,12 @@ services:
 
   api:
     <<: *restart
-    build:
+    build: &services-build
       context: ../services
       dockerfile: Dockerfile
+      # infra/ as a named build context: the image gets the workspace templates and the agora-install catalogue
+      # (services/Dockerfile stage "infra"). Plain docker: --build-context infra=../infra.
+      additional_contexts: {infra: ../infra}
     profiles: [core, all]
     depends_on:
       agora-db: {condition: service_healthy}
@@ -201,24 +211,21 @@ services:
 
   # One-shot: bring the database schema to the latest Alembic revision before api and worker start.
   migrate:
-    build:
-      context: ../services
-      dockerfile: Dockerfile
+    build: *services-build
     profiles: [core, all]
     depends_on:
       agora-db: {condition: service_healthy}
     environment: *agora-db
     command: ["alembic", "upgrade", "head"]
     restart: "no"
+    logging: *logging
     networks: [data]
 
   # Periodic jobs (bot ticks, Race Radar daily, notification outbox, ...): agora/jobs.py. Safe to run several
   # copies: each job is claimed with a row lock in core_job_runs.
   worker:
     <<: *restart
-    build:
-      context: ../services
-      dockerfile: Dockerfile
+    build: *services-build
     profiles: [core, all]
     depends_on:
       agora-db: {condition: service_healthy}
@@ -246,7 +253,7 @@ services:
   # double runs; the exclude keeps those credentials out of the general worker).
   payments-worker:
     <<: *restart
-    build: {context: ../services, dockerfile: Dockerfile}
+    build: *services-build
     profiles: [split-workers]
     depends_on:
       agora-db: {condition: service_healthy}
@@ -260,7 +267,7 @@ services:
 
   workspace-worker:
     <<: *restart
-    build: {context: ../services, dockerfile: Dockerfile}
+    build: *services-build
     profiles: [split-workers]
     depends_on:
       agora-db: {condition: service_healthy}
@@ -278,7 +285,7 @@ services:
   # the API (docs/NEEDS_HUMAN.md).
   exec-worker:
     <<: *restart
-    build: {context: ../services, dockerfile: Dockerfile}
+    build: *services-build
     profiles: [split-workers]
     depends_on:
       agora-db: {condition: service_healthy}
@@ -297,7 +304,7 @@ services:
 
   web:
     <<: *restart
-    # Placeholder: ../web is the Next.js app, owned by another agent. It must provide a Dockerfile listening on :3000.
+    # The Next.js app (web/Dockerfile, listens on :3000, runs as the unprivileged "node" user).
     build:
       context: ../web
     profiles: [core, all]
@@ -310,6 +317,13 @@ services:
       NEXT_PUBLIC_FEED_MEDIA_URL: ${PUBLIC_SCHEME}://media.${DOMAIN}
       NEXT_PUBLIC_ORCID_SIGNIN: ${ORCID_SIGNIN:-0}  # 1 once ORCID_CLIENT_ID is a real registered client
       NEXT_PUBLIC_AGORA_MIN_AGE: ${AGORA_MIN_AGE:-18}  # same value as the API's (Terms, Privacy and in-app wording)
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/signin').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
     networks: [edge]
 
   # ---------------------------------------------------------------- id
