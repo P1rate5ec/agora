@@ -19,6 +19,14 @@ def authorize_spend(db: Session, agent_id: str, amount_minor: int, purpose: str,
     return allowance.authorize_spend(db, agent_id, amount_minor, purpose, counterparty_id, approval_id)
 
 
+def agent_id_for_user(db: Session, user_id: str) -> str | None:
+    """Map an acting agent's User id (what `Principal.user_id` holds) to the agent id allowances are keyed by.
+    Works for bring-your-own and built-in agents; None for humans, unknown ids and ambiguous matches."""
+    from . import identity
+
+    return identity.agent_id_for_user(db, user_id)
+
+
 def release_spend(db: Session, spend_id: str) -> bool:
     return allowance.release_spend(db, spend_id)
 

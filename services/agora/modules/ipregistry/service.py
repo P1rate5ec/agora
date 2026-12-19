@@ -114,18 +114,30 @@ def own_vault_entry_ids(db: Session, user_id: str, entry_ids: list | None) -> li
     return ids
 
 
-def ledger_visible_to(db: Session, entries: list[dict], user_id: str | None) -> list[dict]:
-    """Only ledger entries of groups `user_id` (the item's creator) belongs to: a subject id is not a permission."""
-    ok: dict[str, bool] = {}
+CREATOR_VIEW = "\x00creator"  # sentinel viewer: the item's creator (their own exports)
+
+
+def ledger_visible_to(db: Session, entries: list[dict], user_id: str | None,
+                      viewer_id: str | None = CREATOR_VIEW) -> list[dict]:
+    """Only ledger entries of groups `user_id` (the item's creator) belongs to: a subject id is not a permission.
+    And only for a viewer who is in that group too: making an item public never publishes the group's ledger
+    (W3-DEF-2). `viewer_id` None is a signed-out or unknown viewer and sees none."""
+    if viewer_id == CREATOR_VIEW:
+        viewer_id = user_id
+    ok: dict[tuple[str, str], bool] = {}
+
+    def member(gid: str, uid: str) -> bool:
+        return ok.setdefault((gid, uid), is_member(db, gid, uid))
+
     out = []
     for e in entries:
         gid = e.get("group_id")
-        if gid and user_id and ok.setdefault(gid, is_member(db, gid, user_id)):
+        if gid and user_id and viewer_id and member(gid, user_id) and member(gid, viewer_id):
             out.append(e)
     return out
 
 
-def ledger_entries(db: Session, rec: IPRecord) -> list[dict]:
+def ledger_entries(db: Session, rec: IPRecord, viewer_id: str | None = CREATOR_VIEW) -> list[dict]:
     subject_id = (rec.meta or {}).get("ledger_subject_id")
     if not subject_id:
         return []
@@ -135,7 +147,7 @@ def ledger_entries(db: Session, rec: IPRecord) -> list[dict]:
         entries = ledger_api.contributions_for(db, (rec.meta or {}).get("ledger_subject_kind", "project"), subject_id)
     except Exception:  # noqa: BLE001 - ledger missing or failing: record still valid
         return []
-    entries = ledger_visible_to(db, entries, rec.owner_id)
+    entries = ledger_visible_to(db, entries, rec.owner_id, viewer_id)
     wanted = {i for c in rec.contributors or [] for i in c.get("ledger_contribution_ids") or []}
     return [e for e in entries if not wanted or e.get("id") in wanted]
 
@@ -150,7 +162,8 @@ def _seal(db: Session, rec: IPRecord) -> dict | None:
     return seal_api.get_seal(db, rec.seal_id)
 
 
-def to_dict(db: Session, rec: IPRecord, include_ledger: bool = False) -> dict:
+def to_dict(db: Session, rec: IPRecord, include_ledger: bool = False,
+            viewer_id: str | None = CREATOR_VIEW) -> dict:
     seal = _seal(db, rec)
     d = {"id": rec.id, "owner_id": rec.owner_id, "kind": rec.kind, "title": rec.title, "description": rec.description,
          "sha256": rec.sha256, "seal_id": rec.seal_id, "timestamp": seal["timestamp"] if seal else None,
@@ -158,11 +171,11 @@ def to_dict(db: Session, rec: IPRecord, include_ledger: bool = False) -> dict:
          "contributors": rec.contributors or [], "visibility": rec.visibility, "group_id": rec.group_id,
          "created_at": rec.created_at.isoformat(), "statement": STATEMENT}
     if include_ledger:
-        d["ledger_contributions"] = ledger_entries(db, rec)
+        d["ledger_contributions"] = ledger_entries(db, rec, viewer_id)
     return d
 
 
-def export_bundle(db: Session, rec: IPRecord) -> dict:
+def export_bundle(db: Session, rec: IPRecord, viewer_id: str | None = CREATOR_VIEW) -> dict:
     proof = None
     if rec.seal_id:
         try:
@@ -176,7 +189,7 @@ def export_bundle(db: Session, rec: IPRecord) -> dict:
         "exported_at": utcnow().isoformat(),
         "statement": STATEMENT,
         "purpose": "Prepared for review by a patent attorney or other adviser. Agora does not file anything.",
-        "record": to_dict(db, rec, include_ledger=True),
+        "record": to_dict(db, rec, include_ledger=True, viewer_id=viewer_id),
         "proof": proof,
         "how_to_verify": "Compute SHA-256 of the original file and compare with record.sha256; then verify the "
                          "proof bundle offline with Agora's seal verify.py (standard library only).",

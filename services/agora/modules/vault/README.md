@@ -54,9 +54,11 @@ Python reference implementation: `protocol.py` (used by the tests).
      `encrypted_meta` as `commit_salt` (b64), so the sealed value cannot be dictionary-tested without K. To prove
      content to a third party, reveal the plaintext and that entry's salt (`protocol.verify_commitment`).
      `encrypted_meta` is required for v2.
-   - `"sha256"` (legacy, default when omitted; current mobile client): `hex(SHA-256(plaintext))`. Accepted so older
-     clients keep working, but guessable content can be tested offline against it; entries report
-     `commitment_legacy: true`. Rows created before migration `c4f2a8e6b1d3` are all `"sha256"`.
+   - `"sha256"` (legacy): `hex(SHA-256(plaintext))`. Guessable content can be tested offline against it, so NEW
+     entries with it are refused (422, "update the app") unless the operator opens a compatibility window with
+     `AGORA_VAULT_ALLOW_LEGACY_COMMITMENT=1`. v2 is the default when `commit_alg` is omitted. Existing legacy
+     entries stay readable, sealed and flagged `commitment_legacy: true`; nothing rewrites or erases them. Rows
+     created before migration `c4f2a8e6b1d3` are all `"sha256"`.
    `encrypted_meta` (`{"commit_salt"?, "title"?}`) is `{"nonce": b64, "ct": b64}` with
    `AES-256-GCM(K, nonce, utf8 JSON, aad="agora-vault/v1|meta")`; the server stores it opaque.
 4. **Wrap `K` to a public key `R`** (used for the owner's own copy and for each share):

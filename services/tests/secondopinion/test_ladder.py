@@ -212,3 +212,27 @@ def test_paid_end_to_end_with_real_escrow(db, make_user, monkeypatch):
 
     sideeffects.drain(db)  # provider payout runs after commit (audit C2)
     assert escrow.deal_status(db, deal_id)["milestones"][0]["state"] in ("released", "settled", "paid")
+
+
+def test_agent_allowance_is_found_by_the_agents_user_id(db, make_user, monkeypatch):
+    """Same class as escrow W3-DEF-1: the escalation knows the agent by its User id, passport by its agent id.
+    Without the mapping every agent, with or without an allowance, fell back to human approval."""
+    monkeypatch.setenv("AGORA_FLAG_SECONDOPINION_PAID", "1")
+    from agora.modules.agents import runtime
+    from agora.modules.passport import allowance
+
+    alice, ex1 = make_user("Alice"), make_user("Ex1")
+    agent = runtime.create_agent(db, "personal", "Helper", owner_user_id=alice.id)
+    _expert(db, ex1, price=1000)
+    allowance.set_allowance(db, alice.id, agent.id, per_tx_minor=1000, per_day_minor=1000, per_month_minor=5000,
+                            purposes=["secondopinion"], counterparties=None, currency="USD")
+    st = api.escalate(db, alice.id, Q, "agent", None, agent_id=agent.user_id, max_price_minor=1000)
+    api.claim(db, st["id"], ex1.id, agree_confidentiality=True)
+    assert api.status(db, st["id"])["payment_state"] == "deal_created"
+    # the day's allowance is now used up: the next paid answer goes to the human
+    ex2 = make_user("Ex2")
+    _expert(db, ex2, price=1000)
+    st2 = api.escalate(db, alice.id, Q + " again", "agent", None, agent_id=agent.user_id, max_price_minor=1000)
+    assert api.status(db, st2["id"])["state"] == "experts"
+    api.claim(db, st2["id"], ex2.id, agree_confidentiality=True)
+    assert api.status(db, st2["id"])["payment_state"] == "needs_human_approval"

@@ -20,8 +20,18 @@ HEX64 = re.compile(r"^[0-9a-f]{64}$")
 MAX_CIPHERTEXT_B64 = 14_000_000  # ~10 MB of ciphertext
 MAX_SHARE_DAYS = 90
 COMMIT_V2 = "hmac-sha256-salted/v2"  # keyed, salted commitment: no dictionary test without the secret salt
-COMMIT_LEGACY = "sha256"  # unkeyed SHA-256 of the plaintext: still accepted from older clients, flagged legacy
+COMMIT_LEGACY = "sha256"  # unkeyed SHA-256 of the plaintext: old entries stay readable and flagged legacy
 COMMIT_ALGS = (COMMIT_V2, COMMIT_LEGACY)
+LEGACY_ENV = "AGORA_VAULT_ALLOW_LEGACY_COMMITMENT"
+
+
+def legacy_commitment_allowed() -> bool:
+    """New entries with the unkeyed legacy commitment are refused unless the operator sets
+    AGORA_VAULT_ALLOW_LEGACY_COMMITMENT=1 (a compatibility window for app versions that predate v2). Existing
+    legacy entries are always readable; nothing here rewrites or erases them."""
+    import os
+
+    return os.environ.get(LEGACY_ENV, "").strip().lower() in ("1", "true", "yes", "on")
 
 
 def aware(dt: datetime | None) -> datetime | None:
@@ -41,8 +51,8 @@ def _is_connected(db: Session, a: str, b: str) -> bool:
 def _is_blocked(db: Session, a: str, b: str) -> bool:
     try:
         from agora.modules.moderation import api as moderation_api
-    except Exception:  # noqa: BLE001
-        return False
+    except Exception:  # noqa: BLE001 - the block check cannot run: fail closed (treated as blocked)
+        return True
     return bool(moderation_api.is_blocked(db, a, b))
 
 
@@ -74,13 +84,16 @@ def _check_b64(s: str, field: str) -> None:
 
 def create_entry(db: Session, owner_id: str, ciphertext: str, nonce: str, owner_wrapped_key: dict, sha256: str,
                  kind: str = "idea", encrypted_meta: dict | None = None,
-                 commit_alg: str = COMMIT_LEGACY) -> VaultEntry:
+                 commit_alg: str = COMMIT_V2) -> VaultEntry:
     """`sha256` is the client's content commitment (see commit_alg). The server cannot check it either way."""
     sha256 = sha256.lower()
     if not HEX64.match(sha256):
         raise ValueError("sha256 must be 64 hex characters")
     if commit_alg not in COMMIT_ALGS:
         raise ValueError(f"commit_alg must be one of {', '.join(COMMIT_ALGS)}")
+    if commit_alg == COMMIT_LEGACY and not legacy_commitment_allowed():
+        raise ValueError("this app version seals entries in an older, weaker way that is no longer accepted: "
+                         "update the app and try again")
     if commit_alg == COMMIT_V2 and not (isinstance(encrypted_meta, dict) and encrypted_meta.get("ct")):
         raise ValueError("a salted commitment needs encrypted_meta (the salt is kept inside it)")
     if len(ciphertext) > MAX_CIPHERTEXT_B64:

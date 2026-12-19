@@ -7,7 +7,8 @@ from tests.conftest import auth
 
 def _entry(client, u, **kw):
     client.put("/v1/vault/keys/me", json={"public_key": PK}, headers=auth(u))
-    body = {"ciphertext": "Y2lwaGVydGV4dA==", "nonce": "bm9uY2U=", "owner_wrapped_key": ENV, "sha256": "a" * 64, **kw}
+    body = {"ciphertext": "Y2lwaGVydGV4dA==", "nonce": "bm9uY2U=", "owner_wrapped_key": ENV, "sha256": "a" * 64,
+            "encrypted_meta": {"nonce": "bm9uY2U=", "ct": "Y3Q="}, **kw}
     return client.post("/v1/vault/entries", json=body, headers=auth(u))
 
 

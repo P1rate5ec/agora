@@ -219,3 +219,38 @@ def test_crash_after_store_is_recovered_by_parallel_workers_exactly_once(db, mak
     assert _bal(w) == 650 and _count(LedgerTransaction, LedgerTransaction.kind == "credit") == 1
     assert _count(WebhookInbox, WebhookInbox.status == "processed") == 1
     assert _count(EventLog, EventLog.type == "payments.topup_paid") == 1
+
+
+def test_parallel_reconcile_and_late_webhook_credit_once(db):
+    """Audit C5 reconciliation on real Postgres: several workers ask the provider about the same lost checkout while
+    the real webhook finally arrives. Exactly one credit is posted; one reconciliation row exists."""
+    from datetime import timedelta
+
+    from agora.core.ids import utcnow
+    from agora.modules.payments import reconcile
+
+    (w,) = _wallets(db, 1)
+    c = co.create_checkout(db, w, "payer", 700, "card")
+    row = db.get(Checkout, c["checkout_id"])
+    row.created_at = utcnow() - timedelta(minutes=30)
+    db.commit()
+    fake = get_provider("fake")
+    ref = c["url"].rsplit("/", 1)[-1]
+    fake.set_state(ref, "paid")
+    body, headers = fake.make_webhook(ref)
+
+    def work(s, i):
+        if i == 0:
+            r = inbox.store(s, "fake", body, headers)
+            s.commit()
+            return inbox.process(s, r.id).status
+        return reconcile.reconcile_one(s, c["checkout_id"])
+
+    out = _race(6, work)
+    assert not [o for o in out if isinstance(o, Exception)], out
+    assert _bal(w) == 700
+    assert _count(LedgerTransaction, LedgerTransaction.kind == "credit") == 1
+    assert _count(WebhookInbox, WebhookInbox.raw_type == "reconcile") <= 1
+    with session_factory()() as s:
+        assert s.get(Checkout, c["checkout_id"]).status == "paid"
+        assert reconcile.reconcile_pending(s)["checked"] == 0

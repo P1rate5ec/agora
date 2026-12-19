@@ -47,6 +47,18 @@ class FakeProvider:
                             checkout_id=data.get("checkout_id", ""), amount_minor=data.get("amount_minor"),
                             currency=data.get("currency", ""), event_id=data.get("id", ""), raw_type=data.get("kind", ""))
 
+    def set_state(self, ref: str, state: str) -> None:
+        """Tests: what the provider would answer for this checkout ("open" | "paid" | "expired")."""
+        self.checkouts[ref]["state"] = state
+
+    def retrieve_checkout(self, provider_ref: str) -> WebhookEvent | None:
+        c = self.checkouts.get(provider_ref)
+        if c is None or c.get("state", "open") not in ("paid", "expired"):
+            return None
+        return WebhookEvent(kind=c["state"], provider_ref=provider_ref, checkout_id=c["checkout_id"],
+                            amount_minor=c.get("paid_minor", c["amount_minor"]), currency=c["currency"],
+                            raw_type="retrieve")
+
     def refund(self, *, provider_ref: str, amount_minor: int | None = None) -> str:
         self.refunds.append({"ref": provider_ref, "amount_minor": amount_minor})
         return f"fake_re_{len(self.refunds)}"
