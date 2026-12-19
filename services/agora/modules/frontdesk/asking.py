@@ -170,27 +170,36 @@ def ask(db: Session, desk: Desk, text: str, user_id: str | None, ip: str = "") -
     sources = retrieve(db, desk, qvec)
     conf, answer, cited = "none", "", []
     reason = "no_notes"
-    # Anonymous askers never get private notes in the LLM context (a prompt like "translate N1" could leak
-    # them); private hits only decide that the question should go to the author.
-    llm_sources = sources if user_id is not None else [s for s in sources if s["quotable"]]
-    if sources and not llm_sources:
-        reason = "low_confidence"
-    elif llm_sources:
-        try:
-            raw = _call_llm(db, desk.owner_id, build_messages(text, llm_sources))
-            conf, answer, cited = parse_answer(raw, llm_sources)
+    # Private notes never reach a reader unreviewed. The model may see them only to write a DRAFT for the author
+    # (a prompt such as "translate N1" could otherwise carry a private note out in other words, which no verbatim
+    # check catches). So: an answer goes straight to the asker only when it was written from quotable sources alone;
+    # when private notes matched and the quotable ones were not enough, signed-in askers get a draft queued for the
+    # author's approval, and anonymous askers are escalated without any model call on private text.
+    public_sources = [s for s in sources if s["quotable"]]
+    has_private = len(public_sources) < len(sources)
+    notes = list(db.execute(select(DeskNote).where(DeskNote.desk_id == desk.id)).scalars()) if sources else []
+    try:
+        if public_sources:
+            raw = _call_llm(db, desk.owner_id, build_messages(text, public_sources))
+            conf, answer, cited = parse_answer(raw, public_sources)
             reason = "low_confidence" if conf in ("low", "none") else ""
-        except HTTPException:  # the owner's AI budget or rate limit is used up
-            reason = "desk_budget"
-    if not reason:
-        notes = list(db.execute(select(DeskNote).where(DeskNote.desk_id == desk.id)).scalars())
-        if leaks_private(answer, notes):
-            reason, conf = "private_leak", "low"
+            if not reason and leaks_private(answer, notes):
+                reason, conf = "private_leak", "low"
+        elif sources:
+            reason = "low_confidence"
+        if reason and has_private and user_id is not None:
+            raw = _call_llm(db, desk.owner_id, build_messages(text, sources))
+            conf, answer, cited = parse_answer(raw, sources)
+            reason = "private_leak" if leaks_private(answer, notes) else "private_sources"
+            if conf == "none":
+                reason = "low_confidence"
+    except HTTPException:  # the owner's AI budget or rate limit is used up
+        reason = "desk_budget"
     q.confidence = conf
     q.citations = _citation_views(cited, sources) if cited else []
     if reason:
         from .queue import escalate
-        q.draft_answer = answer if reason in ("low_confidence", "private_leak") and conf != "none" else ""
+        q.draft_answer = answer if reason in ("low_confidence", "private_leak", "private_sources") and conf != "none" else ""
         escalate(db, desk, q, reason)
     else:
         q.status, q.answered_by, q.answer, q.answered_at = "answered", "desk", answer, utcnow()
