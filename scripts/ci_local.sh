@@ -284,6 +284,14 @@ job_compose() {
     || { echo "services/Dockerfile base image is not pinned by digest"; return 1; }
   grep -qE '^ARG NODE_IMAGE=.*@sha256:' "$ROOT/web/Dockerfile" \
     || { echo "web/Dockerfile base image is not pinned by digest"; return 1; }
+  # The edge configuration loads on the pinned Caddy image (skipped without a Docker daemon).
+  if docker info >/dev/null 2>&1; then
+    local caddy_image; caddy_image="$(grep -oE 'caddy:2@sha256:[0-9a-f]{64}' "$ROOT/infra/docker-compose.yml" | head -1)"
+    docker run --rm -e DOMAIN=example.test -e ACME_EMAIL=ops@example.test -e MINIO_MASTODON_BUCKET=feed \
+      -v "$ROOT/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy_image" \
+      caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>"$LOGS/caddy-validate.log" \
+      || { echo "infra/caddy/Caddyfile does not validate:"; tail -n 5 "$LOGS/caddy-validate.log"; return 1; }
+  fi
   # The chat engine's e-mail template override is mounted over the engine's own folder: it must come from the pinned
   # engine version (a set generated from another release can break e-mails).
   local zv bv

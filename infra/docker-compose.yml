@@ -745,7 +745,7 @@ services:
 
   caddy:
     <<: *restart
-    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b # [UNVERIFIED] major pin; pin an exact 2.x.y before production
+    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b # this digest is Caddy 2.11.9 (checked 2026-12-19: `caddy version`; the Caddyfile validates on it)
     profiles: [proxy, all]
     ports:
       - "80:80"
@@ -759,6 +759,12 @@ services:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
+    # The admin endpoint listens on loopback inside the container only; it answers once the configuration is loaded.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
     networks:
       edge:
         # Fixed address: the API trusts forwarded client addresses from this IP only (FORWARDED_ALLOW_IPS above).

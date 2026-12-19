@@ -40,7 +40,7 @@
 # port and all headers are dropped; ids in the URI and the query string are replaced by ":id". The file rolls at 50 MiB
 # and rolled files older than 14 days (336h) are deleted; the live file can be older on a quiet server, so the host
 # also runs the daily cleanup in STAFF_ACCESS.md. Without this block Caddy writes no access log at all (its default).
-# [UNVERIFIED] not yet run through `caddy validate` (no caddy binary in the build sandbox).
+# Checked with `caddy validate` on the pinned image (scripts/ci_local.sh compose runs it when Docker is there).
 (access_log) {
 	log {
 		output file /data/logs/access.log {
