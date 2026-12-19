@@ -284,6 +284,12 @@ job_compose() {
     || { echo "services/Dockerfile base image is not pinned by digest"; return 1; }
   grep -qE '^ARG NODE_IMAGE=.*@sha256:' "$ROOT/web/Dockerfile" \
     || { echo "web/Dockerfile base image is not pinned by digest"; return 1; }
+  # The chat engine's e-mail template override is mounted over the engine's own folder: it must come from the pinned
+  # engine version (a set generated from another release can break e-mails).
+  local zv bv
+  zv="$(grep -oE 'zulip-server:[0-9]+\.[0-9]+' "$ROOT/infra/docker-compose.yml" | head -1 | cut -d: -f2)"
+  bv="$(grep -oE '[0-9]+\.[0-9]+' "$ROOT/infra/engine-brand/zulip/VERSION" | head -1)"
+  [ -n "$zv" ] && [ "$zv" = "$bv" ] || { echo "engine-brand/zulip is from $bv, compose pins $zv: run build-overrides.sh"; return 1; }
   echo "compose config ok, images pinned"
 }
 

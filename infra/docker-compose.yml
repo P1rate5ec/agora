@@ -516,10 +516,11 @@ services:
       # English catalog naming Agora (server pages, Welcome Bot, e-mails). Safe across versions: unknown messages are
       # simply unused. Regenerate from the deployed image with infra/engine-brand/build-overrides.sh.
       - ./engine-brand/zulip/locale/en:/home/zulip/deployments/current/locale/en:ro
-      # E-mail templates without the engine name/artwork. NOT enabled yet: the committed copy is generated from the
-      # 11.6 image (the harness) and this service runs 12.5; a stale template set would break e-mails. Run
-      # build-overrides.sh against a 12.5 container, commit, then uncomment (docs/DEFECTS.md LIVE-073).
-      # - ./engine-brand/zulip/emails:/home/zulip/deployments/current/templates/zerver/emails:ro
+      # E-mail templates without the engine name/artwork (docs: infra/engine-brand/README.md). The committed copy is
+      # generated from THIS image version (infra/engine-brand/zulip/VERSION must equal the image tag above: a template
+      # set from another version can break e-mails). After every engine upgrade: build-overrides.sh, commit, and run
+      # infra/engine-brand/mail-check.sh on the harness before deploying.
+      - ./engine-brand/zulip/emails:/home/zulip/deployments/current/templates/zerver/emails:ro
     ulimits:
       nofile: {soft: 1000000, hard: 1048576}
     networks: [zulip-internal, app, edge]
