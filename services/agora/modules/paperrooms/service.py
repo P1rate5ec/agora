@@ -27,12 +27,9 @@ class TooMany(Exception):
 
 
 def _connections(db: Session, user_id: str) -> list[str]:
-    try:
-        from agora.modules.requests.api import connections_of
+    from agora.modules.requests.api import connections_of
 
-        return list(connections_of(db, user_id))
-    except Exception:  # noqa: BLE001
-        return []
+    return list(connections_of(db, user_id))
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
