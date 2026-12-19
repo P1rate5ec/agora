@@ -4,7 +4,7 @@ import { mockDb } from "./router";
 type Res = { hit: false } | { hit: true; out: unknown; status?: number; error?: string };
 const ok = (out: unknown): Res => ({ hit: true, out });
 const err = (status: number, error: string): Res => ({ hit: true, out: null, status, error });
-const DEFAULTS = { discoverable_by_email: false, search_engine_indexing: false, show_online_status: true, read_receipts: true };
+const DEFAULTS = { discoverable_by_email: false, search_engine_indexing: false, show_online_status: true, read_receipts: true, appear_in_search: true };
 
 let prefs = { ...DEFAULTS };
 let prior = "active";
