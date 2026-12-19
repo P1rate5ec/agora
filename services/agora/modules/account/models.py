@@ -44,6 +44,9 @@ class AccountPrivacy(Base, IdMixin, TimestampMixin):
     search_engine_indexing: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     show_online_status: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     read_receipts: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Shown in people search (`api.hidden_from_search_ids`). On by default. Off = no hit for anyone, by name, profile
+    # text, meaning or e-mail address; the profile stays reachable where it already is (groups, connections, links).
+    appear_in_search: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
 
 class AccountLifecycle(Base, IdMixin, TimestampMixin):

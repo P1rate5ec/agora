@@ -100,6 +100,17 @@ def test_me_and_confirm_adult(client, make_user):
     assert me["adult_confirmed"] and me["status"] == "active"
 
 
+def _patch_discover(monkeypatch, names):
+    """Patch the `agora.main` that `from agora.main import ...` resolves (sys.modules). The dotted-string form walks
+    the `agora.main` ATTRIBUTE instead, which is a different module object once another test re-imported agora.main
+    (tests/core/test_main_lazy_app.py), so the patch silently missed when tests/core ran first in the same process."""
+    import importlib
+    import sys
+
+    importlib.import_module("agora.main")
+    monkeypatch.setattr(sys.modules["agora.main"], "discover_modules", lambda: list(names))
+
+
 def test_export_collects_modules(client, make_user, monkeypatch):
     u = make_user()
     import sys
@@ -117,7 +128,7 @@ def test_export_collects_modules(client, make_user, monkeypatch):
         monkeypatch.setitem(sys.modules, f"agora.modules.{name}", pkg)
         monkeypatch.setitem(sys.modules, f"agora.modules.{name}.api", api)
         monkeypatch.setattr(modules_pkg, name, pkg, raising=False)
-    monkeypatch.setattr("agora.main.discover_modules", lambda: ["account", "fakemod", "badmod", "nomodule"])
+    _patch_discover(monkeypatch, ["account", "fakemod", "badmod", "nomodule"])
     out = client.post("/v1/account/export", headers=auth(u)).json()
     assert out["modules"]["fakemod"] == {"hello": u.id}
     assert out["modules"]["account"]["user"]["email"] == u.email
@@ -140,7 +151,7 @@ def test_export_reports_nested_import_failure(client, make_user, monkeypatch):
         return real_import_module(name, *a, **kw)
 
     monkeypatch.setattr(importlib, "import_module", fake_import_module)
-    monkeypatch.setattr("agora.main.discover_modules", lambda: ["account", "nested", "absent"])
+    _patch_discover(monkeypatch, ["account", "nested", "absent"])
     out = client.post("/v1/account/export", headers=auth(u)).json()
     assert "account" in out["modules"]
     assert "nested" in out["errors"] and "some_missing_dependency" in out["errors"]["nested"]

@@ -131,8 +131,24 @@ def finish_link(db: Session, state: str, code: str | None, error: str | None = N
     return {"linked": True, "account_id": account_id}
 
 
+def _needs_reconnect(db: Session, user_id: str) -> bool:
+    """The feed module's mark that the engine refused this member's stored token (expired or revoked, Kimi M9).
+    Unknown (feed module failing) = False: the feed routes themselves still answer `feed_reconnect`."""
+    try:
+        from agora.modules.feed import api as feed_api
+
+        return bool(feed_api.needs_reconnect(db, user_id))
+    except Exception as exc:  # noqa: BLE001 - a status read never fails for this
+        log.warning("feed reconnect state could not be read: %s", type(exc).__name__)
+        return False
+
+
 def link_status(db: Session, user_id: str) -> dict[str, Any]:
+    """`linked`: the member has a feed account. `needs_reconnect`: it is linked but its sign-in expired or was
+    revoked, so the member must connect again (`status` is then "needs_reconnect"); POST /feed/link starts that."""
     user = db.get(User, user_id)
     linked = bool(user and user.mastodon_account_id)
+    relink = linked and _needs_reconnect(db, user_id)
+    status = "needs_reconnect" if relink else "ok" if linked else get_provisioning(db, user_id).mastodon_status
     return {"linked": linked, "account_id": user.mastodon_account_id if linked and user else None,
-            "status": "ok" if linked else get_provisioning(db, user_id).mastodon_status}
+            "status": status, "needs_reconnect": relink}

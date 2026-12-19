@@ -16,3 +16,11 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
 def open_ticket_count(db: Session, user_id: str) -> int:
     """How many of the member's tickets are not closed."""
     return sum(1 for t in service.list_mine(db, user_id) if t.status != "closed")
+
+
+def purge_signed_out(db: Session, now=None) -> dict[str, int]:
+    """Job: delete closed signed-out tickets (the visitor's e-mail address and messages) after the retention period."""
+    return service.purge_signed_out(db, now=now)
+
+
+PERIODIC_JOBS = [("support.purge_signed_out", purge_signed_out, 86400)]

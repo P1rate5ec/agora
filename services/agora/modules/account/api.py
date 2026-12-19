@@ -1,6 +1,7 @@
 """Functions other modules may call."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Annotated
 
 from fastapi import Depends, HTTPException
@@ -31,8 +32,15 @@ def delete_account(db: Session, user_id: str) -> bool:
 
 
 def privacy_prefs(db: Session, user_id: str) -> dict[str, bool]:
-    """{discoverable_by_email, search_engine_indexing, show_online_status, read_receipts} (defaults when unset)."""
+    """{discoverable_by_email, search_engine_indexing, show_online_status, read_receipts, appear_in_search}
+    (defaults when unset)."""
     return lifecycle.privacy_prefs(db, user_id)
+
+
+def hidden_from_search_ids(db: Session, user_ids: Iterable[str]) -> set[str]:
+    """Those of `user_ids` who turned "appear in search" off (privacy setting, default on). One query. People search
+    and anything else that suggests members to strangers must leave them out."""
+    return lifecycle.hidden_from_search_ids(db, user_ids)
 
 
 def perform_due_deletions(db: Session, now=None) -> dict[str, int]:

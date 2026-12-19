@@ -33,7 +33,8 @@ def test_new_user_feed_is_not_linked(client, db, chat, social):
     db.commit()
     me = client.get("/v1/account/me", headers=auth(u)).json()
     assert me["provisioning"] == {"zulip": "ok", "mastodon": "not_linked"} and me["mastodon_account_id"] is None
-    assert client.get("/v1/account/feed/link", headers=auth(u)).json() == {"linked": False, "account_id": None, "status": "not_linked"}
+    assert client.get("/v1/account/feed/link", headers=auth(u)).json() == {"linked": False, "account_id": None, "status": "not_linked",
+                                                                                    "needs_reconnect": False}
     assert not social.called("create_account")
 
 
@@ -120,3 +121,27 @@ def test_agents_and_banned_cannot_start(client, make_user):
     assert client.post("/v1/account/feed/link", headers=auth(banned)).status_code == 403
     agent = unlinked(make_user, is_agent=True)
     assert client.post("/v1/account/feed/link", headers=auth(agent)).status_code == 403
+
+
+def test_link_status_reports_an_expired_or_revoked_feed_sign_in(client, db, make_user, monkeypatch):
+    from agora.modules.feed import api as feed_api
+    from agora.modules.feed import reconnect
+
+    u = make_user()
+    assert client.get("/v1/account/feed/link", headers=auth(u)).json() == {
+        "linked": True, "account_id": u.mastodon_account_id, "status": "ok", "needs_reconnect": False}
+    reconnect.mark(db, u.id, "token_rejected")
+    db.commit()
+    body = client.get("/v1/account/feed/link", headers=auth(u)).json()
+    assert body["linked"] is True and body["status"] == "needs_reconnect" and body["needs_reconnect"] is True
+    other = make_user()
+    assert client.get("/v1/account/feed/link", headers=auth(other)).json()["needs_reconnect"] is False
+    reconnect.clear(db, u.id)
+    db.commit()
+    assert client.get("/v1/account/feed/link", headers=auth(u)).json()["status"] == "ok"
+
+    def broken(db, user_id):
+        raise RuntimeError("down")
+
+    monkeypatch.setattr(feed_api, "needs_reconnect", broken)  # a status read never fails because of this
+    assert client.get("/v1/account/feed/link", headers=auth(u)).json()["needs_reconnect"] is False
