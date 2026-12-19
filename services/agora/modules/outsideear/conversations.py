@@ -92,7 +92,7 @@ def conversation_view(db: Session, user_id: str, conv_id: str) -> dict[str, Any]
     req = db.get(EarRequest, c.request_id)
     return {"id": c.id, "you": {"pid": me, "role": role}, "counterpart": other,
             "topics": req.topics if req else "", "situation": crypto.dec(req.situation_enc) if req else "",
-            "status": c.status, "expires_at": c.expires_at.isoformat(), "framing": s.FRAMING, "crisis": s.CRISIS,
+            "status": c.status, "expires_at": c.expires_at.isoformat(), "framing": s.FRAMING, "crisis": s.crisis_text(),
             "messages": [{"id": m.id, "author": m.author_pid, "role": roles.get(m.author_pid, "unknown"),
                           "body": crypto.dec(m.body_enc), "created_at": m.created_at.isoformat()} for m in msgs]}
 

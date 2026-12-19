@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import re
 from typing import Any
 
@@ -24,8 +25,16 @@ SENIOR_STAGES = {"faculty", "industry", "senior", "emeritus", "staff_scientist"}
 FRAMING = ("This is personal advice from a fellow researcher, not legal, medical, HR or union counsel. "
            "Advisers are volunteers with no detectable ties to the people you named, but they are not professionals "
            "and cannot act for you. Avoid names and details that would identify anyone.")
-CRISIS = ("If you are in danger or thinking about harming yourself, contact local emergency services now. "
-          "[Placeholder: crisis lines and institutional ombuds resources per country, to be supplied before launch.]")
+CRISIS_DEFAULT = ("If you are in danger or thinking about harming yourself, contact your local emergency services now. "
+                  "A fellow researcher here cannot act for you in an emergency.")
+
+
+def crisis_text() -> str:
+    """The safety text shown with every request and conversation. The default names no phone number (Agora does not
+    invent crisis lines). The operator supplies reviewed, region-specific resources in `AGORA_OUTSIDEEAR_CRISIS_TEXT`
+    (plain text, up to 2000 characters); it is shown after the default sentence, never instead of it."""
+    extra = os.environ.get("AGORA_OUTSIDEEAR_CRISIS_TEXT", "").strip()[:2000]
+    return f"{CRISIS_DEFAULT} {extra}" if extra else CRISIS_DEFAULT
 
 
 def persona(db: Session, user_id: str) -> dict[str, Any] | None:
@@ -187,7 +196,7 @@ def request_view(db: Session, req: EarRequest) -> dict[str, Any]:
     conv = db.execute(select(Conversation.id).where(Conversation.request_id == req.id)).scalar_one_or_none()
     # Never the named parties, and never how many advisers were offered or passed.
     return {"id": req.id, "topics": req.topics, "situation": crypto.dec(req.situation_enc), "status": req.status,
-            "conversation_id": conv, "framing": FRAMING, "crisis": CRISIS}
+            "conversation_id": conv, "framing": FRAMING, "crisis": crisis_text()}
 
 
 def my_requests(db: Session, user_id: str) -> list[dict[str, Any]]:
