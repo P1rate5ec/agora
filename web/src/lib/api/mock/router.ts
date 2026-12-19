@@ -37,10 +37,15 @@ function initDb(): Fixtures {
   return ob.loadSaved<Fixtures>() ?? ob.asNewMember(makeFixtures());
 }
 let db: Fixtures = initDb();
+const freshAppeals = () => [
+  { id: "ap_1", action_id: "act_9", user_id: "u_lin", text: "The post was a quote from the paper, not an insult.", status: "open", decision_note: "" },
+];
+let staffAppeals = freshAppeals();
 let savedMock: Fixtures["suggestions"] = [];
 let handledMock: Record<string, { s: Fixtures["suggestions"][number]; kind: "save" | "skip" }> = {};
 export function resetMock(): void {
   db = initDb();
+  staffAppeals = freshAppeals();
   savedMock = [];
   handledMock = {};
   resetGeneric();
@@ -189,9 +194,26 @@ const routes: [string, RegExp, Handler][] = [
     return { removed: true };
   }],
   ["GET", /^\/moderation\/blocks$/, () => db.blocks.map((b) => ({ blocked_id: b, created_at: new Date().toISOString() }))],
-  ["GET", /^\/moderation\/policy$/, () => ({ minimum_age: 13, summary: ["Agora is for people doing research and study together."], contact_email: "safety@agora.example" })],
+  ["GET", /^\/moderation\/policy$/, () => ({ minimum_age: 18, summary: ["Agora is for people doing research and study together."], contact_email: "safety@agora.example" })],
   ["POST", /^\/moderation\/reports$/, (_m, body) => ({ id: "rep_new", status: "open", created_at: new Date().toISOString(), resolution: null, ...(body as object) })],
   ["GET", /^\/moderation\/queue$/, () => db.reports.filter((r) => r.status === "open")],
+  ["POST", /^\/moderation\/queue\/([^/]+)\/assign$/, ([id]) => {
+    const r = db.reports.find((x) => x.id === id) ?? notFound();
+    return Object.assign(r, { assigned_to: me() });
+  }],
+  ["GET", /^\/moderation\/appeals$/, () => staffAppeals.filter((a) => a.status === "open")],
+  ["POST", /^\/moderation\/appeals\/([^/]+)\/decide$/, ([id], body) => {
+    const a = staffAppeals.find((x) => x.id === id) ?? notFound();
+    const b = body as { overturn: boolean; note?: string };
+    a.status = b.overturn ? "overturned" : "upheld";
+    a.decision_note = b.note ?? "";
+    return a;
+  }],
+  ["GET", /^\/moderation\/audit$/, () => [
+    { id: "au_2", actor_id: "u_mod", action: "report.resolve", subject_type: "report", subject_id: "rep_1", detail: null, created_at: new Date(Date.now() - 3_600_000).toISOString() },
+    { id: "au_1", actor_id: "u_mod", action: "report.assign", subject_type: "report", subject_id: "rep_1", detail: null, created_at: new Date(Date.now() - 7_200_000).toISOString() },
+  ]],
+  ["POST", /^\/moderation\/users\/([^/]+)\/unban$/, ([id]) => ({ user_id: id, status: "awaiting_second", report_id: "rep_unban" })],
   ["POST", /^\/moderation\/queue\/([^/]+)\/resolve$/, ([id], body) => {
     const r = db.reports.find((x) => x.id === id) ?? notFound();
     r.status = "resolved";
