@@ -34,6 +34,7 @@ export const RESEARCH: Record<string, Extension> = {
               check("save_as_note", "Keep the answer as a note for next time", { initial: "off" }), text("note_title", "Note title"),
             ] }),
             button("Publish", `${F}/questions/{id}/publish`, { body: { published: true } }),
+            button("Keep as a note", `${F}/questions/{id}/save-note`),
             button("Hide", `${F}/questions/{id}/hide`),
             button("Dismiss", `${F}/questions/{id}/dismiss`, { danger: true }),
           ] }),
@@ -55,6 +56,7 @@ export const RESEARCH: Record<string, Extension> = {
             req(myGroup("group_id", "Your group")), req(text("base_model", "Base model")), req(area("goal", "Goal")),
             choice("training_location", "Where training runs", ["group_workspace", "agora_managed"]),
           ], { show: true }),
+          act("Lab staff: add an expert", "Add expert", "/ftlabs/labs/{pid}/staff", [req(person("user_id", "Member")), text("title", "Title", { initial: "expert" })]),
         ],
       },
       "My engagements": {
@@ -258,6 +260,7 @@ export const RESEARCH: Record<string, Extension> = {
           act("Propose a decision", "Put to a vote", `${C}/proposals`, [req(text("title", "Title")), choice("action", "Decision", ["admit_member", "start_round", "release_model", "license_outsider", "distribute_revenue"], { required: true }), json("payload", "Details", { initial: "{}" })], { show: true }),
           view("Training rounds", `${C}/rounds`), view("Model versions", `${C}/versions`), view("Licences", `${C}/licenses`), view("Statements", `${C}/statements`),
           act("Preview a revenue split", "Preview", `${C}/revenue/preview`, [req(text("version_id", "Model version id")), req(num("amount_minor", "Amount (cents)", { initial: "10000" }))], { show: true }),
+          act("Record a finished training round", "Complete round", "/coopmodel/rounds/{round_id}/complete", [idInPath("round_id", "Round id"), sha("model_sha256", "SHA-256 of the trained model")], { show: true }),
           act("Leave the co-op", "Leave", `${C}/leave`, [req(myGroup("group_id", "Group"))]),
         ],
       },
@@ -320,6 +323,17 @@ export const RESEARCH: Record<string, Extension> = {
         { show: true, hint: "Your agent and theirs exchange a few questions; both of you read the transcript before deciding to talk. Both must have agents turned on." }),
       act("Read a pre-screen", "Open", "/agents/prescreen/{prescreen_id}", [idInPath("prescreen_id", "Pre-screen id")], { method: "GET", show: true }),
       view("What my agents did", "/agents/audit"),
+      act("Put several agents on one question", "Create agent room", "/agents/rooms", [
+        req(text("name", "Room name")), req(area("question", "Question")), req(tags("agent_ids", "Agent ids", { hint: "At least two agents you may use.", example: ["$agent", "$agent"] })), num("max_rounds", "Rounds at most (1 to 5)", { initial: "3" }),
+      ], { show: true, hint: "Every message in the room is labelled AI. Keep the room id from the answer." }),
+      { title: "Open an agent room", lookup: { label: "Room id" }, detail: [
+        view("Room", "/agents/rooms/{pid}"),
+        act("Run a round", "Run", "/agents/rooms/{pid}/run", [num("rounds", "Rounds (1 to 5)", { initial: "1" })], { show: true }),
+      ] },
+      act("AI spending limit", "Save limit", "/agents/budgets/{scope_type}/{scope_id}", [
+        { ...choice("scope_type", "For", ["user", "group"]), required: true, inPath: true }, idInPath("scope_id", "Member or group id"),
+        num("daily_tokens", "Tokens per day", { initial: "20000" }), num("monthly_tokens", "Tokens per month", { initial: "200000" }),
+      ], { method: "PUT", show: true }),
     ],
   },
   bots: {

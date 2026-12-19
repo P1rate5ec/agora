@@ -143,6 +143,7 @@ Object.assign(TRUST, {
           act("Ask to take a result out", "Request export", `${N}/exports`, [req(text("artifact_name", "File name in the room")), SHA("sha256", "Its SHA-256"), area("summary", "What it contains")],
             { show: true, hint: "Both groups must sign before anything leaves." }),
           act("Sign an export", "Sign", "/neutralground/exports/{export_id}/sign", [idInPath("export_id", "Export id")], { show: true }),
+          act("See an export request", "Open request", "/neutralground/exports/{export_id}", [idInPath("export_id", "Export id")], { method: "GET", show: true }),
           act("Read a signed export", "Open export", "/neutralground/exports/{export_id}/content", [idInPath("export_id", "Export id")], { method: "GET", show: true }),
           view("Audit trail", `${N}/audit`),
           act("Wipe the room", "Wipe now", `${N}/wipe`, [], { hint: "Erases everything staged in the room. Rooms are also wiped when they expire." }),
@@ -276,6 +277,11 @@ Object.assign(TRUST, {
     sections: [
       list("Licences", "/ipregistry/licences", { titleKeys: ["name", "key"], metaKeys: ["key", "summary"] }),
       act("A group's records", "Show records", "/ipregistry/groups/{group_id}", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
+      act("Register a title", "Create title", "/ipregistry/titles", [
+        req(text("title", "Title")), choice("item_kind", "Kind", ["dataset", "model", "code", "analysis"], { required: true }),
+        { name: "sha256", label: "File", type: "file-sha256", required: true, hint: "Hashed in your browser; the file is not uploaded." },
+        area("ownership_basis", "Why you own it"), choice("visibility", "Who can see it", ["private", "group", "public"]), myGroup("group_id", "Group (optional)"),
+      ], { show: true, hint: "Titles are switched on by the server after legal review. Keep the title id from the answer." }),
       { title: "Open a title", lookup: { label: "Title id" }, detail: [
         view("Title", "/ipregistry/titles/{pid}"), view("History", "/ipregistry/titles/{pid}/history"),
         view("Trail", "/ipregistry/items/{pid}/trail", "Where the item came from and what was built on it."), view("Trail export", "/ipregistry/items/{pid}/trail/export"),

@@ -80,6 +80,9 @@ export const MORE: Record<string, Extension> = {
         ] }, hint: "An agent can never spend more than this, and never without payments being switched on for this server." },
         act("How the owner is shown", "Save", "/passport/agents/{pid}/prefs", [req(text("owner_display", "Owner shown as", { example: "pen_name" }))], { method: "PUT" }),
       ] },
+      act("Read the terms an agent or group offers", "Show terms", "/passport/terms/{kind}/{subject_id}", [{ ...choice("kind", "Whose", ["agent", "group"]), required: true, inPath: true }, idInPath("subject_id", "Agent or group id")], { method: "GET", show: true }),
+      act("Publish terms", "Save terms", "/passport/terms/{kind}/{subject_id}", [{ ...choice("kind", "Whose", ["agent", "group"]), required: true, inPath: true }, idInPath("subject_id", "Agent or group id"), req(json("offers", "Offers", { initial: "[]", example: [{ what: "review", price_minor: 0 }] }))], { method: "PUT", show: true }),
+      act("Withdraw terms", "Remove terms", "/passport/terms/{kind}/{subject_id}", [{ ...choice("kind", "Whose", ["agent", "group"]), required: true, inPath: true }, idInPath("subject_id", "Agent or group id")], { method: "DELETE" }),
       act("Check a passport someone sent you", "Verify", "/passport/verify", [req(json("passport", "Passport", { initial: "{}", example: { agent_id: "x" } }))], { show: true }),
     ],
   },
@@ -126,6 +129,7 @@ export const MORE: Record<string, Extension> = {
       },
     },
     sections: [
+      act("Someone's amateur profile", "Show profile", "/proam/profiles/{uid}", [idInPath("uid", "Member id")], { method: "GET", show: true }),
       list("What I took on", "/proam/claims/mine", { titleKeys: ["request_title", "id"], metaKeys: ["status"], actions: [
         button("Hand in", "/proam/claims/{id}/submissions", { fields: [area("notes", "Notes"), tags("links", "Links"), req(json("metadata", "Details", { initial: "{}", hint: "Where and when, as the request asks.", example: { place: "x" } }))] }),
         button("Withdraw", "/proam/claims/{id}/withdraw", { danger: true }),
@@ -170,6 +174,7 @@ export const MORE: Record<string, Extension> = {
           act("Cancel", "Cancel escalation", `${SO}/cancel`),
         ],
       },
+      "My expert profile": { hint: "What askers see about you before they accept your answer." },
       "Expert inbox": {
         actions: [button("Decline", "/secondopinion/escalations/{id}/decline")],
         detail: [
@@ -179,6 +184,11 @@ export const MORE: Record<string, Extension> = {
         ],
       },
     },
+  },
+  rosetta: {
+    sections: [
+      act("Tell us about a suggestion", "Send feedback", "/rosetta/feedback", [req(text("item_key", "Which suggestion", { hint: "The key shown next to it in your report." })), choice("verdict", "It was", ["useful", "not_new", "wrong"], { required: true })]),
+    ],
   },
   "signed-skills": {
     sections: [
@@ -191,6 +201,11 @@ export const MORE: Record<string, Extension> = {
       act("Install in this group", "Install", `${SV}/install`, [version, { name: "target_kind", label: "target_kind", type: "text", fixed: "group" }, { name: "target_id", label: "target_id", type: "text", fixed: "{group_id}" }]),
       act("Revoke a version", "Revoke", `${SV}/revoke`, [version, text("reason", "Reason")]),
       view("Revoked versions", "/signedskills/revocations"),
+    ],
+  },
+  "near-miss": {
+    sections: [
+      act("Read one test", "Open test", "/nearmiss/tests/{test_id}", [idInPath("test_id", "Test id"), req(myGroup("group_id", "Group"))], { method: "GET", show: true }),
     ],
   },
   "has-anyone-tried": {
@@ -220,3 +235,20 @@ export const MORE: Record<string, Extension> = {
     ],
   },
 };
+
+const CR = "/coldread/submissions/{pid}";
+Object.assign(MORE, {
+  "cold-read": {
+    patch: { "Submit an abstract": { showCreate: true, hint: "Keep the submission id from the answer: you open the readings with it." } },
+    sections: [{
+      title: "Open my submission", lookup: { label: "Submission id" },
+      detail: [
+        view("Submission and readings", CR),
+        act("Ask an AI reader too", "Get an AI reading", `${CR}/ai-reader`, [], { show: true, hint: "Labelled as AI. Your abstract is sent to the AI only when you press this." }),
+        act("Compare what readers took away", "Compare", `${CR}/compare`, [], { show: true }),
+        act("Was a reading helpful?", "Save", "/coldread/readings/{reading_id}/helpful", [idInPath("reading_id", "Reading id"), check("helpful", "This reading helped"), text("note", "A word of thanks or what was missing")]),
+        act("Delete the submission", "Delete", CR, [], { method: "DELETE" }),
+      ],
+    }],
+  },
+} satisfies Record<string, Extension>);
