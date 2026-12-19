@@ -233,7 +233,7 @@ Object.assign(TRUST, {
         actions: [button("Ask about this lab", "/labrefs/inquiries", { body: { lab_id: "{id}" } })],
         detail: [
           view("Who can answer", "/labrefs/labs/{pid}/availability"),
-          act("I worked here", "Claim affiliation", "/labrefs/labs/{pid}/affiliations", [req(area("evidence", "How this can be checked")), choice("status", "Status", ["former", "current"])], { show: true }),
+          act("I worked here", "Claim affiliation", "/labrefs/labs/{pid}/affiliations", [choice("evidence", "How this can be checked", ["coauthorship", "email_domain", "orcid_employment"], { required: true }), choice("status", "Status", ["former", "current"])], { show: true }),
         ],
       },
       "My inquiries": {
@@ -242,8 +242,8 @@ Object.assign(TRUST, {
       },
       Inbox: {
         actions: [
-          button("Accept", "/labrefs/invites/{id}/respond", { body: { accept: true }, showIf: { key: "status", values: ["invited", "pending"] } }),
-          button("Decline", "/labrefs/invites/{id}/respond", { body: { accept: false }, showIf: { key: "status", values: ["invited", "pending"] } }),
+          button("Accept", "/labrefs/invites/{id}/respond", { body: { accept: true }, showIf: { key: "status", values: ["pending"] } }),
+          button("Decline", "/labrefs/invites/{id}/respond", { body: { accept: false }, showIf: { key: "status", values: ["pending"] } }),
         ],
       },
     },

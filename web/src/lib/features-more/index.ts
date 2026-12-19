@@ -30,12 +30,14 @@ import { PUBLISHING } from "./publishing";
 import { WORKSPACES } from "./workspaces";
 import { AI_TEAMS } from "./ai-teams";
 import { ESCROW_DEAL, TRUST } from "./trust";
+import { RESEARCH } from "./research";
 
 export const EXTENSIONS: Record<string, Extension> = {
   ...PUBLISHING,
   ...WORKSPACES,
   ...AI_TEAMS,
   ...TRUST,
+  ...RESEARCH,
 };
 
 /** Sections shown on hand-built item pages (not part of a registry feature): name -> sections, `{pid}` = the item. */

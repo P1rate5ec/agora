@@ -18,7 +18,7 @@ export const AI_TEAMS: Record<string, Extension> = {
         { ...list("Questions", `${E}/items`, { titleKeys: ["question"], metaKeys: ["kind", "status", "source"], actions: [
           button("Approve", `${E}/items/{id}/review`, { body: { approve: true }, showIf: { key: "status", values: ["draft"] } }),
           button("Reject", `${E}/items/{id}/review`, { body: { approve: false }, showIf: { key: "status", values: ["draft"] } }),
-          button("Retire", `${E}/items/{id}/retire`, { danger: true, showIf: { key: "status", values: ["active"] } }),
+          button("Retire", `${E}/items/{id}/retire`, { danger: true, showIf: { key: "status", values: ["approved"] } }),
         ] }), create: { label: "Add a question", path: `${E}/items`, fields: [
           req(area("question", "Question")), req(area("reference", "Reference answer")),
           choice("kind", "How it is marked", ["rubric", "exact", "numeric"]),
