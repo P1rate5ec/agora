@@ -51,8 +51,8 @@ def _is_connected(db: Session, a: str, b: str) -> bool:
 def _is_blocked(db: Session, a: str, b: str) -> bool:
     try:
         from agora.modules.moderation import api as moderation_api
-    except Exception:  # noqa: BLE001
-        return False
+    except Exception:  # noqa: BLE001 - the block check cannot run: fail closed (treated as blocked)
+        return True
     return bool(moderation_api.is_blocked(db, a, b))
 
 

@@ -139,8 +139,8 @@ def conflicts(db: Session, deal: EscrowDeal, arbiter_id: str) -> list[str]:
 
         if any(moderation.is_blocked(db, arbiter_id, p) for p in parties):
             out.append("blocked relationship with a party")
-    except ImportError:
-        pass
+    except ImportError:  # the block check cannot run: not eligible, rather than ignoring blocks
+        out.append("the safety check is unavailable")
     try:
         from agora.modules.requests import api as requests_api
 

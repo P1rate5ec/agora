@@ -56,8 +56,8 @@ def eligible(db: Session, s: Survey, user_id: str) -> bool:
         from agora.modules.moderation import api as mod
         if mod.is_blocked(db, s.owner_id, user_id):
             return False
-    except ImportError:
-        pass
+    except ImportError:  # the block check cannot run: not offered, rather than ignoring blocks
+        return False
     return svc.matches(db, s, user_id)
 
 

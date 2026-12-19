@@ -65,8 +65,8 @@ def tag_for(survey: Survey, user_id: str) -> str:
 def _check_text(*texts: str) -> None:
     try:
         from agora.modules.moderation import api as mod
-    except ImportError:
-        return
+    except ImportError as exc:  # the content filter cannot run: refuse rather than publish unchecked text
+        raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
     for t in texts:
         if t:
             ok, reasons = mod.check_text(t)
@@ -364,8 +364,8 @@ def get_prefs(db: Session, user_id: str) -> dict:
 def require_unblocked(db: Session, s: Survey, user_id: str) -> None:
     try:
         from agora.modules.moderation import api as mod
-    except ImportError:
-        return
+    except ImportError as exc:  # the block check cannot run: refuse rather than ignore blocks
+        raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
     if mod.is_blocked(db, s.owner_id, user_id):
         raise NotFound("survey not found")
 
