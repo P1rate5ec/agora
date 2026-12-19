@@ -13,7 +13,7 @@ from agora.core.ids import utcnow
 
 from . import titles as TT
 from .models import IPRecord, IPTerms, IPTitle
-from .service import STATEMENT, ledger_visible_to
+from .service import CREATOR_VIEW, STATEMENT, ledger_visible_to
 
 TRAIL_STATEMENT = ("This timeline shows when fingerprints, ledger entries and registry events were recorded. A "
                    "timestamp proves a file existed unchanged no later than that moment; it does not prove who made "
@@ -39,7 +39,7 @@ def _seal_entry(db: Session, seal_id: str | None, source: str, ref: dict) -> dic
             "sha256": s["sha256"], "seal_id": seal_id, "ref": ref}
 
 
-def _ledger(db: Session, meta: dict, owner_id: str | None) -> list[dict]:
+def _ledger(db: Session, meta: dict, owner_id: str | None, viewer_id: str | None = CREATOR_VIEW) -> list[dict]:
     sid = (meta or {}).get("ledger_subject_id")
     if not sid:
         return []
@@ -51,7 +51,7 @@ def _ledger(db: Session, meta: dict, owner_id: str | None) -> list[dict]:
         return []
     return [{"at": str(e.get("date") or ""), "source": "ledger", "kind": f"contribution:{e.get('kind')}",
              "actor_id": e.get("user_id"), "status": e.get("status"), "hashes": e.get("hashes") or [],
-             "ref": {"ledger_contribution_id": e.get("id")}} for e in ledger_visible_to(db, entries, owner_id)]
+             "ref": {"ledger_contribution_id": e.get("id")}} for e in ledger_visible_to(db, entries, owner_id, viewer_id)]
 
 
 def _vault(db: Session, meta: dict, owner_id: str | None) -> list[dict]:
@@ -71,8 +71,9 @@ def _vault(db: Session, meta: dict, owner_id: str | None) -> list[dict]:
     return out
 
 
-def trail_for(db: Session, item_id: str) -> list[dict]:
-    """Time-ordered events for a Title id or a legacy IP record id ([] if unknown). Metadata only."""
+def trail_for(db: Session, item_id: str, viewer_id: str | None = CREATOR_VIEW) -> list[dict]:
+    """Time-ordered events for a Title id or a legacy IP record id ([] if unknown). Metadata only.
+    Ledger lines appear only for a viewer who is in the ledger's group (default: the item creator's own view)."""
     items: list[dict | None] = []
     t = db.get(IPTitle, item_id)
     if t is not None:
@@ -82,7 +83,7 @@ def trail_for(db: Session, item_id: str) -> list[dict]:
                   for h in TT.history(db, t.id)]
         for r in db.query(IPTerms).filter(IPTerms.title_id == t.id):
             items.append(_seal_entry(db, r.seal_id, "seal", {"terms_id": r.id, "version": r.version}))
-        items += _ledger(db, t.meta or {}, t.created_by) + _vault(db, t.meta or {}, t.created_by)
+        items += _ledger(db, t.meta or {}, t.created_by, viewer_id) + _vault(db, t.meta or {}, t.created_by)
     else:
         rec = db.get(IPRecord, item_id)
         if rec is None:
@@ -90,12 +91,12 @@ def trail_for(db: Session, item_id: str) -> list[dict]:
         items.append(_seal_entry(db, rec.seal_id, "seal", {"record_id": rec.id}))
         items.append({"at": rec.created_at.isoformat(), "source": "registry", "kind": "record_registered",
                       "actor_id": rec.owner_id, "ref": {"record_id": rec.id}})
-        items += _ledger(db, rec.meta or {}, rec.owner_id) + _vault(db, rec.meta or {}, rec.owner_id)
+        items += _ledger(db, rec.meta or {}, rec.owner_id, viewer_id) + _vault(db, rec.meta or {}, rec.owner_id)
     return sorted([i for i in items if i], key=lambda i: (i["at"], i["source"], i["kind"]))
 
 
-def export_trail(db: Session, item_id: str) -> dict:
-    trail = trail_for(db, item_id)
+def export_trail(db: Session, item_id: str, viewer_id: str | None = CREATOR_VIEW) -> dict:
+    trail = trail_for(db, item_id, viewer_id)
     proofs = {}
     try:
         from agora.modules.seal import api as seal_api

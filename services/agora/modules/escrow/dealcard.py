@@ -89,20 +89,19 @@ class AgentNeedsHuman(Forbidden):
 
 def _passport_agent_id(db: Session, agent_id: str) -> str:
     """Escrow knows the acting agent by its User id (the principal); passport's allowance is keyed by the agent id.
-    Map one to the other through the owner's agents. Unmapped ids pass through unchanged, and passport denies them."""
+    passport.api.agent_id_for_user maps one to the other for bring-your-own AND built-in agents. Humans, unknown
+    and ambiguous ids pass through unchanged, and passport denies them."""
     from agora.core.models import User
 
     user = db.get(User, agent_id)
-    owner_id = getattr(user, "owner_user_id", None) if user is not None and user.is_agent else None
-    if not owner_id:
+    if user is None or not user.is_agent:
         return agent_id
     try:
-        from agora.modules.byoagent import api as byoagent
+        from agora.modules.passport import api as passport
 
-        mine = [a["agent_id"] for a in byoagent.agents_of(db, owner_id) if a.get("user_id") == agent_id]
+        return passport.agent_id_for_user(db, agent_id) or agent_id
     except (ImportError, AttributeError):
         return agent_id
-    return mine[0] if len(mine) == 1 else agent_id
 
 
 def authorize_agent(db: Session, agent_id: str, amount_minor: int, currency: str, purpose: str,

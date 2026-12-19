@@ -164,13 +164,13 @@ def history(title_id: str, p: Me, db: DB) -> dict:
 @router.get("/items/{item_id}/trail")
 def trail(item_id: str, p: Me, db: DB) -> dict:
     _viewable_any(db, item_id, p)
-    return {"trail": TR.trail_for(db, item_id), "statement": TR.TRAIL_STATEMENT}
+    return {"trail": TR.trail_for(db, item_id, p.user_id), "statement": TR.TRAIL_STATEMENT}
 
 
 @router.get("/items/{item_id}/trail/export", dependencies=[Depends(exports_open)])
 def trail_export(item_id: str, p: Me, db: DB) -> dict:
     _viewable_any(db, item_id, p)
-    return TR.export_trail(db, item_id)
+    return TR.export_trail(db, item_id, p.user_id)
 
 
 def _viewable_any(db: Session, item_id: str, p: Principal) -> None:

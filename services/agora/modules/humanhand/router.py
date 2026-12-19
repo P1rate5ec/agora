@@ -157,4 +157,4 @@ def export_inventorship(record_id: str, p: Human, db: DB) -> dict:
     r = _view(db, record_id, p)
     if not service.can_edit(db, r, p.user_id) and not any(e.user_id == p.user_id for e in service.entries(db, r.id)):
         raise Forbidden("only the creator, group members or named contributors can export")
-    return exports.inventorship_bundle(db, r)
+    return exports.inventorship_bundle(db, r, p.user_id)
