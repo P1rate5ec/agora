@@ -13,5 +13,3 @@ git commit -q -m "$msg
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_013N2MGKWkaYDR1KnRfnDVx7" -- "$@"
 git log --oneline -1
-# Back up to GitHub (authorised by the founder for this repo). Failure here is not fatal.
-git push -q origin HEAD:main 2>/dev/null || echo "push skipped"
