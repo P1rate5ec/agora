@@ -81,6 +81,20 @@ duplicates and late smaller totals debit nothing, the checkout stays `paid` unti
 the top-up is held for staff. Card top-ups (`POST /wallets/{id}/checkout`) go to the caller's own/group wallets or the
 pay-it-forward pool only, never into deal escrow wallets or `escrow_fees`.
 
+### Provider reconciliation (Kimi audit C5, `reconcile.py`)
+The inbox never loses an event that reached Agora. For a webhook the provider NEVER delivered, the worker job
+`payments.reconcile_checkouts` (every 10 minutes) asks the provider about each checkout still `pending` after 15
+minutes and younger than 4 days (`PaymentProvider.retrieve_checkout`: Stripe `GET /v1/checkout/sessions/{id}`,
+BTCPay `GET .../invoices/{id}`; mocked-HTTP tests only, never run against a real account). A "paid" or "expired"
+answer is stored as an inbox row (`event_id = reconcile:<checkout>:<kind>`, `raw_type = reconcile`) and applied
+through the same idempotent path as a webhook, so a late real webhook posts nothing twice and an amount or
+currency that differs is `held` for staff. A provider error affects only that checkout and is retried next run.
+
+### Stand-in provider (DEF-002)
+`/webhooks/fake` answers 404 outside dev/test. Outside dev/test the stand-in also never signs with the public
+test secret: an unguessable per-process secret replaces it (unless `AGORA_PAYMENTS_FAKE_WEBHOOK_SECRET` is set to
+a private value of 32+ characters), so a "paid" event for it cannot be forged.
+
 Checkout/pay routes use `require_human`. Plan changes go to a governance vote when the group's charter
 money rule (`governance.api.charter_rules(db, group_id)["money"]`) mentions a vote/agreement/consent: the route
 calls `governance.api.propose(db, group_id, user_id, "payments_split_plan", payload, title)` and returns
