@@ -15,6 +15,8 @@ export interface SectionPatch {
   hint?: string;
   /** A create form for a list that had none. */
   create?: Section["create"];
+  /** Keep the answer of the section's own create form on screen (it carries the new item's id). */
+  showCreate?: boolean;
   /** Extra columns under each item's title. */
   metaKeys?: string[];
 }
@@ -25,9 +27,15 @@ export interface Extension {
 }
 
 import { PUBLISHING } from "./publishing";
+import { WORKSPACES } from "./workspaces";
+import { AI_TEAMS } from "./ai-teams";
+import { TRUST } from "./trust";
 
 export const EXTENSIONS: Record<string, Extension> = {
   ...PUBLISHING,
+  ...WORKSPACES,
+  ...AI_TEAMS,
+  ...TRUST,
 };
 
 export function extendFeatures(base: Feature[]): Feature[] {
@@ -38,6 +46,7 @@ export function extendFeatures(base: Feature[]): Feature[] {
       const p = x.patch?.[s.title];
       if (!p) return s;
       return { ...s, ...(p.hint ? { hint: p.hint } : {}), ...(p.create && !s.create ? { create: p.create } : {}),
+        ...(p.showCreate && s.create ? { create: { ...s.create, show: true } } : {}),
         ...(p.metaKeys ? { metaKeys: [...new Set([...(s.metaKeys ?? []), ...p.metaKeys])] } : {}), ...(p.detail ? { detail: [...(s.detail ?? []), ...p.detail] } : {}),
         ...(p.actions ? { actions: [...(s.actions ?? []), ...p.actions] } : {}) };
     });

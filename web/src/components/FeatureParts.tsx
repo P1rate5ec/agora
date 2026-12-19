@@ -124,7 +124,8 @@ export function RequestForm({ label: title, method, path, fields, vars, base, on
         fd.append(file.name, chosen, (chosen as File).name || "file");
         out = await http.upload<unknown>(url, fd);
       } else {
-        out = method === "GET" ? await tools.get(withQuery(url, body)) : await tools.send(method, url, body);
+        out = method === "GET" ? await tools.get(withQuery(url, body))
+          : await tools.send(method, url, method === "DELETE" && Object.keys(body).length === 0 ? undefined : body);
       }
       setMsg({ ok: true, text: [saved ? "Saved." : `Done. ${show ? "" : resultText(out)}`.trim(), note].filter(Boolean).join(" ") });
       if (show) setAnswer(out ?? null);

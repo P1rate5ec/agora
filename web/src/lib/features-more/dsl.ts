@@ -14,7 +14,7 @@ export function list(title: string, path: string, more: Partial<Section> = {}): 
 
 /** One request with a form (or just a button when `fields` is empty). `show`: keep the answer on screen. */
 export function act(title: string, label: string, path: string, fields: Field[] = [],
-  more: { method?: "POST" | "PUT" | "PATCH"; show?: boolean; hint?: string } = {}): Section {
+  more: { method?: "POST" | "PUT" | "PATCH" | "GET" | "DELETE"; show?: boolean; hint?: string } = {}): Section {
   const { hint, ...create } = more;
   return { title, ...(hint ? { hint } : {}), create: { label, path, fields, ...create } };
 }

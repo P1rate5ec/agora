@@ -86,7 +86,7 @@ export interface Section {
   /** The list answers an object: show this key of it as the list (an object = one item, null = none). */
   itemsKey?: string;
   actions?: ItemAction[];
-  create?: { label: string; path: string; fields: Field[]; method?: "POST" | "PUT" | "PATCH"; show?: boolean };
+  create?: { label: string; path: string; fields: Field[]; method?: "POST" | "PUT" | "PATCH" | "GET" | "DELETE"; show?: boolean };
   /** No list route exists: the member enters an id (from a notification, or shared by the other party) and the
    * `detail` sections open for it. */
   lookup?: { label: string; hint?: string };
