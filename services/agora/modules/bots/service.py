@@ -139,13 +139,10 @@ def install(db: Session, group_id: str, admin_id: str, bot_id: str | None, built
             raise Forbidden("this group is humans-only: third-party bots may be AI")
         if not (bot.is_public or (bot.owner_user_id and core.is_member(db, group_id, bot.owner_user_id))):
             raise NotFound("bot not found")  # private bots can only be added to groups their owner is in
-        try:
-            from agora.modules.moderation.api import is_blocked
+        from agora.modules.moderation.api import is_blocked
 
-            if bot.owner_user_id and is_blocked(db, admin_id, bot.owner_user_id):
-                raise NotFound("bot not found")
-        except ImportError:
-            pass
+        if bot.owner_user_id and is_blocked(db, admin_id, bot.owner_user_id):
+            raise NotFound("bot not found")
     if db.execute(select(BotInstall.id).where(BotInstall.group_id == group_id, BotInstall.bot_id == bot.id)).first():
         raise Conflict("already installed")
     n = db.execute(select(func.count()).select_from(BotInstall).where(BotInstall.group_id == group_id)).scalar() or 0

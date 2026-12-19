@@ -27,32 +27,23 @@ class TooMany(Exception):
 
 
 def _connections(db: Session, user_id: str) -> list[str]:
-    try:
-        from agora.modules.requests.api import connections_of
+    from agora.modules.requests.api import connections_of
 
-        return list(connections_of(db, user_id))
-    except Exception:  # noqa: BLE001
-        return []
+    return list(connections_of(db, user_id))
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation.api import is_blocked
+    from agora.modules.moderation.api import is_blocked
 
-        return bool(is_blocked(db, a, b))
-    except Exception:  # noqa: BLE001
-        return False
+    return bool(is_blocked(db, a, b))
 
 
 def _may_join(db: Session, group_id: str, user_id: str) -> bool:
     """Joining a room shares a channel with everyone in it, so the joiner must be able to reach each human member
     (no block either way, the rule for younger members; moderation.api.may_reach), and an admin's removal stands
     (third-pass audit N2, N14). Fails closed when either module is missing."""
-    try:
-        from agora.modules.groups import api as gapi
-        from agora.modules.moderation import api as mod
-    except ImportError:
-        return False
+    from agora.modules.groups import api as gapi
+    from agora.modules.moderation import api as mod
     if gapi.is_removed(db, group_id, user_id):
         return False
     humans = groups.member_ids(db, group_id, humans_only=True)

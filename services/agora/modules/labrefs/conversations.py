@@ -194,14 +194,17 @@ def post_message(db: Session, user_id: str, thread_id: str, body: str) -> dict[s
     return {"id": m.id, "author": pid}
 
 
+REPORT_REASONS = ("spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other")
+
+
 def report_thread(db: Session, user_id: str, thread_id: str, reason: str, close: bool) -> dict[str, Any]:
     t, _role = _thread_for(db, user_id, thread_id)
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        mod_api.report(db, user_id, "other", f"labrefs_thread:{t.id}", reason[:200] or "abuse")
-    except Exception:  # noqa: BLE001 - moderation missing: keep the local close below
-        log.warning("labrefs: moderation report failed")
+    # The moderation queue takes a fixed reason code; the member's own words go in the details. A report that cannot
+    # be filed is an error (it used to be swallowed, so moderators never saw these).
+    code = reason.strip().lower() if reason.strip().lower() in REPORT_REASONS else "other"
+    mod_api.report(db, user_id, "other", f"labrefs_thread:{t.id}", code, reason[:2000] or "abuse")
     if close:
         t.status = "closed"
     db.flush()

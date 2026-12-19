@@ -85,16 +85,13 @@ def create_request(db: Session, requester_id: str, instrument: str, problem: str
     problem = (problem or "").strip().replace("\n", " ")
     if not problem or len(problem) > 300 or not (instrument or "").strip():
         raise BadRequest("name the instrument and a one-line problem (max 300 characters)")
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        ok, reasons = mod.check_text(f"{instrument} {problem}")
-        if not ok:
-            raise BadRequest("text not allowed: " + ", ".join(reasons))
-        if not mod.allow_action(db, requester_id, "overmyshoulder.request", REQUEST_LIMIT, REQUEST_WINDOW):
-            raise Conflict("too many help requests; try again later")
-    except ImportError:
-        pass
+    ok, reasons = mod.check_text(f"{instrument} {problem}")
+    if not ok:
+        raise BadRequest("text not allowed: " + ", ".join(reasons))
+    if not mod.allow_action(db, requester_id, "overmyshoulder.request", REQUEST_LIMIT, REQUEST_WINDOW):
+        raise Conflict("too many help requests; try again later")
     req = HelpRequest(requester_id=requester_id, instrument=instrument.strip()[:200], problem=problem, urgency=urgency,
                       instrument_tags=dispatch.tags_from(instrument), languages=[lang.lower() for lang in (languages or [])][:5])
     db.add(req)
@@ -164,13 +161,10 @@ def accept(db: Session, request_id: str, helper_id: str) -> HelpRequest:
         raise NotFound("request not found")
     if req.state != "dispatching" or ping.status != "pinged":
         raise Conflict("someone else already picked up, or the request closed")
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        if mod.is_blocked(db, req.requester_id, helper_id):
-            raise NotFound("request not found")
-    except ImportError:
-        pass
+    if mod.is_blocked(db, req.requester_id, helper_id):
+        raise NotFound("request not found")
     now = utcnow()
     ping.status = "accepted"
     for p in db.execute(select(Ping).where(Ping.request_id == req.id, Ping.status == "pinged")).scalars():

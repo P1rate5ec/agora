@@ -146,6 +146,9 @@ def test_groups_policy_read_post(client, make_user, db, chat):
     msgs = call(client, tok, "read_group_messages", {"group_id": gp.id})["structuredContent"]
     assert msgs["untrusted_content"] and msgs["messages"][0]["content"].startswith('<untrusted source="group-message">')
     assert msgs["messages"][0]["content"].count("</untrusted>") == 1
+    # the sender's display name and the topic are member-written too: wrapped, never bare instructions
+    assert msgs["messages"][0]["sender"].startswith('<untrusted source="sender-name">')
+    assert msgs["messages"][0]["topic"].startswith('<untrusted source="topic">')
     assert not call(client, tok, "read_group_messages", {"group_id": gr.id})["isError"]
     assert call(client, tok, "read_group_messages", {"group_id": gh.id})["isError"]
     assert call(client, tok, "read_group_messages", {"group_id": foreign.id})["isError"]

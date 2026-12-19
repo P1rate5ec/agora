@@ -2,8 +2,8 @@
 
 Confidential advice from a senior researcher with no detectable ties to your supervisor or institution, both sides
 under verified pen names. **Personal peer advice, not legal, medical, HR or union counsel**: every request and
-conversation response carries `framing` and a `crisis` text (crisis-line text is a placeholder until a human supplies
-per-country resources; see `docs/NEEDS_HUMAN.md`). Not feature-flagged (the brief flags only labrefs and folklore).
+conversation response carries `framing` and a `crisis` text (it names no phone number by default; the operator adds
+reviewed, region-specific resources with `AGORA_OUTSIDEEAR_CRISIS_TEXT`, shown after the default sentence). Not feature-flagged (the brief flags only labrefs and folklore).
 
 ## Flow
 1. **Advisers volunteer** (`PUT /adviser`): topics and a monthly capacity (1-20). Must be senior
@@ -60,4 +60,4 @@ NOT protected:
 - **Encryption at rest** protects against a leaked database dump, not against Agora operators with the key. Without
   `AGORA_OUTSIDEEAR_KEY` the key is derived from an app secret (dev only).
 - **Pen names are stable** across Agora.
-- **Duty of care**: Agora cannot intervene in a crisis; the crisis text is a placeholder until a human provides it.
+- **Duty of care**: Agora cannot intervene in a crisis; the crisis text only points to local emergency services until the operator supplies reviewed regional resources (`AGORA_OUTSIDEEAR_CRISIS_TEXT`).

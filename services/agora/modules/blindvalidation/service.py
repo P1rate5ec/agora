@@ -95,20 +95,14 @@ def lab_conflicts(db: Session, team_id: str, lab_id: str) -> list[str]:
     if lab_id == team_id:
         return ["is the team"]
     out: list[str] = []
-    try:
-        from agora.modules.moderation import api as moderation
+    from agora.modules.moderation import api as moderation
 
-        if moderation.is_blocked(db, team_id, lab_id):
-            out.append("blocked relationship")
-    except ImportError:
-        pass
-    try:
-        from agora.modules.requests import api as requests_api
+    if moderation.is_blocked(db, team_id, lab_id):
+        out.append("blocked relationship")
+    from agora.modules.requests import api as requests_api
 
-        if requests_api.are_connected(db, team_id, lab_id):
-            out.append("connected to the team")
-    except ImportError:
-        pass
+    if requests_api.are_connected(db, team_id, lab_id):
+        out.append("connected to the team")
     from agora.core.models import GroupMember
 
     def groups(uid: str) -> set[str]:

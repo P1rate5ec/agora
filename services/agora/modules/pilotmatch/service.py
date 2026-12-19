@@ -101,12 +101,9 @@ def _people_boost(db: Session, p: PMPilot) -> dict[str, float]:
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        return bool(mod.is_blocked(db, a, b))
-    except Exception:  # noqa: BLE001
-        return False
+    return bool(mod.is_blocked(db, a, b))
 
 
 def match(db: Session, pilot: PMPilot, now: datetime | None = None) -> list[PMInvite]:

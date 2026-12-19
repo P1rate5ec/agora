@@ -199,3 +199,17 @@ def test_export_and_user_deleted(client, world, db):
     db.commit()
     assert api.export_user_data(db, w["req"].id) == {"adviser": None, "requests": [], "conversations": []}
     assert _offered(client, w) == set()
+
+
+def test_crisis_text_has_no_placeholder_and_takes_operator_resources(client, make_user, monkeypatch):
+    from agora.modules.outsideear import service
+
+    monkeypatch.delenv("AGORA_OUTSIDEEAR_CRISIS_TEXT", raising=False)
+    base = service.crisis_text()
+    assert "emergency services" in base and "[" not in base and "laceholder" not in base
+    assert not any(ch.isdigit() for ch in base)  # Agora never invents a phone number
+    monkeypatch.setenv("AGORA_OUTSIDEEAR_CRISIS_TEXT", "  Regional line: see the resources page.  ")
+    assert service.crisis_text() == base + " Regional line: see the resources page."
+    u = make_user("Reader")
+    r = client.get("/v1/outsideear/resources", headers=auth(u))
+    assert r.status_code == 200 and r.json()["crisis"].endswith("see the resources page.")

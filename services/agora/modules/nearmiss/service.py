@@ -146,11 +146,9 @@ def _team_verified(db: Session, group_id: str) -> bool:
     g = db.get(Group, group_id)
     if g is None or g.status != "open":
         return False
-    try:
-        from agora.modules.integrations import api as integ
-        from agora.modules.profile import api as prof
-    except Exception:  # noqa: BLE001
-        return True
+    from agora.modules.integrations import api as integ  # core modules: no "absent" fallback
+    from agora.modules.profile import api as prof
+
     for uid in groups.member_ids(db, group_id, humans_only=True):
         with contextlib.suppress(Exception):
             if integ.works_for(db, uid) or (prof.persona_for(db, uid) or {}).get("badges"):

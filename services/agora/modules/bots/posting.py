@@ -27,13 +27,10 @@ def post_as_bot(db: Session, bot: Bot, group_id: str, topic: str, text: str) -> 
     if bot.kind == "third_party":
         if group.ai_policy != "post":  # third-party bots may be AI: honour the group's AI policy
             return None
-        try:
-            from agora.modules.moderation.api import check_text
+        from agora.modules.moderation.api import check_text
 
-            if not check_text(text)[0]:
-                return None
-        except ImportError:
-            pass
+        if not check_text(text)[0]:
+            return None
         text = f"[Third-party bot: {bot.name}] {text}"
     return get_chat_bridge().send_channel_message(group.zulip_channel_id, topic or "general", text,
                                                   as_bot=bot.zulip_bot_email or bot.handle)

@@ -51,12 +51,9 @@ def _fields_of(db: Session, user_id: str) -> list[str]:
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        return mod.is_blocked(db, a, b)
-    except Exception:  # noqa: BLE001
-        return False
+    return mod.is_blocked(db, a, b)
 
 
 def give(db: Session, giver_id: str, receiver_id: str, text: str, context_kind: str | None = None,
@@ -79,14 +76,11 @@ def give(db: Session, giver_id: str, receiver_id: str, text: str, context_kind: 
         raise BadRequest("unknown context_kind")
     if link is not None and not link.startswith(("https://", "http://", "doi:", "10.")):
         raise BadRequest("link must be a URL or DOI")
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        ok, reasons = mod.check_text(text)
-        if not ok:
-            raise BadRequest("text not allowed: " + ", ".join(reasons))
-    except ImportError:
-        pass
+    ok, reasons = mod.check_text(text)
+    if not ok:
+        raise BadRequest("text not allowed: " + ", ".join(reasons))
     now = utcnow()
     day = db.execute(select(func.count()).select_from(Assist).where(
         Assist.giver_id == giver_id, Assist.created_at >= now - timedelta(days=1))).scalar_one()

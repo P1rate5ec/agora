@@ -24,12 +24,9 @@ log = logging.getLogger("agora.agents")
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as moderation_api
+    from agora.modules.moderation import api as moderation_api
 
-        return bool(moderation_api.is_blocked(db, a, b))
-    except Exception:  # noqa: BLE001 - moderation not built yet: assume not blocked
-        return False
+    return bool(moderation_api.is_blocked(db, a, b))
 
 
 def get_personal(db: Session, owner_id: str) -> Agent | None:

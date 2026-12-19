@@ -52,12 +52,9 @@ def agent_id_for_user(db: Session, user_id: str) -> str | None:
 
 
 def is_blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        return mod.is_blocked(db, a, b)
-    except ImportError:
-        return False
+    return mod.is_blocked(db, a, b)
 
 
 def pending_spend_approval(db: Session, info: dict, amount: int, purpose: str, cp: str, why: str) -> str | None:
@@ -175,13 +172,11 @@ def track_record(db: Session, info: dict) -> dict[str, int]:
             pending += status == "pending"
     except ImportError:
         pass
-    try:
-        from agora.modules.moderation.models import Report
+    # A passport that cannot read its upheld reports is an error, never a clean record.
+    from agora.modules.moderation.models import Report
 
-        for res in db.execute(select(Report.resolution).where(Report.target_kind == "agent", Report.target_id.in_([aid, info["user_id"]]),
-                                                              Report.status == "resolved")).scalars():
-            upheld += res not in (None, "dismiss")
-    except ImportError:
-        pass
+    for res in db.execute(select(Report.resolution).where(Report.target_kind == "agent", Report.target_id.in_([aid, info["user_id"]]),
+                                                          Report.status == "resolved")).scalars():
+        upheld += res not in (None, "dismiss")
     return {"actions": actions, "approvals_granted": granted, "approvals_refused": refused, "approvals_pending": pending,
             "reports_upheld": upheld}

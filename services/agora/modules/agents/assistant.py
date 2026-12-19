@@ -157,12 +157,9 @@ def run_command(db: Session, group_id: str, text: str, asker_id: str, topic: str
 
 def deliver(db: Session, group: Group, agent: Agent, asker_id: str, topic: str | None, text: str) -> str:
     """Post per policy: "post" -> in the topic; "read" -> DM to the asker only. Returns "posted" | "dm" | "none"."""
-    try:
-        from agora.modules.moderation import api as moderation_api
+    from agora.modules.moderation import api as moderation_api
 
-        allowed, _reasons = moderation_api.check_text(text)
-    except Exception:  # noqa: BLE001 - moderation not built yet
-        allowed = True
+    allowed, _reasons = moderation_api.check_text(text)
     if not allowed:
         rt.audit(db, agent, "assistant.withheld", actor_id=asker_id, group_id=group.id)
         text = "My reply was withheld by the content filter."

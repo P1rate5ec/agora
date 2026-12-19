@@ -77,12 +77,9 @@ def retire_card(db: Session, card_id: str, user_id: str) -> dict:
 
 
 def _blocked_groups(db: Session, user_id: str) -> set[str]:
-    try:
-        from agora.modules.moderation import api as moderation
+    from agora.modules.moderation import api as moderation
 
-        blocked = moderation.blocked_ids(db, user_id)
-    except Exception:  # noqa: BLE001 - moderation unavailable: no extra filtering
-        return set()
+    blocked = moderation.blocked_ids(db, user_id)
     if not blocked:
         return set()
     out = set()
@@ -139,14 +136,11 @@ def request(db: Session, hit_id: str, user_id: str, message: str) -> dict:
     c = db.get(DataCard, hit.card_id)
     if c is None or not c.active:
         raise NotFound("dataset no longer listed")
-    try:
-        from agora.modules.moderation import api as moderation
+    from agora.modules.moderation import api as moderation
 
-        allowed, reasons = moderation.check_text(message)
-        if not allowed:
-            raise BadRequest("message not allowed: " + ", ".join(reasons))
-    except ImportError:
-        pass
+    allowed, reasons = moderation.check_text(message)
+    if not allowed:
+        raise BadRequest("message not allowed: " + ", ".join(reasons))
     r = DataRequest(hit_id=hit_id, searcher_id=user_id, card_id=c.id, group_id=c.group_id,
                     message=message.strip()[:2000], status="pending")
     db.add(r)
