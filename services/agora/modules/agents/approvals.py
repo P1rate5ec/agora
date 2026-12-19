@@ -91,7 +91,7 @@ def approve(db: Session, owner_id: str, approval_id: str, edited_text: str | Non
 def screen_text(text: str) -> None:
     """The content filter for AI-drafted text a human approved: refused (400) when it fails, so contact harvesting,
     threats or scams can never go out through the AI path. The member can still write it themselves in the chat,
-    where the normal filters and the teen rule apply. Fails closed in production when moderation is missing."""
+    where the normal filters and the teen rule apply. A filter error is an error, never a pass."""
     if not text.strip():
         return
     from agora.modules.moderation import api as moderation_api
