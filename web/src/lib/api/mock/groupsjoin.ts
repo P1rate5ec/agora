@@ -140,6 +140,29 @@ export function groupsJoinMock(method: string, path: string, body: unknown, _me:
     mockDb().members[gid] = (mockDb().members[gid] ?? []).filter((x) => x.user_id !== decodeURIComponent(m![2]!));
     return ok({ status: "removed" });
   }
+  if ((m = /^\/groups\/([^/]+)\/members\/([^/]+)\/role$/.exec(path)) && method === "PUT") {
+    const gid = decodeURIComponent(m[1]!);
+    const uid = decodeURIComponent(m[2]!);
+    const role = (body as { role?: string } | undefined)?.role;
+    const list = mockDb().members[gid] ?? [];
+    const member = list.find((x) => x.user_id === uid);
+    if (!member) return fail(404, "member not found");
+    if (role !== "admin" && role !== "member") return fail(400, "invalid role");
+    if (role === "admin" && member.is_agent) return fail(403, "AI agents cannot be group admins");
+    if (member.role === "admin" && role === "member" && list.filter((x) => x.role === "admin").length === 1) {
+      return fail(409, "a group needs at least one admin");
+    }
+    member.role = role;
+    return ok({ user_id: uid, role });
+  }
+  if ((m = /^\/groups\/([^/]+)\/archive$/.exec(path)) && method === "POST") {
+    const gid = decodeURIComponent(m[1]!);
+    const db = mockDb();
+    const g = db.groups.find((x) => x.id === gid);
+    if (!g) return fail(404, "group not found");
+    db.groups = db.groups.filter((x) => x.id !== gid);
+    return ok({ ...g, status: "archived" });
+  }
   if ((m = /^\/groups\/([^/]+)\/leave$/.exec(path)) && method === "POST") {
     const gid = decodeURIComponent(m[1]!);
     const db = mockDb();

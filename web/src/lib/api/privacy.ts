@@ -7,6 +7,9 @@ export interface PrivacyPrefs {
   search_engine_indexing: boolean;
   show_online_status: boolean;
   read_receipts: boolean;
+  /** Whether other members find this account in people search. Absent on servers that do not have the switch yet:
+   * the screen then leaves it out. */
+  appear_in_search?: boolean;
 }
 
 export interface Lifecycle {

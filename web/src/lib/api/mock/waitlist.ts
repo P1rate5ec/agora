@@ -49,6 +49,21 @@ export function waitlistMock(method: string, path: string, body: unknown): Res {
   if (!path.startsWith("/waitlist/")) return { hit: false };
   const b = (body ?? {}) as Record<string, unknown>;
   if (method === "GET" && path === "/waitlist/status") return ok(statusBody());
+  if (method === "GET" && path === "/waitlist/admin/summary") {
+    return ok({ open: state.open, open_setting: true, problems: [], email: "fake", confirmed: 3, confirmed_by_field: { physics: 2, chemistry: 1, biology: 0 },
+      pending: 1, join_requests: 5, removed: { unsubscribed: 1, expired: 0, send_failed: 0, send_refused: 0, erased: 0 },
+      sending: { deferred_total: 0, consecutive_deferrals: 0, maybe_sent_deleted: 0, refused_deleted: 0, in_flight: 0, last_failure_at: null, next_attempt_at: null } });
+  }
+  if (method === "POST" && path === "/waitlist/admin/export") {
+    if (String(b["reason"] ?? "").length < 10) return err(422, "reason too short");
+    return ok({ items: [{ email: "reader@example.org", field: "physics", field_other: null, lang: "en", consent_version: VERSION,
+      consent_text: "I agree to get one e-mail when Agora opens.", consented_at: "2026-12-10T10:00:00+00:00", confirmed_at: "2026-12-10T10:05:00+00:00",
+      unsubscribe_url: "https://app.example/waitlist/unsubscribe#token=abc" }] });
+  }
+  if (method === "POST" && path === "/waitlist/admin/erase") {
+    if (String(b["reason"] ?? "").length < 10) return err(422, "reason too short");
+    return ok({ removed: String(b["email"] ?? "").toLowerCase() === "reader@example.org" });
+  }
   if (method === "POST" && path === "/waitlist/join") {
     if (!state.open) return err(403, "The waitlist is not open yet.");
     if (state.fail > 0) { state.fail -= 1; return err(500, "Agora had a problem on its side. Try again in a moment."); }

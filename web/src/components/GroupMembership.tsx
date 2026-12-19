@@ -11,6 +11,7 @@ import type { GroupCard, GroupMember } from "@/lib/api/groups";
 import { useApi } from "@/lib/useApi";
 import { GroupPreviewCard, JoinByLink } from "@/components/groups/JoinPreview";
 import { MembershipBadge } from "@/components/groups/MembershipState";
+import { GroupInterviews, interviewError, useGroupInterviews } from "@/components/groups/GroupInterviews";
 import { Avatar, EmptyState, SectionHeading, Skeleton, toast } from "@/components/kit";
 import "@/styles/chats.css";
 
@@ -204,6 +205,18 @@ export function JoinRequests({ groupId, onChange, state }: {
   const own = useJoinRequests(state ? null : groupId);
   const reqs = state ?? own;
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const interviews = useGroupInterviews(groupId);
+  const interviewing = new Set((interviews.data ?? []).map((iv) => iv.newcomer_id));
+  const names = Object.fromEntries((reqs.data ?? []).map((r) => [r.user_id, r.display_name]));
+  async function interview(r: { user_id: string; display_name: string }) {
+    try {
+      await requests.startGroupInterview(groupId, r.user_id);
+      setMsg({ ok: true, text: `Interview opened with ${r.display_name}. The interview chat is in your Chats; decide here when you are ready.` });
+      interviews.reload();
+    } catch (err) {
+      setMsg({ ok: false, text: interviewError(err, "Could not open the interview. Try again.") });
+    }
+  }
   async function decide(id: string, approve: boolean) {
     try {
       await groups.decideJoin(groupId, id, approve);
@@ -235,6 +248,9 @@ export function JoinRequests({ groupId, onChange, state }: {
                   </div>
                   <div className="greq-acts">
                     <button type="button" className="btn btn-sm btn-primary" onClick={() => decide(r.id, true)}>Approve</button>
+                    {!interviewing.has(r.user_id) && (
+                      <button type="button" className="btn btn-sm" aria-label={`Interview ${r.display_name} first`} onClick={() => void interview(r)}>Interview first</button>
+                    )}
                     <button type="button" className="btn btn-sm" onClick={() => decide(r.id, false)}>Decline</button>
                   </div>
                 </li>
@@ -242,6 +258,7 @@ export function JoinRequests({ groupId, onChange, state }: {
             </ul>
           )}
       {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</p>}
+      <GroupInterviews state={interviews} names={names} onAdmitted={() => { reqs.reload(); onChange(); }} />
     </div>
   );
 }

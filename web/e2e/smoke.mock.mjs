@@ -17,6 +17,7 @@ const ROUTES = [
   "/home", "/discover", "/requests", "/chats", "/profile", "/notifications", "/settings", "/search",
   "/questions", "/questions/q_bloom", "/questions/ask", "/questions?c=replication", "/questions/q_anon",
   "/questions/communities/new", "/questions/communities/replication", "/questions/review",
+  "/chats/g_bayes", "/chats/g_bayes/manage", "/account-status", "/moderation", "/support-queue", "/waitlist-staff", "/no-such-page",
   "/surveys", "/secure", "/reputation", "/profile/avatar", "/profile/u_lin", "/tools", "/connect-ai", "/idea-market", "/escrow", "/business",
 ];
 const BROKEN = /Application error|Unhandled Runtime Error|Internal Server Error/;

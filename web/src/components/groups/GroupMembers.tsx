@@ -1,7 +1,7 @@
 "use client";
 // Members of a group: the first five as rows, everyone in a sheet. Pictures go through Avatar with the member's id,
 // which shows only what the viewer may see; AI agents get the agent avatar and an AI label (M65). Admins manage a
-// member from the sheet: a menu per row (view profile, remove, ban), each removal or ban behind a confirmation. The
+// member from the sheet: a menu per row (view profile, make/remove admin, remove, ban), each behind a confirmation. The
 // sheet switches views instead of stacking a second sheet on top.
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
@@ -28,8 +28,14 @@ export function MemberRow({ m, end }: { m: GroupMember; end?: ReactNode }) {
   );
 }
 
-type Step = "menu" | "remove" | "ban";
+type Step = "menu" | "remove" | "ban" | "promote" | "demote";
 const CONFIRM: Record<Exclude<Step, "menu">, { title: (n: string) => string; text: string; button: string; done: (n: string) => string }> = {
+  promote: { title: (n) => `Make ${n} an admin?`, button: "Make admin",
+    text: "Admins can invite, remove and ban people, change the group's settings and make other admins.",
+    done: (n) => `${n} is now an admin.` },
+  demote: { title: (n) => `Remove ${n} as admin?`, button: "Remove as admin",
+    text: "They stay in the group as a member. A group always keeps at least one admin.",
+    done: (n) => `${n} is no longer an admin.` },
   remove: { title: (n) => `Remove ${n}?`, button: "Remove",
     text: "They leave the group and its chat. Only an admin can invite them back.",
     done: (n) => `${n} was removed. Only an admin can invite them back.` },
@@ -38,7 +44,16 @@ const CONFIRM: Record<Exclude<Step, "menu">, { title: (n: string) => string; tex
     done: (n) => `${n} is banned and cannot rejoin.` },
 };
 
-/** Everyone in the group. `canManage` (admins) adds a menu to every member who is not an admin. */
+/** The API's short reasons, said plainly. */
+function roleError(e: unknown): string {
+  const m = e instanceof Error ? e.message : "";
+  if (/at least one admin/i.test(m)) return "A group needs at least one admin. Make someone else an admin first.";
+  if (/agents cannot/i.test(m)) return "AI agents cannot be group admins.";
+  if (/member not found/i.test(m)) return "This person is no longer in the group.";
+  return m || "Could not do that. Try again.";
+}
+
+/** Everyone in the group. `canManage` (admins) adds a menu to every member: make or remove an admin, remove, ban. */
 export function MembersSheet({ open, onClose, members, groupId, canManage = false, onChange }: {
   open: boolean; onClose: () => void; members: GroupMember[]; groupId: string; canManage?: boolean; onChange?: () => void;
 }) {
@@ -49,16 +64,18 @@ export function MembersSheet({ open, onClose, members, groupId, canManage = fals
   const close = () => { if (busy) return; setSel(null); setErr(null); onClose(); };
   const back = () => { setErr(null); setSel(sel && sel.step !== "menu" ? { m: sel.m, step: "menu" } : null); };
 
-  async function act(kind: "remove" | "ban", m: GroupMember) {
+  async function act(kind: Exclude<Step, "menu">, m: GroupMember) {
     setBusy(true);
     setErr(null);
     try {
-      await (kind === "ban" ? groups.ban(groupId, m.user_id) : groups.removeMember(groupId, m.user_id));
+      if (kind === "ban") await groups.ban(groupId, m.user_id);
+      else if (kind === "remove") await groups.removeMember(groupId, m.user_id);
+      else await groups.setRole(groupId, m.user_id, kind === "promote" ? "admin" : "member");
       toast({ message: CONFIRM[kind].done(m.display_name), tone: "success" });
       setSel(null);
       onChange?.();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Could not do that");
+      setErr(roleError(e));
     } finally {
       setBusy(false);
     }
@@ -71,7 +88,7 @@ export function MembersSheet({ open, onClose, members, groupId, canManage = fals
   const footer = confirm && sel ? (
     <div className="sheet-foot">
       <button type="button" className="btn" onClick={back} disabled={busy}>Back</button>
-      <button type="button" className="btn btn-danger" onClick={() => void act(confirm.step, sel.m)} disabled={busy}>
+      <button type="button" className={`btn ${confirm.step === "promote" ? "btn-primary" : "btn-danger"}`} onClick={() => void act(confirm.step, sel.m)} disabled={busy}>
         {busy ? "Working…" : confirm.button}
       </button>
     </div>
@@ -83,8 +100,13 @@ export function MembersSheet({ open, onClose, members, groupId, canManage = fals
         : sel ? (
           <ActionList label={`Actions for ${sel.m.display_name}`}>
             {!sel.m.is_agent && <ActionItem glyph="person" href={`/profile/${encodeURIComponent(sel.m.user_id)}`}>View profile</ActionItem>}
-            <ActionItem glyph="withdraw" onClick={() => setSel({ m: sel.m, step: "remove" })}>Remove from group</ActionItem>
-            <ActionItem glyph="block" danger onClick={() => setSel({ m: sel.m, step: "ban" })}>Ban from group</ActionItem>
+            {sel.m.role === "admin"
+              ? <ActionItem glyph="withdraw" onClick={() => setSel({ m: sel.m, step: "demote" })}>Remove as admin</ActionItem>
+              : (<>
+                {!sel.m.is_agent && <ActionItem glyph="protect" onClick={() => setSel({ m: sel.m, step: "promote" })}>Make admin</ActionItem>}
+                <ActionItem glyph="withdraw" onClick={() => setSel({ m: sel.m, step: "remove" })}>Remove from group</ActionItem>
+                <ActionItem glyph="block" danger onClick={() => setSel({ m: sel.m, step: "ban" })}>Ban from group</ActionItem>
+              </>)}
           </ActionList>
         ) : (<>
           {members.length > 8 && (
@@ -95,7 +117,7 @@ export function MembersSheet({ open, onClose, members, groupId, canManage = fals
           )}
           <ul className="mlist" aria-label="All members">
             {list.map((m) => (
-              <MemberRow key={m.user_id} m={m} end={canManage && m.role !== "admin" ? (
+              <MemberRow key={m.user_id} m={m} end={canManage ? (
                 <IconButton label={`Actions for ${m.display_name}`} icon={MoreIcon} aria-haspopup="menu" onClick={() => setSel({ m, step: "menu" })} />
               ) : undefined} />
             ))}

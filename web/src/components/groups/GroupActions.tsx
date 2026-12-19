@@ -57,3 +57,35 @@ export function LeaveGroupSheet({ group, open, onClose }: { group: Group; open: 
     </BottomSheet>
   );
 }
+
+/** Archive the group for good, behind a confirmation sheet. Admins only (the API checks). */
+export function ArchiveGroupSheet({ group, open, onClose }: { group: Group; open: boolean; onClose: () => void }) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  async function archive() {
+    setBusy(true);
+    setErr(null);
+    try {
+      await groups.archive(group.id);
+      invalidate(["groups"]);
+      onClose();
+      toast({ message: `${group.name} is archived`, tone: "success" });
+      router.push("/chats");
+    } catch (e) {
+      setErr(e instanceof Error && e.message ? e.message : "Could not archive the group. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <BottomSheet open={open} onClose={() => !busy && onClose()} title={`Archive ${group.name}?`}
+      description="The group closes for everyone: it leaves your lists, nobody can join and invite links stop working. This cannot be undone here."
+      footer={<div className="sheet-foot">
+        <button type="button" className="btn" onClick={onClose} disabled={busy}>Keep group</button>
+        <button type="button" className="btn btn-danger" onClick={() => void archive()} disabled={busy}>{busy ? "Archiving…" : "Archive group"}</button>
+      </div>}>
+      {err && <p role="alert" className="alert alert-error">{err}</p>}
+    </BottomSheet>
+  );
+}

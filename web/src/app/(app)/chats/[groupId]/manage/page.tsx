@@ -10,7 +10,7 @@ import { useFeatures } from "@/lib/useFeatures";
 import { isEnabled } from "@/lib/release";
 import "@/styles/chats.css";
 
-const SHEETS: ManageSheet[] = ["links", "invite", "requests", "members", "bans", "privacy", "ai"];
+const SHEETS: ManageSheet[] = ["links", "invite", "requests", "members", "bans", "privacy", "ai", "recognition"];
 
 /** /chats/<id>/manage: a group's admin tools (B4). `?open=links` (etc.) opens that tool's sheet at once. */
 export default function ManageGroupPage() {
@@ -22,7 +22,9 @@ function Manage() {
   const openParam = useSearchParams()?.get("open") ?? null;
   const g = useQuery(["groups", groupId], () => groups.get(groupId));
   const members = useQuery(["groups", groupId, "members"], () => groups.members(groupId));
-  const agentsOn = isEnabled(useFeatures().data, "agents");
+  const features = useFeatures().data;
+  const agentsOn = isEnabled(features, "agents");
+  const reputationOn = isEnabled(features, "reputation");
   const back = { href: `/chats/${encodeURIComponent(groupId)}`, label: g.data?.name ?? "Group" };
   const header = <PageHeader title="Manage group" subtitle={g.data?.name} back={back} />;
   if (g.error) return <>{header}<ErrorState message={`Could not open this group: ${g.error}`} onRetry={g.reload} /></>;
@@ -35,7 +37,7 @@ function Manage() {
   return (
     <>
       {header}
-      <GroupManage group={g.data} members={members} agentsOn={agentsOn} initial={initial}
+      <GroupManage group={g.data} members={members} agentsOn={agentsOn} reputationOn={reputationOn} initial={initial}
         onGroupChange={(patch: Partial<Group>) => g.setData({ ...g.data!, ...patch })} />
     </>
   );

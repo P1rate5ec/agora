@@ -34,11 +34,15 @@ export interface SignedInSession {
   current: boolean;
 }
 
+/** Where the member signed in from in the last 180 days: a coarse label only (browser and system), never an address. */
+export interface KnownDevice { device: string; first_seen: string; last_seen: string }
+
 export interface SetupLink { method: SetupMethod; action: string; url: string }
 
 export const security = {
   overview: () => http.get<SecurityOverview>("/security/overview"),
   sessions: async () => (await http.get<{ items: SignedInSession[] }>("/security/sessions")).items,
+  knownDevices: async () => (await http.get<{ items: KnownDevice[] }>("/security/known-devices")).items,
   endSession: (id: string) => http.del<{ ended: boolean }>(`/security/sessions/${encodeURIComponent(id)}`),
   /** Ends every sign-in session and revokes AI connections, agent tokens and push registrations (audit N6).
    *  `ended` is null while the sign-in service is unreachable (the logout is queued and retried). */

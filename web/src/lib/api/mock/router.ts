@@ -37,10 +37,18 @@ function initDb(): Fixtures {
   return ob.loadSaved<Fixtures>() ?? ob.asNewMember(makeFixtures());
 }
 let db: Fixtures = initDb();
+const freshAppeals = () => [
+  { id: "ap_1", action_id: "act_9", user_id: "u_lin", text: "The post was a quote from the paper, not an insult.", status: "open", decision_note: "" },
+];
+let staffAppeals = freshAppeals();
+let groupInterviews: { id: string; kind: string; conversation_id: string | null; jitsi_url: string; status: string; group_id: string;
+  newcomer_id: string; decision: string | null; other_display_name: null }[] = [];
 let savedMock: Fixtures["suggestions"] = [];
 let handledMock: Record<string, { s: Fixtures["suggestions"][number]; kind: "save" | "skip" }> = {};
 export function resetMock(): void {
   db = initDb();
+  staffAppeals = freshAppeals();
+  groupInterviews = [];
   savedMock = [];
   handledMock = {};
   resetGeneric();
@@ -189,14 +197,44 @@ const routes: [string, RegExp, Handler][] = [
     return { removed: true };
   }],
   ["GET", /^\/moderation\/blocks$/, () => db.blocks.map((b) => ({ blocked_id: b, created_at: new Date().toISOString() }))],
-  ["GET", /^\/moderation\/policy$/, () => ({ minimum_age: 13, summary: ["Agora is for people doing research and study together."], contact_email: "safety@agora.example" })],
+  ["GET", /^\/moderation\/policy$/, () => ({ minimum_age: 18, summary: ["Agora is for people doing research and study together."], contact_email: "safety@agora.example" })],
   ["POST", /^\/moderation\/reports$/, (_m, body) => ({ id: "rep_new", status: "open", created_at: new Date().toISOString(), resolution: null, ...(body as object) })],
   ["GET", /^\/moderation\/queue$/, () => db.reports.filter((r) => r.status === "open")],
+  ["POST", /^\/moderation\/queue\/([^/]+)\/assign$/, ([id]) => {
+    const r = db.reports.find((x) => x.id === id) ?? notFound();
+    return Object.assign(r, { assigned_to: me() });
+  }],
+  ["POST", /^\/account\/admin\/users\/([^/]+)\/ban$/, ([id]) => ({ user_id: id, status: "awaiting_second", report_id: "rep_ban" })],
+  ["POST", /^\/avatars\/staff\/([^/]+)\/remove-photo$/, ([id]) => ({ user_id: id, removed: true })],
+  ["GET", /^\/reputation\/admin\/users\/([^/]+)\/credits$/, () => [
+    { id: "cr_1", amount: 5, requested: 5, source_event: "question.answer_accepted", source_id: "p1", reversal: false, reason: "", created_at: new Date(Date.now() - 86_400_000).toISOString() }]],
+  ["POST", /^\/reputation\/admin\/credits\/([^/]+)\/reverse$/, ([id], body) => ({ id: `${id}_rev`, amount: -5, requested: -5, source_event: "reversal", source_id: id, reversal: true,
+    reason: (body as { reason?: string }).reason ?? "", created_at: new Date().toISOString() })],
+  ["POST", /^\/reputation\/admin\/users\/([^/]+)\/review$/, (_m, body) => ({ rank_visibility: "public", under_review: (body as { value: boolean }).value, visibility_levels: [] })],
+  ["POST", /^\/profile\/persona\/([^/]+)\/verify-career$/, () => ({ ok: true })],
+  ["GET", /^\/moderation\/appeals$/, () => staffAppeals.filter((a) => a.status === "open")],
+  ["POST", /^\/moderation\/appeals\/([^/]+)\/decide$/, ([id], body) => {
+    const a = staffAppeals.find((x) => x.id === id) ?? notFound();
+    const b = body as { overturn: boolean; note?: string };
+    a.status = b.overturn ? "overturned" : "upheld";
+    a.decision_note = b.note ?? "";
+    return a;
+  }],
+  ["GET", /^\/moderation\/audit$/, () => [
+    { id: "au_2", actor_id: "u_mod", action: "report.resolve", subject_type: "report", subject_id: "rep_1", detail: null, created_at: new Date(Date.now() - 3_600_000).toISOString() },
+    { id: "au_1", actor_id: "u_mod", action: "report.assign", subject_type: "report", subject_id: "rep_1", detail: null, created_at: new Date(Date.now() - 7_200_000).toISOString() },
+  ]],
+  ["POST", /^\/moderation\/users\/([^/]+)\/unban$/, ([id]) => ({ user_id: id, status: "awaiting_second", report_id: "rep_unban" })],
   ["POST", /^\/moderation\/queue\/([^/]+)\/resolve$/, ([id], body) => {
     const r = db.reports.find((x) => x.id === id) ?? notFound();
     r.status = "resolved";
     r.resolution = (body as { action: string }).action;
     return r;
+  }],
+  ["POST", /^\/feed\/groups\/([^/]+)\/share-summary$/, (_m, body) => {
+    const text = String((body as { text?: string }).text ?? "").trim();
+    if (!text || text.length > 2000) throw new MockError(400, "summary must be 1-2000 characters");
+    return { status_id: "st_summary" };
   }],
   ["POST", /^\/feed\/posts\/([^/]+)\/discuss$/, () => ({ group_id: "g_bayes" })],
   ["POST", /^\/feed\/posts$/, (_m, body) => {
@@ -206,9 +244,26 @@ const routes: [string, RegExp, Handler][] = [
       throw new MockError((e as { status?: number }).status ?? 500, (e as Error).message);
     }
   }],
-  ["GET", /^\/requests\/interviews$/, () => (db.requests.some((r) => r.status === "accepted")
+  ["GET", /^\/requests\/interviews$/, () => [...(db.requests.some((r) => r.status === "accepted")
     ? [{ id: "iv1", kind: "pair", conversation_id: "dm:12,31,99", jitsi_url: "/meet/interview/iv1", status: "open",
-      other_display_name: "Ada Lovelace" }] : [])],
+      other_display_name: "Ada Lovelace" }] : []), ...groupInterviews]],
+  ["POST", /^\/requests\/group-interviews$/, (_m, body) => {
+    const b = body as { group_id: string; newcomer_id: string };
+    if (groupInterviews.some((x) => x.group_id === b.group_id && x.newcomer_id === b.newcomer_id && x.status === "open")) {
+      throw new MockError(409, "an interview is already open");
+    }
+    const iv = { id: `giv${groupInterviews.length + 1}`, kind: "group", conversation_id: null, jitsi_url: `/meet/interview/giv${groupInterviews.length + 1}`,
+      status: "open", group_id: b.group_id, newcomer_id: b.newcomer_id, decision: null as string | null, other_display_name: null };
+    groupInterviews.push(iv);
+    return iv;
+  }],
+  ["GET", /^\/requests\/group-interviews\/([^/]+)\/ratings$/, () => ({ yes: 2, no: 1 })],
+  ["POST", /^\/requests\/group-interviews\/([^/]+)\/decide$/, ([id], body) => {
+    const iv = groupInterviews.find((x) => x.id === id) ?? notFound();
+    iv.status = "closed";
+    iv.decision = (body as { admit: boolean }).admit ? "admitted" : "declined";
+    return iv;
+  }],
   ["POST", /^\/requests\/interviews\/([^/]+)\/rate$/, () => ({ ok: true })],
   ["GET", /^\/feed\/suggestions$/, () => db.feedSuggestions],
   ["GET", /^\/feed\/users\/([^/]+)\/posts$/, ([uid], _b, q) => userPostsMock(db, uid!, q, me())],

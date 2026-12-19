@@ -45,6 +45,7 @@ export const fr: Record<MessageKey, string> = {
   "nav./account-status": "État du compte",
   "nav./help": "Aide",
   "nav./support-queue": "File du soutien",
+  "nav./waitlist-staff": "Liste d’attente",
   "nav./discover": "Découvrir",
   "nav./requests": "Demandes",
   "nav./questions": "Q&R",
