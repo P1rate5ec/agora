@@ -253,3 +253,35 @@ describe("the registry's item flows", () => {
     expect(words).not.toMatch(/[\u3040-\u30ff\u3400-\u9fff]/);
   });
 });
+
+describe("preview (mock) mode", () => {
+  it("answers every list, record and read of the item flows, so no preview screen shows a missing-route error", async () => {
+    const { setMockMode, request } = await import("@/lib/api/http");
+    const { resetMock } = await import("@/lib/api/mock/router");
+    const { fillPath } = await import("@/lib/api/tools");
+    setMockMode(true);
+    resetMock();
+    try {
+      const vars = new Proxy({}, { get: () => "x1" }) as Record<string, string>;
+      const paths: string[] = [];
+      const walk = (sections: Feature["sections"]): void => {
+        for (const s of sections) {
+          if (s.list) paths.push(fillPath(s.list, vars));
+          if (s.create?.method === "GET") paths.push(fillPath(s.create.path, vars));
+          for (const a of s.actions ?? []) if (a.method === "GET") paths.push(fillPath(a.path, vars));
+          if (s.detail) walk(s.detail);
+        }
+      };
+      for (const f of FEATURES) walk(f.sections);
+      walk(ITEM_PAGES["escrow-deal"]!);
+      const failed: string[] = [];
+      for (const p of paths) {
+        try { await request("GET", p); } catch (e) { if (/no route/.test((e as Error).message)) failed.push(p); }
+      }
+      expect(failed).toEqual([]);
+      expect(paths.length).toBeGreaterThan(200);
+    } finally {
+      setMockMode(null);
+    }
+  });
+});
