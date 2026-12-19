@@ -61,7 +61,8 @@ def seed_world(client, a, c) -> dict[str, str]:
     client.put("/v1/vault/keys/me", json={"public_key": PK}, headers=auth(a))
     client.put("/v1/vault/keys/me", json={"public_key": PK}, headers=auth(c))
     e = grab("entry_id", client.post("/v1/vault/entries", json={
-        "ciphertext": "Y2lwaGVy", "nonce": "bm9uY2U=", "owner_wrapped_key": ENV, "sha256": H}, headers=auth(a)))
+        "ciphertext": "Y2lwaGVy", "nonce": "bm9uY2U=", "owner_wrapped_key": ENV, "sha256": H,
+        "encrypted_meta": {"nonce": "bm9uY2U=", "ct": "Y3Q="}}, headers=auth(a)))
     if e:
         grab("share_id", client.post(f"/v1/vault/entries/{e['id']}/shares", json={
             "recipient_id": c.id, "wrapped_key": ENV}, headers=auth(a)))

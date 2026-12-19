@@ -39,8 +39,9 @@ class EntryIn(BaseModel):
     nonce: str = Field(max_length=32)
     owner_wrapped_key: dict
     sha256: str = Field(min_length=64, max_length=64)  # the content commitment, per commit_alg
-    # "hmac-sha256-salted/v2" (current clients) or "sha256" (legacy unkeyed hash, still accepted; flagged legacy)
-    commit_alg: str = Field(default="sha256", max_length=40)
+    # "hmac-sha256-salted/v2" (default). "sha256" (legacy unkeyed hash) is refused for NEW entries unless the
+    # operator opened a compatibility window (AGORA_VAULT_ALLOW_LEGACY_COMMITMENT=1); old entries stay readable.
+    commit_alg: str = Field(default=service.COMMIT_V2, max_length=40)
     kind: str = Field(default="idea", max_length=32)
     encrypted_meta: dict | None = None
 
