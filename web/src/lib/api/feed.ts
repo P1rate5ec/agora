@@ -148,6 +148,9 @@ export const feed = {
     http.post<{ status_id: string }>("/feed/posts", { text, visibility }),
   /** A post with photos, a content warning and an audience. */
   compose: (body: ComposeIn) => http.post<Posted>("/feed/posts", body),
+  /** A member posts an update about their group's work on their own feed (their words, their name). */
+  shareGroupSummary: (groupId: string, text: string, visibility: "public" | "unlisted" = "public") =>
+    http.post<{ status_id: string }>(`/feed/groups/${encodeURIComponent(groupId)}/share-summary`, { text, visibility }),
   /** Reply. Leave `visibility` out to keep the parent's audience; the API never lets a reply reach further. */
   reply: (statusId: string, body: ComposeIn) =>
     http.post<Posted>(`/feed/posts/${sid(statusId)}/replies`, body),

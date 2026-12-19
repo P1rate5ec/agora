@@ -144,3 +144,34 @@ describe("interview before admitting", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("haven't accepted the interview invitation yet");
   });
 });
+
+describe("share an update from a group", () => {
+  it("posts the member's own words and says where it goes", async () => {
+    const { ShareUpdateSheet } = await import("../GroupShare");
+    const { feed } = await import("@/lib/api/feed");
+    const share = vi.spyOn(feed, "shareGroupSummary");
+    const onClose = vi.fn();
+    render(<ShareUpdateSheet group={{ id: "g1", name: "Soil Carbon" }} open onClose={onClose} />);
+    expect(screen.getByText(/A post on your own feed, under your name/)).toBeInTheDocument();
+    expect(screen.getByText(/share only what the group is happy to make public/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Post update" }));
+    expect(share).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Write the update first.");
+    await userEvent.type(screen.getByLabelText("Update"), "We finished the first field season.");
+    await userEvent.click(screen.getByRole("button", { name: "Post update" }));
+    expect(share).toHaveBeenCalledWith("g1", "We finished the first field season.", "public");
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("never shows the moderation reason codes or a status code", async () => {
+    const { ShareUpdateSheet } = await import("../GroupShare");
+    const { feed } = await import("@/lib/api/feed");
+    vi.spyOn(feed, "shareGroupSummary").mockRejectedValue(new ApiError(400, "text not allowed: violence"));
+    render(<ShareUpdateSheet group={{ id: "g1", name: "Soil Carbon" }} open onClose={() => {}} />);
+    await userEvent.type(screen.getByLabelText("Update"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Post update" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("This text can't be posted.");
+    expect(alert.textContent).not.toMatch(/400|violence/);
+  });
+});

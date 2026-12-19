@@ -223,6 +223,11 @@ const routes: [string, RegExp, Handler][] = [
     r.resolution = (body as { action: string }).action;
     return r;
   }],
+  ["POST", /^\/feed\/groups\/([^/]+)\/share-summary$/, (_m, body) => {
+    const text = String((body as { text?: string }).text ?? "").trim();
+    if (!text || text.length > 2000) throw new MockError(400, "summary must be 1-2000 characters");
+    return { status_id: "st_summary" };
+  }],
   ["POST", /^\/feed\/posts\/([^/]+)\/discuss$/, () => ({ group_id: "g_bayes" })],
   ["POST", /^\/feed\/posts$/, (_m, body) => {
     try {
