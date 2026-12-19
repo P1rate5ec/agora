@@ -11,6 +11,13 @@ Import only runs when the realm does not exist yet; later changes go through the
 | `agora-mobile` | public, PKCE S256 | Redirect `org.agora.app:/oauth2redirect` (assumed scheme, change with the Flutter app id). |
 | `zulip`, `mastodon` | confidential | Secrets `KC_ZULIP_CLIENT_SECRET`, `KC_MASTODON_CLIENT_SECRET`. |
 
+**Sign-in look (`themes/agora/login`).** The realm's `loginTheme` is `agora`: Agora Dusk colours (dark by default, light
+when the device prefers light), JetBrains Mono, the Eridian glyph, no engine names. It extends the stock `keycloak.v2`
+theme with one stylesheet and English wording overrides only, so Keycloak upgrades keep their templates. Email and
+password are the main button; "Use a saved passkey" sits under an "or" rule, and its errors tell the member to use
+email and password when no passkey is saved on the device. `docker-compose.yml` mounts the folder at
+`/opt/keycloak/themes/agora`; an existing realm is switched by `deploy/test-server/security-realm.sh`.
+
 Identity providers: ORCID (OIDC, endpoints from https://info.orcid.org/documentation/api-tutorials/api-tutorial-get-and-authenticate-an-orcid-id/
 [UNVERIFIED: endpoint URLs written from memory]), Google, Apple. Client ids/secrets are placeholders until a human registers
 the apps. Apple's secret is a signed JWT that must be regenerated at least every 6 months.
