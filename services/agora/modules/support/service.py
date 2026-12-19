@@ -17,7 +17,7 @@ from agora.core.config import get_settings
 from agora.core.ids import utcnow
 from agora.core.notify import notify
 
-from .mailer import get_mailer
+from . import delivery, mailer
 from .models import Message, Ticket
 
 CATEGORIES = ("account", "security", "safety", "billing", "bug", "feature", "privacy", "other")
@@ -159,14 +159,18 @@ def queue(db: Session, status: str | None = "open", category: str | None = None)
 
 def staff_reply(db: Session, staff_id: str, ticket_id: str, body: str, status: str = "waiting") -> Ticket:
     t = _get(db, ticket_id)
-    db.add(Message(ticket_id=t.id, author_id=staff_id, from_staff=True, body=body.strip()))
+    if not t.user_id and t.contact_email and not mailer.can_send():
+        # Never record a reply the visitor can not receive (production without an SMTP server).
+        raise HTTPException(503, "E-mail is not set up on this server, so this visitor cannot be answered yet.")
+    msg = Message(ticket_id=t.id, author_id=staff_id, from_staff=True, body=body.strip())
+    db.add(msg)
     t.status, t.last_activity_at = status, utcnow()
     t.closed_at = utcnow() if status == "closed" else None
     db.flush()
     if t.user_id:
         notify(db, t.user_id, "support.reply", "Agora support replied", t.subject[:120], {"ticket_id": t.id})
     elif t.contact_email:
-        get_mailer().send(t.contact_email, f"Re: {t.subject}", body.strip())
+        delivery.queue_reply(db, t, msg)  # sent after commit, retried on failure
     return t
 
 
@@ -205,6 +209,27 @@ def erase_user(db: Session, user_id: str) -> int:
         db.delete(t)
     db.flush()
     return len(tickets)
+
+
+def signed_out_retention_days() -> int:
+    """Days a CLOSED signed-out ticket keeps the visitor's e-mail address and messages
+    (`AGORA_SUPPORT_SIGNED_OUT_RETENTION_DAYS`, default 180, minimum 1; the period is a legal choice to confirm)."""
+    return max(1, _cap("AGORA_SUPPORT_SIGNED_OUT_RETENTION_DAYS", 180))
+
+
+def purge_signed_out(db: Session, now: datetime | None = None) -> dict[str, int]:
+    """Daily job: delete signed-out tickets (address, sender key, messages) closed longer ago than the retention
+    period. Open and waiting tickets are never touched. A reply still waiting to be e-mailed finds no ticket and
+    sends nothing."""
+    cutoff = (now or utcnow()) - timedelta(days=signed_out_retention_days())
+    old = list(db.scalars(select(Ticket).where(Ticket.user_id.is_(None), Ticket.status == "closed",
+                                              Ticket.closed_at.is_not(None), Ticket.closed_at < cutoff)))
+    for t in old:
+        for m in messages(db, t.id):
+            db.delete(m)
+        db.delete(t)
+    db.flush()
+    return {"purged": len(old)}
 
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:

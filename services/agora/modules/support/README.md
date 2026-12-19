@@ -29,5 +29,9 @@ member), `closed`. A member reply reopens a closed ticket.
 - Publishes `notify` (via `core.notify`) on staff reply. Consumes `user.deleted` (erases the member's tickets).
 
 ## Not done
-- `mailer.py` has only a recording fake: replies to signed-out tickets are not really emailed yet (NEEDS_HUMAN).
-- Signed-out contact emails are kept with the ticket; no automatic purge job yet.
+- Replies to signed-out tickets are e-mailed after commit by the side effect `support.email_reply` (`delivery.py`,
+  ids only in its payload, retried, stable Message-ID). `mailer.py`: `SmtpMailer` when `AGORA_SMTP_HOST` is set (TLS
+  only: STARTTLS, or implicit TLS on port 465), a recording fake in dev and tests; production without SMTP answers
+  503 to such a reply instead of pretending to send. Never run against a real mail server.
+- Job `support.purge_signed_out` (daily): closed signed-out tickets, with the visitor's address and messages, are
+  deleted `AGORA_SUPPORT_SIGNED_OUT_RETENTION_DAYS` (default 180) days after closing. The period needs legal sign-off.
