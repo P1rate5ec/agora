@@ -42,11 +42,11 @@ export default function ModerationPage() {
   const items = q.data;
   return (
     <>
-      <PageHeader title="Moderation queue" subtitle="Reports from chat, feed and profiles in one place. Moderators only."
-        actions={<Link className="btn btn-sm" href="/questions/review">Community review</Link>} />
+      <PageHeader title="Moderation queue" subtitle="Reports from chat, feed and profiles in one place. Moderators only." />
       <Tabs items={TABS.map((t) => (t.id === "reports" && items ? { ...t, count: items.length, countTone: "neutral" as const } : t))}
         value={tab} onChange={setTab} label="Moderation" base="mod" sticky />
       {tab === "reports" && <TabPanel base="mod" id="reports">
+        <p className="row"><Link className="btn btn-sm" href="/questions/review">Community review</Link></p>
         <DeliveryProblems />
         <Async state={{ ...q, data: items }} empty={(d) => d.length === 0}>
           {(list) => list.map((r) => (
