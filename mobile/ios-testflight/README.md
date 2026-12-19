@@ -88,7 +88,9 @@ After 5 to 30 minutes the build shows under the app's TestFlight tab.
 
 - **Sign-in** goes through Agora's own sign-in page (Keycloak) in a browser sheet. Accounts are by invitation;
   the servers must be running and the tester must have an account.
-- **Chats tab** asks for a chat server the first time; the address from `AGORA_CHAT_HOST` is filled in.
+- **Chats tab** signs in with the member's Agora sign-in; nobody is asked for a chat server or a second log-in.
+- **Help, Terms and Privacy links** (Settings > Help and support) open the Agora website: `AGORA_WEB_URL`, or
+  `https://app.<AGORA_DOMAIN>` when only the domain is set. Left empty, the links are not shown.
 - **App icon** is a plain blue square for now (no logo yet). Replace the PNGs in
   `ios/Runner/Assets.xcassets/AppIcon.appiconset/` (same sizes, no transparency) to change it.
 - **Push notifications** won't arrive yet: the push relay for Agora is not set up.

@@ -65,7 +65,7 @@ class InterviewMemory {
 
 Future<void> openJitsi(BuildContext context, String url) async {
   final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-  if (!ok && context.mounted) showAgoraSnack(context, 'Could not open $url');
+  if (!ok && context.mounted) showAgoraSnack(context, 'Could not open the call. Try again.');
 }
 
 class _RequestList extends StatelessWidget {
@@ -120,7 +120,12 @@ class _RequestList extends StatelessWidget {
               trailing: incoming
                 ? Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(tooltip: 'Decline', icon: const Icon(Icons.close),
-                      onPressed: () => run(() => api.declineRequest(r.id), 'Declined')),
+                      onPressed: () async {
+                        final d = await showDialog<(String, bool)>(context: context,
+                          builder: (_) => const DeclineDialog());
+                        if (d == null) return;
+                        await run(() => api.declineRequest(r.id, note: d.$1, shareNote: d.$2), 'Declined');
+                      }),
                     IconButton(tooltip: 'Accept', icon: const Icon(Icons.check),
                       onPressed: () => accept(r)),
                   ])
@@ -173,11 +178,21 @@ class _InterviewListState extends State<InterviewList> {
   Widget build(BuildContext context) {
     final services = AgoraScope.of(context);
     return AgoraLoader<List<(Interview, String)>>(
-      load: () => InterviewMemory.load(services),
+      load: () async {
+        // The server's list works on every device. Interviews remembered on this phone are the
+        // fallback when it cannot be read.
+        try {
+          return [for (final iv in await services.agora.interviews())
+            if (!iv.myRatingDone) (iv, iv.otherUserId ?? '')];
+        } on Exception {
+          return InterviewMemory.load(services);
+        }
+      },
       builder: (context, items, reload) {
         if (items.isEmpty) return emptyList('Interviews you accept appear here.');
         return ListView(children: [for (final (iv, other) in items) ListTile(
-          title: UserName(userId: other),
+          title: iv.otherDisplayName != null ? Text(iv.otherDisplayName!)
+            : other.isEmpty ? const Text('Group interview') : UserName(userId: other),
           subtitle: Text(iv.rateDueAt == null ? 'Interview'
             : 'Rate the fit by ${iv.rateDueAt!.toLocal().toString().substring(0, 16)}'),
           trailing: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -195,6 +210,44 @@ class _InterviewListState extends State<InterviewList> {
           ]))]);
       });
   }
+}
+
+/// Decline with an optional note. The note stays private unless the member
+/// chooses to share it (`POST /requests/{id}/decline` note, share_note).
+class DeclineDialog extends StatefulWidget {
+  const DeclineDialog({super.key});
+
+  @override
+  State<DeclineDialog> createState() => _DeclineDialogState();
+}
+
+class _DeclineDialogState extends State<DeclineDialog> {
+  final _note = TextEditingController();
+  bool _share = false;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Decline this request?'),
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      TextField(key: const Key('decline-note'), controller: _note, maxLength: 300, maxLines: 3,
+        decoration: const InputDecoration(labelText: 'Note (optional)')),
+      CheckboxListTile(key: const Key('decline-share'), contentPadding: EdgeInsets.zero, value: _share,
+        onChanged: (v) => setState(() => _share = v ?? false),
+        title: const Text('Show them this note'),
+        subtitle: const Text('Off: the note is only for you.')),
+    ])),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(key: const Key('decline-confirm'),
+        onPressed: () => Navigator.pop(context, (_note.text.trim(), _share && _note.text.trim().isNotEmpty)),
+        child: const Text('Decline')),
+    ]);
 }
 
 /// Private good-fit rating (`POST /requests/interviews/{id}/rate`).

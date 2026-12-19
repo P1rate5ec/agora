@@ -6,7 +6,9 @@ import '../widgets/app.dart' show ZulipApp;
 import 'auth/device_wipe.dart';
 import 'auth/sign_in_screen.dart';
 import 'auth/token_provider.dart' show KeycloakTokenProvider;
+import 'api/agora_models.dart' show AgoraAccount;
 import 'config.dart';
+import 'screens/account_paused.dart';
 import 'screens/onboarding.dart';
 import 'services.dart';
 import 'shell.dart';
@@ -54,12 +56,13 @@ class AgoraGate extends StatefulWidget {
   State<AgoraGate> createState() => _AgoraGateState();
 }
 
-enum _GateState { loading, signIn, onboarding, ready, error }
+enum _GateState { loading, signIn, onboarding, paused, ready, error }
 
 class _AgoraGateState extends State<AgoraGate> {
   _GateState _state = _GateState.loading;
   bool _needsAdult = true;
   Object? _error;
+  AgoraAccount? _paused;
 
   AgoraServices? _services;
 
@@ -116,6 +119,11 @@ class _AgoraGateState extends State<AgoraGate> {
       final me = await api.me();
       // Data left by another member (or of unknown owner) is wiped before anything is shown (audit N6).
       await claimDeviceFor(services, me.userId, keep: {KeycloakTokenProvider.storeKey});
+      if (me.isDeactivated || me.ageHold) {
+        // A switched-off or paused account is refused on every other route: say so, and offer the way back.
+        if (mounted) setState(() { _paused = me; _state = _GateState.paused; });
+        return;
+      }
       if (!me.ageChecked) {
         // Every other route answers 403 until the age check is done (core/auth.py UNCHECKED_ROUTES), so
         // the age step comes first and nothing else is asked of the server yet.
@@ -158,6 +166,15 @@ class _AgoraGateState extends State<AgoraGate> {
     }),
     _GateState.onboarding => OnboardingFlow(key: ValueKey(_needsAdult), needsAdultConfirm: _needsAdult,
       onAgeConfirmed: _afterOnboarding, onDone: _afterOnboarding),
+    _GateState.paused => AccountPausedScreen(account: _paused!,
+      onKept: () {
+        setState(() => _state = _GateState.loading);
+        _check();
+      },
+      onSignOut: () async {
+        await signOutAndWipe(_services!);
+        if (mounted) setState(() => _state = _GateState.signIn);
+      }),
     _GateState.ready => AgoraShell(chats: widget.chats),
     // No way past this screen without a working account: every tab needs it.
     _GateState.error => Scaffold(body: SafeArea(child: Column(children: [

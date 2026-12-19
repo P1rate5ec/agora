@@ -85,7 +85,7 @@ const deviceOwnerKey = 'agora.device.owner';
 /// 5. secure storage: every key (remembered calls, app registrations, ...) except, unless [removeVaultKey],
 ///    the owner marker and that owner's vault seed: the vault private key is never backed up by the phone, so a
 ///    normal sign-out keeps it for the same member's next sign-in. It is deleted when a different member signs in
-///    here ([claimDeviceFor]), on delete account, or when the member ticks "remove my vault key" ([removeVaultKey]);
+///    here ([claimDeviceFor]) or when the member ticks "remove my vault key" ([removeVaultKey]);
 /// 6. in-memory caches (images, enabled features);
 /// 7. Agora sign-in tokens, last, which returns the app to the sign-in screen.
 /// Steps 2-6 are best effort each: one failing never stops the others.

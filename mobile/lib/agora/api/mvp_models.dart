@@ -9,16 +9,25 @@ import 'json_http.dart';
 /// `_iv()` in requests/router.py: the interview opened on accept.
 class Interview {
   const Interview({required this.id, this.kind = 'pair', this.conversationId,
-    this.jitsiUrl, this.rateDueAt, this.groupId, this.status = ''});
+    this.jitsiUrl, this.rateDueAt, this.groupId, this.status = '', this.otherUserId,
+    this.otherDisplayName, this.myRatingDone = false});
 
   factory Interview.fromJson(Json j) => Interview(
     id: str(j['id']), kind: str(j['kind'], 'pair'),
     conversationId: strOrNull(j['conversation_id']), jitsiUrl: strOrNull(j['jitsi_url']),
     rateDueAt: date(j['rate_due_at']), groupId: strOrNull(j['group_id']),
-    status: str(j['status']));
+    status: str(j['status']), otherUserId: strOrNull(j['other_user_id']),
+    otherDisplayName: strOrNull(j['other_display_name']), myRatingDone: boolean(j['my_rating_done']));
 
   final String id;
   final String kind;
+
+  /// The other person of a pair interview (`GET /requests/interviews`).
+  final String? otherUserId;
+  final String? otherDisplayName;
+
+  /// This member's own rating is in. The other side's rating is never sent.
+  final bool myRatingDone;
 
   /// Zulip conversation (DM) id opened by the bridge bot.
   final String? conversationId;

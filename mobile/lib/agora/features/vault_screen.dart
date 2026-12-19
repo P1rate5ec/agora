@@ -13,8 +13,8 @@ import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
 
 /// Idea Vault: list, create, open. Content is encrypted on the phone;
-/// the server only gets ciphertext plus a SHA-256 that is sealed with a
-/// timestamp (proof the idea existed then). Sharing is on the web for now.
+/// the server only gets ciphertext plus a salted, keyed commitment that is
+/// sealed with a timestamp (proof the idea existed then). Sharing is on the web for now.
 class VaultScreen extends StatelessWidget {
   const VaultScreen({super.key});
 
@@ -162,15 +162,25 @@ class VaultEntryScreen extends StatelessWidget {
           final e = await c.vaultEntry(entryId);
           final k = await unwrapKey(e.ownerWrappedKey!, identity);
           final clear = await decryptEntry(e.ciphertext!, e.nonce!, k);
-          return (e, utf8.decode(clear), await sha256Hex(clear) == e.sha256);
+          Map<String, Object?>? meta;
+          try {
+            meta = await decryptMeta(e.encryptedMeta, k);
+          } catch (_) {
+            meta = null; // unreadable details: the check below then fails, which is the honest answer
+          }
+          final ok = await verifyCommitment(e.sha256, clear, commitSaltOf(meta), alg: e.commitAlg);
+          return (e, utf8.decode(clear), ok);
         },
         builder: (context, data, _) {
           final (e, text, hashOk) = data;
           return ListView(padding: const EdgeInsets.all(16), children: [
             SelectableText(text),
             const Divider(),
-            Text('SHA-256 ${e.sha256}', style: Theme.of(context).textTheme.bodySmall),
-            Text(hashOk ? 'Content matches the sealed hash.' : 'Warning: content does not match the sealed hash.'),
+            Text('Seal ${e.sha256}', style: Theme.of(context).textTheme.bodySmall),
+            Text(hashOk ? 'Content matches the seal.' : 'Warning: content does not match the seal.'),
+            if (e.commitAlg == commitLegacy)
+              Text('Sealed with the older method. New entries use a stronger seal.',
+                style: Theme.of(context).textTheme.bodySmall),
             if (e.timestamp != null) Text('Sealed at ${e.timestamp}'),
           ]);
         }));

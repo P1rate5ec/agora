@@ -11,6 +11,8 @@ import '../services.dart';
 import '../widgets/loader.dart';
 import 'about.dart';
 import 'policy.dart';
+import 'safety.dart';
+import 'support.dart';
 import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
 
@@ -34,6 +36,13 @@ class SettingsScreen extends StatelessWidget {
           subtitle: const Text('Opt in or out'), onTap: () => _go(context, const AiSettingsScreen())),
         ListTile(leading: const AgoraGlyph('bell'), title: const Text('Notifications'),
           onTap: () => _go(context, const NotificationPrefsScreen())),
+        ListTile(key: const Key('safety'), leading: const AgoraGlyph('block'), title: const Text('Safety'),
+          subtitle: const Text('Blocked people, muted words, your reports and appeals'),
+          onTap: () => _go(context, const SafetyScreen())),
+        ListTile(key: const Key('sessions'), leading: const AgoraGlyph('key'),
+          title: const Text('Where you are signed in'),
+          subtitle: const Text('See your sessions and end any you do not recognise'),
+          onTap: () => _go(context, const SessionsScreen())),
         const Divider(),
         ListTile(key: const Key('export-data'), leading: const AgoraGlyph('record'),
           title: const Text('Export my data'),
@@ -45,6 +54,10 @@ class SettingsScreen extends StatelessWidget {
         const Divider(),
         ListTile(leading: const AgoraGlyph('rule'), title: const Text('Community rules and safety contact'),
           onTap: () => _go(context, const ModerationPolicyScreen())),
+        ListTile(key: const Key('support'), leading: const AgoraGlyph('receive'),
+          title: const Text('Help and support'),
+          subtitle: const Text('Help pages, Terms, Privacy, and messages to the team'),
+          onTap: () => _go(context, const SupportScreen())),
         ListTile(leading: const AgoraGlyph('help'), title: const Text('About Agora'),
           onTap: () => _go(context, const AboutAgoraScreen())),
         ListTile(key: const Key('sign-out'), leading: const AgoraGlyph('withdraw'), title: const Text('Sign out'),
@@ -133,25 +146,32 @@ Future<bool?> confirmSignOut(BuildContext context, {bool everywhere = false}) {
     ])));
 }
 
-/// Two confirmations; the server deletes the account and all module data.
+const deleteAccountText = 'Your account is switched off now: nobody can see your profile or contact you. '
+  'After 30 days it is deleted for good, with your profile, requests, group memberships, chat and feed accounts. '
+  'To change your mind, sign in again before then and choose Keep my account. '
+  'Export your data first if you want a copy.';
+
+/// Asks once, then the server switches the account off and schedules its
+/// deletion (30 days; account/lifecycle.py). The phone signs out but KEEPS the
+/// vault key: if the member keeps the account, the vault must still open.
 Future<void> confirmDeleteAccount(BuildContext context) async {
   final s = AgoraScope.of(context);
   final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
     title: const Text('Delete your account?'),
-    content: const Text('This removes your profile, requests, groups membership, chat and feed '
-      'accounts. It cannot be undone. Export your data first if you want a copy.'),
+    content: const SingleChildScrollView(child: Text(deleteAccountText)),
     actions: [
       TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
       FilledButton(key: const Key('confirm-delete'),
-        onPressed: () => Navigator.pop(c, true), child: const Text('Delete')),
+        onPressed: () => Navigator.pop(c, true), child: const Text('Delete my account')),
     ]));
   if (ok != true || !context.mounted) return;
+  final nav = Navigator.of(context);
   try {
     await s.agora.deleteAccount();
-    await signOutAndWipe(s, removeVaultKey: true);
-    if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    await signOutAndWipe(s);
+    if (nav.mounted) nav.popUntil((r) => r.isFirst);
   } catch (e) {
-    if (context.mounted) showAgoraError(context, e);
+    if (context.mounted) showAgoraError(context, e, doing: 'delete your account');
   }
 }
 
@@ -257,6 +277,11 @@ class NotificationPrefsScreen extends StatelessWidget {
             await reload();
           }
           return ListView(children: [
+            // Honest about this phone: without a push registration only the in-app list works.
+            if (AgoraScope.of(context).push.registeredToken == null) const Padding(
+              key: Key('push-not-set-up'), padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Text('Push notifications are not set up on this phone yet. '
+                'Your alerts still appear in the Alerts tab.')),
             for (final e in _prefKinds.entries) ...[
               ListTile(title: Text(e.value)),
               SwitchListTile(key: Key('push-${e.key}'), dense: true, title: const Text('Push'),

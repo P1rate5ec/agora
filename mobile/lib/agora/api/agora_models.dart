@@ -20,6 +20,9 @@ class AgoraAccount {
     this.zulipUserId,
     this.mastodonAccountId,
     this.provisioning = const {},
+    this.deactivatedAt,
+    this.deletionScheduledAt,
+    this.ageHold = false,
   });
 
   factory AgoraAccount.fromJson(Json j) => AgoraAccount(
@@ -35,6 +38,9 @@ class AgoraAccount {
     mastodonAccountId: strOrNull(j['mastodon_account_id']),
     provisioning: {
       for (final e in obj(j['provisioning']).entries) e.key: str(e.value)},
+    deactivatedAt: date(j['deactivated_at']),
+    deletionScheduledAt: date(j['deletion_scheduled_at']),
+    ageHold: boolean(j['age_hold']),
   );
 
   final String userId;
@@ -50,6 +56,19 @@ class AgoraAccount {
   final String? zulipUserId;
   final String? mastodonAccountId;
   final Map<String, String> provisioning;
+
+  /// Set while the member has switched their account off (account/lifecycle.py).
+  final DateTime? deactivatedAt;
+
+  /// Set when the member asked for deletion: the day the account is erased
+  /// unless they keep it before then.
+  final DateTime? deletionScheduledAt;
+
+  /// The account is paused by Agora (account/agehold.py). No reason is shown.
+  final bool ageHold;
+
+  /// Switched off by the member: only "keep my account" works until then.
+  bool get isDeactivated => status == 'deactivated' || deactivatedAt != null || deletionScheduledAt != null;
 }
 
 /// One onboarding step from `GET /v1/profile/onboarding`.

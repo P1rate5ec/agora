@@ -1,4 +1,5 @@
 import 'agora_models.dart';
+import 'care.dart';
 import 'feed_models.dart';
 import 'json_http.dart';
 import 'mvp_models.dart';
@@ -17,6 +18,9 @@ class AgoraClient {
   /// Questions forum (`/v1/questions`, api/questions.dart).
   late final QuestionsClient questions = QuestionsClient(http);
 
+  /// Search, safety, sessions, support and group discovery (api/care.dart).
+  late final CareClient care = CareClient(http);
+
   // ---- account ----------------------------------------------------------
 
   Future<AgoraAccount> me() async =>
@@ -32,7 +36,15 @@ class AgoraClient {
 
   Future<Json> exportMyData() async => obj(await http.post('$_v/account/export'));
 
-  Future<void> deleteAccount() => http.delete('$_v/account/me');
+  /// Schedules deletion: the account is switched off now and erased after the
+  /// grace period (30 days) unless the member keeps it. Returns the erase date.
+  Future<DateTime?> deleteAccount() async =>
+    date(obj(await http.delete('$_v/account/me'))['deletion_scheduled_at']);
+
+  /// Keeps an account that was switched off or scheduled for deletion.
+  /// `cancel-deletion` when a deletion is scheduled, else `reactivate`.
+  Future<void> keepAccount({required bool deletionScheduled}) =>
+    http.post(deletionScheduled ? '$_v/account/me/cancel-deletion' : '$_v/account/reactivate');
 
   /// Feed link status (`GET /v1/account/feed/link`): `{linked: bool, ...}`.
   Future<bool> feedLinked() async => boolean(obj(await http.get('$_v/account/feed/link'))['linked']);
@@ -117,7 +129,13 @@ class AgoraClient {
   Future<AcceptResult> acceptRequest(String id) async =>
     AcceptResult.fromJson(obj(await http.post('$_v/requests/$id/accept')));
 
-  Future<void> declineRequest(String id) => http.post('$_v/requests/$id/decline');
+  /// [note] is private unless [shareNote]: then the sender sees it with the decline.
+  Future<void> declineRequest(String id, {String note = '', bool shareNote = false}) =>
+    http.post('$_v/requests/$id/decline', body: {'note': note, 'share_note': shareNote});
+
+  /// Interviews this member takes part in, newest first (works on any of their devices).
+  Future<List<Interview>> interviews() async =>
+    [for (final i in objList(await http.get('$_v/requests/interviews'))) Interview.fromJson(i)];
 
   Future<void> withdrawRequest(String id) => http.post('$_v/requests/$id/withdraw');
 
@@ -173,9 +191,11 @@ class AgoraClient {
     AgoraGroup.fromJson(obj(await http.get('$_v/groups/$id')));
 
   Future<AgoraGroup> createGroup({required String name, String description = '',
-      String kind = 'study', List<String> memberIds = const []}) async =>
+      String kind = 'study', List<String> memberIds = const [], bool public = false}) async =>
     AgoraGroup.fromJson(obj(await http.post('$_v/groups', body: {
-      'name': name, 'description': description, 'kind': kind, 'member_ids': memberIds})));
+      'name': name, 'description': description, 'kind': kind, 'member_ids': memberIds,
+      // Public = listed in Find groups; joining still needs an admin's yes. Private is the default.
+      'visibility': public ? 'public' : 'private'})));
 
   Future<List<GroupMember>> groupMembers(String id) async =>
     [for (final m in objList(await http.get('$_v/groups/$id/members'))) GroupMember.fromJson(m)];

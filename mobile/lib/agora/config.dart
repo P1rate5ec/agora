@@ -39,7 +39,7 @@ class AgoraConfig {
       devToken: const String.fromEnvironment('AGORA_DEV_TOKEN'),
       oidcIssuer: const String.fromEnvironment('AGORA_OIDC_ISSUER',
         defaultValue: 'http://10.0.2.2:8080/realms/agora'),
-      // TODO(reconcile): client id / redirect scheme must match infra/keycloak realm export.
+      // Matches the `agora-mobile` client in infra/keycloak/agora-realm.json (public, PKCE S256).
       oidcClientId: const String.fromEnvironment('AGORA_OIDC_CLIENT_ID',
         defaultValue: 'agora-mobile'),
     );

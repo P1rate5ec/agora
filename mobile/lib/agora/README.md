@@ -3,7 +3,7 @@
 One Flutter app for iPhone and Android: Zulip's Flutter app (forked, see `../../UPSTREAM.md`) plus Agora screens.
 All Agora code lives here and in `test/agora/`; upstream files are touched only as listed in `UPSTREAM.md`.
 
-Status (2026-12-05, wave 2): compiles, `flutter analyze` clean for the whole project, 61 Agora tests pass
+Status (2026-12-19): compiles, `flutter analyze lib/agora test/agora` clean, 174 Agora tests pass
 (Flutter `main` at the commit pinned in `pubspec.yaml`). Never run on a device or simulator, and never pointed
 at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 
@@ -77,15 +77,40 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
   `assists`: `GET /user/{id}`; `frontdesk`: `GET /desks/mine`, `GET /desks/{id}/questions`, `POST /desks/{id}/questions/{qid}/answer`;
   `coldread`: `GET /invitations`, `POST /reads/{id}/open|answer`; `vault`: `PUT /keys/me`, `POST|GET /entries`, `GET /entries/{id}`
 
+## Added 2026-12-19 (launch core the phone lacked)
+
+- `api/care.dart` (`AgoraClient.care`): `GET /search`; `GET /moderation/blocks`, `DELETE /moderation/blocks/{id}`,
+  `GET|POST /moderation/muted-words`, `DELETE /moderation/muted-words/{id}`, `GET /moderation/reports/mine`,
+  `GET /moderation/me/actions`, `POST /moderation/actions/{id}/appeal`; `GET /security/sessions`,
+  `DELETE /security/sessions/{id}`; `GET|POST /support/tickets`, `GET /support/tickets/{id}`,
+  `POST /support/tickets/{id}/reply|close`; `GET /groups/explore`, `POST /groups/{id}/join-requests`.
+- Screens: `screens/search.dart` (app bar, every Agora tab), `screens/safety.dart` (Settings > Safety: blocked,
+  muted words, my reports, decisions and one appeal each; `SessionsScreen`: where you are signed in),
+  `screens/support.dart` (Settings > Help and support: website Help/Terms/Privacy/Rules links from
+  `--dart-define=AGORA_WEB_URL`, hidden when unset; tickets), `screens/find_groups.dart` (public groups, ask to join,
+  new group), group invitations on Groups, `screens/account_paused.dart` (the gate shows it for an account that is
+  switched off, set for deletion or paused, with "Keep my account": `POST /account/me/cancel-deletion` or
+  `/account/reactivate`).
+- Delete account now tells the truth: the server switches the account off and deletes it after 30 days
+  (`DELETE /account/me`); the phone signs out and keeps the vault key, so keeping the account keeps the vault.
+- Requests: decline takes an optional note (`note`, `share_note`); the Interviews list reads
+  `GET /requests/interviews` (any device), falling back to the on-device list.
+- Vault: new entries seal the salted commitment `hmac-sha256-salted/v2` (same vector as the server and web tests);
+  entries from older builds still verify and are marked as sealed with the older method.
+- Community rules no longer state an age (only the Terms and Privacy pages do); the one-time age step still does.
+- Notification settings say when push is not set up on this phone.
+
+Still web-only for launch core: recovery codes and two-step sign-in set-up (they live on the sign-in server's own
+pages), editing a community, group admin tools (approve join requests, roles, invite links, bans), muting or
+restricting a person (block and report are on the phone), quiet-hours times other than 22:00 to 07:00, pausing all
+notifications, the privacy switches under `GET|PUT /account/privacy`, and signed-out contact.
+
 ## Stubbed / open (`// TODO(reconcile)` in code)
 
 - Never run on a device; never against live Keycloak/Zulip/Mastodon/APNs/FCM.
 - Mastodon token: `MastodonTokenProvider` (OAuth app registration + browser code flow) is built and fake-tested;
   never run against a live Mastodon. Dev mode still sends the dev token to Mastodon.
 - Push needs Agora's own Firebase project and APNs key, passed with `--dart-define`s (`lib/firebase_options.dart`); without them the app runs without push. See `push/README.md`.
-- Decline-with-note: the requests router takes no note on accept/decline, so the phone sends none.
-- Interviews: there is no "list my interviews" route; interviews returned by accept are remembered on the device
-  (`InterviewMemory`), so a second device or a reinstall loses the "Rate fit" reminder (server-side notification still arrives).
 - Requests list resolves names with one `GET /profile/{id}` per row (cached).
 - Vault: sharing and share-opening (watermark view) are not on mobile yet; one identity key per user (a new device
   creates a new key and cannot read older entries). Needs external security review.
