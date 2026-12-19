@@ -39,11 +39,8 @@ def _name(db: Session, user_id: str) -> str:
 
 
 def check(text: str, what: str) -> None:
-    try:
-        from agora.modules.moderation import api as mod
-        ok, _ = mod.check_text(text)
-    except ImportError:
-        return
+    from agora.modules.moderation import api as mod
+    ok, _ = mod.check_text(text)
     if not ok:
         raise BadRequest(f"{what} was not accepted by the content filter")
 

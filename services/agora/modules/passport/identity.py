@@ -33,12 +33,9 @@ def resolve(db: Session, agent_id: str) -> dict[str, Any] | None:
 
 
 def is_blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        return mod.is_blocked(db, a, b)
-    except ImportError:
-        return False
+    return mod.is_blocked(db, a, b)
 
 
 def pending_spend_approval(db: Session, info: dict, amount: int, purpose: str, cp: str, why: str) -> str | None:

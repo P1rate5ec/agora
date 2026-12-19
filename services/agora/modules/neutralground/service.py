@@ -117,13 +117,10 @@ def accept_session(db: Session, session_id: str, user_id: str) -> GroundSession:
         raise Forbidden("an admin of the invited group must accept")
     if s.status != "proposed":
         raise Conflict(f"session is {s.status}")
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        if mod_api.is_blocked(db, s.opened_by, user_id):
-            raise Forbidden("blocked")
-    except ImportError:  # pragma: no cover
-        pass
+    if mod_api.is_blocked(db, s.opened_by, user_id):
+        raise Forbidden("blocked")
     s.accepted_b_by = user_id
     audit(db, s.id, user_id, "accepted")
     provider = get_provider()

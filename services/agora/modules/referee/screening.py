@@ -48,14 +48,11 @@ def screen_question(text: str) -> list[str]:
             reasons.append(why)
     if re.search(r"\b(or)\b", t, re.IGNORECASE) and not re.search(r"\b(or not)\b", t, re.IGNORECASE):
         reasons.append("either/or questions are not yes/no")
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        ok, why = mod_api.check_text(t)
-        if not ok:
-            reasons.append("moderation: " + ", ".join(why))
-    except ImportError:  # pragma: no cover
-        pass
+    ok, why = mod_api.check_text(t)
+    if not ok:
+        reasons.append("moderation: " + ", ".join(why))
     return reasons
 
 

@@ -44,21 +44,16 @@ class TieInfo:
                                                                    GroupMember.left_at.is_(None))).scalars())
         keys: set[str] = set()
         dois: set[str] = set()
-        try:
-            from agora.modules.integrations import api as integ
+        # Independence is the point of this feature: both sources are core modules reading Agora's own tables, so a
+        # failure here is an error, never "no ties found" (it used to be swallowed).
+        from agora.modules.integrations import api as integ
+        from agora.modules.requests import api as req_api
 
-            for w in integ.works_for(db, uid):
-                keys.update(k.lower().replace("https://orcid.org/", "") for k in (w.get("coauthor_keys") or []))
-                if w.get("doi"):
-                    dois.add(w["doi"])
-        except Exception:  # noqa: BLE001
-            keys, dois = set(), set()
-        try:
-            from agora.modules.requests import api as req_api
-
-            conns = set(req_api.connections_of(db, uid))
-        except Exception:  # noqa: BLE001
-            conns = set()
+        for w in integ.works_for(db, uid):
+            keys.update(k.lower().replace("https://orcid.org/", "") for k in (w.get("coauthor_keys") or []))
+            if w.get("doi"):
+                dois.add(w["doi"])
+        conns = set(req_api.connections_of(db, uid))
         out = {"groups": groups, "keys": keys, "dois": dois, "conns": conns,
                "orcid": (user.orcid or "").lower() if user else "", "domain": institution_domain(user)}
         self._cache[uid] = out

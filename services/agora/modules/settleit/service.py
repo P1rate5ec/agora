@@ -52,12 +52,9 @@ def other(d: SIDispute, user_id: str) -> str:
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        return bool(mod.is_blocked(db, a, b))
-    except Exception:  # noqa: BLE001
-        return False
+    return bool(mod.is_blocked(db, a, b))
 
 
 def create(db: Session, creator: str, other_id: str, topic: str, source_kind: str, source_ref: str) -> SIDispute:
@@ -183,13 +180,10 @@ def conflicts(db: Session, lab_id: str, a: str, b: str) -> list[str]:
             continue
         if _blocked(db, lab_id, who):
             reasons.append(f"block between lab and {label}")
-        try:
-            from agora.modules.requests import api as req
+        from agora.modules.requests import api as req  # core module: a failed conflict check is an error
 
-            if req.are_connected(db, lab_id, who):
-                reasons.append(f"connected to {label}")
-        except Exception:  # noqa: BLE001
-            log.debug("requests module unavailable")
+        if req.are_connected(db, lab_id, who):
+            reasons.append(f"connected to {label}")
         shared = {g.id for g in groups.groups_of(db, lab_id)} & {g.id for g in groups.groups_of(db, who)}
         if shared:
             reasons.append(f"shares a group with {label}")

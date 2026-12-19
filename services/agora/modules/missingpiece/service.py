@@ -34,10 +34,7 @@ def aware(dt: datetime | None) -> datetime | None:
 # ---- lazy cross-module helpers -------------------------------------------------------------
 
 def check_text(*texts: str) -> None:
-    try:
-        from agora.modules.moderation import api as mod
-    except ImportError:
-        return
+    from agora.modules.moderation import api as mod
     for t in texts:
         if not t:
             continue
@@ -47,19 +44,13 @@ def check_text(*texts: str) -> None:
 
 
 def blocked_ids(db: Session, user_id: str) -> set[str]:
-    try:
-        from agora.modules.moderation import api as mod
-        return set(mod.blocked_ids(db, user_id))
-    except ImportError:
-        return set()
+    from agora.modules.moderation import api as mod
+    return set(mod.blocked_ids(db, user_id))
 
 
 def is_blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod
-        return bool(mod.is_blocked(db, a, b))
-    except ImportError:
-        return False
+    from agora.modules.moderation import api as mod
+    return bool(mod.is_blocked(db, a, b))
 
 
 def search_people(db: Session, text: str, exclude: set[str], limit: int) -> list[dict[str, Any]]:

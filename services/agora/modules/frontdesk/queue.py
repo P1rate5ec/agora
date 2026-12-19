@@ -159,6 +159,9 @@ def stats(db: Session, desk: Desk) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------ abuse controls
+REPORT_REASONS = ("spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other")
+
+
 def report(db: Session, reporter_id: str, desk: Desk, reason: str, details: str, question_id: str | None) -> str:
     target = f"frontdesk:desk:{desk.id}"
     if question_id:
@@ -167,11 +170,11 @@ def report(db: Session, reporter_id: str, desk: Desk, reason: str, details: str,
         target = f"frontdesk:question:{q.id}"
     else:
         desk.report_count += 1
-    try:
-        from agora.modules.moderation import api as mod
-        rid = mod.report(db, reporter_id, "other", target, reason[:100], details[:2000])
-    except ImportError:
-        rid = ""
+    from agora.modules.moderation import api as mod
+
+    code = reason.strip().lower() if reason.strip().lower() in REPORT_REASONS else "other"
+    text = details if code == reason.strip().lower() else f"{reason[:100]}: {details}"
+    rid = mod.report(db, reporter_id, "other", target, code, text[:2000])
     db.flush()
     return rid
 

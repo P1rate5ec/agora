@@ -33,10 +33,7 @@ _CMD = re.compile(r"^/([a-z0-9_-]{1,32})(?:\s+(.*))?$", re.IGNORECASE | re.DOTAL
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation.api import is_blocked
-    except ImportError:
-        return False
+    from agora.modules.moderation.api import is_blocked
     return bool(is_blocked(db, a, b))
 
 
@@ -103,13 +100,10 @@ def _send(db: Session, bot: Bot, conversation_id: str, text: str) -> str | None:
     if not text or bot.status != "active":
         return None
     if bot.kind == "third_party":
-        try:
-            from agora.modules.moderation.api import check_text
+        from agora.modules.moderation.api import check_text
 
-            if not check_text(text)[0]:
-                return None
-        except ImportError:
-            pass
+        if not check_text(text)[0]:
+            return None
         text = f"[Third-party bot: {bot.name}] {text}"
     return get_chat_bridge().send_dm(conversation_id, text, as_bot=bot.zulip_bot_email or bot.handle)
 

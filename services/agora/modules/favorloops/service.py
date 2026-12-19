@@ -22,12 +22,9 @@ MIN_NOTE = 40
 
 
 def _blocked_fn(db: Session):
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        return lambda a, b: mod.is_blocked(db, a, b)
-    except Exception:  # noqa: BLE001
-        return lambda a, b: False
+    return lambda a, b: mod.is_blocked(db, a, b)
 
 
 def item_dict(i: FLItem) -> dict[str, Any]:
@@ -52,12 +49,9 @@ def create_item(db: Session, actor_id: str, kind: str, category: str, title: str
     if not owner_id:
         raise Forbidden("this agent has no human owner")
     tags = [t.strip().lower() for t in (tags or []) if t.strip()][:12]
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        ok, why = mod.check_text(f"{title} {description}")
-    except Exception:  # noqa: BLE001
-        ok, why = True, []
+    ok, why = mod.check_text(f"{title} {description}")
     reasons = check_item(title, description, tags, category) + ([] if ok else why)
     status = "review" if reasons else ("draft" if via_agent else "open")
     item = FLItem(user_id=owner_id, kind=kind, category=category, title=title.strip(), description=description,

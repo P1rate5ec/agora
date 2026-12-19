@@ -125,14 +125,16 @@ def close(db: Session, user_id: str, conv_id: str) -> None:
     db.flush()
 
 
+REPORT_REASONS = ("spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other")
+
+
 def report(db: Session, user_id: str, conv_id: str, reason: str, close_it: bool) -> dict[str, Any]:
     c, _ = _conv_for(db, user_id, conv_id)
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        mod_api.report(db, user_id, "other", f"outsideear_conversation:{c.id}", reason[:200] or "abuse")
-    except Exception:  # noqa: BLE001
-        log.warning("outsideear: moderation report failed")
+    # Fixed reason code for the moderation queue; the member's own words go in the details. Never swallowed.
+    code = reason.strip().lower() if reason.strip().lower() in REPORT_REASONS else "other"
+    mod_api.report(db, user_id, "other", f"outsideear_conversation:{c.id}", code, reason[:2000] or "abuse")
     if close_it:
         c.status = "closed"
     db.flush()

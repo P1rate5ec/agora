@@ -46,32 +46,23 @@ def require_persona(db: Session, user_id: str) -> dict[str, Any]:
 
 
 def blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        return mod_api.is_blocked(db, a, b)
-    except Exception:  # noqa: BLE001
-        return False
+    return mod_api.is_blocked(db, a, b)
 
 
 def check_text(text: str) -> None:
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        ok = mod_api.check_text(text)[0]
-    except Exception:  # noqa: BLE001
-        ok = True
+    ok = mod_api.check_text(text)[0]
     if not ok:
         raise BadRequest("text was not accepted by the content filter; please rephrase")
 
 
 def rate_ok(db: Session, user_id: str, action: str, limit: int, per: int) -> bool:
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        return mod_api.allow_action(db, user_id, f"outsideear.{action}", limit, per)
-    except Exception:  # noqa: BLE001
-        return True
+    return mod_api.allow_action(db, user_id, f"outsideear.{action}", limit, per)
 
 
 def _tokens(s: str) -> set[str]:

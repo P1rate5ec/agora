@@ -36,21 +36,15 @@ def _wrap_result(payload: Any) -> dict[str, Any]:
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        return mod.is_blocked(db, a, b)
-    except ImportError:
-        return False
+    return mod.is_blocked(db, a, b)
 
 
 def _blocked_ids(db: Session, uid: str) -> set[str]:
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        return mod.blocked_ids(db, uid)
-    except ImportError:
-        return set()
+    return mod.blocked_ids(db, uid)
 
 
 def _granted_group(db: Session, p: AgentPrincipal, group_id: str, scope: str) -> Group:
@@ -84,12 +78,9 @@ def owner_label(db: Session, owner_id: str) -> str:
 
 
 def _moderate(text: str) -> None:
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        ok, reasons = mod.check_text(text)
-    except ImportError:
-        ok, reasons = True, []
+    ok, reasons = mod.check_text(text)
     if not ok:
         raise ToolError(f"message blocked by moderation: {', '.join(reasons)}")
 
@@ -236,10 +227,8 @@ def list_notifications(db: Session, p: AgentPrincipal, a: dict) -> dict:
 
 
 def list_connections(db: Session, p: AgentPrincipal, a: dict) -> dict:
-    try:
-        from agora.modules.requests import api as requests_api
-    except ImportError:
-        return {"connections": []}
+    from agora.modules.requests import api as requests_api
+
     blocked = _blocked_ids(db, p.owner_id)
     out = []
     for uid in requests_api.connections_of(db, p.owner_id):
