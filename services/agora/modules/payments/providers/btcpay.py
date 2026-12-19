@@ -69,6 +69,35 @@ class BTCPayProvider:
             if self._client is None:
                 client.close()
 
+    def _get(self, path: str) -> dict | None:
+        client = self._client or httpx.Client(timeout=20)
+        try:
+            r = client.get(f"{self._base}{path}", headers={"Authorization": f"token {self._key}"})
+            if r.status_code == 404:
+                return None
+            r.raise_for_status()
+            return r.json()
+        finally:
+            if self._client is None:
+                client.close()
+
+    def retrieve_checkout(self, provider_ref: str) -> WebhookEvent | None:
+        """GET the invoice (audit C5). "Settled" -> paid; "Expired"/"Invalid" -> expired; else None.
+        The amount is left out on purpose: the checkout's stored amount is the one credited (as for the webhook)."""
+        if not provider_ref or not provider_ref.replace("-", "").replace("_", "").isalnum():
+            return None
+        obj = self._get(f"/api/v1/stores/{self.store_id}/invoices/{provider_ref}")
+        if not isinstance(obj, dict):
+            return None
+        meta = obj.get("metadata") or {}
+        checkout_id = meta.get("agora_checkout_id") or meta.get("orderId", "")
+        status = str(obj.get("status", ""))
+        if status == "Settled":
+            return WebhookEvent(kind="paid", provider_ref=provider_ref, checkout_id=checkout_id, raw_type="retrieve")
+        if status in ("Expired", "Invalid"):
+            return WebhookEvent(kind="expired", provider_ref=provider_ref, checkout_id=checkout_id, raw_type="retrieve")
+        return None
+
     def create_checkout(self, *, checkout_id: str, amount_minor: int, currency: str, description: str,
                         success_url: str, cancel_url: str, metadata: dict[str, str]) -> CheckoutResult:
         payload = {

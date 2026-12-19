@@ -75,6 +75,35 @@ class StripeProvider:
             if self._client is None:
                 client.close()
 
+    def _get(self, path: str) -> dict | None:
+        client = self._client or httpx.Client(timeout=20)
+        try:
+            r = client.get(f"{self._base}{path}", headers={"Authorization": f"Bearer {self._key}"})
+            if r.status_code == 404:
+                return None
+            r.raise_for_status()
+            return r.json()
+        finally:
+            if self._client is None:
+                client.close()
+
+    def retrieve_checkout(self, provider_ref: str) -> WebhookEvent | None:
+        """GET /v1/checkout/sessions/{id} (audit C5). "complete" + paid -> paid; "expired" -> expired; else None."""
+        if not provider_ref.startswith("cs_") or not provider_ref.replace("_", "").isalnum():
+            return None  # never build a path from anything that is not a Checkout Session id
+        obj = self._get(f"/v1/checkout/sessions/{provider_ref}")
+        if not isinstance(obj, dict):
+            return None
+        checkout_id = obj.get("client_reference_id") or (obj.get("metadata") or {}).get("agora_checkout_id", "")
+        if obj.get("status") == "complete" and obj.get("payment_status") in ("paid", "no_payment_required"):
+            return WebhookEvent(kind="paid", provider_ref=obj.get("id", provider_ref), checkout_id=checkout_id,
+                                amount_minor=obj.get("amount_total"), currency=(obj.get("currency") or "").upper(),
+                                raw_type="retrieve")
+        if obj.get("status") == "expired":
+            return WebhookEvent(kind="expired", provider_ref=obj.get("id", provider_ref), checkout_id=checkout_id,
+                                raw_type="retrieve")
+        return None
+
     def create_checkout(self, *, checkout_id: str, amount_minor: int, currency: str, description: str,
                         success_url: str, cancel_url: str, metadata: dict[str, str]) -> CheckoutResult:
         data = {

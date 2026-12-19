@@ -39,6 +39,11 @@ class PaymentProvider(Protocol):
         """Verify the signature over the RAW body, then normalise. Raises WebhookError."""
         ...
 
+    def retrieve_checkout(self, provider_ref: str) -> WebhookEvent | None:
+        """Ask the provider for the checkout's state NOW (audit C5 reconciliation). Returns a normalised "paid" or
+        "expired" event, or None while the checkout is still open (or unknown to the provider)."""
+        ...
+
     def refund(self, *, provider_ref: str, amount_minor: int | None = None) -> str: ...
 
     def payout(self, *, amount_minor: int, currency: str, destination: str, memo: str, idempotency_key: str) -> str:
