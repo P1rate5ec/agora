@@ -114,6 +114,7 @@ export function FieldInput({ f, id }: { f: Field; id: string }) {
     case "other-group":
       return <OtherGroupInput name={f.name} id={id} required={f.required} />;
     case "upload":
+    case "upload-raw":
     case "file-b64":
       return <input id={id} name={f.name} type="file" required={f.required} />;
     case "textarea":
@@ -189,7 +190,7 @@ export async function collectValues(fields: Field[], form: HTMLFormElement): Pro
       }
       continue;
     }
-    if (f.type === "upload") continue;
+    if (f.type === "upload" || f.type === "upload-raw") continue;
     if (f.type === "file-b64") {
       if (!(raw instanceof Blob) || raw.size === 0) continue;
       if (raw.size > MAX_INLINE_FILE) throw new Error(`${f.label}: this file is too large to send from this form (limit 5 MB)`);

@@ -25,10 +25,11 @@ export const NAV_GROUPS: NavGroup[] = ["Discover", "Groups", "Research tools", "
  * `other-group`: a group the member need not be in: found by name in the public group directory, or by its id
  * (private groups are not listed; the other party shares the id). Sends the group id.
  * `upload`: a chosen file sent as a multipart upload under the field's name (the form then sends no JSON body).
+ * `upload-raw`: a chosen file sent as the raw request body; the form's other values go in the query string.
  * `text-b64`: a textarea whose text is sent base64-encoded (UTF-8). `file-b64`: a chosen file, sent base64-encoded.
  */
 export type FieldType = "text" | "textarea" | "number" | "select" | "checkbox" | "list" | "date" | "file-sha256" | "key-b64" | "json"
-  | "group" | "admin-key" | "installs" | "person" | "multi" | "text-b64" | "file-b64" | "other-group" | "upload";
+  | "group" | "admin-key" | "installs" | "person" | "multi" | "text-b64" | "file-b64" | "other-group" | "upload" | "upload-raw";
 export interface Field {
   name: string;
   label: string;
@@ -385,7 +386,8 @@ const WAVE1_FEATURES: Feature[] = [
         actions: [{ label: "Delete", method: "DELETE", path: "/payments/plans/{id}", danger: true }],
         create: { label: "New split plan", path: "/payments/groups/{group_id}/plans", fields: [
           { name: "name", label: "Name" },
-          { name: "mode", label: "Mode", type: "select", options: ["equal", "single"], required: true, hint: "equal: every member pays the same share; single: one member pays" },
+          { name: "mode", label: "Mode", type: "select", options: ["equal", "single", "custom"], required: true, hint: "equal: every member pays the same share; single: one member pays; custom: shares you set below" },
+          { name: "shares_bps", label: "Shares (custom mode only)", type: "json", hint: "Member id to share in hundredths of a percent; the shares must add up to 10000. Example: {\"<member id>\": 6000, \"<member id>\": 4000}" },
           { name: "payer_user_id", label: "Payer (single mode only)", type: "person", includeMe: true, example: "$me" },
           { name: "monthly_amount_minor", label: "Monthly amount (cents)", type: "number", required: true },
           { name: "currency", label: "Currency", type: "select", options: ["USD", "CAD", "EUR"] },
@@ -465,7 +467,7 @@ const WAVE1_FEATURES: Feature[] = [
       itemKey: "session_id",
       create: { label: "Open a session", path: "/neutralground/sessions", fields: [
         { name: "group_a_id", label: "Your group", type: "group", required: true },
-        { name: "group_b_id", label: "Other group id", required: true, example: "$othergroup", hint: "A group you are not in" },
+        { name: "group_b_id", label: "The other group", type: "other-group", required: true, example: "$othergroup", hint: "A group you are not in" },
         { name: "purpose", label: "Purpose", type: "textarea" },
         { name: "ttl_days", label: "Days (max 30)", type: "number" },
       ] },

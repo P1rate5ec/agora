@@ -80,7 +80,7 @@ function resultText(out: unknown): string {
 export function splitPathFields(fields: Field[], values: Record<string, unknown>): { pathVars: Vars; bodyFields: Field[] } {
   const pathVars: Vars = {};
   for (const f of fields) if (f.inPath && values[f.name] !== undefined) pathVars[f.name] = String(values[f.name]);
-  return { pathVars, bodyFields: fields.filter((f) => !f.inPath && f.type !== "upload") };
+  return { pathVars, bodyFields: fields.filter((f) => !f.inPath && f.type !== "upload" && f.type !== "upload-raw") };
 }
 
 /** Query string for a GET form: only the values that were filled in. */
@@ -115,14 +115,18 @@ export function RequestForm({ label: title, method, path, fields, vars, base, on
       const { pathVars, bodyFields } = splitPathFields(fields, values);
       const body = { ...(base ? (fillBody(base, vars) as Record<string, unknown>) : {}), ...buildBody(bodyFields, values, { ...vars, me }) };
       const url = fillPath(path, { ...vars, ...pathVars });
-      const file = fields.find((f) => f.type === "upload");
+      const file = fields.find((f) => f.type === "upload" || f.type === "upload-raw");
       let out: unknown;
       if (file) {
         const chosen = new FormData(form).get(file.name);
         if (!(chosen instanceof Blob) || chosen.size === 0) throw new Error(`${file.label}: choose a file`);
-        const fd = new FormData();
-        fd.append(file.name, chosen, (chosen as File).name || "file");
-        out = await http.upload<unknown>(url, fd);
+        if (file.type === "upload-raw") {
+          out = await http.upload<unknown>(withQuery(url, body), new Blob([chosen], { type: "application/octet-stream" }));
+        } else {
+          const fd = new FormData();
+          fd.append(file.name, chosen, (chosen as File).name || "file");
+          out = await http.upload<unknown>(url, fd);
+        }
       } else {
         out = method === "GET" ? await tools.get(withQuery(url, body))
           : await tools.send(method, url, method === "DELETE" && Object.keys(body).length === 0 ? undefined : body);

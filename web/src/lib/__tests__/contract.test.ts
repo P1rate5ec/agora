@@ -84,7 +84,7 @@ function walk(prefix: string, sections: Section[], top: boolean) {
 }
 for (const f of ALL_FEATURES) walk(f.slug, f.sections, true);
 for (const [name, sections] of Object.entries(ITEM_PAGES)) walk(name, sections, false);
-const bodyFields = (fields: Field[]) => fields.filter((x) => !x.inPath && x.type !== "upload");
+const bodyFields = (fields: Field[]) => fields.filter((x) => !x.inPath && x.type !== "upload" && x.type !== "upload-raw");
 const PLACEHOLDER = /\{(\w+)\}/g;
 
 /** A registry path whose literal segment fills a path parameter of the route (".../approvals/{id}/approve"). */
@@ -114,6 +114,15 @@ function checkForm(name: string, method: string, path: string, fields: Field[], 
   }
   const schema = bodySchema(op);
   const send = bodyFields(fields);
+  if (fields.some((x) => x.type === "upload-raw")) {
+    // The file is the raw body; everything else travels in the query string.
+    expect(op.requestBody, `${name}: route declares a body schema, so it does not read a raw file`).toBeUndefined();
+    const params = (op.parameters ?? []).filter((p) => p.in === "query");
+    const sent = Object.keys(payload(send, true));
+    expect(sent.filter((k) => !params.some((p) => p.name === k)), `${name}: unknown query values`).toEqual([]);
+    expect(params.filter((p) => p.required && !Object.keys(payload(send, false)).includes(p.name)).map((p) => p.name), `${name}: required query values`).toEqual([]);
+    return;
+  }
   for (const all of [false, true]) {
     const body = { ...(base ?? {}), ...payload(send, all) };
     if (method === "GET") {
