@@ -87,3 +87,59 @@ class _FindGroupsScreenState extends State<FindGroupsScreen> {
       ]));
   }
 }
+
+/// New group (`POST /v1/groups`): a name, what it is for, and whether it is
+/// listed. AI stays off in a new group (the server's default); admins can
+/// change that on the group's page.
+class NewGroupScreen extends StatefulWidget {
+  const NewGroupScreen({super.key});
+
+  @override
+  State<NewGroupScreen> createState() => _NewGroupScreenState();
+}
+
+class _NewGroupScreenState extends State<NewGroupScreen> {
+  final _name = TextEditingController();
+  final _about = TextEditingController();
+  bool _public = false;
+  bool _busy = false;
+  String? _problem;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _about.dispose();
+    super.dispose();
+  }
+
+  Future<void> _create() async {
+    final name = _name.text.trim();
+    setState(() => _problem = name.isEmpty ? 'Give the group a name.' : null);
+    if (name.isEmpty) return;
+    setState(() => _busy = true);
+    try {
+      await AgoraScope.of(context).agora.createGroup(name: name, description: _about.text.trim(), public: _public);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showAgoraError(context, e, doing: 'create the group');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('New group'), actions: [
+      TextButton(key: const Key('group-create'), onPressed: _busy ? null : _create, child: const Text('Create'))]),
+    body: ListView(padding: const EdgeInsets.all(16), children: [
+      TextField(key: const Key('group-name'), controller: _name, maxLength: 200,
+        decoration: InputDecoration(labelText: 'Name', errorText: _problem)),
+      TextField(key: const Key('group-about'), controller: _about, maxLength: 2000, maxLines: 4,
+        decoration: const InputDecoration(labelText: 'What is it for? (optional)')),
+      SwitchListTile(key: const Key('group-public'), contentPadding: EdgeInsets.zero, value: _public,
+        onChanged: (v) => setState(() => _public = v),
+        title: const Text('List this group in Find groups'),
+        subtitle: Text(_public ? 'Anyone on Agora can see its name and description and ask to join. You decide who gets in.'
+          : 'Private: only people you invite can see it.')),
+    ]));
+}

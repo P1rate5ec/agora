@@ -22,6 +22,7 @@ if [ -n "${AGORA_DOMAIN:-}" ]; then
   AGORA_MASTODON_URL="${AGORA_MASTODON_URL:-https://social.$AGORA_DOMAIN}"
   AGORA_OIDC_ISSUER="${AGORA_OIDC_ISSUER:-https://id.$AGORA_DOMAIN/realms/agora}"
   AGORA_CHAT_HOST="${AGORA_CHAT_HOST:-chat.$AGORA_DOMAIN}"
+  AGORA_WEB_URL="${AGORA_WEB_URL:-https://app.$AGORA_DOMAIN}"
 fi
 for v in AGORA_API_URL AGORA_MASTODON_URL AGORA_OIDC_ISSUER; do
   val="${!v:-}"
@@ -63,6 +64,8 @@ defines=(
   --dart-define=AGORA_MASTODON_URL="$AGORA_MASTODON_URL"
   --dart-define=AGORA_OIDC_ISSUER="$AGORA_OIDC_ISSUER"
   --dart-define=AGORA_CHAT_HOST="$AGORA_CHAT_HOST"
+  # Help, Terms, Privacy and Rules links in Settings > Help and support (empty: the links are not shown).
+  --dart-define=AGORA_WEB_URL="${AGORA_WEB_URL:-}"
 )
 "$flutter" pub get
 "$flutter" build ipa --release --build-name "$BUILD_NAME" --build-number "$BUILD_NUMBER" "${defines[@]}" \

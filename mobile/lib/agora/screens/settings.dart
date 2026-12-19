@@ -277,6 +277,11 @@ class NotificationPrefsScreen extends StatelessWidget {
             await reload();
           }
           return ListView(children: [
+            // Honest about this phone: without a push registration only the in-app list works.
+            if (AgoraScope.of(context).push.registeredToken == null) const Padding(
+              key: Key('push-not-set-up'), padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Text('Push notifications are not set up on this phone yet. '
+                'Your alerts still appear in the Alerts tab.')),
             for (final e in _prefKinds.entries) ...[
               ListTile(title: Text(e.value)),
               SwitchListTile(key: Key('push-${e.key}'), dense: true, title: const Text('Push'),

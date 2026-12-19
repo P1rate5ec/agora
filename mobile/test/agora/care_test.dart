@@ -9,6 +9,7 @@ import 'package:zulip/agora/auth/token_store.dart';
 import 'package:zulip/agora/screens/find_groups.dart';
 import 'package:zulip/agora/screens/groups.dart';
 import 'package:zulip/agora/screens/policy.dart';
+import 'package:zulip/agora/screens/requests.dart';
 import 'package:zulip/agora/screens/safety.dart';
 import 'package:zulip/agora/screens/search.dart';
 import 'package:zulip/agora/screens/settings.dart';
@@ -108,6 +109,13 @@ void main() {
     check(fake.chat.signOuts).equals(1);
     // If the member keeps the account within the 30 days, the vault must still open.
     check(await store.read(VaultKeys.keyFor('u1'))).equals('c2VlZA==');
+  });
+
+  testWidgets('notification settings say when push is not set up on this phone', (tester) async {
+    final fake = FakeBackend()..on('GET /v1/notifications/preferences', {'kinds': <String, Object?>{}});
+    await tester.pumpWidget(host(fake.services(), const NotificationPrefsScreen()));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('push-not-set-up')), findsOneWidget);
   });
 
   testWidgets('community rules state no age', (tester) async {
@@ -324,6 +332,47 @@ void main() {
     });
   });
 
+  group('requests', () {
+    testWidgets('decline asks first; the note is private unless shared', (tester) async {
+      final fake = FakeBackend()
+        ..on('GET /v1/requests/incoming', [<String, Object?>{
+          'id': 'r1', 'from_user_id': 'u5', 'to_user_id': 'me', 'note': 'Hi', 'status': 'pending'}])
+        ..on('GET /v1/requests/outgoing', <Object>[])
+        ..on('GET /v1/requests/interviews', <Object>[])
+        ..on('GET /v1/profile/u5', {'user_id': 'u5', 'display_name': 'Dana'})
+        ..on('POST /v1/requests/r1/decline', {'id': 'r1', 'status': 'declined'});
+      await tester.pumpWidget(host(fake.services(), const Scaffold(body: RequestsScreen())));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Decline'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      check(calls(fake)).not((it) => it.contains('POST /v1/requests/r1/decline'));
+      await tester.tap(find.byTooltip('Decline'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('decline-note')), 'Different field');
+      await tester.tap(find.byKey(const Key('decline-confirm')));
+      await tester.pumpAndSettle();
+      check(fake.lastBody('POST /v1/requests/r1/decline')).deepEquals({'note': 'Different field', 'share_note': false});
+    });
+
+    testWidgets('interviews come from the server, so they show on any device; rated ones are gone', (tester) async {
+      final fake = FakeBackend()
+        ..on('GET /v1/requests/incoming', <Object>[])
+        ..on('GET /v1/requests/outgoing', <Object>[])
+        ..on('GET /v1/requests/interviews', [
+          {'id': 'iv1', 'kind': 'pair', 'other_user_id': 'u5', 'other_display_name': 'Dana', 'my_rating_done': false},
+          {'id': 'iv2', 'kind': 'pair', 'other_user_id': 'u6', 'other_display_name': 'Eli', 'my_rating_done': true}]);
+      await tester.pumpWidget(host(fake.services(), const Scaffold(body: RequestsScreen())));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Interviews'));
+      await tester.pumpAndSettle();
+      expect(find.text('Dana'), findsOneWidget);
+      expect(find.text('Eli'), findsNothing);
+      expect(find.text('Rate fit'), findsOneWidget);
+    });
+  });
+
   group('groups', () {
     testWidgets('find a public group and ask to join with a note', (tester) async {
       var state = 'none';
@@ -359,6 +408,28 @@ void main() {
       await tester.tap(find.byKey(const Key('invite-accept-i1')));
       await tester.pumpAndSettle();
       check(calls(fake)).contains('POST /v1/groups/invites/i1/accept');
+    });
+
+    testWidgets('new group: needs a name; private unless listed on purpose', (tester) async {
+      final fake = FakeBackend()
+        ..on('GET /v1/groups', <Object>[])
+        ..on('GET /v1/groups/invites/mine', <Object>[])
+        ..on('POST /v1/groups', {'id': 'g9', 'name': 'Soil lab'});
+      await tester.pumpWidget(host(fake.services(), const GroupsScreen()));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('new-group')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('group-create')));
+      await tester.pumpAndSettle();
+      expect(find.text('Give the group a name.'), findsOneWidget);
+      check(calls(fake)).not((it) => it.contains('POST /v1/groups'));
+      await tester.enterText(find.byKey(const Key('group-name')), 'Soil lab');
+      await tester.tap(find.byKey(const Key('group-create')));
+      await tester.pumpAndSettle();
+      check(fake.lastBody('POST /v1/groups')).deepEquals({'name': 'Soil lab', 'description': '', 'kind': 'study',
+        'member_ids': <Object>[], 'visibility': 'private'});
+      // Back on the list, which loads again.
+      check(calls(fake).where((c) => c == 'GET /v1/groups').length).equals(2);
     });
 
     testWidgets('a failing invites call does not hide the member\'s groups', (tester) async {

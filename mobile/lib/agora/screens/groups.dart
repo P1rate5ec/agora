@@ -13,8 +13,16 @@ import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
 
 /// My groups (`GET /v1/groups`). Group chat itself happens in Chats (Zulip).
-class GroupsScreen extends StatelessWidget {
+class GroupsScreen extends StatefulWidget {
   const GroupsScreen({super.key});
+
+  @override
+  State<GroupsScreen> createState() => _GroupsScreenState();
+}
+
+class _GroupsScreenState extends State<GroupsScreen> {
+  /// Bumped after a group is created, to load the list again.
+  int _version = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -25,7 +33,15 @@ class GroupsScreen extends StatelessWidget {
           onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
             builder: (_) => const FindGroupsScreen()))),
       ]),
+      floatingActionButton: FloatingActionButton.extended(key: const Key('new-group'),
+        icon: const Icon(Icons.add_rounded), label: const Text('New group'),
+        onPressed: () async {
+          final made = await Navigator.of(context).push(MaterialPageRoute<bool>(
+            builder: (_) => const NewGroupScreen()));
+          if (made == true && mounted) setState(() => _version++);
+        }),
       body: AgoraLoader<(List<AgoraGroup>, List<GroupInvite>)>(
+        key: ValueKey(_version),
         load: () async {
           final groups = await api.myGroups();
           // Invites are a bonus row: a failure there must not hide the member's groups.
