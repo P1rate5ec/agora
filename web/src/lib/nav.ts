@@ -41,7 +41,6 @@ export const MAIN_NAV: NavItem[] = [
   { href: "/help", label: "Help", status: "live", tier: "account" },
   { href: "/moderation", label: "Moderation", status: "live", tier: "staff", staffOnly: true },
   { href: "/support-queue", label: "Support queue", status: "live", tier: "staff", staffOnly: true },
-  { href: "/waitlist-staff", label: "Waitlist", status: "live", tier: "staff", staffOnly: true, module: "waitlist" },
 ];
 
 export const PRIMARY_NAV = MAIN_NAV.filter((n) => n.tier === "primary");
