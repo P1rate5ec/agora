@@ -35,6 +35,9 @@ EXPECTED_NON_2XX: dict[str, tuple[int, str]] = {
     "POST over-my-shoulder / Go on call": (404, "register as a helper"),  # the "Be a helper" form comes first
     "PUT payments / Split plans [mode=single]": (400, "payer"),  # needs the optional payer input
     "POST payments / Split plans [mode=single]": (400, "payer"),
+    "POST cold-read / Submit an abstract [target=field]": (400, "invalid target"),  # needs the optional field input
+    "PUT payments / Split plans [mode=custom]": (400, "shares_bps"),  # needs the optional shares input
+    "POST payments / Split plans [mode=custom]": (400, "shares_bps"),
 }
 
 

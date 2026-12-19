@@ -53,8 +53,8 @@ export const WAVE2_FEATURES: Feature[] = [
         title: "Submit an abstract", create: { label: "Submit for a cold read", path: "/coldread/submissions", fields: [
           { name: "title", label: "Title", required: true },
           { name: "abstract", label: "Abstract", type: "textarea", required: true, hint: "200 to 4000 characters", example: COLD_READ_EXAMPLE },
-          { name: "target", label: "Target reader", type: "select", options: ["anyone", "outside_field"], hint: "Anyone, or someone outside your field" },
-          { name: "target_field", label: "Target field (optional)" },
+          { name: "target", label: "Target reader", type: "select", options: ["anyone", "outside_field", "field"], hint: "Anyone, someone outside your field, or a reader from one field you name below" },
+          { name: "target_field", label: "Reader's field (needed for a reader from one field)" },
         ] },
       },
       { title: "Volunteer", create: { label: "Save", path: "/coldread/volunteer", fields: [{ name: "active", label: "I volunteer to do cold reads", type: "checkbox" }] } },
@@ -275,7 +275,7 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [{
       title: "Packages", list: "/travelinganalysis/packages", titleKeys: ["title"], metaKeys: ["status", "owner_group_id"],
       create: { label: "Submit a package", path: "/travelinganalysis/packages", fields: [
-        { name: "owner_group_id", label: "Data-holding group id (another group)", required: true, example: "$othergroup" },
+        { name: "owner_group_id", label: "The group that holds the data", type: "other-group", required: true, example: "$othergroup" },
         { name: "title", label: "Title", required: true },
         { name: "description", label: "Description", type: "textarea" },
         { name: "data_ref", label: "Data reference", required: true },
@@ -303,7 +303,7 @@ export const WAVE2_FEATURES: Feature[] = [
       title: "Proposals", list: "/score/proposals", titleKeys: ["title"], metaKeys: ["status", "metrics"],
       create: { label: "Propose a scoring", path: "/score/proposals", fields: [
         { name: "model_group_id", label: "Model group (yours)", type: "group", required: true },
-        { name: "data_group_id", label: "Data group id (the other party)", required: true, example: "$othergroup" },
+        { name: "data_group_id", label: "The group that holds the data", type: "other-group", required: true, example: "$othergroup" },
         { name: "title", label: "Title", required: true },
         { name: "metrics", label: "Metrics (comma separated, 1 to 12)", type: "list", required: true, example: ["accuracy"] },
         { name: "sheet_schema", label: "Score sheet (JSON)", type: "json", required: true, initial: SCORE_SHEET,

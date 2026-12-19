@@ -888,6 +888,7 @@
   "body": {
    "name": "example text for the contract check",
    "mode": "equal",
+   "shares_bps": {},
    "payer_user_id": "$me",
    "monthly_amount_minor": 1,
    "currency": "USD"
@@ -2129,6 +2130,17 @@
   "option": "mode"
  },
  {
+  "name": "POST payments / Split plans [mode=custom]",
+  "method": "POST",
+  "path": "/payments/groups/$group/plans",
+  "body": {
+   "mode": "custom",
+   "monthly_amount_minor": 1,
+   "currency": "USD"
+  },
+  "option": "mode"
+ },
+ {
   "name": "POST payments / Split plans [currency=CAD]",
   "method": "POST",
   "path": "/payments/groups/$group/plans",
@@ -2302,6 +2314,17 @@
    "title": "example text for the contract check",
    "abstract": "We measured how quickly soil microbes recover after a drought in three grassland sites. Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. This suggests that diversity alone does not guarantee resilience in dry years.",
    "target": "outside_field"
+  },
+  "option": "target"
+ },
+ {
+  "name": "POST cold-read / Submit an abstract [target=field]",
+  "method": "POST",
+  "path": "/coldread/submissions",
+  "body": {
+   "title": "example text for the contract check",
+   "abstract": "We measured how quickly soil microbes recover after a drought in three grassland sites. Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. This suggests that diversity alone does not guarantee resilience in dry years.",
+   "target": "field"
   },
   "option": "target"
  },
