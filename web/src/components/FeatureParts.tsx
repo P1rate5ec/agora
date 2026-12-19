@@ -6,7 +6,7 @@ import type { Field, ItemAction } from "@/lib/features";
 import { buildBody, fillBody, fillPath, tools, type Item } from "@/lib/api/tools";
 import { http } from "@/lib/api/http";
 import { account } from "@/lib/api";
-import { collectValues, FieldInput, isRendered } from "./FormFields";
+import { chosenFile, collectValues, FieldInput, isRendered } from "./FormFields";
 
 type Vars = Record<string, string | undefined>;
 
@@ -118,8 +118,8 @@ export function RequestForm({ label: title, method, path, fields, vars, base, on
       const file = fields.find((f) => f.type === "upload" || f.type === "upload-raw");
       let out: unknown;
       if (file) {
-        const chosen = new FormData(form).get(file.name);
-        if (!(chosen instanceof Blob) || chosen.size === 0) throw new Error(`${file.label}: choose a file`);
+        const chosen = chosenFile(form, file.name);
+        if (!chosen) throw new Error(`${file.label}: choose a file`);
         if (file.type === "upload-raw") {
           out = await http.upload<unknown>(withQuery(url, body), new Blob([chosen], { type: "application/octet-stream" }));
         } else {

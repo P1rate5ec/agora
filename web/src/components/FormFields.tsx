@@ -144,6 +144,14 @@ export function FieldInput({ f, id }: { f: Field; id: string }) {
 
 const MAX_INLINE_FILE = 5 * 1024 * 1024;
 
+/** The file chosen in a form's file input, read from the input itself (not every FormData carries chosen files). */
+export function chosenFile(form: HTMLFormElement, name: string): Blob | null {
+  const el = form.elements.namedItem(name);
+  const fromInput = el instanceof HTMLInputElement ? el.files?.[0] : undefined;
+  const v = fromInput ?? new FormData(form).get(name);
+  return v instanceof Blob && v.size > 0 ? v : null;
+}
+
 /** Standard base64 of bytes (in chunks: one call with a large array overflows the stack). */
 export function bytesToB64(bytes: Uint8Array): string {
   let bin = "";
@@ -192,9 +200,10 @@ export async function collectValues(fields: Field[], form: HTMLFormElement): Pro
     }
     if (f.type === "upload" || f.type === "upload-raw") continue;
     if (f.type === "file-b64") {
-      if (!(raw instanceof Blob) || raw.size === 0) continue;
-      if (raw.size > MAX_INLINE_FILE) throw new Error(`${f.label}: this file is too large to send from this form (limit 5 MB)`);
-      values[f.name] = bytesToB64(new Uint8Array(await raw.arrayBuffer()));
+      const chosen = chosenFile(form, f.name);
+      if (!chosen) continue;
+      if (chosen.size > MAX_INLINE_FILE) throw new Error(`${f.label}: this file is too large to send from this form (limit 5 MB)`);
+      values[f.name] = bytesToB64(new Uint8Array(await chosen.arrayBuffer()));
       continue;
     }
     const s = typeof raw === "string" ? raw.trim() : "";
