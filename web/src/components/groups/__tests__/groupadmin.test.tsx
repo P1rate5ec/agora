@@ -1,0 +1,111 @@
+// Group admin tools that had a route but no screen: make/remove an admin, archive the group, and the group's
+// reputation switch (services/agora/modules/groups/router.py, reputation/router.py).
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MembersSheet } from "../GroupMembers";
+import { ArchiveGroupSheet } from "../GroupActions";
+import { GroupRecognition } from "../GroupRecognition";
+import { groups } from "@/lib/api";
+import { reputation } from "@/lib/api/reputation";
+import { ApiError, setMockMode } from "@/lib/api/http";
+import { resetMock } from "@/lib/api/mock/router";
+import type { Group, GroupMember } from "@/lib/api/groups";
+
+const push = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => "/chats/g1/manage", useSearchParams: () => new URLSearchParams() }));
+
+const MEMBERS: GroupMember[] = [
+  { user_id: "u_admin", display_name: "Ada Admin", is_agent: false, role: "admin" },
+  { user_id: "u_mem", display_name: "Mo Member", is_agent: false, role: "member" },
+  { user_id: "a_bot", display_name: "Helper", is_agent: true, role: "member" },
+] as GroupMember[];
+const GROUP = { id: "g1", name: "Soil Carbon", description: "", kind: "group", ai_policy: "humans_only", status: "active",
+  member_count: 3, max_members: 50, my_role: "admin" } as Group;
+
+beforeEach(() => { setMockMode(true); resetMock(); push.mockReset(); });
+afterEach(() => { setMockMode(null); vi.restoreAllMocks(); });
+
+describe("group roles", () => {
+  it("makes a member an admin only after confirming", async () => {
+    const set = vi.spyOn(groups, "setRole").mockResolvedValue({ user_id: "u_mem", role: "admin" });
+    const changed = vi.fn();
+    render(<MembersSheet open onClose={() => {}} members={MEMBERS} groupId="g1" canManage onChange={changed} />);
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Mo Member" }));
+    await userEvent.click(screen.getByRole("button", { name: "Make admin" }));
+    expect(set).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Make Mo Member an admin?" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Make admin" }));
+    expect(set).toHaveBeenCalledWith("g1", "u_mem", "admin");
+    expect(changed).toHaveBeenCalled();
+  });
+
+  it("offers an admin only 'Remove as admin' and says plainly when they are the last one", async () => {
+    vi.spyOn(groups, "setRole").mockRejectedValue(new ApiError(409, "a group needs at least one admin"));
+    render(<MembersSheet open onClose={() => {}} members={MEMBERS} groupId="g1" canManage />);
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Ada Admin" }));
+    expect(screen.queryByRole("button", { name: "Ban from group" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Remove as admin" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove as admin" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("A group needs at least one admin. Make someone else an admin first.");
+  });
+
+  it("never offers to make an AI agent an admin", async () => {
+    render(<MembersSheet open onClose={() => {}} members={MEMBERS} groupId="g1" canManage />);
+    await userEvent.click(screen.getByRole("button", { name: "Actions for Helper" }));
+    expect(screen.queryByRole("button", { name: "Make admin" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Remove from group" })).toBeInTheDocument();
+  });
+
+  it("the mock keeps at least one admin", async () => {
+    const mine = await groups.mine();
+    const gid = mine[0]!.id;
+    const ms = await groups.members(gid);
+    const admins = ms.filter((m) => m.role === "admin");
+    if (admins.length === 1) {
+      await expect(groups.setRole(gid, admins[0]!.user_id, "member")).rejects.toMatchObject({ status: 409 });
+    }
+    const other = ms.find((m) => m.role !== "admin" && !m.is_agent);
+    if (other) expect((await groups.setRole(gid, other.user_id, "admin")).role).toBe("admin");
+  });
+});
+
+describe("archive group", () => {
+  it("archives only after confirming, then returns to Chats", async () => {
+    const arch = vi.spyOn(groups, "archive").mockResolvedValue({ ...GROUP, status: "archived" });
+    render(<ArchiveGroupSheet group={GROUP} open onClose={() => {}} />);
+    expect(screen.getByText(/cannot be undone here/)).toBeInTheDocument();
+    expect(arch).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Archive group" }));
+    expect(arch).toHaveBeenCalledWith("g1");
+    expect(push).toHaveBeenCalledWith("/chats");
+  });
+
+  it("keeps the sheet open with a plain message when it fails", async () => {
+    vi.spyOn(groups, "archive").mockRejectedValue(new Error(""));
+    render(<ArchiveGroupSheet group={GROUP} open onClose={() => {}} />);
+    await userEvent.click(screen.getByRole("button", { name: "Archive group" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not archive the group. Try again.");
+    expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("reputation in a group", () => {
+  it("shows the switch on by default and saves a change", async () => {
+    const set = vi.spyOn(reputation, "setGroupRecognition");
+    render(<GroupRecognition groupId="g1" />);
+    const sw = await screen.findByRole("switch", { name: "Count reputation in this group" });
+    expect(sw).toBeChecked();
+    await userEvent.click(sw);
+    expect(set).toHaveBeenCalledWith("g1", false);
+    expect(await screen.findByRole("switch", { name: "Count reputation in this group" })).not.toBeChecked();
+    expect((await reputation.groupRecognition("g1")).recognition_enabled).toBe(false);
+  });
+
+  it("offers a retry when the setting cannot be loaded", async () => {
+    vi.spyOn(reputation, "groupRecognition").mockRejectedValue(new Error("boom"));
+    render(<GroupRecognition groupId="g1" />);
+    expect(await screen.findByText("Could not load this setting.")).toBeInTheDocument();
+    expect(within(document.body).getByRole("button", { name: /try again|retry/i })).toBeInTheDocument();
+  });
+});

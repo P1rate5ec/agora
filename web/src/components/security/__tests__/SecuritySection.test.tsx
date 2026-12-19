@@ -72,4 +72,17 @@ describe("SecuritySection", () => {
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/signin"));
     expect(getSession()).toBeNull();
   });
+
+  it("lists recent sign-ins by device kind only, and offers a retry when they cannot be loaded", async () => {
+    const view = render(<SecuritySection />);
+    const list = await screen.findByRole("list", { name: "Recent sign-ins" });
+    expect(within(list).getByText("Firefox on Linux")).toBeInTheDocument();
+    expect(list.textContent).not.toMatch(/\d+\.\d+\.\d+\.\d+/);
+    view.unmount();
+    vi.spyOn(security, "knownDevices").mockRejectedValue(new Error("down"));
+    render(<SecuritySection />);
+    expect(await screen.findByText(/Could not load your recent sign-ins/)).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Sign-in methods" })).toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
 });

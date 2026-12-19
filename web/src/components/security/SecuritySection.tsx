@@ -89,6 +89,40 @@ function Devices({ sessions, onChange }: { sessions: SignedInSession[]; onChange
   );
 }
 
+/** Where the account signed in from lately (coarse labels only). Its own request, so a failure here never hides the
+ * sign-in methods above. Shown only when there is something to show or something went wrong. */
+function KnownDevices() {
+  const state = useApi(() => security.knownDevices());
+  if (state.loading && !state.data) return null;
+  if (state.error) {
+    return (
+      <div className="st-block">
+        <h3 className="st-sub">Recent sign-ins</h3>
+        <p role="alert" className="alert alert-error">Could not load your recent sign-ins. <button type="button" className="btn btn-sm" onClick={state.reload}>Try again</button></p>
+      </div>
+    );
+  }
+  const items = state.data ?? [];
+  return (
+    <div className="st-block">
+      <h3 className="st-sub">Recent sign-ins</h3>
+      {items.length === 0 ? <p className="small muted">No sign-ins recorded in the last 180 days.</p> : (
+        <ul className="st-people" aria-label="Recent sign-ins">
+          {items.map((d, i) => (
+            <li key={`${d.device}:${i}`}>
+              <span className="st-person">
+                <strong className="st-row-title">{d.device}</strong>
+                <span className="small muted">Last seen {timeAgo(d.last_seen)} · first seen {timeAgo(d.first_seen)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="small muted">We keep only the kind of browser and device, for 180 days, to warn you about a sign-in from somewhere new.</p>
+    </div>
+  );
+}
+
 function Body({ o, sessions, reload }: { o: SecurityOverview; sessions: SignedInSession[]; reload: () => void }) {
   const [busy, setBusy] = useState<SetupMethod | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -149,6 +183,7 @@ function Body({ o, sessions, reload }: { o: SecurityOverview; sessions: SignedIn
         </p>
       </details>
       <Devices sessions={sessions} onChange={reload} />
+      <KnownDevices />
       <div className="st-block">
         <h3 className="st-sub">Security checkup</h3>
         {open.length === 0 ? <p className="small">All done. Your account is well protected.</p> : (
