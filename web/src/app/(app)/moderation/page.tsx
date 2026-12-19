@@ -12,9 +12,10 @@ import { ConfirmButton } from "@/components/Confirm";
 import { DeliveryProblems } from "@/components/staff/DeliveryProblems";
 import { Appeals } from "@/components/staff/Appeals";
 import { ModerationLog } from "@/components/staff/ModerationLog";
+import { MemberTools } from "@/components/staff/MemberTools";
 import { TabPanel, Tabs } from "@/components/kit";
 
-const TABS = [{ id: "reports", label: "Reports" }, { id: "appeals", label: "Appeals" }, { id: "log", label: "Log" }];
+const TABS = [{ id: "reports", label: "Reports" }, { id: "appeals", label: "Appeals" }, { id: "member", label: "Member" }, { id: "log", label: "Log" }];
 
 /** Kinds whose author the server cannot bind from the report itself (third-pass N11): a moderator names them. */
 const UNBOUND_KINDS = new Set(["chat_message", "group", "other"]);
@@ -58,6 +59,7 @@ export default function ModerationPage() {
         </Async>
       </TabPanel>}
       {tab === "appeals" && <TabPanel base="mod" id="appeals"><Appeals /></TabPanel>}
+      {tab === "member" && <TabPanel base="mod" id="member"><MemberTools /></TabPanel>}
       {tab === "log" && <TabPanel base="mod" id="log"><ModerationLog /></TabPanel>}
     </>
   );

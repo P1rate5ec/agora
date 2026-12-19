@@ -204,6 +204,14 @@ const routes: [string, RegExp, Handler][] = [
     const r = db.reports.find((x) => x.id === id) ?? notFound();
     return Object.assign(r, { assigned_to: me() });
   }],
+  ["POST", /^\/account\/admin\/users\/([^/]+)\/ban$/, ([id]) => ({ user_id: id, status: "awaiting_second", report_id: "rep_ban" })],
+  ["POST", /^\/avatars\/staff\/([^/]+)\/remove-photo$/, ([id]) => ({ user_id: id, removed: true })],
+  ["GET", /^\/reputation\/admin\/users\/([^/]+)\/credits$/, () => [
+    { id: "cr_1", amount: 5, requested: 5, source_event: "question.answer_accepted", source_id: "p1", reversal: false, reason: "", created_at: new Date(Date.now() - 86_400_000).toISOString() }]],
+  ["POST", /^\/reputation\/admin\/credits\/([^/]+)\/reverse$/, ([id], body) => ({ id: `${id}_rev`, amount: -5, requested: -5, source_event: "reversal", source_id: id, reversal: true,
+    reason: (body as { reason?: string }).reason ?? "", created_at: new Date().toISOString() })],
+  ["POST", /^\/reputation\/admin\/users\/([^/]+)\/review$/, (_m, body) => ({ rank_visibility: "public", under_review: (body as { value: boolean }).value, visibility_levels: [] })],
+  ["POST", /^\/profile\/persona\/([^/]+)\/verify-career$/, () => ({ ok: true })],
   ["GET", /^\/moderation\/appeals$/, () => staffAppeals.filter((a) => a.status === "open")],
   ["POST", /^\/moderation\/appeals\/([^/]+)\/decide$/, ([id], body) => {
     const a = staffAppeals.find((x) => x.id === id) ?? notFound();
