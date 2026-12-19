@@ -1,11 +1,13 @@
 "use client";
 import { Select } from "@/components/kit/Select";
-import { useState, type FormEvent } from "react";
-import { probePath, type Feature, type ItemAction, type Section } from "@/lib/features";
-import { buildBody, fillBody, fillPath, isFeatureDisabled, toItems, tools, type Item } from "@/lib/api/tools";
-import { account, groups } from "@/lib/api";
+import { useState } from "react";
+import { probePath, type Feature, type Section } from "@/lib/features";
+import { fillPath, isFeatureDisabled, toItems, tools, type Item } from "@/lib/api/tools";
+import { groups } from "@/lib/api";
 import { ApiError, isMock } from "@/lib/api/http";
-import { collectValues, FieldInput, isRendered } from "./FormFields";
+import { ActionButton, DataView, fmt, itemVars, RequestForm } from "./FeatureParts";
+
+export { actionVisible } from "./FeatureParts";
 import { useApi } from "@/lib/useApi";
 import { PageHeader, EmptyState, StatusTag } from "./ui";
 import { Skeleton } from "./kit/Skeleton";
@@ -39,74 +41,9 @@ export function GroupPicker({ value, onChange }: { value: string; onChange: (id:
   );
 }
 
-function fmt(v: unknown): string {
-  if (v === null || v === undefined || v === "") return "";
-  if (Array.isArray(v)) return v.map(fmt).join(", ");
-  if (typeof v === "object") {
-    const entries = Object.entries(v as Record<string, unknown>);
-    return entries.length ? entries.map(([k, x]) => `${k.replace(/_/g, " ")}: ${fmt(x)}`).join("; ") : "none";
-  }
-  if (typeof v === "boolean") return v ? "yes" : "no";
-  return String(v);
-}
 function pick(item: Item, keys: string[] | undefined): string {
   for (const k of keys ?? ["title", "name", "id"]) if (fmt(item[k])) return fmt(item[k]);
   return fmt(item.id) || "Untitled";
-}
-
-export function CreateForm({ section, vars, onDone }: { section: Section; vars: Record<string, string | undefined>; onDone: () => void }) {
-  const c = section.create!;
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    setBusy(true);
-    setMsg(null);
-    try {
-      const { values, note } = await collectValues(c.fields, form);
-      const needsMe = c.fields.some((f) => f.type === "admin-key" || JSON.stringify(f.fixed ?? "").includes("{me}"));
-      const me = needsMe ? (await account.me()).user_id : undefined;
-      const body = buildBody(c.fields, values, { ...vars, me });
-      const out = await tools.send(c.method ?? "POST", fillPath(c.path, vars), body);
-      setMsg({ ok: true, text: [section.list ? "Saved." : `Done. ${fmtResult(out)}`, note].filter(Boolean).join(" ") });
-      form.reset();
-      onDone();
-    } catch (err) {
-      setMsg({ ok: false, text: err instanceof Error ? err.message : "Something went wrong" });
-    } finally {
-      setBusy(false);
-    }
-  }
-  const id = (n: string) => `${c.path}-${n}`.replace(/[^\w-]/g, "_");
-  return (
-    <form onSubmit={submit} className="stack" aria-label={c.label}>
-      {c.fields.filter(isRendered).map((f) => (
-        f.type === "checkbox" ? (
-          <label key={f.name} className="check"><input type="checkbox" name={f.name} defaultChecked /> {f.label}</label>
-        ) : (
-          <div key={f.name} className="field">
-            <label htmlFor={id(f.name)}>{f.label}{f.required ? " *" : ""}</label>
-            <FieldInput f={f} id={id(f.name)} />
-            {f.hint && <span className="hint">{f.hint}</span>}
-          </div>
-        )
-      ))}
-      <div className="row">
-        <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Working…" : c.label}</button>
-        {msg && <span role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</span>}
-      </div>
-    </form>
-  );
-}
-
-function fmtResult(out: unknown): string {
-  if (out && typeof out === "object") {
-    const o = out as Record<string, unknown>;
-    const text = o.answer ?? o.text ?? o.status;
-    if (text) return fmt(text);
-  }
-  return "";
 }
 
 /** The value that fills `{id}` in a section's item actions. */
@@ -122,58 +59,9 @@ export function sectionItems(section: Pick<Section, "itemsKey">, data: unknown):
   return Array.isArray(v) ? (v as Item[]) : v && typeof v === "object" ? [v as Item] : [];
 }
 
-export function actionVisible(a: ItemAction, item: Item): boolean {
-  return !a.showIf || a.showIf.values.includes((item[a.showIf.key] ?? null) as string | boolean | null);
-}
-
-/** An item action. Prompts and "are you sure" run inline (no browser pop-ups, which block the page and look foreign). */
-function ActionButton({ a, id, item, vars, onDone }: { a: ItemAction; id: string; item: Item; vars: Record<string, string | undefined>; onDone: () => void }) {
-  const [err, setErr] = useState<string | null>(null);
-  const [asking, setAsking] = useState(false);
-  const [answer, setAnswer] = useState("");
-  const [busy, setBusy] = useState(false);
-  if (!actionVisible(a, item)) return null;
-  async function run() {
-    const v = { ...vars, id };
-    let body = a.body ? (fillBody(a.body, v) as Record<string, unknown>) : undefined;
-    if (a.prompt) body = { ...body, [a.prompt.key]: answer };
-    setBusy(true);
-    try {
-      const out = await tools.send(a.method ?? "POST", fillPath(a.path, v), body);
-      setErr(null);
-      setAsking(false);
-      setAnswer("");
-      if (a.openUrl) {
-        const url = (out as Record<string, unknown> | undefined)?.[a.openUrl];
-        if (typeof url === "string" && /^https:\/\//.test(url)) window.open(url, "_blank", "noopener,noreferrer");
-        else throw new Error("No live session link yet");
-      }
-      onDone();
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : "Failed");
-    } finally {
-      setBusy(false);
-    }
-  }
-  if (asking) {
-    return (
-      <form className="inline-ask" onSubmit={(e) => { e.preventDefault(); void run(); }} aria-label={a.label}>
-        {a.prompt ? (
-          <input aria-label={a.prompt.label} placeholder={a.prompt.label} value={answer} onChange={(e) => setAnswer(e.target.value)} autoFocus />
-        ) : <span className="small">{a.label}?</span>}
-        <button type="submit" className={`btn btn-sm${a.danger ? " btn-danger" : " btn-primary"}`} disabled={busy}>{busy ? "Working…" : a.danger ? `Yes, ${a.label.toLowerCase()}` : a.label}</button>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setAsking(false); setErr(null); }}>Cancel</button>
-        {err && <span role="alert" className="small alert-error">{err}</span>}
-      </form>
-    );
-  }
-  return (
-    <>
-      <button type="button" className={`btn btn-sm${a.danger ? " btn-danger" : ""}`} disabled={busy}
-        onClick={() => (a.prompt || a.danger ? setAsking(true) : void run())}>{a.label}</button>
-      {err && <span role="alert" className="small alert-error">{err}</span>}
-    </>
-  );
+export function CreateForm({ section, vars, onDone }: { section: Section; vars: Record<string, string | undefined>; onDone: () => void }) {
+  const c = section.create!;
+  return <RequestForm label={c.label} method={c.method ?? "POST"} path={c.path} fields={c.fields} vars={vars} onDone={onDone} saved={!!section.list} show={c.show} />;
 }
 
 export function SectionView({ section, vars }: { section: Section; vars: Record<string, string | undefined> }) {
@@ -183,7 +71,35 @@ export function SectionView({ section, vars }: { section: Section; vars: Record<
   return <ListSection section={section} vars={vars} />;
 }
 
-function ListSection({ section, vars }: { section: Section; vars: Record<string, string | undefined> }) {
+/** A section with no list route: the member enters the item's id and its detail sections open. */
+function LookupSection({ section, vars, nested }: { section: Section; vars: Record<string, string | undefined>; nested: boolean }) {
+  const [draft, setDraft] = useState("");
+  const [id, setId] = useState("");
+  const Heading = nested ? "h3" : "h2";
+  const inputId = `lookup-${section.title.replace(/\W+/g, "-")}`;
+  return (
+    <section className={nested ? "feature-sub" : "card"} aria-label={section.title} style={nested ? SUB_STYLE : undefined}>
+      <Heading>{section.title}</Heading>
+      {section.hint && <p className="small muted" style={{ margin: "4px 0 0" }}>{section.hint}</p>}
+      <form className="inline-ask" style={{ margin: "12px 0" }} aria-label={section.title} onSubmit={(e) => { e.preventDefault(); setId(draft.trim()); }}>
+        <label htmlFor={inputId} className="small">{section.lookup!.label}</label>
+        <input id={inputId} value={draft} onChange={(e) => setDraft(e.target.value)} autoComplete="off" required />
+        <button type="submit" className="btn btn-sm btn-primary">Open</button>
+        {id && <button type="button" className="btn btn-sm btn-ghost" onClick={() => { setId(""); setDraft(""); }}>Close</button>}
+      </form>
+      {section.lookup!.hint && !id && <p className="small muted">{section.lookup!.hint}</p>}
+      {id && (
+        <div className="stack" role="group" aria-label={`${section.title}: details`}>
+          {(section.detail ?? []).map((d) => <ListSection key={`${id}:${d.title}`} section={d} nested vars={{ ...vars, ppid: vars.pid, pid: id }} />)}
+        </div>
+      )}
+    </section>
+  );
+}
+
+const SUB_STYLE = { borderLeft: "2px solid var(--line-2, var(--border))", paddingLeft: 12 } as const;
+
+function ListSection({ section, vars, nested = false }: { section: Section; vars: Record<string, string | undefined>; nested?: boolean }) {
   let path: string | null = null;
   try {
     path = section.list ? fillPath(section.list, vars) : null;
@@ -196,55 +112,67 @@ function ListSection({ section, vars }: { section: Section; vars: Record<string,
     throw e;
   }) : section.itemsKey ? tools.get(path).then((d) => sectionItems(section, d)) : tools.list(path)) : Promise.resolve(null)), [path]);
   const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState<string | null>(null);
+  if (section.lookup) return <LookupSection section={section} vars={vars} nested={nested} />;
   const notReady = section.list && !path;
+  const Heading = nested ? "h3" : "h2";
   return (
-    <section className="card" aria-label={section.title}>
+    <section className={nested ? "feature-sub" : "card"} aria-label={section.title} style={nested ? SUB_STYLE : undefined}>
       <div className="spread">
-        <h2>{section.title}</h2>
+        <Heading>{section.title}</Heading>
         {section.create && section.list && (
           <button type="button" className="btn btn-sm" aria-expanded={open} onClick={() => setOpen((o) => !o)}>{open ? "Cancel" : section.create.label}</button>
         )}
       </div>
+      {section.hint && <p className="small muted" style={{ margin: "4px 0 0" }}>{section.hint}</p>}
       {section.create && (open || !section.list) && !notReady && (
         <div style={{ margin: "12px 0" }}><CreateForm section={section} vars={vars} onDone={() => { setOpen(false); state.reload(); }} /></div>
       )}
       {notReady ? <p className="muted">Choose a group first.</p>
         : !section.list ? null
-        : state.error ? <p role="alert" className="alert alert-error">{state.error}</p>
+        : state.error === "feature not enabled" ? <p className="muted" role="status">This feature is not enabled on this server yet.</p>
+        : state.error ? <p role="alert" className="alert alert-error">{state.error} <button type="button" className="btn btn-sm btn-ghost" onClick={state.reload}>Try again</button></p>
                 // null: the placeholder from before a group was picked, while the real list loads (useApi keeps old data).
         : state.loading || state.data == null ? <Skeleton variant="row" count={3} />
-        : section.single ? <Record data={state.data} />
+        : section.single ? <DataView data={state.data} />
         : (state.data as Item[]).length === 0 ? <EmptyState />
         : (
           <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-            {(state.data as Item[]).map((item, i) => (
-              <li key={itemId(section, item) || i} className="spread" style={{ borderTop: i ? "1px solid var(--border)" : undefined, paddingTop: i ? 12 : 0 }}>
-                <div>
-                  <strong>{pick(item, section.titleKeys)}</strong>
-                  <div className="row small muted">
-                    {(section.metaKeys ?? []).map((k) => fmt(item[k]) && (k === "status" || k === "state"
-                      ? <StatusTag key={k} status={fmt(item[k])} label={`${k}: ${fmt(item[k])}`} />
-                      : <span key={k} className="tag">{k.replace(/_/g, " ")}: {fmt(item[k])}</span>))}
-                    {(item.label === "AI" || item.is_ai === true) && <span className="tag tag-ai">AI</span>}
+            {(state.data as Item[]).map((item, i) => {
+              const id = itemId(section, item);
+              const isOpen = !!section.detail && opened === (id || String(i));
+              return (
+                <li key={id || i} style={{ borderTop: i ? "1px solid var(--border)" : undefined, paddingTop: i ? 12 : 0 }}>
+                  <div className="spread">
+                    <div>
+                      <strong>{pick(item, section.titleKeys)}</strong>
+                      <div className="row small muted">
+                        {(section.metaKeys ?? []).map((k) => fmt(item[k]) && (k === "status" || k === "state"
+                          ? <StatusTag key={k} status={fmt(item[k])} label={`${k}: ${fmt(item[k])}`} />
+                          : <span key={k} className="tag">{k.replace(/_/g, " ")}: {fmt(item[k])}</span>))}
+                        {(item.label === "AI" || item.is_ai === true) && <span className="tag tag-ai">AI</span>}
+                      </div>
+                    </div>
+                    {(section.actions || section.detail) && (
+                      <div className="row">
+                        {section.detail && id && (
+                          <button type="button" className="btn btn-sm" aria-expanded={isOpen} onClick={() => setOpened(isOpen ? null : id)}>{isOpen ? "Close" : "Open"}</button>
+                        )}
+                        {(section.actions ?? []).map((a) => <ActionButton key={a.label} a={a} id={id} item={item} vars={vars} onDone={state.reload} />)}
+                      </div>
+                    )}
                   </div>
-                </div>
-                {section.actions && <div className="row">{section.actions.map((a) => <ActionButton key={a.label} a={a} id={itemId(section, item)} item={item} vars={vars} onDone={state.reload} />)}</div>}
-              </li>
-            ))}
+                  {isOpen && (
+                    <div className="stack" style={{ marginTop: 12 }} role="group" aria-label={`${pick(item, section.titleKeys)}: details`}>
+                      {section.detail!.map((d) => <ListSection key={d.title} section={d} nested vars={{ ...vars, ...itemVars(item), ppid: vars.pid, pid: id }} />)}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
     </section>
-  );
-}
-
-function Record({ data }: { data: unknown }) {
-  if (!data || typeof data !== "object" || Object.keys(data).length === 0) return <EmptyState />;
-  return (
-    <dl className="kv">
-      {Object.entries(data as Record<string, unknown>).map(([k, v]) => (
-        <div key={k} className="row"><dt className="muted small" style={{ minWidth: 140 }}>{k.replace(/_/g, " ")}</dt><dd style={{ margin: 0 }}>{fmt(v)}</dd></div>
-      ))}
-    </dl>
   );
 }
 

@@ -4,7 +4,12 @@
 // every input filled. Item actions with a static body are checked too.
 import { describe, expect, it, vi } from "vitest";
 import api from "./fixtures/openapi.json";
-import { FEATURES, type Field } from "@/lib/features";
+import { BASE_FEATURES, FEATURES as ALL_FEATURES, type Field, type Section } from "@/lib/features";
+import { unmatchedExtensions } from "@/lib/features-more";
+
+// The replay fixtures below (sent to the real app by services/tests/webcontract) cover the base registry. The
+// per-item flows of src/lib/features-more are checked against the API schema in "item flows match the API".
+const FEATURES = BASE_FEATURES;
 import { buildBody } from "@/lib/api/tools";
 import { findOperation, queryNames, validate, type OpenApi, type Operation, type Schema } from "./openapiCheck";
 import { http, setMockMode } from "@/lib/api/http";
@@ -34,6 +39,8 @@ function sample(f: Field): unknown {
     case "key-b64": return btoa("k".repeat(32));
     case "json": return f.initial !== undefined ? JSON.parse(f.initial) : {};
     case "group": return "$group";
+    case "other-group": return "$group2";
+    case "text-b64": case "file-b64": return btoa("example bytes");
     case "admin-key": return btoa("p".repeat(32));
     default: return f.initial ?? "example text for the contract check";
   }
@@ -64,6 +71,99 @@ for (const f of FEATURES) {
     for (const a of s.actions ?? []) if (!a.prompt) actions.push([`${f.slug} / ${s.title} / ${a.label}`, a.method ?? "POST", a.path, a.body]);
   }
 }
+
+// Every section of every feature, at any depth, with the per-item flows: lists exist and are sent their required
+// query values, forms (create forms and item-action forms) build bodies the API accepts, with every select option.
+type Deep = { name: string; section: Section; top: boolean };
+const deep: Deep[] = [];
+function walk(prefix: string, sections: Section[], top: boolean) {
+  for (const s of sections) {
+    deep.push({ name: `${prefix} / ${s.title}`, section: s, top });
+    if (s.detail) walk(`${prefix} / ${s.title}`, s.detail, false);
+  }
+}
+for (const f of ALL_FEATURES) walk(f.slug, f.sections, true);
+const bodyFields = (fields: Field[]) => fields.filter((x) => !x.inPath && x.type !== "upload");
+const PLACEHOLDER = /\{(\w+)\}/g;
+
+function checkForm(name: string, method: string, path: string, fields: Field[], base?: Record<string, unknown>) {
+  const found = findOperation(spec, method, path.split("?")[0]!);
+  expect(found, `${name}: ${method} /v1${path} does not exist`).not.toBeNull();
+  const op = found!.op;
+  const fromFields = fields.filter((x) => x.inPath).map((x) => x.name);
+  for (const m of path.matchAll(PLACEHOLDER)) {
+    const k = m[1]!;
+    expect(["group_id", "id", "pid", "ppid", ...fromFields].includes(k) || k.startsWith("item_"), `${name}: nothing fills {${k}}`).toBe(true);
+  }
+  if (fields.some((x) => x.type === "upload")) {
+    expect(Object.keys(op.requestBody?.content ?? {}), `${name}: route takes no file upload`).toContain("multipart/form-data");
+    return;
+  }
+  const schema = bodySchema(op);
+  const send = bodyFields(fields);
+  for (const all of [false, true]) {
+    const body = { ...(base ?? {}), ...payload(send, all) };
+    if (method === "GET") {
+      const known = (op.parameters ?? []).filter((p) => p.in === "query").map((p) => p.name);
+      expect(Object.keys(body).filter((k) => !known.includes(k)), `${name}: unknown query values`).toEqual([]);
+      const need = (op.parameters ?? []).filter((p) => p.in === "query" && p.required).map((p) => p.name);
+      expect(need.filter((k) => !(k in body) && !queryNames(path).includes(k)), `${name}: required query values`).toEqual([]);
+      continue;
+    }
+    if (!schema) {
+      expect(Object.keys(body), `${name}: route takes no body`).toEqual([]);
+      continue;
+    }
+    expect(validate(spec, schema, body), `${name} (${all ? "all" : "required"} fields): ${JSON.stringify(body)}`).toEqual([]);
+  }
+  if (schema && method !== "GET") {
+    for (const f of send.filter((x) => x.type === "select" && x.fixed === undefined)) {
+      for (const o of f.options ?? []) {
+        expect(validate(spec, schema, { ...(base ?? {}), ...payload(send, false), [f.name]: o }), `${name}: option ${f.name}=${o}`).toEqual([]);
+      }
+    }
+  }
+}
+
+describe("item flows match the API", () => {
+  it("every extension names a feature and section that exist", () => {
+    expect(unmatchedExtensions(BASE_FEATURES)).toEqual([]);
+  });
+  it("section titles are unique among their siblings (they are React keys and patch targets)", () => {
+    const seen = new Set<string>();
+    for (const d of deep) {
+      expect(seen.has(d.name), `duplicate section ${d.name}`).toBe(false);
+      seen.add(d.name);
+    }
+  });
+  it("top-level forms never take an id in the path (there is no item to take it from)", () => {
+    for (const d of deep.filter((x) => x.top && !x.section.lookup)) {
+      expect((d.section.create?.fields ?? []).filter((f) => f.inPath).map((f) => f.name), d.name).toEqual([]);
+    }
+  });
+  it.each(deep.filter((d) => d.section.list).map((d) => [d.name, d] as const))("list: %s", (_n, d) => {
+    const path = d.section.list!;
+    const found = findOperation(spec, "GET", path.split("?")[0]!);
+    expect(found, `GET /v1${path} does not exist`).not.toBeNull();
+    const given = queryNames(path);
+    const params = (found!.op.parameters ?? []).filter((p) => p.in === "query");
+    expect(params.filter((p) => p.required && !given.includes(p.name)).map((p) => p.name), "required query params not sent").toEqual([]);
+    expect(given.filter((g) => !params.some((p) => p.name === g)), "unknown query params").toEqual([]);
+    for (const m of path.matchAll(PLACEHOLDER)) {
+      expect(["group_id", "pid", "ppid"].includes(m[1]!) || m[1]!.startsWith("item_"), `nothing fills {${m[1]}}`).toBe(true);
+    }
+  });
+  it.each(deep.filter((d) => d.section.create).map((d) => [d.name, d] as const))("form: %s", (name, d) => {
+    const c = d.section.create!;
+    checkForm(name, c.method ?? "POST", c.path, c.fields);
+  });
+  const acts = deep.flatMap((d) => (d.section.actions ?? []).map((a) => [`${d.name} / ${a.label}`, d, a] as const));
+  it.each(acts)("action: %s", (name, d, a) => {
+    expect(d.section.list, `${name}: no list to take the item from`).toBeTruthy();
+    const body = a.prompt ? { ...(a.body ?? {}), [a.prompt.key]: "a note from the contract test" } : a.body;
+    checkForm(name, a.method ?? "POST", a.path, a.fields ?? [], body as Record<string, unknown> | undefined);
+  });
+});
 
 describe("registry lists match the API", () => {
   it.each(lists)("%s", (_name, path) => {

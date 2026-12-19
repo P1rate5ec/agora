@@ -9,6 +9,7 @@ import { tools } from "@/lib/api/tools";
 import { useApi } from "@/lib/useApi";
 import { download, encryptFile, sha256Hex, x25519KeyPair } from "@/lib/browserCrypto";
 import { InstallsPicker } from "./WorkspaceInstalls";
+import { OtherGroupInput } from "./GroupFinder";
 
 type Opt = { value: string; label: string };
 
@@ -110,7 +111,13 @@ function AdminKeyInput({ f, id }: { f: Field; id: string }) {
 
 export function FieldInput({ f, id }: { f: Field; id: string }) {
   switch (f.type) {
+    case "other-group":
+      return <OtherGroupInput name={f.name} id={id} required={f.required} />;
+    case "upload":
+    case "file-b64":
+      return <input id={id} name={f.name} type="file" required={f.required} />;
     case "textarea":
+    case "text-b64":
     case "json":
       return <textarea id={id} name={f.name} required={f.required} defaultValue={f.initial} rows={f.type === "json" ? 6 : undefined}
         spellCheck={f.type === "json" ? false : undefined} style={f.type === "json" ? { fontFamily: "var(--font-mono, monospace)" } : undefined} />;
@@ -132,6 +139,15 @@ export function FieldInput({ f, id }: { f: Field; id: string }) {
       return <input id={id} name={f.name} defaultValue={f.initial}
         type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"} required={f.required} />;
   }
+}
+
+const MAX_INLINE_FILE = 5 * 1024 * 1024;
+
+/** Standard base64 of bytes (in chunks: one call with a large array overflows the stack). */
+export function bytesToB64(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
 
 /** Whether a field gets an input on screen. */
@@ -173,8 +189,19 @@ export async function collectValues(fields: Field[], form: HTMLFormElement): Pro
       }
       continue;
     }
+    if (f.type === "upload") continue;
+    if (f.type === "file-b64") {
+      if (!(raw instanceof Blob) || raw.size === 0) continue;
+      if (raw.size > MAX_INLINE_FILE) throw new Error(`${f.label}: this file is too large to send from this form (limit 5 MB)`);
+      values[f.name] = bytesToB64(new Uint8Array(await raw.arrayBuffer()));
+      continue;
+    }
     const s = typeof raw === "string" ? raw.trim() : "";
     if (s === "") continue;
+    if (f.type === "text-b64") {
+      values[f.name] = bytesToB64(new TextEncoder().encode(s));
+      continue;
+    }
     if (f.type === "number") values[f.name] = Number(s);
     else if (f.type === "list") values[f.name] = s.split(",").map((x) => x.trim()).filter(Boolean);
     else if (f.type === "installs") values[f.name] = JSON.parse(s) as unknown;

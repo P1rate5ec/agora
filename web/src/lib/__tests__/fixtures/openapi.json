@@ -2637,6 +2637,18 @@
       "title": "Limit",
       "type": "integer"
      },
+     "max_id": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Id"
+     },
      "seen": {
       "items": {
        "type": "string"
@@ -17252,6 +17264,23 @@
      },
      {
       "in": "header",
+      "name": "if-none-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 100,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "If-None-Match"
+      }
+     },
+     {
+      "in": "header",
       "name": "authorization",
       "required": false,
       "schema": {
@@ -22335,6 +22364,58 @@
      }
     },
     "summary": "Read All",
+    "tags": [
+     "chat"
+    ]
+   }
+  },
+  "/v1/chat/session": {
+   "post": {
+    "description": "The member's own chat key for the Agora phone app (session.py): {realm_url, email, user_id, api_key}.\n409 while the chat account is being set up, 503 when this server cannot hand out chat keys, 429 when rate-limited.",
+    "operationId": "chat_session_v1_chat_session_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Chat Session V1 Chat Session Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Chat Session",
     "tags": [
      "chat"
     ]
@@ -27995,7 +28076,7 @@
   },
   "/v1/feed/bookmarks": {
    "get": {
-    "description": "Only the member sees their bookmarks; authors are not told.",
+    "description": "Only the member sees their bookmarks; authors are not told. Paging: pass `next_max_id` back as `max_id`\n(null = the end). `limit` 1-50, default 20.",
     "operationId": "bookmarks_v1_feed_bookmarks_get",
     "parameters": [
      {
@@ -28003,7 +28084,7 @@
       "name": "limit",
       "required": false,
       "schema": {
-       "default": 40,
+       "default": 20,
        "title": "Limit",
        "type": "integer"
       }
@@ -28434,6 +28515,60 @@
      "feed"
     ]
    },
+   "get": {
+    "operationId": "following_one_v1_feed_follow__user_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Following One",
+    "tags": [
+     "feed"
+    ]
+   },
    "post": {
     "operationId": "follow_v1_feed_follow__user_id__post",
     "parameters": [
@@ -28489,6 +28624,65 @@
     ]
    }
   },
+  "/v1/feed/following": {
+   "get": {
+    "description": "`?user_ids=a,b,c` (at most 100): `{following: {user_id: bool}}`, one feed-engine read for the whole batch.",
+    "operationId": "following_batch_v1_feed_following_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "user_ids",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 7000,
+       "title": "User Ids",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Following Batch",
+    "tags": [
+     "feed"
+    ]
+   }
+  },
   "/v1/feed/for-you": {
    "get": {
     "operationId": "for_you_v1_feed_for_you_get",
@@ -28501,6 +28695,22 @@
        "default": 40,
        "title": "Limit",
        "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "max_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Max Id"
       }
      },
      {
@@ -28717,7 +28927,7 @@
   },
   "/v1/feed/home": {
    "get": {
-    "description": "`feed_linked: false` (and no items) until the member connects their feed; the web shows \"Connect your feed\".",
+    "description": "`feed_linked: false` (and no items) until the member connects their feed; the web shows \"Connect your feed\".\nPaging: pass the previous answer's `next_max_id` as `max_id` (null = the end). `limit` 1-40.",
     "operationId": "home_v1_feed_home_get",
     "parameters": [
      {
@@ -29807,6 +30017,89 @@
      }
     },
     "summary": "Suggestions",
+    "tags": [
+     "feed"
+    ]
+   }
+  },
+  "/v1/feed/users/{user_id}/posts": {
+   "get": {
+    "description": "One member's posts that the viewer may see, newest first. 404 (like a missing member) when the viewer may\nnot see that member. Paging as /home: `max_id` = previous `next_max_id`.",
+    "operationId": "user_posts_v1_feed_users__user_id__posts_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "max_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Max Id"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "User Posts",
     "tags": [
      "feed"
     ]
@@ -48290,6 +48583,65 @@
    }
   },
   "/v1/matching/suggestions/{user_id}/save": {
+   "delete": {
+    "description": "Undo save. Always `{ok: true, saved: false}` (idempotent).",
+    "operationId": "unsave_suggestion_v1_matching_suggestions__user_id__save_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Unsave Suggestion V1 Matching Suggestions  User Id  Save Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unsave Suggestion",
+    "tags": [
+     "matching"
+    ]
+   },
    "post": {
     "operationId": "save_suggestion_v1_matching_suggestions__user_id__save_post",
     "parameters": [
@@ -48350,6 +48702,65 @@
    }
   },
   "/v1/matching/suggestions/{user_id}/skip": {
+   "delete": {
+    "description": "Undo skip. Always `{ok: true, skipped: false}` (idempotent; the other person is never told).",
+    "operationId": "unskip_suggestion_v1_matching_suggestions__user_id__skip_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Unskip Suggestion V1 Matching Suggestions  User Id  Skip Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unskip Suggestion",
+    "tags": [
+     "matching"
+    ]
+   },
    "post": {
     "operationId": "skip_suggestion_v1_matching_suggestions__user_id__skip_post",
     "parameters": [
@@ -66462,6 +66873,77 @@
      }
     },
     "summary": "Report Question",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/v1/questions/{question_id}/save": {
+   "put": {
+    "description": "Save for later (`{on: true}`) or unsave (`{on: false}`). Private: no count, the author is never told.",
+    "operationId": "save_v1_questions__question_id__save_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "question_id",
+      "required": true,
+      "schema": {
+       "title": "Question Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OnIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Save V1 Questions  Question Id  Save Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save",
     "tags": [
      "questions"
     ]
