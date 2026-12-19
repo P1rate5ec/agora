@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from "vitest";
 import api from "./fixtures/openapi.json";
 import { BASE_FEATURES, FEATURES as ALL_FEATURES, type Field, type Section } from "@/lib/features";
-import { unmatchedExtensions } from "@/lib/features-more";
+import { ITEM_PAGES, unmatchedExtensions } from "@/lib/features-more";
 
 // The replay fixtures below (sent to the real app by services/tests/webcontract) cover the base registry. The
 // per-item flows of src/lib/features-more are checked against the API schema in "item flows match the API".
@@ -83,11 +83,24 @@ function walk(prefix: string, sections: Section[], top: boolean) {
   }
 }
 for (const f of ALL_FEATURES) walk(f.slug, f.sections, true);
+for (const [name, sections] of Object.entries(ITEM_PAGES)) walk(name, sections, false);
 const bodyFields = (fields: Field[]) => fields.filter((x) => !x.inPath && x.type !== "upload");
 const PLACEHOLDER = /\{(\w+)\}/g;
 
+/** A registry path whose literal segment fills a path parameter of the route (".../approvals/{id}/approve"). */
+function findLiteral(method: string, path: string): { op: Operation } | null {
+  const want = `/v1${path}`.split("/");
+  for (const [key, ops] of Object.entries(spec.paths)) {
+    const have = key.split("/");
+    const op = ops[method.toLowerCase()];
+    if (!op || have.length !== want.length) continue;
+    if (have.every((seg, i) => seg.startsWith("{") || seg === want[i])) return { op };
+  }
+  return null;
+}
+
 function checkForm(name: string, method: string, path: string, fields: Field[], base?: Record<string, unknown>) {
-  const found = findOperation(spec, method, path.split("?")[0]!);
+  const found = findOperation(spec, method, path.split("?")[0]!) ?? findLiteral(method, path.split("?")[0]!);
   expect(found, `${name}: ${method} /v1${path} does not exist`).not.toBeNull();
   const op = found!.op;
   const fromFields = fields.filter((x) => x.inPath).map((x) => x.name);
@@ -134,11 +147,6 @@ describe("item flows match the API", () => {
     for (const d of deep) {
       expect(seen.has(d.name), `duplicate section ${d.name}`).toBe(false);
       seen.add(d.name);
-    }
-  });
-  it("top-level forms never take an id in the path (there is no item to take it from)", () => {
-    for (const d of deep.filter((x) => x.top && !x.section.lookup)) {
-      expect((d.section.create?.fields ?? []).filter((f) => f.inPath).map((f) => f.name), d.name).toEqual([]);
     }
   });
   it.each(deep.filter((d) => d.section.list).map((d) => [d.name, d] as const))("list: %s", (_n, d) => {

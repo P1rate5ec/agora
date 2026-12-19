@@ -176,6 +176,15 @@ function ListSection({ section, vars, nested = false }: { section: Section; vars
   );
 }
 
+/** Registry sections for one opened item, for hand-built item pages (the escrow deal page): `{pid}` is the item. */
+export function ItemSections({ sections, id, label }: { sections: Section[]; id: string; label: string }) {
+  return (
+    <div className="stack" role="group" aria-label={label}>
+      {sections.map((s) => <ListSection key={s.title} section={s} vars={{ pid: id }} />)}
+    </div>
+  );
+}
+
 export function FeatureScreen({ feature }: { feature: Feature }) {
   const [groupId, setGroupId] = useState("");
   const flagProbe = useApi(

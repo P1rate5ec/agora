@@ -1,7 +1,7 @@
 // Workspaces: the page of one workspace (status, keys, billing, storage, devices, sponsors, own-server enrolment)
 // and the group's own-server request. Routes: services/agora/modules/workspaces/*routes*.py and router.py.
 import type { Extension } from "./index";
-import { act, area, button, check, choice, idInPath, json, list, num, person, req, tags, text, view } from "./dsl";
+import { act, button, check, choice, idInPath, json, list, num, person, req, text, view } from "./dsl";
 
 const W = "/workspaces/{pid}";
 

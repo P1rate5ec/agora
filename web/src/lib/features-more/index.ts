@@ -29,7 +29,7 @@ export interface Extension {
 import { PUBLISHING } from "./publishing";
 import { WORKSPACES } from "./workspaces";
 import { AI_TEAMS } from "./ai-teams";
-import { TRUST } from "./trust";
+import { ESCROW_DEAL, TRUST } from "./trust";
 
 export const EXTENSIONS: Record<string, Extension> = {
   ...PUBLISHING,
@@ -37,6 +37,9 @@ export const EXTENSIONS: Record<string, Extension> = {
   ...AI_TEAMS,
   ...TRUST,
 };
+
+/** Sections shown on hand-built item pages (not part of a registry feature): name -> sections, `{pid}` = the item. */
+export const ITEM_PAGES: Record<string, Section[]> = { "escrow-deal": ESCROW_DEAL };
 
 export function extendFeatures(base: Feature[]): Feature[] {
   return base.map((f) => {
