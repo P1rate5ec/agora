@@ -109,3 +109,38 @@ describe("reputation in a group", () => {
     expect(within(document.body).getByRole("button", { name: /try again|retry/i })).toBeInTheDocument();
   });
 });
+
+describe("interview before admitting", () => {
+  it("opens an interview from a join request, shows rating counts and admits", async () => {
+    const { JoinRequests } = await import("../../GroupMembership");
+    const { requests } = await import("@/lib/api");
+    vi.spyOn(groups, "joinRequests").mockResolvedValue([{ id: "jr1", user_id: "u_new", display_name: "Noor New", note: "I work on peat", created_at: "2026-12-01T00:00:00Z" }]);
+    const start = vi.spyOn(requests, "startGroupInterview");
+    const decide = vi.spyOn(requests, "decideGroupInterview");
+    const changed = vi.fn();
+    render(<JoinRequests groupId="g1" onChange={changed} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Interview Noor New first" }));
+    expect(start).toHaveBeenCalledWith("g1", "u_new");
+    expect(await screen.findByRole("status")).toHaveTextContent("Interview opened with Noor New");
+    const list = await screen.findByRole("list", { name: "Interviews in progress" });
+    expect(await within(list).findByText("Members' ratings so far: 2 good fit, 1 not a fit.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Interview Noor New first" })).toBeNull();
+    await userEvent.click(within(list).getByRole("button", { name: "Admit Noor New" }));
+    expect(decide).toHaveBeenCalledWith(expect.any(String), true);
+    await vi.waitFor(() => expect(changed).toHaveBeenCalled());
+    expect(screen.queryByRole("list", { name: "Interviews in progress" })).toBeNull();
+  });
+
+  it("explains why someone cannot be admitted yet", async () => {
+    const { GroupInterviews } = await import("../GroupInterviews");
+    const { requests } = await import("@/lib/api");
+    vi.spyOn(requests, "groupInterviewRatings").mockResolvedValue({ yes: 0, no: 0 });
+    vi.spyOn(requests, "decideGroupInterview").mockRejectedValue(new ApiError(409, "the newcomer has not accepted the interview invitation yet"));
+    const state = { data: [{ id: "giv1", kind: "group", conversation_id: null, jitsi_url: null, status: "open", group_id: "g1", newcomer_id: "u_x" }],
+      loading: false, error: null, reload: () => {}, setData: () => {} };
+    render(<GroupInterviews state={state as never} names={{}} onAdmitted={() => {}} />);
+    expect(await screen.findByText("No fit ratings from members yet.")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Admit The newcomer" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("haven't accepted the interview invitation yet");
+  });
+});

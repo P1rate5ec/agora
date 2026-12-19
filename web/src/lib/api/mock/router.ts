@@ -41,11 +41,14 @@ const freshAppeals = () => [
   { id: "ap_1", action_id: "act_9", user_id: "u_lin", text: "The post was a quote from the paper, not an insult.", status: "open", decision_note: "" },
 ];
 let staffAppeals = freshAppeals();
+let groupInterviews: { id: string; kind: string; conversation_id: string | null; jitsi_url: string; status: string; group_id: string;
+  newcomer_id: string; decision: string | null; other_display_name: null }[] = [];
 let savedMock: Fixtures["suggestions"] = [];
 let handledMock: Record<string, { s: Fixtures["suggestions"][number]; kind: "save" | "skip" }> = {};
 export function resetMock(): void {
   db = initDb();
   staffAppeals = freshAppeals();
+  groupInterviews = [];
   savedMock = [];
   handledMock = {};
   resetGeneric();
@@ -228,9 +231,26 @@ const routes: [string, RegExp, Handler][] = [
       throw new MockError((e as { status?: number }).status ?? 500, (e as Error).message);
     }
   }],
-  ["GET", /^\/requests\/interviews$/, () => (db.requests.some((r) => r.status === "accepted")
+  ["GET", /^\/requests\/interviews$/, () => [...(db.requests.some((r) => r.status === "accepted")
     ? [{ id: "iv1", kind: "pair", conversation_id: "dm:12,31,99", jitsi_url: "/meet/interview/iv1", status: "open",
-      other_display_name: "Ada Lovelace" }] : [])],
+      other_display_name: "Ada Lovelace" }] : []), ...groupInterviews]],
+  ["POST", /^\/requests\/group-interviews$/, (_m, body) => {
+    const b = body as { group_id: string; newcomer_id: string };
+    if (groupInterviews.some((x) => x.group_id === b.group_id && x.newcomer_id === b.newcomer_id && x.status === "open")) {
+      throw new MockError(409, "an interview is already open");
+    }
+    const iv = { id: `giv${groupInterviews.length + 1}`, kind: "group", conversation_id: null, jitsi_url: `/meet/interview/giv${groupInterviews.length + 1}`,
+      status: "open", group_id: b.group_id, newcomer_id: b.newcomer_id, decision: null as string | null, other_display_name: null };
+    groupInterviews.push(iv);
+    return iv;
+  }],
+  ["GET", /^\/requests\/group-interviews\/([^/]+)\/ratings$/, () => ({ yes: 2, no: 1 })],
+  ["POST", /^\/requests\/group-interviews\/([^/]+)\/decide$/, ([id], body) => {
+    const iv = groupInterviews.find((x) => x.id === id) ?? notFound();
+    iv.status = "closed";
+    iv.decision = (body as { admit: boolean }).admit ? "admitted" : "declined";
+    return iv;
+  }],
   ["POST", /^\/requests\/interviews\/([^/]+)\/rate$/, () => ({ ok: true })],
   ["GET", /^\/feed\/suggestions$/, () => db.feedSuggestions],
   ["GET", /^\/feed\/users\/([^/]+)\/posts$/, ([uid], _b, q) => userPostsMock(db, uid!, q, me())],
