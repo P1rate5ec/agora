@@ -55,7 +55,7 @@ def test_lost_paid_webhook_is_repaired_once(db, wallet):
 
 
 def test_late_real_webhook_after_reconcile_does_not_double_credit(db, wallet, client):
-    c, ref = _checkout(db, wallet)
+    _c, ref = _checkout(db, wallet)
     fake = get_provider("fake")
     fake.set_state(ref, "paid")
     reconcile.reconcile_pending(db)
@@ -67,9 +67,9 @@ def test_late_real_webhook_after_reconcile_does_not_double_credit(db, wallet, cl
 
 
 def test_open_young_and_old_checkouts_are_left_alone(db, wallet):
-    _c1, ref_open = _checkout(db, wallet)  # provider still says open
-    c2, ref_young = _checkout(db, wallet, age=timedelta(minutes=1))
-    c3, ref_old = _checkout(db, wallet, age=timedelta(days=10))
+    _c1, _ref_open = _checkout(db, wallet)  # provider still says open
+    _c2, ref_young = _checkout(db, wallet, age=timedelta(minutes=1))
+    _c3, ref_old = _checkout(db, wallet, age=timedelta(days=10))
     fake = get_provider("fake")
     fake.set_state(ref_young, "paid")
     fake.set_state(ref_old, "paid")
@@ -101,8 +101,8 @@ def test_amount_mismatch_from_provider_is_held_not_credited(db, wallet):
 
 
 def test_provider_error_is_isolated_and_retried(db, wallet, monkeypatch):
-    c1, ref1 = _checkout(db, wallet, age=timedelta(minutes=40))
-    c2, ref2 = _checkout(db, wallet, age=timedelta(minutes=30))
+    _c1, ref1 = _checkout(db, wallet, age=timedelta(minutes=40))
+    _c2, ref2 = _checkout(db, wallet, age=timedelta(minutes=30))
     fake = get_provider("fake")
     fake.set_state(ref1, "paid")
     fake.set_state(ref2, "paid")
