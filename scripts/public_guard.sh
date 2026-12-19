@@ -30,7 +30,7 @@ if [ -n "${PUBLIC_GUARD_DENYLIST:-}" ]; then
   while IFS= read -r lit; do
     [ -z "$lit" ] && continue
     if git grep -qIiF -e "$lit" -- .; then echo "public-guard: a denylisted literal is in a tracked file (run locally to see where)"; fail=1; fi
-    if git log -1 --format=%B | grep -qiF -e "$lit"; then echo "public-guard: a denylisted literal is in the last commit message"; fail=1; fi
+    if grep -qiF -e "$lit" <<<"$(git log -1 --format=%B)"; then echo "public-guard: a denylisted literal is in the last commit message"; fail=1; fi
   done <<< "$PUBLIC_GUARD_DENYLIST"
 fi
 [ "$fail" = 0 ] && echo "public-guard: ok"

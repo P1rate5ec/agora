@@ -55,12 +55,15 @@ dump_agora "${AGORA_KC_DB_NAME:-keycloak}" | stream_to_restic "pg-keycloak" "key
 
 # 2. Chat engine and feed engine databases live in their own Postgres containers (unmodified upstream images).
 #    pg_dump runs inside the container with the container's own superuser over the local socket.
-if dc ps --services --status running | grep -qx zulip-db; then
+# The list is read into a variable first: with pipefail, `dc ps | grep -q` can report "not running" when grep exits
+# early and the left side dies of SIGPIPE, which would skip an engine's backup without a word.
+running="$(dc ps --services --status running)"
+if grep -qx zulip-db <<<"$running"; then
   log "chat engine db"
   dc exec -T zulip-db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc --no-owner "$POSTGRES_DB"' \
     | stream_to_restic "pg-chat" "chat-$stamp.dump.age"
 fi
-if dc ps --services --status running | grep -qx mastodon-db; then
+if grep -qx mastodon-db <<<"$running"; then
   log "feed engine db"
   dc exec -T mastodon-db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc --no-owner "$POSTGRES_DB"' \
     | stream_to_restic "pg-feed" "feed-$stamp.dump.age"
