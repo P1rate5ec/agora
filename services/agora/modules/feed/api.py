@@ -25,6 +25,14 @@ def rank_for_you(db: Session, user_id: str, limit: int = 40, weights: Weights | 
     return service.rank_for_you(db, user, limit, weights) if user else []
 
 
+def needs_reconnect(db: Session, user_id: str) -> bool:
+    """True when the feed engine refused the member's own stored token (expired or revoked) and they have not
+    connected again since: the account module reports it so the app can offer "Reconnect your feed"."""
+    from . import reconnect
+
+    return reconnect.needs_reconnect(db, user_id)
+
+
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     posts = db.execute(select(FeedPost).where(FeedPost.user_id == user_id)).scalars().all()
     ends = db.execute(select(FeedDeadEnd).where(FeedDeadEnd.author_id == user_id)).scalars().all()

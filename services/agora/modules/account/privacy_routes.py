@@ -23,6 +23,7 @@ class PrivacyIn(BaseModel):
     search_engine_indexing: bool | None = None
     show_online_status: bool | None = None
     read_receipts: bool | None = None
+    appear_in_search: bool | None = None
 
 
 def get_privacy(p: Principal = PRINCIPAL, db: Session = DB) -> dict[str, Any]:

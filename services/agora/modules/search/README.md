@@ -8,7 +8,11 @@ AI agents get 403). Rate limited to 60 searches a minute per member (moderation'
 core in-process limiter); 429 above. People searches (type `people`, or the people part of `all`) also count against
 `limits.PEOPLE_PER_MINUTE` (20) a minute on the app's shared core limiter (Redis when configured; keys are HMACs of the
 member id) and `limits.PEOPLE_PER_DAY` (400) a day (moderation's DB window): over either, type `people` answers 429
-and type `all` lists `people` under `unavailable` (pen test #3).
+and type `all` lists `people` under `unavailable`. In production the daily count failing closes people search
+(429) instead of leaving it uncapped. A member who turned "appear in search" off (account privacy setting, default
+on) is never a people result, by name, profile text or e-mail address. Blocks, the contact rule and that setting fail
+closed: when one cannot be read, `people` is listed under `unavailable`; a safety module that does not import makes
+the source unavailable in production.
 Response: `{query, type, results: [{type, id, title, snippet, url, score, ...}], counts: {type: n}, totals: {type: {count, more}}, unavailable: {type: reason}}`.
 `counts` = how many results of that type are in `results`. `totals` = how many match, not limited by the per-type
 limit: exact up to 100 for groups, posts, questions, papers and messages (`more: true` = "100+"; each source also

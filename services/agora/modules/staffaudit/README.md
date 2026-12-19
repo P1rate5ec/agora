@@ -32,4 +32,5 @@ None published or consumed.
 ## Dead side-effect rows (Kimi H1)
 - `GET /outbox/dead` (admin): `{total, kinds: [{kind, dead, oldest_at, replayable}]}`. No payloads, keys or errors.
 - `POST /outbox/dead/{id}/replay` (admin): dead -> pending, writes a `staffaudit.outbox_replay` access row. Only kinds on `outbox_admin.REPLAYABLE` (idempotent state changes: memberships, blocks, deactivation, mirrors, hides, sign-outs) replay; money kinds answer 409 "quarantined" (reconcile by hand with `agora.ops.money_inventory`), every other kind (DMs, event re-runs, paid resources) 409 too, and so does a row whose `key` was queued again and ran (review L9). Uses only public core APIs.
+- `GET /safety-checks` (admin): `{since, scope, total, checks: [{check, count, first_at, last_at}]}`: how often a safety rule failed closed (log lines `safety_check_failed check=<name>`), per process since start. Names and counts only (`safety_metrics.py`).
 - Job `staffaudit.dead_letter_watch` (15 min) logs kinds and counts while any dead row exists; alert on that line. Dead rows of the event outbox (`core_event_outbox`) are not covered: needs a core accessor to list by id.

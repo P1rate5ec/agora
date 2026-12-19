@@ -75,5 +75,10 @@ def take_people(db: Session, app_state: Any, user_id: str) -> None:
     local_people.per_minute = PEOPLE_PER_MINUTE
     if not _people_limiter(app_state).allow(keyed(user_id)):
         raise RateLimited("You are searching for people very fast. Wait a minute and try again.")
-    if _allow_db(db, user_id, "search.people", PEOPLE_PER_DAY, 86_400) is False:
+    ok = _allow_db(db, user_id, "search.people", PEOPLE_PER_DAY, 86_400)
+    if ok is False:
         raise RateLimited("You have searched for people many times today. Try again tomorrow.")
+    if ok is None and get_settings().is_production:
+        # The daily cap cannot be counted (its store is failing): no people search rather than an uncapped one.
+        log.error("safety_check_failed check=search_daily_cap")
+        raise RateLimited("People search is not available right now. Try again in a few minutes.")

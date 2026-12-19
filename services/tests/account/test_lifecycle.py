@@ -28,7 +28,7 @@ def test_privacy_defaults_update_and_chat_push(client, db, make_user, chat):
     assert applied == [(u.zulip_user_id, {"presence_enabled": False, "send_read_receipts": False})]
     db.expire_all()
     assert api.privacy_prefs(db, u.id) == {"discoverable_by_email": True, "search_engine_indexing": False,
-                                           "show_online_status": False, "read_receipts": False}
+                                           "show_online_status": False, "read_receipts": False, "appear_in_search": True}
 
 
 def test_agent_cannot_change_privacy(client, make_user):
@@ -126,3 +126,18 @@ def test_bundled_export_with_and_without_bridge_support(client, db, make_user, c
         assert {"README.txt", "manifest.json", "account.json", "chat/messages.json", "feed/posts.json",
                 "modules/account.json"} <= names
         assert json.loads(zf.read("manifest.json"))["format"] == "agora-export/2"
+
+
+def test_appear_in_search_is_on_by_default_and_a_human_only_switch(client, db, make_user):
+    u, other = make_user(), make_user()
+    assert client.get("/v1/account/privacy", headers=auth(u)).json()["appear_in_search"] is True
+    assert api.hidden_from_search_ids(db, [u.id, other.id]) == set()
+    r = client.put("/v1/account/privacy", headers=auth(u), json={"appear_in_search": False})
+    assert r.status_code == 200 and r.json()["appear_in_search"] is False
+    assert r.json()["show_online_status"] is True  # the other settings are untouched
+    db.expire_all()
+    assert api.hidden_from_search_ids(db, [u.id, other.id, "", "nobody"]) == {u.id}
+    assert api.hidden_from_search_ids(db, []) == set()
+    assert client.put("/v1/account/privacy", headers=auth(u), json={"appear_in_search": True}).json()["appear_in_search"] is True
+    db.expire_all()
+    assert api.hidden_from_search_ids(db, [u.id]) == set()

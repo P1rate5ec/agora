@@ -8,7 +8,9 @@ from agora.core.auth import Principal, require_admin, require_human, require_mod
 from agora.core.db import get_db
 from agora.core.errors import Forbidden
 
-from . import outbox_admin, service
+from . import outbox_admin, safety_metrics, service
+
+safety_metrics.install()
 
 router = APIRouter(prefix="/staffaudit", tags=["staffaudit"])
 
@@ -79,3 +81,10 @@ def dead_letters(p: Principal = Depends(require_admin), db: Session = Depends(ge
 def replay_dead(item_id: str, p: Principal = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
     """Put one dead item back to pending (audited). Money kinds answer 409: quarantined."""
     return outbox_admin.replay(db, p, item_id)
+
+
+@router.get("/safety-checks")
+def safety_checks(p: Principal = Depends(require_admin)) -> dict:
+    """How often a safety rule (blocks, age, contact, visibility) could not be evaluated and failed closed, by check
+    name, in this process since it started. Names and counts only."""
+    return safety_metrics.snapshot()

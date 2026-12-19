@@ -10,7 +10,17 @@ from sqlalchemy.orm import Session
 from agora.core import groups as core_groups
 from agora.core.models import Group, User
 
-from .deps import Unavailable, blocked, discoverable_by_email, lazy, log, may_find, may_find_many
+from .deps import (
+    Unavailable,
+    blocked,
+    discoverable_by_email,
+    hidden_from_search,
+    lazy,
+    log,
+    may_find,
+    may_find_many,
+    safety,
+)
 from .text import contains, like_pattern, result, snippet, title_score
 
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -23,7 +33,7 @@ SNIPPET_FIELDS = ("bio", "topics", "fields", "methods", "open_questions", "goals
 
 
 def _visible(db: Session, user: User, viewer_id: str) -> dict[str, Any] | None:
-    prof = lazy("profile.api")
+    prof = safety("profile.api")
     if prof is None:
         return {"user_id": user.id, "display_name": user.display_name}
     return prof.visible_profile(db, user.id, viewer_id)
@@ -31,7 +41,7 @@ def _visible(db: Session, user: User, viewer_id: str) -> dict[str, Any] | None:
 
 def _visible_many(db: Session, users: dict[str, User], viewer_id: str) -> dict[str, dict[str, Any]]:
     """`_visible` for many members: profile.api.visible_cards (one batch) when offered, else one by one."""
-    prof = lazy("profile.api")
+    prof = safety("profile.api")
     fn = getattr(prof, "visible_cards", None) if prof is not None else None
     if fn is not None:
         fields = tuple(dict.fromkeys((*DISCOVERABLE_FIELDS, *SNIPPET_FIELDS)))
@@ -44,10 +54,16 @@ def _active_humans(db: Session, ids: set[str]) -> dict[str, User]:
         return {}
     rows = db.execute(select(User).where(User.id.in_(ids), User.status == "active", User.is_agent.is_(False))).scalars()
     users = {u.id: u for u in rows}
-    mod = lazy("moderation.api")
+    hidden = hidden_from_search(db, set(users))  # the member's own "appear in search" setting (pen test #3)
+    users = {k: u for k, u in users.items() if k not in hidden}
+    mod = safety("moderation.api")
     if mod is None or not hasattr(mod, "reachable_ids"):
         return users
-    live = set(mod.reachable_ids(db, set(users)))  # the one rule: age-held and never-checked accounts are not shown
+    try:
+        live = set(mod.reachable_ids(db, set(users)))  # the one rule: age-held and never-checked accounts are not shown
+    except Exception as exc:
+        log.warning("safety_check_failed check=search_reachable_ids")
+        raise Unavailable("Search is not available right now. Try again later.") from exc
     return {k: u for k, u in users.items() if k in live}
 
 
@@ -110,7 +126,7 @@ def _by_email(db: Session, viewer_id: str, q: str, hidden: set[str]) -> list[dic
                                          User.is_agent.is_(False))).scalars().first()
     if user is None or user.id == viewer_id or user.id in hidden or not discoverable_by_email(db, user.id):
         return []
-    if not may_find(db, viewer_id, user.id):
+    if user.id not in _active_humans(db, {user.id}) or not may_find(db, viewer_id, user.id):
         return []
     vis = _visible(db, user, viewer_id)
     return [_person(vis, q, 1.0)] if vis else []
