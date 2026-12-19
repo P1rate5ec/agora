@@ -61,12 +61,18 @@ x-smoke-env: &smoke-env
   AGORA_ZULIP_URL: ""
   AGORA_MASTODON_URL: ""
   AGORA_MASTODON_PUBLIC_URL: ""
+  # Member data keys: the file key service on a memory-only folder (a deployment uses the key service chosen in
+  # docs/security/KEYS_AND_ERASURE.md; the dev in-memory one is refused in production).
+  AGORA_KEY_SERVICE: local_file
+  AGORA_KEY_DIR: /run/agora-keys
+x-smoke-keys: &smoke-keys ["/run/agora-keys:uid=10001,gid=10001,mode=0700"]
 services:
   api:
     image: $API_IMAGE
     pull_policy: never
     env_file: !reset []
     environment: *smoke-env
+    tmpfs: *smoke-keys
   migrate:
     image: $API_IMAGE
     pull_policy: never
@@ -75,6 +81,7 @@ services:
     pull_policy: never
     env_file: !reset []
     environment: *smoke-env
+    tmpfs: *smoke-keys
   web:
     image: $WEB_IMAGE
     pull_policy: never
