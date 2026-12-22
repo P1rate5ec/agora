@@ -171,8 +171,9 @@ services:
     depends_on:
       mastodon-web: {condition: service_healthy}
 
-  # Zulip: Docker Hub only has docker-zulip up to 11.6 (12.x lives on ghcr, unreachable here). The chat bridge's API
-  # calls are checked on 11.6 until the patched 12.x image can be pulled (see docs/DEFECTS.md LIVE-008).
+  # Zulip: the same image as infra/docker-compose.yml, so the harness tests the version Agora runs. (It was 11.6 from
+  # Docker Hub; 11.6 opens the Welcome Bot chat on a new member's first visit, whatever link they followed; 12.6 keeps
+  # the link.)
   zulip-db:
     image: zulip/zulip-postgresql:14
     environment: {POSTGRES_DB: zulip, POSTGRES_USER: zulip, POSTGRES_PASSWORD: zulip-test-only}
@@ -194,11 +195,9 @@ services:
       MEMCACHED_SASL_PWDB: /home/memcache/memcached-sasl-db
 
   zulip:
-    image: zulip/docker-zulip:11.6-0
+    image: ghcr.io/zulip/zulip-server:12.6-0@sha256:164499fb203de01ef3facd7acbf4c1e4104b2a86f4fa64923971164f55406e33
     environment:
-      DB_HOST: zulip-db
-      DB_HOST_PORT: "5432"
-      DB_USER: zulip
+      SETTING_REMOTE_POSTGRES_HOST: zulip-db
       SETTING_MEMCACHED_LOCATION: zulip-memcached:11211
       SETTING_RABBITMQ_HOST: zulip-rabbitmq
       SETTING_REDIS_HOST: zulip-redis
@@ -227,8 +226,6 @@ services:
       # No onboarding video (it is the engine's own product tour, hosted on its site).
       SETTING_NAVIGATION_TOUR_VIDEO_URL: None
       SETTING_PUSH_NOTIFICATION_BOUNCER_URL: ""
-      DISABLE_HTTPS: "True"
-      SSL_CERTIFICATE_GENERATION: self-signed
       # Single sign-on through the harness Keycloak, like the feed engine above (production: infra/docker-compose.yml).
       # EmailAuthBackend stays for the bootstrap owner/admin; the bridge bot uses its API key. Same split as the feed
       # engine: the browser reaches Keycloak at http://localhost:<KC port> (also the issuer in every token), the engine
@@ -250,16 +247,16 @@ services:
       SETTING_SOCIAL_AUTH_REDIRECT_IS_HTTPS: "True"
       # Zulip sends its server-side requests (OIDC discovery, token, JWKS) through Smokescreen, which refuses private
       # addresses with "407 Proxy Authentication Required"; keycloak:8080 is on the Docker network (LIVE-038).
-      PROXY_ALLOW_RANGES: 172.16.0.0/12
+      CONFIG_http_proxy__allow_ranges: 172.16.0.0/12
     # Harness only: the build sandbox caps open files at 20000, below the image's default 40000 minimum, and has no
     # IPv6, so nginx's unconditional `listen [::]` lines (puppet template) are dropped before puppet renders them.
     entrypoint: ["sh", "-c", "mkdir -p /etc/zulip && touch /etc/zulip/zulip.conf && crudini --set /etc/zulip/zulip.conf application_server service_file_descriptor_limit 10000 && sed -i '/listen \\[::\\]/d' /home/zulip/deployments/current/puppet/zulip/templates/nginx/zulip-enterprise.template.erb /etc/nginx/sites-available/default && exec /sbin/entrypoint.sh app:run"]
     volumes:
       - ./zulip:/harness:ro
-      # Agora engine-brand overrides (infra/engine-brand/build-overrides.sh, generated from this image): an English
-      # catalog naming Agora (server pages, Welcome Bot, e-mails) and the e-mail templates without the engine name/art.
+      # Agora engine-brand overrides (infra/engine-brand/build-overrides.sh, generated from the 11.6 image): an English
+      # catalog naming Agora (server pages, Welcome Bot, e-mails). The e-mail templates are generated from 11.6 and stay
+      # off here as in infra/docker-compose.yml until build-overrides.sh has run against 12.x.
       - ../engine-brand/zulip/locale/en:/home/zulip/deployments/current/locale/en:ro
-      - ../engine-brand/zulip/emails:/home/zulip/deployments/current/templates/zerver/emails:ro
     depends_on: [zulip-db, zulip-rabbitmq, zulip-redis, zulip-memcached, mailpit]
 
   zulip-edge:
