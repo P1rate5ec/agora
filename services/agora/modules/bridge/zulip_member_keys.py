@@ -9,6 +9,7 @@ resolves to the account Agora created. The key is returned to the member it belo
 """
 from __future__ import annotations
 
+import logging
 import os
 import time
 from typing import Any
@@ -18,6 +19,7 @@ import jwt
 
 from .http import BridgeError
 
+log = logging.getLogger("agora.bridge.zulip")
 TOKEN_TTL_SECONDS = 60
 
 
@@ -27,6 +29,15 @@ def jwt_key() -> str:
 
 class MemberKeys:
     """Needs `_call`, `_admin_client`, `_transport` and `base_url` from `ZulipBridge`."""
+
+    def refuse_own_account(self, *addresses: str) -> None:
+        """Agora's own chat accounts (the bridge bot and the organization administrator) are never a member's: handing
+        out or rotating their key would give a phone the whole organization, or lock Agora out of it. It happens when
+        AGORA_ZULIP_ADMIN_EMAIL is an address someone also joined Agora with, so that must be a dedicated address."""
+        own = {a.strip().lower() for a in self.own_addresses if a}  # type: ignore[attr-defined]
+        if own & {a.strip().lower() for a in addresses}:
+            log.error("a member has the address of Agora's own chat account: use a dedicated address for that account")
+            raise BridgeError("zulip member account", 409, "this address belongs to Agora's own chat account")
 
     def member_api_key(self, zulip_user_id: str) -> dict[str, Any]:
         """{email, api_key, user_id} for the chat account `zulip_user_id`. Raises BridgeError (503 when the shared
@@ -39,6 +50,7 @@ class MemberKeys:
         email = str(user.get("delivery_email") or user.get("email") or "")
         if not email or not user.get("is_active", True):
             raise BridgeError("zulip member_api_key", 404, "chat account missing or deactivated")
+        self.refuse_own_account(email, str(user.get("email") or ""))
         now = int(time.time())
         token = jwt.encode({"email": email, "iat": now, "exp": now + TOKEN_TTL_SECONDS}, key, algorithm="HS256")
         base, transport = self.base_url, self._transport  # type: ignore[attr-defined]

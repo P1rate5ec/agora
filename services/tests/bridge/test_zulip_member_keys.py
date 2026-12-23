@@ -63,3 +63,23 @@ def test_deactivated_chat_account_gets_no_key(monkeypatch):
     with pytest.raises(BridgeError):
         _bridge(_engine(seen, active=False)).member_api_key("7")
     assert len(seen) == 1
+
+
+@pytest.mark.parametrize("own", ["Admin@chat.test", "bot@chat.test"])
+def test_agoras_own_chat_accounts_are_never_a_members(monkeypatch, own):
+    """A member who joined with the administrator's address must not be linked to that account, nor get or rotate its key."""
+    monkeypatch.setenv("AGORA_CHAT_JWT_KEY", KEY)
+    seen: list[httpx.Request] = []
+
+    def engine(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        if req.method == "GET":
+            return httpx.Response(200, json={"result": "success", "user": {"user_id": 7, "delivery_email": own, "is_active": True}})
+        return httpx.Response(200, json={"result": "success", "api_key": "ADMINKEY", "email": own, "user": {"user_id": 7}})
+
+    b = _bridge(engine)
+    for call in (lambda: b.create_user(own, "Owner"), lambda: b.member_api_key("7"), lambda: b.end_user_sessions("7")):
+        with pytest.raises(BridgeError) as e:
+            call()
+        assert e.value.status == 409
+    assert {r.method for r in seen} == {"GET"}  # nothing was created, fetched or rotated

@@ -61,6 +61,9 @@ class _AgoraShellState extends State<AgoraShell> {
   /// The profile reminder was dismissed; it comes back with the next start of the app.
   bool _reminderHidden = false;
 
+  /// The Alerts tab was opened since the start of the app.
+  bool _alertsShown = false;
+
   /// The Terms notice was answered ("I accept" or "Not now").
   bool _termsHidden = false;
 
@@ -165,6 +168,7 @@ class _AgoraShellState extends State<AgoraShell> {
   @override
   Widget build(BuildContext context) {
     _built = true;
+    _alertsShown |= _tab == AgoraTab.notifications;
     final title = _titles[_tab];
     return Scaffold(
       // Chats brings its own app bar (Zulip's).
@@ -196,7 +200,8 @@ class _AgoraShellState extends State<AgoraShell> {
             const _DiscoverTab(),
             const QuestionsScreen(),
             AgoraChatsTab(chats: widget.chats),
-            const NotificationsScreen(),
+            // Loading the list tells the server that the member saw it (then no e-mail about it), so not before it is shown.
+            if (_alertsShown) const NotificationsScreen() else const SizedBox.shrink(),
             const ProfileScreen(),
           ])),
       ])),

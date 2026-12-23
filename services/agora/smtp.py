@@ -46,6 +46,11 @@ class NotSent(SendError):
     """Certainly not accepted by the relay; safe to try again later."""
 
 
+class NotSentToRecipient(NotSent):
+    """The relay works and turned away this one recipient for now (4xx to RCPT: full mailbox, greylisting). Try this
+    message again later; the others can go on."""
+
+
 class Refused(SendError):
     """Permanently refused (5xx) for this recipient or message; nothing was delivered."""
 
@@ -137,7 +142,8 @@ class Relay:
                 raise NotSent(code, "sender")  # our configuration, not the recipient: try again later
             code, _ = conn.rcpt(to)
             if code not in (250, 251):
-                raise _refusal(code, "recipient")
+                raise NotSentToRecipient(code, "recipient") if 400 <= code < 500 and code != 421 \
+                    else _refusal(code, "recipient")  # 421: the relay itself is closing
             if hand_off is not None and not hand_off():
                 raise NotSent(stage="hand-off")
         except SendError:

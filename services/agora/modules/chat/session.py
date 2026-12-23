@@ -32,6 +32,14 @@ def _allowed(db: Session, user_id: str) -> bool:
     return moderation.allow_action(db, user_id, "chat.session", LIMIT, WINDOW)
 
 
+def _settle_signout(db: Session, user_id: str) -> None:
+    try:
+        from agora.modules.security import api as security
+    except ImportError:
+        return
+    security.settle_chat_signout(db, user_id)
+
+
 def realm_url() -> str:
     """The chat engine as the phone reaches it: AGORA_CHAT_PUBLIC_URL, else AGORA_ZULIP_URL."""
     return links.public_base() or get_settings().zulip_url.rstrip("/")
@@ -48,6 +56,7 @@ def mobile_session(db: Session, user_id: str) -> dict[str, Any]:
     if fetch is None or not base:
         raise HTTPException(503, UNAVAILABLE)
     try:
+        _settle_signout(db, user_id)
         got = fetch(user.zulip_user_id)
     except Exception as exc:  # noqa: BLE001  (BridgeError, network): no key, no e-mail in the log
         status = getattr(exc, "status", None) or getattr(exc, "status_code", None)

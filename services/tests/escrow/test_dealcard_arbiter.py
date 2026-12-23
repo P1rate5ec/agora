@@ -78,7 +78,7 @@ def test_arbiter_conflicts(db, make_user, monkeypatch):
     monkeypatch.setitem(sys.modules, "agora.modules.integrations.api", mod)
     import agora.modules.integrations as pkg
     monkeypatch.setattr(pkg, "api", mod, raising=False)
-    assert "shares co-authors with a party" in api.arbiter_conflicts(db, did, other.id)
+    assert "could not be confirmed as independent of a party" in api.arbiter_conflicts(db, did, other.id)
 
 
 def test_arbiter_must_accept_before_funding(db, make_user):

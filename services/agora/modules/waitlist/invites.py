@@ -213,7 +213,8 @@ def resend(db: Session, invite_id: str, now: datetime | None = None) -> dict[str
         raise HTTPException(409, "This invite was sent a few minutes ago. Wait a little before sending it again.")
     n = db.execute(update(WaitlistInvite).where(
         WaitlistInvite.id == invite_id, WaitlistInvite.used_at.is_(None), WaitlistInvite.delivery.not_in(("claimed", "handed_off")))
-        .values(delivery="queued", code_hash=None, revoked_at=None, expires_at=None, sent_at=None)
+        .values(delivery="queued", code_hash=None, revoked_at=None, expires_at=None, sent_at=None,
+                tries=0, next_try_at=None)
         .execution_options(synchronize_session=False)).rowcount  # type: ignore[attr-defined]
     if n != 1:
         raise HTTPException(409, "This invite was already used, or is being sent right now.")

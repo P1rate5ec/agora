@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../model/binding.dart';
 import '../services.dart';
 import '../widgets/agora_mark.dart';
 import '../widgets/errors.dart';
@@ -23,6 +24,8 @@ class _AgoraChatsTabState extends State<AgoraChatsTab> {
   _ChatState _state = _ChatState.connecting;
   Object? _error;
   bool _started = false;
+  Listenable? _lost;
+  DateTime? _replacedAt;
 
   @override
   void didChangeDependencies() {
@@ -31,14 +34,45 @@ class _AgoraChatsTabState extends State<AgoraChatsTab> {
       _started = true;
       _connect();
     }
+    final lost = AgoraScope.of(context).chat.lost;
+    if (!identical(lost, _lost)) {
+      _lost?.removeListener(_onLost);
+      _lost = lost..addListener(_onLost);
+    }
+  }
+
+  @override
+  void dispose() {
+    _lost?.removeListener(_onLost);
+    super.dispose();
+  }
+
+  /// The key on this phone stopped working (signed out everywhere on another device, and signed in here again):
+  /// get a new one. If that one is refused too, straight away, stop and say so instead of going round.
+  void _onLost() {
+    if (!mounted) return;
+    final last = _replacedAt, now = ZulipBinding.instance.utcNow();
+    if (last != null && now.difference(last) < const Duration(minutes: 1)) {
+      setState(() { _state = _ChatState.error; _error = null; });
+      return;
+    }
+    _replacedAt = now;
+    _connect();
   }
 
   Future<void> _connect() async {
     final s = AgoraScope.of(context);
     setState(() { _state = _ChatState.connecting; _error = null; });
     try {
-      if (!await s.chat.hasAccount()) {
-        await s.chat.add(await s.agora.chatSession());
+      final signIn = s.tokens.signIns;
+      final has = await s.chat.hasAccount();
+      if (!has || s.chatFetchedFor != signIn) {
+        try {
+          await s.chat.add(await s.agora.chatSession());
+          s.chatFetchedFor = signIn;
+        } catch (_) {
+          if (!has) rethrow; // else open with the key we have: if it no longer works, [_onLost] follows
+        }
       }
       if (mounted) setState(() => _state = _ChatState.ready);
     } catch (e) {

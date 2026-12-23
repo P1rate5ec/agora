@@ -3,7 +3,7 @@
 // hand-over link was made. Every e-mail is sent by the worker, about a minute after the button.
 import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { invitesAdmin, type Invite, type InviteOverview, type InvitePreview, type InviteStatus } from "@/lib/api/invitesAdmin";
+import { invitesAdmin, type Invite, type InviteOverview, type InvitePreview, type InviteStatus, type HeldReason } from "@/lib/api/invitesAdmin";
 import { ApiError } from "@/lib/api/http";
 import { needsStaffStepUp } from "@/lib/auth/stepUp";
 import { useApi } from "@/lib/useApi";
@@ -17,8 +17,12 @@ const MIN_REASON = 10;
 const LABEL: Record<InviteStatus, string> = { invited: "Invited", joined: "Joined", expired: "Expired", waiting: "Waiting to be sent",
   unsure: "May not have arrived", refused: "Refused by their mail server", revoked: "Withdrawn" };
 const ORDER: InviteStatus[] = ["waiting", "invited", "joined", "expired", "unsure", "refused", "revoked"];
-const HELD = { email: "Invites are not going out: the sender details or the e-mail relay are not set up.",
-  paused: "Invites are not going out while new members are paused.", full: "Invites are not going out while Agora is full." };
+const HELD: Record<HeldReason, string> = { email: "Invites are not going out: the sender details or the e-mail relay are not set up.",
+  paused: "Invites are not going out while new members are paused.", full: "Invites are not going out while Agora is full.",
+  held_by_staff: "Staff put waitlist e-mails on hold, invites too. They go out once someone starts sending again under Confirmation e-mails.",
+  refusals: "Too many addresses were refused today, so nothing more goes out until tomorrow.",
+  daily_budget: "Today’s e-mail budget is used up. The rest go out tomorrow.",
+  hourly_budget: "This hour’s e-mail budget is used up. The rest go out within the next hour." };
 const words = (k: string) => k.replace(/_/g, " ");
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
 
@@ -110,7 +114,7 @@ function Overview({ d, onReload }: { d: InviteOverview; onReload: () => void }) 
         </>
       )}
       {d.held && (
-        <div role="alert" className="alert alert-error"><p className="flush">{HELD[d.held]}</p>
+        <div role="alert" className="alert alert-error"><p className="flush">{HELD[d.held] ?? "Invites are not going out right now."}</p>
           {d.held === "email" && d.problems.length > 0 && <ul>{d.problems.map((p) => <li key={p}>{p}</li>)}</ul>}</div>
       )}
       <ul className="plain" aria-label="Invite totals">

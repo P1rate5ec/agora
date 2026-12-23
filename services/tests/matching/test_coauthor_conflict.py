@@ -1,5 +1,6 @@
-"""Conflict checks in Settle It, escrow, blind validation and publishing still see a shared co-author, but do not say
-so about a member who turned "recognised by co-authors" off. A record that cannot be read counts as a conflict too."""
+"""Conflict checks in Settle It, escrow, blind validation and publishing see a shared co-author, and say it in the same
+neutral words for everyone: other words for members who turned "recognised by co-authors" off would give them away.
+A record that cannot be read counts as a conflict too, in those same words."""
 from __future__ import annotations
 
 import pytest
@@ -50,30 +51,23 @@ def people(db, make_user, monkeypatch):
 
 
 @pytest.mark.parametrize("caller", CALLERS, ids=lambda f: f.__name__)
-def test_a_tie_is_named_when_both_allow_it(db, people, caller):
-    (reason,) = caller(db, *people)
-    assert reason.startswith("shares co-authors with ")
-
-
-@pytest.mark.parametrize("who", [0, 1], ids=["candidate", "party"])
-@pytest.mark.parametrize("caller", CALLERS, ids=lambda f: f.__name__)
-def test_an_opted_out_member_still_conflicts_with_a_neutral_reason(db, people, caller, who):
-    recognition.save(db, people[who].id, False)
-    (reason,) = caller(db, *people)
-    assert "co-author" not in reason and reason.startswith("could not be confirmed")
+def test_the_reason_is_the_same_whoever_opted_out(db, people, caller):
+    said = [caller(db, *people)]
+    for who in (0, 1):
+        recognition.save(db, people[who].id, False)
+        said.append(caller(db, *people))
+    (reason,) = said[0]
+    assert said == [[reason]] * 3 and reason.startswith("could not be confirmed") and "co-author" not in reason
 
 
 @pytest.mark.parametrize("caller", CALLERS, ids=lambda f: f.__name__)
-@pytest.mark.parametrize("broken", ["record", "choice"])
-def test_cannot_check_is_a_conflict(db, people, caller, broken, monkeypatch):
+def test_cannot_check_is_a_conflict(db, people, caller, monkeypatch):
     from agora.modules.integrations import api as integrations
-    from agora.modules.matching import api as matching
 
     def boom(*_a):
         raise RuntimeError("down")
 
-    monkeypatch.setattr(*((integrations, "coauthor_keys", boom) if broken == "record"
-                          else (matching, "recognised_by_coauthors", boom)))
+    monkeypatch.setattr(integrations, "coauthor_keys", boom)
     reasons = caller(db, *people)
     assert reasons and all(r.startswith("could not be confirmed") for r in reasons)
 

@@ -72,6 +72,28 @@ void main() {
     check(global.lastVisitedAccount?.id).equals(eg.selfAccount.id);
   });
 
+  test('an account that goes away by itself is reported, a sign-out is not', () => awaitFakeAsync((async) async {
+    addTearDown(testBinding.reset);
+    addTearDown(NotificationService.debugReset);
+    NotificationService.instance.token = ValueNotifier('fcm-1');
+    final global = testBinding.globalStore;
+    await global.add(eg.selfAccount, eg.initialSnapshot());
+    final chat = ZulipChatSessions();
+    var lost = 0;
+    chat.lost.addListener(() => lost++);
+    check(await chat.hasAccount()).isTrue();
+    check(global.reportsInvalidApiKey).isFalse();
+    await global.removeAccount(eg.selfAccount.id);
+    check(lost).equals(1);
+
+    await global.add(eg.otherAccount, eg.initialSnapshot());
+    check(await chat.hasAccount()).isTrue();
+    final out = chat.signOutAll();
+    async.elapse(TestGlobalStore.removeAccountDuration * 3);
+    await out;
+    check(lost).equals(1);
+  }));
+
   test('hasAccount picks the stored account when none was opened last', () async {
     addTearDown(testBinding.reset);
     final global = testBinding.globalStore;

@@ -8,6 +8,7 @@ import '../../model/binding.dart';
 import '../../model/database.dart' show AccountsCompanion, AccountAlreadyExistsException;
 import '../api/account_controls.dart' show SignOutResult;
 import '../api/agora_models.dart' show ChatSession;
+import '../../model/store.dart' show GlobalStore;
 import '../../model/settings.dart' show IntGlobalSetting;
 import '../chat/open_chat.dart' show openEngineConversation;
 import '../services.dart';
@@ -23,6 +24,10 @@ abstract class ChatSessions {
   /// the one the Chats tab opens.
   Future<bool> hasAccount();
 
+  /// Told when the chat account on this phone went away by itself: its key stopped working (the member signed out
+  /// everywhere on another device). Not told by [signOutAll].
+  Listenable get lost;
+
   /// Stores the member's chat account from `POST /v1/chat/session` and makes it the one Chats opens.
   Future<void> add(ChatSession session);
 
@@ -33,6 +38,29 @@ abstract class ChatSessions {
 
 /// Zulip's own global store (drift database with the accounts and their API keys).
 class ZulipChatSessions implements ChatSessions {
+  final _lost = ValueNotifier(0);
+  GlobalStore? _watched;
+
+  /// Whether an account is expected on this phone: its disappearance is then news.
+  bool _expected = false;
+
+  @override
+  Listenable get lost => _lost;
+
+  void _expect(GlobalStore store) {
+    _expected = true;
+    // The Chats tab gets a new key by itself (chats_tab.dart); the member is not asked to do anything.
+    store.reportsInvalidApiKey = false;
+    if (identical(_watched, store)) return;
+    _watched = store..addListener(_onStore);
+  }
+
+  void _onStore() {
+    if (!_expected || _watched!.accounts.isNotEmpty) return;
+    _expected = false;
+    _lost.value++;
+  }
+
   @override
   Future<bool> openConversation(String conversationId, {String? topic, int? messageId}) =>
     openEngineConversation(conversationId, topic: topic, messageId: messageId);
@@ -42,6 +70,7 @@ class ZulipChatSessions implements ChatSessions {
     final store = await ZulipBinding.instance.getGlobalStore();
     if (store.accounts.isEmpty) return false;
     if (store.lastVisitedAccount == null) await store.setLastVisitedAccount(store.accounts.first.id);
+    _expect(store);
     return true;
   }
 
@@ -71,10 +100,12 @@ class ZulipChatSessions implements ChatSessions {
       id = existing.id;
     }
     await store.setLastVisitedAccount(id);
+    _expect(store);
   }
 
   @override
   Future<void> signOutAll() async {
+    _expected = false;
     final store = await ZulipBinding.instance.getGlobalStore();
     for (final id in store.accountIds.toList()) {
       await logOutAccount(store, id);

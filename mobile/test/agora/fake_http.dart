@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:zulip/agora/api/agora_client.dart';
@@ -87,6 +88,9 @@ class FakeChatSessions implements ChatSessions {
 
   @override
   Future<bool> hasAccount() async => connected;
+
+  @override
+  final ValueNotifier<int> lost = ValueNotifier(0);
 
   @override
   Future<void> add(ChatSession session) async {

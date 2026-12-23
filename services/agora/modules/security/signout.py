@@ -24,11 +24,12 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import events, sideeffects
 from agora.core.bridge import get_chat_bridge, get_social_bridge
-from agora.core.ids import new_id
+from agora.core.ids import new_id, utcnow
 from agora.core.models import User
 
 from . import keycloak
@@ -110,6 +111,24 @@ def member_words(engines: dict[str, str]) -> dict[str, Any]:
 @sideeffects.handler(LOGOUT_KIND)
 def _logout_all(db: Session, payload: dict[str, Any]) -> None:
     keycloak.get_admin().logout_all(str(payload["sub"]))  # idempotent; raises KeycloakUnavailable -> retried
+
+
+def settle_chat_signout(db: Session, user_id: str) -> None:
+    """Before a member gets a chat key: finish a "sign out everywhere" that is still waiting for the chat engine.
+    Run later by the outbox it would end the key handed out now, that is the member's new sign-in. Raises what the
+    engine raises: no key is given while the old one cannot be ended."""
+    q = select(sideeffects.SideEffect).where(
+        sideeffects.SideEffect.kind == ENGINE_KIND, sideeffects.SideEffect.status == "pending",
+        sideeffects.SideEffect.key.startswith(f"{ENGINE_KIND}:{user_id}:chat:", autoescape=True))
+    if db.get_bind().dialect.name == "postgresql":
+        q = q.with_for_update()  # the worker may be running it: wait, then it is no longer pending
+    rows = db.scalars(q).all()
+    if not rows:
+        return
+    _engine_signout(db, dict(rows[0].payload or {}))
+    for row in rows:
+        row.status, row.done_at, row.last_error = "done", utcnow(), ""
+    db.flush()
 
 
 @sideeffects.handler(ENGINE_KIND)

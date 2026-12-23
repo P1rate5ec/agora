@@ -25,6 +25,10 @@ abstract class TokenProvider extends ChangeNotifier {
   /// True when this provider needs an interactive sign-in screen.
   bool get interactive => false;
 
+  /// How many times the member signed in by hand since the app started. After each, what other sign-ins handed out
+  /// (the chat key) may have been ended meanwhile, so it is fetched again.
+  int signIns = 0;
+
   /// Interactive sign-in (browser). No-op for providers that cannot.
   Future<void> signIn() async {}
 
@@ -181,8 +185,10 @@ class KeycloakTokenProvider extends TokenProvider {
   Future<void> signIn() async {
     final b = browser;
     if (b == null) throw StateError('no OIDC browser configured');
-    await _set(await b.authorize(
-      issuer: issuer, clientId: clientId, redirectUri: redirectUri, scopes: scopes));
+    final t = await b.authorize(
+      issuer: issuer, clientId: clientId, redirectUri: redirectUri, scopes: scopes);
+    signIns++;
+    await _set(t);
   }
 
   @override

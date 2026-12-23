@@ -80,25 +80,18 @@ def new_fit_wanted(db: Session, user_id: str) -> bool:
 def coauthor_conflict(db: Session, candidate_id: str, other_ids: Iterable[str], label: str) -> str | None:
     """For conflict-of-interest checks (settleit, escrow, blindvalidation, publishing): the reason `candidate_id` is
     not independent of `other_ids` (called `label` in the text) because of shared co-authors, or None.
-    The check itself never changes. Only the words do: "shares co-authors" is said when everyone in that tie allows
-    being recognised by co-authors; otherwise the reason is neutral. Fails closed: when the record cannot be read the
-    answer is that same neutral reason, so it does not say which of the two happened."""
+    The reason is always the same neutral sentence, also when the record cannot be read (fails closed). A sentence of
+    its own for members who opted out of being recognised by co-authors would say that they did."""
     neutral = f"could not be confirmed as independent of {label}"
-    hidden = False
     try:
         from agora.modules.integrations import api as integrations
 
         mine = set(integrations.coauthor_keys(db, candidate_id) or ())
-        for other in other_ids if mine else ():
-            if not mine & set(integrations.coauthor_keys(db, other) or ()):
-                continue
-            if recognised_by_coauthors(db, candidate_id) and recognised_by_coauthors(db, other):
-                return f"shares co-authors with {label}"
-            hidden = True
+        tied = any(mine & set(integrations.coauthor_keys(db, other) or ()) for other in other_ids) if mine else False
     except Exception as exc:  # noqa: BLE001 - "cannot check" is never "no conflict"
         log.warning("co-author conflict check failed: %s", type(exc).__name__)
         return neutral
-    return neutral if hidden else None
+    return neutral if tied else None
 
 
 def suggestion_times(db: Session) -> list[tuple[str, datetime]]:

@@ -71,6 +71,9 @@ class AgoraServices {
   /// The chat accounts on this phone (logged out on sign-out, auth/device_wipe.dart).
   final ChatSessions chat;
 
+  /// The sign-in ([TokenProvider.signIns]) the chat account on this phone was last fetched for.
+  int chatFetchedFor = 0;
+
   /// Features enabled for this member (`GET /v1/features`); core only until known.
   final LaunchFeatures launchFeatures;
 

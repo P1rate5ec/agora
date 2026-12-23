@@ -75,10 +75,13 @@ limits per network and per address slow one caller down; these limits hold whoev
   `confirmation_sent_at` set, committed) before it contacts the relay. Right before the SMTP DATA command (after the
   relay accepted sender and recipient) it moves the row to `handed_off` with a compare-and-set on its own token hash
   and commits; only the worker holding that claim can pass this point, and only once.
-  - Relay failure before the hand-off (connection, TLS, login, sender refused, any 4xx): nothing was sent. The claim
+  - Relay failure before the hand-off (connection, TLS, login, sender refused, a 4xx that is not about the recipient): nothing was sent. The claim
     is released (row back to `pending`, no token), the batch stops, and the job waits 1, 2, 4 ... 60 minutes before
     trying again (counter `send_backoff`; reset by a success). An outage never deletes a sign-up.
   - Permanent refusal (5xx for the recipient or the message): deleted, counted `send_refused`.
+  - The recipient alone turned away for now (4xx to RCPT: full mailbox, greylisting): that row waits by itself
+    (`tries`, `next_try_at`; `retry.py`), longer each time, and the others go on. After ten tries it counts as refused.
+    Three such answers in a row are taken as the relay limiting us: the shared back-off applies.
   - Failure while or after the content was transmitted (connection lost, timeout): the relay may have it, so it is
     never sent again. The row is deleted (counted `send_failed`) rather than kept as "sent", so the person can join
     again at once instead of every re-join being a silent no-op until the window ends.
@@ -131,6 +134,8 @@ sign-up check (`account/admission.py`); this module makes, sends and uses up the
   stored and nothing is sent.
 - **Sending**: `waitlist.send_invites` (every minute) with the claim, hand-off and back-off of the confirmation job. The code is
   made at that moment. It sends nothing while the sender or relay settings are incomplete or Agora is paused or full.
+  Invites come out of the same budget as the confirmations and stop with them (staff hold, refusals, hour, day): the
+  screen says which.
   English or French, with sender name, postal address, contact and the working unsubscribe link and headers.
 - **Not bound to the invited address**, on purpose: people sign in with ORCID, a relay or an institution's address, and a
   bound code would have to tell a stranger that it is real. A forwarded code still admits one person.

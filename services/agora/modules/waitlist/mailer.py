@@ -24,7 +24,16 @@ from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
 from typing import Any
 
-from agora.smtp import HandOff, MaybeSent, NotSent, Refused, Relay, SendError, relay_settings  # noqa: F401
+from agora.smtp import (  # noqa: F401 - the names the jobs use
+    HandOff,
+    MaybeSent,
+    NotSent,
+    NotSentToRecipient,
+    Refused,
+    Relay,
+    SendError,
+    relay_settings,
+)
 
 from .config import real_email, smtp_port, waitlist_settings
 

@@ -12,9 +12,11 @@ export interface AdmissionOverview {
   mode: "invite" | "open" | "paused"; state: DoorState; paused_by_switch: boolean; switch: string; member_limit: number | null;
   members: number; places_left: number | null; problems: string[];
 }
+/** Why queued invites wait: settings, the door, or the shared e-mail limits (waitlist/sending.py). */
+export type HeldReason = "email" | "paused" | "full" | "held_by_staff" | "refusals" | "daily_budget" | "hourly_budget";
 export interface InviteOverview {
   counts: Record<InviteStatus, number>; eligible_by_field: Record<string, number>; admission: AdmissionOverview | null;
-  problems: string[]; email: "real" | "fake"; held: "email" | "paused" | "full" | null; invite_days: number; max_batch: number; items: Invite[];
+  problems: string[]; email: "real" | "fake"; held: HeldReason | null; invite_days: number; max_batch: number; items: Invite[];
 }
 export interface InvitePreview { eligible: number; will_invite: number; open_invites: number; places_left: number | null }
 

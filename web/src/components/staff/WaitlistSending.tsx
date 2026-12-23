@@ -40,8 +40,8 @@ export function WaitlistSending({ s, onDone }: { s: WaitlistSendingState; onDone
             run={async (v) => { await waitlistAdmin.setHeld(false, v.reason ?? ""); return "Confirmation e-mails are going out again."; }} onDone={onDone} />
         ) : (
           <StaffAction label="Hold e-mails" title="Hold the confirmation e-mails?" confirm="Hold e-mails" reason danger
-            effect={<p>No confirmation goes out until someone starts them again. People can still sign up and wait in the queue; the form tells them.</p>}
-            run={async (v) => { await waitlistAdmin.setHeld(true, v.reason ?? ""); return "Confirmation e-mails are on hold."; }} onDone={onDone} />
+            effect={<p>No confirmation and no invite goes out until someone starts them again. People can still sign up and wait in the queue; the form tells them.</p>}
+            run={async (v) => { await waitlistAdmin.setHeld(true, v.reason ?? ""); return "Waitlist e-mails are on hold."; }} onDone={onDone} />
         )}
       </div>
     </section>

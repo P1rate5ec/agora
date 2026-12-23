@@ -33,7 +33,7 @@ def test_coi_excludes_authors_group_connections_coauthors(client, db, posted, pe
     assert [c["user_id"] for c in res["candidates"]] == [r_ok.id]
     reasons = {e["user_id"]: e["reason"] for e in res["excluded"]}
     assert reasons[r_conn.id] == "connected to an author"
-    assert reasons[r_co.id] == "shares co-authors with an author"
+    assert reasons[r_co.id] == "could not be confirmed as independent of an author"
     assert reasons[r_group.id] == "member of the authors' group"
     assert res["candidates"][0]["other_field"] is True
     # direct invitation of a conflicted person is refused and the reason is logged

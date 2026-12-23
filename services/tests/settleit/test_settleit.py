@@ -107,7 +107,7 @@ def test_conflicts_block_lab(client, trio, make_user, db, monkeypatch):
     from agora.modules.integrations import api as integ
     monkeypatch.setattr(integ, "coauthor_keys", lambda db, uid: {"k1"} if uid in (b.id, other.id) else set())
     r = client.post(f"/v1/settleit/disputes/{did}/lab", json={"lab_user_id": other.id}, headers=auth(a))
-    assert r.status_code == 409 and "co-authors" in r.json()["detail"]
+    assert r.status_code == 409 and "could not be confirmed as independent" in r.json()["detail"]
     # connection
     from agora.modules.requests import api as req
     monkeypatch.setattr(req, "are_connected", lambda db, x, y: {x, y} == {a.id, other.id})

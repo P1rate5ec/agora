@@ -5,10 +5,14 @@ a bridge that is present but not configured says so, and the answer carries plai
 """
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 from sqlalchemy import select
 
 from agora.core import bridge as core_bridge
+from agora.core import sideeffects
+from agora.core.ids import utcnow
 from agora.core.sideeffects import SideEffect
 from agora.modules.security import keycloak, signout
 from tests.conftest import auth
@@ -89,3 +93,32 @@ def test_everything_ended_says_so_once_both_engines_can_be_signed_out(client, db
     assert out["complete"] is True and out["still_open"] == []
     assert out["message"] == "Signed out everywhere. Sign in again to keep using Agora."
     assert chat.ended == [member.zulip_user_id] and feed.revoked == [member.mastodon_account_id]
+
+
+def test_a_late_chat_sign_out_never_ends_the_key_of_the_new_sign_in(client, db, kc, member, monkeypatch, chat):
+    """The engine is down at "sign out everywhere"; the member signs in again before the outbox retries."""
+    class Engine(ChatStub):
+        down, key = True, "OLD"
+
+        def end_user_sessions(self, zulip_user_id: str) -> dict:
+            if self.down:
+                raise RuntimeError("engine down")
+            self.key = "NEW"
+            return super().end_user_sessions(zulip_user_id)
+
+        def member_api_key(self, zulip_user_id: str) -> dict:
+            return {"email": "u@chat.test", "api_key": self.key, "user_id": 42}
+
+    from agora.modules.chat import session
+
+    engine = Engine()
+    monkeypatch.setattr(signout, "get_chat_bridge", lambda: engine)
+    monkeypatch.setattr(session, "get_chat_bridge", lambda: engine)
+    monkeypatch.setenv("AGORA_CHAT_PUBLIC_URL", "https://chat.example.org")
+    _out(client, member)
+    assert client.post("/v1/chat/session", headers=auth(member)).status_code == 502  # the old key is not handed out
+    engine.down = False
+    phone = client.post("/v1/chat/session", headers=auth(member)).json()["api_key"]
+    db.expire_all()
+    sideeffects.run_pending(db, utcnow() + timedelta(hours=2))
+    assert phone == engine.key == "NEW" and len(engine.ended) == 1

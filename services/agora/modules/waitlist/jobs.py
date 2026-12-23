@@ -27,6 +27,7 @@ from __future__ import annotations
 import logging
 import secrets
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -34,7 +35,7 @@ from sqlalchemy.orm import Session
 from agora.core.ids import utcnow
 from agora.jobs import commit_point
 
-from . import mailer, sending
+from . import mailer, retry, sending
 from .config import WaitlistSettings, mail_problems, waitlist_settings
 from .models import WaitlistCounter, WaitlistEntry
 from .service import _bump, _hash, _mail, aware
@@ -62,6 +63,11 @@ def _note_failure(db: Session, name: str, now: datetime) -> None:
     db.execute(update(WaitlistCounter).where(WaitlistCounter.name == name)
                .values(updated_at=now).execution_options(synchronize_session=False))  # last failure time
     db.flush()
+
+
+def _back_off(db: Session, now: datetime) -> None:
+    backoff = _counter(db, "send_backoff")
+    _set_counter(db, "send_backoff", (backoff.value if backoff else 0) + 1, now)
 
 
 def next_attempt_at(db: Session) -> datetime | None:
@@ -92,10 +98,10 @@ def recover_stale_claims(db: Session, now: datetime | None = None) -> dict[str, 
     return {"requeued": requeued, "lost": lost}
 
 
-def _release(db: Session, entry_id: str, token_hash: str) -> None:
+def _release(db: Session, entry_id: str, token_hash: str, **values: Any) -> None:
     db.execute(update(WaitlistEntry).where(
         WaitlistEntry.id == entry_id, WaitlistEntry.confirm_token_hash == token_hash,
-        WaitlistEntry.status.in_(IN_FLIGHT)).values(status="pending", confirmation_sent_at=None, confirm_token_hash=None)
+        WaitlistEntry.status.in_(IN_FLIGHT)).values(status="pending", confirmation_sent_at=None, confirm_token_hash=None, **values)
         .execution_options(synchronize_session=False))
     db.flush()
 
@@ -111,7 +117,7 @@ def send_due_confirmations(db: Session, now: datetime | None = None) -> dict[str
     """Every minute: one confirmation per pending sign-up, never a second one (see the module docstring)."""
     now = now or utcnow()
     s = waitlist_settings()
-    stats = {"sent": 0, "failed": 0, "refused": 0, "deferred": 0, "skipped": 0,
+    stats = {"sent": 0, "failed": 0, "refused": 0, "deferred": 0, "waiting": 0, "skipped": 0,
              **recover_stale_claims(db, now)}
     commit_point(db)
     if mail_problems(s):
@@ -123,8 +129,9 @@ def send_due_confirmations(db: Session, now: datetime | None = None) -> dict[str
     # Every link sent still works for at least a day (the message says for how many).
     ids = list(db.scalars(select(WaitlistEntry.id).where(
         WaitlistEntry.status == "pending", WaitlistEntry.confirmation_sent_at.is_(None),
-        WaitlistEntry.expires_at > now + timedelta(hours=23)).order_by(WaitlistEntry.created_at).limit(BATCH)))
+        WaitlistEntry.expires_at > now + timedelta(hours=23), retry.due(WaitlistEntry, now)).order_by(WaitlistEntry.created_at).limit(BATCH)))
     sender = mailer.get_sender()
+    in_a_row = 0
     for entry_id in ids:
         block = sending.blocked_until(db, now, s)  # read again each time: staff or another worker may have stopped it
         if block:
@@ -135,6 +142,10 @@ def send_due_confirmations(db: Session, now: datetime | None = None) -> dict[str
             continue
         stats[outcome] += 1
         commit_point(db)
+        in_a_row = in_a_row + 1 if outcome == "waiting" else 0
+        if in_a_row >= retry.RELAY_AFTER:
+            _back_off(db, now)
+            break
         if outcome == "deferred":
             break  # the relay is not taking mail: stop, and back off before the next try
     return stats
@@ -186,10 +197,17 @@ def _send_one(db: Session, sender: mailer.Sender, entry_id: str, now: datetime, 
                 return "skipped"
             log.warning("waitlist confirmation not sent (%s); will try again later", exc if isinstance(
                 exc, mailer.SendError) else type(exc).__name__)
-            _release(db, entry_id, token_hash)
             _note_failure(db, "send_deferred", now)
-            backoff = _counter(db, "send_backoff")
-            _set_counter(db, "send_backoff", (backoff.value if backoff else 0) + 1, now)
+            if isinstance(exc, mailer.NotSentToRecipient):
+                again = retry.after(entry.tries, now)
+                if again is None:
+                    _drop(db, entry_id, token_hash)
+                    _note_failure(db, "send_refused", now)
+                    return "refused"
+                _release(db, entry_id, token_hash, **again)
+                return "waiting"
+            _release(db, entry_id, token_hash)
+            _back_off(db, now)
             return "deferred"
         log.warning("waitlist confirmation may have been sent (%s); sign-up deleted, never resent", exc if isinstance(
             exc, mailer.SendError) else type(exc).__name__)

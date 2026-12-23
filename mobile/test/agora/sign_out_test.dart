@@ -290,6 +290,9 @@ class _FailingChat implements ChatSessions {
   Future<bool> hasAccount() async => true;
 
   @override
+  final ValueNotifier<int> lost = ValueNotifier(0);
+
+  @override
   Future<void> add(ChatSession session) async {}
 
   @override

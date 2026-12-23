@@ -26,6 +26,13 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     return {"known_sign_in_devices": service.known_devices(db, user_id)}
 
 
+def settle_chat_signout(db: Session, user_id: str) -> None:
+    """Finish a waiting "sign out everywhere" for chat before a new chat key is handed out (signout.py)."""
+    from . import signout
+
+    signout.settle_chat_signout(db, user_id)
+
+
 def prune_fingerprints(db: Session, now: Any = None) -> int:
     return service.prune_fingerprints(db, now=now)
 

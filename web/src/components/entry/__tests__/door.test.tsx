@@ -56,7 +56,8 @@ describe("the invite page", () => {
 
   it("takes the code out of the address bar, checks it and keeps it for the sign-up", async () => {
     const { container } = open(CODE);
-    expect(await screen.findByRole("heading", { name: "You are invited" })).toHaveFocus();
+    const title = await screen.findByRole("heading", { name: "You are invited" });
+    await waitFor(() => expect(title).toHaveFocus()); // the focus moves just after the heading is shown
     expect(window.location.href).not.toContain("7K2MQ");
     expect(savedInvite()).toBe(CODE);
     expect(screen.getByRole("link", { name: "Join Agora" })).toHaveAttribute("href", "/signin");

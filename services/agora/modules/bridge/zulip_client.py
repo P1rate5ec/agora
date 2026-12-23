@@ -53,6 +53,7 @@ class ZulipBridge(ConversationReads, MemberKeys):
         # Human realm admin for the human-only endpoints (/bots); falls back to the bridge bot (refused by real Zulip).
         self._admin_client = self._make_client(admin_auth) if admin_auth and all(admin_auth) else self._client
         self.bot_email = bot_email
+        self.own_addresses = (bot_email, admin_auth[0] if admin_auth else "")  # never a member's (refuse_own_account)
         self._me: str | None = None
         self._stream_names: dict[str, str] = {}
         self._user_ids: dict[str, int] = {}
@@ -87,6 +88,7 @@ class ZulipBridge(ConversationReads, MemberKeys):
     # ---- users
     def create_user(self, email: str, full_name: str) -> str:
         # Users sign in through Keycloak OIDC, so the password is random and never shown to anyone.
+        self.refuse_own_account(email)
         resp = self._post_user(email, full_name)
         if resp.get("result") == "success":
             return str(resp["user_id"])
