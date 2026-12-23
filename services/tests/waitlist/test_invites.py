@@ -220,17 +220,17 @@ def test_link_is_shown_once_and_expires(client, db, sender, admin):
 
 def test_erasure_removes_the_members_own_waitlist_row_only(db, make_user):
     for email, own in (("me@example.org", True), ("friend@example.org", False)):
-        e = _entry(db, email)
+        eid = _entry(db, email).id
         u = make_user(email=email if own else "other@example.org")
-        db.add(WaitlistInvite(entry_id=e.id, delivery="sent", code_hash=e.id, invited_by="x", used_at=utcnow(), used_by=u.id))
+        db.add(WaitlistInvite(entry_id=eid, delivery="sent", code_hash=eid, invited_by="x", used_at=utcnow(), used_by=u.id))
         db.commit()
         out = api.export_user_data(db, u.id)
         assert (out["entry"] is not None) is own and out["invite"]["used_at"]
         handlers.on_user_deleted(db, {"user_id": u.id})
         db.commit()
         db.expire_all()
-        assert (db.get(WaitlistEntry, e.id) is None) is own
-        inv = db.query(WaitlistInvite).filter_by(code_hash=e.id).one()
+        assert (db.get(WaitlistEntry, eid) is None) is own
+        inv = db.query(WaitlistInvite).filter_by(code_hash=eid).one()
         assert inv.used_by is None and inv.used_at is not None  # used stays used, by nobody in particular
 
 
