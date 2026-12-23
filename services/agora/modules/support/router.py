@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
@@ -15,7 +15,7 @@ from agora.fieldlimits import CODE
 from agora.modules.account.api import MemberHuman
 from agora.modules.staffaudit import api as staffaudit
 
-from . import service
+from . import crashes, service
 from .service import CATEGORIES, PRIVACY_KINDS, STATUSES
 
 router = APIRouter(prefix="/support", tags=["support"])
@@ -57,6 +57,28 @@ class StaffReplyIn(ReplyIn):
 
 class StatusIn(BaseModel):
     status: Status
+
+
+class CrashIn(BaseModel):
+    route: str = Field(max_length=300, pattern=crashes.ROUTE)
+    digest: str = Field(default="", max_length=40, pattern=crashes.DIGEST)
+
+
+@router.post("/crash", status_code=202)
+def crash(body: CrashIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    """The web app showed its error page. Anonymous on purpose: any sign-in sent along is ignored."""
+    ip = request.client.host if request.client else None
+    if not crashes.allowed(request.app.state, service.sender_key(ip)):
+        raise HTTPException(status_code=429, detail="Too many reports. Wait a minute.")
+    crashes.record(db, body.route, body.digest)
+    return {"counted": True}
+
+
+@router.get("/crashes")
+def crash_counts(days: int = Query(7, ge=1, le=crashes.KEEP_DAYS), p: Principal = Depends(staffaudit.staff_human),
+                 db: Session = Depends(get_db)) -> dict:
+    staffaudit.record(db, p, "support.crashes_view", (), ("support_crashes", str(days)))
+    return crashes.summary(db, days)
 
 
 @router.get("/categories")

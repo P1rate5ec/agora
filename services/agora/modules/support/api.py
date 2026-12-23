@@ -5,7 +5,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from . import service
+from . import crashes, service
 
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
@@ -23,4 +23,5 @@ def purge_signed_out(db: Session, now=None) -> dict[str, int]:
     return service.purge_signed_out(db, now=now)
 
 
-PERIODIC_JOBS = [("support.purge_signed_out", purge_signed_out, 86400)]
+PERIODIC_JOBS = [("support.purge_signed_out", purge_signed_out, 86400),
+                 ("support.purge_crash_counts", crashes.purge, 86400)]
