@@ -109,7 +109,12 @@ def rate(interview_id: str, body: RateIn, p: Principal = Depends(require_human),
 
 @router.post("/group-interviews", status_code=201)
 def start_group(body: GroupInterviewIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
-    return _iv(service.start_group_interview(db, body.group_id, body.newcomer_id, p.user_id))
+    iv = service.start_group_interview(db, body.group_id, body.newcomer_id, p.user_id)
+    # As accept(): commit here so the outbox makes the chat channel now and the answer can carry its link. If the
+    # chat engine is down conversation_id is null; the worker retries and GET /requests/interviews shows it later.
+    db.commit()
+    db.refresh(iv)
+    return _iv(iv)
 
 
 @router.get("/group-interviews/{interview_id}/ratings")

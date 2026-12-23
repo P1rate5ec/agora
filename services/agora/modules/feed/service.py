@@ -14,7 +14,7 @@ from agora.core.bridge import get_social_bridge
 from agora.core.config import get_settings
 from agora.core.embeddings import embed_one
 from agora.core.errors import BadRequest, Forbidden, NotFound
-from agora.core.groups import add_member, create_group, is_member, post_to_group
+from agora.core.groups import create_group, is_member, post_to_group
 from agora.core.ids import utcnow
 from agora.core.models import Group, User
 
@@ -333,7 +333,9 @@ def discuss(db: Session, viewer: User, status_id: str) -> dict[str, Any]:
         post_to_group(db, group.id, f"Discussing this post: {status.get('url') or status_id}", topic="post")
         created = True
     elif not is_member(db, d.group_id, viewer.id):
-        add_member(db, d.group_id, viewer.id)
+        from agora.modules.groups import api as gapi
+
+        gapi.admit(db, d.group_id, viewer.id, via="system", by_user_id=d.created_by, chosen=False, self_join=True)
     return {"group_id": d.group_id, "status_id": status_id, "created": created}
 
 

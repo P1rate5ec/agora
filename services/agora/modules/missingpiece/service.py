@@ -5,6 +5,7 @@ import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -290,16 +291,31 @@ def connect_data(db: Session, request_id: str, author_id: str, helper_id: str) -
             "message": f"Re: {req.title}. You offered to help; I'd like to connect." + (f" Your note: {ping.note}" if ping.note else "")}
 
 
+def groups_api():
+    try:
+        from agora.modules.groups import api
+    except ImportError as exc:  # fail closed: nobody joins a group without its own checks
+        raise HTTPException(status_code=503, detail="groups are unavailable; try again later") from exc
+    return api
+
+
 def invite_to_group(db: Session, request_id: str, author_id: str, helper_id: str, group_id: str) -> dict:
     req = _own(db, request_id, author_id)
     _helper_ping(db, req, helper_id)
     groups.require_group_admin(db, group_id, author_id)
     if is_blocked(db, author_id, helper_id):
         raise Forbidden("blocked")
-    groups.add_member(db, group_id, helper_id)
+    gapi = groups_api()
+    from agora.modules.moderation import api as mod
+
+    if mod.is_minor(db, helper_id):  # younger members are never added by someone else: they accept an invite (N2)
+        gapi.check_newcomer(db, group_id, helper_id, author_id)
+        gapi.offer_invite(db, group_id, helper_id, author_id)
+        return {"group_id": group_id, "user_id": helper_id, "status": "invited"}
+    gapi.admit(db, group_id, helper_id, via="added", by_user_id=author_id)
     notify(db, helper_id, "missingpiece.invited", "You were added to a group", req.title,
            {"request_id": req.id, "group_id": group_id})
-    return {"group_id": group_id, "user_id": helper_id}
+    return {"group_id": group_id, "user_id": helper_id, "status": "member"}
 
 
 def close_request(db: Session, request_id: str, author_id: str, helper_id: str | None = None, note: str = "") -> MPRequest:

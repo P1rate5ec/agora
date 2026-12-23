@@ -41,16 +41,26 @@ def start_group_interview(db: Session, group_id: str, newcomer_id: str, admin_id
     """Open a private interview channel. Nobody is put in it without consent (third-pass audit N2): a newcomer who
     asked to join (pending join request) is added; anyone else gets an invite they must accept. Younger members of
     the group are invited, never added. An unsolicited invite needs `may_reach` between the admin and the newcomer.
-    With a younger newcomer, other members are only invited and only if they may reach the newcomer."""
+    With a younger newcomer, other members are only invited and only if they may reach the newcomer.
+    One open interview per newcomer and group: asking again returns the open one (never a second chat channel), or
+    says it is already open when another admin started it and this one is not in it."""
     groups.require_group_admin(db, group_id, admin_id)
     if db.get(User, newcomer_id) is None:
         raise NotFound("user not found")
+    gapi = _groups_api()
+    gapi.lock_group(db, group_id)  # two clicks, or two admins, open one interview: the second sees the first
     if groups.is_member(db, group_id, newcomer_id):
         raise Conflict("already a member")
     members = groups.member_ids(db, group_id, humans_only=True)
     if any(_blocked(db, m, newcomer_id) for m in members):
         raise Forbidden("cannot interview this user")
-    gapi = _groups_api()
+    # someone who could not be admitted (archived group, ban, unreachable, no free seat) is not interviewed for it
+    gapi.check_newcomer(db, group_id, newcomer_id, admin_id)
+    running = open_interview(db, group_id, newcomer_id)
+    if running is not None:
+        if admin_id in (running.participant_ids or []):
+            return running
+        raise Conflict("an interview with this person is already open")
     asked = gapi.has_pending_join_request(db, group_id, newcomer_id)
     if not asked and not _may_reach(db, admin_id, newcomer_id):
         raise Forbidden("cannot interview this user")
@@ -87,23 +97,32 @@ def start_group_interview(db: Session, group_id: str, newcomer_id: str, admin_id
     return iv
 
 
+def open_interview(db: Session, group_id: str, newcomer_id: str) -> Interview | None:
+    return db.execute(select(Interview).where(
+        Interview.kind == "group", Interview.group_id == group_id, Interview.newcomer_id == newcomer_id,
+        Interview.status == "open").order_by(Interview.created_at).limit(1)).scalar_one_or_none()
+
+
 def decide_group_interview(db: Session, interview_id: str, admin_id: str, admit: bool) -> Interview:
     iv = db.get(Interview, interview_id)
     if iv is None or iv.kind != "group" or not iv.group_id:
         raise NotFound("interview not found")
     groups.require_group_admin(db, iv.group_id, admin_id)
+    gapi = _groups_api()
+    gapi.lock_group(db, iv.group_id)
+    db.refresh(iv)  # another admin may have decided while we waited for the lock
     if iv.decision:
         raise Conflict("already decided")
-    if admit and iv.newcomer_id:
+    if admit and iv.newcomer_id and not groups.is_member(db, iv.group_id, iv.newcomer_id):
         consented = bool(iv.interview_group_id and groups.is_member(db, iv.interview_group_id, iv.newcomer_id)) \
-            or _groups_api().has_pending_join_request(db, iv.group_id, iv.newcomer_id)
+            or gapi.has_pending_join_request(db, iv.group_id, iv.newcomer_id)
         if not consented:
             raise Conflict("the newcomer has not accepted the interview invitation yet")
+    if iv.newcomer_id:
+        # The join request screen's own decision: same checks, and the open join request is answered with it.
+        gapi.decide_newcomer(db, iv.group_id, iv.newcomer_id, admin_id, admit)
     iv.decision = "admitted" if admit else "declined"
     iv.status = "closed"
-    if admit and iv.newcomer_id:
-        groups.add_member(db, iv.group_id, iv.newcomer_id)
-        _groups_api().record_origin(db, iv.group_id, iv.newcomer_id, "join_request", admin_id, True)
     if iv.newcomer_id:
         notify(db, iv.newcomer_id, "group_interview_decision",
                "You were admitted" if admit else "Interview result",

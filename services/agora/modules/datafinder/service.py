@@ -208,9 +208,14 @@ def decide(db: Session, request_id: str, user_id: str, reveal: bool) -> dict:
         return _group_view(db, r)
     r.status = "revealed"
     c = db.get(DataCard, r.card_id)
-    conv = core_groups.create_group(db, f"Data: {c.modality if c else 'dataset'}"[:200], user_id, [r.searcher_id],
+    from agora.modules.groups import api as gapi
+
+    conv = core_groups.create_group(db, f"Data: {c.modality if c else 'dataset'}"[:200], user_id, [],
                                     description="Private conversation opened from Who Has This Data?",
                                     kind="datafinder_conversation", meta={"datafinder_request_id": r.id})
+    gapi.record_origin(db, conv.id, user_id, "created", user_id, True)
+    # the searcher asked for this conversation; blocks and account standing are checked as for any newcomer
+    gapi.admit(db, conv.id, r.searcher_id, via="request", by_user_id=user_id)
     r.conversation_group_id = conv.id
     db.flush()
     notify(db, r.searcher_id, "datafinder.revealed", "A group revealed itself for your data request",

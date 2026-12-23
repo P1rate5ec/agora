@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -50,6 +51,14 @@ def _may_join(db: Session, group_id: str, user_id: str) -> bool:
     return all(mod.may_reach(db, user_id, m) for m in humans if m != user_id)
 
 
+def _admit(db: Session, room: PaperRoom, user_id: str) -> None:
+    """The person walks in on their own: the groups module checks everything (archived, ban, blocks, a free seat).
+    Not counted as `chosen` for the rule for younger members, as before."""
+    from agora.modules.groups import api as gapi
+
+    gapi.admit(db, room.group_id, user_id, via="system", by_user_id=room.created_by, chosen=False, self_join=True)
+
+
 def _find_existing(db: Session, ids: list[tuple[str, str]], user_id: str, audience: str) -> PaperRoom | None:
     conds = []
     for col, val in ids:
@@ -61,7 +70,10 @@ def _find_existing(db: Session, ids: list[tuple[str, str]], user_id: str, audien
             return r
         if (audience == "network" and r.created_by in conns and not _blocked(db, user_id, r.created_by)
                 and _may_join(db, r.group_id, user_id)):
-            groups.add_member(db, r.group_id, user_id)
+            try:
+                _admit(db, r, user_id)
+            except HTTPException:  # archived or full: this person gets a room of their own instead
+                continue
             return r
     return None
 
@@ -169,7 +181,7 @@ def join_room(db: Session, room_id: str, user_id: str) -> PaperRoom:
                and _may_join(db, room.group_id, user_id))
     if not allowed:
         raise NotFound("paper room not found")
-    groups.add_member(db, room.group_id, user_id)
+    _admit(db, room, user_id)
     return room
 
 

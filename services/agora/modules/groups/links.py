@@ -162,35 +162,35 @@ def preview(db: Session, token: str, viewer_id: str) -> dict[str, Any]:
 def accept(db: Session, token: str, user_id: str) -> dict[str, Any]:
     """Redeem a link: the holder becomes a member. Order matters: lock the group, run every check, then take one use
     with a conditional UPDATE, then add the member. Any failure rolls the use back with the transaction."""
-    from .service import _check_capacity, _lock_group
+    from . import admission
 
     link = _from_token(db, token)
     group = db.get(Group, link.group_id)
     if group is None or group.status == "archived" or not _shown(group):
         raise Conflict("this invite link no longer works")
     user = db.get(User, user_id)
-    if user is None or user.status != "active":
+    if user is None:
         raise NotFound("user not found")
     if user.is_agent:
         raise Forbidden("AI agents cannot use invite links; a human must invite them")
-    _lock_group(db, group.id)
+    group = admission.lock(db, group.id)
+    db.refresh(link)
     status = link_status(link)
     if status != "active":
         raise Conflict(f"this invite link is {status.replace('_', ' ')}")
     if core.is_member(db, group.id, user_id):
         raise Conflict("already a member")
-    if (states.was_removed(db, group.id, user_id)  # removed or banned: only an admin's own step re-admits (N14)
-            or states.blocked_with_a_member(db, group.id, user_id)):
-        raise Forbidden(NOT_USABLE)  # same answer for a ban, a removal and a block: never reveal which member
-    _check_capacity(db, group)
+    try:  # before the use is taken; `admit` runs the same checks again under the same lock
+        admission.check(db, group, user_id, self_join=True)
+    except Forbidden as exc:  # one answer for a ban, a removal and a block: never reveal which member
+        raise Forbidden(NOT_USABLE) from exc
     took = db.execute(update(GroupInviteLink).where(
         GroupInviteLink.id == link.id, GroupInviteLink.revoked_at.is_(None),
         GroupInviteLink.uses < GroupInviteLink.max_uses, GroupInviteLink.expires_at > utcnow(),
     ).values(uses=GroupInviteLink.uses + 1).execution_options(synchronize_session=False)).rowcount
     if took != 1:
         raise Conflict("this invite link is used up")
-    core.add_member(db, group.id, user_id)
-    states.record_join(db, group.id, user_id, "invite", by_user_id=link.created_by, link_id=link.id)
+    admission.admit(db, group.id, user_id, via="invite", by_user_id=link.created_by, link_id=link.id, self_join=True)
     db.refresh(link)
     events.publish(db, "group.joined_via_link", {"group_id": group.id, "user_id": user_id, "link_id": link.id,
                                                   "invited_by": link.created_by})

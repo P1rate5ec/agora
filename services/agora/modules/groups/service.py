@@ -60,7 +60,12 @@ def _check_text_ok(*texts: str) -> None:
 
 
 def max_members(group: Group) -> int:
-    return int((group.meta or {}).get("max_members", DEFAULT_MAX_MEMBERS))
+    """The group's own limit; without one, 12 for study groups and the hard limit for groups a feature opened (paper
+    rooms, post discussions, councils, teams), which never had a size of their own."""
+    from .origin import owner_module
+
+    default = DEFAULT_MAX_MEMBERS if owner_module(group.kind) == "groups" else HARD_MAX_MEMBERS
+    return int((group.meta or {}).get("max_members", default))
 
 
 def active_group(db: Session, group_id: str) -> Group:
@@ -249,18 +254,15 @@ def _invite_for(db: Session, invite_id: str, actor_id: str) -> GroupInvite:
 
 
 def accept_invite(db: Session, invite_id: str, actor_id: str) -> GroupInvite:
+    from . import admission
+
     inv = _invite_for(db, invite_id, actor_id)
-    group = active_group(db, inv.group_id)
-    states.refuse_if_banned(db, group.id, inv.user_id)
-    if states.was_removed(db, group.id, inv.user_id) and _active_role(db, group.id, inv.invited_by) != "admin":
-        raise Forbidden("only a group admin can invite back someone who was removed")
-    if ms.blocked_by_a_member(db, group.id, inv.user_id):
-        raise Forbidden(NOT_POSSIBLE)
-    _check_capacity(db, group)
-    core.add_member(db, group.id, inv.user_id)
-    # the member record moves to "member": this also lifts an earlier removal (an admin invited them back)
-    states.record_join(db, group.id, inv.user_id, "invite", by_user_id=inv.invited_by)
-    inv.status, inv.decided_at = "accepted", utcnow()
+    admission.lock(db, inv.group_id)
+    db.refresh(inv)  # it may have been revoked or answered while we waited for the lock
+    if inv.status != "pending":
+        raise Conflict(f"invite already {inv.status}")
+    # joining also lifts an earlier removal, when it was an admin who invited them back
+    admission.admit(db, inv.group_id, inv.user_id, via="invite", by_user_id=inv.invited_by)
     return inv
 
 
@@ -300,9 +302,10 @@ def request_join(db: Session, group_id: str, user_id: str, note: str = "") -> Gr
         GroupJoinRequest.status == "pending")).scalar_one_or_none()
     if existing:
         return existing
-    last_no = db.execute(select(GroupJoinRequest.created_at).where(
+    # counted from the decline itself (the row's last change): an interview can take days, and must not eat the wait
+    last_no = db.execute(select(GroupJoinRequest.updated_at).where(
         GroupJoinRequest.group_id == group_id, GroupJoinRequest.user_id == user_id,
-        GroupJoinRequest.status == "declined").order_by(GroupJoinRequest.created_at.desc()).limit(1)).scalar()
+        GroupJoinRequest.status == "declined").order_by(GroupJoinRequest.updated_at.desc()).limit(1)).scalar()
     if last_no is not None and ms._aware(last_no) > utcnow() - JOIN_RETRY_AFTER:
         raise Conflict("your last request to join was declined; you can ask again later")
     req = GroupJoinRequest(group_id=group_id, user_id=user_id, note=note[:500])
@@ -328,23 +331,18 @@ def list_join_requests(db: Session, group_id: str) -> list[dict[str, Any]]:
 
 
 def decide_join(db: Session, group_id: str, request_id: str, admin_id: str, approve: bool) -> GroupJoinRequest:
+    from . import admission
+
     req = db.get(GroupJoinRequest, request_id)
     if req is None or req.group_id != group_id:
         raise NotFound("request not found")
+    group = admission.lock(db, group_id)
+    db.refresh(req)  # another admin, or the interview, may have decided while we waited for the lock
     if req.status != "pending":
         raise Conflict(f"request already {req.status}")
-    group = active_group(db, group_id)
+    admission.decide(db, group_id, req.user_id, admin_id, approve)  # approval replaces the connection requirement
     if approve:
-        _check_pair(db, admin_id, req.user_id)
-        states.refuse_if_banned(db, group_id, req.user_id)
-        if ms.blocked_by_a_member(db, group_id, req.user_id):
-            raise Forbidden(NOT_POSSIBLE)
-        _check_capacity(db, group)
-        core.add_member(db, group_id, req.user_id)  # admin approval replaces the connection requirement
-        # an admin letting a removed member back in: the record moves from "removed" to "member"
-        states.record_join(db, group_id, req.user_id, "request", by_user_id=admin_id)
         notify(db, req.user_id, "group_join_approved", f"You joined {group.name}", "", {"group_id": group_id})
-    req.status, req.decided_by = ("approved" if approve else "declined"), admin_id
     return req
 
 

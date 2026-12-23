@@ -12,6 +12,17 @@ AI policy, archiving, signed invite links, membership states, bans and the publi
 - AI agents cannot create, invite, request, accept for themselves, or be admins. An agent invite is accepted by its owner. `humans_only` removes agents at once.
 - Every route checks membership/admin; archived groups are read-only.
 
+## One door in (`admission.py`)
+Every path that adds someone to an existing group ends in `admission.admit`: join requests, group interviews, invites,
+invite links, `admit_member` votes, Missing Piece and team invites, co-op councils, paper rooms, post discussions, AI
+rooms, the group assistant and data conversations. Under the group row lock it checks: not archived, reachable
+(`moderation.api.is_reachable`), not banned, a removal only lifted by a current admin, blocks, a free seat. It then
+records the provenance and closes the person's open join request and invites. Other modules call `api.admit(...)`,
+`api.admit_or_invite(...)` (a vote about someone who did not ask), `api.check_newcomer(...)` and
+`api.decide_newcomer(...)` (the interview's yes or no), never `core.groups.add_member`: `tests/groups/test_admission_matrix.py`
+runs every path against every rule and scans the source for a caller that goes around it.
+Groups a feature opened without a size of their own count up to the hard limit (50), not 12.
+
 ## Invite links, states, discovery (Kimi M10, plan Phase 2 items 5 and 6; `links.py`, `states.py`, `discovery.py`)
 - Invite link URL `/join/<token>`, token `<link id>.<HMAC-SHA256(link id, group id, expiry)>` (24 bytes, base64url) keyed from
   `secrets_key` (or `internal_webhook_secret`). The signature is not stored; rotating the secret voids every link (kill switch).
@@ -87,7 +98,7 @@ Publishes `group.invite_link_created`, `group.joined_via_link`, `group.member_ba
 - Someone a current member blocked cannot be invited, cannot ask to join (404) and cannot be approved; invite links
   refuse a block in either direction (no admin looks at a link join). Members who blocked each other (either way)
   are left out of each other's member list.
-- A declined join request can be repeated after 7 days.
+- A declined join request can be repeated 7 days after the decline (also when a group interview ended in the decline).
 - More `api.py`: `membership_origin`, `offer_invite` (pending invite without the connection rule, for AI rooms and
   interviews), `record_origin` (also accepts the older via names direct and join_request), `is_removed` (removed or
   banned), `blocked_by_a_member`, `has_pending_join_request`.
