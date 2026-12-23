@@ -69,10 +69,10 @@ class BTCPayProvider:
             if self._client is None:
                 client.close()
 
-    def _get(self, path: str) -> dict | None:
+    def _get(self, path: str, params: dict[str, str] | None = None) -> dict | list | None:
         client = self._client or httpx.Client(timeout=20)
         try:
-            r = client.get(f"{self._base}{path}", headers={"Authorization": f"token {self._key}"})
+            r = client.get(f"{self._base}{path}", params=params, headers={"Authorization": f"token {self._key}"})
             if r.status_code == 404:
                 return None
             r.raise_for_status()
@@ -83,7 +83,8 @@ class BTCPayProvider:
 
     def retrieve_checkout(self, provider_ref: str) -> WebhookEvent | None:
         """GET the invoice (audit C5). "Settled" -> paid; "Expired"/"Invalid" -> expired; else None.
-        The amount is left out on purpose: the checkout's stored amount is the one credited (as for the webhook)."""
+        The amount is left out on purpose: the checkout's stored amount is the one credited (as for the webhook).
+        An invoice stays "Settled" after a refund, so the store's refunds are looked up too (`_refund_hold`)."""
         if not provider_ref or not provider_ref.replace("-", "").replace("_", "").isalnum():
             return None
         obj = self._get(f"/api/v1/stores/{self.store_id}/invoices/{provider_ref}")
@@ -93,10 +94,27 @@ class BTCPayProvider:
         checkout_id = meta.get("agora_checkout_id") or meta.get("orderId", "")
         status = str(obj.get("status", ""))
         if status == "Settled":
-            return WebhookEvent(kind="paid", provider_ref=provider_ref, checkout_id=checkout_id, raw_type="retrieve")
+            return WebhookEvent(kind="paid", provider_ref=provider_ref, checkout_id=checkout_id, raw_type="retrieve",
+                                hold=self._refund_hold(provider_ref))
         if status in ("Expired", "Invalid"):
             return WebhookEvent(kind="expired", provider_ref=provider_ref, checkout_id=checkout_id, raw_type="retrieve")
         return None
+
+    def _refund_hold(self, invoice_id: str) -> str:
+        """Why a settled invoice must wait for staff, or "". BTCPay refunds an invoice by creating a pull payment named
+        "Refund <invoice id>" (the API key needs `btcpay.store.canmanagepullpayments` to list them). It may be in
+        another currency than the invoice and may be unclaimed, so its amount is never applied automatically."""
+        try:
+            pulls = self._get(f"/api/v1/stores/{self.store_id}/pull-payments", {"includeArchived": "true"})
+        except httpx.HTTPStatusError as exc:
+            if exc.response.status_code in (401, 403):
+                return "refund_state_unknown"  # the key may not look: do not guess
+            raise
+        if not isinstance(pulls, list):
+            return "refund_state_unknown"
+        if any(invoice_id in f"{p.get('name') or ''} {p.get('description') or ''}" for p in pulls):
+            return "refunded_at_provider"
+        return ""
 
     def create_checkout(self, *, checkout_id: str, amount_minor: int, currency: str, description: str,
                         success_url: str, cancel_url: str, metadata: dict[str, str]) -> CheckoutResult:

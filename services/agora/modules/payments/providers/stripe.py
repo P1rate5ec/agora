@@ -20,6 +20,7 @@ TOLERANCE_SECONDS = 300
 _PAID = {"checkout.session.completed", "checkout.session.async_payment_succeeded"}
 _EXPIRED = {"checkout.session.expired", "checkout.session.async_payment_failed"}
 _REFUNDED = {"charge.refunded"}
+_DISPUTE_KEPT = {"won", "warning_closed"}  # the only dispute outcomes that leave the whole payment with the merchant
 
 
 def compute_signature(secret: str, timestamp: int, body: bytes) -> str:
@@ -75,10 +76,10 @@ class StripeProvider:
             if self._client is None:
                 client.close()
 
-    def _get(self, path: str) -> dict | None:
+    def _get(self, path: str, params: dict[str, str] | None = None) -> dict | None:
         client = self._client or httpx.Client(timeout=20)
         try:
-            r = client.get(f"{self._base}{path}", headers={"Authorization": f"Bearer {self._key}"})
+            r = client.get(f"{self._base}{path}", params=params, headers={"Authorization": f"Bearer {self._key}"})
             if r.status_code == 404:
                 return None
             r.raise_for_status()
@@ -88,21 +89,50 @@ class StripeProvider:
                 client.close()
 
     def retrieve_checkout(self, provider_ref: str) -> WebhookEvent | None:
-        """GET /v1/checkout/sessions/{id} (audit C5). "complete" + paid -> paid; "expired" -> expired; else None."""
+        """GET /v1/checkout/sessions/{id} (audit C5). "complete" + paid -> paid; "expired" -> expired; else None.
+
+        A session stays "complete"/"paid" after its money went back, so the PaymentIntent's latest charge is expanded in
+        the same call (docs.stripe.com/expand) and its refunds and disputes are reported with the answer."""
         if not provider_ref.startswith("cs_") or not provider_ref.replace("_", "").isalnum():
             return None  # never build a path from anything that is not a Checkout Session id
-        obj = self._get(f"/v1/checkout/sessions/{provider_ref}")
+        obj = self._get(f"/v1/checkout/sessions/{provider_ref}", {"expand[]": "payment_intent.latest_charge"})
         if not isinstance(obj, dict):
             return None
         checkout_id = obj.get("client_reference_id") or (obj.get("metadata") or {}).get("agora_checkout_id", "")
         if obj.get("status") == "complete" and obj.get("payment_status") in ("paid", "no_payment_required"):
+            refunded, hold = self._money_returned(obj)
             return WebhookEvent(kind="paid", provider_ref=obj.get("id", provider_ref), checkout_id=checkout_id,
                                 amount_minor=obj.get("amount_total"), currency=(obj.get("currency") or "").upper(),
-                                raw_type="retrieve")
+                                raw_type="retrieve", refunded_minor=refunded, hold=hold)
         if obj.get("status") == "expired":
             return WebhookEvent(kind="expired", provider_ref=obj.get("id", provider_ref), checkout_id=checkout_id,
                                 raw_type="retrieve")
         return None
+
+    def _money_returned(self, session: dict) -> tuple[int, str]:
+        """(cumulative amount refunded, reason to hold for staff) for a paid session. Anything unclear is held.
+
+        `amount_refunded` on the Charge is cumulative and covers partial refunds. `disputed` stays true after a dispute
+        closes, so the disputes themselves say whether the payment was kept."""
+        if session.get("payment_status") == "no_payment_required":
+            return 0, ""
+        intent = session.get("payment_intent")
+        charge = intent.get("latest_charge") if isinstance(intent, dict) else None
+        if not isinstance(charge, dict) or charge.get("status") != "succeeded" or not charge.get("id"):
+            return 0, "refund_state_unknown"
+        refunded = charge.get("amount_refunded")
+        if type(refunded) is not int or refunded < 0:
+            return 0, "refund_state_unknown"
+        if refunded and charge.get("currency") != session.get("currency"):
+            return 0, "refunded_at_provider"  # refunded in another currency than the top-up: never converted here
+        if charge.get("refunded") is True and refunded == 0:
+            return 0, "refund_state_unknown"
+        if charge.get("disputed") is not False:
+            found = self._get("/v1/disputes", {"charge": str(charge["id"]), "limit": "100"}) or {}
+            disputes = found.get("data") or []
+            if not disputes or found.get("has_more") or any(d.get("status") not in _DISPUTE_KEPT for d in disputes):
+                return refunded, "disputed"
+        return refunded, ""
 
     def create_checkout(self, *, checkout_id: str, amount_minor: int, currency: str, description: str,
                         success_url: str, cancel_url: str, metadata: dict[str, str]) -> CheckoutResult:

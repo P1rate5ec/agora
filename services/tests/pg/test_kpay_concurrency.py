@@ -254,3 +254,31 @@ def test_parallel_reconcile_and_late_webhook_credit_once(db):
     with session_factory()() as s:
         assert s.get(Checkout, c["checkout_id"]).status == "paid"
         assert reconcile.reconcile_pending(s)["checked"] == 0
+
+
+def test_two_reconcile_workers_share_the_queue_and_settle_each_checkout_once(db, monkeypatch):
+    from datetime import timedelta
+
+    from agora.core.ids import utcnow
+    from agora.jobs import JOB_SESSION_KEY, JobContext
+    from agora.modules.payments import reconcile
+
+    (w,) = _wallets(db, 1)
+    fake = get_provider("fake")
+    for _ in range(12):
+        c = db.get(Checkout, co.create_checkout(db, w, "u0", 100, "card")["checkout_id"])
+        c.created_at = utcnow() - timedelta(hours=1)
+        fake.checkouts[c.provider_ref].update(state="paid", refunded_minor=40)
+    db.commit()
+    asked: list[str] = []
+    real = fake.retrieve_checkout
+    monkeypatch.setattr(fake, "retrieve_checkout", lambda ref: asked.append(ref) or real(ref))
+
+    def work(s, i):
+        s.info[JOB_SESSION_KEY] = JobContext("payments.reconcile_checkouts")  # commits per item, like the worker
+        return reconcile.reconcile_pending(s)
+
+    out = _race(2, work)
+    assert all(isinstance(o, dict) and "error" not in o for o in out), out
+    assert sum(o["checked"] for o in out) == 12 and len(asked) == len(set(asked)) == 12  # nobody asked twice
+    assert _bal(w) == 12 * 60 and _count(LedgerTransaction, LedgerTransaction.kind == "credit") == 12

@@ -88,7 +88,19 @@ minutes and younger than 4 days (`PaymentProvider.retrieve_checkout`: Stripe `GE
 BTCPay `GET .../invoices/{id}`; mocked-HTTP tests only, never run against a real account). A "paid" or "expired"
 answer is stored as an inbox row (`event_id = reconcile:<checkout>:<kind>`, `raw_type = reconcile`) and applied
 through the same idempotent path as a webhook, so a late real webhook posts nothing twice and an amount or
-currency that differs is `held` for staff. A provider error affects only that checkout and is retried next run.
+currency that differs is `held` for staff. A provider error affects only that checkout and is retried on a later run.
+- **Fair and bounded:** at most 100 checkouts per run, never-checked first, then the longest-waiting
+  (`payments_checkouts.reconciled_at`, stamped and committed before the provider call). Two workers never ask about the
+  same checkout from the same list.
+- **Money that already went back:** a paid Stripe session stays "paid" after a refund, so its payment intent's latest
+  charge is read in the same call. `amount_refunded` (cumulative, partial refunds included) is debited right after the
+  credit, as an inbox row `reconcile:<checkout>:refunded`: the same end state as both webhooks. A dispute that is not
+  `won`/`warning_closed` is held (`disputed`); a missing or unreadable charge is held (`refund_state_unknown`).
+  A BTCPay invoice stays `Settled` after a refund, so the store's pull payments are searched for it and a refunded
+  invoice is held (`refunded_at_provider`, no automatic amount: it may be in another currency or unclaimed). The BTCPay
+  API key needs `btcpay.store.canmanagepullpayments` for this; without it every repaired invoice is held.
+- **Staff retry** of a held reconciliation asks the provider again and settles on the new answer. While one is held as
+  disputed or refunded, a late "paid" webhook is held too.
 
 ### Stand-in provider (DEF-002)
 `/webhooks/fake` answers 404 outside dev/test. Outside dev/test the stand-in also never signs with the public

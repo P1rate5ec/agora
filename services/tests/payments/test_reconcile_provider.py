@@ -166,7 +166,10 @@ def test_stripe_retrieve_shapes():
 
 def test_btcpay_retrieve_shapes():
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.headers["authorization"] == "token k" and "/stores/store1/invoices/" in request.url.path
+        assert request.headers["authorization"] == "token k"
+        if request.url.path == "/api/v1/stores/store1/pull-payments":
+            return httpx.Response(200, json=[])  # no refunds
+        assert "/stores/store1/invoices/" in request.url.path
         iid = request.url.path.rsplit("/", 1)[-1]
         if iid == "gone":
             return httpx.Response(404)

@@ -57,7 +57,7 @@ class FakeProvider:
             return None
         return WebhookEvent(kind=c["state"], provider_ref=provider_ref, checkout_id=c["checkout_id"],
                             amount_minor=c.get("paid_minor", c["amount_minor"]), currency=c["currency"],
-                            raw_type="retrieve")
+                            raw_type="retrieve", refunded_minor=c.get("refunded_minor", 0), hold=c.get("hold", ""))
 
     def refund(self, *, provider_ref: str, amount_minor: int | None = None) -> str:
         self.refunds.append({"ref": provider_ref, "amount_minor": amount_minor})
