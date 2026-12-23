@@ -12,6 +12,7 @@ import 'errors.dart';
 import 'loader.dart';
 import 'parts.dart';
 import 'safety_menu.dart';
+import 'why_this_post.dart';
 
 /// Why a feed call failed, in plain words (a lost feed connection says where to connect it again).
 String feedError(Object e) {
@@ -48,7 +49,8 @@ Future<bool> ensureFeedToken(BuildContext context) async {
 /// One feed post: author, time, audience, the body (folded behind its content warning), photos, and reply, like,
 /// repost and save, with everything else in the More menu. Actions show at once and go back when the server refuses.
 class PostTile extends StatefulWidget {
-  const PostTile({super.key, required this.post, this.detail = false, this.onRemoved, this.onBlocked, this.onReplied});
+  const PostTile({super.key, required this.post, this.detail = false, this.onRemoved, this.onBlocked, this.onReplied,
+    this.feedback, this.onFeedback});
 
   final FeedStatus post;
 
@@ -57,6 +59,11 @@ class PostTile extends StatefulWidget {
   final VoidCallback? onRemoved;
   final VoidCallback? onBlocked;
   final VoidCallback? onReplied;
+
+  /// What this member told For you about the post (`less`, `more` or nothing). The list keeps it: a tile that scrolls
+  /// away is thrown away. Without [onFeedback] the post does not say why it is here.
+  final String? feedback;
+  final ValueChanged<String?>? onFeedback;
 
   @override
   State<PostTile> createState() => _PostTileState();
@@ -213,6 +220,8 @@ class _PostTileState extends State<PostTile> {
   @override
   Widget build(BuildContext context) {
     final s = widget.post;
+    final onFeedback = widget.onFeedback;
+    if (widget.feedback == 'less' && onFeedback != null) return LessNote(postId: s.id, onUndo: () => onFeedback(null));
     final theme = Theme.of(context);
     final muted = theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final author = s.authorUserId;
@@ -259,6 +268,8 @@ class _PostTileState extends State<PostTile> {
               if (s.mine) const PopupMenuItem(value: 'delete', child: Text('Delete post')),
             ]),
           ]),
+          if (s.why case final why? when onFeedback != null && !s.mine && !widget.detail)
+            WhyThisPost(post: s, why: why, feedback: widget.feedback, onFeedback: onFeedback),
         ])));
   }
 }

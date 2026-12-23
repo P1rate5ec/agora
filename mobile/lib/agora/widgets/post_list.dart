@@ -12,7 +12,8 @@ typedef PostPage = Future<FeedTimeline> Function(String? cursor);
 
 /// Posts page by page: loading, error with retry, empty, and more as the reader nears the end.
 class PostList extends StatefulWidget {
-  const PostList({super.key, required this.load, required this.empty, this.header = const [], this.notLinked});
+  const PostList({super.key, required this.load, required this.empty, this.header = const [], this.notLinked,
+    this.note, this.aside});
 
   final PostPage load;
 
@@ -21,6 +22,12 @@ class PostList extends StatefulWidget {
 
   /// Rows above the posts (they stay while the list loads or fails).
   final List<Widget> header;
+
+  /// A line under the header about the list itself, once it is in.
+  final Widget? Function(FeedTimeline first)? note;
+
+  /// Something else to look at, after the first few posts (or after the last, when there are fewer).
+  final Widget? aside;
 
   /// Shown instead of everything until the member connects their feed.
   final Widget Function(Future<void> Function() reload)? notLinked;
@@ -35,6 +42,8 @@ class PostListState extends State<PostList> {
 
   /// Just written: on top until the server's list has them (the feed adds new posts a moment later).
   final List<FeedStatus> _fresh = [];
+  /// Post id -> less | more (For you).
+  final Map<String, String?> _feedback = {};
   String? _next;
   Object? _error;
   Object? _moreError;
@@ -54,7 +63,7 @@ class PostListState extends State<PostList> {
 
   /// Starts over with another source (Home's tabs).
   void restart() {
-    setState(() { _first = null; _items = const []; _fresh.clear(); _next = null; });
+    setState(() { _first = null; _items = const []; _fresh.clear(); _feedback.clear(); _next = null; });
     reload();
   }
 
@@ -106,6 +115,8 @@ class PostListState extends State<PostList> {
     _fresh.removeWhere(gone);
   });
 
+  static const _asideAfter = 3;
+
   bool _onScroll(ScrollNotification n) {
     if (n.metrics.axis == Axis.vertical && n.metrics.extentAfter < 600 && _moreError == null) _more();
     return false;
@@ -116,18 +127,29 @@ class PostListState extends State<PostList> {
     final first = _first;
     if (first != null && !first.feedLinked && widget.notLinked != null) return widget.notLinked!(reload);
     final items = [..._fresh, ..._items];
+    final top = [...widget.header, if (first != null) ?widget.note?.call(first)];
+    // The place of the aside: among the posts, under the "nothing yet" words, or nowhere until the first page is in.
+    final asideAt = widget.aside == null || first == null ? -1
+      : items.isEmpty ? 1 : items.length < _asideAfter ? items.length : _asideAfter;
     return NotificationListener<ScrollNotification>(onNotification: _onScroll, child: RefreshIndicator(
       onRefresh: reload,
       child: ListView.separated(
         physics: const AlwaysScrollableScrollPhysics(),
-        itemCount: widget.header.length + items.length + 1,
-        separatorBuilder: (_, i) => i < widget.header.length ? const SizedBox.shrink() : const Divider(height: 1),
+        itemCount: top.length + items.length + (asideAt < 0 ? 1 : 2),
+        separatorBuilder: (_, i) => i < top.length ? const SizedBox.shrink() : const Divider(height: 1),
         itemBuilder: (context, i) {
-          if (i < widget.header.length) return widget.header[i];
-          final n = i - widget.header.length;
+          if (i < top.length) return top[i];
+          var n = i - top.length;
+          if (n == asideAt) {
+            return Padding(key: const ValueKey('aside'), // under the last words: clear of the button
+              padding: EdgeInsets.only(bottom: items.isEmpty ? 88 : 0), child: widget.aside);
+          }
+          if (asideAt >= 0 && n > asideAt) n--;
           if (n == items.length) return _end(items.isEmpty);
           final s = items[n];
-          return PostTile(key: ValueKey(s.id), post: s, onRemoved: () => _remove((x) => x.id == s.id),
+          return PostTile(key: ValueKey(s.id), post: s, feedback: _feedback[s.id],
+            onFeedback: (kind) => setState(() => _feedback[s.id] = kind),
+            onRemoved: () => _remove((x) => x.id == s.id),
             onBlocked: () {
               _remove((x) => x.accountId == s.accountId);
               reload();

@@ -63,6 +63,18 @@ class FeedClient {
     return strOrNull(j['group_id'] ?? j['id']);
   }
 
+  /// "Show less / more like this" on For you: `less`, `more`, or null to take it back. The author is never told.
+  Future<void> feedback(String id, String? kind) => kind == null ? http.delete('${_post(id)}/feedback')
+    : http.post('${_post(id)}/feedback', body: {'kind': kind});
+
+  Future<FeedSuggestions> suggestions({int limit = 5}) async =>
+    FeedSuggestions.fromJson(obj(await http.get('$_f/suggestions', query: {'limit': limit})));
+
+  /// Which of these people the member follows (one read for all of them).
+  Future<Map<String, bool>> following(List<String> userIds) async => {
+    for (final e in obj(obj(await http.get('$_f/following', query: {'user_ids': userIds.join(',')}))['following']).entries)
+      e.key: boolean(e.value)};
+
   Future<FeedPrefs> preferences() async => FeedPrefs.fromJson(obj(await http.get('$_f/preferences')));
 
   /// [key] is `home_default`, `personalize`, `learn_from_activity` or `recommendable`.
