@@ -23,6 +23,11 @@ export function pickLang(stored: string | null | undefined, browser: string | nu
   return (browser ?? "").toLowerCase().startsWith("fr") ? "fr" : "en";
 }
 
+/** The language the server renders in: the browser's first one, as pickLang does with navigator.language. */
+export function requestLang(acceptLanguage: string | null | undefined): Lang {
+  return pickLang(null, (acceptLanguage ?? "").split(/[,;]/)[0]?.trim());
+}
+
 export function currentLang(): Lang {
   if (typeof window === "undefined") return "en";
   let stored: string | null = null;

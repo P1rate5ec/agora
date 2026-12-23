@@ -315,6 +315,10 @@ services:
       NEXT_PUBLIC_MASTODON_URL: ${PUBLIC_SCHEME}://social.${DOMAIN}
       # Post photos load from the media host (CSP img-src/media-src); without it photos are blocked in the browser.
       NEXT_PUBLIC_FEED_MEDIA_URL: ${PUBLIC_SCHEME}://media.${DOMAIN}
+      # Link previews and the sitemap name this address (web/src/lib/seo.ts).
+      AGORA_WEB_URL: ${AGORA_WEB_URL:-${PUBLIC_SCHEME}://app.${DOMAIN}}
+      # 1 = search engines may list the landing, help, privacy, terms and rules pages (nothing else, ever). Off: noindex.
+      AGORA_WEB_INDEXING: ${AGORA_WEB_INDEXING:-0}
       NEXT_PUBLIC_ORCID_SIGNIN: ${ORCID_SIGNIN:-0}  # 1 once ORCID_CLIENT_ID is a real registered client
       NEXT_PUBLIC_AGORA_MIN_AGE: ${AGORA_MIN_AGE:-18}  # same value as the API's (Terms, Privacy and in-app wording)
     cap_drop: [ALL]

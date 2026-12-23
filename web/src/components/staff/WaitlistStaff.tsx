@@ -7,6 +7,7 @@ import { ApiError } from "@/lib/api/http";
 import { useApi } from "@/lib/useApi";
 import { needsStaffStepUp } from "@/lib/auth/stepUp";
 import { StaffStepUp } from "@/components/StaffStepUp";
+import { WaitlistSending } from "./WaitlistSending";
 import { timeAgo } from "@/components/ui";
 import { EmptyState, ErrorState, Skeleton } from "@/components/kit";
 
@@ -38,6 +39,7 @@ export function WaitlistStaff() {
   return (
     <div className="stack">
       <Summary s={q.data} onReload={q.reload} />
+      {q.data.sending.limits && <WaitlistSending s={q.data.sending.limits} onDone={q.reload} />}
       <ExportForm disabled={q.data.confirmed === 0} />
       <EraseForm onDone={q.reload} />
     </div>

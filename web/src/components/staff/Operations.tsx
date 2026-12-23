@@ -6,13 +6,14 @@ import { EmptyState, Skeleton, TabPanel, Tabs } from "@/components/kit";
 import { AccessOps } from "./ops/AccessOps";
 import { AccountsOps } from "./ops/AccountsOps";
 import { AlarmOps } from "./ops/AlarmOps";
+import { CrashOps } from "./ops/CrashOps";
 import { DeliveryOps } from "./ops/DeliveryOps";
 import { SafetyOps } from "./ops/SafetyOps";
 import { useStaffRole } from "./staffKit";
 
 const TABS = [
   { id: "accounts", label: "Accounts", admin: false }, { id: "delivery", label: "Delivery", admin: true }, { id: "safety", label: "Safety", admin: true },
-  { id: "alarms", label: "Alarms", admin: true }, { id: "access", label: "Staff access", admin: false },
+  { id: "alarms", label: "Alarms", admin: true }, { id: "errors", label: "Page errors", admin: false }, { id: "access", label: "Staff access", admin: false },
 ];
 
 export function Operations() {
@@ -31,6 +32,7 @@ export function Operations() {
         {tab === "delivery" && <DeliveryOps />}
         {tab === "safety" && <SafetyOps />}
         {tab === "alarms" && <AlarmOps />}
+        {tab === "errors" && <CrashOps />}
         {tab === "access" && <AccessOps admin={admin} />}
       </TabPanel>
     </>

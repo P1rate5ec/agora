@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import { TERMS } from "@/content/legal/terms";
 import { LegalDocument } from "@/components/help/LegalDocument";
 import { PublicPage } from "@/components/help/PublicPage";
+import { publicMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Terms of Service (draft)", robots: { index: false, follow: true } };
+export function generateMetadata(): Metadata {
+  return publicMetadata({ path: "/terms", title: "Terms of Service (draft)", description: "The terms for using Agora." });
+}
 
 export default function Page() {
   return (

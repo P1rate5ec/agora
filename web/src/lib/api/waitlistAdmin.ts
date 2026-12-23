@@ -2,6 +2,14 @@
 // call, the counts included, is written to the staff audit trail with the reason given.
 import { http } from "./http";
 
+/** Whether confirmation e-mails go out, against which limits (waitlist/sending.py). */
+export interface WaitlistSendingState {
+  state: "normal" | "slowed" | "paused" | "full";
+  reason: "held_by_staff" | "refusals" | "daily_budget" | "hourly_budget" | "relay_trouble" | "long_queue" | null;
+  until: string | null; queued: number; queue_limit: number; oldest_queued_at: string | null;
+  sent_today: number; daily_budget: number; sent_this_hour: number; hourly_budget: number; refused_today: number; refusals_limit: number;
+}
+
 export interface WaitlistSummary {
   open: boolean;
   open_setting: boolean;
@@ -16,6 +24,7 @@ export interface WaitlistSummary {
   sending: {
     deferred_total: number; consecutive_deferrals: number; maybe_sent_deleted: number; refused_deleted: number;
     in_flight: number; last_failure_at: string | null; next_attempt_at: string | null;
+    limits?: WaitlistSendingState;
   };
 }
 export interface WaitlistExportRow {
@@ -26,6 +35,7 @@ export interface WaitlistExportRow {
 export const waitlistAdmin = {
   summary: () => http.get<WaitlistSummary>("/waitlist/admin/summary"),
   exportConfirmed: async (reason: string) => (await http.post<{ items: WaitlistExportRow[] }>("/waitlist/admin/export", { reason })).items,
+  setHeld: (held: boolean, reason: string) => http.post<WaitlistSendingState>("/waitlist/admin/sending", { held, reason }),
   erase: (email: string, reason: string) => http.post<{ removed: boolean }>("/waitlist/admin/erase", { email, reason }),
 };
 

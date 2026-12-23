@@ -4,8 +4,11 @@ import { publicRequest } from "./public";
 
 export type WaitlistLang = "en" | "fr";
 export interface WaitlistField { key: string; label: Record<WaitlistLang, string> }
+/** Do confirmation messages go out? slowed = later than usual, paused = not right now, full = no new sign-ups. */
+export type WaitlistSending = "normal" | "slowed" | "paused" | "full";
 export interface WaitlistStatus {
   open: boolean;
+  sending?: WaitlistSending;
   consent: { version: string; text: Record<WaitlistLang, string> };
   sender: { name: string; address: string; contact: string };
   fields: WaitlistField[];
@@ -19,11 +22,13 @@ export interface WaitlistJoin {
   consent: boolean;
   consent_version: string;
   lang: WaitlistLang;
+  /** The hidden field people leave empty (honeypot). */
+  homepage?: string;
 }
 
 export const waitlist = {
   status: () => publicRequest<WaitlistStatus>("GET", "/waitlist/status"),
-  join: (j: WaitlistJoin) => publicRequest<{ status: "check_inbox" }>("POST", "/waitlist/join", j),
+  join: (j: WaitlistJoin) => publicRequest<{ status: "check_inbox"; sending?: WaitlistSending }>("POST", "/waitlist/join", j),
   confirm: (token: string) => publicRequest<{ status: "confirmed" }>("POST", "/waitlist/confirm", { token }),
   unsubscribe: (token: string) => publicRequest<{ status: "removed" }>("POST", "/waitlist/unsubscribe", { token }),
 };

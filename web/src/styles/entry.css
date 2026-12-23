@@ -1,6 +1,11 @@
 /* Entry screens: landing + waitlist, sign-in, onboarding-free public pages (help, legal, status, contact) and 404.
    Pure CSS glow from the Dusk tokens; no images. Imported by those pages/components only. */
 
+/* A signed-in tab on its way to /home (components/waitlist/landingBoot.ts) sees the loading mark, everyone else the page. */
+.landing-leaving { display: none; }
+:root[data-landing-leaving] .landing-leaving { display: block; }
+:root[data-landing-leaving] .landing-page { display: none; }
+
 .entry { position: relative; min-height: 100dvh; display: flex; flex-direction: column; isolation: isolate; overflow-x: clip;
   padding: 0 var(--space-5); }
 .entry-glow { position: absolute; inset: 0 0 auto; height: min(900px, 120vh); z-index: -1; pointer-events: none;
@@ -61,6 +66,11 @@
 .wl-done-mark path { fill: none; stroke: var(--green); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round;
   stroke-dasharray: 48; stroke-dashoffset: 48; animation: entry-draw 520ms var(--ease-out) 150ms forwards; }
 
+.wl-note { margin: 0; padding: var(--space-3) var(--space-4); border-left: 2px solid var(--primary); background: var(--wash);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0; font-size: 14px; line-height: 1.55; }
+noscript .wl-note { margin-bottom: var(--space-4); }
+.wl-extra { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+
 /* Public pages (help, legal, status, contact) */
 .pub { min-height: 100dvh; display: flex; flex-direction: column; padding: 0 var(--space-5); }
 .pub-top { width: 100%; max-width: 920px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: var(--space-3);
@@ -93,6 +103,7 @@
 .nf h1 { margin: 0; font-size: clamp(28px, 6vw, 40px); }
 .nf p { margin: 0; color: var(--muted); max-width: 40ch; }
 .nf .row { justify-content: center; }
+.err-text { display: flex; flex-direction: column; gap: var(--space-3); align-items: center; }
 
 @media (max-width: 680px) {
   .entry, .pub { padding: 0 var(--space-4); }

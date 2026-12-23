@@ -5,6 +5,7 @@
  */
 import { NextResponse, type NextRequest } from "next/server";
 import { buildCsp, connectOriginsFromEnv, makeNonce, mediaOriginsFromEnv, staticSecurityHeaders } from "@/lib/security/headers";
+import { robotsHeader } from "@/lib/seo";
 
 export function proxy(request: NextRequest): NextResponse {
   const nonce = makeNonce();
@@ -19,6 +20,8 @@ export function proxy(request: NextRequest): NextResponse {
   const response = NextResponse.next({ request: { headers: requestHeaders } });
   response.headers.set("Content-Security-Policy", csp);
   for (const { key, value } of staticSecurityHeaders(env["NODE_ENV"] === "production")) response.headers.set(key, value);
+  const robots = robotsHeader(request.nextUrl.pathname, env);
+  if (robots) response.headers.set("X-Robots-Tag", robots);
   return response;
 }
 

@@ -3,7 +3,7 @@ import { Select } from "@/components/kit/Select";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError } from "@/lib/api/http";
-import { waitlist, type WaitlistStatus } from "@/lib/api/waitlist";
+import { waitlist, type WaitlistSending, type WaitlistStatus } from "@/lib/api/waitlist";
 import { useLang } from "@/lib/i18n";
 import { waitlistProblem, type WaitlistProblem } from "./problems";
 import { WORDS, fill } from "./wording";
@@ -26,7 +26,8 @@ export function WaitlistForm() {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<WaitlistSending | null>(null);
+  const [homepage, setHomepage] = useState("");
   const [emailHint, setEmailHint] = useState(false);
   const doneRef = useRef<HTMLHeadingElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -61,15 +62,15 @@ export function WaitlistForm() {
     setProblem(null);
     setBusy(true);
     try {
-      await waitlist.join({ email: email.trim(), field, ...(field === "other" ? { field_other: other.trim() } : {}),
-        consent: true, consent_version: status.consent.version, lang });
-      setDone(true);
+      const out = await waitlist.join({ email: email.trim(), field, ...(field === "other" ? { field_other: other.trim() } : {}),
+        consent: true, consent_version: status.consent.version, lang, ...(homepage ? { homepage } : {}) });
+      setDone(out.sending ?? "normal");
     } catch (err) {
       const code = err instanceof ApiError ? err.status : 0;
-      if (code === 409 || code === 403) {
-        setConsent(false);
-        await fetchStatus();
-        if (code === 409) fail(waitlistProblem(err, w, "join"));
+      if (code === 409 || code === 403 || code === 503) {
+        if (code !== 503) setConsent(false);
+        await fetchStatus();  // changed wording, closed or full: show what is true now
+        if (code !== 403) fail(waitlistProblem(err, w, "join"));
       } else {
         fail(waitlistProblem(err, w, "join"));  // the visitor's language, never the server's English text
       }
@@ -80,10 +81,13 @@ export function WaitlistForm() {
 
   if (load.kind === "loading") {
     return (
+      <>
+      <noscript><p className="wl-note">{w.noScript}</p></noscript>
       <SkeletonGroup label={w.loading} className="card wl-skeleton">
         {[0, 1].map((i) => <div key={i} className="wl-sk-field"><SkeletonShape width="30%" /><SkeletonShape variant="block" height={44} /></div>)}
         <SkeletonShape variant="block" height={48} width="50%" />
       </SkeletonGroup>
+      </>
     );
   }
   if (load.kind === "error") {
@@ -104,14 +108,24 @@ export function WaitlistForm() {
       </div>
     );
   }
+  if (s.sending === "full" && !done) {
+    return (
+      <div className="card stack" role="status">
+        <h3>{w.fullTitle}</h3>
+        <p className="muted">{w.full}</p>
+        <div className="row"><button type="button" className="btn" onClick={() => { setProblem(null); void fetchStatus(); }}>{w.retry}</button></div>
+      </div>
+    );
+  }
   if (done) {
+    const waits = done !== "normal";
     return (
       <div className="card stack wl-done" role="status" aria-live="polite">
         <svg className="wl-done-mark" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true"><circle cx="32" cy="32" r="29" /><path d="M19 33l9 9 17-19" /></svg>
-        <h3 ref={doneRef} tabIndex={-1}>{w.doneTitle}</h3>
-        <p>{fill(w.done, { days: s.pending_days })}</p>
+        <h3 ref={doneRef} tabIndex={-1}>{waits ? w.queuedTitle : w.doneTitle}</h3>
+        <p>{waits ? (done === "paused" ? w.pausedDone : w.slowedDone) : fill(w.done, { days: s.pending_days })}</p>
         <div className="row">
-          <button type="button" className="btn" onClick={() => { setDone(false); setEmail(""); setConsent(false); }}>{w.again}</button>
+          <button type="button" className="btn" onClick={() => { setDone(null); setEmail(""); setConsent(false); }}>{w.again}</button>
         </div>
       </div>
     );
@@ -120,6 +134,12 @@ export function WaitlistForm() {
   const describedBy = (f: Problem["field"], hint?: string) => [hint, err(f) ? "wl-problem" : ""].filter(Boolean).join(" ") || undefined;
   return (
     <form className="card stack waitlist-form" onSubmit={(e) => void submit(e, s)} noValidate aria-label={w.formName}>
+      {(s.sending === "slowed" || s.sending === "paused") && <p className="wl-note flush">{s.sending === "paused" ? w.pausedNote : w.slowedNote}</p>}
+      {/* Honeypot: off screen and out of the tab order. People never meet it; scripts that fill every field do. */}
+      <div className="wl-extra" aria-hidden="true">
+        <label htmlFor="wl-homepage">{w.leaveEmpty}</label>
+        <input id="wl-homepage" name="homepage" type="text" tabIndex={-1} autoComplete="off" value={homepage} onChange={(e) => setHomepage(e.target.value)} />
+      </div>
       <div className="field">
         <label htmlFor="wl-email">{w.email}</label>
         <input id="wl-email" ref={emailRef} type="email" value={email}

@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { PublicPage } from "@/components/help/PublicPage";
+import { publicMetadata } from "@/lib/seo";
 import { WhatsNewList } from "@/components/help/Released";
 
-export const metadata: Metadata = { title: "What's new", description: "Recent changes to Agora." };
+export function generateMetadata(): Metadata {
+  return publicMetadata({ path: "/help/whats-new", title: "What's new", description: "Recent changes to Agora." });
+}
 
 export default function WhatsNewPage() {
   return (
