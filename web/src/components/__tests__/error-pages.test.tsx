@@ -66,6 +66,21 @@ it("the root one brings its own document and works without router or providers",
   expect(html).not.toContain("Cannot read");
 });
 
+describe("after the server failed to render", () => {
+  afterEach(() => { delete window.__AGORA_CONFIG__; document.getElementById("agora-config")?.remove(); document.documentElement.removeAttribute("data-theme"); });
+  it("takes the settings and theme from the scripts that never ran, before it reports", async () => {
+    const el = document.createElement("script");
+    el.id = "agora-config";
+    el.type = "text/plain"; // jsdom must not run it either
+    el.textContent = 'window.__AGORA_CONFIG__={"apiUrl":"https://api.example.test"};';
+    document.head.append(el);
+    window.localStorage.setItem("agora.theme", "sumi");
+    render(<RootError error={boom} retry={() => {}} />);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("sumi");
+    await waitFor(() => expect(calls[0]?.[0]).toBe("https://api.example.test/v1/support/crash"));
+  });
+});
+
 describe("crash count", () => {
   it("sends the pattern and digest only, once, without the sign-in", async () => {
     setSession(devSession("u_ada"));

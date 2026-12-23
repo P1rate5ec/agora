@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { AgoraMark } from "@/components/AgoraMark";
 import { useLang } from "@/lib/i18n";
 import { digestOf, isStaleBuild } from "@/lib/crash";
+import { restorePage } from "@/lib/restorePage";
 import "@/styles/entry.css";
 
 export interface ErrorPageProps { error: unknown; retry: () => void }
@@ -20,6 +21,7 @@ export function ErrorBody({ error, retry, as: Tag = "main" }: ErrorPageProps & {
   const [lang] = useLang();
   const w = WORDS[lang];
   const digest = digestOf(error);
+  useEffect(() => { restorePage(); }, []);
   useEffect(() => {
     const before = document.title;
     document.title = `${w.title} · Agora`;

@@ -77,6 +77,12 @@ The `web` service needs `../web/Dockerfile` (owned by the web app).
 5. Put the bridge credentials into `.env` (`ZULIP_BOT_*`, `MASTODON_ADMIN_TOKEN`) and `docker compose up -d api`.
 6. Smoke test: sign up through `app.DOMAIN`, confirm the account module created Zulip and Mastodon users.
 
+## Search engines and shared links
+Nothing is indexed by default: every page says noindex. `AGORA_WEB_INDEXING=1` in `.env` (then recreate `web`) lets search
+engines list the landing, help, privacy, terms and rules pages and turns the sitemap on; all other pages stay noindex.
+Shared links show a title, a description and `web/public/share/agora-1200x630.png` either way. After a deploy check
+`curl -sI https://app.DOMAIN/ | grep -i x-robots-tag` (present = not indexed) and `curl -sI https://DOMAIN/` (301 to app.).
+
 ## Sign-in limits per address
 `id.DOMAIN` goes Caddy -> `engine-edge` (nginx, :8083) -> Keycloak. Keycloak locks an account after repeated wrong
 passwords; the edge limits how much one address (IPv6: one /64) can send, over all accounts. Budgets and the reasoning
