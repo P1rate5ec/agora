@@ -1,7 +1,7 @@
 "use client";
 import { lazy, Suspense, useState } from "react";
-import { notifications, profile } from "@/lib/api";
-import { useApi } from "@/lib/useApi";
+import { matching, notifications, profile } from "@/lib/api";
+import { useApi, useQuery } from "@/lib/useApi";
 import { Async } from "@/components/ui";
 import { FeedLinkCard } from "@/components/FeedLink";
 import { FeedSettingsSection } from "@/components/feed/FeedSettings";
@@ -13,6 +13,7 @@ import { LanguageSection } from "@/components/a11y/LanguageSection";
 import { SecuritySection } from "@/components/security/SecuritySection";
 import { SafetySection } from "@/components/safety/SafetySection";
 import { NotificationExtrasSection } from "@/components/notifications/NotificationControls";
+import { NewFitCard } from "@/components/notifications/NewFitCard";
 import { PrivacyCheckup } from "@/components/privacy/PrivacyCheckup";
 import { RecognitionCard } from "@/components/privacy/RecognitionCard";
 import { DataControlsSection } from "@/components/privacy/DataControls";
@@ -70,11 +71,13 @@ function Privacy() {
 function Notifications() {
   const prefs = useApi(() => notifications.prefs());
   const features = useFeatures();
+  const newFit = useQuery(["matching", "new-fit"], () => matching.newFit());
   return (
     <>
       <Async state={prefs} skeleton="row" skeletonCount={5}>
-        {(s) => <NotifSection initial={s} enabled={(m) => isEnabled(features.data, m)} />}
+        {(s) => <NotifSection initial={s} enabled={(m) => isEnabled(features.data, m)} newFit={newFit.data?.enabled === true} />}
       </Async>
+      <NewFitCard state={newFit} />
       <NotificationExtrasSection />
     </>
   );

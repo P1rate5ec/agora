@@ -1,4 +1,5 @@
 /** In-memory mock of the Agora API + Mastodon timeline. State resets on page reload (or resetMock()). */
+import { mockEmptyState } from "./emptystate";
 import { config } from "@/lib/config";
 import { makeFixtures, type Fixtures } from "./fixtures";
 import type { Group } from "../groups";
@@ -151,6 +152,17 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/matching\/colleagues$/, () => ({ items: [] })],  // network ranker only: empty in the mock, as by default
   ["GET", /^\/matching\/answers$/, () => ({ enabled: false })],  // the matching questions are off by default
   ["GET", /^\/matching\/recognition$/, () => ({ enabled: false })],  // the opt-out is not offered by default
+  ["GET", /^\/matching\/new-fit$/, () => ({ enabled: false })],  // the notice is not offered by default
+  ["GET", /^\/matching\/empty-state$/, (_m, _b, q) => mockEmptyState(q.lang === "fr" ? "fr" : "en", db.suggestions.length > 0,
+    Object.values(handledMock).filter((h) => h.kind === "skip").length)],
+  ["DELETE", /^\/matching\/skips$/, () => {
+    const back = Object.entries(handledMock).filter(([, h]) => h.kind === "skip");
+    for (const [id, h] of back) {
+      delete handledMock[id];
+      if (!db.suggestions.some((x) => x.user_id === id)) db.suggestions = [...db.suggestions, h.s];
+    }
+    return { ok: true, restored: back.length };
+  }],
   ["POST", /^\/matching\/suggestions\/([^/]+)\/(save|skip)$/, ([id, kind]) => {
     const s = db.suggestions.find((x) => x.user_id === id);
     if (s && id) handledMock[id] = { s, kind: kind as "save" | "skip" };

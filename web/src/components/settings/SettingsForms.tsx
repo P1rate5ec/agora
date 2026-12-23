@@ -108,7 +108,12 @@ const COMMON_KINDS = [
 const KIND_MODULE: Record<string, string> = { escrow_funded: "escrow", escrow_delivered: "escrow" };
 const CHANNELS = ["in_app", "push", "email", "email_digest"] as const;
 
-export function NotifSection({ initial, enabled }: { initial: NotificationPrefs; enabled: (module: string) => boolean }) {
+const NEW_FIT = "matching.new_fit";
+
+/** `newFit`: the server offers the notice about new people who fit (its kind is not listed otherwise). */
+export function NotifSection({ initial, enabled, newFit = false }: {
+  initial: NotificationPrefs; enabled: (module: string) => boolean; newFit?: boolean;
+}) {
   const t = useT();
   const [kinds, setKinds] = useState(initial.kinds);
   const [includeBody, setIncludeBody] = useState(initial.push_include_body);
@@ -137,7 +142,8 @@ export function NotifSection({ initial, enabled }: { initial: NotificationPrefs;
     const on = channels(k).filter((ch) => flag(k, ch)).map((ch) => t(`settings.notif.short.${ch}`));
     return on.length ? on.join(" · ") : t("settings.notif.off");
   };
-  const list = [...COMMON_KINDS, ...Object.keys(kinds).filter((k) => !COMMON_KINDS.includes(k))]
+  const common = newFit ? [...COMMON_KINDS, NEW_FIT] : COMMON_KINDS;
+  const list = [...common, ...Object.keys(kinds).filter((k) => !common.includes(k) && k !== NEW_FIT)]
     // B2: only kinds with a member-facing label are listed (saved prefs for others are kept, never dropped).
     .filter((k) => isMessageKey(`settings.notif.kind.${k}`))
     .filter((k) => !KIND_MODULE[k] || enabled(KIND_MODULE[k]));

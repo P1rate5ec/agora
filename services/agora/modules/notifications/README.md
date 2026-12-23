@@ -10,7 +10,7 @@ An account that is paused or has not passed the age check (status `pending`, or 
 Send-time check (`sendcheck.py`): when a queued push or e-mail comes up it is read again against the release registry
 and the one contact rule. Its module switched off since, the recipient banned, deactivated or deleted since, or the
 member who caused it (`actor_id`, kept in the push row and never sent to a push service) no longer reachable or in a
-block with the recipient: the row is marked `dropped` (never sent, never retried). `security.*` notices are exempt.
+block with the recipient, or (`matching.new_fit`) the member turned that notice off: the row is marked `dropped` (never sent, never retried). `security.*` notices are exempt.
 Pause all (`paused_until`) skips push and the e-mail digest while it lasts (in-app items still collect). `security.*` kinds ignore
 pause and quiet hours and are also e-mailed at once (when the member has an e-mail address). Transient errors retry with exponential backoff (30s x 2^n, 6 attempts,
 only to the devices that still failed); `unregistered` responses delete the device token.
@@ -39,6 +39,8 @@ only to the devices that still failed); `unregistered` responses delete the devi
 ## api.py
 For the anonymous staff Launch figures only (`staffaudit/README.md`): `reading_times(db)` and `mail_health(db)`: member ids, counts and times, never content.
 
+`listening(db, user_ids, kind, now=None) -> set[str]` (who would get this kind now: not paused, a channel on),
+`language_of(db, user_id) -> "en" | "fr" | None`,
 `unread_count(db, user_id) -> int`, `export_user_data(db, user_id) -> dict`, `process_outbox(db) -> dict` (stats; push + e-mail),
 `send_digests(db, now=None) -> dict`, `delete_items(db, user_id, kind, data_match=None) -> int` (undo of test-only seeding;
 also drops their queued pushes). Jobs: `notifications.process_outbox` (registry, every minute) and
@@ -53,8 +55,8 @@ counts as sent, rows stay queued and are retried for three days, and `mail-healt
 Digest: unread, non-security items since the last digest whose kind has `email_digest` on; titles only unless `email_include_body`.
 
 ### Notice e-mail (`notices.py`)
-For `connect_request`, `request_accepted`, `group_invite`, `group_join_approved`, `group_interview` and
-`group_interview_decision` only, when the kind's `email` channel is on (default: `AGORA_NOTIFY_EMAIL_DEFAULT`, off).
+For `connect_request`, `request_accepted`, `group_invite`, `group_join_approved`, `group_interview`,
+`group_interview_decision` and `matching.new_fit` (a number of people, never a name) only, when the kind's `email` channel is on (default: `AGORA_NOTIFY_EMAIL_DEFAULT`, off).
 `notifications_email_notices` holds ids; the text is written at send time from what the recipient may see then: who (or
 "Someone") and what kind, never message text, a note or a private group's name. A notice waits 10 minutes, then one mail
 carries everything waiting; the next is at least 3 hours later. Dropped when read or already seen in the list, answered,

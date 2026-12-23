@@ -27,7 +27,7 @@ from .models import EmailNotice, EmailOutbox, NotificationItem, NotificationPref
 
 KIND = "notice"  # EmailOutbox.kind of these mails
 EMAIL_KINDS = ("connect_request", "request_accepted", "group_invite", "group_join_approved", "group_interview",
-               "group_interview_decision")
+               "group_interview_decision", "matching.new_fit")
 HOLD = timedelta(minutes=10)
 GAP = timedelta(hours=3)
 STALE = timedelta(days=3)  # older than this it is no longer news (a long relay outage, a long quiet time)
@@ -42,6 +42,7 @@ _LINES: dict[str, dict[str, str]] = {
         "group_join_approved": "Your request to join a group was approved.",
         "group_interview": "A group interview is open for you.",
         "group_interview_decision": "There is an answer about your group interview.",
+        "matching.new_fit": "{n} new people fit your work. Open Discover to see your suggestions.",
     },
     "fr": {
         "connect_request": "{who} aimerait entrer en contact avec vous.",
@@ -50,6 +51,7 @@ _LINES: dict[str, dict[str, str]] = {
         "group_join_approved": "Votre demande pour rejoindre un groupe a été acceptée.",
         "group_interview": "Une entrevue de groupe est ouverte pour vous.",
         "group_interview_decision": "Il y a une réponse au sujet de votre entrevue de groupe.",
+        "matching.new_fit": "{n} nouvelles personnes correspondent à vos travaux. Ouvrez Découvrir pour voir vos suggestions.",
     },
 }
 _SUBJECTS: dict[str, dict[str, str]] = {
@@ -60,6 +62,7 @@ _SUBJECTS: dict[str, dict[str, str]] = {
         "group_join_approved": "Your request to join a group was approved",
         "group_interview": "A group interview is open for you on Agora",
         "group_interview_decision": "News about your group interview on Agora",
+        "matching.new_fit": "New people on Agora fit your work",
         "many": "{n} new things for you on Agora",
     },
     "fr": {
@@ -69,6 +72,7 @@ _SUBJECTS: dict[str, dict[str, str]] = {
         "group_join_approved": "Votre demande pour rejoindre un groupe a été acceptée",
         "group_interview": "Une entrevue de groupe est ouverte pour vous sur Agora",
         "group_interview_decision": "Des nouvelles de votre entrevue de groupe sur Agora",
+        "matching.new_fit": "De nouvelles personnes sur Agora correspondent à vos travaux",
         "many": "{n} nouveautés pour vous sur Agora",
     },
 }
@@ -214,12 +218,29 @@ def shown_name(name: str | None) -> str:
     return "" if _LINKLIKE.search(clean) else clean
 
 
-def _section(lang: str, notices: list[EmailNotice], names: dict[str, str]) -> list[str]:
+# When only the mail is on, no stored notification holds the number.
+_UNCOUNTED = {"en": "New people fit your work. Open Discover to see your suggestions.",
+              "fr": "De nouvelles personnes correspondent à vos travaux. Ouvrez Découvrir pour voir vos suggestions."}
+
+
+def _counts(db: Session, notices: list[EmailNotice]) -> dict[str, int]:
+    """{notice id: the number its notification holds} (only "new people fit your work" has one)."""
+    ids = {n.item_id: n.id for n in notices if n.kind == "matching.new_fit" and n.item_id}
+    rows = db.scalars(select(NotificationItem).where(NotificationItem.id.in_(ids))) if ids else ()
+    return {ids[i.id]: c for i in rows if isinstance(c := (i.data or {}).get("count"), int)}
+
+
+def _line(lang: str, n: EmailNotice, names: dict[str, str], counts: dict[str, int]) -> str:
+    if n.kind == "matching.new_fit" and n.id not in counts:
+        return _UNCOUNTED[lang]
+    fallback = _FRAME[lang]["someone_obj" if n.kind == "request_accepted" else "someone"]
+    return _LINES[lang][n.kind].format(who=shown_name(names.get(n.actor_id or "")) or fallback, n=counts.get(n.id))
+
+
+def _section(lang: str, notices: list[EmailNotice], names: dict[str, str], counts: dict[str, int]) -> list[str]:
     f = _FRAME[lang]
     lines = [f["hello"], ""]
-    for n in notices[:MAX_LINES]:
-        fallback = f["someone_obj"] if n.kind == "request_accepted" else f["someone"]
-        lines.append("- " + _LINES[lang][n.kind].format(who=shown_name(names.get(n.actor_id or "")) or fallback))
+    lines += ["- " + _line(lang, n, names, counts) for n in notices[:MAX_LINES]]
     if len(notices) > MAX_LINES:
         lines.append(f["more"].format(n=len(notices) - MAX_LINES))
     return [*lines, "", f["open"].format(url=f"{web_url()}/notifications")]
@@ -241,8 +262,9 @@ def compose(db: Session, user_id: str, notices: list[EmailNotice], language: str
     key = notices[0].kind if len(notices) == 1 else "many"
     subject = " / ".join(_SUBJECTS[lg][key].format(n=len(notices)) for lg in langs)
     body: list[str] = []
+    counts = _counts(db, notices)
     for lg in langs:
-        body += [*([""] if body else []), *_section(lg, notices, names)]
+        body += [*([""] if body else []), *_section(lg, notices, names, counts)]
     body += ["", "-- "]
     for lg in langs:
         f = _FRAME[lg]

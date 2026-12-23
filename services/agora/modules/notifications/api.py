@@ -1,17 +1,38 @@
 """Functions other modules may call."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from datetime import datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import emailer, mail, service
+from agora.core.ids import utcnow
+
+from . import emailer, hidden, mail, notices, service
 from .models import NotificationItem, NotificationPreference, PushDevice
 
 
 def unread_count(db: Session, user_id: str) -> int:
     return service.unread_count(db, user_id)
+
+
+def listening(db: Session, user_ids: Iterable[str], kind: str, now: datetime | None = None) -> set[str]:
+    """Those of `user_ids` who would get a notification of `kind` now: they did not pause everything and at least one
+    channel is on for it. For jobs that make up news themselves: whoever is left out can be asked again later."""
+    ids, now = set(user_ids), now or utcnow()
+    if not ids or hidden.kind_hidden(kind):
+        return set()
+    rows = db.scalars(select(NotificationPreference).where(NotificationPreference.user_id.in_(ids)))
+    prefs = {p.user_id: p for p in rows}
+    return {uid for uid in ids if service.paused_until(prefs.get(uid), now) is None
+            and ((f := service.flags_for(prefs.get(uid), kind))["in_app"] or f["push"]
+                 or notices.wants_email(prefs.get(uid), kind))}
+
+
+def language_of(db: Session, user_id: str) -> str | None:
+    """en | fr when the member chose the language Agora writes to them in, else None."""
+    return db.scalar(select(NotificationPreference.language).where(NotificationPreference.user_id == user_id))
 
 
 def export_user_data(db: Session, user_id: str) -> dict:

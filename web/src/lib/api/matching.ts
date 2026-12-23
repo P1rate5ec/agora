@@ -38,6 +38,25 @@ export interface MatchAnswers {
 /** May co-authors recognise this member? `enabled: false`: the server does not offer the setting. */
 export interface Recognition { enabled: boolean; recognised?: boolean }
 
+/** "Tell me when new people fit my work". `enabled: false`: the server does not offer it. */
+export interface NewFit { enabled: boolean; wanted?: boolean }
+
+/** Why the suggestion list is empty. New reasons, facts and steps may be added: show `title`, `text` and what is known. */
+export interface MatchEmptyState {
+  reason: "profile_hidden" | "profile_thin" | "more_people" | "few_members" | "all_seen" | "no_fit";
+  title: string;
+  text: string;
+  /** Further true sentences; `count` only for the member's own skips and saves. */
+  facts: { kind: string; text: string; count?: number }[];
+  /** Most useful first. With `path`: a page of this app. Without: an action (undo_skips, new_fit_notice, show_more, check_again). */
+  steps: EmptyStateStep[];
+  new_fit: NewFit;
+}
+export interface EmptyStateStep {
+  kind: string; label: string; hint: string; path: string | null; count?: number; field?: string;
+  parts?: { key: string; label: string; path: string }[];
+}
+
 export interface Collision {
   user_id: string;
   display_name: string;
@@ -61,6 +80,11 @@ export const matching = {
     http.put<MatchAnswers>("/matching/answers", body),
   recognition: () => http.get<Recognition>("/matching/recognition"),
   setRecognition: (recognised: boolean) => http.put<Recognition>("/matching/recognition", { recognised }),
+  emptyState: (lang: "en" | "fr") => http.get<MatchEmptyState>("/matching/empty-state", { lang }),
+  newFit: () => http.get<NewFit>("/matching/new-fit"),
+  setNewFit: (wanted: boolean) => http.put<NewFit>("/matching/new-fit", { wanted }),
+  /** Undo every skip that still counts; `restored` is how many people the member had skipped. */
+  unskipAll: () => http.del<{ ok: boolean; restored: number }>("/matching/skips"),
   save: (userId: string) => http.post<{ ok: boolean }>(`/matching/suggestions/${encodeURIComponent(userId)}/save`),
   skip: (userId: string) => http.post<{ ok: boolean }>(`/matching/suggestions/${encodeURIComponent(userId)}/skip`),
   /** Undo a save (idempotent). */

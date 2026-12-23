@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { Suggestion } from "@/lib/api/matching";
-import { EmptyState } from "@/components/kit";
+import { Skeleton } from "@/components/kit";
 import { SuggestionCard, type LeaveDir } from "@/components/SuggestionCard";
+import { EmptyDiscover } from "./EmptyDiscover";
 
 /** Keeps the stack at the tallest height it has had, so a shorter next card never pulls the page up under the finger. */
 function useHoldHeight(on: boolean) {
@@ -25,18 +26,20 @@ function useHoldHeight(on: boolean) {
  * phones. In the stack the next person is already drawn underneath, smaller and faded, so a swipe reveals a face, not
  * an empty outline. `after` (the weekly intro) goes after the first card, or under the stack, never above the best
  * match. */
-export function Deck({ items, stack, leaving, back, featured, after, hint, onSave, onSkip, onConnect, onReload }: {
+export function Deck({ items, stack, leaving, back, featured, after, hint, onSave, onSkip, onConnect, onReload, onRestored, settled }: {
   items: Suggestion[]; stack: boolean; leaving: Record<string, LeaveDir>; back?: ReadonlySet<string>; featured?: string;
   after?: ReactNode; hint: boolean;
   onSave: (s: Suggestion) => void; onSkip: (s: Suggestion) => void; onConnect: (s: Suggestion, note: string) => void; onReload: () => void;
+  /** Every skip was undone from the empty list. */
+  onRestored: () => void;
+  /** No skip, save or request is on its way. */
+  settled: boolean;
 }) {
   const deckRef = useHoldHeight(stack && items.length > 0);
   if (items.length === 0) {
     return (
       <>
-        <EmptyState glyph="seek" title="You are all caught up"
-          text="New suggestions arrive as people join and profiles change. A fuller profile brings better matches."
-          actions={[{ label: "Check again", onClick: onReload }, { label: "Improve your profile", href: "/profile" }]} />
+        {settled ? <EmptyDiscover onReload={onReload} onRestored={onRestored} /> : <Skeleton variant="row" count={2} />}
         {after}
       </>
     );

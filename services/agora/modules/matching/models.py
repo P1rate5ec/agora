@@ -31,6 +31,9 @@ class Fingerprint(Base, IdMixin, TimestampMixin):
     languages: Mapped[list] = mapped_column(JSONType, default=list)
     career_stage: Mapped[str] = mapped_column(String(64), default="")
     n_works: Mapped[int] = mapped_column(Integer, default=0)
+    # When there was first enough to match on (parts.substantial). Set once and never moved, so editing a profile does
+    # not make someone "new" again (newfit.py).
+    ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
 
 
 class CoauthorKey(Base, IdMixin):
@@ -90,6 +93,20 @@ class Recognition(Base, IdMixin, TimestampMixin):
 
     user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     recognised: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class NewFit(Base, IdMixin, TimestampMixin):
+    """A member's choice about the notice "new people fit your work" (newfit.py). A row exists only once they chose.
+    Times only: never who was found."""
+
+    __tablename__ = "matching_new_fit"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    wanted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # People ready after this moment are new to the member: moved by a notice and by opening their suggestions.
+    since: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    looked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)  # last weekly look
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Outcome(Base, IdMixin):

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -125,15 +126,57 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     return classic_suggestions(db, user_id, limit)
 
 
+@dataclass(frozen=True)
+class Ranked:
+    """The order Discover shows, without the cards. `pool`: how many people the rules let the ranker order for this
+    member; `related`: those with anything in common with the viewer (text above the model's floor, or co-authors)."""
+
+    order: list[str]
+    pool: int
+    related: set[str]
+
+
+def ranked(db: Session, user_id: str, limit: int = 10) -> Ranked:
+    """The people `suggestions(db, user_id, limit)` shows, in the same order: the same retrieval, rules and ranker (one
+    code path). Builds no cards and counts nothing (no exposure): for callers that are not showing a list."""
+    if network.enabled():
+        got = network.shelves(db, user_id, limit, count=False)
+        if got is not None:
+            order = [uid for uid, shelf in got.picks if shelf != "known_colleague"]  # fill-ins, not fits
+            return Ranked(order, got.pool, {uid for uid, shelf in got.picks
+                                            if shelf == "periphery_contact" or _above_floor(got.ranked[uid][2])})
+    _viewer, scored = _classic(db, user_id, limit)
+    return Ranked([o.user_id for _s, o, _u, _f in scored[:limit]], len(scored),
+                  {o.user_id for _s, o, _u, f in scored if f["sim"] > 0.0 or f["coauthors"] > 0.0})
+
+
+def _above_floor(sim: float) -> bool:
+    return ranking.calibrate(sim, ranking.sim_floor()) > 0.0
+
+
 def classic_suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     """The classic ranking (also the network ranker's fail-safe fallback, network.py)."""
-    viewer = get_fingerprint(db, user_id) or refresh(db, user_id)
-    if viewer is None or not viewer.vector:
-        return []  # cold start: nothing to match on until the profile or works exist
     # Hold the viewer's row for the whole call: the session's identity map keeps only weak references, so without it
     # every per-candidate age/teen check (deps.teen_pair_allowed, visible_profile) loaded the viewer again (~80 user
     # queries per call in the 2026-12-16 load test).
     me = db.get(User, user_id)
+    viewer, scored = _classic(db, user_id, limit)
+    if viewer is None:
+        return []
+    top = scored[:limit]
+    seen_as = deps.visible_profiles(db, {o.user_id for _s, o, _u, _f in top}, user_id)  # one batch for the cards
+    cards = [card(db, viewer, o, u, f, s, seen_as.get(o.user_id)) for s, o, u, f in top]
+    del me  # (kept alive until here on purpose, see above)
+    return cards
+
+
+def _classic(db: Session, user_id: str,
+             limit: int) -> tuple[Fingerprint | None, list[tuple[float, Fingerprint, User, dict]]]:
+    """The viewer's fingerprint and everyone the classic ranker scored for them, best first."""
+    viewer = get_fingerprint(db, user_id) or refresh(db, user_id)
+    if viewer is None or not viewer.vector:
+        return None, []  # cold start: nothing to match on until the profile or works exist
+    me = db.get(User, user_id)  # held for the whole call (classic_suggestions says why)
     excluded = excluded_ids(db, user_id)
     w = ranking.dialled(ranking.get_weights(db), answers.distance_of(db, user_id))
     scored: list[tuple[float, Fingerprint, User, dict]] = []
@@ -151,11 +194,8 @@ def classic_suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict
         if len(pool) < k:
             break  # nobody left to look at
     scored.sort(key=lambda t: (-t[0], t[1].user_id))
-    top = scored[:limit]
-    seen_as = deps.visible_profiles(db, {o.user_id for _s, o, _u, _f in top}, user_id)  # one batch for the cards
-    cards = [card(db, viewer, o, u, f, s, seen_as.get(o.user_id)) for s, o, u, f in top]
-    del me  # (kept alive until here on purpose, see above)
-    return cards
+    del me
+    return viewer, scored
 
 
 class PairRules:
@@ -179,7 +219,6 @@ class PairRules:
         if self.minors is not None and (other_id in self.minors) == (self.user_id in self.minors):
             return True  # same age class: the younger-member rule has nothing to say
         return bool(deps.teen_pair_allowed(self.db, self.user_id, other_id))
-
 
 
 def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, float]],
@@ -272,6 +311,15 @@ def unskip(db: Session, user_id: str, other_id: str) -> bool:
         db.delete(row)
     db.flush()
     return bool(rows)
+
+
+def unskip_all(db: Session, user_id: str) -> int:
+    """Undo every skip that still keeps someone out of the member's list (older ones stay as history). Returns how many
+    people the member had skipped: their own count, not how many of them can still be suggested."""
+    ids = skipped_ids(db, user_id)
+    for other_id in ids:
+        unskip(db, user_id, other_id)
+    return len(ids)
 
 
 def saved_list(db: Session, user_id: str) -> list[dict]:

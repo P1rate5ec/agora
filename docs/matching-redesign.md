@@ -266,6 +266,28 @@ the index the first ten of the text shelf were identical for 19 of 21 viewers. O
 per profile update, 2 to 18 s to build. The index is on an expression only this query uses: an ordinary index on the
 column would have made every existing suggestion list approximate, a default change nobody measured.
 
+### 11. "New people fit your work" (`AGORA_MATCHING_NEW_FIT=on`, both rankers)
+A weekly notice with a number and no names, for members who ask for it. Rules: module README and `newfit.py`. "Strong"
+is a place (first 10 and best quarter of everyone ranked for that member), for the reason given above: raw cosines
+cannot be compared between members or models. How often real members would be told, and whether they agree that
+those people fit, is not measured: there is no such data yet.
+
+Cost (`new_fit_speed.py`): 5,000 made-up members, all of them wanting the notice and all due at the same moment, 250 new
+people that week, Postgres + pgvector in a container on a 4-core machine that was busy with other work. Runs of 500
+members, without the time limit:
+
+| case | members | one run of 500 | per member | queries per member |
+|---|---|---|---|---|
+| classic ranker | 5,000 | 29.5 s (longest 32.3 s) | 59 ms | 24 |
+| network ranker, co-author index | 1,000 | 327 s (longest 343 s) | 655 ms | 885 |
+| network ranker, scan | 500 | 350 s | 700 ms | 827 |
+| quiet week (two new people), classic | 5,000 | 1.2 s | 2 ms | 4 |
+
+The network ranker is this slow for Discover too: it asks "may this viewer see them, and do we know who they are" one
+candidate at a time, four queries each. The made-up members share many co-authors, which makes it worse than it may be
+for real ones. So a run also stops after 60 seconds and the next hourly run goes on with whoever waits longest: with
+the network ranker one such run took 61.8 s for 91 members, about 15,000 a week at that rate.
+
 ## Next steps (design doc: project thread "Find a better way to match researchers")
 
 1. Show the "people you already publish with" list in the mobile app (web: done); whole-term need/offer matching in
@@ -276,6 +298,7 @@ column would have made every existing suggestion list approximate, a default cha
 3. Decide which of the switches above go on (test server first); newcomer slots.
 4. Wider offline test (3 fields incl. one outside the hard sciences, about 2,000 authors each), then a blind
    design-partner rating test before any default changes.
+5. Network ranker: ask the visibility and identity of all candidates at once instead of one by one (section 11).
 
 ## Reproduce
 
@@ -291,4 +314,5 @@ column would have made every existing suggestion list approximate, a default cha
 
 `docs/matching-eval-results/2026-12-23-lab/`: `lab9.py` (before/after identity check, opt-out, distance answer),
 `lab9_cross.py` (label distance), `reverse_speed.py` and `mutual_index_speed.py` (both directions at 20,000 members),
+`new_fit_speed.py` (the weekly notice at 5,000 members),
 `r-switches-2026-12-23.json`.
