@@ -88,13 +88,16 @@ class OnboardingStep {
 
 class OnboardingState {
   const OnboardingState({this.steps = const [], this.nextStep,
-    this.completed = false, this.completeness = 0});
+    this.completed = false, this.completeness = 0, bool? needsOnboarding, this.deferred = false})
+    : needsOnboarding = needsOnboarding ?? !completed;
 
   factory OnboardingState.fromJson(Json j) => OnboardingState(
     steps: [for (final s in objList(j['steps'])) OnboardingStep.fromJson(s)],
     nextStep: strOrNull(j['next_step']),
     completed: boolean(j['completed']),
-    completeness: number(j['completeness']));
+    completeness: number(j['completeness']),
+    needsOnboarding: j['needs_onboarding'] is bool ? j['needs_onboarding'] as bool : null,
+    deferred: boolean(j['deferred']));
 
   /// Step order as defined in profile/service.py STEPS.
   static const allSteps = ['basics', 'research', 'goals', 'open', 'links'];
@@ -103,6 +106,13 @@ class OnboardingState {
   final String? nextStep;
   final bool completed;
   final double completeness;
+
+  /// Whether to send the member to these steps: false once they finished or chose to finish later. From an older
+  /// server that does not say, it is simply "not completed".
+  final bool needsOnboarding;
+
+  /// The member chose "I'll finish this later" and has not finished since.
+  final bool deferred;
 }
 
 /// A research profile (own full view or another user's visible view).

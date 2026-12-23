@@ -15,7 +15,9 @@ void main() {
   testWidgets('onboarding asks for a date of birth once, then saves steps', (tester) async {
     final fake = FakeBackend()
       ..on('POST /v1/account/confirm-age', {'age_checked': true, 'adult_confirmed': true})
-      ..on('PUT /v1/profile/onboarding', {'steps': <Object>[], 'completed': false});
+      ..on('GET /v1/profile/me', {'user_id': 'u1', 'display_name': 'A'})
+      ..on('PUT /v1/profile/onboarding', {'steps': <Object>[], 'completed': false})
+      ..on('POST /v1/profile/onboarding/finish', {'steps': <Object>[], 'completed': true});
     var done = false;
     await tester.pumpWidget(host(fake.services(), OnboardingFlow(onDone: () => done = true)));
     final next = find.byKey(const Key('onboarding-next'));
@@ -34,14 +36,16 @@ void main() {
     await tester.tap(next);
     await tester.pumpAndSettle();
     check(fake.lastBody('PUT /v1/profile/onboarding'))
-      .deepEquals({'step': 'basics', 'data': {'display_name': 'Alice', 'bio': ''}, 'skip': false});
+      .deepEquals({'step': 'basics', 'data': {'display_name': 'Alice'}, 'skip': false});
 
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 2; i++) {
       await tester.tap(find.text('Skip for now'));
       await tester.pumpAndSettle();
     }
     check(fake.lastBody('PUT /v1/profile/onboarding'))
-      .deepEquals({'step': 'open', 'data': <String, Object?>{}, 'skip': true});
+      .deepEquals({'step': 'goals', 'data': <String, Object?>{}, 'skip': true});
+    await tester.tap(find.text('Finish'));
+    await tester.pumpAndSettle();
     check(done).isTrue();
   });
 
@@ -75,6 +79,7 @@ void main() {
     final fake = FakeBackend()
       ..on('GET /v1/account/me', {'user_id': 'u1', 'age_checked': false, 'adult_confirmed': false})
       ..on('POST /v1/account/confirm-age', {'age_checked': true, 'adult_confirmed': true})
+      ..on('GET /v1/profile/me', {'user_id': 'u1'})
       ..on('GET /v1/profile/onboarding', {'steps': <Object>[], 'completed': false});
     await tester.pumpWidget(AgoraApp(services: fake.services(), chats: const Text('CHATS')));
     await tester.pumpAndSettle();
@@ -155,6 +160,7 @@ void main() {
   testWidgets('age-checked member with unfinished profile skips the date step', (tester) async {
     final fake = FakeBackend()
       ..on('GET /v1/account/me', {'user_id': 'u1', 'age_checked': true, 'adult_confirmed': false})
+      ..on('GET /v1/profile/me', {'user_id': 'u1'})
       ..on('GET /v1/profile/onboarding', {'steps': <Object>[], 'completed': false});
     await tester.pumpWidget(AgoraApp(services: fake.services(), chats: const Text('CHATS')));
     await tester.pumpAndSettle();

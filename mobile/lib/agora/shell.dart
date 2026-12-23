@@ -17,6 +17,7 @@ import 'services.dart';
 import 'features/features_hub.dart';
 import 'features/launch_features.dart';
 import 'widgets/agora_glyph.dart';
+import 'widgets/parts.dart';
 
 export 'push/push.dart' show AgoraTab;
 
@@ -28,10 +29,13 @@ export 'push/push.dart' show AgoraTab;
 /// the engine's own log-in); tests pass a placeholder. Tabs are kept alive in
 /// an IndexedStack so the Zulip event queue and navigation state survive tab switches.
 class AgoraShell extends StatefulWidget {
-  const AgoraShell({super.key, required this.chats, this.initialTab = AgoraTab.home});
+  const AgoraShell({super.key, required this.chats, this.initialTab = AgoraTab.home, this.onFinishProfile});
 
   final Widget chats;
   final AgoraTab initialTab;
+
+  /// Set when the member put off their profile steps: a reminder shows above Agora's tabs, and this opens them.
+  final VoidCallback? onFinishProfile;
 
   @override
   State<AgoraShell> createState() => _AgoraShellState();
@@ -41,6 +45,9 @@ class _AgoraShellState extends State<AgoraShell> {
   late AgoraTab _tab = widget.initialTab;
   ValueNotifier<PushTap?>? _taps;
   bool _built = false;
+
+  /// The profile reminder was dismissed; it comes back with the next start of the app.
+  bool _reminderHidden = false;
 
   @override
   void didChangeDependencies() {
@@ -139,16 +146,21 @@ class _AgoraShellState extends State<AgoraShell> {
         IconButton(tooltip: 'Settings', icon: const AgoraGlyph('setup'),
           onPressed: () => _push(const SettingsScreen())),
       ]),
-      body: SafeArea(top: title == null, bottom: false, child: IndexedStack(
-        index: _tab.index,
-        children: [
-          const HomeFeedScreen(),
-          const _DiscoverTab(),
-          const QuestionsScreen(),
-          AgoraChatsTab(chats: widget.chats),
-          const NotificationsScreen(),
-          const ProfileScreen(),
-        ])),
+      body: SafeArea(top: title == null, bottom: false, child: Column(children: [
+        // Not in Chats: that is a whole app with its own bar.
+        if (widget.onFinishProfile case final go? when title != null && !_reminderHidden)
+          _ProfileReminder(onContinue: go, onDismiss: () => setState(() => _reminderHidden = true)),
+        Expanded(key: const ValueKey('tabs'), child: IndexedStack(
+          index: _tab.index,
+          children: [
+            const HomeFeedScreen(),
+            const _DiscoverTab(),
+            const QuestionsScreen(),
+            AgoraChatsTab(chats: widget.chats),
+            const NotificationsScreen(),
+            const ProfileScreen(),
+          ])),
+      ])),
       // Tab labels stay one line: short words, not scaled with the text size (iOS tab bars behave the
       // same way); the screen itself still follows the member's text size.
       bottomNavigationBar: MediaQuery.withNoTextScaling(child: NavigationBar(
@@ -163,6 +175,24 @@ class _AgoraShellState extends State<AgoraShell> {
               tooltip: _titles[tab] ?? label),
         ])));
   }
+}
+
+/// After "I'll finish this later", in the web's words.
+class _ProfileReminder extends StatelessWidget {
+  const _ProfileReminder({required this.onContinue, required this.onDismiss});
+
+  final VoidCallback onContinue;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) => Semantics(container: true, label: 'Finish your profile',
+    child: Material(color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: ActionRow(key: const Key('profile-reminder'),
+        title: const Text('Complete your profile to get better matches.'),
+        actions: [
+          TextButton(onPressed: onContinue, child: const Text('Continue')),
+          IconButton(tooltip: 'Dismiss for now', onPressed: onDismiss, icon: const Icon(Icons.close)),
+        ])));
 }
 
 /// Discover = suggestions + requests (spec: "Discover (matches, requests)").

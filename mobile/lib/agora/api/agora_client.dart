@@ -38,8 +38,9 @@ class AgoraClient {
     AgoraAccount.fromJson(obj(await http.get('$_v/account/me')));
 
   /// One-time sign-up age check. The server keeps only the outcome, never the date.
-  Future<void> confirmAge(DateTime birthDate) =>
-    http.post('$_v/account/confirm-age', body: {'birth_date': birthDateString(birthDate)});
+  /// [extra]: optional further keys of the same call (screens/age_step.dart `AgeStepExtra`).
+  Future<void> confirmAge(DateTime birthDate, {Json extra = const {}}) =>
+    http.post('$_v/account/confirm-age', body: {...extra, 'birth_date': birthDateString(birthDate)});
 
   /// The member's own chat account for the Chats tab (`POST /v1/chat/session`, never cached).
   Future<ChatSession> chatSession() async =>
@@ -97,6 +98,14 @@ class AgoraClient {
     // wrapping it is accepted too in case that changes.
     return OnboardingState.fromJson(j['onboarding'] is Map ? obj(j['onboarding']) : j);
   }
+
+  /// The member is done: they enter the app, whatever they left blank.
+  Future<OnboardingState> finishOnboarding() async =>
+    OnboardingState.fromJson(obj(await http.post('$_v/profile/onboarding/finish')));
+
+  /// "I'll finish this later": what is saved stays, and the app shows a reminder instead of these steps.
+  Future<OnboardingState> finishOnboardingLater() async =>
+    OnboardingState.fromJson(obj(await http.post('$_v/profile/onboarding/later')));
 
   // ---- matching ---------------------------------------------------------
 

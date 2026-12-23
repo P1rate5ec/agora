@@ -1,37 +1,41 @@
-import 'package:cupertino_ui/cupertino_ui.dart' show CupertinoDatePicker, CupertinoDatePickerMode;
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/agora_models.dart';
-import '../auth/device_wipe.dart';
+import '../api/json_http.dart';
 import '../services.dart';
-import '../widgets/agora_mark.dart';
 import '../widgets/errors.dart';
+import '../widgets/parts.dart';
+import 'age_step.dart';
 import 'profile.dart' show splitList;
 
-/// Agora is for adults only for now (the founder, 2026-12-12; the server enforces it, AGORA_MIN_AGE).
-const agoraMinimumAge = 18;
-
-const _months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
-  'September', 'October', 'November', 'December'];
-
-/// "18 March 1990".
-String longDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+export 'age_step.dart' show AgeStepExtra, agoraMinimumAge, longDate;
 
 const goalOptions = ['collaborator', 'co-author', 'mentor', 'mentee', 'study group'];
-const careerStages = ['undergrad', 'masters', 'phd', 'postdoc', 'faculty', 'industry', 'independent', 'other'];
+
+/// Career stage as the server keeps it, and its words (the same as on the web).
+const careerStages = {'undergrad': 'Undergraduate', 'masters': "Master's", 'phd': 'PhD', 'postdoc': 'Postdoc',
+  'faculty': 'Faculty', 'industry': 'Industry', 'independent': 'Independent', 'other': 'Other'};
 // TODO(reconcile): pull goal/career-stage options from GET /v1/profile/taxonomy.
 
-/// Multi-step onboarding: a one-time date-of-birth check (18+), then the profile steps defined in
-/// profile/service.py (basics, research, goals, open questions; links optional).
+/// Multi-step onboarding: a one-time date-of-birth check (18+, age_step.dart), then the profile steps defined in
+/// profile/service.py (basics, research, goals, open questions).
+///
+/// The steps start from what the server has saved and send only what the member changed, so a box they never
+/// touched can not empty a saved answer. Nothing in them is compulsory: Finish and "I'll finish this later" both
+/// tell the server and let the member in, and the last step says what is still empty.
 class OnboardingFlow extends StatefulWidget {
-  const OnboardingFlow({super.key, required this.onDone, this.needsAdultConfirm = true, this.onAgeConfirmed});
+  const OnboardingFlow({super.key, required this.onDone, this.needsAdultConfirm = true, this.onAgeConfirmed,
+    this.ageExtra});
 
+  /// The member finished the steps or put them off, and the server knows.
   final VoidCallback onDone;
   final bool needsAdultConfirm;
 
   /// Called once the age check passes; when null the profile steps follow directly.
   final VoidCallback? onAgeConfirmed;
+
+  /// Something optional asked and sent with the date of birth; nothing when null.
+  final AgeStepExtra? ageExtra;
 
   @override
   State<OnboardingFlow> createState() => _OnboardingFlowState();
@@ -40,174 +44,246 @@ class OnboardingFlow extends StatefulWidget {
 class _OnboardingFlowState extends State<OnboardingFlow> {
   late int _index = widget.needsAdultConfirm ? 0 : 1;
   bool _busy = false;
-  DateTime? _birth;
-  /// Why the age step did not go through (a refusal, or the server could not be reached).
-  String? _ageError;
 
-  final _name = TextEditingController();
-  final _bio = TextEditingController();
-  final _fields = TextEditingController();
-  final _methods = TextEditingController();
-  final _topics = TextEditingController();
-  final _questions = TextEditingController();
-  final _availability = TextEditingController();
-  String? _stage;
-  final Set<String> _goals = {};
+  /// What the server has; null until it was read. Nothing is shown or saved before that.
+  AgoraProfile? _profile;
+  Object? _loadError;
+  bool _resumed = false;
+
+  /// Text of each box, and what it was when it was last read or saved.
+  final Map<String, TextEditingController> _text = {
+    for (final k in ['display_name', 'bio', 'fields', 'methods', 'topics', 'open_questions', 'availability'])
+      k: TextEditingController()};
+  final Map<String, String> _kept = {};
+  String? _stage, _keptStage;
+  Set<String> _goals = {}, _keptGoals = {};
 
   static const _titles = ['Confirm your age', 'About you', 'Your research', 'What you are looking for', 'Open questions'];
-  static const _stepNames = [null, 'basics', 'research', 'goals', 'open'];
+  static const _stepNames = ['', 'basics', 'research', 'goals', 'open'];
+
+  bool get _last => _index == _titles.length - 1;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_index > 0 && _profile == null && _loadError == null) _load();
+  }
 
   @override
   void dispose() {
-    for (final c in [_name, _bio, _fields, _methods, _topics, _questions, _availability]) {
+    for (final c in _text.values) {
       c.dispose();
     }
     super.dispose();
   }
 
-  ProfileUpdate _dataFor(String step) => switch (step) {
-    'basics' => ProfileUpdate(displayName: _name.text.trim(), bio: _bio.text.trim()),
-    'research' => ProfileUpdate(fields: splitList(_fields.text),
-      methods: splitList(_methods.text), topics: splitList(_topics.text)),
-    'goals' => ProfileUpdate(careerStage: _stage, goals: _goals.toList()),
+  Future<void> _load() async {
+    try {
+      final p = await AgoraScope.of(context).agora.myProfile();
+      if (!mounted) return;
+      _keep('display_name', p.displayName);
+      _keep('bio', p.bio);
+      _keep('fields', p.fields.join(', '));
+      _keep('methods', p.methods.join(', '));
+      _keep('topics', p.topics.join(', '));
+      _keep('open_questions', p.openQuestions.join('\n'));
+      _keep('availability', p.availability ?? '');
+      setState(() {
+        _stage = _keptStage = (p.careerStage?.isEmpty ?? true) ? null : p.careerStage;
+        _goals = {...p.goals};
+        _keptGoals = {...p.goals};
+        _profile = p;
+        // Pick up at the first step that is neither done nor skipped.
+        final at = _stepNames.indexOf(p.onboarding?.nextStep ?? '');
+        if (at > 1) {
+          _index = at;
+          _resumed = true;
+        }
+      });
+    } catch (e) {
+      if (mounted) setState(() => _loadError = e);
+    }
+  }
+
+  void _keep(String key, String text) {
+    _kept[key] = text.trim();
+    _text[key]!.text = text;
+  }
+
+  String _now(String key) => _text[key]!.text.trim();
+
+  /// The box's text when the member changed it, else null (not sent).
+  String? _changed(String key) => _now(key) == _kept[key] ? null : _now(key);
+
+  List<String>? _changedList(String key) => _changed(key) == null ? null : splitList(_now(key));
+
+  ProfileUpdate _changesIn(int step) => switch (step) {
+    // A name is never taken away: an emptied box keeps the saved one (and gets it back below).
+    1 => ProfileUpdate(displayName: _now('display_name').isEmpty ? null : _changed('display_name'),
+      bio: _changed('bio')),
+    2 => ProfileUpdate(fields: _changedList('fields'), methods: _changedList('methods'),
+      topics: _changedList('topics')),
+    3 => ProfileUpdate(careerStage: _stage == _keptStage ? null : _stage,
+      goals: _goals.length == _keptGoals.length && _goals.containsAll(_keptGoals) ? null : _goals.toList()),
     _ => ProfileUpdate(
-      openQuestions: [for (final l in _questions.text.split('\n')) if (l.trim().isNotEmpty) l.trim()],
-      availability: _availability.text.trim()),
+      openQuestions: _changed('open_questions') == null ? null
+        : [for (final l in _now('open_questions').split('\n')) if (l.trim().isNotEmpty) l.trim()],
+      availability: _changed('availability')),
   };
 
-  Future<void> _next({bool skip = false}) async {
-    final api = AgoraScope.of(context).agora;
-    setState(() { _busy = true; _ageError = null; });
+  static const _boxes = [<String>[], ['display_name', 'bio'], ['fields', 'methods', 'topics'], <String>[],
+    ['open_questions', 'availability']];
+
+  Future<void> _saveStep({bool skip = false}) async {
+    final step = _index;
+    // As sent: what is typed while the call runs is not saved yet.
+    final sent = {for (final k in _boxes[step]) k: _now(k)};
+    final stage = _stage, goals = {..._goals};
+    await AgoraScope.of(context).agora.saveOnboardingStep(_stepNames[step], _changesIn(step), skip: skip);
+    if (!mounted) return;
+    if (sent['display_name']?.isEmpty ?? false) {
+      sent.remove('display_name');
+      if (_now('display_name').isEmpty) _text['display_name']!.text = _kept['display_name']!;
+    }
+    _kept.addAll(sent);
+    if (step == 3) {
+      _keptStage = stage;
+      _keptGoals = goals;
+    }
+  }
+
+  /// Runs [action] with the buttons off, and says why when it fails; the member stays where they are.
+  Future<void> _run(Future<void> Function() action) async {
+    setState(() => _busy = true);
     try {
-      if (_index == 0) {
-        await api.confirmAge(_birth!);
-        final then = widget.onAgeConfirmed;
-        if (then != null) {
-          then();
-          return;
-        }
-      } else {
-        final step = _stepNames[_index]!;
-        await api.saveOnboardingStep(step, skip ? const ProfileUpdate() : _dataFor(step), skip: skip);
-      }
-      if (_index == _titles.length - 1) {
-        widget.onDone();
-      } else if (mounted) {
-        setState(() => _index++);
-      }
+      await action();
     } catch (e) {
-      if (!mounted) return;
-      if (_index == 0) {
-        setState(() => _ageError = friendlyError(e));
-      } else {
-        showAgoraError(context, e, doing: 'save');
-      }
+      if (mounted) showAgoraError(context, e, doing: 'save');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  Future<void> _pickBirthDate() async {
-    final now = DateTime.now();
-    final first = DateTime(now.year - 120);
-    final initial = _birth ?? DateTime(now.year - 25, now.month, now.day.clamp(1, 28));
-    DateTime? picked;
-    if (defaultTargetPlatform == TargetPlatform.iOS) {
-      var value = initial;
-      final ok = await showModalBottomSheet<bool>(context: context, showDragHandle: true,
-        builder: (c) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          SizedBox(height: 216, child: CupertinoDatePicker(mode: CupertinoDatePickerMode.date,
-            initialDateTime: initial, minimumDate: first, maximumDate: now,
-            onDateTimeChanged: (d) => value = d)),
-          Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 16), child: SizedBox(width: double.infinity,
-            child: FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Done')))),
-        ])));
-      if (ok == true) picked = value;
-    } else {
-      picked = await showDatePicker(context: context, firstDate: first, lastDate: now,
-        initialDate: initial, helpText: 'Date of birth', initialDatePickerMode: DatePickerMode.year);
+  Future<void> _next({bool skip = false}) => _run(() async {
+    final api = AgoraScope.of(context).agora;
+    await _saveStep(skip: skip);
+    if (!mounted) return;
+    if (!_last) return _show(_index + 1);
+    await _tell(api.finishOnboarding);
+  });
+
+  Future<void> _back() => _run(() async {
+    await _saveStep();
+    if (mounted) _show(_index - 1);
+  });
+
+  Future<void> _later() => _run(() async {
+    final api = AgoraScope.of(context).agora;
+    if (_profile != null) await _saveStep();
+    await _tell(api.finishOnboardingLater);
+  });
+
+  Future<void> _tell(Future<OnboardingState> Function() call) async {
+    try {
+      await call();
+    } on AgoraApiException catch (e) {
+      // A server from before these two routes: the answers are saved, and that must not keep anyone out.
+      if (e.statusCode != 404 && e.statusCode != 405) rethrow;
     }
-    if (picked != null && mounted) setState(() { _birth = picked; _ageError = null; });
+    if (mounted) widget.onDone();
   }
 
-  Widget _agePage(BuildContext context) {
-    final theme = Theme.of(context);
-    final muted = theme.colorScheme.onSurfaceVariant;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Center(child: AgoraMark(size: 56)),
-      const SizedBox(height: 20),
-      Text('Agora is for adults $agoraMinimumAge and over.', style: theme.textTheme.titleMedium),
-      const SizedBox(height: 8),
-      Text('Enter your date of birth once to continue. We use it only for this check and then discard '
-        'it: we keep the result, never the date.', style: theme.textTheme.bodyMedium?.copyWith(color: muted)),
-      const SizedBox(height: 20),
-      Semantics(button: true, label: _birth == null ? 'Date of birth, not set' : 'Date of birth, ${longDate(_birth!)}',
-        child: ExcludeSemantics(child: InkWell(key: const Key('birth-date'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: _busy ? null : _pickBirthDate,
-          child: InputDecorator(
-            decoration: const InputDecoration(labelText: 'Date of birth',
-              prefixIcon: Icon(Icons.cake_outlined), suffixIcon: Icon(Icons.expand_more_rounded)),
-            isEmpty: _birth == null,
-            child: Text(_birth == null ? '' : longDate(_birth!), style: theme.textTheme.bodyLarge))))),
-      if (_ageError != null) Padding(padding: const EdgeInsets.only(top: 12),
-        child: Text(_ageError!, key: const Key('age-error'),
-          style: theme.textTheme.bodyMedium?.copyWith(color: theme.colorScheme.error))),
-    ]);
-  }
+  void _show(int index) => setState(() { _index = index; _resumed = false; });
 
-  Widget _page(BuildContext context) => switch (_index) {
-    0 => _agePage(context),
-    1 => Column(children: [
-      TextField(controller: _name, decoration: const InputDecoration(labelText: 'Display name')),
-      TextField(controller: _bio, maxLines: 4, decoration: const InputDecoration(labelText: 'Short bio')),
-    ]),
-    2 => Column(children: [
-      TextField(controller: _fields, decoration: const InputDecoration(labelText: 'Fields (comma separated)')),
-      TextField(controller: _methods, decoration: const InputDecoration(labelText: 'Methods')),
-      TextField(controller: _topics, decoration: const InputDecoration(labelText: 'Topics')),
-    ]),
-    3 => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      DropdownButton<String>(value: _stage, hint: const Text('Career stage'), isExpanded: true,
-        items: [for (final s in careerStages) DropdownMenuItem(value: s, child: Text(s))],
+  /// What a full profile still lacks (profile/service.py STEPS), as the boxes stand now.
+  List<String> get _missing => [
+    if (_now('display_name').isEmpty) 'display name',
+    if (_now('bio').isEmpty) 'short bio',
+    if (splitList(_now('fields')).isEmpty) 'fields',
+    if (_stage == null) 'career stage',
+    if (_goals.isEmpty) 'what you are looking for',
+    if (_now('open_questions').isEmpty) 'open questions',
+  ];
+
+  Widget _box(String key, String label, {int lines = 1, int? max}) => Padding(padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(key: Key('ob-$key'), controller: _text[key], maxLines: lines, minLines: 1, maxLength: max,
+      onChanged: _last ? (_) => setState(() {}) : null, // the list of what is empty follows
+      decoration: InputDecoration(labelText: label, counterText: '')));
+
+  Widget _page(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: switch (_index) {
+    1 => [
+      const HelpText('A name and one field or topic are enough to get suggestions. Everything else can wait.',
+        padding: EdgeInsets.only(bottom: 12)),
+      _box('display_name', 'Display name', max: 200),
+      _box('bio', 'Short bio', lines: 6, max: 3000),
+    ],
+    2 => [
+      _box('fields', 'Fields (comma separated)'),
+      _box('methods', 'Methods (comma separated)'),
+      _box('topics', 'Topics (comma separated)'),
+    ],
+    3 => [
+      DropdownButton<String>(key: const Key('ob-stage'), value: _stage, hint: const Text('Career stage'),
+        isExpanded: true, items: [
+          for (final e in careerStages.entries) DropdownMenuItem(value: e.key, child: Text(e.value)),
+          // A saved stage this app does not know stays selectable.
+          if (_stage != null && !careerStages.containsKey(_stage)) DropdownMenuItem(value: _stage, child: Text(_stage!)),
+        ],
         onChanged: (v) => setState(() => _stage = v)),
       const SizedBox(height: 8),
-      Wrap(spacing: 6, children: [for (final g in goalOptions) FilterChip(
+      Wrap(spacing: 6, children: [for (final g in {...goalOptions, ..._profile!.goals}) FilterChip(
         label: Text(g), selected: _goals.contains(g),
         onSelected: (on) => setState(() => on ? _goals.add(g) : _goals.remove(g)))]),
+    ],
+    _ => [
+      _box('open_questions', 'Open questions (one per line)', lines: 6),
+      _box('availability', 'Availability', lines: 3, max: 500),
+      if (_missing.isNotEmpty) Semantics(liveRegion: true, child: Text(
+        'Still empty: ${_missing.join(', ')}. You can finish now and add them any time from Profile.',
+        key: const Key('ob-missing'))),
+    ],
+  });
+
+  Widget _steps(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    LinearProgressIndicator(value: _index / (_titles.length - 1),
+      semanticsLabel: 'Part $_index of ${_titles.length - 1}'),
+    const SizedBox(height: 16),
+    if (_resumed) const Padding(padding: EdgeInsets.only(bottom: 12), child: Text(
+      'Welcome back. Your answers were saved; you are picking up where you left off.')),
+    AbsorbPointer(absorbing: _busy, child: _page(context)),
+    const SizedBox(height: 24),
+    Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
+      if (_index > 1) TextButton(key: const Key('onboarding-back'), onPressed: _busy ? null : _back,
+        child: const Text('Back')),
+      if (!_last) TextButton(onPressed: _busy ? null : () => _next(skip: true), child: const Text('Skip for now')),
+      FilledButton(key: const Key('onboarding-next'), onPressed: _busy ? null : _next,
+        child: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+          : Text(_last ? 'Finish' : 'Continue')),
     ]),
-    _ => Column(children: [
-      TextField(controller: _questions, maxLines: 4,
-        decoration: const InputDecoration(labelText: 'Open questions (one per line)')),
-      TextField(controller: _availability, decoration: const InputDecoration(labelText: 'Availability')),
-    ]),
-  };
+    _laterButton(),
+  ]);
+
+  Widget _laterButton() => Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(
+    key: const Key('onboarding-later'), onPressed: _busy ? null : _later, child: const Text("I'll finish this later")));
 
   @override
-  Widget build(BuildContext context) {
-    final canContinue = !_busy && (_index != 0 || _birth != null);
-    final profileSteps = _titles.length - 1;
-    final services = AgoraScope.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(_titles[_index]), automaticallyImplyLeading: false),
-      body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
-        if (_index > 0) ...[
-          LinearProgressIndicator(value: _index / profileSteps),
-          const SizedBox(height: 16),
-        ],
-        _page(context),
-        const SizedBox(height: 24),
-        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          if (_index > 0) TextButton(onPressed: _busy ? null : () => _next(skip: true),
-            child: const Text('Skip for now')),
-          if (_index == 0 && services.tokens.interactive) TextButton(key: const Key('age-sign-out'),
-            onPressed: _busy ? null : () => signOutAndWipe(services), child: const Text('Sign out')),
-          const SizedBox(width: 8),
-          FilledButton(key: const Key('onboarding-next'),
-            onPressed: canContinue ? _next : null,
-            child: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-              : Text(_index == _titles.length - 1 ? 'Finish' : 'Continue')),
-        ]),
-      ])));
-  }
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text(_titles[_index]), automaticallyImplyLeading: false),
+    body: SafeArea(child: _index > 0 && _profile == null
+      ? _loadError == null ? const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading your profile'))
+        : Column(children: [
+            Expanded(child: AgoraErrorState(error: _loadError!, title: "Couldn't load your profile", onRetry: () {
+              setState(() => _loadError = null);
+              _load();
+            })),
+            Padding(padding: const EdgeInsets.all(16), child: _laterButton()),
+          ])
+      : ListView(key: ValueKey(_index), padding: const EdgeInsets.all(16), children: [
+          if (_index == 0) AgeStep(extra: widget.ageExtra, onConfirmed: () {
+            final then = widget.onAgeConfirmed;
+            if (then != null) return then();
+            _show(1);
+            _load();
+          }) else _steps(context),
+        ])));
 }
