@@ -3,12 +3,12 @@
 # .github/workflows/ci.yml calls this same script, so a job means the same thing in both places). docs/TESTING.md.
 #
 #   scripts/ci_local.sh                 the default set: lock-check lint services-sqlite services-postgres concurrency
-#                                       migrations web flutter e2e-mock compose docs
+#                                       migrations web flutter e2e-mock compose edge docs
 #   scripts/ci_local.sh <job> [job...]  only those jobs
 #   scripts/ci_local.sh lock            regenerate services/requirements*.lock after a pyproject change (needs uv)
 #
 # Jobs: lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock e2e-live compose
-#       docs docker-build container-smoke pg-down. e2e-live (live-local harness: Keycloak, Zulip, Mastodon in containers,
+#       edge docs docker-build container-smoke pg-down. e2e-live (live-local harness: Keycloak, Zulip, Mastodon in containers,
 #       ~10 GB of images, ~20 min), docker-build and container-smoke (builds the API and web images and starts them in
 #       production mode: scripts/container_smoke.sh) are not in the default set.
 # Settings (environment):
@@ -301,6 +301,14 @@ job_compose() {
   echo "compose config ok, images pinned"
 }
 
+# Sign-in limits per visitor address, the forwarded-address trust chain and log retention, on the pinned Caddy and nginx
+# images with a stub in Keycloak's place (infra/caddy/test/), about three minutes; needs a Docker daemon.
+job_edge() {
+  "$ROOT/infra/caddy/test/log-cleanup-test.sh" || return 1
+  docker info >/dev/null 2>&1 || { echo "no Docker daemon: the edge test needs one"; return 1; }
+  "$ROOT/infra/caddy/test/edge-test.sh"
+}
+
 # Docs say what the code says (audit Kimi M11): core list and module count against the release manifest.
 job_docs() { python3 "$ROOT/scripts/check_docs.py"; }
 
@@ -313,7 +321,7 @@ job_docker_build() {
 }
 
 # ------------------------------------------------------------------ main
-DEFAULT=(lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose docs)
+DEFAULT=(lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs)
 JOBS=("$@"); [ ${#JOBS[@]} -gt 0 ] || JOBS=("${DEFAULT[@]}")
 overall=0
 for j in "${JOBS[@]}"; do

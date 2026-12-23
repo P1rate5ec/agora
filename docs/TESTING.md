@@ -23,12 +23,13 @@ scripts/ci_local.sh pg-down              # remove the throwaway Postgres contain
 | `flutter` | `flutter pub get`, `flutter analyze`, `flutter test` in `mobile/` (skipped locally when no Flutter is installed) | push, local |
 | `e2e-mock` | `web/e2e/smoke.mock.mjs`: Chromium opens the main screens of a mock-mode build (no API, no engines); fails on 5xx, page errors, error text or an empty page | push, local |
 | `compose` | `docker compose config` for all profiles, realm JSON parses, every image in `infra/docker-compose.yml` and both Dockerfile base images pinned by digest, the Caddyfile validates on the pinned Caddy image (when Docker is there), the chat e-mail template override matches the pinned engine version | push, local |
+| `edge` | `infra/caddy/test/`: the real Caddyfile and `engine-edge` service on the pinned images with a stub in Keycloak's place: sign-in passes, bursts get 429, forged forwarding headers change nothing, addresses are independent (IPv6 per /64), theme files are never limited, no address in any log, access logs roll and are deleted; plus the host log cleanup on a temp folder. Needs Docker, ~3 min | push, local |
 | `docs` | `scripts/check_docs.py`: the launch-core list and module counts in the docs equal `services/agora/release_manifest.json` and the module folders | push (compose job), local |
 | `docker-build` | the API image builds from the hashed locks (with the `infra` build context), with and without `EXTRAS=embeddings` | push (compose job), local on request |
 | `container-smoke` | `scripts/container_smoke.sh`: builds the API and web images, starts the `core` profile in production mode on throwaway secrets and named fakes, and requires healthy containers, a finished migration, `/healthz`, `/readyz`, API docs off, staff routes closed, the sign-in page, non-root images without baked-in secrets | push, local on request |
 | `e2e-live` | `web/e2e/mvp.live.mjs` through `scripts/live_local.sh` + `scripts/live_web.sh`: real Keycloak, chat and feed engines and the Agora API in throwaway containers (~10 GB of images, ~20 min) | nightly, local on request |
 
-Default set: `lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose docs`.
+Default set: `lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs`.
 
 ## Settings
 

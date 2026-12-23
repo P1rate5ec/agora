@@ -149,6 +149,16 @@ jobs:
       - name: Dockerfile builds (hashed lock; default and embeddings images)
         run: scripts/ci_local.sh docker-build
 
+  # Per-address sign-in limits, who may set the forwarded address, no address in logs, log retention: the real Caddyfile
+  # and compose services on the pinned images, with a stub in the sign-in server's place (infra/caddy/test/).
+  edge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: sign-in limits and log retention
+        run: scripts/ci_local.sh edge
+
   # The images a deployment runs: build the API (with the infra build context) and the web app, start the core
   # profile in production mode on throwaway secrets and named fakes, and require healthy containers, a finished
   # migration and answering health/ready endpoints (scripts/container_smoke.sh). Nothing leaves the runner.

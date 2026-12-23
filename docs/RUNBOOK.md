@@ -77,6 +77,45 @@ The `web` service needs `../web/Dockerfile` (owned by the web app).
 5. Put the bridge credentials into `.env` (`ZULIP_BOT_*`, `MASTODON_ADMIN_TOKEN`) and `docker compose up -d api`.
 6. Smoke test: sign up through `app.DOMAIN`, confirm the account module created Zulip and Mastodon users.
 
+## Sign-in limits per address
+`id.DOMAIN` goes Caddy -> `engine-edge` (nginx, :8083) -> Keycloak. Keycloak locks an account after repeated wrong
+passwords; the edge limits how much one address (IPv6: one /64) can send, over all accounts. Budgets and the reasoning
+behind each number: `infra/engine-brand/edge/identity.conf.template`. Over a budget the answer is 429 with
+`Retry-After: 60` and an Agora page (JSON for apps); the apps keep the session and try again.
+
+| budget | what | per minute | at once |
+|---|---|---|---|
+| form | sign-in, code and sign-up forms, and any other request with a body | 30 (15 over the longer run) | 120 (600) |
+| mail | sign-up and password reset, on top of `form` | 10 | 60 |
+| token | code exchange and silent renewal | 120 | 120 |
+| page | opening the sign-in pages | 300 | 300 |
+
+- **First deploy**, in this order, or sign-in is down in between: `docker compose up -d engine-edge`, then
+  `docker compose up -d --force-recreate caddy`. On the test server rerun `deploy/test-server/setup.sh <domain>` first
+  (it regenerates `Caddyfile.test`). Check: `https://id.DOMAIN/realms/agora/.well-known/openid-configuration` answers 200.
+- **Change a budget**: edit the template, `scripts/ci_local.sh edge`, then
+  `docker compose up -d --force-recreate engine-edge` (chat and feed pages blink for a second; all counters restart).
+- **Somebody was refused**: `docker compose logs engine-edge | grep '"edge":"identity"'` shows when and which budget,
+  never who. For an event with hundreds of people behind one address, raise `form` and `mail` for that day.
+- **403 "Not allowed" on every sign-in page**: `AGORA_CADDY_IP` differs between `caddy` and `engine-edge`; recreate both.
+- `AGORA_CADDY_IP` is the only address whose `X-Forwarded-For` is believed. A CDN or load balancer in front of Caddy
+  needs Caddy's `trusted_proxies` set for exactly that proxy, or every visitor shares one budget.
+- Publish an AAAA record only with IPv6 enabled on the `edge` Docker network: without it all IPv6 visitors arrive with
+  one address and share one budget.
+- The AI-app endpoints on `api.DOMAIN` (`/token`, `/register`, `/authorize`, `/revoke`) are limited per address by the
+  API itself (`services/agora/core/ratelimit.py`, class `auth` in `costclasses.py`), so the edge adds nothing there.
+
+## Access logs: 14 days
+Caddy rolls its access log at midnight and deletes old files itself. Install the daily host job that covers a stopped
+Caddy and files from an older version (it only touches `access*.log*` in the caddy-data volume's `logs` folder):
+```
+sudo install -m 0644 infra/caddy/systemd/agora-log-cleanup.* /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now agora-log-cleanup.timer
+sudo systemctl start agora-log-cleanup.service && journalctl -u agora-log-cleanup -n 3   # "deleted N file(s)"
+```
+The unit expects the checkout at `/opt/agora` and the volume `agora_caddy-data`; for another name add
+`Environment=CADDY_VOLUME=<name>` with `systemctl edit agora-log-cleanup.service`.
+
 ## Backups
 `infra/backup/` (design: docs/security/BACKUP_AND_RESTORE.md): pg_dump of the Agora and Keycloak databases (plus the
 chat and feed databases when their containers run) -> age -> restic, nightly systemd timers, weekly repository check
@@ -94,7 +133,7 @@ with a freshness limit (`BACKUP_MAX_AGE_HOURS`, 26h), failures leave a metric fi
   key on the VM). It writes /etc/agora/backup.env, pgpass and the restic password, installs and starts the timers,
   runs the first backup and the self-test. Default repository: /var/backups/agora-restic on the VM (protects against
   mistakes, not against losing the VM); set `BACKUP_REPO` for an off-VM repository.
-- Volumes: `zulip-data` (settings, secrets, uploads if local), `minio-data`, `caddy-data` (certificates).
+- Volumes: `zulip-data` (settings, secrets, uploads if local), `minio-data`, `caddy-data` (certificates; its access logs are left out).
 - Keep `.env` in a password manager: without `SECRET_KEY_BASE`, OTP and encryption keys, a Mastodon restore is unreadable.
 - Manual fallback: `docker compose exec agora-db pg_dump -U $AGORA_DB_USER -Fc $AGORA_DB_NAME > agora.dump`; Zulip's own
   tooling: https://zulip.readthedocs.io/en/latest/production/export-and-import.html
