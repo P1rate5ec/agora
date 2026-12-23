@@ -146,6 +146,28 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
   onboarding part on web; never embedded, never sent to a language model; in the data export
   (`answers`) and deleted with the account.
 
+## The notice "new people fit your work" (`newfit.py`, `AGORA_MATCHING_NEW_FIT=on`, off by default)
+A member may ask to be told when new people fit (table `matching_new_fit`: the choice and three times, never who was
+found; starts off for everyone). Job `matching.new_fit` (hourly) gives each of them one look a week.
+- New: `Fingerprint.ready_at` (set once, when the profile first has a field, topic or paper and at least 3 of the parts
+  in `parts.py`) is later than the member's last notice and their last `GET /suggestions`, and at most 8 weeks ago.
+- Fit: `service.ranked`, the order Discover would show now, from the same code path (no copied rules, no exposure
+  counted; `known_colleague` fill-ins left out). Strong: a place, never a similarity number: in the first 10 AND in the
+  best quarter of everyone ranked for this member, with something in common. So with fewer than 12 people to rank
+  nobody is told anything yet.
+- At least 3 strong new people, else nothing is said and they are counted with later ones. One person who joined is
+  never announced: the look is on the member's own weekly day whatever came of the last one, the notice holds a number
+  only (`data: {count}`), and Discover marks nobody as new.
+- Kind `matching.new_fit`: normal notification settings, pause (the look waits), quiet hours, unsubscribe; turning the
+  notice off drops one that is queued (`notifications/sendcheck.py`). E-mail once `email` is on for the kind.
+- A run stops after `RUN_SECONDS` (60); who is left comes first in the next one. Cost at 5,000 made-up members: `docs/matching-redesign.md`, section 11.
+
+## Empty list (`emptystate.py`, words in `emptytexts.py`; always on)
+`GET /empty-state` says why there is nobody to show: `profile_hidden`, `profile_thin`, `more_people`, `few_members` (under
+20 matchable members), `all_seen`, `no_fit`; then facts and next steps, in English or French. About other people it only
+ever says "not many" or "fewer than five" (which nobody at all is too), counted without looking at blocks, so the
+answer does not change when somebody blocks the member. Numbers are the member's own skips and saves.
+
 ## Test seeding (`devseed.py`, `devseed_data.py`; TEST DEPLOYMENTS ONLY)
 `python -m agora.modules.matching.devseed --accounts a,b,c,d,e[,...] [--dry-run | --remove] [--state PATH]` writes a
 synthetic, deterministic research community (invented `synthetic:A0001` author keys, templated titles, no real people
@@ -176,6 +198,13 @@ directly. The remaining gap is in `profile.service.filtered` (a hidden name fall
 - `GET /answers` -> the member's own `{enabled, offers, wants, importance, distance, levels, limits}` (`{enabled: false}`
   when `AGORA_MATCHING_QUESTIONS` is off); `PUT /answers` `{offers?, wants?, importance?, distance?, levels?}` (humans only; 404 when off,
   400 when moderation refuses the text). Nobody can read another member's answers through any route.
+- `GET /empty-state?lang=en|fr` (humans only) -> `{reason, title, text, facts: [{kind, text, count?}], steps: [{kind, label,
+  hint, path, count?, field?, parts?: [{key, label, path}]}], new_fit}`. `path` is a page of the web app; steps without one
+  are actions: `undo_skips` (`DELETE /skips`), `new_fit_notice` (`PUT /new-fit`), `show_more` / `check_again` (load the
+  suggestions again). Clients leave out kinds they do not know.
+- `GET /new-fit` -> `{enabled, wanted}` (`{enabled: false}` when not offered); `PUT /new-fit` `{wanted}` (humans only; 404
+  when not offered)
+- `DELETE /skips` -> `{ok: true, restored}`: undo every skip that still counts (`restored`: how many the member had)
 - `POST /suggestions/{user_id}/save` | `/skip` (humans only; 400 self, 404 unknown/blocked)
 - `DELETE /suggestions/{user_id}/save` -> `{ok: true, saved: false}` (undo save; records `unsave`) and
   `DELETE /suggestions/{user_id}/skip` -> `{ok: true, skipped: false}` (undo skip: deletes the pair's skip outcomes, so
@@ -206,6 +235,7 @@ Scheduling is not wired here: a worker/cron should call it weekly (e.g. Monday 0
 - `coauthor_conflict(db, candidate_id, other_ids, label) -> str | None`: the co-author part of a conflict-of-interest
   check. A shared co-author always counts; it is named only when both people allow being recognised by co-authors, else
   (and when the record cannot be read) the reason is "could not be confirmed as independent of <label>"
+- `new_fit_wanted(db, user_id) -> bool`: is the new-people notice on now (asked by notifications before sending one)
 - `export_user_data(db, user_id) -> dict`, `delete_user_data(db, user_id)`
 
 ## Events

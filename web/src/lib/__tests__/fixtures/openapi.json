@@ -4105,6 +4105,19 @@
     "title": "MutedWordIn",
     "type": "object"
    },
+   "NewFitIn": {
+    "properties": {
+     "wanted": {
+      "title": "Wanted",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "wanted"
+    ],
+    "title": "NewFitIn",
+    "type": "object"
+   },
    "NotePatch": {
     "properties": {
      "body": {
@@ -50105,6 +50118,183 @@
     ]
    }
   },
+  "/v1/matching/empty-state": {
+   "get": {
+    "description": "Why the member's list is empty and what they can do next, in words both apps show (emptystate.py).",
+    "operationId": "get_empty_state_v1_matching_empty_state_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "lang",
+      "required": false,
+      "schema": {
+       "default": "en",
+       "enum": [
+        "en",
+        "fr"
+       ],
+       "title": "Lang",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Empty State V1 Matching Empty State Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Empty State",
+    "tags": [
+     "matching"
+    ]
+   }
+  },
+  "/v1/matching/new-fit": {
+   "get": {
+    "description": "The member's own choice: tell them when new people fit (newfit.py); `{enabled: false}` when not offered.",
+    "operationId": "get_new_fit_v1_matching_new_fit_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get New Fit V1 Matching New Fit Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get New Fit",
+    "tags": [
+     "matching"
+    ]
+   },
+   "put": {
+    "operationId": "put_new_fit_v1_matching_new_fit_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewFitIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Put New Fit V1 Matching New Fit Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put New Fit",
+    "tags": [
+     "matching"
+    ]
+   }
+  },
   "/v1/matching/recognition": {
    "get": {
     "description": "The member's own choice: may co-authors recognise them (recognition.py); `{enabled: false}` when not offered.",
@@ -50262,6 +50452,58 @@
      }
     },
     "summary": "Get Saved",
+    "tags": [
+     "matching"
+    ]
+   }
+  },
+  "/v1/matching/skips": {
+   "delete": {
+    "description": "Undo every skip that still counts. `restored`: how many people the member had skipped (their own count; not all\nof them can necessarily be suggested again, and nobody is told).",
+    "operationId": "unskip_everyone_v1_matching_skips_delete",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Unskip Everyone V1 Matching Skips Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unskip Everyone",
     "tags": [
      "matching"
     ]
