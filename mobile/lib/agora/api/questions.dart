@@ -72,13 +72,31 @@ class CommunityAdmin {
   final String displayName;
 }
 
+/// Text an admin changed that Agora staff have not accepted yet; only the changed parts are set.
+class CommunityEdit {
+  const CommunityEdit({this.name, this.description, this.rules, this.at});
+
+  static CommunityEdit? fromJson(Object? v) {
+    if (v is! Map) return null;
+    final j = obj(v);
+    String? text(String k) => j[k] is String ? j[k] as String : null; // an emptied text is a change too
+    return CommunityEdit(name: text('name'), description: text('description'), rules: text('rules'),
+      at: date(j['at']));
+  }
+
+  final String? name;
+  final String? description;
+  final String? rules;
+  final DateTime? at;
+}
+
 /// A community (`a/<slug>`, Agora's subreddit). Briefs carry only slug and name; `GET /communities`
 /// adds the card fields; `GET /communities/{slug}` adds rules, created_at, banned and (admins) admins.
 class QuestionCommunity {
   const QuestionCommunity({required this.slug, required this.name, this.description = '',
     this.fields = const [], this.status = 'approved', this.members = 0, this.questions = 0,
     this.joined = false, this.role, this.fromProfile = false, this.reviewNote, this.rules = '',
-    this.createdAt, this.banned = false, this.admins = const []});
+    this.createdAt, this.banned = false, this.admins = const [], this.pendingEdit});
 
   factory QuestionCommunity.fromJson(Json j) => QuestionCommunity(
     slug: str(j['slug']), name: str(j['name'], str(j['slug'])),
@@ -88,7 +106,8 @@ class QuestionCommunity {
     role: switch (strOrNull(j['role'])) { 'owner' => 'owner', 'admin' => 'admin', _ => null },
     fromProfile: boolean(j['from_profile']), reviewNote: strOrNull(j['review_note']),
     rules: str(j['rules']), createdAt: date(j['created_at']), banned: boolean(j['banned']),
-    admins: [for (final a in objList(j['admins'])) CommunityAdmin.fromJson(a)]);
+    admins: [for (final a in objList(j['admins'])) CommunityAdmin.fromJson(a)],
+    pendingEdit: CommunityEdit.fromJson(j['pending_edit']));
 
   final String slug;
   final String name;
@@ -114,6 +133,9 @@ class QuestionCommunity {
   final bool banned;
   final List<CommunityAdmin> admins;
 
+  /// Admins only: a change waiting for Agora staff.
+  final CommunityEdit? pendingEdit;
+
   String get label => 'a/$slug';
   bool get approved => status == 'approved';
   bool get isAdmin => role != null;
@@ -121,7 +143,8 @@ class QuestionCommunity {
   QuestionCommunity copyWith({bool? joined, int? members}) => QuestionCommunity(slug: slug, name: name,
     description: description, fields: fields, status: status, members: members ?? this.members,
     questions: questions, joined: joined ?? this.joined, role: role, fromProfile: fromProfile,
-    reviewNote: reviewNote, rules: rules, createdAt: createdAt, banned: banned, admins: admins);
+    reviewNote: reviewNote, rules: rules, createdAt: createdAt, banned: banned, admins: admins,
+    pendingEdit: pendingEdit);
 }
 
 /// A research field offered when asking (`fields` of `GET /communities`).
@@ -212,7 +235,7 @@ class QuestionBrief {
     this.groupName, this.anonymous = false, required this.author, this.status = 'open',
     this.answerCount = 0, this.score = 0, this.answered = false, this.createdAt,
     this.lastActivityAt, this.editedAt, this.myVote = 0, this.following = false,
-    this.mine = false, this.removedReason});
+    this.saved = false, this.mine = false, this.removedReason});
 
   factory QuestionBrief.fromJson(Json j) => QuestionBrief(
     id: str(j['id']), title: str(j['title']), excerpt: str(j['excerpt']),
@@ -225,7 +248,7 @@ class QuestionBrief {
     score: integer(j['score']), answered: boolean(j['answered']),
     createdAt: date(j['created_at']), lastActivityAt: date(j['last_activity_at']),
     editedAt: date(j['edited_at']), myVote: integer(j['my_vote']),
-    following: boolean(j['following']), mine: boolean(j['mine']),
+    following: boolean(j['following']), saved: boolean(j['saved']), mine: boolean(j['mine']),
     removedReason: strOrNull(j['removed_reason']));
 
   final String id;
@@ -251,6 +274,9 @@ class QuestionBrief {
   final DateTime? editedAt;
   final int myVote;
   final bool following;
+
+  /// The viewer's private bookmark.
+  final bool saved;
   final bool mine;
   final String? removedReason;
 
@@ -511,6 +537,10 @@ class QuestionsClient {
 
   Future<bool> follow(String questionId, {required bool on}) async =>
     boolean(obj(await http.put('$_p/${_id(questionId)}/follow', body: {'on': on}))['following']);
+
+  /// Private bookmark: nobody else learns of it. Returns whether it is saved now.
+  Future<bool> save(String questionId, {required bool on}) async =>
+    boolean(obj(await http.put('$_p/${_id(questionId)}/save', body: {'on': on}))['saved']);
 
   Future<void> report(String questionId, {required String reason, String details = ''}) =>
     http.post('$_p/${_id(questionId)}/report', body: {'reason': reason, 'details': details});

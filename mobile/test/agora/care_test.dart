@@ -98,6 +98,8 @@ void main() {
     await store.write(VaultKeys.keyFor('u1'), 'c2VlZA==');
     await tester.pumpWidget(host(s, const SettingsScreen()));
     await tester.scrollUntilVisible(find.text('Delete my account'), 100);
+    await tester.ensureVisible(find.text('Delete my account'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Delete my account'));
     await tester.pumpAndSettle();
     expect(find.textContaining('After 30 days it is deleted for good'), findsOneWidget);
@@ -139,6 +141,10 @@ void main() {
       expect(find.text('Rae'), findsOneWidget);
       await tester.tap(find.byKey(const Key('unblock-u9')));
       await tester.pumpAndSettle();
+      check(calls(fake)).not((it) => it.contains('DELETE /v1/moderation/blocks/u9')); // asks first
+      await tester.tap(find.byKey(const Key('confirm-run')));
+      await tester.pumpAndSettle();
+      expect(find.text('Rae'), findsNothing);
       check(calls(fake)).contains('DELETE /v1/moderation/blocks/u9');
     });
 

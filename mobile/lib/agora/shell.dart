@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'chat/chats_tab.dart';
+import 'chat/open_chat.dart' show ChatOpenedObserver;
+import 'links.dart';
 import 'push/push.dart';
 import 'screens/discover.dart';
 import 'screens/home_feed.dart';
@@ -38,6 +40,7 @@ class AgoraShell extends StatefulWidget {
 class _AgoraShellState extends State<AgoraShell> {
   late AgoraTab _tab = widget.initialTab;
   ValueNotifier<PushTap?>? _taps;
+  bool _built = false;
 
   @override
   void didChangeDependencies() {
@@ -53,14 +56,46 @@ class _AgoraShellState extends State<AgoraShell> {
   @override
   void dispose() {
     _taps?.removeListener(_onTap);
+    ChatOpenedObserver.opened.removeListener(_onChatOpened);
     super.dispose();
   }
 
-  /// A tapped push notification switches to the tab for its kind.
-  void _onTap() {
+  /// A tapped push (or in-app link): leaves whatever is open, shows the tab for its kind, then opens the thing
+  /// itself. A push says only what kind it is and which item; the item says what it is about.
+  Future<void> _onTap() async {
     final t = _taps?.value;
     if (t == null) return;
+    final s = AgoraScope.of(context);
+    // At the first build (a push that launched the app) nothing is open above the shell yet.
+    if (_built) Navigator.of(context).popUntil((r) => r.isFirst);
     setState(() => _tab = t.tab);
+    if (t.conversationId case final String id) {
+      await s.chat.openConversation(id, topic: t.topic, messageId: t.messageId);
+      return;
+    }
+    final itemId = t.itemId;
+    if (itemId == null) return;
+    try {
+      final n = await s.agora.markRead(itemId);
+      // A newer tap, or signed out meanwhile: this one is over.
+      if (n == null || !mounted || !identical(_taps?.value, t)) return;
+      await openLink(context, linkFor(n));
+    } catch (_) {
+      // The tab is already the right one; the item is in Alerts too.
+    }
+  }
+
+  /// The chat app opened a conversation itself (a tapped chat notification): show it.
+  void _onChatOpened() {
+    if (!mounted || _tab == AgoraTab.chats) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    setState(() => _tab = AgoraTab.chats);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    ChatOpenedObserver.opened.addListener(_onChatOpened);
   }
 
   void _push(Widget screen) =>
@@ -86,6 +121,7 @@ class _AgoraShellState extends State<AgoraShell> {
 
   @override
   Widget build(BuildContext context) {
+    _built = true;
     final title = _titles[_tab];
     return Scaffold(
       // Chats brings its own app bar (Zulip's).

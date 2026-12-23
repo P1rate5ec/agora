@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../api/mastodon.dart';
+import '../links.dart';
 import '../notifications_merge.dart';
 import '../push/push.dart';
 import '../services.dart';
+import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/agora_glyph.dart';
 
@@ -37,7 +41,11 @@ class NotificationsScreen extends StatelessWidget {
             if (i == 0) {
               return Align(alignment: Alignment.centerRight, child: TextButton(
                 onPressed: () async {
-                  await s.agora.markAllRead();
+                  try {
+                    await s.agora.markAllRead();
+                  } catch (e) {
+                    if (context.mounted) showAgoraError(context, e, doing: 'mark them read');
+                  }
                   await reload();
                 },
                 child: const Text('Mark all read')));
@@ -53,14 +61,15 @@ class NotificationsScreen extends StatelessWidget {
                 style: n.read ? null : const TextStyle(fontWeight: FontWeight.bold)),
               subtitle: n.body.isEmpty ? null : Text(n.body, maxLines: 2, overflow: TextOverflow.ellipsis),
               onTap: () async {
+                // What it is about opens at once; reading it must never wait for, or fail with, the mark.
+                final item = n.item;
                 if (n.agoraId != null && !n.read) {
-                  await s.agora.markRead(n.agoraId!);
-                  await reload();
+                  unawaited(s.agora.markRead(n.agoraId!).then((_) => reload()).catchError((Object _) {}));
                 }
-                // Feed items open Home, chat items open Chats.
-                switch (n.source) {
-                  case 'feed': s.push.openTab(AgoraTab.home);
-                  case 'chat': s.push.openTab(AgoraTab.chats);
+                if (item != null) {
+                  await openLink(context, linkFor(item));
+                } else if (n.source == 'feed') {
+                  s.push.openTab(AgoraTab.home);
                 }
               });
           });

@@ -8,6 +8,7 @@ import '../../model/binding.dart';
 import '../../model/database.dart' show AccountsCompanion, AccountAlreadyExistsException;
 import '../api/agora_models.dart' show ChatSession;
 import '../../model/settings.dart' show IntGlobalSetting;
+import '../chat/open_chat.dart' show openEngineConversation;
 import '../services.dart';
 import '../vault/vault_keys.dart';
 
@@ -23,10 +24,18 @@ abstract class ChatSessions {
 
   /// Stores the member's chat account from `POST /v1/chat/session` and makes it the one Chats opens.
   Future<void> add(ChatSession session);
+
+  /// Opens one conversation (a `conversation_id` from Agora's API) in Chats, at [messageId] when given.
+  /// False when it could not be opened; the Chats tab is then as far as we get.
+  Future<bool> openConversation(String conversationId, {String? topic, int? messageId});
 }
 
 /// Zulip's own global store (drift database with the accounts and their API keys).
 class ZulipChatSessions implements ChatSessions {
+  @override
+  Future<bool> openConversation(String conversationId, {String? topic, int? messageId}) =>
+    openEngineConversation(conversationId, topic: topic, messageId: messageId);
+
   @override
   Future<bool> hasAccount() async {
     final store = await ZulipBinding.instance.getGlobalStore();

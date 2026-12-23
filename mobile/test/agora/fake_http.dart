@@ -39,8 +39,9 @@ class FakeBackend {
   /// Chat accounts double: never touches Zulip's real global store in Agora tests.
   final FakeChatSessions chat = FakeChatSessions();
 
-  AgoraServices services({String token = 'dev:alice', TokenStore? store, PushService? push}) {
-    final tokens = DevTokenProvider(token);
+  AgoraServices services({String token = 'dev:alice', TokenStore? store, PushService? push,
+      TokenProvider? tokenProvider}) {
+    final tokens = tokenProvider ?? DevTokenProvider(token);
     return AgoraServices(
       tokens: tokens,
       store: store,
@@ -91,5 +92,14 @@ class FakeChatSessions implements ChatSessions {
   Future<void> add(ChatSession session) async {
     added.add(session);
     connected = true;
+  }
+
+  /// Conversations asked for: (id, topic, message id).
+  final List<(String, String?, int?)> opened = [];
+
+  @override
+  Future<bool> openConversation(String conversationId, {String? topic, int? messageId}) async {
+    opened.add((conversationId, topic, messageId));
+    return true;
   }
 }

@@ -1,6 +1,8 @@
+import 'account_controls.dart';
 import 'agora_models.dart';
 import 'care.dart';
-import 'feed_models.dart';
+import 'feed.dart';
+import 'group_admin.dart';
 import 'json_http.dart';
 import 'mvp_models.dart';
 import 'questions.dart';
@@ -20,6 +22,15 @@ class AgoraClient {
 
   /// Search, safety, sessions, support and group discovery (api/care.dart).
   late final CareClient care = CareClient(http);
+
+  /// Sign-in methods, privacy switches, quiet people, contact and delivery settings (api/account_controls.dart).
+  late final AccountControlsClient controls = AccountControlsClient(http);
+
+  /// Running a group: members, join requests, links, settings (api/group_admin.dart).
+  late final GroupAdminClient groupAdmin = GroupAdminClient(http);
+
+  /// Posts, replies, likes, reposts, saves and photos (api/feed.dart).
+  late final FeedClient feed = FeedClient(http);
 
   // ---- account ----------------------------------------------------------
 
@@ -156,7 +167,11 @@ class AgoraClient {
   Future<int> unreadCount() async =>
     integer(obj(await http.get('$_v/notifications/unread-count'))['unread_count']);
 
-  Future<void> markRead(String id) => http.post('$_v/notifications/$id/read');
+  /// Marks it read and returns it whole (`data` says what it is about), or null from an older server.
+  Future<AgoraNotification?> markRead(String id) async {
+    final j = await http.post('$_v/notifications/${Uri.encodeComponent(id)}/read');
+    return j is Map && j['id'] != null ? AgoraNotification.fromJson(obj(j)) : null;
+  }
 
   Future<void> markAllRead() => http.post('$_v/notifications/read-all');
 
@@ -202,7 +217,9 @@ class AgoraClient {
 
   /// Admins only. `policy` is one of [groupAiPolicies].
   Future<void> setGroupAiPolicy(String id, String policy) =>
-    http.put('$_v/groups/$id/ai-policy', body: {'ai_policy': policy});
+    http.put('$_v/groups/$id/ai-policy', body: {'ai_policy': policy,
+      // The server wants "AI may post" confirmed; the screen asks first (groups/router.py).
+      if (policy == 'post') 'confirm_post': true});
 
   Future<List<GroupBot>> groupBots(String groupId) async =>
     [for (final b in objList(await http.get('$_v/bots/groups/$groupId'))) GroupBot.fromJson(b)];
@@ -271,22 +288,16 @@ class AgoraClient {
   Future<void> setVisibility(Map<String, String> visibility) =>
     http.patch('$_v/profile/me', body: {'visibility': visibility});
 
-  // ---- feed (our API; the phone reads the feed only through it, audit N18) --
-
-  /// Home timeline, filtered by Agora's safety rules for this viewer (feed/router.py).
-  Future<FeedTimeline> homeFeed({int limit = 40, String? maxId}) async =>
-    FeedTimeline.fromJson(await http.get('$_v/feed/home', query: {'limit': limit, 'max_id': maxId}));
-
-  /// New post through Agora's text check (`POST /v1/feed/posts`).
-  Future<void> createFeedPost(String text, {String visibility = 'public'}) =>
-    http.post('$_v/feed/posts', body: {'text': text, 'visibility': visibility});
-
   // ---- feed helpers (our API, beside Mastodon) ----------------------------
 
   /// Follow a matched person on Mastodon in one tap, via our feed module.
-  Future<void> followOnFeed(String userId) => http.post('$_v/feed/follow/$userId');
+  Future<void> followOnFeed(String userId) => http.post('$_v/feed/follow/${Uri.encodeComponent(userId)}');
 
-  /// Opens a Zulip group to discuss a feed post. Returns the server's payload.
-  Future<Json> discussPost(String statusId) async =>
-    obj(await http.post('$_v/feed/posts/$statusId/discuss'));
+  Future<void> unfollowOnFeed(String userId) => http.delete('$_v/feed/follow/${Uri.encodeComponent(userId)}');
+
+  Future<bool> followState(String userId) async {
+    final j = obj(await http.get('$_v/feed/follow/${Uri.encodeComponent(userId)}'));
+    if (j['following'] is! bool) throw const FormatException('no follow state');
+    return j['following'] == true;
+  }
 }

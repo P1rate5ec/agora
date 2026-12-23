@@ -5,9 +5,10 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/agora_models.dart';
 import '../api/mvp_models.dart';
-import '../push/push.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
+import '../widgets/parts.dart';
+import 'connections.dart';
 import 'profile.dart';
 import '../widgets/errors.dart';
 
@@ -18,19 +19,35 @@ import '../widgets/errors.dart';
 /// The server keeps no "list my interviews" route (requests/router.py), so
 /// interviews returned by accept are remembered on this device.
 class RequestsScreen extends StatelessWidget {
-  const RequestsScreen({super.key});
+  const RequestsScreen({super.key, this.initialTab = 0});
+
+  /// 0 incoming, 1 sent, 2 interviews, 3 connections.
+  final int initialTab;
 
   @override
-  Widget build(BuildContext context) => const DefaultTabController(
-    length: 3,
-    child: Column(children: [
-      TabBar(tabs: [Tab(text: 'Incoming'), Tab(text: 'Sent'), Tab(text: 'Interviews')]),
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 4, initialIndex: initialTab,
+    child: const Column(children: [
+      TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+        Tab(text: 'Incoming'), Tab(text: 'Sent'), Tab(text: 'Interviews'), Tab(text: 'Connections')]),
       Expanded(child: TabBarView(children: [
         _RequestList(incoming: true),
         _RequestList(incoming: false),
         InterviewList(),
+        ConnectionList(),
       ])),
     ]));
+}
+
+/// [RequestsScreen] as its own page (from an alert or a profile).
+class RequestsPage extends StatelessWidget {
+  const RequestsPage({super.key, this.initialTab = 0});
+
+  final int initialTab;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Requests')),
+    body: RequestsScreen(initialTab: initialTab));
 }
 
 /// Interviews remembered on this device (key `agora.interviews` in the store).
@@ -158,7 +175,7 @@ class InterviewSheet extends StatelessWidget {
           label: const Text('Open the chat'),
           onPressed: () {
             Navigator.of(context).popUntil((r) => r.isFirst);
-            services.push.openTab(AgoraTab.chats);
+            services.push.openChat(interview.conversationId);
           }),
         if (jitsi != null) OutlinedButton.icon(icon: const Icon(Icons.videocam_outlined),
           label: const Text('Join the video call'), onPressed: () => openJitsi(context, jitsi)),
@@ -190,12 +207,14 @@ class _InterviewListState extends State<InterviewList> {
       },
       builder: (context, items, reload) {
         if (items.isEmpty) return emptyList('Interviews you accept appear here.');
-        return ListView(children: [for (final (iv, other) in items) ListTile(
+        return ListView(children: [for (final (iv, other) in items) ActionRow(below: true,
           title: iv.otherDisplayName != null ? Text(iv.otherDisplayName!)
             : other.isEmpty ? const Text('Group interview') : UserName(userId: other),
           subtitle: Text(iv.rateDueAt == null ? 'Interview'
             : 'Rate the fit by ${iv.rateDueAt!.toLocal().toString().substring(0, 16)}'),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          actions: [
+            if (iv.conversationId != null) OutlinedButton(key: Key('interview-open-${iv.id}'),
+              onPressed: () => services.push.openChat(iv.conversationId), child: const Text('Open the chat')),
             if (iv.jitsiUrl != null) IconButton(tooltip: 'Join call',
               icon: const Icon(Icons.videocam_outlined),
               onPressed: () => openJitsi(context, iv.jitsiUrl!)),
@@ -207,7 +226,7 @@ class _InterviewListState extends State<InterviewList> {
                 await reload();
               }
             }),
-          ]))]);
+          ])]);
       });
   }
 }
@@ -301,25 +320,26 @@ class _FitRatingDialogState extends State<FitRatingDialog> {
 }
 
 /// Request rows carry user ids only; resolve the display name through
-/// `GET /v1/profile/{id}` (cached per session). Falls back to the id.
+/// `GET /v1/profile/{id}` (cached per session). Falls back to [unknown]: an id means nothing to people.
 /// TODO(reconcile): ask the requests module to embed display names instead.
 class UserName extends StatelessWidget {
   const UserName({super.key, required this.userId});
 
   final String userId;
 
+  static const unknown = 'A member';
   static final Map<String, Future<String>> _cache = {};
 
   @override
   Widget build(BuildContext context) {
     final api = AgoraScope.of(context).agora;
     final future = _cache.putIfAbsent(userId, () => api.profileOf(userId)
-      .then((p) => p.displayName.isEmpty ? userId : p.displayName)
+      .then((p) => p.displayName.isEmpty ? unknown : p.displayName)
       .catchError((Object _) {
         _cache.remove(userId);
-        return userId;
+        return unknown;
       }));
     return FutureBuilder<String>(future: future,
-      builder: (context, snap) => Text(snap.data ?? userId));
+      builder: (context, snap) => Text(snap.data ?? unknown));
   }
 }

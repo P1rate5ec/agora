@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_appauth/flutter_appauth.dart';
 
 import 'token_provider.dart';
@@ -7,8 +8,13 @@ import 'token_provider.dart';
 abstract class OidcBrowser {
   /// [freshLogin]: ask the identity provider to show the login form even when
   /// it still has a session (`prompt=login` and `max_age=0`).
+  ///
+  /// [kcAction]: the sign-in page also runs this set-up step (`CONFIGURE_TOTP`, ...) and then returns here
+  /// signed in. Codes and passwords are typed in the browser, never in this app.
+  ///
+  /// Throws [SignInCancelled] when the member closes the browser.
   Future<OidcTokens> authorize({required String issuer, required String clientId,
-    required String redirectUri, required List<String> scopes, bool freshLogin = false});
+    required String redirectUri, required List<String> scopes, bool freshLogin = false, String? kcAction});
 
   Future<void> endSession({required String issuer, String? idToken, required String redirectUri});
 
@@ -17,6 +23,14 @@ abstract class OidcBrowser {
   Future<OidcTokens> authorizeOAuth({required String authorizationEndpoint,
     required String tokenEndpoint, required String clientId, String? clientSecret,
     required String redirectUri, required List<String> scopes});
+}
+
+/// The member closed the sign-in browser before finishing. Not a failure: nothing changed.
+class SignInCancelled implements Exception {
+  const SignInCancelled();
+
+  @override
+  String toString() => 'SignInCancelled';
 }
 
 /// flutter_appauth (AppAuth-iOS / AppAuth-Android). PKCE S256 and `state`
@@ -34,17 +48,31 @@ class AppAuthBrowser implements OidcBrowser {
 
   @override
   Future<OidcTokens> authorize({required String issuer, required String clientId,
-      required String redirectUri, required List<String> scopes, bool freshLogin = false}) async {
-    final r = await _appAuth.authorizeAndExchangeCode(AuthorizationTokenRequest(
-      clientId, redirectUri,
-      issuer: issuer, scopes: scopes,
-      promptValues: freshLogin ? const ['login'] : null,
-      additionalParameters: freshLogin ? const {'max_age': '0'} : null,
-      allowInsecureConnections: _insecure(issuer)));
+      required String redirectUri, required List<String> scopes, bool freshLogin = false,
+      String? kcAction}) async {
+    final AuthorizationTokenResponse r;
+    try {
+      r = await _appAuth.authorizeAndExchangeCode(AuthorizationTokenRequest(
+        clientId, redirectUri,
+        issuer: issuer, scopes: scopes,
+        promptValues: freshLogin ? const ['login'] : null,
+        additionalParameters: authorizeParameters(freshLogin: freshLogin, kcAction: kcAction),
+        allowInsecureConnections: _insecure(issuer)));
+    } on FlutterAppAuthUserCancelledException {
+      throw const SignInCancelled();
+    }
     final access = r.accessToken;
-    if (access == null) throw StateError('Keycloak returned no access token');
+    if (access == null) throw StateError('the sign-in server returned no access token');
     return OidcTokens(accessToken: access, refreshToken: r.refreshToken,
-      idToken: r.idToken, expiresAt: r.accessTokenExpirationDateTime);
+      idToken: r.idToken, expiresAt: r.accessTokenExpirationDateTime,
+      actionStatus: r.authorizationAdditionalParameters?['kc_action_status'] as String?);
+  }
+
+  /// Extra parameters of the sign-in request; null when there are none.
+  @visibleForTesting
+  static Map<String, String>? authorizeParameters({bool freshLogin = false, String? kcAction}) {
+    final p = {if (freshLogin) 'max_age': '0', 'kc_action': ?kcAction};
+    return p.isEmpty ? null : p;
   }
 
   @override

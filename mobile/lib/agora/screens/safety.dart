@@ -4,6 +4,7 @@ import '../api/care.dart';
 import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
+import 'safety_people.dart';
 
 String _shortDay(DateTime? d) {
   if (d == null) return '';
@@ -13,40 +14,20 @@ String _shortDay(DateTime? d) {
 
 String _words(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}'.replaceAll('_', ' ');
 
-/// Safety (Settings): people you blocked, words you muted, reports you sent,
+/// Safety (Settings): people you blocked, muted or restricted, who can reach you, words you muted, reports you sent,
 /// and anything Agora's moderators did to your account, with one appeal each.
 class SafetyScreen extends StatelessWidget {
-  const SafetyScreen({super.key});
+  const SafetyScreen({super.key, this.initialTab = 0});
+
+  /// Position in the tab row; [decisionsTab] shows moderator decisions.
+  final int initialTab;
+  static const decisionsTab = 4;
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(length: 4, child: Scaffold(
+  Widget build(BuildContext context) => DefaultTabController(length: 5, initialIndex: initialTab, child: Scaffold(
     appBar: AppBar(title: const Text('Safety'), bottom: const TabBar(isScrollable: true, tabs: [
-      Tab(text: 'Blocked'), Tab(text: 'Muted words'), Tab(text: 'My reports'), Tab(text: 'Decisions')])),
-    body: const TabBarView(children: [_Blocked(), _MutedWords(), _MyReports(), _Decisions()])));
-}
-
-class _Blocked extends StatelessWidget {
-  const _Blocked();
-
-  @override
-  Widget build(BuildContext context) {
-    final care = AgoraScope.of(context).agora.care;
-    return AgoraLoader<List<BlockedPerson>>(
-      load: care.blocked,
-      builder: (context, people, reload) => people.isEmpty
-        ? emptyList('You have not blocked anyone. Block someone from their profile or any post.')
-        : ListView(children: [for (final b in people) ListTile(
-            title: Text(b.displayName),
-            trailing: TextButton(key: Key('unblock-${b.userId}'), child: const Text('Unblock'),
-              onPressed: () async {
-                try {
-                  await care.unblock(b.userId);
-                } catch (e) {
-                  if (context.mounted) showAgoraError(context, e, doing: 'unblock');
-                }
-                await reload();
-              }))]));
-  }
+      Tab(text: 'People'), Tab(text: 'Requests'), Tab(text: 'Muted words'), Tab(text: 'My reports'), Tab(text: 'Decisions')])),
+    body: const TabBarView(children: [SafetyPeople(), ContactSettings(), _MutedWords(), _MyReports(), _Decisions()])));
 }
 
 const _muteDurations = {'forever': 'Until I remove it', '1d': '1 day', '7d': '7 days', '30d': '30 days'};
@@ -190,13 +171,14 @@ class SessionsScreen extends StatelessWidget {
           ? emptyList('No sessions to show.')
           : ListView(children: [
               const Padding(padding: EdgeInsets.all(16), child: Text(
-                'End any session you do not recognise, then change your password on the website.')),
+                'See a device you do not recognise? End it here, then change your password in Settings > Security.')),
               for (final s in sessions) ListTile(
                 leading: const Icon(Icons.devices_rounded),
                 title: Text(s.device.isEmpty ? 'A device' : s.device),
                 subtitle: Text(s.current ? 'This session'
                   : 'Last active ${_shortDay(s.lastActiveAt ?? s.startedAt)}'),
-                trailing: s.current ? null : TextButton(key: Key('end-${s.id}'), child: const Text('End'),
+                trailing: s.current ? null : TextButton(key: Key('end-${s.id}'), 
+                  child: Text('End', semanticsLabel: 'End the session on ${s.device.isEmpty ? 'a device' : s.device}'),
                   onPressed: () async {
                     try {
                       await care.endSession(s.id);
