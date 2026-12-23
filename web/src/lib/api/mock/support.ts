@@ -71,6 +71,18 @@ export function supportMock(method: string, path: string, body: unknown, me: str
     return ok({ categories: ["account", "security", "safety", "billing", "bug", "feature", "privacy", "other"],
       privacy_kinds: ["access", "correct", "delete", "withdraw_consent"], signed_out_categories: ["account"] });
   }
+  if (method === "POST" && path === "/support/feedback") {
+    const rating = Number(b.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return err(422, "Rating: choose 1 to 5");
+    if (tickets.filter((t) => t.user_id === me && t.category === "feedback").length >= 2) {
+      return err(429, "Thanks, we already have your feedback for today. You can add to it below, under Support requests.");
+    }
+    const t: T = { id: nid("st"), user_id: me, category: "feedback", subject: `How Agora is working: ${["Very badly", "Badly", "Okay", "Well", "Very well"][rating - 1]} (${rating} of 5)`,
+      privacy_kind: null, status: "open", created_at: now, last_activity_at: now, due_by: null, source: "member", contact_email: null,
+      messages: [{ id: nid("sm"), from_staff: false, body: String(b.text ?? "").trim() || "(no comment)", created_at: now, author_id: me }] };
+    tickets.unshift(t);
+    return ok(view(t, false, true));
+  }
   if (method === "POST" && (path === "/support/tickets" || path === "/support/contact")) {
     if (!len(b.subject, 3, 200)) return err(422, "Subject: enter 3 to 200 characters");
     if (!len(b.body, 10, 5000)) return err(422, "Body: tell us a little more (at least 10 characters)");
@@ -78,7 +90,7 @@ export function supportMock(method: string, path: string, body: unknown, me: str
     if (signedOut && b.category !== "account") return err(401, "Sign in to contact us about this.");
     if (signedOut && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(String(b.email ?? ""))) return err(422, "Email: enter an email address we can reply to");
     if (b.category === "privacy" && !b.privacy_kind) return err(422, "privacy_kind is required for privacy requests");
-    const mine = tickets.filter((t) => t.user_id === me && Date.now() - Date.parse(t.created_at) < 86_400_000);
+    const mine = tickets.filter((t) => t.user_id === me && t.category !== "feedback" && Date.now() - Date.parse(t.created_at) < 86_400_000);
     if (!signedOut && mine.length >= 5) return err(429, "You've opened several requests today. Add to an open one, or try again tomorrow.");
     const t: T = { id: nid("st"), user_id: signedOut ? null : me, category: String(b.category), subject: String(b.subject).trim(),
       privacy_kind: b.category === "privacy" ? String(b.privacy_kind) : null, status: "open", created_at: now, last_activity_at: now,

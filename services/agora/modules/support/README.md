@@ -9,6 +9,11 @@ needs `privacy_kind` (`access`, `correct`, `delete`, `withdraw_consent`; PIPEDA 
 created + 30 days; the staff queue lists those first. Statuses: `open` (waiting on staff), `waiting` (waiting on the
 member), `closed`. A member reply reopens a closed ticket.
 
+Feedback: `POST /feedback {rating: 1..5, text?}` (member) is the optional "How is Agora working for you?" form in Settings >
+Help. It opens a ticket with the category `feedback` (only this form makes one), so staff answer it in the same queue
+(`GET /queue?category=feedback`). It carries the member's id like any ticket, is in their export and is deleted with the
+account. At most 2 in 24 hours, apart from the cap on other tickets.
+
 ## Routes (`/v1/support`)
 - `GET /categories` (public)
 - Member (`MemberHuman`: human, passed the age check): `POST /tickets {category, subject, body, privacy_kind?}`
@@ -35,7 +40,8 @@ member), `closed`. A member reply reopens a closed ticket.
 
 ## api.py
 - `export_user_data(db, user_id)` (used by the account data export), `open_ticket_count(db, user_id)`,
-  `open_work(db, since, now)` (counts only, for `staffaudit/alerts.py`).
+  `open_work(db, since, now)` (counts only, for `staffaudit/alerts.py`), `waiting(db)` (what waits, with the oldest time) and
+  `crashes_in_days(db, days)` (both for the staff Launch page).
 
 ## Events
 - Publishes `notify` (via `core.notify`) on staff reply. Consumes `user.deleted` (erases the member's tickets).

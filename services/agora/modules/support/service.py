@@ -20,7 +20,11 @@ from agora.core.notify import notify
 from . import delivery, mailer
 from .models import Message, Ticket
 
-CATEGORIES = ("account", "security", "safety", "billing", "bug", "feature", "privacy", "other")
+CATEGORIES = ("account", "security", "safety", "billing", "bug", "feature", "privacy", "other")  # what a member may write in about
+FEEDBACK = "feedback"  # the "How is Agora working for you?" form (create_feedback), its own topic in the staff queue
+QUEUE_CATEGORIES = (*CATEGORIES, FEEDBACK)
+FEEDBACK_WORDS = {1: "Very badly", 2: "Badly", 3: "Okay", 4: "Well", 5: "Very well"}
+FEEDBACK_DAILY = 2  # apart from the cap on tickets: feedback never uses up a request for help
 PRIVACY_KINDS = ("access", "correct", "delete", "withdraw_consent")
 STATUSES = ("open", "waiting", "closed")
 SIGNED_OUT_CATEGORIES = ("account",)
@@ -89,10 +93,22 @@ def _new(db: Session, *, user_id: str | None, category: str, subject: str, body:
 
 def create_ticket(db: Session, user_id: str, category: str, subject: str, body: str,
                   privacy_kind: str | None = None) -> Ticket:
-    n = db.scalar(select(func.count()).select_from(Ticket).where(Ticket.user_id == user_id, Ticket.created_at >= _since()))
+    n = db.scalar(select(func.count()).select_from(Ticket).where(
+        Ticket.user_id == user_id, Ticket.category != FEEDBACK, Ticket.created_at >= _since()))
     if (n or 0) >= member_daily_cap():
         raise _too_many()
     return _new(db, user_id=user_id, category=category, subject=subject, body=body, privacy_kind=privacy_kind)
+
+
+def create_feedback(db: Session, user_id: str, rating: int, text: str) -> Ticket:
+    """One rating and an optional comment, as an ordinary ticket: staff answer it from the queue, and it is in the
+    member's export and deleted with the account."""
+    n = db.scalar(select(func.count()).select_from(Ticket).where(
+        Ticket.user_id == user_id, Ticket.category == FEEDBACK, Ticket.created_at >= _since()))
+    if (n or 0) >= FEEDBACK_DAILY:
+        raise HTTPException(status_code=429, detail="Thanks, we already have your feedback for today. You can add to it below, under Support requests.")
+    return _new(db, user_id=user_id, category=FEEDBACK, privacy_kind=None,
+                subject=f"How Agora is working: {FEEDBACK_WORDS[rating]} ({rating} of 5)", body=text.strip() or "(no comment)")
 
 
 def create_signed_out(db: Session, ip: str | None, email: str, subject: str, body: str,
@@ -221,6 +237,18 @@ def open_work(db: Session, since: datetime | None, now: datetime) -> dict[str, A
             "privacy_overdue": count(*dated, Ticket.due_by <= now),
             "privacy_due_soon": count(*dated, Ticket.due_by > now, Ticket.due_by <= now + timedelta(days=PRIVACY_SOON_DAYS)),
             "replies_failed": count(Ticket.id.in_(delivery.failed_ticket_ids(db)))}
+
+
+def waiting(db: Session) -> dict[str, dict[str, Any]]:
+    def one(*where: Any) -> dict[str, Any]:
+        since = func.min(func.coalesce(Ticket.last_activity_at, Ticket.created_at))
+        n, oldest = db.execute(select(func.count(), since).where(*where)).one()
+        return {"count": int(n), "oldest_at": oldest}
+
+    unanswered = Ticket.status == "open"
+    return {"tickets": one(unanswered, Ticket.category.not_in(("privacy", FEEDBACK))),
+            "privacy": one(unanswered, Ticket.category == "privacy"), "feedback": one(unanswered, Ticket.category == FEEDBACK),
+            "replies_failed": one(Ticket.id.in_(delivery.failed_ticket_ids(db)))}
 
 
 def set_status(db: Session, ticket_id: str, status: str) -> Ticket:

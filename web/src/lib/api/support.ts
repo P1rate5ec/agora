@@ -3,7 +3,9 @@ import { config } from "@/lib/config";
 import { ApiError, http } from "./http";
 
 export const SUPPORT_CATEGORIES = ["account", "security", "safety", "billing", "bug", "feature", "privacy", "other"] as const;
-export type SupportCategory = (typeof SUPPORT_CATEGORIES)[number];
+/** What a ticket can be about: the topics a member picks from, and "feedback" from its own form (FeedbackCard). */
+export type SupportCategory = (typeof SUPPORT_CATEGORIES)[number] | "feedback";
+export const QUEUE_CATEGORIES: readonly SupportCategory[] = [...SUPPORT_CATEGORIES, "feedback"];
 export const PRIVACY_KINDS = ["access", "correct", "delete", "withdraw_consent"] as const;
 export type PrivacyKind = (typeof PRIVACY_KINDS)[number];
 export type TicketStatus = "open" | "waiting" | "closed";
@@ -17,6 +19,7 @@ export const CATEGORY_LABELS: Record<SupportCategory, string> = {
   feature: "An idea or feature request",
   privacy: "A privacy or legal request",
   other: "Something else",
+  feedback: "Feedback on Agora",
 };
 export const PRIVACY_KIND_LABELS: Record<PrivacyKind, string> = {
   access: "Give me a copy of my personal information",
@@ -57,6 +60,8 @@ const enc = encodeURIComponent;
 
 export const support = {
   create: (t: NewTicket) => http.post<Ticket>("/support/tickets", t),
+  /** "How is Agora working for you?": 1 (very badly) to 5 (very well) and an optional comment. */
+  feedback: (rating: number, text: string) => http.post<Ticket>("/support/feedback", { rating, text }),
   contactSignedOut: (c: SignedOutContact) =>
     http.post<{ id: string; status: TicketStatus; received: boolean }>("/support/contact", { ...c, category: "account" }),
   mine: async () => (await http.get<{ items: Ticket[] }>("/support/tickets")).items,

@@ -7,7 +7,7 @@ import { useApi } from "@/lib/useApi";
 import { needsStaffStepUp } from "@/lib/auth/stepUp";
 import { StaffStepUp } from "@/components/StaffStepUp";
 import {
-  CATEGORY_LABELS, PRIVACY_KIND_LABELS, STATUS_LABELS, SUPPORT_CATEGORIES, support,
+  CATEGORY_LABELS, PRIVACY_KIND_LABELS, STATUS_LABELS, QUEUE_CATEGORIES, support,
   type SupportCategory, type Ticket, type TicketStatus,
 } from "@/lib/api/support";
 import { DELIVERY_LABELS, TicketThread } from "./TicketThread";
@@ -52,7 +52,7 @@ export function SupportQueue() {
         </div>
         <div className="field">
           <label htmlFor="sq-cat">Topic</label>
-          <Select id="sq-cat" value={category} onChange={(v) => setCategory(v as SupportCategory | "")} options={[{ value: "", label: "All topics" }, ...SUPPORT_CATEGORIES.map((c) => ({ value: String(c), label: CATEGORY_LABELS[c].split(" (")[0] }))]} />
+          <Select id="sq-cat" value={category} onChange={(v) => setCategory(v as SupportCategory | "")} options={[{ value: "", label: "All topics" }, ...QUEUE_CATEGORIES.map((c) => ({ value: String(c), label: CATEGORY_LABELS[c].split(" (")[0] }))]} />
         </div>
       </div>
       {stepUp ? <StaffStepUp /> : <Async state={q} empty={(d) => d.length === 0}>

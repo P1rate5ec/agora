@@ -24,6 +24,17 @@ def open_work(db: Session, since, now) -> dict[str, Any]:
     return service.open_work(db, since, now)
 
 
+def waiting(db: Session) -> dict[str, dict[str, Any]]:
+    """{"tickets" | "privacy" | "feedback": {"count", "oldest_at"}} waiting on staff, and "replies_failed": e-mailed
+    replies that were given up. Counts and times only."""
+    return service.waiting(db)
+
+
+def crashes_in_days(db: Session, days: int) -> int:
+    """How often the web app showed its error page in the last `days` days."""
+    return int(crashes.summary(db, days)["total"])
+
+
 def purge_signed_out(db: Session, now=None) -> dict[str, int]:
     """Job: delete closed signed-out tickets (the visitor's e-mail address and messages) after the retention period."""
     return service.purge_signed_out(db, now=now)

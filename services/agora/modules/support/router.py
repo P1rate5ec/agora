@@ -16,11 +16,12 @@ from agora.modules.account.api import MemberHuman
 from agora.modules.staffaudit import api as staffaudit
 
 from . import crashes, service
-from .service import CATEGORIES, PRIVACY_KINDS, STATUSES
+from .service import CATEGORIES, PRIVACY_KINDS, QUEUE_CATEGORIES, STATUSES
 
 router = APIRouter(prefix="/support", tags=["support"])
 
 Category = Literal[CATEGORIES]  # type: ignore[valid-type]
+QueueCategory = Literal[QUEUE_CATEGORIES]  # type: ignore[valid-type]
 PrivacyKind = Literal[PRIVACY_KINDS]  # type: ignore[valid-type]
 Status = Literal[STATUSES]  # type: ignore[valid-type]
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
@@ -31,6 +32,11 @@ class TicketIn(BaseModel):
     subject: str = Field(min_length=3, max_length=200)
     body: str = Field(min_length=10, max_length=5000)
     privacy_kind: PrivacyKind | None = None
+
+
+class AgoraFeedbackIn(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    text: str = Field(default="", max_length=5000)
 
 
 class SignedOutIn(BaseModel):
@@ -93,6 +99,12 @@ def create(body: TicketIn, p: MemberHuman, db: Session = Depends(get_db)) -> dic
     return service.to_dict(db, t, with_messages=True)
 
 
+@router.post("/feedback", status_code=201)
+def feedback(body: AgoraFeedbackIn, p: MemberHuman, db: Session = Depends(get_db)) -> dict:
+    """ "How is Agora working for you?": a ticket of its own topic in the staff queue (service.create_feedback)."""
+    return service.to_dict(db, service.create_feedback(db, p.user_id, body.rating, body.text), with_messages=True)
+
+
 @router.post("/contact", status_code=201)
 def contact_signed_out(body: SignedOutIn, request: Request, db: Session = Depends(get_db)) -> dict:
     ip = request.client.host if request.client else None
@@ -121,7 +133,7 @@ def close(ticket_id: str, p: MemberHuman, db: Session = Depends(get_db)) -> dict
 
 
 @router.get("/queue")
-def staff_queue(status: Status | None = "open", category: Category | None = None,
+def staff_queue(status: Status | None = "open", category: QueueCategory | None = None,
                 p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     items = service.staff_queue(db, status, category)
     staffaudit.record(db, p, "support.queue_view", [i.get("user_id") for i in items], ("support_queue", status or "all"))

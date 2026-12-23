@@ -16,6 +16,7 @@ import { NotificationExtrasSection } from "@/components/notifications/Notificati
 import { PrivacyCheckup } from "@/components/privacy/PrivacyCheckup";
 import { RecognitionCard } from "@/components/privacy/RecognitionCard";
 import { DataControlsSection } from "@/components/privacy/DataControls";
+import { FeedbackCard } from "@/components/help/FeedbackCard";
 import { SupportTicketsSection } from "@/components/help/SupportTicketsSection";
 import { UnverifiedImportCard } from "@/components/UnverifiedImport";
 import { WhenEnabled } from "@/components/WhenEnabled";
@@ -97,6 +98,7 @@ function Appearance() {
 
 function Help() {
   const t = useT();
+  const [sent, setSent] = useState(0); // feedback just sent: load the list of requests again
   return (
     <>
       <RowList label={t("settings.sec.help")}>
@@ -104,7 +106,8 @@ function Help() {
         <SettingsRow href="/contact" glyph="send" title={t("settings.help.contact")} summary={t("settings.help.contact.sum")} />
         <SettingsRow href="/status" glyph="verify" title={t("settings.help.status")} summary={t("settings.help.status.sum")} />
       </RowList>
-      <SupportTicketsSection />
+      <FeedbackCard onSent={() => setSent((n) => n + 1)} />
+      <SupportTicketsSection key={sent} />
     </>
   );
 }
