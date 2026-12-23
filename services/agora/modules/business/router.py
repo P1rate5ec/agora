@@ -1,12 +1,15 @@
 """Routes for business and startup accounts (/v1/business). No route lists or searches members."""
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_admin, require_adult_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_adult_human
 from agora.core.db import get_db
+from agora.modules.staffaudit import api as staffaudit
 
 from . import outreach as O
 from . import plans as P
@@ -83,10 +86,12 @@ class PlanReqIn(BaseModel):
 class StaffIn(BaseModel):
     verified: bool | None = None
     status: str | None = None
+    reason: str = Field(default="", max_length=500)  # kept in the staff audit log
 
 
 class PlanSetIn(BaseModel):
     plan: str
+    reason: str = Field(default="", max_length=500)
 
 
 # ----- public to signed-in members -----
@@ -224,13 +229,28 @@ def request_plan(slug: str, body: PlanReqIn, p: Principal = Depends(require_adul
 
 # ----- staff -----
 
+@router.get("/admin/orgs")
+def staff_orgs(show: Literal["unverified", "suspended", "all"] = "unverified", p: Principal = Depends(staffaudit.staff_human),
+               db: Session = Depends(get_db)) -> list[dict]:
+    """Organisations for staff (their public page details), newest first."""
+    return staffaudit.audited(db, p, "business.orgs_view", S.staff_orgs(db, show), ("business_orgs", show))
+
+
+@router.get("/admin/plan-requests")
+def staff_plan_requests(p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)) -> list[dict]:
+    """Plan changes waiting for an admin (setting the plan answers them)."""
+    return staffaudit.audited(db, p, "business.plan_requests_view", S.staff_plan_requests(db), ("business_plan_requests", None))
+
+
 @router.post("/admin/orgs/{slug}/status")
-def staff_status(slug: str, body: StaffIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def staff_status(slug: str, body: StaffIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     org = S.set_status(db, slug, verified=body.verified, status=body.status)
+    staffaudit.record(db, p, "business.set_status", [org.created_by], ("business_org", org.slug), body.reason)
     return {"slug": org.slug, "verified": org.verified, "status": org.status}
 
 
 @router.post("/admin/orgs/{slug}/plan")
-def staff_plan(slug: str, body: PlanSetIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+def staff_plan(slug: str, body: PlanSetIn, p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)) -> dict:
     org = S.set_plan(db, slug, body.plan)
+    staffaudit.record(db, p, "business.set_plan", [org.created_by], ("business_org", org.slug), body.reason or body.plan)
     return {"slug": org.slug, "plan": org.plan}

@@ -291,6 +291,25 @@ def set_status(db: Session, org_id: str, *, verified: bool | None = None, status
     return org
 
 
+def staff_orgs(db: Session, show: str, limit: int = 100) -> list[dict[str, Any]]:
+    q = select(BusinessOrg).order_by(BusinessOrg.created_at.desc()).limit(limit)
+    if show == "unverified":
+        q = q.where(BusinessOrg.verified.is_(False), BusinessOrg.status == "active")
+    elif show == "suspended":
+        q = q.where(BusinessOrg.status == "suspended")
+    return [{"slug": o.slug, "name": o.name, "kind": o.kind, "tagline": o.tagline, "website": o.website,
+             "plan": o.plan, "verified": o.verified, "status": o.status, "created_by": o.created_by,
+             "created_at": o.created_at.isoformat() if o.created_at else None} for o in db.scalars(q)]
+
+
+def staff_plan_requests(db: Session, limit: int = 100) -> list[dict[str, Any]]:
+    rows = db.execute(select(BusinessPlanRequest, BusinessOrg).join(BusinessOrg, BusinessOrg.id == BusinessPlanRequest.org_id)
+                      .where(BusinessPlanRequest.status == "pending").order_by(BusinessPlanRequest.created_at).limit(limit))
+    return [{"id": r.id, "slug": o.slug, "name": o.name, "current_plan": o.plan, "plan": r.plan, "cycle": r.billing_cycle,
+             "requested_by": r.requested_by, "created_at": r.created_at.isoformat() if r.created_at else None}
+            for r, o in rows.all()]
+
+
 def month_start() -> datetime:
     now = datetime.now(UTC)
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
