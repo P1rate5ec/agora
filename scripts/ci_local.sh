@@ -8,7 +8,7 @@
 #   scripts/ci_local.sh lock            regenerate services/requirements*.lock after a pyproject change (needs uv)
 #
 # Jobs: lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock e2e-live compose
-#       edge docs docker-build container-smoke pg-down. e2e-live (live-local harness: Keycloak, Zulip, Mastodon in containers,
+#       edge docs docker-build container-smoke web-contract (part of web) pg-down. e2e-live (live-local harness: Keycloak, Zulip, Mastodon in containers,
 #       ~10 GB of images, ~20 min), docker-build and container-smoke (builds the API and web images and starts them in
 #       production mode: scripts/container_smoke.sh) are not in the default set.
 # Settings (environment):
@@ -191,8 +191,12 @@ job_migrations() {  # alembic upgrade head + alembic check on an EMPTY Postgres/
 
 # ------------------------------------------------------------------ web, mobile, browser
 # Node must match web/.nvmrc / package.json engines (audit Kimi H9); check-node fails fast with a clear message.
-job_web() { (cd "$ROOT/web" && node scripts/check-node.mjs && npm ci --no-audit --no-fund && npm run lint && npm run typecheck \
+job_web() { job_web_contract && (cd "$ROOT/web" && node scripts/check-node.mjs && npm ci --no-audit --no-fund && npm run lint && npm run typecheck \
   && npm test --if-present && npm run build); }
+
+# The API schema the web tests check every call against is the API's real one (scripts/web_contract.py). Needs the
+# services dependencies, so the workflow runs it in the services job.
+job_web_contract() { "$PY/python" "$ROOT/scripts/web_contract.py"; }
 
 find_flutter() {
   if [ -n "${FLUTTER:-}" ]; then echo "$FLUTTER"; return; fi

@@ -39,6 +39,8 @@ jobs:
       # shut down at ~92% (PR 10). Failures in any folder still fail the job.
       - name: ruff + pytest per folder (SQLite)
         run: CI_PY="$(dirname "$(command -v python)")" CI_PARALLEL=2 scripts/ci_local.sh lint services-sqlite
+      - name: web contract fixture matches the API
+        run: CI_PY="$(dirname "$(command -v python)")" scripts/ci_local.sh web-contract
       # Without these, a failure shows only "FAIL <folder>" and cannot be traced to a test.
       - name: per-folder logs
         if: failure()

@@ -52,6 +52,7 @@
      "issn": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -83,10 +84,12 @@
     "properties": {
      "public_key": {
       "description": "X25519 public key: base64 of 32 bytes, or an age1... recipient",
+      "maxLength": 512,
       "title": "Public Key",
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -101,10 +104,12 @@
    "AdminKeyIn": {
     "properties": {
      "public_key": {
+      "maxLength": 512,
       "title": "Public Key",
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -173,8 +178,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 10000,
         "type": "array"
        },
        {
@@ -184,6 +191,7 @@
       "title": "Authorship Order"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -203,6 +211,7 @@
      },
      "title": {
       "default": "Collaboration agreement",
+      "maxLength": 300,
       "title": "Title",
       "type": "string"
      }
@@ -219,8 +228,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -231,6 +242,7 @@
      },
      "currency": {
       "default": "CAD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
@@ -257,8 +269,10 @@
      "purposes": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Purposes",
       "type": "array"
      }
@@ -275,6 +289,7 @@
     "properties": {
      "change_note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Change Note",
       "type": "string"
      }
@@ -314,6 +329,7 @@
       "type": "integer"
      },
      "would_join_again": {
+      "maxLength": 20000,
       "title": "Would Join Again",
       "type": "string"
      }
@@ -445,6 +461,7 @@
    "ArbiterIn": {
     "properties": {
      "arbiter_id": {
+      "maxLength": 128,
       "title": "Arbiter Id",
       "type": "string"
      }
@@ -464,6 +481,7 @@
      "pubkey": {
       "anyOf": [
        {
+        "maxLength": 512,
         "type": "string"
        },
        {
@@ -488,6 +506,7 @@
      "severity": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -538,6 +557,7 @@
          "additionalProperties": true,
          "type": "object"
         },
+        "maxItems": 10000,
         "type": "array"
        },
        {
@@ -653,6 +673,7 @@
     "properties": {
      "reason": {
       "default": "",
+      "maxLength": 4000,
       "title": "Reason",
       "type": "string"
      }
@@ -676,10 +697,12 @@
      },
      "licence_ref": {
       "default": "",
+      "maxLength": 64,
       "title": "Licence Ref",
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -693,10 +716,12 @@
    "BoardIn": {
     "properties": {
      "role": {
+      "maxLength": 64,
       "title": "Role",
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -826,6 +851,7 @@
      "status": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -1005,6 +1031,7 @@
       "type": "string"
      },
      "subject_kind": {
+      "maxLength": 64,
       "title": "Subject Kind",
       "type": "string"
      },
@@ -1052,6 +1079,7 @@
      },
      "template": {
       "default": "standard",
+      "maxLength": 20000,
       "title": "Template",
       "type": "string"
      }
@@ -1073,6 +1101,7 @@
       "type": "string"
      },
      "status": {
+      "maxLength": 64,
       "title": "Status",
       "type": "string"
      }
@@ -1109,6 +1138,7 @@
    "CircleIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -1140,6 +1170,7 @@
        "additionalProperties": true,
        "type": "object"
       },
+      "maxItems": 200,
       "title": "Claims",
       "type": "array"
      }
@@ -1155,6 +1186,7 @@
      "helper_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -1177,6 +1209,7 @@
     "properties": {
      "cadence": {
       "default": "weekly",
+      "maxLength": 20000,
       "title": "Cadence",
       "type": "string"
      },
@@ -1186,6 +1219,7 @@
       "type": "integer"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -1395,6 +1429,7 @@
       "type": "object"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -1442,6 +1477,7 @@
      "corrects_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -1453,8 +1489,10 @@
      "credit_roles": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Credit Roles",
       "type": "array"
      },
@@ -1477,30 +1515,37 @@
       "type": "string"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "hashes": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 10000,
       "title": "Hashes",
       "type": "array"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
      "links": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 10000,
       "title": "Links",
       "type": "array"
      },
      "subject_id": {
+      "maxLength": 128,
       "title": "Subject Id",
       "type": "string"
      }
@@ -1517,8 +1562,10 @@
     "properties": {
      "ledger_contribution_ids": {
       "items": {
+       "maxLength": 128,
        "type": "string"
       },
+      "maxItems": 10000,
       "title": "Ledger Contribution Ids",
       "type": "array"
      },
@@ -1530,14 +1577,17 @@
      },
      "roles": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Roles",
       "type": "array"
      },
      "user_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -1559,6 +1609,7 @@
       "type": "string"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -1627,6 +1678,7 @@
     "properties": {
      "audience": {
       "default": "mine",
+      "maxLength": 64,
       "title": "Audience",
       "type": "string"
      },
@@ -1654,8 +1706,10 @@
      "methods": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Methods",
       "type": "array"
      },
@@ -1699,8 +1753,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -1744,10 +1800,12 @@
    "DecisionIn": {
     "properties": {
      "decision": {
+      "maxLength": 64,
       "title": "Decision",
       "type": "string"
      },
      "reasoning": {
+      "maxLength": 20000,
       "title": "Reasoning",
       "type": "string"
      }
@@ -1763,11 +1821,13 @@
     "properties": {
      "administrator": {
       "description": "Who administers the machine (a person, team or IT office)",
+      "maxLength": 20000,
       "title": "Administrator",
       "type": "string"
      },
      "attestation_note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Attestation Note",
       "type": "string"
      },
@@ -1778,6 +1838,7 @@
      },
      "policy_reference": {
       "default": "",
+      "maxLength": 20000,
       "title": "Policy Reference",
       "type": "string"
      }
@@ -1821,19 +1882,23 @@
     "properties": {
      "file_hashes": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 10000,
       "title": "File Hashes",
       "type": "array"
      },
      "note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Note",
       "type": "string"
      },
      "seal_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -1889,6 +1954,7 @@
    "DocIn": {
     "properties": {
      "ciphertext": {
+      "maxLength": 5000000,
       "title": "Ciphertext",
       "type": "string"
      },
@@ -1993,6 +2059,7 @@
      "licence": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -2004,6 +2071,7 @@
      "parent_title_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -2153,23 +2221,28 @@
    "EndpointIn": {
     "properties": {
      "api_style": {
+      "maxLength": 20000,
       "title": "Api Style",
       "type": "string"
      },
      "base_url": {
+      "maxLength": 2000,
       "title": "Base Url",
       "type": "string"
      },
      "label": {
+      "maxLength": 300,
       "title": "Label",
       "type": "string"
      },
      "model": {
+      "maxLength": 20000,
       "title": "Model",
       "type": "string"
      },
      "secret_env": {
       "default": "",
+      "maxLength": 20000,
       "title": "Secret Env",
       "type": "string"
      }
@@ -2189,6 +2262,7 @@
       "items": {
        "$ref": "#/components/schemas/AdminKeyIn"
       },
+      "maxItems": 200,
       "title": "Admin Keys",
       "type": "array"
      },
@@ -2196,8 +2270,10 @@
       "default": [],
       "description": "Bundle ids (or 'recommended'); installs their listed tools",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Bundles",
       "type": "array"
      },
@@ -2213,8 +2289,10 @@
       "default": [],
       "description": "The group's fields; agora-install shows their bundles",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Fields",
       "type": "array"
      },
@@ -2225,6 +2303,7 @@
      },
      "template": {
       "default": "mix",
+      "maxLength": 64,
       "title": "Template",
       "type": "string"
      },
@@ -2234,8 +2313,10 @@
       ],
       "description": "Licence tiers allowed (default open source only)",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Tiers",
       "type": "array"
      },
@@ -2243,8 +2324,10 @@
       "default": [],
       "description": "Optional tools of the chosen bundles, ticked explicitly",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Tools",
       "type": "array"
      },
@@ -2265,14 +2348,17 @@
    "EnrolProof": {
     "properties": {
      "machine_public_key": {
+      "maxLength": 512,
       "title": "Machine Public Key",
       "type": "string"
      },
      "proof": {
+      "maxLength": 512,
       "title": "Proof",
       "type": "string"
      },
      "token": {
+      "maxLength": 512,
       "title": "Token",
       "type": "string"
      }
@@ -2307,6 +2393,7 @@
       "type": "string"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      }
@@ -2387,6 +2474,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -2417,6 +2505,7 @@
    "EvalIn": {
     "properties": {
      "run_id": {
+      "maxLength": 128,
       "title": "Run Id",
       "type": "string"
      }
@@ -2431,12 +2520,15 @@
     "properties": {
      "approved_providers": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Approved Providers",
       "type": "array"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -2546,6 +2638,7 @@
    "ExternalIn": {
     "properties": {
      "identifier": {
+      "maxLength": 20000,
       "title": "Identifier",
       "type": "string"
      }
@@ -2565,6 +2658,7 @@
       "type": "string"
      },
      "severity": {
+      "maxLength": 64,
       "title": "Severity",
       "type": "string"
      },
@@ -2679,6 +2773,7 @@
      "client": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -2690,6 +2785,7 @@
      "vote_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -2738,6 +2834,7 @@
      "context_kind": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -2759,6 +2856,7 @@
       "title": "Link"
      },
      "receiver_id": {
+      "maxLength": 128,
       "title": "Receiver Id",
       "type": "string"
      },
@@ -2785,8 +2883,10 @@
      },
      "scopes": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Scopes",
       "type": "array"
      }
@@ -2800,10 +2900,12 @@
    "GroupInterviewIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "newcomer_id": {
+      "maxLength": 128,
       "title": "Newcomer Id",
       "type": "string"
      }
@@ -2889,6 +2991,7 @@
     "properties": {
      "note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Note",
       "type": "string"
      },
@@ -2960,6 +3063,7 @@
      "key_b64": {
       "anyOf": [
        {
+        "maxLength": 5000000,
         "type": "string"
        },
        {
@@ -2970,12 +3074,14 @@
      },
      "note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Note",
       "type": "string"
      },
      "sha256": {
       "anyOf": [
        {
+        "maxLength": 512,
         "type": "string"
        },
        {
@@ -3019,6 +3125,7 @@
      },
      "timezone": {
       "default": "UTC",
+      "maxLength": 64,
       "title": "Timezone",
       "type": "string"
      },
@@ -3092,6 +3199,7 @@
      },
      "endpoint_note": {
       "default": "",
+      "maxLength": 2000,
       "title": "Endpoint Note",
       "type": "string"
      },
@@ -3122,6 +3230,7 @@
    "InquiryIn": {
     "properties": {
      "lab_id": {
+      "maxLength": 128,
       "title": "Lab Id",
       "type": "string"
      }
@@ -3135,6 +3244,7 @@
    "IntroIn": {
     "properties": {
      "category": {
+      "maxLength": 64,
       "title": "Category",
       "type": "string"
      },
@@ -3145,6 +3255,7 @@
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -3195,10 +3306,12 @@
    "JournalIn": {
     "properties": {
      "field": {
+      "maxLength": 20000,
       "title": "Field",
       "type": "string"
      },
      "name": {
+      "maxLength": 300,
       "title": "Name",
       "type": "string"
      },
@@ -3259,6 +3372,7 @@
       "type": "string"
      },
      "status": {
+      "maxLength": 64,
       "title": "Status",
       "type": "string"
      }
@@ -3292,6 +3406,7 @@
    "ListingIn": {
     "properties": {
      "artifact_sha256": {
+      "maxLength": 512,
       "title": "Artifact Sha256",
       "type": "string"
      },
@@ -3300,12 +3415,14 @@
        "additionalProperties": true,
        "type": "object"
       },
+      "maxItems": 200,
       "minItems": 1,
       "title": "Assertions",
       "type": "array"
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
@@ -3339,42 +3456,51 @@
     "properties": {
      "abstract": {
       "default": "",
+      "maxLength": 20000,
       "title": "Abstract",
       "type": "string"
      },
      "content": {
       "default": "",
+      "maxLength": 5000000,
       "title": "Content",
       "type": "string"
      },
      "format": {
       "default": "markdown",
+      "maxLength": 64,
       "title": "Format",
       "type": "string"
      },
      "funding": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Funding",
       "type": "array"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "keywords": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Keywords",
       "type": "array"
      },
      "ledger_subject_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -3385,18 +3511,22 @@
      },
      "license": {
       "default": "CC-BY-4.0",
+      "maxLength": 64,
       "title": "License",
       "type": "string"
      },
      "references": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 10000,
       "title": "References",
       "type": "array"
      },
      "title": {
+      "maxLength": 300,
       "title": "Title",
       "type": "string"
      }
@@ -3412,8 +3542,10 @@
     "properties": {
      "roles": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Roles",
       "type": "array"
      }
@@ -3550,6 +3682,7 @@
      "abstract": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -3562,8 +3695,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -3576,8 +3711,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -3589,6 +3726,7 @@
      "license": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -3601,8 +3739,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 10000,
         "type": "array"
        },
        {
@@ -3614,6 +3754,7 @@
      "title": {
       "anyOf": [
        {
+        "maxLength": 300,
         "type": "string"
        },
        {
@@ -3635,6 +3776,7 @@
      },
      "condition": {
       "default": "both_sign_off",
+      "maxLength": 20000,
       "title": "Condition",
       "type": "string"
      },
@@ -3652,6 +3794,7 @@
      },
      "description": {
       "default": "",
+      "maxLength": 20000,
       "title": "Description",
       "type": "string"
      },
@@ -3726,22 +3869,27 @@
    "ModelIn": {
     "properties": {
      "label": {
+      "maxLength": 300,
       "title": "Label",
       "type": "string"
      },
      "provider": {
       "default": "fake",
+      "maxLength": 64,
       "title": "Provider",
       "type": "string"
      },
      "vendor": {
+      "maxLength": 20000,
       "title": "Vendor",
       "type": "string"
      },
      "vendor_domains": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Vendor Domains",
       "type": "array"
      },
@@ -3801,6 +3949,7 @@
      "kind": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -3888,6 +4037,7 @@
       "type": "boolean"
      },
      "step": {
+      "maxLength": 64,
       "title": "Step",
       "type": "string"
      }
@@ -3927,6 +4077,7 @@
       "type": "array"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
@@ -3952,14 +4103,17 @@
    "OptIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "item_id": {
+      "maxLength": 128,
       "title": "Item Id",
       "type": "string"
      },
      "item_kind": {
+      "maxLength": 64,
       "title": "Item Kind",
       "type": "string"
      }
@@ -4003,6 +4157,7 @@
      },
      "kind": {
       "default": "startup",
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
@@ -4028,6 +4183,7 @@
      },
      "stage": {
       "default": "idea",
+      "maxLength": 20000,
       "title": "Stage",
       "type": "string"
      },
@@ -4142,6 +4298,7 @@
      "stage": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -4227,6 +4384,7 @@
      "user_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -4279,6 +4437,7 @@
       "type": "string"
      },
      "kind": {
+      "maxLength": 64,
       "pattern": "^(user|group)$",
       "title": "Kind",
       "type": "string"
@@ -4295,6 +4454,7 @@
     "properties": {
      "duration": {
       "description": "1h | 8h | 24h | forever | off",
+      "maxLength": 20000,
       "title": "Duration",
       "type": "string"
      }
@@ -4308,6 +4468,7 @@
    "PayloadIn": {
     "properties": {
      "payload_b64": {
+      "maxLength": 5000000,
       "title": "Payload B64",
       "type": "string"
      }
@@ -4341,6 +4502,7 @@
        ],
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Show Badges",
       "type": "array"
      }
@@ -4456,6 +4618,7 @@
     "properties": {
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
@@ -4475,12 +4638,14 @@
      },
      "name": {
       "default": "Monthly contribution",
+      "maxLength": 300,
       "title": "Name",
       "type": "string"
      },
      "payer_user_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -4555,6 +4720,7 @@
      "name": {
       "anyOf": [
        {
+        "maxLength": 300,
         "type": "string"
        },
        {
@@ -4566,6 +4732,7 @@
      "payer_user_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -4596,10 +4763,12 @@
     "properties": {
      "cycle": {
       "default": "monthly",
+      "maxLength": 20000,
       "title": "Cycle",
       "type": "string"
      },
      "plan": {
+      "maxLength": 64,
       "title": "Plan",
       "type": "string"
      }
@@ -4613,6 +4782,7 @@
    "PlanSetIn": {
     "properties": {
      "plan": {
+      "maxLength": 64,
       "title": "Plan",
       "type": "string"
      },
@@ -4632,6 +4802,7 @@
    "PolicyIn": {
     "properties": {
      "ai_policy": {
+      "maxLength": 20000,
       "title": "Ai Policy",
       "type": "string"
      },
@@ -4710,12 +4881,14 @@
      },
      "target": {
       "default": "zenodo",
+      "maxLength": 20000,
       "title": "Target",
       "type": "string"
      },
      "version_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -4731,6 +4904,7 @@
    "PrescreenIn": {
     "properties": {
      "other_user_id": {
+      "maxLength": 128,
       "title": "Other User Id",
       "type": "string"
      },
@@ -4750,6 +4924,17 @@
    },
    "PrivacyIn": {
     "properties": {
+     "appear_in_search": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Appear In Search"
+     },
      "discoverable_by_email": {
       "anyOf": [
        {
@@ -4801,6 +4986,7 @@
    "ProgrammeIn": {
     "properties": {
      "arbiter_id": {
+      "maxLength": 128,
       "title": "Arbiter Id",
       "type": "string"
      },
@@ -4813,6 +4999,7 @@
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
@@ -4822,6 +5009,7 @@
       "type": "integer"
      },
      "domain": {
+      "maxLength": 20000,
       "title": "Domain",
       "type": "string"
      },
@@ -4844,6 +5032,7 @@
       "type": "string"
      },
      "owner_group_id": {
+      "maxLength": 128,
       "title": "Owner Group Id",
       "type": "string"
      },
@@ -4920,8 +5109,10 @@
     "properties": {
      "approved_providers": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Approved Providers",
       "type": "array"
      }
@@ -4947,6 +5138,7 @@
       "title": "Payout Address"
      },
      "pubkey": {
+      "maxLength": 512,
       "title": "Pubkey",
       "type": "string"
      }
@@ -4972,6 +5164,7 @@
     "properties": {
      "decoy": {
       "default": "",
+      "maxLength": 20000,
       "title": "Decoy",
       "type": "string"
      },
@@ -5021,6 +5214,7 @@
    "ReactIn": {
     "properties": {
      "value": {
+      "maxLength": 20000,
       "title": "Value",
       "type": "string"
      }
@@ -5111,6 +5305,7 @@
    "ReferIn": {
     "properties": {
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -5130,6 +5325,7 @@
        "unlisted",
        "private"
       ],
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -5220,6 +5416,7 @@
    "RoleIn": {
     "properties": {
      "role": {
+      "maxLength": 64,
       "title": "Role",
       "type": "string"
      }
@@ -5273,8 +5470,10 @@
     "properties": {
      "rules": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Rules",
       "type": "array"
      }
@@ -5288,6 +5487,7 @@
    "ScopeIn": {
     "properties": {
      "acceptance_exam_id": {
+      "maxLength": 128,
       "title": "Acceptance Exam Id",
       "type": "string"
      },
@@ -5297,6 +5497,7 @@
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
@@ -5305,6 +5506,7 @@
        "additionalProperties": true,
        "type": "object"
       },
+      "maxItems": 200,
       "title": "Milestones",
       "type": "array"
      },
@@ -5399,10 +5601,12 @@
     "properties": {
      "role": {
       "default": "member",
+      "maxLength": 64,
       "title": "Role",
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -5431,6 +5635,7 @@
    "SelectIn": {
     "properties": {
      "manuscript_id": {
+      "maxLength": 128,
       "title": "Manuscript Id",
       "type": "string"
      }
@@ -5510,6 +5715,7 @@
      },
      "category": {
       "default": "account",
+      "maxLength": 64,
       "title": "Category",
       "type": "string"
      },
@@ -5554,6 +5760,7 @@
      "skill_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -5592,6 +5799,7 @@
    "SourceIn": {
     "properties": {
      "consent_basis": {
+      "maxLength": 20000,
       "title": "Consent Basis",
       "type": "string"
      },
@@ -5601,6 +5809,7 @@
       "type": "object"
      },
      "licence": {
+      "maxLength": 64,
       "title": "Licence",
       "type": "string"
      },
@@ -5629,12 +5838,14 @@
    "SplitIn": {
     "properties": {
      "mode": {
+      "maxLength": 64,
       "title": "Mode",
       "type": "string"
      },
      "payer_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -5667,6 +5878,7 @@
    "SponsorIn": {
     "properties": {
      "beneficiary_user_id": {
+      "maxLength": 128,
       "title": "Beneficiary User Id",
       "type": "string"
      },
@@ -5722,6 +5934,7 @@
    "StatementIn": {
     "properties": {
      "scope_kind": {
+      "maxLength": 64,
       "title": "Scope Kind",
       "type": "string"
      },
@@ -5767,12 +5980,14 @@
    "StoryIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "manuscript_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -5784,6 +5999,7 @@
      "subject_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -5802,6 +6018,7 @@
    "StrikeIn": {
     "properties": {
      "candidate_id": {
+      "maxLength": 128,
       "title": "Candidate Id",
       "type": "string"
      }
@@ -5817,6 +6034,7 @@
      "authorship_rule": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -5865,8 +6083,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -5891,8 +6111,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -5956,6 +6178,7 @@
        "public",
        "unlisted"
       ],
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -5970,6 +6193,7 @@
     "properties": {
      "audience": {
       "default": "agora",
+      "maxLength": 64,
       "title": "Audience",
       "type": "string"
      },
@@ -6012,6 +6236,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -6101,6 +6326,7 @@
          },
          "type": "array"
         },
+        "maxProperties": 200,
         "type": "object"
        },
        {
@@ -6190,6 +6416,7 @@
      "instance_ref": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -6201,6 +6428,7 @@
      "main_ip": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -6211,6 +6439,7 @@
      },
      "status": {
       "default": "running",
+      "maxLength": 64,
       "title": "Status",
       "type": "string"
      }
@@ -6228,8 +6457,10 @@
      },
      "user_ids": {
       "items": {
+       "maxLength": 128,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "User Ids",
       "type": "array"
      }
@@ -6273,6 +6504,7 @@
    "TextIn": {
     "properties": {
      "text": {
+      "maxLength": 20000,
       "title": "Text",
       "type": "string"
      }
@@ -6340,6 +6572,7 @@
    "TickleIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -6395,6 +6628,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -6404,12 +6638,14 @@
       "title": "Group Id"
      },
      "item_kind": {
+      "maxLength": 64,
       "title": "Item Kind",
       "type": "string"
      },
      "ledger_subject_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -6424,6 +6660,7 @@
         "items": {
          "$ref": "#/components/schemas/OwnerIn"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -6460,6 +6697,7 @@
      },
      "visibility": {
       "default": "private",
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -6497,12 +6735,14 @@
    "TriageIn": {
     "properties": {
      "decision": {
+      "maxLength": 64,
       "title": "Decision",
       "type": "string"
      },
      "severity": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -6575,6 +6815,7 @@
    "UserRef": {
     "properties": {
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -6642,11 +6883,13 @@
    "VersionIn": {
     "properties": {
      "content": {
+      "maxLength": 5000000,
       "title": "Content",
       "type": "string"
      },
      "note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Note",
       "type": "string"
      }
@@ -6687,6 +6930,7 @@
     "properties": {
      "app_version": {
       "default": "",
+      "maxLength": 20000,
       "title": "App Version",
       "type": "string"
      },
@@ -6733,15 +6977,18 @@
       "items": {
        "type": "integer"
       },
+      "maxItems": 200,
       "title": "Days",
       "type": "array"
      },
      "end": {
+      "maxLength": 20000,
       "pattern": "^\\d{2}:\\d{2}$",
       "title": "End",
       "type": "string"
      },
      "start": {
+      "maxLength": 20000,
       "pattern": "^\\d{2}:\\d{2}$",
       "title": "Start",
       "type": "string"
@@ -6770,6 +7017,7 @@
      "topic": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -6823,6 +7071,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -6848,6 +7097,7 @@
      "target_user_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -6859,6 +7109,7 @@
      "topic": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -6926,8 +7177,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -7001,6 +7254,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -7039,6 +7293,7 @@
      "sha256": {
       "anyOf": [
        {
+        "maxLength": 512,
         "type": "string"
        },
        {
@@ -7067,6 +7322,7 @@
         "items": {
          "type": "number"
         },
+        "maxItems": 10000,
         "type": "array"
        },
        {
@@ -7134,6 +7390,7 @@
    "agora__modules__blindvalidation__router__LabIn": {
     "properties": {
      "lab_id": {
+      "maxLength": 128,
       "title": "Lab Id",
       "type": "string"
      }
@@ -7147,10 +7404,12 @@
    "agora__modules__blindvalidation__router__ResultIn": {
     "properties": {
      "payload_b64": {
+      "maxLength": 5000000,
       "title": "Payload B64",
       "type": "string"
      },
      "protocol_sha256": {
+      "maxLength": 512,
       "title": "Protocol Sha256",
       "type": "string"
      }
@@ -7166,11 +7425,13 @@
     "properties": {
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
      "field": {
       "default": "",
+      "maxLength": 20000,
       "title": "Field",
       "type": "string"
      },
@@ -7210,6 +7471,7 @@
      "bot_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -7221,6 +7483,7 @@
      "builtin_key": {
       "anyOf": [
        {
+        "maxLength": 512,
         "type": "string"
        },
        {
@@ -7260,6 +7523,7 @@
       "type": "string"
      },
      "category": {
+      "maxLength": 64,
       "title": "Category",
       "type": "string"
      },
@@ -7339,6 +7603,7 @@
      "status": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -7368,8 +7633,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -7391,13 +7658,16 @@
      },
      "label": {
       "default": "",
+      "maxLength": 300,
       "title": "Label",
       "type": "string"
      },
      "scopes": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Scopes",
       "type": "array"
      }
@@ -7428,12 +7698,14 @@
       "title": "Field"
      },
      "item_id": {
+      "maxLength": 128,
       "title": "Item Id",
       "type": "string"
      },
      "on": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -7444,6 +7716,7 @@
      },
      "purpose": {
       "default": "commercial",
+      "maxLength": 20000,
       "title": "Purpose",
       "type": "string"
      }
@@ -7525,6 +7798,7 @@
      },
      "target": {
       "default": "anyone",
+      "maxLength": 20000,
       "title": "Target",
       "type": "string"
      },
@@ -7561,6 +7835,7 @@
    "agora__modules__coopmodel__router__GroupIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      }
@@ -7578,6 +7853,7 @@
       "type": "integer"
      },
      "version_id": {
+      "maxLength": 128,
       "title": "Version Id",
       "type": "string"
      }
@@ -7592,6 +7868,7 @@
    "agora__modules__coopmodel__router__ProposalIn": {
     "properties": {
      "action": {
+      "maxLength": 64,
       "title": "Action",
       "type": "string"
      },
@@ -7616,6 +7893,7 @@
    "agora__modules__datafinder__router__CardIn": {
     "properties": {
      "access_terms": {
+      "maxLength": 20000,
       "title": "Access Terms",
       "type": "string"
      },
@@ -7641,10 +7919,12 @@
      },
      "rights_status": {
       "default": "unclear",
+      "maxLength": 64,
       "title": "Rights Status",
       "type": "string"
      },
      "size_bucket": {
+      "maxLength": 20000,
       "title": "Size Bucket",
       "type": "string"
      }
@@ -7666,6 +7946,7 @@
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
@@ -7725,6 +8006,7 @@
      "deliverable": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -7749,8 +8031,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -7802,6 +8086,7 @@
      "arbiter_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -7813,6 +8098,7 @@
      "buyer_group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -7824,6 +8110,7 @@
      "buyer_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -7846,11 +8133,13 @@
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
      "description": {
       "default": "",
+      "maxLength": 20000,
       "title": "Description",
       "type": "string"
      },
@@ -7869,6 +8158,7 @@
       "items": {
        "$ref": "#/components/schemas/MilestoneIn"
       },
+      "maxItems": 200,
       "minItems": 1,
       "title": "Milestones",
       "type": "array"
@@ -7876,6 +8166,7 @@
      "network": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -7886,15 +8177,18 @@
      },
      "purpose": {
       "default": "other",
+      "maxLength": 20000,
       "title": "Purpose",
       "type": "string"
      },
      "rail": {
       "default": "card",
+      "maxLength": 64,
       "title": "Rail",
       "type": "string"
      },
      "seller_id": {
+      "maxLength": 128,
       "title": "Seller Id",
       "type": "string"
      },
@@ -7973,6 +8267,7 @@
     "properties": {
      "category": {
       "default": "skill",
+      "maxLength": 64,
       "title": "Category",
       "type": "string"
      },
@@ -7993,6 +8288,7 @@
       "type": "number"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
@@ -8152,6 +8448,7 @@
    "agora__modules__fieldverdict__router__VoteIn": {
     "properties": {
      "choice": {
+      "maxLength": 20000,
       "title": "Choice",
       "type": "string"
      }
@@ -8165,6 +8462,7 @@
    "agora__modules__folklore__router__ModerateIn": {
     "properties": {
      "action": {
+      "maxLength": 64,
       "title": "Action",
       "type": "string"
      }
@@ -8190,6 +8488,7 @@
    "agora__modules__folklore__router__VoteIn": {
     "properties": {
      "vote": {
+      "maxLength": 20000,
       "title": "Vote",
       "type": "string"
      }
@@ -8284,6 +8583,7 @@
      },
      "kind": {
       "default": "other",
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
@@ -8316,6 +8616,7 @@
      "question_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -8364,6 +8665,7 @@
      "digest": {
       "anyOf": [
        {
+        "maxLength": 512,
         "type": "string"
        },
        {
@@ -8379,6 +8681,7 @@
    "agora__modules__frontdesk__router__StaffIn": {
     "properties": {
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -8397,6 +8700,7 @@
       "type": "object"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      }
@@ -8417,6 +8721,7 @@
      },
      "description": {
       "default": "",
+      "maxLength": 20000,
       "title": "Description",
       "type": "string"
      },
@@ -8455,11 +8760,13 @@
       "type": "string"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "training_location": {
       "default": "group_workspace",
+      "maxLength": 20000,
       "title": "Training Location",
       "type": "string"
      }
@@ -8476,10 +8783,12 @@
     "properties": {
      "title": {
       "default": "expert",
+      "maxLength": 300,
       "title": "Title",
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -8495,6 +8804,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -8510,8 +8820,10 @@
      },
      "parties": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Parties",
       "type": "array"
      },
@@ -8521,10 +8833,12 @@
       "type": "string"
      },
      "subject_id": {
+      "maxLength": 128,
       "title": "Subject Id",
       "type": "string"
      },
      "subject_kind": {
+      "maxLength": 64,
       "title": "Subject Kind",
       "type": "string"
      }
@@ -8555,6 +8869,7 @@
    "agora__modules__governance__router__ProposeIn": {
     "properties": {
      "action": {
+      "maxLength": 64,
       "title": "Action",
       "type": "string"
      },
@@ -8613,6 +8928,7 @@
      },
      "note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Note",
       "type": "string"
      }
@@ -8623,6 +8939,7 @@
    "agora__modules__governance__router__VoteIn": {
     "properties": {
      "choice": {
+      "maxLength": 20000,
       "title": "Choice",
       "type": "string"
      }
@@ -8663,6 +8980,7 @@
       "type": "string"
      },
      "part": {
+      "maxLength": 20000,
       "title": "Part",
       "type": "string"
      }
@@ -8689,6 +9007,7 @@
     "properties": {
      "ai_policy": {
       "default": "humans_only",
+      "maxLength": 20000,
       "title": "Ai Policy",
       "type": "string"
      },
@@ -8884,6 +9203,7 @@
     "properties": {
      "kind": {
       "default": "rubric",
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
@@ -8906,6 +9226,7 @@
      },
      "rubric": {
       "default": "",
+      "maxLength": 20000,
       "title": "Rubric",
       "type": "string"
      },
@@ -8951,17 +9272,21 @@
     "properties": {
      "consent_providers": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Consent Providers",
       "type": "array"
      },
      "model_label": {
       "default": "",
+      "maxLength": 300,
       "title": "Model Label",
       "type": "string"
      },
      "provider": {
+      "maxLength": 64,
       "title": "Provider",
       "type": "string"
      }
@@ -8976,6 +9301,7 @@
    "agora__modules__humanhand__router__EntryIn": {
     "properties": {
      "category": {
+      "maxLength": 64,
       "title": "Category",
       "type": "string"
      },
@@ -9002,6 +9328,7 @@
      "user_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9029,6 +9356,7 @@
      "sha256": {
       "anyOf": [
        {
+        "maxLength": 512,
         "type": "string"
        },
        {
@@ -9038,6 +9366,7 @@
       "title": "Sha256"
      },
      "type": {
+      "maxLength": 64,
       "title": "Type",
       "type": "string"
      }
@@ -9053,6 +9382,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9127,6 +9457,7 @@
      "arbiter_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9136,6 +9467,7 @@
       "title": "Arbiter Id"
      },
      "artifact_sha256": {
+      "maxLength": 512,
       "title": "Artifact Sha256",
       "type": "string"
      },
@@ -9160,13 +9492,16 @@
       "type": "integer"
      },
      "key_b64": {
+      "maxLength": 5000000,
       "title": "Key B64",
       "type": "string"
      },
      "release_agents": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "minItems": 2,
       "title": "Release Agents",
       "type": "array"
@@ -9233,6 +9568,7 @@
       "items": {
        "$ref": "#/components/schemas/ContributorIn"
       },
+      "maxItems": 10000,
       "title": "Contributors",
       "type": "array"
      },
@@ -9245,6 +9581,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9254,12 +9591,14 @@
       "title": "Group Id"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
      "ledger_subject_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9271,6 +9610,7 @@
      "ledger_subject_kind": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -9280,6 +9620,7 @@
       "title": "Ledger Subject Kind"
      },
      "license": {
+      "maxLength": 64,
       "title": "License",
       "type": "string"
      },
@@ -9309,6 +9650,7 @@
      },
      "visibility": {
       "default": "private",
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -9327,6 +9669,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9336,6 +9679,7 @@
       "title": "Group Id"
      },
      "visibility": {
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -9390,6 +9734,7 @@
      "expires_on": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -9411,6 +9756,7 @@
       "title": "Field Of Use"
      },
      "licence_key": {
+      "maxLength": 512,
       "title": "Licence Key",
       "type": "string"
      }
@@ -9424,11 +9770,13 @@
    "agora__modules__labrefs__router__ClaimIn": {
     "properties": {
      "evidence": {
+      "maxLength": 20000,
       "title": "Evidence",
       "type": "string"
      },
      "status": {
       "default": "former",
+      "maxLength": 64,
       "title": "Status",
       "type": "string"
      }
@@ -9531,8 +9879,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 10000,
         "type": "array"
        },
        {
@@ -9544,6 +9894,7 @@
      "change_note": {
       "anyOf": [
        {
+        "maxLength": 4000,
         "type": "string"
        },
        {
@@ -9574,10 +9925,12 @@
     "properties": {
      "note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Note",
       "type": "string"
      },
      "verdict": {
+      "maxLength": 20000,
       "title": "Verdict",
       "type": "string"
      }
@@ -9610,6 +9963,7 @@
      "arbiter_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9620,10 +9974,12 @@
      },
      "ciphertext_location": {
       "default": "",
+      "maxLength": 20000,
       "title": "Ciphertext Location",
       "type": "string"
      },
      "key_b64": {
+      "maxLength": 5000000,
       "title": "Key B64",
       "type": "string"
      }
@@ -9637,6 +9993,7 @@
    "agora__modules__manyhands__router__JoinIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -9647,6 +10004,7 @@
       "type": "string"
      },
      "terms_hash": {
+      "maxLength": 512,
       "title": "Terms Hash",
       "type": "string"
      }
@@ -9663,6 +10021,7 @@
     "properties": {
      "authorship_rule": {
       "default": "alphabetical_by_lab",
+      "maxLength": 20000,
       "title": "Authorship Rule",
       "type": "string"
      },
@@ -9692,6 +10051,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9754,6 +10114,7 @@
        "additionalProperties": true,
        "type": "object"
       },
+      "maxItems": 10000,
       "title": "Data",
       "type": "array"
      },
@@ -9808,6 +10169,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9818,8 +10180,10 @@
      },
      "offers": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Offers",
       "type": "array"
      },
@@ -9838,6 +10202,7 @@
      },
      "visibility": {
       "default": "targeted",
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -9851,6 +10216,7 @@
    "agora__modules__missingpiece__router__InviteIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      }
@@ -9870,6 +10236,7 @@
       "type": "string"
      },
      "response": {
+      "maxLength": 20000,
       "title": "Response",
       "type": "string"
      }
@@ -9891,6 +10258,7 @@
       "type": "array"
      },
      "outcome": {
+      "maxLength": 64,
       "title": "Outcome",
       "type": "string"
      },
@@ -10042,10 +10410,12 @@
       "type": "string"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "severity": {
+      "maxLength": 64,
       "title": "Severity",
       "type": "string"
      },
@@ -10082,6 +10452,7 @@
    "agora__modules__nearmiss__router__ResultIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -10100,6 +10471,7 @@
    "agora__modules__neutralground__router__ManifestIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -10123,10 +10495,12 @@
    "agora__modules__neutralground__router__OpenIn": {
     "properties": {
      "group_a_id": {
+      "maxLength": 128,
       "title": "Group A Id",
       "type": "string"
      },
      "group_b_id": {
+      "maxLength": 128,
       "title": "Group B Id",
       "type": "string"
      },
@@ -10197,10 +10571,12 @@
     "properties": {
      "app_version": {
       "default": "",
+      "maxLength": 20000,
       "title": "App Version",
       "type": "string"
      },
      "platform": {
+      "maxLength": 20000,
       "title": "Platform",
       "type": "string"
      },
@@ -10278,6 +10654,7 @@
      "quiet_end": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -10289,6 +10666,7 @@
      "quiet_start": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -10300,6 +10678,7 @@
      "timezone": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -10490,6 +10869,7 @@
      },
      "urgency": {
       "default": "normal",
+      "maxLength": 20000,
       "title": "Urgency",
       "type": "string"
      }
@@ -10504,6 +10884,7 @@
    "agora__modules__passport__router__PrefsIn": {
     "properties": {
      "owner_display": {
+      "maxLength": 20000,
       "title": "Owner Display",
       "type": "string"
      }
@@ -10521,6 +10902,7 @@
        "additionalProperties": true,
        "type": "object"
       },
+      "maxItems": 200,
       "title": "Offers",
       "type": "array"
      }
@@ -10573,6 +10955,7 @@
       "type": "string"
      },
      "outcome": {
+      "maxLength": 64,
       "title": "Outcome",
       "type": "string"
      },
@@ -10690,6 +11073,7 @@
      "credit_group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -10700,6 +11084,7 @@
      },
      "credit_type": {
       "default": "acknowledgement",
+      "maxLength": 64,
       "title": "Credit Type",
       "type": "string"
      },
@@ -10742,6 +11127,7 @@
       "type": "boolean"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
@@ -10938,8 +11324,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -10952,8 +11340,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -10966,8 +11356,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -10994,8 +11386,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -11008,8 +11402,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -11034,8 +11430,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -11087,11 +11485,13 @@
       "type": "integer"
      },
      "reviewer_id": {
+      "maxLength": 128,
       "title": "Reviewer Id",
       "type": "string"
      },
      "why": {
       "default": "",
+      "maxLength": 4000,
       "title": "Why",
       "type": "string"
      }
@@ -11107,6 +11507,7 @@
      "ip_record_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -11116,15 +11517,18 @@
       "title": "Ip Record Id"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
      "sha256": {
       "default": "",
+      "maxLength": 512,
       "title": "Sha256",
       "type": "string"
      },
      "url": {
+      "maxLength": 2000,
       "title": "Url",
       "type": "string"
      }
@@ -11168,6 +11572,7 @@
       "type": "boolean"
      },
      "recommendation": {
+      "maxLength": 20000,
       "title": "Recommendation",
       "type": "string"
      },
@@ -11662,6 +12067,7 @@
       "title": "Proposed Time"
      },
      "to_user_id": {
+      "maxLength": 128,
       "title": "To User Id",
       "type": "string"
      }
@@ -11675,6 +12081,7 @@
    "agora__modules__rosetta__router__FeedbackIn": {
     "properties": {
      "item_key": {
+      "maxLength": 512,
       "title": "Item Key",
       "type": "string"
      },
@@ -11703,6 +12110,7 @@
       "type": "object"
      },
      "template": {
+      "maxLength": 20000,
       "title": "Template",
       "type": "string"
      }
@@ -11716,6 +12124,7 @@
    "agora__modules__score__router__ManifestIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -11741,21 +12150,26 @@
     "properties": {
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
      "data_group_id": {
+      "maxLength": 128,
       "title": "Data Group Id",
       "type": "string"
      },
      "metrics": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Metrics",
       "type": "array"
      },
      "model_group_id": {
+      "maxLength": 128,
       "title": "Model Group Id",
       "type": "string"
      },
@@ -11777,6 +12191,7 @@
      },
      "visibility": {
       "default": "parties",
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -12074,11 +12489,13 @@
    "agora__modules__settleit__router__CreateIn": {
     "properties": {
      "other_user_id": {
+      "maxLength": 128,
       "title": "Other User Id",
       "type": "string"
      },
      "source_kind": {
       "default": "none",
+      "maxLength": 64,
       "title": "Source Kind",
       "type": "string"
      },
@@ -12118,10 +12535,12 @@
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
      "lab_user_id": {
+      "maxLength": 128,
       "title": "Lab User Id",
       "type": "string"
      }
@@ -12137,6 +12556,7 @@
      "data_sha256": {
       "anyOf": [
        {
+        "maxLength": 512,
         "pattern": "^[0-9a-fA-F]{64}$",
         "type": "string"
        },
@@ -12153,6 +12573,7 @@
       "type": "string"
      },
      "outcome": {
+      "maxLength": 64,
       "title": "Outcome",
       "type": "string"
      }
@@ -12179,10 +12600,12 @@
    "agora__modules__signedskills__router__InstallIn": {
     "properties": {
      "target_id": {
+      "maxLength": 128,
       "title": "Target Id",
       "type": "string"
      },
      "target_kind": {
+      "maxLength": 64,
       "title": "Target Kind",
       "type": "string"
      }
@@ -12287,6 +12710,7 @@
    "agora__modules__surveys__router__ModerateIn": {
     "properties": {
      "action": {
+      "maxLength": 64,
       "title": "Action",
       "type": "string"
      },
@@ -12361,6 +12785,7 @@
    "agora__modules__surveys__router__ReviewIn": {
     "properties": {
      "decision": {
+      "maxLength": 64,
       "title": "Decision",
       "type": "string"
      },
@@ -12372,6 +12797,7 @@
      },
      "reason": {
       "default": "",
+      "maxLength": 4000,
       "title": "Reason",
       "type": "string"
      }
@@ -12428,6 +12854,7 @@
    "agora__modules__tally__router__RespondIn": {
     "properties": {
      "choice": {
+      "maxLength": 20000,
       "title": "Choice",
       "type": "string"
      },
@@ -12446,6 +12873,7 @@
      "outcome": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -12489,8 +12917,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -12508,6 +12938,7 @@
      "parent_canon_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -12617,6 +13048,7 @@
       "type": "object"
      },
      "owner_group_id": {
+      "maxLength": 128,
       "title": "Owner Group Id",
       "type": "string"
      },
@@ -12686,11 +13118,12 @@
    "agora__modules__vault__router__EntryIn": {
     "properties": {
      "ciphertext": {
+      "maxLength": 5000000,
       "title": "Ciphertext",
       "type": "string"
      },
      "commit_alg": {
-      "default": "sha256",
+      "default": "hmac-sha256-salted/v2",
       "maxLength": 40,
       "title": "Commit Alg",
       "type": "string"
@@ -12810,6 +13243,7 @@
       "title": "Recipient Fingerprint"
      },
      "recipient_id": {
+      "maxLength": 128,
       "title": "Recipient Id",
       "type": "string"
      },
@@ -12928,10 +13362,12 @@
      },
      "reason": {
       "default": "",
+      "maxLength": 4000,
       "title": "Reason",
       "type": "string"
      },
      "workspace_id": {
+      "maxLength": 128,
       "title": "Workspace Id",
       "type": "string"
      }
@@ -12947,6 +13383,7 @@
     "properties": {
      "label": {
       "default": "device",
+      "maxLength": 300,
       "title": "Label",
       "type": "string"
      }
@@ -12957,6 +13394,7 @@
    "agora__modules__workspaces__router__ConfirmIn": {
     "properties": {
      "confirm": {
+      "maxLength": 20000,
       "title": "Confirm",
       "type": "string"
      }
@@ -12973,6 +13411,7 @@
       "items": {
        "$ref": "#/components/schemas/AdminKey"
       },
+      "maxItems": 200,
       "title": "Admin Keys",
       "type": "array"
      },
@@ -12992,8 +13431,10 @@
       "default": [],
       "description": "Bundle ids (or 'recommended'); installs their listed tools",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Bundles",
       "type": "array"
      },
@@ -13001,8 +13442,10 @@
       "default": [],
       "description": "The group's fields; agora-install shows their bundles",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Fields",
       "type": "array"
      },
@@ -13012,12 +13455,14 @@
       "type": "integer"
      },
      "plan": {
+      "maxLength": 64,
       "title": "Plan",
       "type": "string"
      },
      "provider": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -13027,10 +13472,12 @@
       "title": "Provider"
      },
      "region": {
+      "maxLength": 64,
       "title": "Region",
       "type": "string"
      },
      "template": {
+      "maxLength": 64,
       "title": "Template",
       "type": "string"
      },
@@ -13040,8 +13487,10 @@
       ],
       "description": "Licence tiers allowed (default open source only)",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Tiers",
       "type": "array"
      },
@@ -13049,16 +13498,20 @@
       "default": [],
       "description": "Optional tools of the chosen bundles, ticked explicitly",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Tools",
       "type": "array"
      },
      "upload_rules": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Upload Rules",
       "type": "array"
      },
@@ -13081,6 +13534,7 @@
    "agora__modules__workspaces__router__KeyIn": {
     "properties": {
      "public_key": {
+      "maxLength": 512,
       "title": "Public Key",
       "type": "string"
      }
@@ -74639,7 +75093,7 @@
   },
   "/v1/security/sign-out-everywhere": {
    "post": {
-    "description": "Ends every sign-in session and revokes AI connections, agent tokens and push registrations (audit N6).\nWorks while Keycloak is down too: its logout is queued and retried (\"sign_in\": \"queued\", \"ended\": null).",
+    "description": "Ends every sign-in session and revokes AI connections, agent tokens and push registrations (audit N6).\nWorks while Keycloak is down too: its logout is queued and retried (\"sign_in\": \"queued\", \"ended\": null).\n`message` / `still_open` / `complete` say honestly what could and could not be ended (show them to the member).",
     "operationId": "sign_out_everywhere_v1_security_sign_out_everywhere_post",
     "parameters": [
      {

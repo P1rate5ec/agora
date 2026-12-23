@@ -148,6 +148,20 @@ function checkForm(name: string, method: string, path: string, fields: Field[], 
 }
 
 describe("item flows match the API", () => {
+  it("a file of the largest size a form accepts fits the API's field and request limits", async () => {
+    const { MAX_INLINE_FILE } = await import("@/components/FormFields");
+    const encoded = "A".repeat(4 * Math.ceil(MAX_INLINE_FILE / 3));
+    const forms = deep.flatMap((d) => [...(d.section.create ? [{ method: d.section.create.method ?? "POST", path: d.section.create.path, fields: d.section.create.fields }] : []),
+      ...(d.section.actions ?? []).filter((a) => a.fields).map((a) => ({ method: a.method ?? "POST", path: a.path, fields: a.fields! }))]);
+    const withFile = forms.filter((x) => x.fields.some((f) => f.type === "file-b64"));
+    expect(withFile.length).toBeGreaterThan(0);
+    for (const form of withFile) {
+      const op = (findOperation(spec, form.method, form.path) ?? findLiteral(form.method, form.path))!.op;
+      const body = { ...payload(bodyFields(form.fields), true), ...Object.fromEntries(form.fields.filter((f) => f.type === "file-b64").map((f) => [f.name, encoded])) };
+      expect(validate(spec, bodySchema(op)!, body), form.path).toEqual([]);
+      expect(JSON.stringify(body).length, `${form.path}: request size`).toBeLessThan(1_048_576);
+    }
+  });
   it("every extension names a feature and section that exist", () => {
     expect(unmatchedExtensions(BASE_FEATURES)).toEqual([]);
   });

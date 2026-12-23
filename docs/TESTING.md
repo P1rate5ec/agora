@@ -19,7 +19,8 @@ scripts/ci_local.sh pg-down              # remove the throwaway Postgres contain
 | `services-postgres` | the same suite on Postgres 16 + pgvector (row locks, `skip_locked`, pgvector, JSONB), one database per parallel shard | push, local |
 | `concurrency` | `services/tests/pg`: real threads with separate sessions racing on the same rows (escrow approval, group join, connect accept, workspace tick); skipped without Postgres | push, local |
 | `migrations` | `alembic upgrade head`, `alembic check` (models == migrations), `downgrade base`, `upgrade head` on an empty Postgres/pgvector database | push, local |
-| `web` | `npm ci`, lint, vitest, `next build` | push, local |
+| `web-contract` | `scripts/web_contract.py`: the API schema the web tests check every call against (`web/src/lib/__tests__/fixtures/openapi.json`) equals the one generated from the code with every module on; names what drifted. Fix: `npm run openapi` in `web/`, always the whole file, then the web tests | push (services job), local (part of `web`) |
+| `web` | `web-contract`, `npm ci`, lint, vitest, `next build` | push, local |
 | `flutter` | `flutter pub get`, `flutter analyze`, `flutter test` in `mobile/` (skipped locally when no Flutter is installed) | push, local |
 | `e2e-mock` | `web/e2e/smoke.mock.mjs`: Chromium opens the main screens of a mock-mode build (no API, no engines); fails on 5xx, page errors, error text or an empty page | push, local |
 | `compose` | `docker compose config` for all profiles, realm JSON parses, every image in `infra/docker-compose.yml` and both Dockerfile base images pinned by digest, the Caddyfile validates on the pinned Caddy image (when Docker is there), the chat e-mail template override matches the pinned engine version | push, local |
