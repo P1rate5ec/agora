@@ -1,4 +1,4 @@
-/// The optional parts of matching (`services/agora/modules/matching/{answers,recognition,colleagues}.py`). Each can
+/// The optional parts of matching (`services/agora/modules/matching/{answers,overlap,recognition,colleagues}.py`). Each can
 /// be switched off on the server, which then says so and the app shows nothing.
 library;
 
@@ -54,6 +54,17 @@ class CoauthorRecognition {
   final bool recognised;
 }
 
+/// "Show what we have in common" on match cards about the member (`GET|PUT /v1/matching/overlap`).
+class OverlapChoice {
+  const OverlapChoice({this.enabled = false, this.shown = true});
+
+  factory OverlapChoice.fromJson(Json j) => OverlapChoice(enabled: boolean(j['enabled']), shown: j['shown'] != false);
+
+  /// False when the server does not offer the choice.
+  final bool enabled;
+  final bool shown;
+}
+
 class MatchingClient {
   const MatchingClient(this.http);
 
@@ -82,4 +93,16 @@ class MatchingClient {
 
   Future<CoauthorRecognition> setRecognition(bool recognised) async =>
     CoauthorRecognition.fromJson(obj(await http.put('$_m/recognition', body: {'recognised': recognised})));
+
+  Future<OverlapChoice> overlap() async {
+    try {
+      return OverlapChoice.fromJson(obj(await http.get('$_m/overlap')));
+    } on AgoraApiException catch (e) {
+      if (e.statusCode == 404) return const OverlapChoice(); // a server from before the setting
+      rethrow;
+    }
+  }
+
+  Future<OverlapChoice> setOverlap(bool shown) async =>
+    OverlapChoice.fromJson(obj(await http.put('$_m/overlap', body: {'shown': shown})));
 }

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 
-from . import answers, colleagues, collision, emptystate, newfit, recognition, service
+from . import answers, colleagues, collision, emptystate, newfit, overlap, recognition, service
 
 router = APIRouter(prefix="/matching", tags=["matching"])
 
@@ -70,6 +70,17 @@ def get_recognition(p: Anyone, db: DB) -> dict:
 @router.put("/recognition")
 def put_recognition(body: recognition.CoauthorRecognitionIn, p: Human, db: DB) -> dict:
     return recognition.save(db, p.user_id, body.recognised)
+
+
+@router.get("/overlap")
+def get_overlap(p: Anyone, db: DB) -> dict:
+    """The member's own choice: may match cards name what they and the reader both list (overlap.py)."""
+    return overlap.view(db, p.user_id)
+
+
+@router.put("/overlap")
+def put_overlap(body: overlap.OverlapIn, p: Human, db: DB) -> dict:
+    return overlap.save(db, p.user_id, body.shown)
 
 
 @router.post("/suggestions/{user_id}/save")

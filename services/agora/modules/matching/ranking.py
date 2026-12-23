@@ -3,7 +3,7 @@
 Score (all features in [0, 1]):
 
     score = w.sim * sim
-          + w.cross * sim * cross        # cross-field boost: only pays when the work is similar
+          + w.cross * sim * cross        # 0 unless the viewer asked for near or far (`dialled`, crossfield.py)
           + w.methods * shared_methods + w.topics * shared_topics
           + w.coauthors * shared_coauthors + w.complement * complement
 
@@ -27,6 +27,7 @@ from sqlalchemy.orm import Session
 from agora.core.db import cosine
 from agora.core.embeddings import tokenize
 
+from . import crossfield
 from .models import Fingerprint, Outcome, Weights
 
 FEATURES = ("sim", "cross", "methods", "topics", "coauthors", "complement")
@@ -204,6 +205,10 @@ def why_line(viewer: Fingerprint, other: Fingerprint, feats: dict, visible: dict
     if feats["cross"] >= 0.99 and viewer.fields and other_fields and len(parts) < 2:
         parts.append(f"a bridge between {viewer.fields[0]} and {other_fields[0]}")
     if not parts:
+        both = [f for f in (viewer.fields or []) if f in other_fields]
+        if both:
+            parts.append(f"You both work in {_list(both)}")
+    if not parts:
         shared_kw = [k for k in (viewer.keywords or []) if k in set(other.keywords or []) and k in t["tokens"]]
         if shared_kw:
             parts.append(f"Similar research language: {_list(shared_kw, 3)}")
@@ -243,7 +248,11 @@ DISTANCE_CROSS = {1: -1.0, 2: 0.0, 4: 1.5, 5: 2.0}
 
 
 def dialled(w: dict[str, float], distance: int | None) -> dict[str, float]:
-    return w if distance not in DISTANCE_CROSS else {**w, "cross": w["cross"] * DISTANCE_CROSS[distance]}
+    """The weights for one viewer. Other fields have their own places in the list (crossfield.py), so the cross-field
+    weight is 0 unless the viewer asked for nearer or farther people; the old bonus is `crossfield.places()` off."""
+    if not crossfield.places():
+        return w if distance not in DISTANCE_CROSS else {**w, "cross": w["cross"] * DISTANCE_CROSS[distance]}
+    return {**w, "cross": DISTANCE_PULL.get(distance or 0, 0.0) * DEFAULT_WEIGHTS["cross"]}
 
 
 # ---------------------------------------------------------------- learner

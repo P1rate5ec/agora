@@ -30,10 +30,9 @@ def mode(request, monkeypatch):
     monkeypatch.setenv(recognition.RECOGNITION_ENV, "on")
     monkeypatch.setenv(evidence.EVIDENCE_ENV, "on")
     monkeypatch.setenv(answers.QUESTIONS_ENV, "on")
-    if request.param != "classic":
-        monkeypatch.setenv(network.MODE_ENV, "network")
+    monkeypatch.setenv(network.MODE_ENV, "classic" if request.param == "classic" else "network")
+    monkeypatch.setenv(coauthor_index.READ_ENV, "on" if "index" in request.param else "off")
     if "index" in request.param:
-        monkeypatch.setenv(coauthor_index.READ_ENV, "on")
         monkeypatch.setenv(mutual.MUTUAL_ENV, "on")
     return request.param
 
@@ -140,13 +139,13 @@ def test_changing_your_mind_restores_the_current_rules(db, village, mode):
     assert service.suggestions(db, wen.id, limit=50) == before and _claims(db, wen, olu)
 
 
-def test_route_is_personal_human_only_and_off_by_default(client, db, village, monkeypatch, make_user):
-    monkeypatch.delenv(recognition.RECOGNITION_ENV, raising=False)
+def test_route_is_personal_human_only_and_can_be_switched_off(client, db, village, monkeypatch, make_user):
+    monkeypatch.setenv(recognition.RECOGNITION_ENV, "off")
     ana, olu, *_ = village
     url = "/v1/matching/recognition"
     assert client.get(url, headers=auth(olu)).json() == {"enabled": False}
     assert client.put(url, json={"recognised": False}, headers=auth(olu)).status_code == 404
-    monkeypatch.setenv(recognition.RECOGNITION_ENV, "on")
+    monkeypatch.delenv(recognition.RECOGNITION_ENV)  # offered by default
     assert client.get(url).status_code == 401
     assert client.get(url, headers=auth(olu)).json() == {"enabled": True, "recognised": True}
     assert client.put(url, json={}, headers=auth(olu)).status_code == 422

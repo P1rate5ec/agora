@@ -74,7 +74,7 @@ the harness users do not have. That cause is a guess, not checked.
 
 ## The network ranker (`services/agora/modules/matching/network.py`)
 
-Off unless `AGORA_MATCHING_RANKER=network`. See the module README for the exact rules. In short: a network shelf
+The default since 2026-12-23 (`AGORA_MATCHING_RANKER=classic` turns it off). See the module README for the exact rules. In short: a network shelf
 (shared verified co-authors, rarer ones count more) and a text shelf (nearest vectors) each bring candidates;
 signals are standardised over the viewer's eligible pool; the list takes 60% of its places from the network shelf;
 overlapping peer goals are compatible; every hard rule and the card privacy filter are the classic ones.
@@ -99,8 +99,7 @@ Run the harness with it: `AGORA_MATCHING_RANKER=network python -m agora.modules.
 
 ## Four more pieces behind their own switches (added 2026-12-13)
 
-All are OFF by default and only act in network mode. Nothing here changes what a member sees until a switch is
-set. Module README: `services/agora/modules/matching/README.md`, "Further switches".
+They were OFF by default when this was written; section 12 lists what is on since 2026-12-23. Module README: `services/agora/modules/matching/README.md`, "Further switches".
 
 **Scope of every number below:** the same public-papers test set as above (about 570 authors in two hard-science
 areas, 624 held-out first-time co-author queries, 99 clusters), new-server case (nobody connected, everyone has a
@@ -288,6 +287,24 @@ candidate at a time, four queries each. The made-up members share many co-author
 for real ones. So a run also stops after 60 seconds and the next hourly run goes on with whoever waits longest: with
 the network ranker one such run took 61.8 s for 91 members, about 15,000 a week at that rate.
 
+### 12. What is on by default since 2026-12-23 (the founder's choice)
+The network ranker with the co-author index, places for other fields instead of the score bonus, the Missing Volume shelf,
+evidence and "what you have in common" on cards, and the co-author opt-out. Switches: module README, "Defaults".
+Same test set and caveats as above (624 queries, not Agora members), new-server case, real code path (`lab10.py`):
+
+| lists | recall@10 | change |
+|---|---|---|
+| classic, as members had until now | 0.144 | |
+| **new defaults, member with a known author identity** | 0.290 | +0.146 over classic |
+| network ranker without the other-field places | 0.291 | the places cost -0.001 [-0.003, 0.000] |
+| **new defaults, member without a known author identity** | 0.164 | +0.021 [+0.005, +0.032] over classic |
+
+Reading: a member who signed in with ORCID or connected an author account gets about twice as many real future
+co-authors in the first ten; everybody else gets a small gain, from dropping the cross-field bonus. The kept places
+changed only 29 of 624 lists here, because nearly everyone in these two narrow slices shares a field label, so their
+effect on a mixed membership is not measured. "What you have in common" and the Missing Volume shelf have no
+number either: the test set has no profile answers.
+
 ## Next steps (design doc: project thread "Find a better way to match researchers")
 
 1. Show the "people you already publish with" list in the mobile app (web: done); whole-term need/offer matching in
@@ -295,9 +312,9 @@ the network ranker one such run took 61.8 s for 91 members, about 15,000 a week 
 2. Missing Volume: a needs index (reach beyond the candidate pool), a shared vocabulary for offers and needs, the
    shelf for members without author identity (most of a new server); example cards; the questions and the
    opt-out in the mobile app.
-3. Decide which of the switches above go on (test server first); newcomer slots.
+3. Newcomer slots.
 4. Wider offline test (3 fields incl. one outside the hard sciences, about 2,000 authors each), then a blind
-   design-partner rating test before any default changes.
+   design-partner rating test.
 5. Network ranker: ask the visibility and identity of all candidates at once instead of one by one (section 11).
 
 ## Reproduce
@@ -312,7 +329,7 @@ the network ranker one such run took 61.8 s for 91 members, about 15,000 a week 
 `lab6b.py` (affordable forms of both directions), `lab7.py` (the switches through the production path),
 `index_seed.py` + `index_speed.py` (scan against index on Postgres), result summaries.
 
-`docs/matching-eval-results/2026-12-23-lab/`: `lab9.py` (before/after identity check, opt-out, distance answer),
+`docs/matching-eval-results/2026-12-23-lab/`: `lab9.py` (before/after identity check, opt-out, distance answer), `lab10.py` (older against new defaults),
 `lab9_cross.py` (label distance), `reverse_speed.py` and `mutual_index_speed.py` (both directions at 20,000 members),
 `new_fit_speed.py` (the weekly notice at 5,000 members),
 `r-switches-2026-12-23.json`.

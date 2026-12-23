@@ -15,6 +15,7 @@ import { SafetySection } from "@/components/safety/SafetySection";
 import { NotificationExtrasSection } from "@/components/notifications/NotificationControls";
 import { NewFitCard } from "@/components/notifications/NewFitCard";
 import { PrivacyCheckup } from "@/components/privacy/PrivacyCheckup";
+import { OverlapCard } from "@/components/privacy/OverlapCard";
 import { RecognitionCard } from "@/components/privacy/RecognitionCard";
 import { DataControlsSection } from "@/components/privacy/DataControls";
 import { FeedbackCard } from "@/components/help/FeedbackCard";
@@ -62,6 +63,7 @@ function Privacy() {
     <>
       <PrivacyCheckup />
       <Async state={p} skeleton="field" skeletonCount={4}>{(prof) => <PrivacySection initial={prof} />}</Async>
+      <OverlapCard />
       <RecognitionCard />
       <WhenEnabled module="reputation"><ReputationSettingsSection /></WhenEnabled>
     </>

@@ -281,6 +281,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
           'Welcome back. Your answers were saved; you are picking up where you left off.')),
         AbsorbPointer(absorbing: _busy, child: _page(context)),
       ]),
+      if (_last) const OverlapSection(optional: true),
       if (_last) const RecognitionSection(optional: true),
       inset([
         const SizedBox(height: 24),

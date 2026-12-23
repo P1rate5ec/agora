@@ -5,20 +5,19 @@ fine for thousands of members and too slow for tens of thousands. This module an
 shares a co-author with me and who lists one of my own author keys", from two indexed queries.
 
 The rows are written with every fingerprint (`sync`, called by `fingerprint.refresh`), whatever the switch says.
-Reading from them is OFF unless `AGORA_MATCHING_COAUTHOR_INDEX=on`: fingerprints written before the table existed
-have no rows until the migration's backfill (or `rebuild`) has run, and a half-filled index would silently drop
-people from the network shelf. The answers are identical to the scan (tests/matching/test_network_extras.py;
+Reading from them is on (`AGORA_MATCHING_COAUTHOR_INDEX=off` goes back to the scan): the migration filled the rows of
+older fingerprints, and `rebuild` rewrites them if they are ever in doubt (a half-filled index would silently drop
+people from the network shelf). The answers are identical to the scan (tests/matching/test_network_extras.py;
 blank keys are not indexed).
 """
 from __future__ import annotations
 
 import math
-import os
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from . import recognition
+from . import recognition, switches
 from .models import CoauthorKey, Fingerprint
 
 READ_ENV = "AGORA_MATCHING_COAUTHOR_INDEX"
@@ -26,7 +25,7 @@ CHUNK = 500  # keys per IN (...) list
 
 
 def enabled() -> bool:
-    return os.environ.get(READ_ENV, "off").strip().lower() in {"on", "1", "true", "yes"}
+    return switches.on(READ_ENV, default=True)
 
 
 def sync(db: Session, user_id: str, keys: list[str] | None) -> None:

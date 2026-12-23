@@ -1,9 +1,9 @@
-"""Evidence on match cards: OFF unless `AGORA_MATCHING_EVIDENCE=on` (both rankers).
+"""Evidence on match cards (both rankers). On by default; `AGORA_MATCHING_EVIDENCE=off` turns it off.
 
-The card's `why` is one sentence. With the switch on, each card also carries `evidence`: up to `MAX_ITEMS` short,
+The card's `why` is one sentence. Each card also carries `evidence`: up to `MAX_ITEMS` short,
 separate reasons a member can check, each with a `kind` the apps can show as its own chip:
 `coauthors`, `methods`, `topics`, `offers` (they have what you asked about), `wants` (they asked about what you
-have), `fields` (a different field), `distance` (how far
+have), `fields` (the same field, or a different one), `distance` (how far
 from their field they want to look).
 
 Privacy (fail closed, the same rules as `ranking.why_line`): a method, topic or field of the other person is named
@@ -14,9 +14,7 @@ chose the level `shown`. Nothing here is new data: it is the stored overlap, spl
 """
 from __future__ import annotations
 
-import os
-
-from . import missing, ranking
+from . import missing, ranking, switches
 from .answers import NOTHING, Given
 from .models import Fingerprint
 
@@ -27,7 +25,7 @@ DISTANCE_TEXT = {1: "They are looking within their own field", 2: "They are look
 
 
 def enabled() -> bool:
-    return os.environ.get(EVIDENCE_ENV, "off").strip().lower() in {"on", "1", "true", "yes"}
+    return switches.on(EVIDENCE_ENV, default=True)
 
 
 def items(viewer: Fingerprint, other: Fingerprint, feats: dict, visible: dict | None,
@@ -63,6 +61,9 @@ def items(viewer: Fingerprint, other: Fingerprint, feats: dict, visible: dict | 
     if shown["topics"]:
         out.append({"kind": "topics", "text": f"You both work on {ranking._list(shown['topics'], 3)}"})
     fields = [f for f in (other.fields or []) if f in t["fields"]]
+    both = [f for f in (viewer.fields or []) if f in fields]
+    if both:
+        out.append({"kind": "fields", "text": f"You both work in {ranking._list(both)}"})
     if feats.get("cross", 0.0) >= 0.99 and viewer.fields and fields:
         out.append({"kind": "fields", "text": f"A different field: {fields[0]}"})
     if theirs.show_distance and theirs.distance in DISTANCE_TEXT:

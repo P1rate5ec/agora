@@ -14,7 +14,7 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import answers, deps, evidence, network, ranking, recognition
+from . import answers, crossfield, deps, evidence, network, overlap, ranking, recognition
 from .fingerprint import get_fingerprint, refresh
 from .models import Fingerprint, Outcome, Saved
 
@@ -80,26 +80,30 @@ _UNSET: dict = {}
 
 
 def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats: dict, s: float,
-         visible: dict | None = _UNSET) -> dict:
-    """`visible`: the other's profile as the viewer sees it, when the caller loaded it in a batch."""
+         visible: dict | None = _UNSET, common: dict | None = None) -> dict:
+    """`visible`: the other's profile as the viewer sees it, when the caller loaded it in a batch.
+    `common`: overlap.shared for this pair, likewise."""
     if visible is _UNSET:
         visible = deps.visible_profile(db, other.user_id, viewer.user_id)
-    shown = ranking.shown_features(feats, visible)  # audit N4: never name what the viewer may not see
+    if common is None:
+        common = overlap.shared(db, viewer, [other]).get(other.user_id)
+    named = overlap.added_to(visible, common)  # what the reasons may name: also what both list (overlap.py)
+    shown = ranking.shown_features(feats, named)  # audit N4: never name what the viewer may not see
     fields = list((visible or {}).get("fields") or [])
     out = {
         "user_id": other.user_id,
         "display_name": shown_name(visible),
         "score": ranking.display_score(feats["sim"]),  # text similarity only, bucketed (audit P2-5)
-        "why": ranking.why_line(viewer, other, feats, visible),
+        "why": ranking.why_line(viewer, other, feats, named),
         "headline": headline(visible),
         "fields": fields,
         "cross_field": feats["cross"] >= 0.5 and bool(fields),
         "shared_methods": shown["methods"],
         "shared_topics": shown["topics"],
     }
-    if evidence.enabled():  # AGORA_MATCHING_EVIDENCE=on: separate, checkable reasons (evidence.py)
+    if evidence.enabled():  # separate, checkable reasons (evidence.py)
         ans = answers.given(db, [viewer.user_id, other.user_id])
-        out["evidence"] = evidence.items(viewer, other, feats, visible, ans.get(viewer.user_id, answers.NOTHING),
+        out["evidence"] = evidence.items(viewer, other, feats, named, ans.get(viewer.user_id, answers.NOTHING),
                                          ans.get(other.user_id, answers.NOTHING))
     return out
 
@@ -121,7 +125,7 @@ def headline(visible: dict | None) -> str:
 
 
 def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
-    if network.enabled():  # AGORA_MATCHING_RANKER=network (off by default): see network.py
+    if network.enabled():  # the default; see network.py
         return network.suggestions(db, user_id, limit)
     return classic_suggestions(db, user_id, limit)
 
@@ -165,9 +169,14 @@ def classic_suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict
         return []
     top = scored[:limit]
     seen_as = deps.visible_profiles(db, {o.user_id for _s, o, _u, _f in top}, user_id)  # one batch for the cards
-    cards = [card(db, viewer, o, u, f, s, seen_as.get(o.user_id)) for s, o, u, f in top]
+    common = overlap.shared(db, viewer, [o for _s, o, _u, _f in top])
+    cards = [card(db, viewer, o, u, f, s, seen_as.get(o.user_id), common.get(o.user_id, {})) for s, o, u, f in top]
     del me  # (kept alive until here on purpose, see above)
     return cards
+
+
+def _other_field(row: tuple[float, Fingerprint, User, dict]) -> bool:
+    return row[3]["cross"] >= crossfield.OTHER_FIELD and row[3]["sim"] > 0.0
 
 
 def _classic(db: Session, user_id: str,
@@ -178,7 +187,8 @@ def _classic(db: Session, user_id: str,
         return None, []  # cold start: nothing to match on until the profile or works exist
     me = db.get(User, user_id)  # held for the whole call (classic_suggestions says why)
     excluded = excluded_ids(db, user_id)
-    w = ranking.dialled(ranking.get_weights(db), answers.distance_of(db, user_id))
+    distance = answers.distance_of(db, user_id)
+    w = ranking.dialled(ranking.get_weights(db), distance)
     scored: list[tuple[float, Fingerprint, User, dict]] = []
     seen: set[str] = set()
     batch = limit * POOL_FACTOR + 10
@@ -194,6 +204,12 @@ def _classic(db: Session, user_id: str,
         if len(pool) < k:
             break  # nobody left to look at
     scored.sort(key=lambda t: (-t[0], t[1].user_id))
+    if crossfield.wanted(distance):  # one place in five for someone from another field
+        far = [t for t in scored if _other_field(t)]
+        far.sort(key=lambda t: (-t[3]["sim"], t[1].user_id))
+        head = crossfield.place(scored, far, limit, _other_field)
+        placed = {t[1].user_id for t in head}
+        scored = head + [t for t in scored if t[1].user_id not in placed]
     del me
     return viewer, scored
 
@@ -329,6 +345,8 @@ def saved_list(db: Session, user_id: str) -> list[dict]:
     blocked = deps.blocked_ids(db, user_id)
     users = _active_humans(db, [r.other_id for r in rows])
     viewer = get_fingerprint(db, user_id)
+    theirs = db.execute(select(Fingerprint).where(Fingerprint.user_id.in_(list(users)))).scalars().all()
+    common = overlap.shared(db, viewer, theirs) if viewer is not None else {}
     out = []
     for r in rows:
         u = users.get(r.other_id)
@@ -342,7 +360,7 @@ def saved_list(db: Session, user_id: str) -> list[dict]:
             feats = ranking.features(viewer, other)
             if feats["coauthors"] and recognition.opted_out(db, user_id, r.other_id):
                 feats = recognition.without_coauthors(feats)
-            item["why"] = ranking.why_line(viewer, other, feats, visible)
+            item["why"] = ranking.why_line(viewer, other, feats, overlap.added_to(visible, common.get(r.other_id)))
         out.append(item)
     return out
 

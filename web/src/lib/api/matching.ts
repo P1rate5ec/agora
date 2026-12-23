@@ -38,6 +38,9 @@ export interface MatchAnswers {
 /** May co-authors recognise this member? `enabled: false`: the server does not offer the setting. */
 export interface Recognition { enabled: boolean; recognised?: boolean }
 
+/** "Show what we have in common" on match cards about the member. `enabled: false`: not offered. */
+export interface Overlap { enabled: boolean; shown?: boolean }
+
 /** "Tell me when new people fit my work". `enabled: false`: the server does not offer it. */
 export interface NewFit { enabled: boolean; wanted?: boolean }
 
@@ -80,6 +83,8 @@ export const matching = {
     http.put<MatchAnswers>("/matching/answers", body),
   recognition: () => http.get<Recognition>("/matching/recognition"),
   setRecognition: (recognised: boolean) => http.put<Recognition>("/matching/recognition", { recognised }),
+  overlap: () => http.get<Overlap>("/matching/overlap"),
+  setOverlap: (shown: boolean) => http.put<Overlap>("/matching/overlap", { shown }),
   emptyState: (lang: "en" | "fr") => http.get<MatchEmptyState>("/matching/empty-state", { lang }),
   newFit: () => http.get<NewFit>("/matching/new-fit"),
   setNewFit: (wanted: boolean) => http.put<NewFit>("/matching/new-fit", { wanted }),

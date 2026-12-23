@@ -14,6 +14,7 @@ from . import answers as _answers
 from . import exposure as _exposure
 from . import fingerprint as _fp
 from . import newfit as _newfit
+from . import overlap as _overlap
 from . import recognition as _recognition
 from . import service as _service
 from .models import Collision, CollisionOptIn, Exposure, Fingerprint, Outcome, Saved
@@ -115,6 +116,7 @@ def export_user_data(db: Session, user_id: str) -> dict:
         # Only when the exposure cap is on: in how many members' lists the person appeared, per week (never whose).
         "shown_in_lists": {e.week: e.shown for e in shown},
         "answers": _answers.export_for(db, user_id),
+        "overlap_shown_on_cards": _overlap.export_for(db, user_id),
         "recognised_by_coauthors": recognised_by_coauthors(db, user_id),
         "fingerprint": None if fp is None else {
             k: getattr(fp, k) for k in
@@ -142,5 +144,6 @@ def delete_user_data(db: Session, user_id: str) -> None:
     _exposure.delete_for(db, user_id)
     _answers.delete_for(db, user_id)
     _recognition.delete_for(db, user_id)
+    _overlap.delete_for(db, user_id)
     _newfit.delete_for(db, user_id)
     db.flush()

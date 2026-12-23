@@ -14,6 +14,7 @@ import 'screen_helpers.dart';
 const _suggestions = 'GET /v1/matching/suggestions';
 const _answers = '/v1/matching/answers';
 const _recognition = '/v1/matching/recognition';
+const _overlap = '/v1/matching/overlap';
 
 Map<String, Object?> _given({List<String> wants = const ['Cryo-EM'], Map<String, String> importance = const {'Cryo-EM': 'high'}}) => {
   'enabled': true, 'offers': ['MCMC'], 'wants': wants, 'importance': importance, 'distance': 3,
@@ -183,6 +184,21 @@ void main() {
       await tapShown(tester, row);
       check(on()).isFalse();
       expect(find.textContaining('Your earlier choice still applies.'), findsOneWidget);
+    });
+
+    testWidgets('what you have in common: its own switch, next to it', (tester) async {
+      fake
+        ..on('GET $_overlap', {'enabled': true, 'shown': true})
+        ..on('PUT $_overlap', {'enabled': true, 'shown': false})
+        ..on('GET $_recognition', {'enabled': true, 'recognised': true});
+      await privacy(tester);
+      final row = find.byKey(const Key('privacy-overlap'));
+      check(tester.widget<SwitchListTile>(row).value).isTrue();
+      expect(find.textContaining('never words you typed yourself'), findsOneWidget);
+      await tapShown(tester, row);
+      check(fake.lastBody('PUT $_overlap')).deepEquals({'shown': false});
+      check(tester.widget<SwitchListTile>(row).value).isFalse();
+      expect(find.text('Saved. Match cards no longer name what you have in common.'), findsOneWidget);
     });
 
     testWidgets('a failed read has its own retry and leaves the rest usable', (tester) async {

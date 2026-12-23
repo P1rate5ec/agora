@@ -29,6 +29,7 @@ For the anonymous staff Launch figures only (`staffaudit/README.md`): `onboardin
 - `visible_profile(db, user_id, viewer_id) -> dict | None`
 - `visible_cards(db, user_ids, viewer_id, fields=()) -> {user_id: {user_id, display_name, ...fields}}` and
   `visible_names(db, user_ids, viewer_id) -> {user_id: name}`: the display name each member shows this viewer (same rule as `visible_profile`), for lists, in a fixed number of queries; members the viewer may not see are left out (`names.py`).
+- `listed_for_matches(db, user_ids, fields) -> {user_id: {field: items}}`: what each adult lists at the level public or matches, taxonomy items only; for `matching/overlap.py`, which names only items the reader lists too.
 - `viewer_follows(db, viewer_id, user_ids) -> dict[str, bool]` (`follows.py`): does the viewer follow each member on the feed. One engine read per request for the whole batch (the session cache `service._viewer_following`, never per profile), at most 100 ids; False for unknown/removed/blocked members and pairs the younger-member rule keeps apart. Served by the feed routes `GET /v1/feed/following` and `GET /v1/feed/follow/{user_id}`. Limit: the bridge's `following()` reads one engine page (80 accounts), so a member following more than 80 accounts can get false negatives until the bridge pages it.
 - `agent_profile(db, user_id) -> dict | None` only agent-shareable fields
 - `persona_for(db, user_id) -> {persona_id, pen_name, badges, is_pseudonym} | None` never contains user_id or real name

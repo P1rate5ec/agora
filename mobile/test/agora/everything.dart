@@ -89,6 +89,7 @@ FakeBackend everything() {
   on('/v1/matching/answers', {'enabled': true, 'offers': ['MCMC'], 'wants': ['Cryo-EM'],
     'importance': {'Cryo-EM': 'high'}, 'distance': 3, 'limits': {'items': 8, 'length': 80},
     'levels': {'offers': 'shown', 'wants': 'matching', 'importance': 'matching', 'distance': 'off'}});
+  on('/v1/matching/overlap', {'enabled': true, 'shown': true});
   on('/v1/matching/recognition', {'enabled': true, 'recognised': true});
   on('/v1/matching/collision/current', {'opted_in': true, 'collision': {'week': '2026-W49', 'user_id': 'u7',
     'display_name': 'Dana Kim', 'bridge': 'Both model diffusion', 'score': 0.4}});

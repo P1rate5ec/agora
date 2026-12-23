@@ -1,4 +1,4 @@
-"""The "network" ranker: an alternative to the classic score, OFF unless `AGORA_MATCHING_RANKER=network`.
+"""The "network" ranker: the default since 2026-12-23. `AGORA_MATCHING_RANKER=classic` goes back to the classic score.
 
 Why it exists (measured 2026-12-11, docs/matching-redesign.md): on the held-out first-time co-author test the classic
 ranking puts 20.9% of real future collaborators in the top 10; shared co-authors, which the classic score nearly
@@ -10,7 +10,8 @@ ignores, lift that to about 33%. Three causes, each addressed here:
 2. Scoring: classic adds fixed bonuses to a raw cosine, so one model's number scale decides the order. Here every
    signal is standardised over the people this viewer could be shown (rank-like, model-independent), then mixed.
 3. Cross-field: classic boosts every pair without a common field label. Here there is no such bonus; variety comes
-   from list slots (`NETWORK_SHARE` of the list from the network shelf, the rest from the text shelf).
+   from places in the list: `NETWORK_SHARE` of it from the network shelf, the rest from the text shelf, and one
+   place in five kept for someone from another field (crossfield.py).
 
 Shared co-authors are weighted Adamic/Adar style: a shared co-author that few members have counts more than one
 that many have (1 / log(1 + members who list that co-author)).
@@ -44,14 +45,12 @@ Needs and offers on the card: classic says "they work with mouse model, which yo
 question was about a statistical model (any shared word counts). Here every word of the method must be in the
 viewer's open questions.
 
-Scale note: by default network candidates come from one scan over the stored co-author lists, which is fine for
-thousands of members. `AGORA_MATCHING_COAUTHOR_INDEX=on` reads them from an indexed table instead (same answers;
-coauthor_index.py).
+Network candidates come from an indexed table (coauthor_index.py); `AGORA_MATCHING_COAUTHOR_INDEX=off` scans the
+stored co-author lists instead (same answers, slow beyond a few thousand members).
 
-Further switches, all off by default and all network mode only: `AGORA_MATCHING_MUTUAL=on` mixes in the other
-person's view (mutual.py), `AGORA_MATCHING_EXPOSURE_CAP=<n>` makes a person who was already in n lists this week
-wait behind the others (exposure.py), `AGORA_MATCHING_MISSING_VOLUME=on` gives one place in five to people with
-a need and offer fit (missing.py). The "people you already publish with" list is colleagues.py.
+One place in five goes to people with a need and offer fit (missing.py). Two further switches are off by default:
+`AGORA_MATCHING_MUTUAL=on` mixes in the other person's view (mutual.py), `AGORA_MATCHING_EXPOSURE_CAP=<n>` makes a
+person who was already in n lists this week wait behind the others (exposure.py). The "people you already publish with" list is colleagues.py.
 """
 from __future__ import annotations
 
@@ -69,7 +68,7 @@ from sqlalchemy.orm import Session
 from agora.core.db import cosine, nearest
 from agora.core.embeddings import tokenize
 
-from . import answers, coauthor_index, exposure, missing, mutual, ranking, recognition
+from . import answers, coauthor_index, crossfield, exposure, missing, mutual, overlap, ranking, recognition
 from .models import Fingerprint
 
 if TYPE_CHECKING:
@@ -87,7 +86,7 @@ PEER_GOALS = ranking.PEER_GOALS
 
 
 def enabled() -> bool:
-    return os.environ.get(MODE_ENV, "classic").strip().lower() == "network"
+    return os.environ.get(MODE_ENV, "").strip().lower() != "classic"  # the default since 2026-12-23
 
 
 def goals_compatible(a: list[str], b: list[str]) -> bool:
@@ -327,7 +326,8 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
     n_ranked = len(ranked)
     z_sim = _standardise({uid: sim for uid, (_, _, sim) in ranked.items()})
     z_net = _standardise({uid: net.get(uid, 0.0) for uid in ranked})
-    pull = ranking.DISTANCE_PULL.get(answers.distance_of(db, user_id), 0.0)
+    distance = answers.distance_of(db, user_id)
+    pull = ranking.DISTANCE_PULL.get(distance, 0.0)
     if pull:  # the viewer said how far from their field they want to look (answers.py)
         far = _standardise({uid: ranking.cross_field(viewer, other) for uid, (other, _, _) in ranked.items()})
         z_text = {uid: z_sim[uid] + W_DISTANCE * pull * far[uid] for uid in ranked}
@@ -360,6 +360,14 @@ def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelve
         pool = {uid: row[0] for uid, row in ranked.items()}
         fit = missing.shelf(viewer, pool, z_sim, answers.given(db, [viewer.user_id, *pool]))
         picks = missing.place(picks, fit, limit, reachable)
+    if crossfield.wanted(distance):  # one place in five for someone from another field (crossfield.py)
+        floor = ranking.sim_floor()
+        other_field = {uid for uid, (fp, _, sim) in ranked.items()
+                       if ranking.cross_field(viewer, fp) >= crossfield.OTHER_FIELD and ranking.calibrate(sim, floor) > 0.0}
+        far = [(uid, "same_shelf") for uid in sorted(other_field, key=lambda u: (-ranked[u][2], u))]
+        known = dict(picks)  # someone who moves up keeps the shelf they were on
+        picks = crossfield.place(picks, [(u, known.get(u, s)) for u, s in far if u in known or u not in waiting], limit,
+                                 lambda p: p[0] in other_field, lambda p: reachable(p[0]))
 
     if len(picks) < limit and colleagues:
         # Places nobody else can fill go to people the viewer already publishes with (strongest record first), and
@@ -383,6 +391,7 @@ def _cards(db: Session, user_id: str, got: Shelves) -> list[dict]:
     viewer = got.viewer
     w = ranking.get_weights(db)
     cards = []
+    common = overlap.shared(db, viewer, [got.ranked[uid][0] for uid, _ in got.picks])
     for uid, shelf in got.picks:
         other, user, sim = got.ranked[uid]
         feats = ranking.features(viewer, other, sim)
@@ -391,7 +400,7 @@ def _cards(db: Session, user_id: str, got: Shelves) -> list[dict]:
             # The ranker did not count this person's co-authors (no known author identity, or nothing shown): the
             # card must not claim "you share N co-authors" either (they could be one of those co-authors).
             feats["_n_coauthors"] = 0
-        card = service.card(db, viewer, other, user, feats, ranking.score(feats, w))  # score: text only (P2-5)
+        card = service.card(db, viewer, other, user, feats, ranking.score(feats, w), common=common.get(uid, {}))  # score: text only (P2-5)
         # The shelf says something about the person's publication record: name it only to a viewer who may see them.
         card["shelf"] = shelf if got.is_shown(uid) else "same_shelf"
         cards.append(card)

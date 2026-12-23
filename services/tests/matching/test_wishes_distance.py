@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from agora.modules.matching import answers, evidence, missing, network, ranking, service
+from agora.modules.matching import answers, crossfield, evidence, missing, network, ranking, service
 from agora.modules.matching.answers import Given, MatchAnswersIn
 from agora.modules.matching.models import Fingerprint
 from tests.conftest import auth
@@ -104,8 +104,13 @@ def test_distance_moves_only_the_members_own_list(db, make_user, world, on, monk
     assert ids(ana) == default
 
 
-def test_dial_leaves_the_weights_alone_without_an_answer():
+def test_dial_sets_the_cross_field_weight_and_leaves_the_others(monkeypatch):
     w = dict(ranking.DEFAULT_WEIGHTS)
+    got = {d: ranking.dialled(w, d)["cross"] for d in (None, 1, 2, 3, 4, 5)}
+    assert got[None] == got[3] == 0.0  # other fields have places in the list instead of a bonus
+    assert got[1] < got[2] < 0.0 < got[4] < got[5]
+    assert all(ranking.dialled(w, d) == {**w, "cross": x} for d, x in got.items())
+    monkeypatch.setenv(crossfield.CROSS_ENV, "bonus")  # the way it was
     assert ranking.dialled(w, None) is w and ranking.dialled(w, 3) is w
     assert ranking.dialled(w, 2)["cross"] == 0.0 and w == ranking.DEFAULT_WEIGHTS
 

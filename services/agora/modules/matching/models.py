@@ -95,6 +95,16 @@ class Recognition(Base, IdMixin, TimestampMixin):
     recognised: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class OverlapChoice(Base, IdMixin, TimestampMixin):
+    """May match cards name what this member and the reader both list? (overlap.py) A row exists only once the member
+    has chosen."""
+
+    __tablename__ = "matching_overlap"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    shown: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
 class NewFit(Base, IdMixin, TimestampMixin):
     """A member's choice about the notice "new people fit your work" (newfit.py). A row exists only once they chose.
     Times only: never who was found."""
