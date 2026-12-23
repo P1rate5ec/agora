@@ -28,14 +28,25 @@ DEFAULT_K_AGORA = 10
 MAX_RETENTION_DAYS = 3 * 365
 
 
+def _price_env(name: str, default: int) -> int:
+    """A price setting in whole minor units. A value that is not a whole number >= 0 is an operator mistake:
+    posting is refused (503) instead of guessing a price or posting for free."""
+    raw = os.environ.get(name, "").strip()
+    if not raw:
+        return default
+    if not raw.isdigit():
+        raise HTTPException(status_code=503, detail="billing is not available yet")
+    return int(raw)
+
+
 def price_minor() -> int:
     """Price to post one Agora-wide survey, in minor units. Proposed default CAD 5.00 (awaiting the founder)."""
-    return int(os.environ.get("AGORA_SURVEYS_PRICE_MINOR", "500"))
+    return _price_env("AGORA_SURVEYS_PRICE_MINOR", 500)
 
 
 def ad_price_minor() -> int:
     """Price to post a survey-ad. Defaults to the survey price until the founder sets a separate one."""
-    return int(os.environ.get("AGORA_SURVEYS_AD_PRICE_MINOR", str(price_minor())))
+    return _price_env("AGORA_SURVEYS_AD_PRICE_MINOR", price_minor())
 
 
 def price_currency() -> str:
@@ -54,8 +65,8 @@ def tag_for(survey: Survey, user_id: str) -> str:
 def _check_text(*texts: str) -> None:
     try:
         from agora.modules.moderation import api as mod
-    except ImportError:
-        return
+    except ImportError as exc:  # the content filter cannot run: refuse rather than publish unchecked text
+        raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
     for t in texts:
         if t:
             ok, reasons = mod.check_text(t)
@@ -232,21 +243,27 @@ def _take_payment(db: Session, s: Survey, owner_id: str) -> dict | None:
     if amount <= 0:
         s.paid = True
         return None
+    from agora.core.release_gate import FeatureUnavailable
+
     try:
         from agora.modules.payments import api as pay
     except ImportError as exc:
         raise HTTPException(status_code=503, detail="billing is not available yet") from exc
     if s.group_id:
         cg.require_group_admin(db, s.group_id, owner_id)
-        wallet = pay.get_or_create_wallet(db, "group", s.group_id, s.currency)
-    else:
-        wallet = pay.get_or_create_wallet(db, "user", owner_id, s.currency)
-    s.payer_wallet_id = wallet["wallet_id"]
-    if pay.charge_wallet(db, wallet["wallet_id"], amount, f"Survey posting: {s.id}", f"surveys:publish:{s.id}"):
-        s.paid = True
-        return None
-    shortfall = amount - max(0, wallet["balance_minor"])
-    checkout = pay.create_checkout(db, wallet["wallet_id"], owner_id, shortfall, "card")
+    try:  # payments switched off (launch list, activation gate): nothing is charged and nothing goes live
+        if s.group_id:
+            wallet = pay.get_or_create_wallet(db, "group", s.group_id, s.currency)
+        else:
+            wallet = pay.get_or_create_wallet(db, "user", owner_id, s.currency)
+        s.payer_wallet_id = wallet["wallet_id"]
+        if pay.charge_wallet(db, wallet["wallet_id"], amount, f"Survey posting: {s.id}", f"surveys:publish:{s.id}"):
+            s.paid = True
+            return None
+        shortfall = amount - max(0, wallet["balance_minor"])
+        checkout = pay.create_checkout(db, wallet["wallet_id"], owner_id, shortfall, "card")
+    except FeatureUnavailable as exc:
+        raise HTTPException(status_code=503, detail="billing is not available yet") from exc
     db.flush()
     return {"status": "payment_required", "survey_id": s.id,
             "message": "top up to publish; publish again once the payment clears",
@@ -347,8 +364,8 @@ def get_prefs(db: Session, user_id: str) -> dict:
 def require_unblocked(db: Session, s: Survey, user_id: str) -> None:
     try:
         from agora.modules.moderation import api as mod
-    except ImportError:
-        return
+    except ImportError as exc:  # the block check cannot run: refuse rather than ignore blocks
+        raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
     if mod.is_blocked(db, s.owner_id, user_id):
         raise NotFound("survey not found")
 

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_adult_human, require_human, require_member_human
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, TEXT
 
 from . import service as svc
 
@@ -16,10 +17,10 @@ router = APIRouter(prefix="/datafinder", tags=["datafinder"])
 class CardIn(BaseModel):
     modality: str = Field(min_length=1, max_length=100)
     organism: str = Field(default="", max_length=100)
-    size_bucket: str
+    size_bucket: str = Field(max_length=TEXT)
     conditions: list[str] = Field(default_factory=list, max_length=10)
-    access_terms: str
-    rights_status: str = "unclear"
+    access_terms: str = Field(max_length=TEXT)
+    rights_status: str = Field("unclear", max_length=CODE)
 
 
 class SearchIn(BaseModel):
@@ -39,7 +40,7 @@ class DecideIn(BaseModel):
 class DealIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     amount_minor: int = Field(gt=0)
-    currency: str = "USD"
+    currency: str = Field("USD", max_length=CODE)
 
 
 @router.post("/groups/{group_id}/cards")

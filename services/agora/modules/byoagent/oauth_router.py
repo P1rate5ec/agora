@@ -8,11 +8,12 @@ from urllib.parse import parse_qsl
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, require_human, require_member_human
 from agora.core.db import get_db
+from agora.fieldlimits import ITEMS, Text
 
 from . import oauth, plans, service
 from .oauth import OAuthError
@@ -115,7 +116,7 @@ async def revoke(request: Request, db: Session = Depends(get_db)) -> Response:
 # ---------------------------------------------------------------- consent screen (called by Agora's web app)
 
 class ApproveIn(BaseModel):
-    scopes: list[str] | None = None
+    scopes: list[Text] | None = Field(None, max_length=ITEMS)
 
 
 @oauth_router.get("/oauth/requests/{request_id}")

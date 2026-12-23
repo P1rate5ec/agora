@@ -25,6 +25,17 @@ val keystoreProperties: Properties? = try {
 // AGORA: the one place the Android application id is defined (placeholder).
 val agoraAppId = "org.agora.app"
 
+// AGORA: the website whose invite and group links open the app: the host of --dart-define=AGORA_WEB_URL, which the
+// flutter tool hands over base64-encoded. Null (links stay in the browser) unless it is a plain https address.
+val agoraWebHost: String? = (project.findProperty("dart-defines") as String?).orEmpty()
+    .split(",").filter { it.isNotEmpty() }
+    .map { String(java.util.Base64.getDecoder().decode(it), Charsets.UTF_8) }
+    .firstOrNull { it.startsWith("AGORA_WEB_URL=") }
+    ?.substringAfter("=")?.trim()?.takeIf { it.isNotEmpty() }
+    ?.let { java.net.URI(it) }
+    ?.takeIf { it.scheme == "https" && it.port == -1 && it.path.orEmpty().trim('/').isEmpty() }
+    ?.host
+
 android {
     namespace = "com.zulip.flutter"
 
@@ -47,6 +58,10 @@ android {
 
         // AGORA: redirect scheme for flutter_appauth (Keycloak client agora-mobile).
         manifestPlaceholders["appAuthRedirectScheme"] = agoraAppId
+
+        // AGORA: the .AgoraLinks alias in AndroidManifest.xml.
+        manifestPlaceholders["agoraLinksEnabled"] = (agoraWebHost != null).toString()
+        manifestPlaceholders["agoraWebHost"] = agoraWebHost ?: "links.invalid"
 
         testInstrumentationRunner = "pl.leancode.patrol.PatrolJUnitRunner"
         testInstrumentationRunnerArguments["clearPackageData"] = "true"

@@ -1,4 +1,4 @@
-/* Business area: Japanese-minimal layout (lots of space, thin rules, single-kanji section marks) on Agora Dusk tokens. */
+/* Business area: Japanese-minimal layout (lots of space, thin rules, single-icon section marks) on Agora Dusk tokens. */
 .hero { padding: var(--space-6) 0 calc(var(--space-6) * 1.5); border-bottom: 1px solid var(--border); margin-bottom: var(--space-6);
   display: grid; grid-template-columns: 1fr auto; gap: var(--space-5); align-items: end; }
 .eyebrow { font-size: 0.75rem; letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted); margin-bottom: var(--space-3); }
@@ -6,10 +6,10 @@
 .title em { font-style: normal; color: var(--primary); }
 .lede { max-width: 56ch; color: var(--muted); margin: 0; }
 .mark { font-size: clamp(4rem, 10vw, 7rem); line-height: 1; color: color-mix(in srgb, var(--primary) 35%, transparent);
-  writing-mode: vertical-rl; user-select: none; }
+  user-select: none; }
 .section { display: grid; grid-template-columns: 56px 1fr; gap: var(--space-5); padding: var(--space-6) 0; border-bottom: 1px solid var(--border); }
 .sectionMark { display: flex; flex-direction: column; align-items: center; gap: var(--space-2); color: var(--muted); }
-.sectionMark .kanji { font-size: 1.6rem; color: var(--pink); line-height: 1; }
+.sectionMark .icon { font-size: 1.6rem; color: var(--pink); }
 .sectionMark .num { font-size: 0.7rem; letter-spacing: 0.2em; }
 .sectionMark .rule { width: 1px; flex: 1; min-height: 40px; background: var(--border); }
 .sectionTitle { font-size: 1.15rem; font-weight: 700; letter-spacing: 0.02em; margin: 0 0 var(--space-2); }

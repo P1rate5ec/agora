@@ -117,13 +117,15 @@ class Checkout(Base, IdMixin, TimestampMixin):
     # reaches amount_minor
     refunded_minor: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     contribution_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # when reconcile.py last took this checkout up (NULL: never); the job serves the longest-waiting first
+    reconciled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class WebhookInbox(Base, IdMixin):
     """Every verified provider webhook, stored durably BEFORE it is processed (audit C5).
 
     status: pending (not applied yet: e.g. its checkout is not committed yet, or processing failed and will be
-    retried) | processed | ignored | held (amount/currency mismatch: staff review, nothing posted) | dead (still
+    retried) | processed | ignored | held (amount/currency mismatch, dispute: staff review, nothing posted) | dead (still
     unknown/failing after the retry window: dead letter for staff).
     Keyed by (provider, event_id) so duplicate deliveries collapse to one row. Holds no card or personal data:
     only the normalised event fields.

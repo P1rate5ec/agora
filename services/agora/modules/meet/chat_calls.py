@@ -18,6 +18,7 @@ import re
 from sqlalchemy.orm import Session
 
 from agora.core import meetings
+from agora.core.auth import age_passed
 from agora.core.models import User
 
 KIND = "chat"
@@ -28,7 +29,7 @@ def resolve(db: Session, ref: str, viewer_id: str) -> meetings.MeetingAccess | N
     if not _ID.fullmatch(ref or ""):
         return None
     u = db.get(User, viewer_id)
-    if u is None or u.is_agent or u.status != "active" or not (u.age_checked or u.adult_confirmed):
+    if u is None or u.is_agent or u.status != "active" or not age_passed(u):
         return None
     return meetings.MeetingAccess(room=meetings.room_for_ref(KIND, ref, prefix=KIND), moderator=False)
 

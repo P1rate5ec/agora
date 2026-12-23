@@ -102,13 +102,10 @@ def enroll(db: Session, p: Programme, user_id: str, agree_to_rules: bool) -> Enr
         raise BadRequest("you must agree to the rules of engagement")
     if is_owner(db, p, user_id):
         raise Forbidden("members of the owner group cannot be outside testers")
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        if mod.is_blocked(db, user_id, p.created_by):
-            raise Forbidden("you cannot join this programme")
-    except ImportError:
-        pass
+    if mod.is_blocked(db, user_id, p.created_by):
+        raise Forbidden("you cannot join this programme")
     ev = tester_evidence(db, user_id, p.field)
     if not ev:
         raise Forbidden("verified field or security credentials are required")

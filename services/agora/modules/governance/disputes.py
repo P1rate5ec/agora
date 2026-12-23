@@ -95,22 +95,24 @@ def volunteer(db: Session, user_id: str, note: str = "", active: bool = True) ->
 def _conflicted(db: Session, candidate: str, parties: list[str]) -> bool:
     if candidate in parties:
         return True
+    # Both modules ship with Agora. A mediator whose conflicts cannot be checked is treated as conflicted (fail
+    # closed): better no mediator yet than one who is connected to, or blocked by, a party.
     try:
         from agora.modules.moderation import api as mod
         from agora.modules.requests import api as req
-    except Exception:  # noqa: BLE001 - modules not built yet: fall back to group check only
-        req = mod = None
+    except Exception:  # noqa: BLE001
+        log.warning("safety_check_failed check=dispute_conflict_import")
+        return True
     mine = {g.id for g in groups.groups_of(db, candidate)}
     for p in parties:
         if mine & {g.id for g in groups.groups_of(db, p)}:
             return True
         try:
-            if req is not None and req.are_connected(db, candidate, p):
-                return True
-            if mod is not None and mod.is_blocked(db, candidate, p):
+            if req.are_connected(db, candidate, p) or mod.is_blocked(db, candidate, p):
                 return True
         except Exception:  # noqa: BLE001
-            log.info("conflict check via other module failed; ignoring")
+            log.warning("safety_check_failed check=dispute_conflict")
+            return True
     return False
 
 

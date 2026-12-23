@@ -9,6 +9,7 @@ import pytest
 
 from agora.core import groups as core_groups
 from agora.core.models import User
+from agora.core.sideeffects import drain as drain_side_effects
 from agora.modules.byoagent import service
 from agora.modules.byoagent.models import ByoAgent, OAuthGrant
 from tests.agents.chat_helpers import post
@@ -32,6 +33,7 @@ def test_deactivated_owner_agent_stops_and_grants_are_revoked(client, make_user,
     """PoC F5: after deactivation the agent still read the group (and could refresh for 30 days)."""
     o, other = make_user(), make_user()
     g = core_groups.create_group(db, "G", other.id, [o.id], ai_policy="read")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     a, t = mk(client, o, scopes=["groups.read"])
     assert grant(client, o, a["id"], g.id, ("read",)).status_code == 201
@@ -106,6 +108,7 @@ def test_consent_is_never_automatic_even_for_a_connected_app(client, make_user):
 def test_outside_ai_reads_only_consented_messages_after_the_switch(client, make_user, db, chat):
     o, other = make_user("Owner"), make_user("Other")
     g = core_groups.create_group(db, "G", o.id, [other.id])  # humans-only first
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     post(chat, g.zulip_channel_id, "general", other, "OLD humans-only text", ts=time.time() - 60)
     assert client.put(f"/v1/groups/{g.id}/ai-policy", json={"ai_policy": "read"}, headers=auth(o)).status_code == 200

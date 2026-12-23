@@ -138,6 +138,7 @@ def _to_experts(db: Session, esc: Escalation, now: datetime) -> None:
 
 def _expire(db: Session, esc: Escalation, why: str) -> None:
     esc.state, esc.step_deadline = "expired", None
+    payment.release_reservation(db, esc, "expired")
     notify(db, esc.requester_id, "secondopinion.expired", "Nobody could take your question", why,
            {"escalation_id": esc.id})
     audit(db, esc, None, "expired", {"why": why})
@@ -259,6 +260,8 @@ def accept(db: Session, escalation_id: str, requester_id: str | None, accepted: 
             ex.rejected_count += 1
     if accepted and esc.deal_id:
         esc.payment_state = "released" if payment.try_release(db, esc) else "release_requested"
+    if not accepted:  # nothing will be paid on this answer: the agent's reservation goes back
+        payment.release_reservation(db, esc, "rejected")
     if esc.claimed_by:
         notify(db, esc.claimed_by, "secondopinion.decided", "Your answer was " + ("accepted" if accepted else "not accepted"),
                "", {"escalation_id": esc.id})
@@ -300,6 +303,7 @@ def cancel(db: Session, escalation_id: str, requester_id: str) -> Escalation:
     if esc.state not in ("team", "experts", "claimed"):
         raise Conflict("cannot cancel now")
     esc.state, esc.step_deadline = "cancelled", None
+    payment.release_reservation(db, esc, "cancelled")
     audit(db, esc, requester_id, "cancelled")
     return esc
 
@@ -318,6 +322,7 @@ def advance(db: Session, esc: Escalation, now: datetime | None = None) -> Escala
         if cand:
             cand.status = "no_show"
         audit(db, esc, esc.claimed_by, "no_show")
+        payment.release_reservation(db, esc, "claim no-show")
         esc.claimed_by, esc.claimed_at, esc.price_minor, esc.payment_state = None, None, 0, "none"
         if esc.deal_id:
             esc.deal_id = None  # the draft deal is left unfunded; parties may cancel it in escrow

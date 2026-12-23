@@ -13,9 +13,8 @@ people already work together.
 Privacy: the same test as the `known_colleague` label on a suggestion card. A viewer without a known author
 identity gets an empty list, and a person the viewer may see nothing of is never listed. The viewer learns only
 that an account belongs to someone in their own publication record.
-OPEN QUESTION for the founder (docs/matching-redesign.md): a member who signs in with ORCID but uses an account
-name their co-authors would not recognise is linked to their real record by this row (and by the existing
-`known_colleague` label). A per-member "let my co-authors recognise me" setting would close that.
+A member who signs in with ORCID but uses an account name their co-authors would not recognise can opt out of this
+list (recognition.py): they are then in nobody's row, and their own row is empty.
 """
 from __future__ import annotations
 
@@ -24,7 +23,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.models import User
 
-from . import coauthor_index, deps, network, ranking, service
+from . import coauthor_index, deps, network, ranking, recognition, service
 from .fingerprint import _key, get_fingerprint
 from .models import Fingerprint
 
@@ -48,6 +47,9 @@ def cards(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     viewer = get_fingerprint(db, user_id)
     if viewer is None:
         return []
+    hidden = recognition.opted_out_ids(db)
+    if user_id in hidden:
+        return []  # it works both ways (recognition.py)
     me = service._active_humans(db, [user_id]).get(user_id)
     own = network.viewer_identity(db, user_id, me.orcid if me is not None else None)
     if not own:
@@ -57,6 +59,7 @@ def cards(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     aa, _, found = find(db, viewer, excluded, own)
     wrote_with = {_key(k) for k in viewer.coauthors or []}
     found |= _by_sign_in(db, wrote_with, user_id) - excluded
+    found -= hidden
     order = sorted(found, key=lambda u: (-aa.get(u, 0.0), u))[:MAX_LOOKED_AT]
     users = service._active_humans(db, order)
     fps = {fp.user_id: fp for fp in db.execute(select(Fingerprint).where(Fingerprint.user_id.in_(order))).scalars()}

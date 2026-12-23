@@ -9,7 +9,7 @@ from agora.core.auth import Principal, require_admin
 from agora.core.db import get_db
 from agora.modules.tripwire.api import exports_open
 
-from . import limits, service, staff
+from . import invite_routes, limits, sending, service, staff
 from .addresses import InvalidEmail, normalise_email
 
 router = APIRouter(prefix="/waitlist", tags=["waitlist"])
@@ -22,6 +22,8 @@ class JoinIn(BaseModel):
     consent: bool = False
     consent_version: str = Field(max_length=40)
     lang: str = Field(default="en", max_length=5)
+    # Honeypot: hidden from people (labelled "leave this empty"), filled in by scripts that fill every field.
+    homepage: str = Field(default="", max_length=2000)
 
 
 class TokenIn(BaseModel):
@@ -30,6 +32,10 @@ class TokenIn(BaseModel):
 
 class ReasonIn(BaseModel):
     reason: str = Field(min_length=10, max_length=500)
+
+
+class SendingIn(ReasonIn):
+    held: bool
 
 
 class EraseIn(ReasonIn):
@@ -49,8 +55,8 @@ def _audit(db: Session, p: Principal, action: str, reason: str) -> None:
 
 
 @router.get("/status")
-def status() -> dict:
-    return service.status()
+def status(db: Session = Depends(get_db)) -> dict:
+    return service.status(db)
 
 
 @router.post("/join", status_code=202)
@@ -64,6 +70,8 @@ def join(body: JoinIn, request: Request, db: Session = Depends(get_db)) -> dict:
     ip = request.client.host if request.client else None
     if not limits.allow_join(request.app.state, ip, address):
         raise HTTPException(status_code=429, detail="Too many tries. Wait a minute and try again.")
+    if body.homepage.strip():
+        return service.drop_as_bot(db)
     return service.join(db, address, body.field, body.field_other, body.consent, body.consent_version, body.lang)
 
 
@@ -97,7 +105,18 @@ def admin_export(body: ReasonIn, p: Principal = Depends(human_admin), db: Sessio
     return {"items": staff.export(db)}
 
 
+@router.post("/admin/sending")
+def admin_sending(body: SendingIn, p: Principal = Depends(human_admin), db: Session = Depends(get_db)) -> dict:
+    """Hold the confirmation e-mails (sign-ups stay queued) or start them again."""
+    _audit(db, p, "waitlist.hold" if body.held else "waitlist.release", body.reason)
+    sending.set_held(db, body.held)
+    return sending.state(db)
+
+
 @router.post("/admin/erase")
 def admin_erase(body: EraseIn, p: Principal = Depends(human_admin), db: Session = Depends(get_db)) -> dict:
     _audit(db, p, "waitlist.erase", body.reason)
     return {"removed": staff.erase(db, body.email)}
+
+
+invite_routes.register(router, human_admin, _audit)

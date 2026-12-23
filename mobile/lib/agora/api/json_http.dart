@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -12,13 +13,16 @@ class AgoraApiException implements Exception {
   final String message;
 
   /// The server's `detail` when it is structured (a JSON object), e.g.
-  /// `{"code": "reauth_required", ...}`; null otherwise.
+  /// `{"code": "reauth_required", ...}`, or a `code` sent beside a plain `detail`; null otherwise.
   final Json? detail;
 
   /// `detail.code` when the server sent one.
   String? get code => detail?['code'] is String ? detail!['code'] as String : null;
 
   bool get isUnauthorized => statusCode == 401;
+
+  /// The account has not passed the sign-up age check (services/agora/core/auth.py AGE_CHECK_DETAIL).
+  bool get isAgeCheckRequired => statusCode == 403 && message.startsWith('finish the age check first');
 
   @override
   String toString() => 'AgoraApiException($statusCode): $message';
@@ -34,6 +38,10 @@ class JsonHttp {
   final Uri baseUrl;
   final TokenProvider tokens;
   final http.Client _client;
+
+  /// Called when the server answers that this account has not passed the sign-up age check
+  /// (403 "finish the age check first"), so the app can show the age step (app.dart).
+  void Function()? onAgeCheckRequired;
 
   Uri url(String path, [Map<String, Object?>? query]) {
     final base = baseUrl.toString().replaceAll(RegExp(r'/+$'), '');
@@ -60,15 +68,44 @@ class JsonHttp {
 
   Future<Object?> send(String method, String path,
       {Object? body, Map<String, Object?>? query}) async {
-    var resp = await _once(method, path, body, query);
-    if (resp.statusCode == 401 && await tokens.refresh()) {
-      resp = await _once(method, path, body, query);
-    }
-    if (resp.statusCode < 200 || resp.statusCode >= 300) {
-      throw AgoraApiException(resp.statusCode, _errorMessage(resp), _errorDetail(resp));
-    }
+    return _answer(() => _once(method, path, body, query));
+  }
+
+  /// One file with form fields (`multipart/form-data`, the file under `file`).
+  Future<Object?> upload(String path, {required List<int> bytes, required String fileName,
+      Map<String, String> fields = const {}}) => _answer(() async {
+    final req = http.MultipartRequest('POST', url(path))
+      ..headers['Accept'] = 'application/json'
+      ..fields.addAll(fields)
+      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: fileName));
+    final token = await tokens.accessToken();
+    if (token != null) req.headers['Authorization'] = 'Bearer $token';
+    return http.Response.fromStream(await _client.send(req));
+  });
+
+  /// A file behind the member's sign-in (a profile picture), as it is. [path] may carry its own query.
+  Future<Uint8List> bytes(String path) async => (await _checked(() async {
+    final req = http.Request('GET', url(path));
+    final token = await tokens.accessToken();
+    if (token != null) req.headers['Authorization'] = 'Bearer $token';
+    return http.Response.fromStream(await _client.send(req));
+  })).bodyBytes;
+
+  Future<Object?> _answer(Future<http.Response> Function() once) async {
+    final resp = await _checked(once);
     if (resp.body.isEmpty) return null;
     return jsonDecode(utf8.decode(resp.bodyBytes));
+  }
+
+  Future<http.Response> _checked(Future<http.Response> Function() once) async {
+    var resp = await once();
+    if (resp.statusCode == 401 && await tokens.refresh()) resp = await once();
+    if (resp.statusCode < 200 || resp.statusCode >= 300) {
+      final error = AgoraApiException(resp.statusCode, _errorMessage(resp), _errorDetail(resp));
+      if (error.isAgeCheckRequired) onAgeCheckRequired?.call();
+      throw error;
+    }
+    return resp;
   }
 
   Future<http.Response> _once(
@@ -88,7 +125,10 @@ class JsonHttp {
     try {
       final decoded = jsonDecode(resp.body);
       final d = decoded is Map ? decoded['detail'] : null;
-      return d is Map ? d.cast<String, Object?>() : null;
+      if (d is Map) return d.cast<String, Object?>();
+      // Some answers send the sentence and the machine-readable reason side by side: {"detail": "...", "code": "..."}.
+      if (d is String && decoded is Map && decoded['code'] is String) return {'code': decoded['code'], 'message': d};
+      return null;
     } on FormatException {
       return null;
     }

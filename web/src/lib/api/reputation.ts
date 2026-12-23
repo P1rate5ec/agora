@@ -136,5 +136,10 @@ export const reputation = {
   flair: (ids: string[]) => http.get<{ items: Record<string, Flair | null> }>("/reputation/flair", { ids: ids.join(",") }),
   giveAward: (body: { kind: AwardKind; receiver_id: string; group_id?: string; target_kind?: string; target_id?: string; note?: string }) =>
     http.post<Award>("/reputation/awards", body),
+  /** Whether work in this group counts towards members' reputation (members may read it; admins set it). */
+  groupRecognition: (groupId: string) =>
+    http.get<{ group_id: string; recognition_enabled: boolean }>(`/reputation/groups/${e(groupId)}/recognition`),
+  setGroupRecognition: (groupId: string, enabled: boolean) =>
+    http.post<{ group_id: string; recognition_enabled: boolean }>(`/reputation/groups/${e(groupId)}/recognition`, { enabled }),
   setAwardVisible: (id: string, visible: boolean) => http.post<Award>(`/reputation/awards/${e(id)}/visibility`, { visible }),
 };

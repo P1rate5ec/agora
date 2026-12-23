@@ -36,14 +36,11 @@ def check_request(text: str, hazards: bool, human: bool, species: bool) -> list[
         reasons.append("human_subjects")
     if species or SPECIES.search(text):
         reasons.append("protected_species")
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        ok, why = mod.check_text(text)
-        if not ok:
-            reasons.append("moderation:" + ",".join(why)[:80])
-    except Exception:  # noqa: BLE001
-        reasons = list(reasons)  # moderation module unavailable: keyword rules still apply
+    ok, why = mod.check_text(text)
+    if not ok:
+        reasons.append("moderation:" + ",".join(why)[:80])
     return reasons
 
 

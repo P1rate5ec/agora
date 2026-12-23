@@ -22,7 +22,8 @@ export function notifyprefsMock(method: string, path: string, body: unknown, _me
     const digest = Object.entries(p.kinds).filter(([, f]) => f.email_digest).map(([k]) => k).sort();
     return ok({ ...p, paused_until: p.paused_until ?? null, paused_indefinitely: !!p.paused_indefinitely,
       email_opt_out: !!p.email_opt_out, email_include_body: !!p.email_include_body,
-      email: { address: db.me.email, digest_kinds: digest, digest_on: digest.length > 0 && !p.email_opt_out, opted_out: !!p.email_opt_out },
+      email: { address: db.me.email, digest_kinds: digest, digest_on: digest.length > 0 && !p.email_opt_out, opted_out: !!p.email_opt_out,
+        notice_kinds: p.email_opt_out ? [] : (p.email_kinds ?? []).filter((k) => p.kinds[k]?.email ?? p.defaults.email) },
       webpush: { configured: true, subscriptions: st.subscriptions.length } });
   }
   if (path === "/notifications/pause") {

@@ -2,11 +2,19 @@
 reports, moderator removal, who may use it at all, and the launch release list."""
 from __future__ import annotations
 
+import pytest
+
 from agora.core import groups
 from agora.core.models import User
 from agora.modules.moderation import service as mod_service
 from tests.conftest import auth
 from tests.questions.helpers import BASE, answer, ask, connect, get, listing, notes, teen
+
+
+@pytest.fixture(autouse=True)
+def _open_from_13(monkeypatch):
+    """This file is about younger (13-17) members, who are members only while the minimum age is 13 (default 18)."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
 
 
 # ---------------------------------------------------------------- younger members (13-17)

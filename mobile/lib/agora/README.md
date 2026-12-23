@@ -3,7 +3,7 @@
 One Flutter app for iPhone and Android: Zulip's Flutter app (forked, see `../../UPSTREAM.md`) plus Agora screens.
 All Agora code lives here and in `test/agora/`; upstream files are touched only as listed in `UPSTREAM.md`.
 
-Status (2026-12-05, wave 2): compiles, `flutter analyze` clean for the whole project, 61 Agora tests pass
+Status (2026-12-23): compiles, `flutter analyze` clean, all tests in `test/agora` pass
 (Flutter `main` at the commit pinned in `pubspec.yaml`). Never run on a device or simulator, and never pointed
 at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 
@@ -11,7 +11,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 
 | Path | What |
 |---|---|
-| `app.dart` | `AgoraApp` (root, wired from `lib/main.dart`) and `AgoraGate` (one-time age check + onboarding until complete, then the shell) |
+| `app.dart` | `AgoraApp` (root, wired from `lib/main.dart`) and `AgoraGate` (one-time age check, then the profile steps while the server says `needs_onboarding`, then the shell; Finish and "I'll finish this later" always lead into the app) |
 | `shell.dart` | `AgoraShell`: bottom navigation Home / Discover / Questions / Chats / Notifications / Profile. Chats hosts Zulip's unmodified `ZulipApp`; tabs are kept alive in an `IndexedStack` |
 | `config.dart` | `AgoraConfig.fromEnvironment()` from `--dart-define`s |
 | `theme.dart` | `AgoraBrand`: name and placeholder palette (no store ids or icons changed) |
@@ -21,7 +21,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | `api/mastodon.dart` | `MastodonClient` + models, written from docs.joinmastodon.org (not from Mastodon's GPL apps) |
 | `notifications_merge.dart` | `mergeNotifications()`: our list + Mastodon's, newest first |
 | `services.dart` | `AgoraServices` (clients) and the `AgoraScope` inherited widget |
-| `screens/` | `home_feed.dart` (Report/Block on every post), `discover.dart`, `requests.dart` (incoming/sent/interviews, Jitsi, open chat, private fit rating), `notifications.dart`, `profile.dart` (Block/Report, Assists), `onboarding.dart`, `groups.dart` (list, members, AI policy, bots, assistant ask/summarise, Second Opinion), `settings.dart` (visibility per field, AI opt-in, notification prefs, export, delete account, sign out), `policy.dart` (community rules + safety contact, App Store 1.2), `about.dart` (Apache 2.0 Zulip notice, licenses) |
+| `screens/` | `home_feed.dart` (Report/Block on every post), `discover.dart`, `requests.dart` (incoming/sent/interviews, Jitsi, open chat, private fit rating), `notifications.dart`, `profile.dart` (Block/Report, Assists), `onboarding.dart` (starts from the saved profile, sends only changes) with `age_step.dart` and `invite_step.dart` (invite, closed door and terms, sent with the date of birth), `match_questions.dart`, `recognition.dart`, `groups.dart` (list, members, AI policy, bots, assistant ask/summarise, Second Opinion), `settings.dart` (visibility per field, AI opt-in, notification prefs, export, delete account, sign out), `policy.dart` (community rules + safety contact, App Store 1.2), `about.dart` (Apache 2.0 Zulip notice, licenses) |
 | `auth/` | `token_provider.dart`, `oidc_browser.dart` (flutter_appauth), `token_store.dart` (flutter_secure_storage), `sign_in_screen.dart`; see `auth/README.md` for how Zulip and Mastodon sessions follow from the same login |
 | `push/` | `PushService` (device registration, taps -> tab); see `push/README.md` for how Zulip's push path is replaced by our relay |
 | `api/mvp_models.dart` | Interview, GroupMember, GroupBot, AssistantAnswer, ModerationPolicy, AgentSettings, NotificationPrefs |
@@ -34,9 +34,9 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 
 | Tab | Backend | Screen |
 |---|---|---|
-| Home | Our `GET /v1/feed/home` (Agora filters blocks, mutes and muted words; never the engine timeline directly, audit N18); new posts via `POST /v1/feed/posts`; reply, favourite, boost on Mastodon with the member's feed token; block of an Agora member via `POST /v1/moderation/blocks/{id}`; "Discuss" calls `POST /v1/feed/posts/{id}/discuss`; not connected: `POST /v1/account/feed/link` | `HomeFeedScreen` |
+| Home | Our `/v1/feed` for everything (Agora filters blocks, mutes and muted words; never the engine timeline directly, audit N18); not connected: `POST /v1/account/feed/link` | `HomeFeedScreen`, `PostThreadScreen`, `ComposePostScreen` |
 | Discover | Our API: suggestion cards (swipe right = save, left = skip, Connect = request with a note, "why you match", shared methods/topics, cross-field badge); Requests sub-tab (accept/decline/withdraw) | `DiscoverScreen`, `RequestsScreen` |
-| Questions | Our `/v1/questions` (`api/questions.dart`, `AgoraClient.questions`): list (search, scope, sort Hot/New/Top/Controversial/Unanswered with time window; community rail from `GET /questions/communities`: own approved ones first, then popular; picking one filters with `c=` and shows its header: name, `a/<slug>`, description, members, Join/Leave, "You are an admin" note with the ban list, expandable rules; `a/<slug>` and rank flair on cards), "Request a community" form (address, name, description, rules, up to 3 fields; Agora staff review every community before it goes live; own pending/rejected requests with staff's note), question page (votes, follow, accepted answer pinned, nested replies that collapse by header or thread line, comment sort, answer/reply boxes, edit/delete/report; with `can.moderate` a community admin menu on the question and each post: Remove/Restore with reason, "Ban from a/<slug>"; only the post id is sent, so anonymous writers stay anonymous), ask form (optional community from joined/run ones with its rules, fields, tags, similar questions while typing). Community editing, admin add/remove and staff approval are web-only (client methods exist for the first two). Launch core: not gated by launch features. Pushes `questions.*` open this tab | `QuestionsScreen`, `QuestionDetailScreen`, `AskQuestionScreen`, `RequestCommunityScreen`, `CommunityHeader`, `CommunityBansScreen` (`screens/questions*.dart`) |
+| Questions | Our `/v1/questions` (`api/questions.dart`, `AgoraClient.questions`): list (search, scope, sort Hot/New/Top/Controversial/Unanswered with time window; community rail from `GET /questions/communities`: own approved ones first, then popular; picking one filters with `c=` and shows its header: name, `a/<slug>`, description, members, Join/Leave, "You are an admin" note with the ban list, expandable rules; `a/<slug>` and rank flair on cards), "Request a community" form (address, name, description, rules, up to 3 fields; Agora staff review every community before it goes live; own pending/rejected requests with staff's note), question page (votes, follow, accepted answer pinned, nested replies that collapse by header or thread line, comment sort, answer/reply boxes, edit/delete/report; with `can.moderate` a community admin menu on the question and each post: Remove/Restore with reason, "Ban from a/<slug>"; only the post id is sent, so anonymous writers stay anonymous), ask form (optional community from joined/run ones with its rules, fields, tags, similar questions while typing). Admins get Manage (`questions_community_manage.dart`); staff approval is web-only. Launch core: not gated by launch features. Pushes `questions.*` open this tab | `QuestionsScreen`, `QuestionDetailScreen`, `AskQuestionScreen`, `RequestCommunityScreen`, `CommunityHeader`, `CommunityBansScreen` (`screens/questions*.dart`) |
 | Chats | Zulip API, via Zulip's own UI | `ZulipApp` (upstream) |
 | Notifications | Our `GET /v1/notifications` (server-merged); if it has no Mastodon rows, Mastodon's `GET /api/v1/notifications` is merged client-side | `NotificationsScreen` |
 | Profile | Our API: own profile view/edit; other people's profiles with Block and Report | `ProfileScreen`, `EditProfileScreen` |
@@ -58,8 +58,9 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
 ## Agora API routes used (all under `/v1`, read from `services/agora/modules/*/router.py` on 2026-12-05)
 
 - account: `GET /account/me`, `POST /account/confirm-age`, `POST /account/export`, `DELETE /account/me`
-- profile: `GET /profile/taxonomy`, `GET|PATCH /profile/me`, `GET|PUT /profile/onboarding`, `GET /profile/{user_id}`
-- matching: `GET /matching/suggestions?limit=`, `POST /matching/suggestions/{id}/save|skip`, `GET /matching/saved`
+- profile: `GET /profile/taxonomy`, `GET|PATCH /profile/me`, `GET|PUT /profile/onboarding`, `POST /profile/onboarding/finish|later`, `GET /profile/{user_id}`
+- matching: `GET /matching/suggestions?limit=`, `POST /matching/suggestions/{id}/save|skip`, `GET /matching/saved`; optional, shown only when the server offers them (`api/matching.dart`): `GET /matching/colleagues`, `GET|PUT /matching/answers`, `GET|PUT /matching/recognition`
+- feed extras: `POST|DELETE /feed/posts/{id}/feedback`, `GET /feed/suggestions`, `GET /feed/following`
 - requests: `POST /requests`, `GET /requests/incoming|outgoing|connections`, `POST /requests/{id}/accept|decline|withdraw`,
   `POST /requests/interviews/{id}/rate`
 - notifications: `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/read-all`,
@@ -77,27 +78,93 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
   `assists`: `GET /user/{id}`; `frontdesk`: `GET /desks/mine`, `GET /desks/{id}/questions`, `POST /desks/{id}/questions/{qid}/answer`;
   `coldread`: `GET /invitations`, `POST /reads/{id}/open|answer`; `vault`: `PUT /keys/me`, `POST|GET /entries`, `GET /entries/{id}`
 
+## Added 2026-12-19 (launch core the phone lacked)
+
+- `api/care.dart` (`AgoraClient.care`): `GET /search`; `GET /moderation/blocks`, `DELETE /moderation/blocks/{id}`,
+  `GET|POST /moderation/muted-words`, `DELETE /moderation/muted-words/{id}`, `GET /moderation/reports/mine`,
+  `GET /moderation/me/actions`, `POST /moderation/actions/{id}/appeal`; `GET /security/sessions`,
+  `DELETE /security/sessions/{id}`; `GET|POST /support/tickets`, `GET /support/tickets/{id}`,
+  `POST /support/tickets/{id}/reply|close`; `GET /groups/explore`, `POST /groups/{id}/join-requests`.
+- Screens: `screens/search.dart` (app bar, every Agora tab), `screens/safety.dart` (Settings > Safety: blocked,
+  muted words, my reports, decisions and one appeal each; `SessionsScreen`: where you are signed in),
+  `screens/support.dart` (Settings > Help and support: website Help/Terms/Privacy/Rules links from
+  `--dart-define=AGORA_WEB_URL`, hidden when unset; tickets), `screens/find_groups.dart` (public groups, ask to join,
+  new group), group invitations on Groups, `screens/account_paused.dart` (the gate shows it for an account that is
+  switched off, set for deletion or paused, with "Keep my account": `POST /account/me/cancel-deletion` or
+  `/account/reactivate`).
+- Delete account now tells the truth: the server switches the account off and deletes it after 30 days
+  (`DELETE /account/me`); the phone signs out and keeps the vault key, so keeping the account keeps the vault.
+- Requests: decline takes an optional note (`note`, `share_note`); the Interviews list reads
+  `GET /requests/interviews` (any device), falling back to the on-device list.
+- Vault: new entries seal the salted commitment `hmac-sha256-salted/v2` (same vector as the server and web tests);
+  entries from older builds still verify and are marked as sealed with the older method.
+- Community rules no longer state an age (only the Terms and Privacy pages do); the one-time age step still does.
+- Notification settings say when push is not set up on this phone.
+
+## Added 2026-12-23 (the rest of the launch core)
+
+- `api/account_controls.dart` (`AgoraClient.controls`), `auth/reauth.dart`, `screens/security.dart`: sign-in methods,
+  known devices, two-step sign-in and recovery codes. Set-up always runs on the sign-in server's own page in the system
+  browser (`TokenProvider.runSetUp`, `kc_action`); the app never asks for a password or code. A different member coming
+  back from the browser is signed out.
+- `screens/privacy.dart` (search, e-mail, search engines, online status, read receipts, who sees each field),
+  `screens/notification_settings.dart` (pause, quiet hours with times and time zone, e-mail, lock-screen text, test),
+  `screens/safety_people.dart` (mute, restrict, who may contact you, filtered requests).
+- `api/group_admin.dart` (`AgoraClient.groupAdmin`), `screens/group_*.dart`: manage a group (name, who can find it,
+  members and admins, removal and bans, join requests and interviews, invitations, invite links, AI policy when agents
+  are on, archive, leave, share an update).
+- `chat/open_chat.dart`, `links.dart`: push taps, notification rows and "Open the chat" open the exact conversation,
+  topic and message, or the exact screen. The push payload carries only the item's id; the phone asks the server for it.
+- `screens/questions_community_manage.dart`: edit a community (waits for staff), admins, bans. Saved questions.
+- `api/feed.dart` (`AgoraClient.feed`), `widgets/post_tile.dart`, `widgets/post_list.dart`, `screens/compose_post.dart`,
+  `screens/post_thread.dart`, `screens/feed_settings.dart`: the feed acts only through `/v1/feed` (like, repost, save,
+  reply, delete, photos with descriptions, content warnings, audience, conversation, For you, a member's posts). Only
+  blocking an account from outside Agora still uses the member's feed token.
+
+### Settings, photos, avatars and links
+
+- `screens/notification_settings.dart`: "E-mail at once" for each kind the server lists in `email_kinds`, and the mail
+  language. A server that lacks them shows nothing new.
+- `widgets/terms_notice.dart`: one notice when the Terms or the Privacy policy changed. It never blocks. "Not now" hides
+  it until the app starts again. Needs `AGORA_WEB_URL`, because the texts live on the web app.
+- `photos/photos.dart`: photos are made small on the phone, below the API's 1 MiB body limit; one that already
+  fits is sent as it is, and the server removes the hidden data from both. An animated GIF is never silently frozen:
+  the member is told.
+- `api/avatars.dart`, `widgets/avatar_art.dart`, `widgets/member_avatar.dart`, `screens/avatar_builder.dart`,
+  `screens/avatar_photo.dart`: the drawn avatar and the profile photo. Pictures are kept in memory only.
+- `screens/group_limit.dart`: how many members a group may have. `screens/contact_signed_out.dart`: "Can't sign in?".
+- `widgets/match_answers.dart`: the matching questions, also an optional page of onboarding when the server offers them.
+
+### Links that open the app
+
+`app_links.dart` accepts `https://<web>/invite#code=...` and a group join link, only for the address in `AGORA_WEB_URL`.
+The invite code is kept in secure storage for up to two days, until sign-up uses it; a group link is kept in memory.
+Joining a group always waits for the member's tap. Android and iOS open the app only when the build has
+`AGORA_WEB_URL` and the web app serves its two association files; see "Links that open the phone app" in
+`docs/RUNBOOK.md`.
+
+### Accessibility
+
+`test/agora/accessibility_test.dart` opens every Agora screen in dark and light and checks Flutter's guidelines
+(labelled tap targets, 48 dp, contrast), and opens every screen at twice the text size on a 360 px phone.
+**A new screen must be added there.** For small links in running text use `SmallTap` from `widgets/parts.dart`.
+
 ## Stubbed / open (`// TODO(reconcile)` in code)
 
 - Never run on a device; never against live Keycloak/Zulip/Mastodon/APNs/FCM.
 - Mastodon token: `MastodonTokenProvider` (OAuth app registration + browser code flow) is built and fake-tested;
   never run against a live Mastodon. Dev mode still sends the dev token to Mastodon.
 - Push needs Agora's own Firebase project and APNs key, passed with `--dart-define`s (`lib/firebase_options.dart`); without them the app runs without push. See `push/README.md`.
-- Decline-with-note: the requests router takes no note on accept/decline, so the phone sends none.
-- Interviews: there is no "list my interviews" route; interviews returned by accept are remembered on the device
-  (`InterviewMemory`), so a second device or a reinstall loses the "Rate fit" reminder (server-side notification still arrives).
 - Requests list resolves names with one `GET /profile/{id}` per row (cached).
 - Vault: sharing and share-opening (watermark view) are not on mobile yet; one identity key per user (a new device
   creates a new key and cannot read older entries). Needs external security review.
 - Second Opinion: claiming/answering and paid steps are web-only; Over My Shoulder rating/recording consent not on mobile.
 - Workspaces and payments: view-only notice only (purchases on the web by design).
 - Onboarding goal/career-stage options are hardcoded; should come from `/profile/taxonomy`.
-- Nested `MaterialApp` (Agora root + `ZulipApp` in Chats): "Open the chat" switches to Chats but does not open
-  the specific DM (needs an upstream hook into Zulip's navigator).
+- Nested `MaterialApp` (Agora root + `ZulipApp` in Chats): chats are opened through `chat/open_chat.dart`.
 - Launcher icons, splash and store ids are still Zulip's (see `../../UPSTREAM.md`).
-- Icons: Agora-owned screens use `widgets/agora_glyph.dart` (a kanji from `glyphs.dart`, generated from
-  `infra/branding/glyphs.json`) for navigation destinations and list leadings; action buttons (reply, boost, close...)
-  keep Material icons. Upstream Zulip screens are untouched. No CJK font is bundled (system fallback).
+- Icons: Agora-owned screens use `widgets/agora_glyph.dart` (Material icons named in `glyphs.dart`, generated from
+  `infra/branding/glyphs.json`).
 
 ## Sign-out and shared phones (audit N6, review R1/R2/R6)
 `auth/device_wipe.dart`. Sign out asks first, then unregisters push and deletes the platform token, logs out every

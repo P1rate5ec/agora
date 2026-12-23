@@ -62,3 +62,17 @@ def test_unknown_name_is_an_error(fresh):
     get_settings.cache_clear()
     with pytest.raises(LookupError, match="unknown"):
         providers.get_chain_watcher()
+
+
+def test_stand_in_card_secret_is_never_the_public_one_outside_dev(fresh):
+    public = providers.FakeCardEscrow().secret
+    assert providers.get_card_provider().secret == public  # dev/test: the documented test value
+    providers.reset_providers()
+    fresh.setenv("AGORA_ENV", "production")
+    get_settings.cache_clear()
+    card = providers.get_card_provider()
+    assert isinstance(card, providers.FakeCardEscrow) and card.secret != public and len(card.secret) >= 32
+    body = b'{"type": "funded", "hold_ref": "hold_x"}'
+    forged = providers.FakeCardEscrow().sign(body)  # signed with the value anyone can read in the source
+    with pytest.raises(ValueError, match="signature"):
+        card.parse_webhook(body, forged)

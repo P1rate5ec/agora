@@ -9,6 +9,7 @@ import base64
 import ipaddress
 import json
 import logging
+import os
 import threading
 import time
 from dataclasses import dataclass, field
@@ -254,14 +255,14 @@ def _age_gate_passes(db: Session, user: User, request: Request | None) -> bool:
     return age_passed(user) or _unchecked_may(request)
 
 
-def _check_user_rate(request: Request | None, user_id: str) -> None:
-    """Per-member rate limit (audit H6), counted once per request."""
+def _check_user_rate(request: Request | None, user_id: str, budget_id: str | None = None) -> None:
+    """Per-member rate limit (audit H6), counted once per request; cost-class budgets for `budget_id`."""
     if request is None or getattr(request.state, "agora_user_rate_checked", False):
         return
     request.state.agora_user_rate_checked = True
     from .http import check_user_rate
 
-    if not check_user_rate(request, user_id):
+    if not check_user_rate(request, user_id, budget_id):
         raise HTTPException(status_code=429, detail="too many requests", headers={"Retry-After": "60"})
 
 
@@ -308,7 +309,7 @@ def _principal(authorization: str | None, db: Session, allow_banned: bool, reque
         roles.add("admin")
     if not _age_gate_passes(db, user, request):
         raise HTTPException(status_code=403, detail=AGE_CHECK_DETAIL)
-    _check_user_rate(request, user.id)
+    _check_user_rate(request, user.id, user.owner_user_id if user.is_agent and user.owner_user_id else None)
     return Principal(user_id=user.id, roles=roles, is_agent=user.is_agent, auth_time=auth_time)
 
 
@@ -390,10 +391,18 @@ def require_human(p: Principal = Depends(get_principal)) -> Principal:
     return p
 
 
+def minimum_age() -> int:
+    """AGORA_MIN_AGE: 13 or 18, default 18; anything else means 18 (the same reading as account.agegate.min_age).
+    Only two values: a check passed under 18 records no age band, so a minimum between them could not be enforced."""
+    return 13 if os.environ.get("AGORA_MIN_AGE", "18").strip() == "13" else 18
+
+
 def age_passed(user: User) -> bool:
-    """Passed the sign-up age check. `adult_confirmed` only ever comes from the birth-date check (agegate.py; the old
-    bare "I am an adult" flags were cleared by migration c4e8a1f2b9d3, third-pass audit N5), so it implies the check."""
-    return bool(user.age_checked or user.adult_confirmed)
+    """Passed the sign-up age check for the current minimum age. `adult_confirmed` only ever comes from the birth-date
+    check (agegate.py; the old bare "I am an adult" flags were cleared by migration c4e8a1f2b9d3, third-pass audit N5),
+    so it implies the check. While the minimum is 18, a check passed as 13-17 does not count: such an account is
+    refused at once, not only after the hold job (account.apply_age_holds) has reached it."""
+    return bool(user.adult_confirmed or (user.age_checked and minimum_age() < 18))
 
 
 AGE_CHECK_DETAIL = "finish the age check first (POST /v1/account/confirm-age)"

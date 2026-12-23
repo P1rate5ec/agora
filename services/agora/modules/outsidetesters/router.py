@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import CODE, ID, TEXT
 
 from . import service
 from .models import Enrollment, Finding
@@ -29,17 +30,17 @@ On = Depends(_flag)
 
 
 class ProgrammeIn(BaseModel):
-    owner_group_id: str
+    owner_group_id: str = Field(max_length=ID)
     title: str = Field(min_length=1, max_length=200)
     model_label: str = Field(min_length=1, max_length=200)
-    domain: str
+    domain: str = Field(max_length=TEXT)
     field: str = Field(min_length=1, max_length=80)
     scope: str = Field(min_length=1, max_length=8000)
     rules: str = Field(min_length=1, max_length=8000)
     finding_definition: str = Field(min_length=1, max_length=4000)
     bounty_table: dict[str, int] = Field(default_factory=dict)
-    currency: str = "USD"
-    arbiter_id: str
+    currency: str = Field("USD", max_length=CODE)
+    arbiter_id: str = Field(max_length=ID)
     disclosure_days: int = 90
 
 
@@ -54,12 +55,12 @@ class VetIn(BaseModel):
 class FindingIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     body: str = Field(min_length=1, max_length=20000)
-    severity: str
+    severity: str = Field(max_length=CODE)
 
 
 class TriageIn(BaseModel):
-    decision: str
-    severity: str | None = None
+    decision: str = Field(max_length=CODE)
+    severity: str | None = Field(None, max_length=CODE)
 
 
 class DisputeIn(BaseModel):
@@ -68,7 +69,7 @@ class DisputeIn(BaseModel):
 
 class ArbitrateIn(BaseModel):
     accept: bool
-    severity: str | None = None
+    severity: str | None = Field(None, max_length=CODE)
 
 
 def _prog(p) -> dict:

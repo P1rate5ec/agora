@@ -11,27 +11,29 @@ import { InviteConnection, JoinRequests, useJoinRequests } from "@/components/Gr
 import { GroupVisibilityForm, InviteLinks } from "./InviteLinks";
 import { GroupBans } from "./GroupBans";
 import { MembersSheet } from "./GroupMembers";
-import { LeaveGroupSheet } from "./GroupActions";
+import { ArchiveGroupSheet, LeaveGroupSheet } from "./GroupActions";
+import { GroupRecognition } from "./GroupRecognition";
 import { AI_POLICY_CHIP } from "./InboxRows";
 import { AiPolicyForm } from "./GroupAi";
 import "@/styles/chats.css";
 
-export type ManageSheet = "links" | "invite" | "requests" | "members" | "bans" | "privacy" | "ai";
+export type ManageSheet = "links" | "invite" | "requests" | "members" | "bans" | "privacy" | "ai" | "recognition";
 const TITLES: Record<ManageSheet, string> = {
   links: "Invite links", invite: "Invite a connection", requests: "Join requests", members: "Members", bans: "Banned people",
-  privacy: "Who can find this group", ai: "AI policy",
+  privacy: "Who can find this group", ai: "AI policy", recognition: "Reputation in this group",
 };
 
 function Trail({ children }: { children: ReactNode }) {
   return <span className="gmanage-trail">{children}<span aria-hidden="true" className="gmanage-chev">›</span></span>;
 }
 
-export function GroupManage({ group, members, agentsOn, initial = null, onGroupChange }: {
-  group: Group; members: ApiState<GroupMember[]>; agentsOn: boolean; initial?: ManageSheet | null;
+export function GroupManage({ group, members, agentsOn, reputationOn = false, initial = null, onGroupChange }: {
+  group: Group; members: ApiState<GroupMember[]>; agentsOn: boolean; reputationOn?: boolean; initial?: ManageSheet | null;
   onGroupChange: (patch: Partial<Group>) => void;
 }) {
   const [open, setOpen] = useState<ManageSheet | null>(initial);
   const [leaving, setLeaving] = useState(false);
+  const [archiving, setArchiving] = useState(false);
   const [bansKey, setBansKey] = useState(0);
   const reqs = useJoinRequests(group.id);
   const close = () => setOpen(null);
@@ -45,7 +47,7 @@ export function GroupManage({ group, members, agentsOn, initial = null, onGroupC
       <section className="gsection" aria-labelledby="gm-members">
         <SectionHeading id="gm-members" glyph="group">Members</SectionHeading>
         <ActionList className="gmanage">
-          <ActionItem glyph="group" onClick={() => setOpen("members")} trailing={<Trail>{n}</Trail>}>Members<span className="gopt-help">Remove or ban someone</span></ActionItem>
+          <ActionItem glyph="group" onClick={() => setOpen("members")} trailing={<Trail>{n}</Trail>}>Members<span className="gopt-help">Make an admin, remove or ban someone</span></ActionItem>
           <ActionItem glyph="wait" onClick={() => setOpen("requests")} trailing={<Trail>{pending > 0 ? <span className="inbox-badge">{pending}</span> : null}</Trail>}>Join requests</ActionItem>
           <ActionItem glyph="bond" onClick={() => setOpen("invite")} trailing={<Trail>{null}</Trail>}>Invite a connection</ActionItem>
           <ActionItem glyph="send" onClick={() => setOpen("links")} trailing={<Trail>{null}</Trail>}>Invite links</ActionItem>
@@ -59,12 +61,16 @@ export function GroupManage({ group, members, agentsOn, initial = null, onGroupC
           {agentsOn && (
             <ActionItem glyph="machine" onClick={() => setOpen("ai")} trailing={<Trail>{AI_POLICY_CHIP[group.ai_policy].text}</Trail>}>AI policy</ActionItem>
           )}
+          {reputationOn && (
+            <ActionItem glyph="honor" onClick={() => setOpen("recognition")} trailing={<Trail>{null}</Trail>}>Reputation in this group</ActionItem>
+          )}
         </ActionList>
       </section>
       <section className="gsection gdanger" aria-labelledby="gm-danger">
         <SectionHeading id="gm-danger" glyph="danger">Danger zone</SectionHeading>
         <ActionList className="gmanage">
           <ActionItem glyph="withdraw" danger onClick={() => setLeaving(true)}>Leave group</ActionItem>
+          <ActionItem glyph="danger" danger onClick={() => setArchiving(true)}>Archive group<span className="gopt-help">Close it for everyone</span></ActionItem>
         </ActionList>
       </section>
 
@@ -75,10 +81,12 @@ export function GroupManage({ group, members, agentsOn, initial = null, onGroupC
         {open === "requests" && <JoinRequests groupId={group.id} state={reqs} onChange={memberChanged} />}
         {open === "bans" && <GroupBans groupId={group.id} reloadKey={bansKey} />}
         {open === "privacy" && <GroupVisibilityForm groupId={group.id} initial={vis} onSaved={(v) => onGroupChange({ visibility: v })} />}
+        {open === "recognition" && <GroupRecognition groupId={group.id} />}
         {open === "ai" && <AiPolicyForm groupId={group.id} initial={group.ai_policy} canEdit
           onSaved={(p: AiPolicy) => onGroupChange({ ai_policy: p })} />}
       </BottomSheet>
       <LeaveGroupSheet group={group} open={leaving} onClose={() => setLeaving(false)} />
+      <ArchiveGroupSheet group={group} open={archiving} onClose={() => setArchiving(false)} />
     </div>
   );
 }

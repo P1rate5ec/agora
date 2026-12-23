@@ -5,6 +5,7 @@ import sys
 import types
 
 from agora.core import groups as core_groups
+from agora.core.sideeffects import drain as drain_side_effects
 from agora.modules.byoagent import plans
 from tests.byoagent.test_byoagent import call, grant, mk
 from tests.conftest import auth
@@ -15,7 +16,9 @@ SCOPES = ["groups.read", "groups.post", "notifications.read", "connections.read"
 def test_draft_group_post_needs_approval_then_posts_as_member(client, make_user, db, chat):
     o = make_user()
     g = core_groups.create_group(db, "lab", o.id, ai_policy="read")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     gh = core_groups.create_group(db, "humans", o.id, ai_policy="humans_only")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     a, t = mk(client, o, SCOPES)
     assert call(client, t["token"], "draft_group_post", {"group_id": g.id, "text": "no grant yet"})["isError"]
@@ -34,7 +37,9 @@ def test_draft_group_post_needs_approval_then_posts_as_member(client, make_user,
 def test_draft_group_post_not_member_and_limit(client, make_user, db, monkeypatch):
     o, other = make_user(), make_user()
     foreign = core_groups.create_group(db, "x", other.id)
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     mine = core_groups.create_group(db, "y", o.id, ai_policy="read")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     a, t = mk(client, o, SCOPES)
     grant(client, o, a["id"], mine.id, ["draft"])
@@ -118,6 +123,7 @@ def test_business_plan_hook_raises_limits(client, make_user, db, monkeypatch):
 def test_ai_label_uses_pen_name(client, make_user, db, chat, monkeypatch):
     o = make_user("Real Name")
     g = core_groups.create_group(db, "lab", o.id, ai_policy="post")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     from agora.modules.profile import api as profile
 

@@ -20,7 +20,7 @@ export function matchesFilter(n: Notification, f: NotifFilter): boolean {
   return f === "all" || (f === "mentions" && isMention(n)) || (f === "requests" && isRequest(n)) || (f === "groups" && isGroup(n));
 }
 
-/** The kanji glyph for a notification kind (a meaning, never a brand icon). */
+/** The icon for a notification kind (a meaning, never a brand icon). */
 export function glyphFor(n: Notification): GlyphName {
   const k = n.kind;
   if (FEED_GLYPHS[k]) return FEED_GLYPHS[k]!;

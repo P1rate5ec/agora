@@ -1,0 +1,13 @@
+/* The matching questions (components/MatchAnswersFields.tsx): Discover and the optional onboarding part. */
+.mq { display: grid; gap: var(--space-5, 24px); min-width: 0; }
+.mq-row { display: grid; gap: var(--space-2); min-width: 0; }
+.mq-row > div > label { display: block; margin-bottom: var(--space-1); }
+.mq-row textarea { width: 100%; min-height: 4.5em; }
+.mq-h { margin: 0; }
+.mq-level { display: grid; grid-template-columns: auto minmax(0, 24rem); align-items: center; gap: var(--space-2); }
+.mq-wishes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.mq-wishes li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.mq-wish { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.mq-range { width: 100%; min-height: 44px; margin: 0; accent-color: var(--primary); }
+.mq-ends { display: flex; justify-content: space-between; gap: var(--space-3); }
+@media (max-width: 680px) { .mq-level { grid-template-columns: minmax(0, 1fr); } }

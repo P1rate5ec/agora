@@ -30,6 +30,7 @@
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>zulip</string>
+				<string>org.agora.app</string>
 			</array>
 		</dict>
 	</array>

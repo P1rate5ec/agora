@@ -15,13 +15,14 @@ import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256, sha512 } from "@noble/hashes/sha2.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { ml_kem768_x25519 as xwing } from "@noble/post-quantum/hybrid.js";
+import { E2EError, b64d, b64e } from "./base";
 
 export const SUITE = "agora-e2e/v1";
 export const PAD_BUCKETS = [256, 1024, 4096, 16384, 65536, 262144];
 const enc = new TextEncoder();
 const dec = new TextDecoder("utf-8", { fatal: true });
 
-export class E2EError extends Error {}
+export { E2EError, b64d, b64e };
 
 type Bytes = Uint8Array<ArrayBuffer>;
 export interface HybridSig { ed25519: string; mldsa65: string }
@@ -53,18 +54,6 @@ export interface DeviceState {
   current_prekey: string;
 }
 
-export function b64e(b: Uint8Array): string {
-  let s = "";
-  for (const x of b) s += String.fromCharCode(x);
-  return btoa(s);
-}
-export function b64d(s: string): Bytes {
-  if (typeof s !== "string" || !/^[A-Za-z0-9+/]*={0,2}$/.test(s) || s.length % 4 !== 0) throw new E2EError("bad base64");
-  const bin = atob(s);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
 function cat(...parts: Uint8Array[]): Bytes {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let o = 0;

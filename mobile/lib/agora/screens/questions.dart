@@ -11,7 +11,8 @@ import 'questions_widgets.dart';
 const _sortLabels = {'hot': 'Hot', 'new': 'New', 'top': 'Top', 'controversial': 'Controversial',
   'unanswered': 'Unanswered'};
 const _timeLabels = {'day': 'Today', 'week': 'Week', 'month': 'Month', 'year': 'Year', 'all': 'All time'};
-const _scopeLabels = {'all': 'All', 'home': 'Home', 'following': 'Following', 'mine': 'Mine'};
+const _scopeLabels = {'all': 'All', 'home': 'Home', 'following': 'Following', 'saved': 'Saved',
+  'mine': 'Mine'};
 
 /// Questions tab: Agora's open-questions forum. Filters (search, scope, sort,
 /// communities) scroll with the list; picking a community (`c=`) shows its header;
@@ -174,6 +175,7 @@ class _QuestionsScreenState extends State<QuestionsScreen> {
         _needsFields
           ? 'Home shows questions from your communities. Join one, or add fields to your profile.'
           : _scope == 'following' ? 'Questions you follow appear here.'
+          : _scope == 'saved' ? 'Nothing saved yet. Tap Save on a question to keep it here. Only you see what you save.'
           : _scope == 'mine' ? 'Questions you ask appear here.'
           : _community != null ? 'No questions in a/$_community yet. Ask the first one.'
           : 'No questions here yet. Ask the first one.',
@@ -221,7 +223,7 @@ class QuestionTile extends StatelessWidget {
     final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12);
     final api = AgoraScope.of(context).agora.questions;
     return InkWell(onTap: onTap, child: Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 16, 8),
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         VoteControl(targetId: q.id, score: q.score, myVote: q.myVote,
           enabled: !q.mine && (q.status == 'open' || q.status == 'closed'),
@@ -249,6 +251,7 @@ class QuestionTile extends StatelessWidget {
             for (final t in q.tags) Text('#$t', style: muted),
           ]),
         ])),
+        if (q.status == 'open' || q.status == 'closed' || q.saved) SaveQuestionButton(question: q),
       ])));
   }
 }

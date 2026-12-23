@@ -129,8 +129,8 @@ describe("Discover saved list (review 736d350 #19)", () => {
     const { default: DiscoverPage } = await import("@/app/(app)/discover/page");
     const { fireEvent, within } = await import("@testing-library/react");
     render(<DiscoverPage />);
-    const save = (await screen.findAllByRole("button", { name: /^Save/ }))[0]!;
-    fireEvent.click(save);
+    const card = (await screen.findAllByRole("article")).find((a) => within(a).queryByRole("heading", { name: "Sofía Ramírez" }))!;
+    fireEvent.click(within(card).getByRole("button", { name: "Save" }));
     const list = await screen.findByRole("region", { name: "Saved for later" });
     expect(await within(list).findByRole("link", { name: "Sofía Ramírez" })).toBeInTheDocument();
     expect(within(list).getByText(/single-cell biology/)).toBeInTheDocument();

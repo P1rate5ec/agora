@@ -4,6 +4,7 @@ import Link from "next/link";
 import { avatars, type AvatarCatalogue, type AvatarSlot, type AvatarSpec, type MyAvatar } from "@/lib/api/avatars";
 import { forgetMember, useFlair, usePhotoUrl } from "@/lib/members";
 import { useApi } from "@/lib/useApi";
+import { youngerMembersOpen } from "@/lib/config";
 import { Async } from "../ui";
 import { toast, useEdgeFade } from "../kit";
 import { ConfirmButton } from "../Confirm";
@@ -189,8 +190,8 @@ function PhotoSection({ me, busy, run }: { me: MyAvatar; busy: boolean; run: (fn
       {fileErr && <p role="alert" className="small alert alert-error" style={{ margin: 0 }}>{fileErr}</p>}
       {progress !== null && <progress value={Math.round(progress * 100)} max={100} aria-label="Upload progress" style={{ width: "100%" }} />}
       <p className="small muted" style={{ margin: 0 }}>
-        {me.mode === "photo" ? "Showing: your picture." : "Showing: your built avatar."} For younger members, a picture
-        shows only to people they are connected with or in a group with; everyone else sees the avatar.
+        {me.mode === "photo" ? "Showing: your picture." : "Showing: your built avatar."}
+        {youngerMembersOpen() && " For younger members, a picture shows only to people they are connected with or in a group with; everyone else sees the avatar."}
       </p>
     </section>
   );

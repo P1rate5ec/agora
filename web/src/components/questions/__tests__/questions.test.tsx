@@ -104,6 +104,41 @@ describe("Question thread", () => {
     expect(await screen.findByText("Thanks!")).toBeInTheDocument();
   });
 
+  it("the answer box is empty after posting, even when re-opened while the sheet is still closing", async () => {
+    // A browser plays an exit animation, so the closing sheet stays mounted for a moment (jsdom has no Web Animations).
+    const proto = Element.prototype as unknown as { animate?: unknown };
+    const had = proto.animate;
+    proto.animate = () => ({ addEventListener: () => {}, removeEventListener: () => {}, cancel: () => {} });
+    document.documentElement.setAttribute("data-motion", "allow");
+    try {
+      const user = userEvent.setup();
+      render(<QuestionPage />);
+      await user.click(await screen.findByRole("button", { name: /Write an answer/ }));
+      await user.type(screen.getByRole("textbox", { name: "Write an answer" }), "Use the overlap years.");
+      await user.click(screen.getByRole("button", { name: "Post answer" }));
+      // Posted once, shown once in the Answers region (the closing sheet's copy is inert and not in that region).
+      expect(await within(screen.getByRole("region", { name: "Answers" })).findByText("Use the overlap years.")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: /Write an answer/ }));
+      const sheet = screen.getByRole("dialog", { name: "Your answer" });
+      expect(within(sheet).getByRole("textbox", { name: "Write an answer" })).toHaveValue("");
+    } finally {
+      if (had) proto.animate = had; else delete proto.animate;
+      document.documentElement.removeAttribute("data-motion");
+    }
+  });
+
+  it("keeps an unposted answer when the sheet is closed and opened again", async () => {
+    const user = userEvent.setup();
+    render(<QuestionPage />);
+    await user.click(await screen.findByRole("button", { name: /Write an answer/ }));
+    await user.type(screen.getByRole("textbox", { name: "Write an answer" }), "Half an answer");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: /Write an answer/ }));
+    expect(screen.getByRole("textbox", { name: "Write an answer" })).toHaveValue("Half an answer");
+    await user.clear(screen.getByRole("textbox", { name: "Write an answer" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+  });
+
   it("shows the server's reason when answering is not allowed (rule for younger members)", async () => {
     setMockQuestions({ answerError: "you can't post in this thread" });
     const user = userEvent.setup();

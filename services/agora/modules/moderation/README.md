@@ -4,7 +4,7 @@ One safety layer for chat, feed and Agora's own features: block, report, one mod
 suspend/ban, appeals, rate limiting. Satisfies App Store guideline 1.2 (filter, report, block, contact info, minimum age 13 in the policy).
 
 ## Routes (`/v1/moderation`)
-- `GET /policy` (public): rules summary, `contact_email` (placeholder), `minimum_age: 18`.
+- `GET /policy` (public): rules summary, `contact_email` (`AGORA_SAFETY_CONTACT_EMAIL`, "" when unset), `contact_page` (the web contact page: use it when there is no address), `minimum_age: 18`.
 - `POST /blocks/{user_id}`, `DELETE /blocks/{user_id}`, `GET /blocks`. Block mutes on Zulip (`set_muted`; Zulip has no per-pair block, Agora itself refuses DMs, requests and calls) and blocks on Mastodon (`SocialBridge.block`) through the side-effect outbox (`moderation.chat_block` / `moderation.feed_block`, state-based handlers in handlers.py, retried by the worker), publishes `moderation.blocked`. Suspend/ban queue `moderation.chat_deactivate` / `moderation.feed_suspend` the same way. `api.reconcile_engine_blocks(db)` (nightly, reconcile module) queues fixes where the engines disagree.
 - `POST /reports` `{kind, target_id, reason, details, evidence_ids, target_user_id?}`. kinds: user, chat_message, feed_status, profile, group, agent, other. reasons: spam, harassment, hate, sexual, violence, self_harm, impersonation, scam, minor, other. 20/hour per user. For non-user kinds pass `target_user_id` so a moderator can act on the owner.
 - Moderators: `GET /queue?status=open|assigned|resolved|pending`, `POST /queue/{id}/assign`, `POST /queue/{id}/resolve {action: dismiss|warn|remove_content|suspend|ban, note}`, `GET /audit`, `POST /users/{id}/unban`, `GET /appeals`, `POST /appeals/{id}/decide {overturn, note}`.
@@ -13,8 +13,11 @@ suspend/ban, appeals, rate limiting. Satisfies App Store guideline 1.2 (filter, 
 - Younger members (passed the 13+ check, not 18+; `is_minor`, built only on `account.api.is_member/is_adult`): contact prefs default to `groups`; an adult can't request them unless they share a non-self-join group (discuss groups don't count) or are connected, whatever the member's own prefs.
 
 ## api.py
-`is_blocked(db, a, b) -> bool` (either direction), `blocked_ids(db, user_id) -> set[str]`, `check_text(text) -> (allowed, reasons)`,
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `waiting(db)`: member ids, counts and times, never content.
+
+`is_blocked(db, a, b) -> bool` (either direction), `blocked_ids(db, user_id) -> set[str]`, `requestable_ids(db, sender, targets) -> set[str]` (batch of `can_request(...)[0]` for lists and search, `batch.py`), `minor_ids(db, user_ids) -> set[str]` (batch of `is_minor`), `check_text(text) -> (allowed, reasons)`,
 `allow_action(db, user_id, action, limit, per_seconds) -> bool` (records on success), `report(db, reporter_id, kind, target_id, reason, details="") -> report_id`, `system_report(db, kind, target_id, reason, details="", target_user_id=None) -> report_id` (source "system", no reporter: never in anyone's "my reports" or export),
+`upheld_report_count(db, target_kind, target_ids) -> int` (resolved reports against those targets whose resolution is not "dismiss"; the agent passport's track record uses it instead of reading `moderation_reports`),
 `export_user_data(db, user_id) -> dict` (now includes `safety`),
 `muted_ids(db, uid) -> set`, `restricted_ids(db, uid) -> set`, `muted_words(db, uid) -> list[str]`, `text_is_muted(words, text) -> bool`,
 `contact_prefs(db, uid) -> {allow, outside, limited}`, `can_request(db, sender, target) -> (bool, code)` (False: blocked | teen_protection | not_accepting; True: filtered | ok),

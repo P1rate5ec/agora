@@ -31,6 +31,9 @@ cfg() { sed -n "s/^$1=//p" env/api-transitional.env 2>/dev/null; }
 [ "$(cfg AGORA_PAYMENTS_CARD_PROVIDER)" = stripe ] && fakes="${fakes/payments_card,/}"
 [ "$(cfg AGORA_PAYMENTS_CRYPTO_PROVIDER)" = btcpay ] && fakes="${fakes/payments_crypto,/}"
 set_kv AGORA_ALLOW_FAKE_PROVIDERS "$fakes"
+# The scripted walks sign up fresh accounts that nobody invites, so admission is open on this server. To try the invite
+# flow here: TEST_ADMISSION_MODE=invite deploy/test-server/setup.sh <domain>, then restart api and worker.
+set_kv AGORA_ADMISSION_MODE "${TEST_ADMISSION_MODE:-open}"
 # Every feature on for the private test (the founder, 2026-12-06), including the ones still behind flags. Workspace file
 # storage uses this server's MinIO.
 flags="BLINDVALIDATION CLEANTITLE COOPMODEL ESCROW_STABLECOIN FOLKLORE GRANTSHELF HUMANHAND IDEAMARKET IFWEVANISH IP_TITLES
@@ -46,14 +49,15 @@ for f in env/api-transitional.env env/worker-transitional.env; do
   # AGORA_MATCHING_RANKER=network: the co-author network ranker, on for this private test server only (reversible
   # default approved by the project coordinator, 2026-12-12; production and infra/env examples stay classic). It
   # fails safe per viewer (matching README, audit P2-4). Turn off: set it to classic in both files, restart api + worker.
+  # AGORA_TEST_DEPLOYMENT=1 marks this deployment as a test one: the only thing that lets the test-only seeding command
+  # (matching/devseed.py, e2e.sh matching-network) run when AGORA_ENV=production. Never set it anywhere else.
   for kv in AGORA_SEAL_ALLOW_SELF_ATTESTED=true AGORA_PUSH_DISABLED=true AGORA_INTEGRATIONS_LIVE=1 AGORA_WORKSPACES_ACCESS=public AGORA_KEY_SERVICE=local_file AGORA_KEY_DIR=/app/.cache/agora-keys \
-            AGORA_MATCHING_RANKER=network; do
+            AGORA_MATCHING_RANKER=network AGORA_TEST_DEPLOYMENT=1 AGORA_TERMS_REQUIRED=0; do
     k="${kv%%=*}"; if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$kv|" "$f"; else echo "$kv" >>"$f"; fi
   done
 done
-# Caddyfile for this server: drop the ACME e-mail (optional for Let's Encrypt), send the bare domain to the app.
+# Caddyfile for this server: drop the ACME e-mail (optional for Let's Encrypt).
 grep -v 'email {\$ACME_EMAIL}' caddy/Caddyfile >deploy/test-server/Caddyfile.test
-printf '\n{$DOMAIN} {\n\tredir https://app.{$DOMAIN}{uri}\n}\n' >>deploy/test-server/Caddyfile.test
 echo "test-server .env ready for $domain"
 # Real secure analysis sandbox (compose.sandbox.yml): job keys, remote-executor settings, and the sandbox features off
 # the accepted-fakes list. Load the job image after exec-docker is up: deploy/test-server/sandbox-setup.sh image

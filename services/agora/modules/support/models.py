@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, TimestampMixin
@@ -33,3 +33,15 @@ class Message(Base, IdMixin, TimestampMixin):
     author_id: Mapped[str | None] = mapped_column(String(64))  # None = signed-out sender
     from_staff: Mapped[bool] = mapped_column(Boolean, default=False)
     body: Mapped[str] = mapped_column(Text)
+
+
+class CrashCount(Base, IdMixin, TimestampMixin):
+    """Times the web app's error page was shown, per UTC day, route pattern and error digest (crashes.py)."""
+
+    __tablename__ = "support_crash_counts"
+    __table_args__ = (UniqueConstraint("day", "route", "digest", name="uq_support_crash_counts_day_route_digest"),)
+
+    day: Mapped[str] = mapped_column(String(10))  # YYYY-MM-DD
+    route: Mapped[str] = mapped_column(String(300))  # a pattern such as /chats/[groupId], never an address
+    digest: Mapped[str] = mapped_column(String(40), default="")  # empty: the error happened in the browser
+    count: Mapped[int] = mapped_column(Integer, default=0)

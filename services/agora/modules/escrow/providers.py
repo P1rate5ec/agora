@@ -240,6 +240,12 @@ def card_provider_from_settings() -> CardEscrowProvider:
     s = get_settings()
     name = s.escrow_card_provider.strip().lower()
     if name == "fake":
+        if s.env not in ("dev", "test"):
+            # A stand-in an operator accepted knowingly: its webhook route answers 404 there, and its signing
+            # secret is never the public test value, so nobody can sign a "funded" or "released" event for it.
+            import secrets
+
+            return FakeCardEscrow(secret=secrets.token_hex(32))
         return FakeCardEscrow()
     if name == "stripe":
         if not s.escrow_stripe_secret_key:

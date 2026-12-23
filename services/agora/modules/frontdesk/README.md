@@ -7,12 +7,15 @@ do not cover goes to the author, whose answer is sent back and can be saved as a
 - Create: `POST /v1/frontdesk/desks {identifier}` resolves the paper (`integrations.api.resolve_paper`). Authorship =
   DOI in the user's `works_for` or the user's ORCID among the paper's authors. Otherwise the desk is
   `pending_verification` and is not public or askable until a moderator calls `POST /desks/{id}/verify`.
-- Notes: `GET/POST /desks/{id}/notes`, `PATCH/DELETE .../notes/{nid}`. `quotable=false` (default) = private: informs
-  answers but is never quoted (prompt rule plus a 7-word verbatim-overlap check that escalates instead of answering).
+- Notes: `GET/POST /desks/{id}/notes`, `PATCH/DELETE .../notes/{nid}`. `quotable=false` (default) = private: it never
+  reaches a reader unreviewed. An answer is sent straight to the asker only when it was written from quotable sources
+  alone; when private notes matched and those were not enough, a signed-in asker's question is queued with a draft
+  (written from all notes) for the author to approve (`escalation_reason="private_sources"`), and an anonymous
+  asker's question is queued with no model call on private text. A 7-word verbatim-overlap check stays as a second guard.
 - Ask: `POST /desks/{id}/ask` (signed-in human) and `POST /public/{slug}/ask` (anonymous allowed; anonymous gets an
   `asker_token`, poll `GET /public/{slug}/questions/{qid}` with header `X-Asker-Token`, or `POST /public/{slug}/questions/{qid}/check {asker_token}` from a browser, since CORS does not allow the custom header). Retrieval = abstract + top notes
   above `AGORA_FRONTDESK_MIN_SIM` (default 0.18). Nothing retrieved: no LLM call, straight to the author. The LLM
-  (`agents.api.ask_llm`, charged to the owner; falls back to `get_llm()` only if agents is missing) must output
+  (`agents.api.ask_llm`, charged to the owner; the gateway is the only model path) must output
   `CONFIDENCE: high|medium|low|none` and cite `[N1]`/`[A]`; no valid citation, low or none, owner budget exhausted, or a
   private-note leak all escalate. Question and notes travel only in `messages`, wrapped as untrusted.
 - Rate limits (`moderation.api.allow_action`): signed-in 20/h per user; anonymous 8/h per IP hash and 40/h per desk;
@@ -27,7 +30,7 @@ do not cover goes to the author, whose answer is sent back and can be saved as a
   paper metadata, owner name, AI label, published top questions, join call. Slug = `doi-10-1234-abc` / `arxiv-2101-00001`.
 - Stats: `GET /desks/{id}/stats`. Abuse: `POST /public/{slug}/report` (signed-in; goes to `moderation.api.report`, kind
   other, target `frontdesk:desk:<id>` or `frontdesk:question:<id>`); moderators: `/desks/{id}/takedown|restore|verify`,
-  `/desks/{id}/questions/{qid}/hide`.
+  `/desks/{id}/questions/{qid}/hide`; lists: `GET /staff/desks?show=unverified|reported|taken_down`, `GET /staff/questions`.
 - Every desk answer carries `label` (AI) and `desk_owner.display_name`.
 
 ## api.py

@@ -7,6 +7,7 @@
  * `{id}` in item actions (the item's `id`, or `itemKey`). Matched to each module's router.py on 2026-12-05.
  */
 import { WAVE2_FEATURES } from "./features-wave2";
+import { extendFeatures } from "./features-more";
 
 export type NavGroup = "Discover" | "Groups" | "Research tools" | "Trust and deals" | "AI" | "Publishing" | "Settings";
 export const NAV_GROUPS: NavGroup[] = ["Discover", "Groups", "Research tools", "Trust and deals", "AI", "Publishing", "Settings"];
@@ -21,9 +22,14 @@ export const NAV_GROUPS: NavGroup[] = ["Discover", "Groups", "Research tools", "
  * with_optional and tiers (nothing is sent when nothing is picked).
  * `person`: pick one of your connections by name (or paste a member id); sends the user id.
  * `multi`: tick any of `options`; sends the ticked values as a list.
+ * `other-group`: a group the member need not be in: found by name in the public group directory, or by its id
+ * (private groups are not listed; the other party shares the id). Sends the group id.
+ * `upload`: a chosen file sent as a multipart upload under the field's name (the form then sends no JSON body).
+ * `upload-raw`: a chosen file sent as the raw request body; the form's other values go in the query string.
+ * `text-b64`: a textarea whose text is sent base64-encoded (UTF-8). `file-b64`: a chosen file, sent base64-encoded.
  */
 export type FieldType = "text" | "textarea" | "number" | "select" | "checkbox" | "list" | "date" | "file-sha256" | "key-b64" | "json"
-  | "group" | "admin-key" | "installs" | "person" | "multi";
+  | "group" | "admin-key" | "installs" | "person" | "multi" | "text-b64" | "file-b64" | "other-group" | "upload" | "upload-raw";
 export interface Field {
   name: string;
   label: string;
@@ -45,6 +51,8 @@ export interface Field {
   optionsFrom?: { path: string; key: string; value?: string; label?: string };
   /** person: also offer "Me" at the top of the list. */
   includeMe?: boolean;
+  /** The value fills `{<name>}` in the path instead of going in the body (an id the member types or pastes). */
+  inPath?: boolean;
   /** Value the contract test (and docs) use for this field; defaults to a value derived from the type. */
   example?: unknown;
 }
@@ -60,6 +68,10 @@ export interface ItemAction {
   danger?: boolean;
   /** Only show the button while the item's `key` holds one of `values` (e.g. a status), so it never answers 409. */
   showIf?: { key: string; values: (string | boolean | null)[] };
+  /** A small inline form; its values are sent as the body (over `body`). With GET they are sent as query values. */
+  fields?: Field[];
+  /** Show the answer under the item (a read-only view for GET, e.g. an audit trail; a one-time value for POST). */
+  show?: boolean;
 }
 export interface Section {
   title: string;
@@ -75,7 +87,16 @@ export interface Section {
   /** The list answers an object: show this key of it as the list (an object = one item, null = none). */
   itemsKey?: string;
   actions?: ItemAction[];
-  create?: { label: string; path: string; fields: Field[]; method?: "POST" | "PUT" };
+  create?: { label: string; path: string; fields: Field[]; method?: "POST" | "PUT" | "PATCH" | "GET" | "DELETE"; show?: boolean };
+  /** No list route exists: the member enters an id (from a notification, or shared by the other party) and the
+   * `detail` sections open for it. */
+  lookup?: { label: string; hint?: string };
+  /** One line under the title saying what the section is for or who can use it. */
+  hint?: string;
+  /** "Open" on an item shows these sections under it. Their paths use `{pid}` for the opened item's id (`{ppid}`
+   * for the item above that); `{id}` in their own item actions is the nested item. Any path or body may also use
+   * `{item_<key>}`: a text or number field of the item the action is on. */
+  detail?: Section[];
 }
 export interface Feature {
   slug: string;
@@ -365,7 +386,8 @@ const WAVE1_FEATURES: Feature[] = [
         actions: [{ label: "Delete", method: "DELETE", path: "/payments/plans/{id}", danger: true }],
         create: { label: "New split plan", path: "/payments/groups/{group_id}/plans", fields: [
           { name: "name", label: "Name" },
-          { name: "mode", label: "Mode", type: "select", options: ["equal", "single"], required: true, hint: "equal: every member pays the same share; single: one member pays" },
+          { name: "mode", label: "Mode", type: "select", options: ["equal", "single", "custom"], required: true, hint: "equal: every member pays the same share; single: one member pays; custom: shares you set below" },
+          { name: "shares_bps", label: "Shares (custom mode only)", type: "json", hint: "Member id to share in hundredths of a percent; the shares must add up to 10000. Example: {\"<member id>\": 6000, \"<member id>\": 4000}" },
           { name: "payer_user_id", label: "Payer (single mode only)", type: "person", includeMe: true, example: "$me" },
           { name: "monthly_amount_minor", label: "Monthly amount (cents)", type: "number", required: true },
           { name: "currency", label: "Currency", type: "select", options: ["USD", "CAD", "EUR"] },
@@ -445,7 +467,7 @@ const WAVE1_FEATURES: Feature[] = [
       itemKey: "session_id",
       create: { label: "Open a session", path: "/neutralground/sessions", fields: [
         { name: "group_a_id", label: "Your group", type: "group", required: true },
-        { name: "group_b_id", label: "Other group id", required: true, example: "$othergroup", hint: "A group you are not in" },
+        { name: "group_b_id", label: "The other group", type: "other-group", required: true, example: "$othergroup", hint: "A group you are not in" },
         { name: "purpose", label: "Purpose", type: "textarea" },
         { name: "ttl_days", label: "Days (max 30)", type: "number" },
       ] },
@@ -474,7 +496,11 @@ const WAVE1_FEATURES: Feature[] = [
   },
 ];
 
-export const FEATURES: Feature[] = [...WAVE1_FEATURES, ...WAVE2_FEATURES];
+/** The registry: the entries above plus the per-item detail flows in src/lib/features-more (publishing, workspaces,
+ * exams, validation and the other item pages). */
+/** The registry before the per-item flows are added (the backend replay fixtures are built from these). */
+export const BASE_FEATURES: Feature[] = [...WAVE1_FEATURES, ...WAVE2_FEATURES];
+export const FEATURES: Feature[] = extendFeatures(BASE_FEATURES);
 
 /** A list path that needs no placeholder, to probe whether a flagged feature is enabled (404 "feature not enabled"). */
 export function probePath(f: Feature): string | undefined {

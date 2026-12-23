@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { GlyphName } from "@/lib/glyphs";
 import { Glyph } from "../Glyph";
 
-/** One settings row (M10, M11, M69, M70, M72): 56px+, optional kanji, a title, a one-line summary, an optional value at
+/** One settings row (M10, M11, M69, M70, M72): 56px+, optional icon, a title, a one-line summary, an optional value at
  * the end and a chevron. A link (`href`) moves to another screen; a button (`onClick`) opens a sheet. */
 export function SettingsRow({ href, onClick, glyph, title, summary, value, danger = false, expanded, label }: {
   href?: string; onClick?: () => void; glyph?: GlyphName; title: ReactNode; summary?: ReactNode; value?: ReactNode;

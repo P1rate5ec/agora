@@ -9,6 +9,12 @@ IPHONEOS_DEPLOYMENT_TARGET=15.0
 DEVELOPMENT_TEAM=
 AGORA_BUNDLE_ID=org.agora.app
 
+// AGORA: links to Agora's website that open the app (universal links). Off by default: they need the Associated
+// Domains capability on the bundle id. ios-testflight/build-ios.sh switches to Runner/RunnerLinks.entitlements and
+// fills in the host when AGORA_WEB_URL is set.
+AGORA_WEB_HOST=
+AGORA_RUNNER_ENTITLEMENTS=Runner/Runner.entitlements
+
 // This should match the `iosAppGroupIdentifier` variable in
 // lib/model/store.dart.
 ZULIP_APP_GROUP_IDENTIFIER=group.org.agora.app

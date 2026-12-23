@@ -6,7 +6,7 @@
  * - `startAutoRefresh()` refreshes ahead of expiry while the page is open, and again when the tab comes back;
  * - when Keycloak refuses the refresh (expired, revoked, session ended) the session is marked expired, the current
  *   path is saved for after sign-in, and the UI asks the member to sign in again (see AuthProvider).
- * Network trouble or a Keycloak 5xx does not end the session: the current token is kept and the call may be retried.
+ * Network trouble, a Keycloak 5xx or a 429 (the sign-in edge's per-address limit) does not end the session: the current token is kept and the call may be retried.
  * - across tabs (review R5, crossTab.ts): refreshes take a Web Lock, the new tokens are published to the other tabs,
  *   and a refused refresh first adopts tokens another tab published for the same refresh token;
  * - a refusal ends the session only if the session that was refreshed is still the current one (review R7).
@@ -96,7 +96,7 @@ async function doRefresh(s: Session): Promise<Session | null> {
   } catch {
     return null; // offline or Keycloak unreachable: keep the session, try again later
   }
-  if (res.status >= 500) return null;
+  if (res.status >= 500 || res.status === 429) return null; // busy, not refused: keep the session, try again later
   if (!res.ok) {
     // 400 invalid_grant (expired, revoked, reused, session ended) or 401 client problem. A duplicated tab may have
     // used the same single-use token a moment earlier: take its tokens if it publishes them.

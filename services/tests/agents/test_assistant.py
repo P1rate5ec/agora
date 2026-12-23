@@ -1,5 +1,6 @@
 from agora.core import events, groups
 from agora.core.models import User
+from agora.core.sideeffects import drain as drain_side_effects
 from agora.modules.agents import api as agents_api
 from agora.modules.agents import runtime as rt
 from agora.modules.agents.models import AuditLog, Usage
@@ -15,6 +16,7 @@ def _opt_in(db, user):
 
 def _group(db, owner, members=(), policy="post"):
     g = groups.create_group(db, "Bio group", owner.id, [m.id for m in members], ai_policy=policy)
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     return g
 

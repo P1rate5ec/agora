@@ -18,6 +18,7 @@ import os
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from . import recognition
 from .models import CoauthorKey, Fingerprint
 
 READ_ENV = "AGORA_MATCHING_COAUTHOR_INDEX"
@@ -48,13 +49,14 @@ def rebuild(db: Session, batch: int = 500) -> int:
     number of members indexed."""
     n = 0
     last = ""
+    hidden = recognition.opted_out_ids(db)  # never indexed again, whatever their fingerprint row says
     while True:
         rows = db.execute(select(Fingerprint.user_id, Fingerprint.coauthors).where(Fingerprint.user_id > last)
                           .order_by(Fingerprint.user_id).limit(batch)).all()
         if not rows:
             return n
         for user_id, coauthors in rows:
-            sync(db, user_id, coauthors)
+            sync(db, user_id, None if user_id in hidden else coauthors)
         n += len(rows)
         last = rows[-1][0]
 

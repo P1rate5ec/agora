@@ -57,10 +57,13 @@ def slugs_of(q: Question) -> set[str]:
     return {s for s in (ranking.slug(str(f)) for f in q.fields or []) if s}
 
 
-def _scan(db: Session, stmt: Select) -> Iterator[Question]:
+def _scan(db: Session, stmt: Select, v: Viewer | None = None) -> Iterator[Question]:
+    """Candidates in batches; with a viewer, each batch's authors are looked up at once (Viewer.prefetch)."""
     offset = 0
     while offset < SCAN_CAP:
         rows = list(db.scalars(stmt.offset(offset).limit(BATCH)))
+        if v is not None:
+            v.prefetch({q.author_id for q in rows if q.author_id and not q.anonymous})
         yield from rows
         if len(rows) < BATCH:
             return
@@ -124,7 +127,7 @@ def list_questions(db: Session, user_id: str, scope: str = "all", sort: str = "h
     field_l, tag_l = ranking.slug(field), tag.strip().lower()
 
     def matches() -> Iterator[Question]:
-        for q in _scan(db, stmt):
+        for q in _scan(db, stmt, v):
             if not v.sees_question(q, for_list=True):
                 continue
             qf = slugs_of(q)
@@ -161,6 +164,7 @@ def list_questions(db: Session, user_id: str, scope: str = "all", sort: str = "h
     from .saves import saved_ids
 
     saved = saved_ids(db, user_id, ids)
+    v.prefetch({q.author_id for q in picked if q.author_id and not q.anonymous}, cards=True)
     return {"items": [views.brief(db, v, q, votes, follows, saved) for q in picked],
             "next_cursor": cursor + limit if more else None}
 

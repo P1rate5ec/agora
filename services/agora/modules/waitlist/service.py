@@ -36,6 +36,7 @@ from .models import WaitlistCounter, WaitlistEntry
 
 log = logging.getLogger("agora.waitlist")
 CLOSED_DETAIL = "The waitlist is not open yet."
+FULL_DETAIL = "The waitlist cannot take more sign-ups right now. Please try again later."
 JOINED = {"status": "check_inbox"}
 _PURPOSE = b"agora.waitlist.unsubscribe:"
 _CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e\u2066-\u2069]")
@@ -57,12 +58,15 @@ def sender_identity(s: WaitlistSettings, lang: str = "en") -> str:
     return ", ".join(x for x in (name, address) if x)
 
 
-def status() -> dict[str, Any]:
+def status(db: Session) -> dict[str, Any]:
     """What the public page needs: open or not, the exact consent wording, the sender and the fields."""
+    from . import sending
+
     s = waitlist_settings()
     open_ = is_open(s)
     return {
         "open": open_,
+        "sending": sending.state(db, s=s)["state"] if open_ else "normal",
         "consent": {"version": wording.CURRENT_CONSENT,
                     "text": {lang: wording.consent_text(wording.CURRENT_CONSENT, lang, sender_identity(s, lang))
                              for lang in wording.LANGS}},
@@ -112,7 +116,11 @@ def join(db: Session, email: str, field: str, field_other: str | None, consent: 
     if field not in wording.FIELDS:
         raise HTTPException(status_code=422, detail="Choose a field of research.")
     address = normalise_email(email)  # router turns InvalidEmail into 422
+    from . import sending
+
     now, lang = now or utcnow(), _lang(lang)
+    if sending.queued(db) >= sending.queue_limit(s):  # we could not write to them in time, so we do not take the address
+        raise HTTPException(status_code=503, detail=FULL_DETAIL)
     # The same statements whatever the address's state (no timing difference between a new and a known address):
     # drop an expired unconfirmed row, insert-or-ignore, then one counter update that always writes, so every join
     # commits a write transaction (tests/waitlist/test_hardening.py counts the statements).
@@ -129,7 +137,16 @@ def join(db: Session, email: str, field: str, field_other: str | None, consent: 
         value=WaitlistCounter.value + case((WaitlistCounter.name == "expired", gone), else_=1))
         .execution_options(synchronize_session=False))
     db.flush()
-    return dict(JOINED)
+    # The same for every address, so it says nothing about this one: is the message on its way, or waiting in the queue?
+    return {**JOINED, "sending": sending.state(db, now, s)["going_out"]}
+
+
+def drop_as_bot(db: Session) -> dict[str, str]:
+    """The hidden field was filled in: keep nothing but an anonymous count, and answer like a real join."""
+    from . import sending
+
+    _bump(db, "honeypot")
+    return {**JOINED, "sending": sending.state(db)["going_out"]}
 
 
 def _insert(db: Session) -> Any:
@@ -224,10 +241,16 @@ def one_click_url(entry_id: str) -> str:
     return f"{get_settings().public_base_url.rstrip('/')}/v1/waitlist/unsubscribe/one-click?token={unsubscribe_token(entry_id)}"
 
 
-def _mail(entry: WaitlistEntry, token: str, s: WaitlistSettings) -> mailer.Mail:
+def _days_left(entry: WaitlistEntry, now: datetime) -> int:
+    """Whole days the link still works (a sign-up that waited in the queue has fewer than `pending_days`)."""
+    left = (aware(entry.expires_at) or now) - now + timedelta(hours=1)
+    return max(1, left.days)
+
+
+def _mail(entry: WaitlistEntry, token: str, s: WaitlistSettings, now: datetime | None = None) -> mailer.Mail:
     lang = _lang(entry.lang)
     text = wording.BODY[lang].format(
-        days=max(1, s.pending_days), confirm_url=confirm_url(token), unsubscribe_url=unsubscribe_page_url(entry.id),
+        days=_days_left(entry, now or utcnow()), confirm_url=confirm_url(token), unsubscribe_url=unsubscribe_page_url(entry.id),
         consent=wording.consent_text(entry.consent_version, lang, entry.consent_sender),
         sender_name=s.sender_name.strip() or wording.UNSET_SENDER[lang], sender_address=s.sender_address.strip() or "-",
         contact=sender_contact(s))

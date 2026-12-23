@@ -25,7 +25,8 @@ def titles_on(monkeypatch):
 def _entry(client, owner) -> dict:
     assert client.put("/v1/vault/keys/me", json={"public_key": PK}, headers=auth(owner)).status_code == 200
     r = client.post("/v1/vault/entries", headers=auth(owner),
-                    json={"ciphertext": CIPHERTEXT, "nonce": "bm9uY2U=", "owner_wrapped_key": ENV, "sha256": H})
+                    json={"ciphertext": CIPHERTEXT, "nonce": "bm9uY2U=", "owner_wrapped_key": ENV, "sha256": H,
+                          "encrypted_meta": {"nonce": "bm9uY2U=", "ct": "Y3Q="}})
     assert r.status_code in (200, 201), r.text
     return r.json()
 

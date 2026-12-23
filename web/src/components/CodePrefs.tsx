@@ -5,7 +5,7 @@ import type { CodeFontId, CodeSchemeId } from "@/lib/codePrefs";
 import { CodeBlock } from "./CodeBlock";
 import { Glyph } from "@/components/Glyph";
 
-const SAMPLE = `# Agora: アイデア自由市場
+const SAMPLE = `# Agora: アイデアの自由市場
 from dataclasses import dataclass
 
 @dataclass

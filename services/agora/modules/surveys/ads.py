@@ -58,8 +58,16 @@ def review(db: Session, survey_id: str, reviewer_id: str, decision: str, reason:
 def _refund(db: Session, s: Survey) -> bool:
     if not (s.paid and s.price_minor > 0 and s.payer_wallet_id):
         return False
+    from fastapi import HTTPException
+
+    from agora.core.release_gate import FeatureUnavailable
     from agora.modules.payments import api as pay
-    pay.credit_wallet(db, s.payer_wallet_id, s.price_minor, f"Refund: sponsored survey {s.id} not approved",
-                      f"surveys:refund:{s.id}", source="refund")
+    try:
+        pay.credit_wallet(db, s.payer_wallet_id, s.price_minor, f"Refund: sponsored survey {s.id} not approved",
+                          f"surveys:refund:{s.id}", source="refund")
+    except FeatureUnavailable as exc:
+        # never record "rejected" for a paid ad whose refund could not be posted: the review stays pending
+        raise HTTPException(status_code=503, detail="billing is not available: the refund cannot be recorded, "
+                                                    "so the ad stays in review") from exc
     s.paid = False
     return True

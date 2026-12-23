@@ -10,6 +10,7 @@
  */
 import { FEATURES, NAV_GROUPS, type NavGroup } from "./features";
 import { isEnabled, type FeatureSet } from "./release";
+import { QUEUE_MODULES } from "./staffModules";
 
 export type NavTier = "primary" | "secondary" | "account" | "staff";
 export interface NavItem {
@@ -20,6 +21,8 @@ export interface NavItem {
   /** Backend module the destination needs (absent: a core page). */
   module?: string;
   staffOnly?: boolean;
+  /** Shown when at least one of these modules is enabled. */
+  anyModule?: readonly string[];
   description?: string;
 }
 
@@ -41,13 +44,23 @@ export const MAIN_NAV: NavItem[] = [
   { href: "/help", label: "Help", status: "live", tier: "account" },
   { href: "/moderation", label: "Moderation", status: "live", tier: "staff", staffOnly: true },
   { href: "/support-queue", label: "Support queue", status: "live", tier: "staff", staffOnly: true },
+  { href: "/operations", label: "Operations", status: "live", tier: "staff", staffOnly: true },
+  { href: "/waitlist-staff", label: "Waitlist", status: "live", tier: "staff", staffOnly: true },
+  { href: "/escrow-staff", label: "Escrow decisions", status: "live", tier: "staff", staffOnly: true, module: "escrow" },
+  { href: "/feature-queues", label: "Feature queues", status: "live", tier: "staff", staffOnly: true, anyModule: QUEUE_MODULES },
 ];
 
 export const PRIMARY_NAV = MAIN_NAV.filter((n) => n.tier === "primary");
 
 /** Main-nav entries this member may see, in order (primary first). */
 export function visibleMainNav(set: FeatureSet | undefined, isStaff: boolean): NavItem[] {
-  return MAIN_NAV.filter((n) => (!n.staffOnly || isStaff) && isEnabled(set, n.module));
+  return MAIN_NAV.filter((n) => (!n.staffOnly || isStaff) && isEnabled(set, n.module)
+    && (!n.anyModule || n.anyModule.some((m) => isEnabled(set, m))));
+}
+
+/** The staff consoles this person may open (account menu, drawer). */
+export function visibleStaffNav(set: FeatureSet | undefined): NavItem[] {
+  return visibleMainNav(set, true).filter((n) => n.tier === "staff");
 }
 
 /** Tools nav, grouped (Discover, Groups, Research tools, Trust and deals, AI, Publishing, Settings). Built from

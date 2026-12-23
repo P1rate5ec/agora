@@ -113,6 +113,7 @@ def create_app() -> FastAPI:
     install_middleware(app, settings)
     _install_engine_busy_handler(app)
     _install_validation_handler(app)
+    _install_release_openapi(app)
 
     @app.get("/healthz", tags=["meta"])
     def healthz():
@@ -194,6 +195,49 @@ def _install_validation_handler(app: FastAPI) -> None:
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, exc: RequestValidationError):
         return JSONResponse(status_code=422, content={"detail": safe_validation_errors(list(exc.errors()))})
+
+
+def _install_release_openapi(app: FastAPI) -> None:
+    """/openapi.json (outside production) describes only what anyone may use: core and ga modules. Routes of `off`
+    and cohort modules, their tags and the schemas only they use are left out, read from the release registry on
+    every request (the gate answers 404 for those routes; the public document must not list them either)."""
+    from fastapi.openapi.utils import get_openapi
+
+    from agora.core import release
+    from agora.core.release_gate import module_for_path
+
+    full: dict = {}
+
+    def public() -> dict:
+        if not full:
+            full.update(get_openapi(title=app.title, version=app.version, routes=app.routes))
+        hidden = {n for n in release.state().modules if not release.may_use(n, None)}
+        paths = {p: ops for p, ops in full.get("paths", {}).items() if module_for_path(p) not in hidden}
+        schemas = full.get("components", {}).get("schemas", {})
+        keep: set[str] = set()
+        todo = _schema_refs(paths)
+        while todo:
+            name = todo.pop()
+            if name in keep or name not in schemas:
+                continue
+            keep.add(name)
+            todo |= _schema_refs(schemas[name])
+        out = {k: v for k, v in full.items() if k not in ("paths", "components", "tags")}
+        out["paths"] = paths
+        if schemas:
+            out["components"] = {**full["components"], "schemas": {k: v for k, v in schemas.items() if k in keep}}
+        if full.get("tags"):
+            out["tags"] = [t for t in full["tags"] if t.get("name") not in hidden]
+        return out
+
+    app.openapi = public  # type: ignore[method-assign]
+
+
+def _schema_refs(node: object) -> set[str]:
+    import json
+    import re
+
+    return set(re.findall(r'"#/components/schemas/([^"]+)"', json.dumps(node)))
 
 
 def __getattr__(name: str) -> FastAPI:

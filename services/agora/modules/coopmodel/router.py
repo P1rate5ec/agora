@@ -12,6 +12,7 @@ from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import CODE, ID
 
 from . import calc
 from . import service as svc
@@ -27,7 +28,7 @@ router = APIRouter(prefix="/coopmodel", tags=["coopmodel"], dependencies=[Depend
 
 
 class CoopIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
     name: str = Field(max_length=200)
     purpose: str = Field(default="", max_length=2000)
     base_model: str = Field(default="", max_length=200)
@@ -36,17 +37,17 @@ class CoopIn(BaseModel):
 
 
 class GroupIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
 
 
 class ProposalIn(BaseModel):
-    action: str
+    action: str = Field(max_length=CODE)
     payload: dict[str, Any] = Field(default_factory=dict)
     title: str = Field(max_length=300)
 
 
 class ContribIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
     name: str = Field(max_length=200)
     descriptor: dict[str, Any] = Field(default_factory=dict)
     sha256: str = Field(max_length=64)
@@ -59,7 +60,7 @@ class CompleteIn(BaseModel):
 
 class PreviewIn(BaseModel):
     amount_minor: int
-    version_id: str
+    version_id: str = Field(max_length=ID)
 
 
 def _council(db: Session, coop_id: str, uid: str):

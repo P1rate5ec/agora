@@ -14,7 +14,7 @@ const SWIPE_AT = 96;
  * buttons: right = Connect, which always opens the note sheet first (the card springs back; nothing is sent without
  * the member pressing Send), left = Skip. Save stays a button. Every action is a button too, so mouse, keyboard and
  * screen reader users never need the gesture. Shows only what the API returned (never the match score). */
-export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, leaving = null, behind = false }: {
+export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, leaving = null, behind = false, featured = false, back = false }: {
   s: Suggestion;
   onSave: (s: Suggestion) => void;
   onSkip: (s: Suggestion) => void;
@@ -23,6 +23,10 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
   leaving?: LeaveDir | null;
   /** A card waiting under the top one in the stack: shown, but not reachable until it comes to the front. */
   behind?: boolean;
+  /** This person is also this week's Collision of the Week: a badge says so (the weekly card does not repeat them). */
+  featured?: boolean;
+  /** Just brought back by Undo: settles in with a short scale and fade. */
+  back?: boolean;
 }) {
   const [composing, setComposing] = useState(false);
   // Where the finger let go: the fly-out starts there instead of snapping back first.
@@ -41,7 +45,7 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
   const nameId = `sg-${s.user_id}`;
 
   return (
-    <article className={`dc-card${swipe ? " is-swipe" : ""}${leaving ? ` dc-leave-${leaving}` : ""}${behind ? " is-behind" : ""}`}
+    <article className={`dc-card${swipe ? " is-swipe" : ""}${leaving ? ` dc-leave-${leaving}` : ""}${behind ? " is-behind" : ""}${back && !leaving ? " dc-back" : ""}`}
       aria-labelledby={nameId} style={style} inert={behind || undefined} aria-hidden={behind || undefined} {...handlers}>
       {swipe && (
         <>
@@ -64,9 +68,10 @@ export function SuggestionCard({ s, onSave, onSkip, onConnect, swipe = false, le
           {s.evidence.map((e) => <li key={e.kind} className={`dc-evidence-item is-${e.kind}`}>{e.text}</li>)}
         </ul>
       )}
-      {(s.fields.length > 0 || s.cross_field) && (
+      {(s.fields.length > 0 || s.cross_field || featured) && (
         <div className="dc-meta">
-          {s.cross_field && <span className="tag tag-accent dc-badge"><Glyph k="bridge" size="sm" />Cross-field</span>}
+          {featured && <span className="tag dc-badge dc-badge-week"><Glyph k="bridge" size="sm" />Collision of the week</span>}
+          {s.cross_field && <span className="tag tag-accent dc-badge">{!featured && <Glyph k="bridge" size="sm" />}Cross-field</span>}
           {s.fields.length > 0 && (
             <ul className="dc-chips" aria-label="Fields">
               {s.fields.map((f) => <li key={f} className="tag">{f}</li>)}

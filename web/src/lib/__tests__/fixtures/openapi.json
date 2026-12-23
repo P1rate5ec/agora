@@ -24,6 +24,21 @@
     "title": "AIUseIn",
     "type": "object"
    },
+   "AcceptTermsIn": {
+    "properties": {
+     "version": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "title": "AcceptTermsIn",
+    "type": "object"
+   },
    "AckIn": {
     "properties": {
      "delivery_ids": {
@@ -52,6 +67,7 @@
      "issn": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -83,10 +99,12 @@
     "properties": {
      "public_key": {
       "description": "X25519 public key: base64 of 32 bytes, or an age1... recipient",
+      "maxLength": 512,
       "title": "Public Key",
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -101,10 +119,12 @@
    "AdminKeyIn": {
     "properties": {
      "public_key": {
+      "maxLength": 512,
       "title": "Public Key",
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -167,14 +187,37 @@
     "title": "AgentIn",
     "type": "object"
    },
+   "AgoraFeedbackIn": {
+    "properties": {
+     "rating": {
+      "maximum": 5.0,
+      "minimum": 1.0,
+      "title": "Rating",
+      "type": "integer"
+     },
+     "text": {
+      "default": "",
+      "maxLength": 5000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rating"
+    ],
+    "title": "AgoraFeedbackIn",
+    "type": "object"
+   },
    "AgreementIn": {
     "properties": {
      "authorship_order": {
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 10000,
         "type": "array"
        },
        {
@@ -184,6 +227,7 @@
       "title": "Authorship Order"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -203,6 +247,7 @@
      },
      "title": {
       "default": "Collaboration agreement",
+      "maxLength": 300,
       "title": "Title",
       "type": "string"
      }
@@ -219,8 +264,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -231,6 +278,7 @@
      },
      "currency": {
       "default": "CAD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
@@ -257,8 +305,10 @@
      "purposes": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Purposes",
       "type": "array"
      }
@@ -275,6 +325,7 @@
     "properties": {
      "change_note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Change Note",
       "type": "string"
      }
@@ -314,6 +365,7 @@
       "type": "integer"
      },
      "would_join_again": {
+      "maxLength": 20000,
       "title": "Would Join Again",
       "type": "string"
      }
@@ -445,6 +497,7 @@
    "ArbiterIn": {
     "properties": {
      "arbiter_id": {
+      "maxLength": 128,
       "title": "Arbiter Id",
       "type": "string"
      }
@@ -464,6 +517,7 @@
      "pubkey": {
       "anyOf": [
        {
+        "maxLength": 512,
         "type": "string"
        },
        {
@@ -488,6 +542,7 @@
      "severity": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -538,6 +593,7 @@
          "additionalProperties": true,
          "type": "object"
         },
+        "maxItems": 10000,
         "type": "array"
        },
        {
@@ -653,6 +709,7 @@
     "properties": {
      "reason": {
       "default": "",
+      "maxLength": 4000,
       "title": "Reason",
       "type": "string"
      }
@@ -676,10 +733,12 @@
      },
      "licence_ref": {
       "default": "",
+      "maxLength": 64,
       "title": "Licence Ref",
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -693,10 +752,12 @@
    "BoardIn": {
     "properties": {
      "role": {
+      "maxLength": 64,
       "title": "Role",
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -826,6 +887,7 @@
      "status": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -1005,6 +1067,7 @@
       "type": "string"
      },
      "subject_kind": {
+      "maxLength": 64,
       "title": "Subject Kind",
       "type": "string"
      },
@@ -1052,6 +1115,7 @@
      },
      "template": {
       "default": "standard",
+      "maxLength": 20000,
       "title": "Template",
       "type": "string"
      }
@@ -1073,6 +1137,7 @@
       "type": "string"
      },
      "status": {
+      "maxLength": 64,
       "title": "Status",
       "type": "string"
      }
@@ -1109,6 +1174,7 @@
    "CircleIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -1140,6 +1206,7 @@
        "additionalProperties": true,
        "type": "object"
       },
+      "maxItems": 200,
       "title": "Claims",
       "type": "array"
      }
@@ -1155,6 +1222,7 @@
      "helper_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -1177,6 +1245,7 @@
     "properties": {
      "cadence": {
       "default": "weekly",
+      "maxLength": 20000,
       "title": "Cadence",
       "type": "string"
      },
@@ -1186,6 +1255,7 @@
       "type": "integer"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -1228,6 +1298,19 @@
      "name"
     ],
     "title": "ClubIn",
+    "type": "object"
+   },
+   "CoauthorRecognitionIn": {
+    "properties": {
+     "recognised": {
+      "title": "Recognised",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "recognised"
+    ],
+    "title": "CoauthorRecognitionIn",
     "type": "object"
    },
    "CommentIn": {
@@ -1278,6 +1361,30 @@
       "format": "date",
       "title": "Birth Date",
       "type": "string"
+     },
+     "invite_code": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invite Code"
+     },
+     "terms_version": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terms Version"
      }
     },
     "required": [
@@ -1382,6 +1489,7 @@
       "type": "object"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -1429,6 +1537,7 @@
      "corrects_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -1440,8 +1549,10 @@
      "credit_roles": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Credit Roles",
       "type": "array"
      },
@@ -1464,30 +1575,37 @@
       "type": "string"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "hashes": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 10000,
       "title": "Hashes",
       "type": "array"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
      "links": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 10000,
       "title": "Links",
       "type": "array"
      },
      "subject_id": {
+      "maxLength": 128,
       "title": "Subject Id",
       "type": "string"
      }
@@ -1504,8 +1622,10 @@
     "properties": {
      "ledger_contribution_ids": {
       "items": {
+       "maxLength": 128,
        "type": "string"
       },
+      "maxItems": 10000,
       "title": "Ledger Contribution Ids",
       "type": "array"
      },
@@ -1517,14 +1637,17 @@
      },
      "roles": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Roles",
       "type": "array"
      },
      "user_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -1546,6 +1669,7 @@
       "type": "string"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -1610,10 +1734,33 @@
     "title": "CosignIn",
     "type": "object"
    },
+   "CrashIn": {
+    "properties": {
+     "digest": {
+      "default": "",
+      "maxLength": 40,
+      "pattern": "^[A-Za-z0-9_-]{0,40}$",
+      "title": "Digest",
+      "type": "string"
+     },
+     "route": {
+      "maxLength": 300,
+      "pattern": "^/$|^(/([a-z][a-z-]{0,30}|\\[([A-Za-z]{1,30}|\\.\\.\\.)\\])){1,8}$",
+      "title": "Route",
+      "type": "string"
+     }
+    },
+    "required": [
+     "route"
+    ],
+    "title": "CrashIn",
+    "type": "object"
+   },
    "CreateRoom": {
     "properties": {
      "audience": {
       "default": "mine",
+      "maxLength": 64,
       "title": "Audience",
       "type": "string"
      },
@@ -1641,8 +1788,10 @@
      "methods": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Methods",
       "type": "array"
      },
@@ -1686,8 +1835,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -1731,10 +1882,12 @@
    "DecisionIn": {
     "properties": {
      "decision": {
+      "maxLength": 64,
       "title": "Decision",
       "type": "string"
      },
      "reasoning": {
+      "maxLength": 20000,
       "title": "Reasoning",
       "type": "string"
      }
@@ -1750,11 +1903,13 @@
     "properties": {
      "administrator": {
       "description": "Who administers the machine (a person, team or IT office)",
+      "maxLength": 20000,
       "title": "Administrator",
       "type": "string"
      },
      "attestation_note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Attestation Note",
       "type": "string"
      },
@@ -1765,6 +1920,7 @@
      },
      "policy_reference": {
       "default": "",
+      "maxLength": 20000,
       "title": "Policy Reference",
       "type": "string"
      }
@@ -1808,19 +1964,23 @@
     "properties": {
      "file_hashes": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 10000,
       "title": "File Hashes",
       "type": "array"
      },
      "note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Note",
       "type": "string"
      },
      "seal_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -1876,6 +2036,7 @@
    "DocIn": {
     "properties": {
      "ciphertext": {
+      "maxLength": 5000000,
       "title": "Ciphertext",
       "type": "string"
      },
@@ -1980,6 +2141,7 @@
      "licence": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -1991,6 +2153,7 @@
      "parent_title_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -2140,23 +2303,28 @@
    "EndpointIn": {
     "properties": {
      "api_style": {
+      "maxLength": 20000,
       "title": "Api Style",
       "type": "string"
      },
      "base_url": {
+      "maxLength": 2000,
       "title": "Base Url",
       "type": "string"
      },
      "label": {
+      "maxLength": 300,
       "title": "Label",
       "type": "string"
      },
      "model": {
+      "maxLength": 20000,
       "title": "Model",
       "type": "string"
      },
      "secret_env": {
       "default": "",
+      "maxLength": 20000,
       "title": "Secret Env",
       "type": "string"
      }
@@ -2176,6 +2344,7 @@
       "items": {
        "$ref": "#/components/schemas/AdminKeyIn"
       },
+      "maxItems": 200,
       "title": "Admin Keys",
       "type": "array"
      },
@@ -2183,8 +2352,10 @@
       "default": [],
       "description": "Bundle ids (or 'recommended'); installs their listed tools",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Bundles",
       "type": "array"
      },
@@ -2200,8 +2371,10 @@
       "default": [],
       "description": "The group's fields; agora-install shows their bundles",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Fields",
       "type": "array"
      },
@@ -2212,6 +2385,7 @@
      },
      "template": {
       "default": "mix",
+      "maxLength": 64,
       "title": "Template",
       "type": "string"
      },
@@ -2221,8 +2395,10 @@
       ],
       "description": "Licence tiers allowed (default open source only)",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Tiers",
       "type": "array"
      },
@@ -2230,8 +2406,10 @@
       "default": [],
       "description": "Optional tools of the chosen bundles, ticked explicitly",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Tools",
       "type": "array"
      },
@@ -2252,14 +2430,17 @@
    "EnrolProof": {
     "properties": {
      "machine_public_key": {
+      "maxLength": 512,
       "title": "Machine Public Key",
       "type": "string"
      },
      "proof": {
+      "maxLength": 512,
       "title": "Proof",
       "type": "string"
      },
      "token": {
+      "maxLength": 512,
       "title": "Token",
       "type": "string"
      }
@@ -2294,6 +2475,7 @@
       "type": "string"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      }
@@ -2374,6 +2556,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -2404,6 +2587,7 @@
    "EvalIn": {
     "properties": {
      "run_id": {
+      "maxLength": 128,
       "title": "Run Id",
       "type": "string"
      }
@@ -2418,12 +2602,15 @@
     "properties": {
      "approved_providers": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Approved Providers",
       "type": "array"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -2533,6 +2720,7 @@
    "ExternalIn": {
     "properties": {
      "identifier": {
+      "maxLength": 20000,
       "title": "Identifier",
       "type": "string"
      }
@@ -2552,6 +2740,7 @@
       "type": "string"
      },
      "severity": {
+      "maxLength": 64,
       "title": "Severity",
       "type": "string"
      },
@@ -2637,6 +2826,18 @@
       "title": "Limit",
       "type": "integer"
      },
+     "max_id": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Id"
+     },
      "seen": {
       "items": {
        "type": "string"
@@ -2654,6 +2855,7 @@
      "client": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -2665,6 +2867,7 @@
      "vote_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -2713,6 +2916,7 @@
      "context_kind": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -2734,6 +2938,7 @@
       "title": "Link"
      },
      "receiver_id": {
+      "maxLength": 128,
       "title": "Receiver Id",
       "type": "string"
      },
@@ -2760,8 +2965,10 @@
      },
      "scopes": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Scopes",
       "type": "array"
      }
@@ -2775,10 +2982,12 @@
    "GroupInterviewIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "newcomer_id": {
+      "maxLength": 128,
       "title": "Newcomer Id",
       "type": "string"
      }
@@ -2864,6 +3073,7 @@
     "properties": {
      "note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Note",
       "type": "string"
      },
@@ -2935,6 +3145,7 @@
      "key_b64": {
       "anyOf": [
        {
+        "maxLength": 5000000,
         "type": "string"
        },
        {
@@ -2945,12 +3156,14 @@
      },
      "note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Note",
       "type": "string"
      },
      "sha256": {
       "anyOf": [
        {
+        "maxLength": 512,
         "type": "string"
        },
        {
@@ -2994,6 +3207,7 @@
      },
      "timezone": {
       "default": "UTC",
+      "maxLength": 64,
       "title": "Timezone",
       "type": "string"
      },
@@ -3067,6 +3281,7 @@
      },
      "endpoint_note": {
       "default": "",
+      "maxLength": 2000,
       "title": "Endpoint Note",
       "type": "string"
      },
@@ -3097,6 +3312,7 @@
    "InquiryIn": {
     "properties": {
      "lab_id": {
+      "maxLength": 128,
       "title": "Lab Id",
       "type": "string"
      }
@@ -3110,6 +3326,7 @@
    "IntroIn": {
     "properties": {
      "category": {
+      "maxLength": 64,
       "title": "Category",
       "type": "string"
      },
@@ -3120,6 +3337,7 @@
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -3130,6 +3348,118 @@
      "message"
     ],
     "title": "IntroIn",
+    "type": "object"
+   },
+   "InviteBatchIn": {
+    "properties": {
+     "count": {
+      "maximum": 500.0,
+      "minimum": 1.0,
+      "title": "Count",
+      "type": "integer"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "maxLength": 32,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "count",
+     "reason"
+    ],
+    "title": "InviteBatchIn",
+    "type": "object"
+   },
+   "InviteCodeIn": {
+    "properties": {
+     "code": {
+      "maxLength": 400,
+      "minLength": 1,
+      "title": "Code",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "title": "InviteCodeIn",
+    "type": "object"
+   },
+   "InviteLinkIn": {
+    "properties": {
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "InviteLinkIn",
+    "type": "object"
+   },
+   "InviteOneIn": {
+    "properties": {
+     "email": {
+      "maxLength": 320,
+      "title": "Email",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email",
+     "reason"
+    ],
+    "title": "InviteOneIn",
+    "type": "object"
+   },
+   "InvitePreviewIn": {
+    "properties": {
+     "count": {
+      "maximum": 500.0,
+      "minimum": 1.0,
+      "title": "Count",
+      "type": "integer"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "maxLength": 32,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     }
+    },
+    "required": [
+     "count"
+    ],
+    "title": "InvitePreviewIn",
     "type": "object"
    },
    "Item": {
@@ -3170,10 +3500,12 @@
    "JournalIn": {
     "properties": {
      "field": {
+      "maxLength": 20000,
       "title": "Field",
       "type": "string"
      },
      "name": {
+      "maxLength": 300,
       "title": "Name",
       "type": "string"
      },
@@ -3234,6 +3566,7 @@
       "type": "string"
      },
      "status": {
+      "maxLength": 64,
       "title": "Status",
       "type": "string"
      }
@@ -3267,6 +3600,7 @@
    "ListingIn": {
     "properties": {
      "artifact_sha256": {
+      "maxLength": 512,
       "title": "Artifact Sha256",
       "type": "string"
      },
@@ -3275,12 +3609,14 @@
        "additionalProperties": true,
        "type": "object"
       },
+      "maxItems": 200,
       "minItems": 1,
       "title": "Assertions",
       "type": "array"
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
@@ -3314,42 +3650,51 @@
     "properties": {
      "abstract": {
       "default": "",
+      "maxLength": 20000,
       "title": "Abstract",
       "type": "string"
      },
      "content": {
       "default": "",
+      "maxLength": 5000000,
       "title": "Content",
       "type": "string"
      },
      "format": {
       "default": "markdown",
+      "maxLength": 64,
       "title": "Format",
       "type": "string"
      },
      "funding": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Funding",
       "type": "array"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "keywords": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Keywords",
       "type": "array"
      },
      "ledger_subject_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -3360,18 +3705,22 @@
      },
      "license": {
       "default": "CC-BY-4.0",
+      "maxLength": 64,
       "title": "License",
       "type": "string"
      },
      "references": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 10000,
       "title": "References",
       "type": "array"
      },
      "title": {
+      "maxLength": 300,
       "title": "Title",
       "type": "string"
      }
@@ -3387,8 +3736,10 @@
     "properties": {
      "roles": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Roles",
       "type": "array"
      }
@@ -3402,6 +3753,42 @@
    "MatchAnswersIn": {
     "description": "All optional: send only what changed.",
     "properties": {
+     "distance": {
+      "anyOf": [
+       {
+        "maximum": 5.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance"
+     },
+     "importance": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "enum": [
+          "low",
+          "normal",
+          "high"
+         ],
+         "type": "string"
+        },
+        "maxProperties": 40,
+        "propertyNames": {
+         "maxLength": 400
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Importance"
+     },
      "levels": {
       "anyOf": [
        {
@@ -3416,7 +3803,9 @@
         "propertyNames": {
          "enum": [
           "offers",
-          "wants"
+          "wants",
+          "importance",
+          "distance"
          ]
         },
         "type": "object"
@@ -3464,7 +3853,15 @@
    "MediatorIn": {
     "properties": {
      "mediator_id": {
+      "maxLength": 64,
+      "minLength": 1,
       "title": "Mediator Id",
+      "type": "string"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
       "type": "string"
      }
     },
@@ -3479,6 +3876,7 @@
      "abstract": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -3491,8 +3889,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -3505,8 +3905,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -3518,6 +3920,7 @@
      "license": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -3530,8 +3933,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 10000,
         "type": "array"
        },
        {
@@ -3543,6 +3948,7 @@
      "title": {
       "anyOf": [
        {
+        "maxLength": 300,
         "type": "string"
        },
        {
@@ -3564,6 +3970,7 @@
      },
      "condition": {
       "default": "both_sign_off",
+      "maxLength": 20000,
       "title": "Condition",
       "type": "string"
      },
@@ -3581,6 +3988,7 @@
      },
      "description": {
       "default": "",
+      "maxLength": 20000,
       "title": "Description",
       "type": "string"
      },
@@ -3655,22 +4063,27 @@
    "ModelIn": {
     "properties": {
      "label": {
+      "maxLength": 300,
       "title": "Label",
       "type": "string"
      },
      "provider": {
       "default": "fake",
+      "maxLength": 64,
       "title": "Provider",
       "type": "string"
      },
      "vendor": {
+      "maxLength": 20000,
       "title": "Vendor",
       "type": "string"
      },
      "vendor_domains": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Vendor Domains",
       "type": "array"
      },
@@ -3713,6 +4126,19 @@
     "title": "MutedWordIn",
     "type": "object"
    },
+   "NewFitIn": {
+    "properties": {
+     "wanted": {
+      "title": "Wanted",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "wanted"
+    ],
+    "title": "NewFitIn",
+    "type": "object"
+   },
    "NotePatch": {
     "properties": {
      "body": {
@@ -3730,6 +4156,7 @@
      "kind": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -3817,6 +4244,7 @@
       "type": "boolean"
      },
      "step": {
+      "maxLength": 64,
       "title": "Step",
       "type": "string"
      }
@@ -3856,6 +4284,7 @@
       "type": "array"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
@@ -3881,14 +4310,17 @@
    "OptIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "item_id": {
+      "maxLength": 128,
       "title": "Item Id",
       "type": "string"
      },
      "item_kind": {
+      "maxLength": 64,
       "title": "Item Kind",
       "type": "string"
      }
@@ -3932,6 +4364,7 @@
      },
      "kind": {
       "default": "startup",
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
@@ -3957,6 +4390,7 @@
      },
      "stage": {
       "default": "idea",
+      "maxLength": 20000,
       "title": "Stage",
       "type": "string"
      },
@@ -4071,6 +4505,7 @@
      "stage": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -4156,6 +4591,7 @@
      "user_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -4208,6 +4644,7 @@
       "type": "string"
      },
      "kind": {
+      "maxLength": 64,
       "pattern": "^(user|group)$",
       "title": "Kind",
       "type": "string"
@@ -4224,6 +4661,7 @@
     "properties": {
      "duration": {
       "description": "1h | 8h | 24h | forever | off",
+      "maxLength": 20000,
       "title": "Duration",
       "type": "string"
      }
@@ -4237,6 +4675,7 @@
    "PayloadIn": {
     "properties": {
      "payload_b64": {
+      "maxLength": 5000000,
       "title": "Payload B64",
       "type": "string"
      }
@@ -4270,6 +4709,7 @@
        ],
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Show Badges",
       "type": "array"
      }
@@ -4385,6 +4825,7 @@
     "properties": {
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
@@ -4404,12 +4845,14 @@
      },
      "name": {
       "default": "Monthly contribution",
+      "maxLength": 300,
       "title": "Name",
       "type": "string"
      },
      "payer_user_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -4484,6 +4927,7 @@
      "name": {
       "anyOf": [
        {
+        "maxLength": 300,
         "type": "string"
        },
        {
@@ -4495,6 +4939,7 @@
      "payer_user_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -4525,10 +4970,12 @@
     "properties": {
      "cycle": {
       "default": "monthly",
+      "maxLength": 20000,
       "title": "Cycle",
       "type": "string"
      },
      "plan": {
+      "maxLength": 64,
       "title": "Plan",
       "type": "string"
      }
@@ -4542,7 +4989,14 @@
    "PlanSetIn": {
     "properties": {
      "plan": {
+      "maxLength": 64,
       "title": "Plan",
+      "type": "string"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
       "type": "string"
      }
     },
@@ -4555,6 +5009,7 @@
    "PolicyIn": {
     "properties": {
      "ai_policy": {
+      "maxLength": 20000,
       "title": "Ai Policy",
       "type": "string"
      },
@@ -4633,12 +5088,14 @@
      },
      "target": {
       "default": "zenodo",
+      "maxLength": 20000,
       "title": "Target",
       "type": "string"
      },
      "version_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -4654,6 +5111,7 @@
    "PrescreenIn": {
     "properties": {
      "other_user_id": {
+      "maxLength": 128,
       "title": "Other User Id",
       "type": "string"
      },
@@ -4673,6 +5131,17 @@
    },
    "PrivacyIn": {
     "properties": {
+     "appear_in_search": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Appear In Search"
+     },
      "discoverable_by_email": {
       "anyOf": [
        {
@@ -4724,6 +5193,7 @@
    "ProgrammeIn": {
     "properties": {
      "arbiter_id": {
+      "maxLength": 128,
       "title": "Arbiter Id",
       "type": "string"
      },
@@ -4736,6 +5206,7 @@
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
@@ -4745,6 +5216,7 @@
       "type": "integer"
      },
      "domain": {
+      "maxLength": 20000,
       "title": "Domain",
       "type": "string"
      },
@@ -4767,6 +5239,7 @@
       "type": "string"
      },
      "owner_group_id": {
+      "maxLength": 128,
       "title": "Owner Group Id",
       "type": "string"
      },
@@ -4843,8 +5316,10 @@
     "properties": {
      "approved_providers": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Approved Providers",
       "type": "array"
      }
@@ -4870,6 +5345,7 @@
       "title": "Payout Address"
      },
      "pubkey": {
+      "maxLength": 512,
       "title": "Pubkey",
       "type": "string"
      }
@@ -4895,6 +5371,7 @@
     "properties": {
      "decoy": {
       "default": "",
+      "maxLength": 20000,
       "title": "Decoy",
       "type": "string"
      },
@@ -4944,6 +5421,7 @@
    "ReactIn": {
     "properties": {
      "value": {
+      "maxLength": 20000,
       "title": "Value",
       "type": "string"
      }
@@ -5034,6 +5512,7 @@
    "ReferIn": {
     "properties": {
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -5053,6 +5532,7 @@
        "unlisted",
        "private"
       ],
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -5143,6 +5623,7 @@
    "RoleIn": {
     "properties": {
      "role": {
+      "maxLength": 64,
       "title": "Role",
       "type": "string"
      }
@@ -5196,8 +5677,10 @@
     "properties": {
      "rules": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Rules",
       "type": "array"
      }
@@ -5211,6 +5694,7 @@
    "ScopeIn": {
     "properties": {
      "acceptance_exam_id": {
+      "maxLength": 128,
       "title": "Acceptance Exam Id",
       "type": "string"
      },
@@ -5220,6 +5704,7 @@
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
@@ -5228,6 +5713,7 @@
        "additionalProperties": true,
        "type": "object"
       },
+      "maxItems": 200,
       "title": "Milestones",
       "type": "array"
      },
@@ -5322,10 +5808,12 @@
     "properties": {
      "role": {
       "default": "member",
+      "maxLength": 64,
       "title": "Role",
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -5354,6 +5842,7 @@
    "SelectIn": {
     "properties": {
      "manuscript_id": {
+      "maxLength": 128,
       "title": "Manuscript Id",
       "type": "string"
      }
@@ -5389,6 +5878,26 @@
      "refresh_url"
     ],
     "title": "SellerAccountIn",
+    "type": "object"
+   },
+   "SendingIn": {
+    "properties": {
+     "held": {
+      "title": "Held",
+      "type": "boolean"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason",
+     "held"
+    ],
+    "title": "SendingIn",
     "type": "object"
    },
    "ShamirIn": {
@@ -5433,6 +5942,7 @@
      },
      "category": {
       "default": "account",
+      "maxLength": 64,
       "title": "Category",
       "type": "string"
      },
@@ -5477,6 +5987,7 @@
      "skill_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -5515,6 +6026,7 @@
    "SourceIn": {
     "properties": {
      "consent_basis": {
+      "maxLength": 20000,
       "title": "Consent Basis",
       "type": "string"
      },
@@ -5524,6 +6036,7 @@
       "type": "object"
      },
      "licence": {
+      "maxLength": 64,
       "title": "Licence",
       "type": "string"
      },
@@ -5552,12 +6065,14 @@
    "SplitIn": {
     "properties": {
      "mode": {
+      "maxLength": 64,
       "title": "Mode",
       "type": "string"
      },
      "payer_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -5590,6 +6105,7 @@
    "SponsorIn": {
     "properties": {
      "beneficiary_user_id": {
+      "maxLength": 128,
       "title": "Beneficiary User Id",
       "type": "string"
      },
@@ -5603,6 +6119,18 @@
      "max_monthly_minor"
     ],
     "title": "SponsorIn",
+    "type": "object"
+   },
+   "StaffReasonIn": {
+    "properties": {
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "title": "StaffReasonIn",
     "type": "object"
    },
    "StaffReplyIn": {
@@ -5633,6 +6161,7 @@
    "StatementIn": {
     "properties": {
      "scope_kind": {
+      "maxLength": 64,
       "title": "Scope Kind",
       "type": "string"
      },
@@ -5678,12 +6207,14 @@
    "StoryIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "manuscript_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -5695,6 +6226,7 @@
      "subject_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -5713,6 +6245,7 @@
    "StrikeIn": {
     "properties": {
      "candidate_id": {
+      "maxLength": 128,
       "title": "Candidate Id",
       "type": "string"
      }
@@ -5728,6 +6261,7 @@
      "authorship_rule": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -5776,8 +6310,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -5802,8 +6338,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -5867,6 +6405,7 @@
        "public",
        "unlisted"
       ],
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -5881,6 +6420,7 @@
     "properties": {
      "audience": {
       "default": "agora",
+      "maxLength": 64,
       "title": "Audience",
       "type": "string"
      },
@@ -5923,6 +6463,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -6012,6 +6553,7 @@
          },
          "type": "array"
         },
+        "maxProperties": 200,
         "type": "object"
        },
        {
@@ -6101,6 +6643,7 @@
      "instance_ref": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -6112,6 +6655,7 @@
      "main_ip": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -6122,6 +6666,7 @@
      },
      "status": {
       "default": "running",
+      "maxLength": 64,
       "title": "Status",
       "type": "string"
      }
@@ -6139,8 +6684,10 @@
      },
      "user_ids": {
       "items": {
+       "maxLength": 128,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "User Ids",
       "type": "array"
      }
@@ -6184,6 +6731,7 @@
    "TextIn": {
     "properties": {
      "text": {
+      "maxLength": 20000,
       "title": "Text",
       "type": "string"
      }
@@ -6251,6 +6799,7 @@
    "TickleIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -6306,6 +6855,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -6315,12 +6865,14 @@
       "title": "Group Id"
      },
      "item_kind": {
+      "maxLength": 64,
       "title": "Item Kind",
       "type": "string"
      },
      "ledger_subject_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -6335,6 +6887,7 @@
         "items": {
          "$ref": "#/components/schemas/OwnerIn"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -6371,6 +6924,7 @@
      },
      "visibility": {
       "default": "private",
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -6408,12 +6962,14 @@
    "TriageIn": {
     "properties": {
      "decision": {
+      "maxLength": 64,
       "title": "Decision",
       "type": "string"
      },
      "severity": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -6486,6 +7042,7 @@
    "UserRef": {
     "properties": {
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -6553,11 +7110,13 @@
    "VersionIn": {
     "properties": {
      "content": {
+      "maxLength": 5000000,
       "title": "Content",
       "type": "string"
      },
      "note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Note",
       "type": "string"
      }
@@ -6598,6 +7157,7 @@
     "properties": {
      "app_version": {
       "default": "",
+      "maxLength": 20000,
       "title": "App Version",
       "type": "string"
      },
@@ -6644,15 +7204,18 @@
       "items": {
        "type": "integer"
       },
+      "maxItems": 200,
       "title": "Days",
       "type": "array"
      },
      "end": {
+      "maxLength": 20000,
       "pattern": "^\\d{2}:\\d{2}$",
       "title": "End",
       "type": "string"
      },
      "start": {
+      "maxLength": 20000,
       "pattern": "^\\d{2}:\\d{2}$",
       "title": "Start",
       "type": "string"
@@ -6681,6 +7244,7 @@
      "topic": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -6734,6 +7298,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -6759,6 +7324,7 @@
      "target_user_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -6770,6 +7336,7 @@
      "topic": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -6837,8 +7404,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -6912,6 +7481,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -6950,6 +7520,7 @@
      "sha256": {
       "anyOf": [
        {
+        "maxLength": 512,
         "type": "string"
        },
        {
@@ -6978,6 +7549,7 @@
         "items": {
          "type": "number"
         },
+        "maxItems": 10000,
         "type": "array"
        },
        {
@@ -7045,6 +7617,7 @@
    "agora__modules__blindvalidation__router__LabIn": {
     "properties": {
      "lab_id": {
+      "maxLength": 128,
       "title": "Lab Id",
       "type": "string"
      }
@@ -7058,10 +7631,12 @@
    "agora__modules__blindvalidation__router__ResultIn": {
     "properties": {
      "payload_b64": {
+      "maxLength": 5000000,
       "title": "Payload B64",
       "type": "string"
      },
      "protocol_sha256": {
+      "maxLength": 512,
       "title": "Protocol Sha256",
       "type": "string"
      }
@@ -7077,11 +7652,13 @@
     "properties": {
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
      "field": {
       "default": "",
+      "maxLength": 20000,
       "title": "Field",
       "type": "string"
      },
@@ -7121,6 +7698,7 @@
      "bot_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -7132,6 +7710,7 @@
      "builtin_key": {
       "anyOf": [
        {
+        "maxLength": 512,
         "type": "string"
        },
        {
@@ -7171,6 +7750,7 @@
       "type": "string"
      },
      "category": {
+      "maxLength": 64,
       "title": "Category",
       "type": "string"
      },
@@ -7241,9 +7821,16 @@
    },
    "agora__modules__business__router__StaffIn": {
     "properties": {
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
+     },
      "status": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -7273,8 +7860,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -7296,13 +7885,16 @@
      },
      "label": {
       "default": "",
+      "maxLength": 300,
       "title": "Label",
       "type": "string"
      },
      "scopes": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Scopes",
       "type": "array"
      }
@@ -7333,12 +7925,14 @@
       "title": "Field"
      },
      "item_id": {
+      "maxLength": 128,
       "title": "Item Id",
       "type": "string"
      },
      "on": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -7349,6 +7943,7 @@
      },
      "purpose": {
       "default": "commercial",
+      "maxLength": 20000,
       "title": "Purpose",
       "type": "string"
      }
@@ -7430,6 +8025,7 @@
      },
      "target": {
       "default": "anyone",
+      "maxLength": 20000,
       "title": "Target",
       "type": "string"
      },
@@ -7466,6 +8062,7 @@
    "agora__modules__coopmodel__router__GroupIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      }
@@ -7483,6 +8080,7 @@
       "type": "integer"
      },
      "version_id": {
+      "maxLength": 128,
       "title": "Version Id",
       "type": "string"
      }
@@ -7497,6 +8095,7 @@
    "agora__modules__coopmodel__router__ProposalIn": {
     "properties": {
      "action": {
+      "maxLength": 64,
       "title": "Action",
       "type": "string"
      },
@@ -7521,6 +8120,7 @@
    "agora__modules__datafinder__router__CardIn": {
     "properties": {
      "access_terms": {
+      "maxLength": 20000,
       "title": "Access Terms",
       "type": "string"
      },
@@ -7546,10 +8146,12 @@
      },
      "rights_status": {
       "default": "unclear",
+      "maxLength": 64,
       "title": "Rights Status",
       "type": "string"
      },
      "size_bucket": {
+      "maxLength": 20000,
       "title": "Size Bucket",
       "type": "string"
      }
@@ -7571,6 +8173,7 @@
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
@@ -7630,6 +8233,7 @@
      "deliverable": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -7654,8 +8258,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -7707,6 +8313,7 @@
      "arbiter_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -7718,6 +8325,7 @@
      "buyer_group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -7729,6 +8337,7 @@
      "buyer_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -7751,11 +8360,13 @@
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
      "description": {
       "default": "",
+      "maxLength": 20000,
       "title": "Description",
       "type": "string"
      },
@@ -7774,6 +8385,7 @@
       "items": {
        "$ref": "#/components/schemas/MilestoneIn"
       },
+      "maxItems": 200,
       "minItems": 1,
       "title": "Milestones",
       "type": "array"
@@ -7781,6 +8393,7 @@
      "network": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -7791,15 +8404,18 @@
      },
      "purpose": {
       "default": "other",
+      "maxLength": 20000,
       "title": "Purpose",
       "type": "string"
      },
      "rail": {
       "default": "card",
+      "maxLength": 64,
       "title": "Rail",
       "type": "string"
      },
      "seller_id": {
+      "maxLength": 128,
       "title": "Seller Id",
       "type": "string"
      },
@@ -7833,13 +8449,19 @@
     "title": "DisputeIn",
     "type": "object"
    },
-   "agora__modules__escrow__router__ResolutionIn": {
+   "agora__modules__escrow__staff_routes__ResolutionIn": {
     "properties": {
      "buyer_bps": {
       "maximum": 10000.0,
       "minimum": 0.0,
       "title": "Buyer Bps",
       "type": "integer"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
      },
      "seller_bps": {
       "maximum": 10000.0,
@@ -7872,6 +8494,7 @@
     "properties": {
      "category": {
       "default": "skill",
+      "maxLength": 64,
       "title": "Category",
       "type": "string"
      },
@@ -7892,6 +8515,7 @@
       "type": "number"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
@@ -8051,6 +8675,7 @@
    "agora__modules__fieldverdict__router__VoteIn": {
     "properties": {
      "choice": {
+      "maxLength": 20000,
       "title": "Choice",
       "type": "string"
      }
@@ -8064,6 +8689,7 @@
    "agora__modules__folklore__router__ModerateIn": {
     "properties": {
      "action": {
+      "maxLength": 64,
       "title": "Action",
       "type": "string"
      }
@@ -8089,6 +8715,7 @@
    "agora__modules__folklore__router__VoteIn": {
     "properties": {
      "vote": {
+      "maxLength": 20000,
       "title": "Vote",
       "type": "string"
      }
@@ -8183,6 +8810,7 @@
      },
      "kind": {
       "default": "other",
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
@@ -8215,6 +8843,7 @@
      "question_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -8263,6 +8892,7 @@
      "digest": {
       "anyOf": [
        {
+        "maxLength": 512,
         "type": "string"
        },
        {
@@ -8278,6 +8908,7 @@
    "agora__modules__frontdesk__router__StaffIn": {
     "properties": {
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -8296,6 +8927,7 @@
       "type": "object"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      }
@@ -8316,6 +8948,7 @@
      },
      "description": {
       "default": "",
+      "maxLength": 20000,
       "title": "Description",
       "type": "string"
      },
@@ -8354,11 +8987,13 @@
       "type": "string"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "training_location": {
       "default": "group_workspace",
+      "maxLength": 20000,
       "title": "Training Location",
       "type": "string"
      }
@@ -8375,10 +9010,12 @@
     "properties": {
      "title": {
       "default": "expert",
+      "maxLength": 300,
       "title": "Title",
       "type": "string"
      },
      "user_id": {
+      "maxLength": 128,
       "title": "User Id",
       "type": "string"
      }
@@ -8394,6 +9031,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -8409,8 +9047,10 @@
      },
      "parties": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Parties",
       "type": "array"
      },
@@ -8420,10 +9060,12 @@
       "type": "string"
      },
      "subject_id": {
+      "maxLength": 128,
       "title": "Subject Id",
       "type": "string"
      },
      "subject_kind": {
+      "maxLength": 64,
       "title": "Subject Kind",
       "type": "string"
      }
@@ -8454,6 +9096,7 @@
    "agora__modules__governance__router__ProposeIn": {
     "properties": {
      "action": {
+      "maxLength": 64,
       "title": "Action",
       "type": "string"
      },
@@ -8512,6 +9155,7 @@
      },
      "note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Note",
       "type": "string"
      }
@@ -8522,6 +9166,7 @@
    "agora__modules__governance__router__VoteIn": {
     "properties": {
      "choice": {
+      "maxLength": 20000,
       "title": "Choice",
       "type": "string"
      }
@@ -8562,6 +9207,7 @@
       "type": "string"
      },
      "part": {
+      "maxLength": 20000,
       "title": "Part",
       "type": "string"
      }
@@ -8588,6 +9234,7 @@
     "properties": {
      "ai_policy": {
       "default": "humans_only",
+      "maxLength": 20000,
       "title": "Ai Policy",
       "type": "string"
      },
@@ -8783,6 +9430,7 @@
     "properties": {
      "kind": {
       "default": "rubric",
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
@@ -8805,6 +9453,7 @@
      },
      "rubric": {
       "default": "",
+      "maxLength": 20000,
       "title": "Rubric",
       "type": "string"
      },
@@ -8850,17 +9499,21 @@
     "properties": {
      "consent_providers": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Consent Providers",
       "type": "array"
      },
      "model_label": {
       "default": "",
+      "maxLength": 300,
       "title": "Model Label",
       "type": "string"
      },
      "provider": {
+      "maxLength": 64,
       "title": "Provider",
       "type": "string"
      }
@@ -8875,6 +9528,7 @@
    "agora__modules__humanhand__router__EntryIn": {
     "properties": {
      "category": {
+      "maxLength": 64,
       "title": "Category",
       "type": "string"
      },
@@ -8901,6 +9555,7 @@
      "user_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -8928,6 +9583,7 @@
      "sha256": {
       "anyOf": [
        {
+        "maxLength": 512,
         "type": "string"
        },
        {
@@ -8937,6 +9593,7 @@
       "title": "Sha256"
      },
      "type": {
+      "maxLength": 64,
       "title": "Type",
       "type": "string"
      }
@@ -8952,6 +9609,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9026,6 +9684,7 @@
      "arbiter_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9035,6 +9694,7 @@
       "title": "Arbiter Id"
      },
      "artifact_sha256": {
+      "maxLength": 512,
       "title": "Artifact Sha256",
       "type": "string"
      },
@@ -9059,13 +9719,16 @@
       "type": "integer"
      },
      "key_b64": {
+      "maxLength": 5000000,
       "title": "Key B64",
       "type": "string"
      },
      "release_agents": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "minItems": 2,
       "title": "Release Agents",
       "type": "array"
@@ -9132,6 +9795,7 @@
       "items": {
        "$ref": "#/components/schemas/ContributorIn"
       },
+      "maxItems": 10000,
       "title": "Contributors",
       "type": "array"
      },
@@ -9144,6 +9808,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9153,12 +9818,14 @@
       "title": "Group Id"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
      "ledger_subject_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9170,6 +9837,7 @@
      "ledger_subject_kind": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -9179,6 +9847,7 @@
       "title": "Ledger Subject Kind"
      },
      "license": {
+      "maxLength": 64,
       "title": "License",
       "type": "string"
      },
@@ -9208,6 +9877,7 @@
      },
      "visibility": {
       "default": "private",
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -9226,6 +9896,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9235,6 +9906,7 @@
       "title": "Group Id"
      },
      "visibility": {
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -9289,6 +9961,7 @@
      "expires_on": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -9310,6 +9983,7 @@
       "title": "Field Of Use"
      },
      "licence_key": {
+      "maxLength": 512,
       "title": "Licence Key",
       "type": "string"
      }
@@ -9323,11 +9997,13 @@
    "agora__modules__labrefs__router__ClaimIn": {
     "properties": {
      "evidence": {
+      "maxLength": 20000,
       "title": "Evidence",
       "type": "string"
      },
      "status": {
       "default": "former",
+      "maxLength": 64,
       "title": "Status",
       "type": "string"
      }
@@ -9430,8 +10106,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 10000,
         "type": "array"
        },
        {
@@ -9443,6 +10121,7 @@
      "change_note": {
       "anyOf": [
        {
+        "maxLength": 4000,
         "type": "string"
        },
        {
@@ -9473,10 +10152,12 @@
     "properties": {
      "note": {
       "default": "",
+      "maxLength": 4000,
       "title": "Note",
       "type": "string"
      },
      "verdict": {
+      "maxLength": 20000,
       "title": "Verdict",
       "type": "string"
      }
@@ -9509,6 +10190,7 @@
      "arbiter_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9519,10 +10201,12 @@
      },
      "ciphertext_location": {
       "default": "",
+      "maxLength": 20000,
       "title": "Ciphertext Location",
       "type": "string"
      },
      "key_b64": {
+      "maxLength": 5000000,
       "title": "Key B64",
       "type": "string"
      }
@@ -9536,6 +10220,7 @@
    "agora__modules__manyhands__router__JoinIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -9546,6 +10231,7 @@
       "type": "string"
      },
      "terms_hash": {
+      "maxLength": 512,
       "title": "Terms Hash",
       "type": "string"
      }
@@ -9562,6 +10248,7 @@
     "properties": {
      "authorship_rule": {
       "default": "alphabetical_by_lab",
+      "maxLength": 20000,
       "title": "Authorship Rule",
       "type": "string"
      },
@@ -9591,6 +10278,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9653,6 +10341,7 @@
        "additionalProperties": true,
        "type": "object"
       },
+      "maxItems": 10000,
       "title": "Data",
       "type": "array"
      },
@@ -9707,6 +10396,7 @@
      "group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -9717,8 +10407,10 @@
      },
      "offers": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Offers",
       "type": "array"
      },
@@ -9737,6 +10429,7 @@
      },
      "visibility": {
       "default": "targeted",
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -9750,6 +10443,7 @@
    "agora__modules__missingpiece__router__InviteIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      }
@@ -9769,6 +10463,7 @@
       "type": "string"
      },
      "response": {
+      "maxLength": 20000,
       "title": "Response",
       "type": "string"
      }
@@ -9790,6 +10485,7 @@
       "type": "array"
      },
      "outcome": {
+      "maxLength": 64,
       "title": "Outcome",
       "type": "string"
      },
@@ -9941,10 +10637,12 @@
       "type": "string"
      },
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
      "severity": {
+      "maxLength": 64,
       "title": "Severity",
       "type": "string"
      },
@@ -9981,6 +10679,7 @@
    "agora__modules__nearmiss__router__ResultIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -9999,6 +10698,7 @@
    "agora__modules__neutralground__router__ManifestIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -10022,10 +10722,12 @@
    "agora__modules__neutralground__router__OpenIn": {
     "properties": {
      "group_a_id": {
+      "maxLength": 128,
       "title": "Group A Id",
       "type": "string"
      },
      "group_b_id": {
+      "maxLength": 128,
       "title": "Group B Id",
       "type": "string"
      },
@@ -10096,10 +10798,12 @@
     "properties": {
      "app_version": {
       "default": "",
+      "maxLength": 20000,
       "title": "App Version",
       "type": "string"
      },
      "platform": {
+      "maxLength": 20000,
       "title": "Platform",
       "type": "string"
      },
@@ -10163,6 +10867,22 @@
       ],
       "title": "Kinds"
      },
+     "language": {
+      "anyOf": [
+       {
+        "enum": [
+         "en",
+         "fr"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "for the e-mail Agora sends the member",
+      "title": "Language"
+     },
      "push_include_body": {
       "anyOf": [
        {
@@ -10177,6 +10897,7 @@
      "quiet_end": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -10188,6 +10909,7 @@
      "quiet_start": {
       "anyOf": [
        {
+        "maxLength": 20000,
         "type": "string"
        },
        {
@@ -10199,6 +10921,7 @@
      "timezone": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -10389,6 +11112,7 @@
      },
      "urgency": {
       "default": "normal",
+      "maxLength": 20000,
       "title": "Urgency",
       "type": "string"
      }
@@ -10403,6 +11127,7 @@
    "agora__modules__passport__router__PrefsIn": {
     "properties": {
      "owner_display": {
+      "maxLength": 20000,
       "title": "Owner Display",
       "type": "string"
      }
@@ -10420,6 +11145,7 @@
        "additionalProperties": true,
        "type": "object"
       },
+      "maxItems": 200,
       "title": "Offers",
       "type": "array"
      }
@@ -10472,6 +11198,7 @@
       "type": "string"
      },
      "outcome": {
+      "maxLength": 64,
       "title": "Outcome",
       "type": "string"
      },
@@ -10589,6 +11316,7 @@
      "credit_group_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -10599,6 +11327,7 @@
      },
      "credit_type": {
       "default": "acknowledgement",
+      "maxLength": 64,
       "title": "Credit Type",
       "type": "string"
      },
@@ -10641,6 +11370,7 @@
       "type": "boolean"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
@@ -10837,8 +11567,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -10851,8 +11583,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -10865,8 +11599,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -10893,8 +11629,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -10907,8 +11645,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -10933,8 +11673,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -10986,11 +11728,13 @@
       "type": "integer"
      },
      "reviewer_id": {
+      "maxLength": 128,
       "title": "Reviewer Id",
       "type": "string"
      },
      "why": {
       "default": "",
+      "maxLength": 4000,
       "title": "Why",
       "type": "string"
      }
@@ -11006,6 +11750,7 @@
      "ip_record_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -11015,15 +11760,18 @@
       "title": "Ip Record Id"
      },
      "kind": {
+      "maxLength": 64,
       "title": "Kind",
       "type": "string"
      },
      "sha256": {
       "default": "",
+      "maxLength": 512,
       "title": "Sha256",
       "type": "string"
      },
      "url": {
+      "maxLength": 2000,
       "title": "Url",
       "type": "string"
      }
@@ -11067,6 +11815,7 @@
       "type": "boolean"
      },
      "recommendation": {
+      "maxLength": 20000,
       "title": "Recommendation",
       "type": "string"
      },
@@ -11561,6 +12310,7 @@
       "title": "Proposed Time"
      },
      "to_user_id": {
+      "maxLength": 128,
       "title": "To User Id",
       "type": "string"
      }
@@ -11574,6 +12324,7 @@
    "agora__modules__rosetta__router__FeedbackIn": {
     "properties": {
      "item_key": {
+      "maxLength": 512,
       "title": "Item Key",
       "type": "string"
      },
@@ -11602,6 +12353,7 @@
       "type": "object"
      },
      "template": {
+      "maxLength": 20000,
       "title": "Template",
       "type": "string"
      }
@@ -11615,6 +12367,7 @@
    "agora__modules__score__router__ManifestIn": {
     "properties": {
      "group_id": {
+      "maxLength": 128,
       "title": "Group Id",
       "type": "string"
      },
@@ -11640,21 +12393,26 @@
     "properties": {
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
      "data_group_id": {
+      "maxLength": 128,
       "title": "Data Group Id",
       "type": "string"
      },
      "metrics": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Metrics",
       "type": "array"
      },
      "model_group_id": {
+      "maxLength": 128,
       "title": "Model Group Id",
       "type": "string"
      },
@@ -11676,6 +12434,7 @@
      },
      "visibility": {
       "default": "parties",
+      "maxLength": 64,
       "title": "Visibility",
       "type": "string"
      }
@@ -11973,11 +12732,13 @@
    "agora__modules__settleit__router__CreateIn": {
     "properties": {
      "other_user_id": {
+      "maxLength": 128,
       "title": "Other User Id",
       "type": "string"
      },
      "source_kind": {
       "default": "none",
+      "maxLength": 64,
       "title": "Source Kind",
       "type": "string"
      },
@@ -12017,10 +12778,12 @@
      },
      "currency": {
       "default": "USD",
+      "maxLength": 64,
       "title": "Currency",
       "type": "string"
      },
      "lab_user_id": {
+      "maxLength": 128,
       "title": "Lab User Id",
       "type": "string"
      }
@@ -12036,6 +12799,7 @@
      "data_sha256": {
       "anyOf": [
        {
+        "maxLength": 512,
         "pattern": "^[0-9a-fA-F]{64}$",
         "type": "string"
        },
@@ -12052,6 +12816,7 @@
       "type": "string"
      },
      "outcome": {
+      "maxLength": 64,
       "title": "Outcome",
       "type": "string"
      }
@@ -12078,10 +12843,12 @@
    "agora__modules__signedskills__router__InstallIn": {
     "properties": {
      "target_id": {
+      "maxLength": 128,
       "title": "Target Id",
       "type": "string"
      },
      "target_kind": {
+      "maxLength": 64,
       "title": "Target Kind",
       "type": "string"
      }
@@ -12186,7 +12953,14 @@
    "agora__modules__surveys__router__ModerateIn": {
     "properties": {
      "action": {
+      "maxLength": 64,
       "title": "Action",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
       "type": "string"
      }
     },
@@ -12254,6 +13028,7 @@
    "agora__modules__surveys__router__ReviewIn": {
     "properties": {
      "decision": {
+      "maxLength": 64,
       "title": "Decision",
       "type": "string"
      },
@@ -12265,6 +13040,7 @@
      },
      "reason": {
       "default": "",
+      "maxLength": 4000,
       "title": "Reason",
       "type": "string"
      }
@@ -12321,6 +13097,7 @@
    "agora__modules__tally__router__RespondIn": {
     "properties": {
      "choice": {
+      "maxLength": 20000,
       "title": "Choice",
       "type": "string"
      },
@@ -12339,6 +13116,7 @@
      "outcome": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -12382,8 +13160,10 @@
       "anyOf": [
        {
         "items": {
+         "maxLength": 20000,
          "type": "string"
         },
+        "maxItems": 200,
         "type": "array"
        },
        {
@@ -12401,6 +13181,7 @@
      "parent_canon_id": {
       "anyOf": [
        {
+        "maxLength": 128,
         "type": "string"
        },
        {
@@ -12510,6 +13291,7 @@
       "type": "object"
      },
      "owner_group_id": {
+      "maxLength": 128,
       "title": "Owner Group Id",
       "type": "string"
      },
@@ -12579,11 +13361,12 @@
    "agora__modules__vault__router__EntryIn": {
     "properties": {
      "ciphertext": {
+      "maxLength": 5000000,
       "title": "Ciphertext",
       "type": "string"
      },
      "commit_alg": {
-      "default": "sha256",
+      "default": "hmac-sha256-salted/v2",
       "maxLength": 40,
       "title": "Commit Alg",
       "type": "string"
@@ -12703,6 +13486,7 @@
       "title": "Recipient Fingerprint"
      },
      "recipient_id": {
+      "maxLength": 128,
       "title": "Recipient Id",
       "type": "string"
      },
@@ -12768,6 +13552,12 @@
       ],
       "title": "Field Other"
      },
+     "homepage": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Homepage",
+      "type": "string"
+     },
      "lang": {
       "default": "en",
       "maxLength": 5,
@@ -12821,10 +13611,12 @@
      },
      "reason": {
       "default": "",
+      "maxLength": 4000,
       "title": "Reason",
       "type": "string"
      },
      "workspace_id": {
+      "maxLength": 128,
       "title": "Workspace Id",
       "type": "string"
      }
@@ -12840,6 +13632,7 @@
     "properties": {
      "label": {
       "default": "device",
+      "maxLength": 300,
       "title": "Label",
       "type": "string"
      }
@@ -12850,6 +13643,7 @@
    "agora__modules__workspaces__router__ConfirmIn": {
     "properties": {
      "confirm": {
+      "maxLength": 20000,
       "title": "Confirm",
       "type": "string"
      }
@@ -12866,6 +13660,7 @@
       "items": {
        "$ref": "#/components/schemas/AdminKey"
       },
+      "maxItems": 200,
       "title": "Admin Keys",
       "type": "array"
      },
@@ -12885,8 +13680,10 @@
       "default": [],
       "description": "Bundle ids (or 'recommended'); installs their listed tools",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Bundles",
       "type": "array"
      },
@@ -12894,8 +13691,10 @@
       "default": [],
       "description": "The group's fields; agora-install shows their bundles",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Fields",
       "type": "array"
      },
@@ -12905,12 +13704,14 @@
       "type": "integer"
      },
      "plan": {
+      "maxLength": 64,
       "title": "Plan",
       "type": "string"
      },
      "provider": {
       "anyOf": [
        {
+        "maxLength": 64,
         "type": "string"
        },
        {
@@ -12920,10 +13721,12 @@
       "title": "Provider"
      },
      "region": {
+      "maxLength": 64,
       "title": "Region",
       "type": "string"
      },
      "template": {
+      "maxLength": 64,
       "title": "Template",
       "type": "string"
      },
@@ -12933,8 +13736,10 @@
       ],
       "description": "Licence tiers allowed (default open source only)",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Tiers",
       "type": "array"
      },
@@ -12942,16 +13747,20 @@
       "default": [],
       "description": "Optional tools of the chosen bundles, ticked explicitly",
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Tools",
       "type": "array"
      },
      "upload_rules": {
       "default": [],
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
+      "maxItems": 200,
       "title": "Upload Rules",
       "type": "array"
      },
@@ -12974,6 +13783,7 @@
    "agora__modules__workspaces__router__KeyIn": {
     "properties": {
      "public_key": {
+      "maxLength": 512,
       "title": "Public Key",
       "type": "string"
      }
@@ -13027,6 +13837,58 @@
     "summary": "Readyz",
     "tags": [
      "meta"
+    ]
+   }
+  },
+  "/v1/account/admin/admission": {
+   "get": {
+    "description": "Mode, member count, limit and what is misconfigured. Counts only.",
+    "operationId": "admission_staff_v1_account_admin_admission_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Admission Staff V1 Account Admin Admission Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Admission Staff",
+    "tags": [
+     "account"
     ]
    }
   },
@@ -13164,9 +14026,71 @@
     ]
    }
   },
+  "/v1/account/admin/provisioning": {
+   "get": {
+    "description": "Members whose chat or feed account could not be set up yet (what the retry works through).",
+    "operationId": "list_provisioning_v1_account_admin_provisioning_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Provisioning V1 Account Admin Provisioning Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Provisioning",
+    "tags": [
+     "account"
+    ]
+   }
+  },
   "/v1/account/admin/provisioning/retry": {
    "post": {
-    "operationId": "retry_v1_account_admin_provisioning_retry_post",
+    "operationId": "retry_all_provisioning_v1_account_admin_provisioning_retry_post",
     "parameters": [
      {
       "in": "header",
@@ -13193,7 +14117,7 @@
          "additionalProperties": {
           "type": "integer"
          },
-         "title": "Response Retry V1 Account Admin Provisioning Retry Post",
+         "title": "Response Retry All Provisioning V1 Account Admin Provisioning Retry Post",
          "type": "object"
         }
        }
@@ -13211,7 +14135,68 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Retry",
+    "summary": "Retry All Provisioning",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/v1/account/admin/provisioning/{user_id}/retry": {
+   "post": {
+    "description": "Set up one member's missing accounts now. Accounts that already exist are kept (idempotent).",
+    "operationId": "retry_provisioning_v1_account_admin_provisioning__user_id__retry_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Retry Provisioning V1 Account Admin Provisioning  User Id  Retry Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Retry Provisioning",
     "tags": [
      "account"
     ]
@@ -13559,6 +14544,30 @@
     ]
    }
   },
+  "/v1/account/admission": {
+   "get": {
+    "description": "Public: can someone new join now? One word, no numbers.",
+    "operationId": "admission_state_v1_account_admission_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Admission State V1 Account Admission Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Admission State",
+    "tags": [
+     "account"
+    ]
+   }
+  },
   "/v1/account/confirm-adult": {
    "post": {
     "description": "Older clients. Reports the status derived from the birth-date check; never upgrades on a bare claim\n(409 when the age check is not done yet; use /confirm-age).",
@@ -13619,7 +14628,7 @@
   },
   "/v1/account/confirm-age": {
    "post": {
-    "description": "One-time age check at sign-up (agegate.py). Only the outcome is kept (age_checked, adult_confirmed), never\nthe date. Write-once: the same outcome again is answered as before; a different one is 409. Under 13: refused\nwith a neutral message, and a hashed marker blocks an immediate retry.",
+    "description": "One-time age check at sign-up (agegate.py). Only the outcome is kept (age_checked, adult_confirmed), never\nthe date. Write-once: the same outcome again is answered as before; a different one is 409. Under 13: refused\nwith a neutral message, and a hashed marker blocks an immediate retry.\nAdmission: 403 with `code` invite_required | invite_invalid | paused | full, 409 with terms_required |\nterms_changed, 429 after too many codes in a minute.",
     "operationId": "confirm_age_v1_account_confirm_age_post",
     "parameters": [
      {
@@ -14353,6 +15362,64 @@
     ]
    }
   },
+  "/v1/account/terms/accept": {
+   "post": {
+    "description": "A member accepts the current Terms and Privacy policy (asked once per version; nothing is blocked).",
+    "operationId": "accept_terms_v1_account_terms_accept_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AcceptTermsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Accept Terms",
+    "tags": [
+     "account"
+    ]
+   }
+  },
   "/v1/admin/health": {
    "get": {
     "operationId": "admin_health_v1_admin_health_get",
@@ -14692,6 +15759,75 @@
    }
   },
   "/v1/agents/budgets/{scope_type}/{scope_id}": {
+   "get": {
+    "description": "Admin: the AI limits of one member, group or the whole system, and what was used today and this month.",
+    "operationId": "read_budget_v1_agents_budgets__scope_type___scope_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "scope_type",
+      "required": true,
+      "schema": {
+       "enum": [
+        "owner",
+        "group",
+        "system"
+       ],
+       "title": "Scope Type",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "scope_id",
+      "required": true,
+      "schema": {
+       "title": "Scope Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Read Budget",
+    "tags": [
+     "agents"
+    ]
+   },
    "put": {
     "operationId": "put_budget_v1_agents_budgets__scope_type___scope_id__put",
     "parameters": [
@@ -17252,6 +18388,23 @@
      },
      {
       "in": "header",
+      "name": "if-none-match",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 100,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "If-None-Match"
+      }
+     },
+     {
+      "in": "header",
       "name": "authorization",
       "required": false,
       "schema": {
@@ -18880,6 +20033,76 @@
     ]
    }
   },
+  "/v1/business/admin/orgs": {
+   "get": {
+    "description": "Organisations for staff (their public page details), newest first.",
+    "operationId": "staff_orgs_v1_business_admin_orgs_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "show",
+      "required": false,
+      "schema": {
+       "default": "unverified",
+       "enum": [
+        "unverified",
+        "suspended",
+        "all"
+       ],
+       "title": "Show",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Staff Orgs V1 Business Admin Orgs Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Orgs",
+    "tags": [
+     "business"
+    ]
+   }
+  },
   "/v1/business/admin/orgs/{slug}/plan": {
    "post": {
     "operationId": "staff_plan_v1_business_admin_orgs__slug__plan_post",
@@ -19015,6 +20238,61 @@
      }
     },
     "summary": "Staff Status",
+    "tags": [
+     "business"
+    ]
+   }
+  },
+  "/v1/business/admin/plan-requests": {
+   "get": {
+    "description": "Plan changes waiting for an admin (setting the plan answers them).",
+    "operationId": "staff_plan_requests_v1_business_admin_plan_requests_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Staff Plan Requests V1 Business Admin Plan Requests Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Plan Requests",
     "tags": [
      "business"
     ]
@@ -22335,6 +23613,58 @@
      }
     },
     "summary": "Read All",
+    "tags": [
+     "chat"
+    ]
+   }
+  },
+  "/v1/chat/session": {
+   "post": {
+    "description": "The member's own chat key for the Agora phone app (session.py): {realm_url, email, user_id, api_key}.\n409 while the chat account is being set up, 503 when this server cannot hand out chat keys, 429 when rate-limited.",
+    "operationId": "chat_session_v1_chat_session_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Chat Session V1 Chat Session Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Chat Session",
     "tags": [
      "chat"
     ]
@@ -26648,6 +27978,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/StaffReasonIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {
@@ -26998,6 +28345,61 @@
     ]
    }
   },
+  "/v1/escrow/disputes/mine": {
+   "get": {
+    "description": "Open disputes staff named you to decide, with what you need to decide them.",
+    "operationId": "my_cases_v1_escrow_disputes_mine_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response My Cases V1 Escrow Disputes Mine Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Cases",
+    "tags": [
+     "escrow"
+    ]
+   }
+  },
   "/v1/escrow/disputes/{dispute_id}/apply-split": {
    "post": {
     "description": "Staff apply the money split decided through the governance ladder (mediation/arbitration outcome).",
@@ -27033,7 +28435,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/agora__modules__escrow__router__ResolutionIn"
+        "$ref": "#/components/schemas/agora__modules__escrow__staff_routes__ResolutionIn"
        }
       }
      },
@@ -27173,7 +28575,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/agora__modules__escrow__router__ResolutionIn"
+        "$ref": "#/components/schemas/agora__modules__escrow__staff_routes__ResolutionIn"
        }
       }
      },
@@ -27204,6 +28606,119 @@
      }
     },
     "summary": "Resolve",
+    "tags": [
+     "escrow"
+    ]
+   }
+  },
+  "/v1/escrow/staff/disputes/{dispute_id}": {
+   "get": {
+    "description": "Staff: one dispute with the statement its opener wrote for whoever decides it. Logged each time.",
+    "operationId": "staff_dispute_v1_escrow_staff_disputes__dispute_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dispute_id",
+      "required": true,
+      "schema": {
+       "title": "Dispute Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Dispute V1 Escrow Staff Disputes  Dispute Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Dispute",
+    "tags": [
+     "escrow"
+    ]
+   }
+  },
+  "/v1/escrow/staff/queue": {
+   "get": {
+    "description": "Staff: held fundings, open disputes and stopped payouts (ids, states and amounts; no member text).",
+    "operationId": "staff_queue_v1_escrow_staff_queue_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Queue V1 Escrow Staff Queue Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Queue",
     "tags": [
      "escrow"
     ]
@@ -27995,7 +29510,7 @@
   },
   "/v1/feed/bookmarks": {
    "get": {
-    "description": "Only the member sees their bookmarks; authors are not told.",
+    "description": "Only the member sees their bookmarks; authors are not told. Paging: pass `next_max_id` back as `max_id`\n(null = the end). `limit` 1-50, default 20.",
     "operationId": "bookmarks_v1_feed_bookmarks_get",
     "parameters": [
      {
@@ -28003,7 +29518,7 @@
       "name": "limit",
       "required": false,
       "schema": {
-       "default": 40,
+       "default": 20,
        "title": "Limit",
        "type": "integer"
       }
@@ -28434,6 +29949,60 @@
      "feed"
     ]
    },
+   "get": {
+    "operationId": "following_one_v1_feed_follow__user_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Following One",
+    "tags": [
+     "feed"
+    ]
+   },
    "post": {
     "operationId": "follow_v1_feed_follow__user_id__post",
     "parameters": [
@@ -28489,6 +30058,65 @@
     ]
    }
   },
+  "/v1/feed/following": {
+   "get": {
+    "description": "`?user_ids=a,b,c` (at most 100): `{following: {user_id: bool}}`, one feed-engine read for the whole batch.",
+    "operationId": "following_batch_v1_feed_following_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "user_ids",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 7000,
+       "title": "User Ids",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Following Batch",
+    "tags": [
+     "feed"
+    ]
+   }
+  },
   "/v1/feed/for-you": {
    "get": {
     "operationId": "for_you_v1_feed_for_you_get",
@@ -28501,6 +30129,22 @@
        "default": 40,
        "title": "Limit",
        "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "max_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Max Id"
       }
      },
      {
@@ -28717,7 +30361,7 @@
   },
   "/v1/feed/home": {
    "get": {
-    "description": "`feed_linked: false` (and no items) until the member connects their feed; the web shows \"Connect your feed\".",
+    "description": "`feed_linked: false` (and no items) until the member connects their feed; the web shows \"Connect your feed\".\nPaging: pass the previous answer's `next_max_id` as `max_id` (null = the end). `limit` 1-40.",
     "operationId": "home_v1_feed_home_get",
     "parameters": [
      {
@@ -29812,6 +31456,89 @@
     ]
    }
   },
+  "/v1/feed/users/{user_id}/posts": {
+   "get": {
+    "description": "One member's posts that the viewer may see, newest first. 404 (like a missing member) when the viewer may\nnot see that member. Paging as /home: `max_id` = previous `next_max_id`.",
+    "operationId": "user_posts_v1_feed_users__user_id__posts_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "max_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Max Id"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "User Posts",
+    "tags": [
+     "feed"
+    ]
+   }
+  },
   "/v1/fieldverdict/admin/fields/{field}/collect": {
    "post": {
     "operationId": "collect_v1_fieldverdict_admin_fields__field__collect_post",
@@ -29873,6 +31600,56 @@
    }
   },
   "/v1/fieldverdict/admin/models": {
+   "get": {
+    "description": "Admin: the models taking part and how many live questions each field has (never the question text).",
+    "operationId": "list_models_v1_fieldverdict_admin_models_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Models V1 Fieldverdict Admin Models Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Models",
+    "tags": [
+     "fieldverdict"
+    ]
+   },
    "post": {
     "operationId": "add_model_v1_fieldverdict_admin_models_post",
     "parameters": [
@@ -30497,6 +32274,68 @@
      }
     },
     "summary": "Maintenance",
+    "tags": [
+     "folklore"
+    ]
+   }
+  },
+  "/v1/folklore/admin/statements": {
+   "get": {
+    "description": "Entries that reports hid (or staff took down). Never who wrote or reported them.",
+    "operationId": "staff_statements_v1_folklore_admin_statements_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "default": "hidden",
+       "enum": [
+        "hidden",
+        "taken_down"
+       ],
+       "title": "Status",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Statements",
     "tags": [
      "folklore"
     ]
@@ -32789,6 +34628,131 @@
      }
     },
     "summary": "Report",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
+  "/v1/frontdesk/staff/desks": {
+   "get": {
+    "description": "Staff: desks waiting for an author check, reported ones, or ones taken down (public paper details only).",
+    "operationId": "staff_desks_v1_frontdesk_staff_desks_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "show",
+      "required": false,
+      "schema": {
+       "default": "unverified",
+       "enum": [
+        "unverified",
+        "reported",
+        "taken_down"
+       ],
+       "title": "Show",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Staff Desks V1 Frontdesk Staff Desks Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Desks",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
+  "/v1/frontdesk/staff/questions": {
+   "get": {
+    "description": "Staff: reported questions still showing on a desk page. Never who asked.",
+    "operationId": "staff_questions_v1_frontdesk_staff_questions_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Staff Questions V1 Frontdesk Staff Questions Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Questions",
     "tags": [
      "frontdesk"
     ]
@@ -47849,7 +49813,7 @@
   },
   "/v1/matching/answers": {
    "get": {
-    "description": "The member's own answers to the two matching questions (answers.py); `{enabled: false}` when switched off.",
+    "description": "The member's own answers to the matching questions (answers.py); `{enabled: false}` when switched off.",
     "operationId": "get_answers_v1_matching_answers_get",
     "parameters": [
      {
@@ -48175,6 +50139,294 @@
     ]
    }
   },
+  "/v1/matching/empty-state": {
+   "get": {
+    "description": "Why the member's list is empty and what they can do next, in words both apps show (emptystate.py).",
+    "operationId": "get_empty_state_v1_matching_empty_state_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "lang",
+      "required": false,
+      "schema": {
+       "default": "en",
+       "enum": [
+        "en",
+        "fr"
+       ],
+       "title": "Lang",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Empty State V1 Matching Empty State Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Empty State",
+    "tags": [
+     "matching"
+    ]
+   }
+  },
+  "/v1/matching/new-fit": {
+   "get": {
+    "description": "The member's own choice: tell them when new people fit (newfit.py); `{enabled: false}` when not offered.",
+    "operationId": "get_new_fit_v1_matching_new_fit_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get New Fit V1 Matching New Fit Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get New Fit",
+    "tags": [
+     "matching"
+    ]
+   },
+   "put": {
+    "operationId": "put_new_fit_v1_matching_new_fit_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewFitIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Put New Fit V1 Matching New Fit Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put New Fit",
+    "tags": [
+     "matching"
+    ]
+   }
+  },
+  "/v1/matching/recognition": {
+   "get": {
+    "description": "The member's own choice: may co-authors recognise them (recognition.py); `{enabled: false}` when not offered.",
+    "operationId": "get_recognition_v1_matching_recognition_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Recognition V1 Matching Recognition Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Recognition",
+    "tags": [
+     "matching"
+    ]
+   },
+   "put": {
+    "operationId": "put_recognition_v1_matching_recognition_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CoauthorRecognitionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Put Recognition V1 Matching Recognition Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Recognition",
+    "tags": [
+     "matching"
+    ]
+   }
+  },
   "/v1/matching/saved": {
    "get": {
     "operationId": "get_saved_v1_matching_saved_get",
@@ -48221,6 +50473,58 @@
      }
     },
     "summary": "Get Saved",
+    "tags": [
+     "matching"
+    ]
+   }
+  },
+  "/v1/matching/skips": {
+   "delete": {
+    "description": "Undo every skip that still counts. `restored`: how many people the member had skipped (their own count; not all\nof them can necessarily be suggested again, and nobody is told).",
+    "operationId": "unskip_everyone_v1_matching_skips_delete",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Unskip Everyone V1 Matching Skips Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unskip Everyone",
     "tags": [
      "matching"
     ]
@@ -48290,6 +50594,65 @@
    }
   },
   "/v1/matching/suggestions/{user_id}/save": {
+   "delete": {
+    "description": "Undo save. Always `{ok: true, saved: false}` (idempotent).",
+    "operationId": "unsave_suggestion_v1_matching_suggestions__user_id__save_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Unsave Suggestion V1 Matching Suggestions  User Id  Save Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unsave Suggestion",
+    "tags": [
+     "matching"
+    ]
+   },
    "post": {
     "operationId": "save_suggestion_v1_matching_suggestions__user_id__save_post",
     "parameters": [
@@ -48350,6 +50713,65 @@
    }
   },
   "/v1/matching/suggestions/{user_id}/skip": {
+   "delete": {
+    "description": "Undo skip. Always `{ok: true, skipped: false}` (idempotent; the other person is never told).",
+    "operationId": "unskip_suggestion_v1_matching_suggestions__user_id__skip_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Unskip Suggestion V1 Matching Suggestions  User Id  Skip Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unskip Suggestion",
+    "tags": [
+     "matching"
+    ]
+   },
    "post": {
     "operationId": "skip_suggestion_v1_matching_suggestions__user_id__skip_post",
     "parameters": [
@@ -50986,6 +53408,7 @@
   },
   "/v1/moderation/policy": {
    "get": {
+    "description": "`contact_email` is \"\" when no safety address is set; `contact_page` always works (a page of the web app).",
     "operationId": "policy_v1_moderation_policy_get",
     "responses": {
      "200": {
@@ -53391,6 +55814,54 @@
     ]
    }
   },
+  "/v1/notifications/mail-health": {
+   "get": {
+    "description": "Is member e-mail leaving Agora: relay state, how many messages wait after a failure, how many were given up.",
+    "operationId": "mail_health_v1_notifications_mail_health_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Mail Health",
+    "tags": [
+     "notifications"
+    ]
+   }
+  },
   "/v1/notifications/pause": {
    "delete": {
     "operationId": "resume_v1_notifications_pause_delete",
@@ -53438,7 +55909,7 @@
     ]
    },
    "post": {
-    "description": "Pause all notifications (push and e-mail digest; in-app items still collect). Security notices still arrive.",
+    "description": "Pause all notifications (push, e-mail notices and digest; in-app items still collect). Security notices still arrive.",
     "operationId": "pause_v1_notifications_pause_post",
     "parameters": [
      {
@@ -58351,7 +60822,7 @@
   },
   "/v1/payments/admin/webhooks/{row_id}/retry": {
    "post": {
-    "description": "Staff: retry a dead-lettered or held webhook after fixing its cause.",
+    "description": "Staff: retry a dead-lettered or held webhook after fixing its cause (its credit is applied at most once).",
     "operationId": "retry_webhook_v1_payments_admin_webhooks__row_id__retry_post",
     "parameters": [
      {
@@ -62121,6 +64592,54 @@
     "summary": "Get User Profile",
     "tags": [
      "profile"
+    ]
+   }
+  },
+  "/v1/publishing/admin/journals": {
+   "get": {
+    "description": "Admin: every journal with what still blocks its activation.",
+    "operationId": "list_journals_v1_publishing_admin_journals_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Journals",
+    "tags": [
+     "publishing"
     ]
    }
   },
@@ -66462,6 +68981,77 @@
      }
     },
     "summary": "Report Question",
+    "tags": [
+     "questions"
+    ]
+   }
+  },
+  "/v1/questions/{question_id}/save": {
+   "put": {
+    "description": "Save for later (`{on: true}`) or unsave (`{on: false}`). Private: no count, the author is never told.",
+    "operationId": "save_v1_questions__question_id__save_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "question_id",
+      "required": true,
+      "schema": {
+       "title": "Question Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OnIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Save V1 Questions  Question Id  Save Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save",
     "tags": [
      "questions"
     ]
@@ -73164,7 +75754,7 @@
   },
   "/v1/security/sign-out-everywhere": {
    "post": {
-    "description": "Ends every sign-in session and revokes AI connections, agent tokens and push registrations (audit N6).\nWorks while Keycloak is down too: its logout is queued and retried (\"sign_in\": \"queued\", \"ended\": null).",
+    "description": "Ends every sign-in session and revokes AI connections, agent tokens and push registrations (audit N6).\nWorks while Keycloak is down too: its logout is queued and retried (\"sign_in\": \"queued\", \"ended\": null).\n`message` / `still_open` / `complete` say honestly what could and could not be ended (show them to the member).",
     "operationId": "sign_out_everywhere_v1_security_sign_out_everywhere_post",
     "parameters": [
      {
@@ -75414,6 +78004,158 @@
     ]
    }
   },
+  "/v1/staffaudit/launch": {
+   "get": {
+    "description": "The funnel, day by day and by invite week, as ranges of five people. Counted once a day.",
+    "operationId": "launch_figures_v1_staffaudit_launch_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Launch Figures V1 Staffaudit Launch Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Launch Figures",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
+  "/v1/staffaudit/launch/export": {
+   "post": {
+    "description": "The figures as CSV. Written to the staff log.",
+    "operationId": "launch_export_v1_staffaudit_launch_export_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Launch Export",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
+  "/v1/staffaudit/launch/health": {
+   "get": {
+    "description": "What members may be feeling right now: failed set-ups, mail, deliveries, page errors, open reports and tickets.",
+    "operationId": "launch_health_v1_staffaudit_launch_health_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Launch Health V1 Staffaudit Launch Health Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Launch Health",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
   "/v1/staffaudit/log": {
    "get": {
     "operationId": "staff_log_v1_staffaudit_log_get",
@@ -75592,6 +78334,77 @@
     ]
    }
   },
+  "/v1/staffaudit/outbox/dead/items": {
+   "get": {
+    "description": "The dead rows of one kind, oldest first: id, age, attempts and error class, so one can be replayed. No payload\nand no key (a key can hold a member id).",
+    "operationId": "dead_items_v1_staffaudit_outbox_dead_items_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "kind",
+      "required": true,
+      "schema": {
+       "title": "Kind",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Dead Items V1 Staffaudit Outbox Dead Items Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dead Items",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
   "/v1/staffaudit/outbox/dead/{item_id}/replay": {
    "post": {
     "description": "Put one dead item back to pending (audited). Money kinds answer 409: quarantined.",
@@ -75648,6 +78461,58 @@
      }
     },
     "summary": "Replay Dead",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
+  "/v1/staffaudit/safety-checks": {
+   "get": {
+    "description": "How often a safety rule (blocks, age, contact, visibility) could not be evaluated and failed closed, by check\nname, in this process since it started. Names and counts only.",
+    "operationId": "safety_checks_v1_staffaudit_safety_checks_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Safety Checks V1 Staffaudit Safety Checks Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Safety Checks",
     "tags": [
      "staffaudit"
     ]
@@ -75743,6 +78608,175 @@
     ]
    }
   },
+  "/v1/support/crash": {
+   "post": {
+    "description": "The web app showed its error page. Anonymous on purpose: any sign-in sent along is ignored.",
+    "operationId": "crash_v1_support_crash_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CrashIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Crash V1 Support Crash Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Crash",
+    "tags": [
+     "support"
+    ]
+   }
+  },
+  "/v1/support/crashes": {
+   "get": {
+    "operationId": "crash_counts_v1_support_crashes_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 30,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Crash Counts V1 Support Crashes Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Crash Counts",
+    "tags": [
+     "support"
+    ]
+   }
+  },
+  "/v1/support/feedback": {
+   "post": {
+    "description": "\"How is Agora working for you?\": a ticket of its own topic in the staff queue (service.create_feedback).",
+    "operationId": "feedback_v1_support_feedback_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgoraFeedbackIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Feedback V1 Support Feedback Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Feedback",
+    "tags": [
+     "support"
+    ]
+   }
+  },
   "/v1/support/queue": {
    "get": {
     "operationId": "staff_queue_v1_support_queue_get",
@@ -75784,7 +78818,8 @@
           "bug",
           "feature",
           "privacy",
-          "other"
+          "other",
+          "feedback"
          ],
          "type": "string"
         },
@@ -75897,6 +78932,76 @@
      }
     },
     "summary": "Staff View",
+    "tags": [
+     "support"
+    ]
+   }
+  },
+  "/v1/support/queue/{ticket_id}/messages/{message_id}/resend": {
+   "post": {
+    "description": "Send an e-mailed reply again after it failed (409 when it did not). Same message, same Message-ID.",
+    "operationId": "staff_resend_v1_support_queue__ticket_id__messages__message_id__resend_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ticket_id",
+      "required": true,
+      "schema": {
+       "title": "Ticket Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "message_id",
+      "required": true,
+      "schema": {
+       "title": "Message Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Resend V1 Support Queue  Ticket Id  Messages  Message Id  Resend Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Resend",
     "tags": [
      "support"
     ]
@@ -76636,6 +79741,61 @@
      }
     },
     "summary": "Mine",
+    "tags": [
+     "surveys"
+    ]
+   }
+  },
+  "/v1/surveys/moderation/queue": {
+   "get": {
+    "description": "Staff: surveys members reported (paused ones first): the public survey text and a count, never who reported.",
+    "operationId": "reported_queue_v1_surveys_moderation_queue_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Reported Queue V1 Surveys Moderation Queue Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reported Queue",
     "tags": [
      "surveys"
     ]
@@ -82077,6 +85237,537 @@
     ]
    }
   },
+  "/v1/waitlist/admin/invites": {
+   "get": {
+    "description": "Everything the invite screen shows. Addresses are shortened; codes are never shown.",
+    "operationId": "list_invites_v1_waitlist_admin_invites_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "invited",
+          "joined",
+          "expired",
+          "waiting",
+          "unsure",
+          "refused",
+          "revoked"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Invites V1 Waitlist Admin Invites Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Invites",
+    "tags": [
+     "waitlist"
+    ]
+   }
+  },
+  "/v1/waitlist/admin/invites/batch": {
+   "post": {
+    "operationId": "batch_v1_waitlist_admin_invites_batch_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InviteBatchIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "integer"
+         },
+         "title": "Response Batch V1 Waitlist Admin Invites Batch Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Batch",
+    "tags": [
+     "waitlist"
+    ]
+   }
+  },
+  "/v1/waitlist/admin/invites/link": {
+   "post": {
+    "description": "A single-use link for staff to hand over. Shown once.",
+    "operationId": "link_v1_waitlist_admin_invites_link_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InviteLinkIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Link V1 Waitlist Admin Invites Link Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Link",
+    "tags": [
+     "waitlist"
+    ]
+   }
+  },
+  "/v1/waitlist/admin/invites/one": {
+   "post": {
+    "description": "Invite one confirmed waitlist address. Anyone else: 404, make a link instead.",
+    "operationId": "one_v1_waitlist_admin_invites_one_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InviteOneIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response One V1 Waitlist Admin Invites One Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "One",
+    "tags": [
+     "waitlist"
+    ]
+   }
+  },
+  "/v1/waitlist/admin/invites/preview": {
+   "post": {
+    "description": "How many people a batch would reach. Sends nothing.",
+    "operationId": "preview_v1_waitlist_admin_invites_preview_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InvitePreviewIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Preview V1 Waitlist Admin Invites Preview Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Preview",
+    "tags": [
+     "waitlist"
+    ]
+   }
+  },
+  "/v1/waitlist/admin/invites/{invite_id}/resend": {
+   "post": {
+    "operationId": "resend_v1_waitlist_admin_invites__invite_id__resend_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invite_id",
+      "required": true,
+      "schema": {
+       "title": "Invite Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Resend V1 Waitlist Admin Invites  Invite Id  Resend Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Resend",
+    "tags": [
+     "waitlist"
+    ]
+   }
+  },
+  "/v1/waitlist/admin/invites/{invite_id}/revoke": {
+   "post": {
+    "operationId": "revoke_v1_waitlist_admin_invites__invite_id__revoke_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invite_id",
+      "required": true,
+      "schema": {
+       "title": "Invite Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Revoke V1 Waitlist Admin Invites  Invite Id  Revoke Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Revoke",
+    "tags": [
+     "waitlist"
+    ]
+   }
+  },
+  "/v1/waitlist/admin/sending": {
+   "post": {
+    "description": "Hold the confirmation e-mails (sign-ups stay queued) or start them again.",
+    "operationId": "admin_sending_v1_waitlist_admin_sending_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SendingIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Admin Sending V1 Waitlist Admin Sending Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Admin Sending",
+    "tags": [
+     "waitlist"
+    ]
+   }
+  },
   "/v1/waitlist/admin/summary": {
    "get": {
     "description": "Counts only, still audited like export and erase (who looked at the waitlist, and when).",
@@ -82167,6 +85858,52 @@
      }
     },
     "summary": "Confirm",
+    "tags": [
+     "waitlist"
+    ]
+   }
+  },
+  "/v1/waitlist/invites/check": {
+   "post": {
+    "description": "For the invite page, before the person makes an account: ready | invalid | paused | full. Every code that\ndoes not work is \"invalid\". Nothing is used up.",
+    "operationId": "check_invite_v1_waitlist_invites_check_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InviteCodeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Check Invite V1 Waitlist Invites Check Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Check Invite",
     "tags": [
      "waitlist"
     ]

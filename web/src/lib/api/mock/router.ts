@@ -1,4 +1,6 @@
 /** In-memory mock of the Agora API + Mastodon timeline. State resets on page reload (or resetMock()). */
+import { mockEmptyState } from "./emptystate";
+import { config } from "@/lib/config";
 import { makeFixtures, type Fixtures } from "./fixtures";
 import type { Group } from "../groups";
 import { genericMock, resetGeneric } from "./generic";
@@ -8,7 +10,10 @@ import { resetVault, vaultMock } from "./vault";
 import { resetVaultBackup, vaultBackupMock } from "./vaultbackup";
 import { escrowMock, resetEscrow } from "./escrow";
 import { resetWave3, wave3Mock } from "./wave3";
+import { launchMock } from "./launch";
 import { staffauditMock } from "./staffaudit";
+import { resetStaffops, staffopsMock } from "./staffops";
+import { resetStaffqueues, staffqueuesMock } from "./staffqueues";
 import { FEED_RECONNECT_DETAIL, feedReconnectGate, feedlinkMock, resetFeedlink } from "./feedlink";
 import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
@@ -22,8 +27,9 @@ import { questionsMock, resetQuestions } from "./questions";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetWaitlist, waitlistMock } from "./waitlist";
+import { admit, doorCheck, doorMock, resetDoor, withDoor } from "./door";
 import { resetSafety, safetyMock } from "./safety";
-import { mockFeatures, resetFeatures } from "./features";
+import { mockAdmin, mockFeatures, resetFeatures } from "./features";
 import { chatMock, resetChat } from "./chat";
 import * as ob from "./onboarding";
 import { groupsJoinMock, resetGroupsJoin } from "./groupsjoin";
@@ -36,10 +42,18 @@ function initDb(): Fixtures {
   return ob.loadSaved<Fixtures>() ?? ob.asNewMember(makeFixtures());
 }
 let db: Fixtures = initDb();
+const freshAppeals = () => [
+  { id: "ap_1", action_id: "act_9", user_id: "u_lin", text: "The post was a quote from the paper, not an insult.", status: "open", decision_note: "" },
+];
+let staffAppeals = freshAppeals();
+let groupInterviews: { id: string; kind: string; conversation_id: string | null; jitsi_url: string; status: string; group_id: string;
+  newcomer_id: string; decision: string | null; other_display_name: null }[] = [];
 let savedMock: Fixtures["suggestions"] = [];
 let handledMock: Record<string, { s: Fixtures["suggestions"][number]; kind: "save" | "skip" }> = {};
 export function resetMock(): void {
   db = initDb();
+  staffAppeals = freshAppeals();
+  groupInterviews = [];
   savedMock = [];
   handledMock = {};
   resetGeneric();
@@ -50,6 +64,8 @@ export function resetMock(): void {
   resetVaultBackup();
   resetEscrow();
   resetWave3();
+  resetStaffops();
+  resetStaffqueues();
   resetFeedlink();
   resetBusiness();
   resetSurveys();
@@ -59,6 +75,7 @@ export function resetMock(): void {
   resetSecurity();
   resetSupport();
   resetWaitlist();
+  resetDoor();
   resetSafety();
   resetFeatures();
   resetChat();
@@ -81,17 +98,19 @@ const me = () => db.me.user_id;
 const onboardingState = () => ob.onboardingState(db);
 
 const routes: [string, RegExp, Handler][] = [
-  ["GET", /^\/account\/me$/, () => db.me],
+  ["GET", /^\/account\/me$/, () => withDoor(mockAdmin() ? { ...db.me, is_admin: true } : db.me)],
   ["GET", /^\/features$/, () => mockFeatures()],
   ["POST", /^\/account\/confirm-age$/, (_m, body) => {
     const b = (body as { birth_date?: string }).birth_date;
     const d = b ? new Date(`${b}T00:00:00Z`) : null;
     if (!d || Number.isNaN(d.getTime()) || d > new Date()) throw new MockError(400, "enter a real date of birth");
+    doorCheck(body as { invite_code?: string; terms_version?: string });
     const now = new Date();
     const age = now.getUTCFullYear() - d.getUTCFullYear()
       - (now.getUTCMonth() * 100 + now.getUTCDate() < d.getUTCMonth() * 100 + d.getUTCDate() ? 1 : 0);
-    if (age < 13) throw new MockError(403, "We can't create an Agora account for you right now.");
+    if (age < config.minAge) throw new MockError(403, "We can't create an Agora account for you right now.");
     db.me = { ...db.me, age_checked: true, adult_confirmed: age >= 18 };
+    admit();
     return { age_checked: true, adult_confirmed: age >= 18 };
   }],
   ["POST", /^\/account\/export$/, () => ({ user: db.me, profile: db.profiles[me()], requests: db.requests, exported_at: new Date().toISOString() })],
@@ -132,6 +151,18 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/matching\/saved$/, () => ({ items: savedMock })],
   ["GET", /^\/matching\/colleagues$/, () => ({ items: [] })],  // network ranker only: empty in the mock, as by default
   ["GET", /^\/matching\/answers$/, () => ({ enabled: false })],  // the matching questions are off by default
+  ["GET", /^\/matching\/recognition$/, () => ({ enabled: false })],  // the opt-out is not offered by default
+  ["GET", /^\/matching\/new-fit$/, () => ({ enabled: false })],  // the notice is not offered by default
+  ["GET", /^\/matching\/empty-state$/, (_m, _b, q) => mockEmptyState(q.lang === "fr" ? "fr" : "en", db.suggestions.length > 0,
+    Object.values(handledMock).filter((h) => h.kind === "skip").length)],
+  ["DELETE", /^\/matching\/skips$/, () => {
+    const back = Object.entries(handledMock).filter(([, h]) => h.kind === "skip");
+    for (const [id, h] of back) {
+      delete handledMock[id];
+      if (!db.suggestions.some((x) => x.user_id === id)) db.suggestions = [...db.suggestions, h.s];
+    }
+    return { ok: true, restored: back.length };
+  }],
   ["POST", /^\/matching\/suggestions\/([^/]+)\/(save|skip)$/, ([id, kind]) => {
     const s = db.suggestions.find((x) => x.user_id === id);
     if (s && id) handledMock[id] = { s, kind: kind as "save" | "skip" };
@@ -150,7 +181,9 @@ const routes: [string, RegExp, Handler][] = [
     }
     return kind === "save" ? { ok: true, saved: false } : { ok: true, skipped: false };
   }],
-  ["GET", /^\/matching\/collision\/current$/, () => (db.collision.opted_in ? db.collision : { opted_in: false, collision: null })],
+  // Like the server: no card for someone the member skipped.
+  ["GET", /^\/matching\/collision\/current$/, () => (!db.collision.opted_in ? { opted_in: false, collision: null }
+    : handledMock[db.collision.collision?.user_id ?? ""]?.kind === "skip" ? { ...db.collision, collision: null } : db.collision)],
   ["POST", /^\/matching\/collision\/(opt-in|opt-out)$/, ([which]) => {
     db.collision = { ...db.collision, opted_in: which === "opt-in" };
     return { opted_in: db.collision.opted_in };
@@ -186,14 +219,44 @@ const routes: [string, RegExp, Handler][] = [
     return { removed: true };
   }],
   ["GET", /^\/moderation\/blocks$/, () => db.blocks.map((b) => ({ blocked_id: b, created_at: new Date().toISOString() }))],
-  ["GET", /^\/moderation\/policy$/, () => ({ minimum_age: 13, summary: ["Agora is for people doing research and study together."], contact_email: "safety@agora.example" })],
+  ["GET", /^\/moderation\/policy$/, () => ({ minimum_age: 18, summary: ["Agora is for people doing research and study together."], contact_email: "", contact_page: "/contact" })],
   ["POST", /^\/moderation\/reports$/, (_m, body) => ({ id: "rep_new", status: "open", created_at: new Date().toISOString(), resolution: null, ...(body as object) })],
   ["GET", /^\/moderation\/queue$/, () => db.reports.filter((r) => r.status === "open")],
+  ["POST", /^\/moderation\/queue\/([^/]+)\/assign$/, ([id]) => {
+    const r = db.reports.find((x) => x.id === id) ?? notFound();
+    return Object.assign(r, { assigned_to: me() });
+  }],
+  ["POST", /^\/account\/admin\/users\/([^/]+)\/ban$/, ([id]) => ({ user_id: id, status: "awaiting_second", report_id: "rep_ban" })],
+  ["POST", /^\/avatars\/staff\/([^/]+)\/remove-photo$/, ([id]) => ({ user_id: id, removed: true })],
+  ["GET", /^\/reputation\/admin\/users\/([^/]+)\/credits$/, () => [
+    { id: "cr_1", amount: 5, requested: 5, source_event: "question.answer_accepted", source_id: "p1", reversal: false, reason: "", created_at: new Date(Date.now() - 86_400_000).toISOString() }]],
+  ["POST", /^\/reputation\/admin\/credits\/([^/]+)\/reverse$/, ([id], body) => ({ id: `${id}_rev`, amount: -5, requested: -5, source_event: "reversal", source_id: id, reversal: true,
+    reason: (body as { reason?: string }).reason ?? "", created_at: new Date().toISOString() })],
+  ["POST", /^\/reputation\/admin\/users\/([^/]+)\/review$/, (_m, body) => ({ rank_visibility: "public", under_review: (body as { value: boolean }).value, visibility_levels: [] })],
+  ["POST", /^\/profile\/persona\/([^/]+)\/verify-career$/, () => ({ ok: true })],
+  ["GET", /^\/moderation\/appeals$/, () => staffAppeals.filter((a) => a.status === "open")],
+  ["POST", /^\/moderation\/appeals\/([^/]+)\/decide$/, ([id], body) => {
+    const a = staffAppeals.find((x) => x.id === id) ?? notFound();
+    const b = body as { overturn: boolean; note?: string };
+    a.status = b.overturn ? "overturned" : "upheld";
+    a.decision_note = b.note ?? "";
+    return a;
+  }],
+  ["GET", /^\/moderation\/audit$/, () => [
+    { id: "au_2", actor_id: "u_mod", action: "report.resolve", subject_type: "report", subject_id: "rep_1", detail: null, created_at: new Date(Date.now() - 3_600_000).toISOString() },
+    { id: "au_1", actor_id: "u_mod", action: "report.assign", subject_type: "report", subject_id: "rep_1", detail: null, created_at: new Date(Date.now() - 7_200_000).toISOString() },
+  ]],
+  ["POST", /^\/moderation\/users\/([^/]+)\/unban$/, ([id]) => ({ user_id: id, status: "awaiting_second", report_id: "rep_unban" })],
   ["POST", /^\/moderation\/queue\/([^/]+)\/resolve$/, ([id], body) => {
     const r = db.reports.find((x) => x.id === id) ?? notFound();
     r.status = "resolved";
     r.resolution = (body as { action: string }).action;
     return r;
+  }],
+  ["POST", /^\/feed\/groups\/([^/]+)\/share-summary$/, (_m, body) => {
+    const text = String((body as { text?: string }).text ?? "").trim();
+    if (!text || text.length > 2000) throw new MockError(400, "summary must be 1-2000 characters");
+    return { status_id: "st_summary" };
   }],
   ["POST", /^\/feed\/posts\/([^/]+)\/discuss$/, () => ({ group_id: "g_bayes" })],
   ["POST", /^\/feed\/posts$/, (_m, body) => {
@@ -203,9 +266,25 @@ const routes: [string, RegExp, Handler][] = [
       throw new MockError((e as { status?: number }).status ?? 500, (e as Error).message);
     }
   }],
-  ["GET", /^\/requests\/interviews$/, () => (db.requests.some((r) => r.status === "accepted")
+  ["GET", /^\/requests\/interviews$/, () => [...(db.requests.some((r) => r.status === "accepted")
     ? [{ id: "iv1", kind: "pair", conversation_id: "dm:12,31,99", jitsi_url: "/meet/interview/iv1", status: "open",
-      other_display_name: "Ada Lovelace" }] : [])],
+      other_display_name: "Ada Lovelace" }] : []), ...groupInterviews]],
+  ["POST", /^\/requests\/group-interviews$/, (_m, body) => {
+    const b = body as { group_id: string; newcomer_id: string };
+    const open = groupInterviews.find((x) => x.group_id === b.group_id && x.newcomer_id === b.newcomer_id && x.status === "open");
+    if (open) return open; // like the API: one open interview per person and group
+    const iv = { id: `giv${groupInterviews.length + 1}`, kind: "group", conversation_id: `${900 + groupInterviews.length}`, jitsi_url: `/meet/interview/giv${groupInterviews.length + 1}`,
+      status: "open", group_id: b.group_id, newcomer_id: b.newcomer_id, decision: null as string | null, other_display_name: null };
+    groupInterviews.push(iv);
+    return iv;
+  }],
+  ["GET", /^\/requests\/group-interviews\/([^/]+)\/ratings$/, () => ({ yes: 2, no: 1 })],
+  ["POST", /^\/requests\/group-interviews\/([^/]+)\/decide$/, ([id], body) => {
+    const iv = groupInterviews.find((x) => x.id === id) ?? notFound();
+    iv.status = "closed";
+    iv.decision = (body as { admit: boolean }).admit ? "admitted" : "declined";
+    return iv;
+  }],
   ["POST", /^\/requests\/interviews\/([^/]+)\/rate$/, () => ({ ok: true })],
   ["GET", /^\/feed\/suggestions$/, () => db.feedSuggestions],
   ["GET", /^\/feed\/users\/([^/]+)\/posts$/, ([uid], _b, q) => userPostsMock(db, uid!, q, me())],
@@ -320,6 +399,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
       if (method !== "GET") ob.persist(db);
       return structuredClone(out) as T;
     } catch (e) {
+      if (e instanceof ApiError) throw e; // already whole (e.g. with a `code` beside the detail)
       if (e instanceof MockError) throw new ApiError(e.status, e.message);
       const status = (e as { status?: unknown }).status;
       if (typeof status === "number") throw new ApiError(status, (e as Error).message);
@@ -331,7 +411,9 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
     if (fs.status) throw new ApiError(fs.status, fs.error ?? "Error");
     return structuredClone(fs.out) as T;
   }
-  for (const special of [staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
+  const dm = doorMock(method, path, body, query ?? {});
+  if (dm.hit) return structuredClone(dm.out) as T;
+  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

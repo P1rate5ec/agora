@@ -11,6 +11,7 @@ from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.core.groups import groups_of
+from agora.fieldlimits import CODE, ID, ITEMS, Text
 
 from . import service
 from .models import ScoreProposal
@@ -22,18 +23,18 @@ Human = Annotated[Principal, Depends(require_human)]
 
 
 class ProposalIn(BaseModel):
-    model_group_id: str
-    data_group_id: str
+    model_group_id: str = Field(max_length=ID)
+    data_group_id: str = Field(max_length=ID)
     title: str = Field(min_length=1, max_length=200)
-    metrics: list[str]
+    metrics: list[Text] = Field(max_length=ITEMS)
     sheet_schema: dict
-    visibility: str = "parties"
+    visibility: str = Field("parties", max_length=CODE)
     price_minor: int = 0
-    currency: str = "USD"
+    currency: str = Field("USD", max_length=CODE)
 
 
 class ManifestIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
     items: list[dict] = Field(min_length=1, max_length=200)
 
 

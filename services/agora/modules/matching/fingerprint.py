@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session
 
 from agora.core import events
 from agora.core.embeddings import embed_one, tokenize
+from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import coauthor_index, deps, network
+from . import coauthor_index, deps, network, parts, recognition
 from .models import Fingerprint
 
 MAX_WORKS = 30
@@ -149,7 +150,15 @@ def refresh(db: Session, user_id: str) -> Fingerprint | None:
     fp.languages = _norm_list(profile.get("languages"))
     fp.career_stage = norm(profile.get("career_stage") or "")
     fp.n_works = len(works)
+    if fp.ready_at is None and fp.vector is not None and parts.substantial(parts.filled(profile, len(works))):
+        fp.ready_at = utcnow()  # once: from now on this member can be "new" to others (newfit.py)
     db.flush()
+    # Opted out of being recognised by co-authors: none are kept. Asked while holding the row, so an opt-out saved at
+    # the same moment is either seen here or erases what was just written (recognition.erase).
+    db.execute(select(Fingerprint.id).where(Fingerprint.user_id == user_id).with_for_update())
+    if recognition.opted_out(db, user_id):
+        fp.coauthors = []
+        db.flush()
     coauthor_index.sync(db, user_id, fp.coauthors)  # the indexed copy of the co-author list
     events.publish(db, "matching.fingerprint_updated", {"user_id": user_id})
     return fp

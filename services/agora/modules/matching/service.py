@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+from dataclasses import dataclass
 from datetime import timedelta
 
 from sqlalchemy import select
@@ -13,7 +14,7 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import answers, deps, evidence, network, ranking
+from . import answers, deps, evidence, network, ranking, recognition
 from .fingerprint import get_fingerprint, refresh
 from .models import Fingerprint, Outcome, Saved
 
@@ -27,7 +28,9 @@ def _active_humans(db: Session, ids: list[str]) -> dict[str, User]:
     rows = db.execute(
         select(User).where(User.id.in_(ids), User.status == "active", User.is_agent.is_(False))
     ).scalars()
-    return {u.id: u for u in rows}
+    users = {u.id: u for u in rows}
+    live = deps.reachable_ids(db, set(users))  # the one rule: age-held and never-checked accounts are not shown
+    return {k: u for k, u in users.items() if k in live}
 
 
 SKIP_DAYS_ENV = "AGORA_MATCHING_SKIP_DAYS"
@@ -41,13 +44,17 @@ def skip_days() -> int:
         return 90
 
 
-def _skipped_and_saved(db: Session, user_id: str) -> set[str]:
+def skipped_ids(db: Session, user_id: str) -> set[str]:
+    """People the member skipped within `skip_days()` (kept out of suggestions and the Collision card)."""
     since = utcnow() - timedelta(days=skip_days())
-    skipped = db.execute(
+    return set(db.execute(
         select(Outcome.other_id).where(Outcome.user_id == user_id, Outcome.kind == "skip", Outcome.created_at >= since)
-    ).scalars()
+    ).scalars())
+
+
+def _skipped_and_saved(db: Session, user_id: str) -> set[str]:
     saved = db.execute(select(Saved.other_id).where(Saved.user_id == user_id)).scalars()
-    return set(skipped) | set(saved)
+    return skipped_ids(db, user_id) | set(saved)
 
 
 def excluded_ids(db: Session, user_id: str) -> set[str]:
@@ -69,8 +76,14 @@ def _collision_partner(db: Session, user_id: str) -> set[str]:
     return set() if other is None else {other}
 
 
-def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats: dict, s: float) -> dict:
-    visible = deps.visible_profile(db, other.user_id, viewer.user_id)
+_UNSET: dict = {}
+
+
+def card(db: Session, viewer: Fingerprint, other: Fingerprint, user: User, feats: dict, s: float,
+         visible: dict | None = _UNSET) -> dict:
+    """`visible`: the other's profile as the viewer sees it, when the caller loaded it in a batch."""
+    if visible is _UNSET:
+        visible = deps.visible_profile(db, other.user_id, viewer.user_id)
     shown = ranking.shown_features(feats, visible)  # audit N4: never name what the viewer may not see
     fields = list((visible or {}).get("fields") or [])
     out = {
@@ -113,17 +126,59 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     return classic_suggestions(db, user_id, limit)
 
 
+@dataclass(frozen=True)
+class Ranked:
+    """The order Discover shows, without the cards. `pool`: how many people the rules let the ranker order for this
+    member; `related`: those with anything in common with the viewer (text above the model's floor, or co-authors)."""
+
+    order: list[str]
+    pool: int
+    related: set[str]
+
+
+def ranked(db: Session, user_id: str, limit: int = 10) -> Ranked:
+    """The people `suggestions(db, user_id, limit)` shows, in the same order: the same retrieval, rules and ranker (one
+    code path). Builds no cards and counts nothing (no exposure): for callers that are not showing a list."""
+    if network.enabled():
+        got = network.shelves(db, user_id, limit, count=False)
+        if got is not None:
+            order = [uid for uid, shelf in got.picks if shelf != "known_colleague"]  # fill-ins, not fits
+            return Ranked(order, got.pool, {uid for uid, shelf in got.picks
+                                            if shelf == "periphery_contact" or _above_floor(got.ranked[uid][2])})
+    _viewer, scored = _classic(db, user_id, limit)
+    return Ranked([o.user_id for _s, o, _u, _f in scored[:limit]], len(scored),
+                  {o.user_id for _s, o, _u, f in scored if f["sim"] > 0.0 or f["coauthors"] > 0.0})
+
+
+def _above_floor(sim: float) -> bool:
+    return ranking.calibrate(sim, ranking.sim_floor()) > 0.0
+
+
 def classic_suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
     """The classic ranking (also the network ranker's fail-safe fallback, network.py)."""
-    viewer = get_fingerprint(db, user_id) or refresh(db, user_id)
-    if viewer is None or not viewer.vector:
-        return []  # cold start: nothing to match on until the profile or works exist
     # Hold the viewer's row for the whole call: the session's identity map keeps only weak references, so without it
     # every per-candidate age/teen check (deps.teen_pair_allowed, visible_profile) loaded the viewer again (~80 user
     # queries per call in the 2026-12-16 load test).
     me = db.get(User, user_id)
+    viewer, scored = _classic(db, user_id, limit)
+    if viewer is None:
+        return []
+    top = scored[:limit]
+    seen_as = deps.visible_profiles(db, {o.user_id for _s, o, _u, _f in top}, user_id)  # one batch for the cards
+    cards = [card(db, viewer, o, u, f, s, seen_as.get(o.user_id)) for s, o, u, f in top]
+    del me  # (kept alive until here on purpose, see above)
+    return cards
+
+
+def _classic(db: Session, user_id: str,
+             limit: int) -> tuple[Fingerprint | None, list[tuple[float, Fingerprint, User, dict]]]:
+    """The viewer's fingerprint and everyone the classic ranker scored for them, best first."""
+    viewer = get_fingerprint(db, user_id) or refresh(db, user_id)
+    if viewer is None or not viewer.vector:
+        return None, []  # cold start: nothing to match on until the profile or works exist
+    me = db.get(User, user_id)  # held for the whole call (classic_suggestions says why)
     excluded = excluded_ids(db, user_id)
-    w = ranking.get_weights(db)
+    w = ranking.dialled(ranking.get_weights(db), answers.distance_of(db, user_id))
     scored: list[tuple[float, Fingerprint, User, dict]] = []
     seen: set[str] = set()
     batch = limit * POOL_FACTOR + 10
@@ -139,9 +194,31 @@ def classic_suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict
         if len(pool) < k:
             break  # nobody left to look at
     scored.sort(key=lambda t: (-t[0], t[1].user_id))
-    cards = [card(db, viewer, o, u, f, s) for s, o, u, f in scored[:limit]]
-    del me  # (kept alive until here on purpose, see above)
-    return cards
+    del me
+    return viewer, scored
+
+
+class PairRules:
+    """The per-pair rules of a suggestion list, loaded once per request: blocks either way, open requests, the rule
+    for younger members (per pair only for a younger/adult pair). Same answers as the per-pair deps calls."""
+
+    def __init__(self, db: Session, user_id: str, candidates: set[str]) -> None:
+        self.db, self.user_id = db, user_id
+        self.blocked = deps.blocked_ids(db, user_id)
+        self.pending = deps.pending_with(db, user_id)
+        self.minors = deps.minor_ids(db, candidates | {user_id})
+        # Blocks come from the batch (moderation.api.blocked_ids: either direction) unless is_blocked was replaced.
+        self.per_pair = not deps.own(deps.is_blocked)
+
+    def ok(self, other_id: str) -> bool:
+        if other_id in self.blocked or deps.is_blocked(self.db, self.user_id, other_id) if self.per_pair \
+                else other_id in self.blocked:
+            return False
+        if (other_id in self.pending) if self.pending is not None else deps.has_pending(self.db, self.user_id, other_id):
+            return False
+        if self.minors is not None and (other_id in self.minors) == (self.user_id in self.minors):
+            return True  # same age class: the younger-member rule has nothing to say
+        return bool(deps.teen_pair_allowed(self.db, self.user_id, other_id))
 
 
 def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, float]],
@@ -149,19 +226,22 @@ def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, fl
     """Score the candidates that pass every per-pair rule."""
     user_id = viewer.user_id
     users = _active_humans(db, [fp.user_id for fp, _ in pool])
+    rules = PairRules(db, user_id, set(users))  # one batch for the pool, no query per candidate
+    co = {o.user_id for o, _ in pool if o.user_id in users and (o.coauthors or [])}
+    seen_as = deps.visible_profiles(db, co, user_id) if co else {}
+    hidden = recognition.opted_out_ids(db) if co and viewer.coauthors else set()
     out = []
     for other, sim in pool:
         user = users.get(other.user_id)
         if user is None or not ranking.pair_allowed(viewer, other):
             continue
-        if deps.is_blocked(db, user_id, other.user_id) or deps.has_pending(db, user_id, other.user_id):
-            continue
-        if not deps.teen_pair_allowed(db, user_id, other.user_id):  # adults and younger members meet through groups
+        if not rules.ok(other.user_id):  # blocks, open requests; adults and younger members meet through groups
             continue
         feats = ranking.features(viewer, other, sim)
-        if feats["coauthors"] and not ranking.is_shown(deps.visible_profile(db, other.user_id, user_id)):
-            # Audit P2-5: the place in the list must not reveal co-authors of someone the viewer may see nothing of.
-            feats = {**feats, "coauthors": 0.0, "_n_coauthors": 0}
+        if feats["coauthors"] and (not ranking.is_shown(seen_as.get(other.user_id)) or hidden & {user_id, other.user_id}):
+            # Audit P2-5: the place in the list must not reveal co-authors of someone the viewer may see nothing of,
+            # nor of someone who opted out of being recognised by co-authors.
+            feats = recognition.without_coauthors(feats)
         out.append((ranking.score(feats, w), other, user, feats))
     return out
 
@@ -170,7 +250,10 @@ def pair_features(db: Session, user_id: str, other_id: str) -> dict:
     a, b = get_fingerprint(db, user_id), get_fingerprint(db, other_id)
     if a is None or b is None:
         return {}
-    return ranking.public_features(ranking.features(a, b))
+    feats = ranking.features(a, b)
+    if feats["coauthors"] and recognition.opted_out(db, user_id, other_id):
+        feats = recognition.without_coauthors(feats)
+    return ranking.public_features(feats)
 
 
 def record_outcome(db: Session, user_id: str, other_id: str, kind: str) -> Outcome:
@@ -230,6 +313,15 @@ def unskip(db: Session, user_id: str, other_id: str) -> bool:
     return bool(rows)
 
 
+def unskip_all(db: Session, user_id: str) -> int:
+    """Undo every skip that still keeps someone out of the member's list (older ones stay as history). Returns how many
+    people the member had skipped: their own count, not how many of them can still be suggested."""
+    ids = skipped_ids(db, user_id)
+    for other_id in ids:
+        unskip(db, user_id, other_id)
+    return len(ids)
+
+
 def saved_list(db: Session, user_id: str) -> list[dict]:
     rows = db.execute(
         select(Saved).where(Saved.user_id == user_id).order_by(Saved.created_at.desc())
@@ -248,6 +340,8 @@ def saved_list(db: Session, user_id: str) -> list[dict]:
         other = get_fingerprint(db, r.other_id)
         if viewer is not None and other is not None:
             feats = ranking.features(viewer, other)
+            if feats["coauthors"] and recognition.opted_out(db, user_id, r.other_id):
+                feats = recognition.without_coauthors(feats)
             item["why"] = ranking.why_line(viewer, other, feats, visible)
         out.append(item)
     return out
@@ -270,6 +364,8 @@ def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, 
       typed, so a query can never confirm a hidden attribute.
     - "matching" (default without a viewer): the fingerprint built from every field the member lets matching use;
       for queries the system builds from the asker's own profile (suggestions), like /matching/suggestions.
+    Members who turned "appear in search" off are never returned, whoever asks and whatever the basis: this is the one
+    text lookup every caller (search, bots, agents, other modules) goes through. /matching/suggestions is separate.
     The `why` line names only what `viewer_id` may see (no viewer: the public view)."""
     text = (text or "").strip()
     if not text:
@@ -283,9 +379,10 @@ def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, 
         where=[Fingerprint.user_id.not_in(excluded)] if excluded else [],
     )
     users = _active_humans(db, [fp.user_id for fp, _ in pool])
+    findable = deps.searchable_ids(db, set(users))
     out = []
     for fp, sim in pool:
-        if fp.user_id not in users or sim <= 0 or not _search_allowed(db, viewer_id, fp.user_id):
+        if fp.user_id not in findable or sim <= 0 or not _search_allowed(db, viewer_id, fp.user_id):
             continue
         t = ranking.visible_terms(deps.visible_profile(db, fp.user_id, viewer_id))
         hits = [m for m in sorted(t["methods"] | t["topics"]) if qtoks & set(tokenize(m))]

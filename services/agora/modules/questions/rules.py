@@ -59,6 +59,8 @@ class Viewer:
     flairs: dict[str, Any] = field(default_factory=dict)
     shadow_index: dict[str, list[QuestionPost]] | None = None  # shadow.py: this viewer's shadowed posts by question
     _status: dict[str, str] = field(default_factory=dict)
+    cards: dict[str, dict[str, Any]] = field(default_factory=dict)  # prefetched author cards (profile.api.visible_cards)
+    _my_connections: set[str] | None = None
 
     @classmethod
     def load(cls, db: Session, user_id: str) -> Viewer:
@@ -67,20 +69,72 @@ class Viewer:
         return cls(db=db, user_id=user_id, blocked=set(mod.blocked_ids(db, user_id)),
                    muted=set(mod.muted_ids(db, user_id)), words=list(mod.muted_words(db, user_id)))
 
+    # ---------------------------------------------------------------- batch prefetch (lists: no query per row)
+    def prefetch(self, author_ids: Any, cards: bool = False) -> None:
+        """Load the per-author facts for many authors at once: account status, reachability and age class (and, with
+        `cards`, the author cards and rank flair the list shows). Later per-author calls read these caches."""
+        ids = {a for a in author_ids if a and a != self.user_id}
+        new = {a for a in ids if a not in self._status}
+        if new:
+            from agora.modules.moderation import api as mod
+
+            found = dict(self.db.execute(select(User.id, User.status).where(User.id.in_(new))).all())
+            live = set(mod.reachable_ids(self.db, new)) if hasattr(mod, "reachable_ids") else None
+            minors = set(mod.minor_ids(self.db, new | ({self.user_id} - set(self._minor)))) \
+                if hasattr(mod, "minor_ids") else None
+            for a in new:
+                self._status[a] = found.get(a, "deleted")
+                if live is not None:
+                    self._status[f"reach:{a}"] = "yes" if a in live else "no"
+                if minors is not None:
+                    self._minor[a] = a in minors
+            if minors is not None and self.user_id not in self._minor:
+                self._minor[self.user_id] = self.user_id in minors
+        if not cards:
+            return
+        need = {a for a in ids | {self.user_id} if a not in self.cards}
+        if need:
+            from agora.modules.profile import api as prof
+
+            fn = getattr(prof, "visible_cards", None)
+            if fn is not None:
+                got = fn(self.db, need, self.user_id, ("career_stage", "fields"))
+                for a in need:
+                    self.cards[a] = got.get(a) or {}
+        want = [a for a in ids | {self.user_id} if a not in self.flairs]
+        if want:
+            try:
+                from agora.modules.reputation import api as rep
+
+                self.flairs.update(rep.flair_for(self.db, want, self.user_id))  # type: ignore[attr-defined]
+            except (ImportError, AttributeError):
+                self.flairs.update(dict.fromkeys(want))
+
     # ---------------------------------------------------------------- per-author facts
     def author_active(self, author_id: str | None, anonymous: bool = False) -> bool:
         """Review L10: an ANONYMOUS item stays up when its author deactivates (a deactivation that made anonymous
-        posts vanish at the same moment would link them to the account). Banned, suspended and deleted authors'
-        content goes for everyone else, anonymous or not."""
+        posts vanish at the same moment would link them to the account); the same for an age hold. Banned, suspended
+        and deleted authors' content goes for everyone else, anonymous or not; named content also goes while the
+        author may not be reached (moderation.api.is_reachable: deactivated, held, never checked)."""
         if not author_id:
             return False
         if author_id not in self._status:
             u = self.db.get(User, author_id)
             self._status[author_id] = u.status if u else "deleted"
         status = self._status[author_id]
-        if anonymous and status == "deactivated":
-            return True
-        return status not in GONE
+        if anonymous:  # an age hold or a reset age check must not unmask anonymous posts either
+            return status not in GONE or status == "deactivated"
+        return status not in GONE and self._reachable(author_id)
+
+    def _reachable(self, author_id: str) -> bool:
+        """moderation.api.is_reachable: named content of an age-held or never-checked account is shown to no one."""
+        key = f"reach:{author_id}"
+        if key not in self._status:
+            from agora.modules.moderation import api as mod
+
+            fn = getattr(mod, "is_reachable", None)
+            self._status[key] = "yes" if fn is None or fn(self.db, author_id) else "no"
+        return self._status[key] == "yes"
 
     def _is_minor(self, user_id: str) -> bool:
         if user_id not in self._minor:
@@ -105,6 +159,14 @@ class Viewer:
 
             self._teen[author_id] = bool(mod.teen_pair_allowed(self.db, self.user_id, author_id))
         return self._teen[author_id]
+
+    def connected_to(self, author_id: str) -> bool:
+        """The viewer and the author are connected (one read of the viewer's own connections per request)."""
+        if self._my_connections is None:
+            from agora.modules.requests import api as req
+
+            self._my_connections = set(req.connections_of(self.db, self.user_id))
+        return author_id in self._my_connections
 
     def connections(self, author_id: str) -> set[str]:
         if author_id not in self._connections:
@@ -174,7 +236,7 @@ class Viewer:
         if q.audience == "group":
             return self.in_group(q.group_id)
         if q.audience == "connections":
-            return bool(q.author_id) and self.user_id in self.connections(q.author_id or "")
+            return bool(q.author_id) and self.connected_to(q.author_id or "")
         return True
 
     def sees_question(self, q: Question, for_list: bool = False) -> bool:
@@ -246,9 +308,14 @@ def author_card(db: Session, viewer: Viewer, author_id: str | None, anonymous: b
     mine = author_id == viewer.user_id
     if anonymous and not mine:
         return {"user_id": None, "display_name": "Anonymous member", "anonymous": True, "mine": False}
+    cached = viewer.cards.get(author_id)
+    if cached:  # prefetched for a list (Viewer.prefetch): no query per row
+        out = {"user_id": author_id, "display_name": cached.get("display_name") or "", "anonymous": anonymous,
+               "mine": mine}
+        out.update({k: cached[k] for k in ("career_stage", "fields") if k in cached})
+        return out
     u = db.get(User, author_id)
-    out: dict[str, Any] = {"user_id": author_id, "display_name": u.display_name if u else "", "anonymous": anonymous,
-                           "mine": mine}
+    out = {"user_id": author_id, "display_name": u.display_name if u else "", "anonymous": anonymous, "mine": mine}
     from agora.modules.profile import api as prof
 
     p = prof.visible_profile(db, author_id, viewer.user_id)

@@ -1,0 +1,18 @@
+[Unit]
+Description=Agora: delete web access logs before they are 14 days old
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/agora/infra/caddy/log-cleanup.sh
+User=root
+Nice=10
+# Hardening: it asks Docker where the volume is and may write below Docker's volume folder only.
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/docker/volumes
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX

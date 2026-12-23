@@ -181,7 +181,8 @@ def test_suspended_community_disappears(client, db, make_user):
     assert [x["id"] for x in listing(client, reader)] == [q["id"]]
 
 
-def test_owner_hand_off_and_teen_admin_rule(client, db, make_user):
+def test_owner_hand_off_and_teen_admin_rule(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     owner, _ = live(client, make_user)
     kid, adult = teen(make_user), make_user()
     join(client, kid)
@@ -218,7 +219,8 @@ def test_radiants_events(client, db, make_user):
     assert status == [{"target_kind": "post", "target_id": anon, "status": "removed", "removed_by": "community"}]
 
 
-def test_teen_communities_not_counted_for_adults(client, db, make_user):
+def test_teen_communities_not_counted_for_adults(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     live(client, make_user)
     kid, adult = teen(make_user), make_user()
     ask(client, kid, title="Secret teen question about kelp homework", community="kelp-lab")

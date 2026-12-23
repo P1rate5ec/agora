@@ -12,6 +12,31 @@ vi.mock("@/lib/auth/AuthProvider", () => ({ useAuth: () => ({ signOut }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/settings", useSearchParams: () => new URLSearchParams() }));
 beforeEach(() => { setMockMode(true); resetMock(); signOut.mockReset(); });
 
+describe("PrivacyCheckup: people search switch", () => {
+  it("lets a member leave people search, and saves it", async () => {
+    render(<PrivacyCheckup />);
+    await userEvent.click(screen.getByRole("button", { name: /Run privacy checkup/ }));
+    await screen.findByText("Step 1 of 5: Your profile");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    const sw = screen.getByLabelText("Show me in people search");
+    expect(sw).toBeChecked();
+    await userEvent.click(sw);
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    expect((await privacy.get()).appear_in_search).toBe(false);
+  });
+
+  it("leaves the switch out when the server does not offer it", async () => {
+    vi.spyOn(privacy, "get").mockResolvedValue({ discoverable_by_email: false, search_engine_indexing: false, show_online_status: true, read_receipts: true });
+    render(<PrivacyCheckup />);
+    await userEvent.click(screen.getByRole("button", { name: /Run privacy checkup/ }));
+    await screen.findByText("Step 1 of 5: Your profile");
+    await userEvent.click(screen.getByRole("button", { name: "Next" }));
+    expect(screen.getByLabelText("Let search engines show my public profile")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Show me in people search")).toBeNull();
+    vi.restoreAllMocks();
+  });
+});
+
 describe("PrivacyCheckup", () => {
   it("is one row that opens five steps in a sheet, with links and saved toggles", async () => {
     render(<PrivacyCheckup />);

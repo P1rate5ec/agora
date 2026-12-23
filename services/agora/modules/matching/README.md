@@ -92,10 +92,10 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
 - In this mode `fingerprint.refresh` reads co-authors from every verified work (classic: the newest 30). After
   switching modes, rebuild fingerprints (`api.reindex_stale` only rebuilds on an `INDEX_VERSION` change, so bump it
   when this becomes the default).
-- Not yet: the "people you already publish with" row in the mobile app (web Discover shows it), Missing
-  Volume shelf, new onboarding questions (see the design doc).
+- Not yet: the "people you already publish with" row in the mobile app (web Discover shows it), example
+  cards, a needs index, the matching questions in the mobile app (see the design doc).
 
-### Further switches (all OFF by default, all network mode only; measurements in `docs/matching-redesign.md`)
+### Further switches (all OFF by default, network mode only unless noted; measurements in `docs/matching-redesign.md`)
 - **Co-author index** (`coauthor_index.py`, table `matching_coauthor_keys`: one row per member and co-author key,
   with the key as written and its normalised form, both indexed). Written with every fingerprint whatever the
   switch says, deleted with it; the migration fills it from the existing fingerprints and
@@ -105,7 +105,9 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
   re-ordered with the other person's view mixed in at half weight: on the text shelf, where the viewer stands
   among that person's 50 nearest members (one vector query per person); on the network shelf, the share of that
   person's whole co-author weight the viewer accounts for (needs the co-author index; without it that shelf keeps
-  its order). Nobody is added or removed, nothing is stored, and the other view is never returned. Turn it on
+  its order). `AGORA_MATCHING_VECTOR_INDEX=on` asks the text shelf's 30 questions in one query through an HNSW index
+  (migration `c4e8a2d7f9b1`, Postgres only): 25 ms instead of 1.6 s at 20,000 members. The index is on the expression
+  `vector::halfvec(dim)`, so no other query can use it and every other list stays exact. Nobody is added or removed, nothing is stored, and the other view is never returned. Turn it on
   together with the index: measured without it, accuracy does not move.
 - **Exposure cap** (`exposure.py`, `AGORA_MATCHING_EXPOSURE_CAP=<n>`, 0 = off, suggested 20). A person who was
   already in n members' lists this ISO week waits behind everyone who was not; they still appear when a list
@@ -116,8 +118,16 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
 - **People you already publish with** (`colleagues.py`, `GET /colleagues`). The people the ranker sets aside, as
   their own list: recognised from known author keys in either direction, same hard rules as a suggestion except
   goals and languages, never a person the viewer may see nothing of, empty for a viewer without a known identity
-  and in classic mode. Open question in `colleagues.py`: a member whose account name their co-authors would not
-  recognise is linked to their record by this list (and by the existing `known_colleague` label).
+  and in classic mode. A member whose account name their co-authors would not
+  recognise is linked to their record by this list (and by the `known_colleague` label) unless they opt out (next).
+- **Opt-out from being recognised by co-authors** (`recognition.py`, `AGORA_MATCHING_RECOGNITION=on`, table
+  `matching_recognition`, both rankers). A member who opts out is, for everybody else, a stranger with the same text:
+  no "you share N co-authors", no `periphery_contact` / `known_colleague` label, no evidence line, not in anybody's
+  colleagues list, and no co-author signal in any order or stored outcome. Their co-author keys are erased from the
+  fingerprint and the index; `fingerprint.refresh` and `coauthor_index.rebuild` never write them again, and the
+  rankers also ignore any that were left. It works both ways: they get the classic ranking without co-authors and an
+  empty colleagues list. A stored opt-out holds whatever the switch says. Not covered: text similarity still
+  includes their works, and conflict-of-interest checks in other modules read `integrations.api.coauthor_keys`.
 - **Missing Volume shelf** (`missing.py`, `AGORA_MATCHING_MISSING_VOLUME=on`). One place in five (3rd, 8th, ...)
   goes to a person with a need and offer fit in either direction: every word of an offer (a method, or an `offers`
   answer) is among the other person's need words (their open questions, or a `wants` answer), and the seeker does
@@ -126,12 +136,52 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
 - **Card evidence** (`evidence.py`, `AGORA_MATCHING_EVIDENCE=on`, both rankers). Each card gets `evidence`: up to 4
   `{kind, text}` reasons (`coauthors`, `methods`, `offers`, `wants`, `topics`, `fields`). Same fail-closed rules as
   the `why` line; an answer to the matching questions is named only at level `shown`.
-- **Matching questions** (`answers.py`, `AGORA_MATCHING_QUESTIONS=on`, table `matching_answers`). Two optional
-  questions, `offers` ("What could you help someone with?") and `wants` ("What are you looking for?"), up to 8
-  answers of 80 characters each, moderated. Each list has a level chosen by the member: `shown` (used and may be
+- **Matching questions** (`answers.py`, `AGORA_MATCHING_QUESTIONS=on`, table `matching_answers`, both rankers).
+  Optional questions: `offers` ("What could you help someone with?") and `wants` ("What are you looking for?"), up to 8
+  answers of 80 characters each, moderated; `importance` per wish (`low` / `normal` / `high`: orders the Missing Volume
+  shelf); and `distance`, 1 (my own field) to 5 (as far as possible), 3 = no preference: moves the member's own list
+  only (network: the text part of both shelves; classic: multiplies the cross-field weight). Each has a level chosen by the member: `shown` (used and may be
   named on cards), `matching` (default: used, never shown or named), `off` (kept, not used). Read only by the
-  Missing Volume shelf and card evidence; never embedded, never sent to a language model; in the data export
+  Missing Volume shelf, card evidence and (`distance`) the two rankers; asked on Discover and in an optional
+  onboarding part on web; never embedded, never sent to a language model; in the data export
   (`answers`) and deleted with the account.
+
+## The notice "new people fit your work" (`newfit.py`, `AGORA_MATCHING_NEW_FIT=on`, off by default)
+A member may ask to be told when new people fit (table `matching_new_fit`: the choice and three times, never who was
+found; starts off for everyone). Job `matching.new_fit` (hourly) gives each of them one look a week.
+- New: `Fingerprint.ready_at` (set once, when the profile first has a field, topic or paper and at least 3 of the parts
+  in `parts.py`) is later than the member's last notice and their last `GET /suggestions`, and at most 8 weeks ago.
+- Fit: `service.ranked`, the order Discover would show now, from the same code path (no copied rules, no exposure
+  counted; `known_colleague` fill-ins left out). Strong: a place, never a similarity number: in the first 10 AND in the
+  best quarter of everyone ranked for this member, with something in common. So with fewer than 12 people to rank
+  nobody is told anything yet.
+- At least 3 strong new people, else nothing is said and they are counted with later ones. One person who joined is
+  never announced: the look is on the member's own weekly day whatever came of the last one, the notice holds a number
+  only (`data: {count}`), and Discover marks nobody as new.
+- Kind `matching.new_fit`: normal notification settings, pause (the look waits), quiet hours, unsubscribe; turning the
+  notice off drops one that is queued (`notifications/sendcheck.py`). E-mail once `email` is on for the kind.
+- A run stops after `RUN_SECONDS` (60); who is left comes first in the next one. Cost at 5,000 made-up members: `docs/matching-redesign.md`, section 11.
+
+## Empty list (`emptystate.py`, words in `emptytexts.py`; always on)
+`GET /empty-state` says why there is nobody to show: `profile_hidden`, `profile_thin`, `more_people`, `few_members` (under
+20 matchable members), `all_seen`, `no_fit`; then facts and next steps, in English or French. About other people it only
+ever says "not many" or "fewer than five" (which nobody at all is too), counted without looking at blocks, so the
+answer does not change when somebody blocks the member. Numbers are the member's own skips and saves.
+
+## Test seeding (`devseed.py`, `devseed_data.py`; TEST DEPLOYMENTS ONLY)
+`python -m agora.modules.matching.devseed --accounts a,b,c,d,e[,...] [--dry-run | --remove] [--state PATH]` writes a
+synthetic, deterministic research community (invented `synthetic:A0001` author keys, templated titles, no real people
+or papers) for 5 to 12 EXISTING test accounts, through `profile.service.apply`, `integrations.service.connect/sync` (an
+in-process fake OpenAlex client; verified works under a synthetic ORCID iD in an unissued range) and
+`matching.api.refresh_fingerprint`. The first account is the viewer; roles and the expected result are in
+`devseed_data.py` (colleague set aside, two-shared-co-author member first on the network shelf, same-topic member on
+the text shelf, unrelated member low). Refuses unless `AGORA_ALLOW_DEV_SEED=1` and (not production, or
+`AGORA_TEST_DEPLOYMENT=1`, which `infra/deploy/test-server/setup.sh` writes); only accounts whose e-mail name starts
+with `e2e-`, `weblive-`, `tester`, `persona-`, with no ORCID iD, works or connections of their own. `--remove` restores the
+snapshot taken on the first run (profile, ORCID iD, fingerprint presence), kept in the database (`matching_devseed_state`)
+so any container can undo it (`--state` only imports a file from an older version), gives back the syncs the seed
+counted, and drops Collisions of seeded accounts made since the seed with their notifications. Events and chat/feed
+mirror jobs the writes caused are not undone. Walk: `infra/deploy/test-server/e2e.sh matching-network`.
 
 Names (audit B9, matching side): cards, the saved list and Collision of the Week show `service.shown_name(visible)`,
 the `display_name` of the profile as the viewer may see it ("Member" when unknown or absent), never `User.display_name`
@@ -143,9 +193,18 @@ directly. The remaining gap is in `profile.service.filtered` (a hidden name fall
   (AI agents get an empty list; with the network ranker each item also has `shelf`)
 - `GET /colleagues?limit=10` -> `{items: [...]}`: same card shape with `shelf: "known_colleague"`; network ranker
   only, otherwise always empty (`colleagues.py`)
-- `GET /answers` -> the member's own `{enabled, offers, wants, levels: {offers, wants}, limits}` (`{enabled: false}`
-  when `AGORA_MATCHING_QUESTIONS` is off); `PUT /answers` `{offers?, wants?, levels?}` (humans only; 404 when off,
+- `GET /recognition` -> the member's own `{enabled, recognised}` (`{enabled: false}` when not offered);
+  `PUT /recognition` `{recognised}` (humans only; 404 when not offered and nothing to undo)
+- `GET /answers` -> the member's own `{enabled, offers, wants, importance, distance, levels, limits}` (`{enabled: false}`
+  when `AGORA_MATCHING_QUESTIONS` is off); `PUT /answers` `{offers?, wants?, importance?, distance?, levels?}` (humans only; 404 when off,
   400 when moderation refuses the text). Nobody can read another member's answers through any route.
+- `GET /empty-state?lang=en|fr` (humans only) -> `{reason, title, text, facts: [{kind, text, count?}], steps: [{kind, label,
+  hint, path, count?, field?, parts?: [{key, label, path}]}], new_fit}`. `path` is a page of the web app; steps without one
+  are actions: `undo_skips` (`DELETE /skips`), `new_fit_notice` (`PUT /new-fit`), `show_more` / `check_again` (load the
+  suggestions again). Clients leave out kinds they do not know.
+- `GET /new-fit` -> `{enabled, wanted}` (`{enabled: false}` when not offered); `PUT /new-fit` `{wanted}` (humans only; 404
+  when not offered)
+- `DELETE /skips` -> `{ok: true, restored}`: undo every skip that still counts (`restored`: how many the member had)
 - `POST /suggestions/{user_id}/save` | `/skip` (humans only; 400 self, 404 unknown/blocked)
 - `DELETE /suggestions/{user_id}/save` -> `{ok: true, saved: false}` (undo save; records `unsave`) and
   `DELETE /suggestions/{user_id}/skip` -> `{ok: true, skipped: false}` (undo skip: deletes the pair's skip outcomes, so
@@ -165,12 +224,20 @@ ISO week; a pair never repeats (`pair_key` unique). Stores rows in `matching_col
 Scheduling is not wired here: a worker/cron should call it weekly (e.g. Monday 09:00 UTC).
 
 ## `api.py`
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `suggestion_times(db)`: member ids, counts and times, never content.
+
 - `refresh_fingerprint(db, user_id) -> None`
 - `fingerprint_vector(db, user_id) -> list[float] | None`
 - `similarity(db, a, b) -> float` (cosine, 0.0 if either missing)
-- `search_people(db, text, exclude_user_ids=(), limit=20, viewer_id=None) -> list[{user_id, score, why}]` (active humans only;
+- `search_people(db, text, exclude_user_ids=(), limit=20, viewer_id=None) -> list[{user_id, score, why}]` (active humans only, never
+  members who turned "appear in search" off, and nobody when that setting cannot be read;
   callers must still apply their own block checks for the asker)
 - `fields_of(db, user_id) -> set[str]` (lower-cased labels)
+- `recognised_by_coauthors(db, user_id) -> bool`: False = do not tell anyone they share a co-author or paper with them
+- `coauthor_conflict(db, candidate_id, other_ids, label) -> str | None`: the co-author part of a conflict-of-interest
+  check. A shared co-author always counts; it is named only when both people allow being recognised by co-authors, else
+  (and when the record cannot be read) the reason is "could not be confirmed as independent of <label>"
+- `new_fit_wanted(db, user_id) -> bool`: is the new-people notice on now (asked by notifications before sending one)
 - `export_user_data(db, user_id) -> dict`, `delete_user_data(db, user_id)`
 
 ## Events
@@ -200,3 +267,9 @@ Published: `matching.fingerprint_updated` {user_id}, `matching.collision_created
 
 ## Measuring match quality
 The held-out co-author evaluation harness lives in `evaluation/` (never mounted as routes). See `docs/matching-evaluation.md`. Matching quality has not been measured on real data yet.
+
+## Lists in batches
+Suggestions load the per-pair rules once per request (`service.PairRules`: blocks either way, open requests via
+`requests.api.pending_with`, age class via `moderation.api.minor_ids`) and the cards' visible profiles in one batch
+(`deps.visible_profiles` -> `profile.api.visible_cards`). A helper replaced in `deps` (tests) is asked per member instead.
+The network ranker (`AGORA_MATCHING_RANKER=network`, off by default) still checks per pair.

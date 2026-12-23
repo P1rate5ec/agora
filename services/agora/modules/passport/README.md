@@ -30,6 +30,7 @@ Postgres, write lock on SQLite; tested with threads on SQLite, Postgres path unv
 
 ## api.py
 - `record_test(db, agent_id, test_kind, name, result, evidence_ref="", agent_version="") -> str`
+- `agent_id_for_user(db, user_id) -> str | None`: the agent id (bring-your-own or built-in) whose own User row is `user_id`; None for humans, unknown or ambiguous ids. Escrow uses it to find the acting agent's allowance.
 - `authorize_spend(db, agent_id, amount_minor, purpose, counterparty_id, approval_id=None) -> {"allowed","reason","needs_human","spend_id"?,"approval_id"?}`
   Allowed calls RESERVE the amount: call `release_spend(db, spend_id) -> bool` if the deal falls through. After the owner approves
   the spend approval, call again with `approval_id` and the same amount/purpose/counterparty (single use).

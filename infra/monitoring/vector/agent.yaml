@@ -56,7 +56,7 @@ transforms:
   api_access:
     type: filter
     inputs: [redact]
-    condition: 'starts_with(string!(.service), "api") && match(string!(.message), r"rid=\S+ [A-Z]+ \S+ \d{3} ")'
+    condition: "starts_with(string!(.service), \"api\") && match(string!(.message), r'rid=\\S+ [A-Z]+ \\S+ \\d{3} ')"
   api_access_parsed:
     type: remap
     inputs: [api_access]
@@ -77,7 +77,7 @@ transforms:
   payments_mismatch_lines:
     type: filter
     inputs: [redact]
-    condition: 'match(string!(.message), r"payments webhook (amount differs|currency mismatch)")'
+    condition: "match(string!(.message), r'payments webhook (amount differs|currency mismatch)')"
   metrics_tripwire:
     type: log_to_metric
     inputs: [tripwire_lines]
@@ -96,7 +96,7 @@ transforms:
     condition: |
       contains(string!(.message), "tripwire") || contains(string!(.message), "dead-lettered") ||
       contains(string!(.message), "agora.audit") || contains(string!(.message), "kill switch") ||
-      match(string!(.message), r"payments webhook (amount differs|currency mismatch)")
+      match(string!(.message), r'payments webhook (amount differs|currency mismatch)')
   host_auth_redacted:
     type: remap
     inputs: [host_auth]

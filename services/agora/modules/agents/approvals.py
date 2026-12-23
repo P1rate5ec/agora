@@ -91,17 +91,11 @@ def approve(db: Session, owner_id: str, approval_id: str, edited_text: str | Non
 def screen_text(text: str) -> None:
     """The content filter for AI-drafted text a human approved: refused (400) when it fails, so contact harvesting,
     threats or scams can never go out through the AI path. The member can still write it themselves in the chat,
-    where the normal filters and the teen rule apply. Fails closed in production when moderation is missing."""
+    where the normal filters and the teen rule apply. A filter error is an error, never a pass."""
     if not text.strip():
         return
-    try:
-        from agora.modules.moderation import api as moderation_api
-    except ImportError:
-        from agora.core.config import get_settings
+    from agora.modules.moderation import api as moderation_api
 
-        if get_settings().is_production:
-            raise Forbidden("the content filter is unavailable") from None
-        return
     allowed, reasons = moderation_api.check_text(text)
     if not allowed:
         raise BadRequest("this text is not allowed: " + ", ".join(reasons))
@@ -136,10 +130,7 @@ def consume(db: Session, owner_id: str, approval_id: str) -> Approval:
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as moderation_api
-    except ImportError:
-        return False
+    from agora.modules.moderation import api as moderation_api
     return bool(moderation_api.is_blocked(db, a, b))
 
 
@@ -213,11 +204,8 @@ def _act(db: Session, appr: Approval) -> None:
         _post_as_owner(db, appr.owner_id, p["group_id"], f"{p.get('text', '')}\n\n_(drafted with AI, approved by the author)_",
                        p.get("topic") or "general")
     elif appr.action in ("connect_request", "accept_request", "intro_note"):
-        try:
-            from agora.modules.requests import api as requests_api
-        except ImportError:
-            requests_api = None  # type: ignore[assignment]
-            log.info("requests module unavailable; approval published as event only")
+        from agora.modules.requests import api as requests_api
+
         fn = getattr(requests_api, "create_request" if appr.action != "accept_request" else "accept_request", None)
         if fn is not None:
             if appr.action == "accept_request":

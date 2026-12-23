@@ -23,6 +23,12 @@ export interface Interview {
   id: string; kind: string; conversation_id: string | null; jitsi_url: string | null; status: string;
   /** From GET /requests/interviews (pair calls): who the call is with. */
   other_display_name?: string | null;
+  /** Group interviews (kind "group"): the group the newcomer wants to join, and who the newcomer is. */
+  group_id?: string | null;
+  newcomer_id?: string | null;
+  decision?: "admitted" | "declined" | null;
+  my_rating_done?: boolean;
+  my_rating_due?: boolean;
 }
 export interface Connection extends UserRef {
   /** The intro chat opened when the request was accepted ("dm:<ids>"), null if none. */
@@ -68,6 +74,14 @@ export const requests = {
   disconnect: (userId: string) => http.del<void>(`/requests/connections/${encodeURIComponent(userId)}`),
   /** My intro calls (both sides of an accepted request; the list endpoints only return pending requests). */
   interviews: () => http.get<Interview[]>("/requests/interviews"),
+  /** Group admin: open a private interview chat with someone who asked to join (or invite them to one). */
+  startGroupInterview: (groupId: string, newcomerId: string) =>
+    http.post<Interview>("/requests/group-interviews", { group_id: groupId, newcomer_id: newcomerId }),
+  /** Group admin: how members rated the fit. Counts only, never who said what. */
+  groupInterviewRatings: (interviewId: string) =>
+    http.get<{ yes: number; no: number }>(`/requests/group-interviews/${encodeURIComponent(interviewId)}/ratings`),
+  decideGroupInterview: (interviewId: string, admit: boolean) =>
+    http.post<Interview>(`/requests/group-interviews/${encodeURIComponent(interviewId)}/decide`, { admit }),
   rateInterview: (interviewId: string, goodFit: boolean, note = "") =>
     http.post<Record<string, unknown>>(`/requests/interviews/${encodeURIComponent(interviewId)}/rate`, { good_fit: goodFit, note }),
 };

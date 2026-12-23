@@ -5,6 +5,11 @@ import '../features/features_hub.dart' show AssistsBadge;
 import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
+import '../widgets/errors.dart';
+import '../widgets/member_avatar.dart';
+import '../widgets/post_list.dart';
+import 'avatar_builder.dart';
+import 'profile_actions.dart';
 
 /// Profile: own profile (view + edit) when [userId] is null, otherwise
 /// another person's visible profile with Block and Report.
@@ -35,7 +40,16 @@ class ProfileScreen extends StatelessWidget {
                 if (saved == true) await reload();
               })
           else
-            _OtherActions(profile: p),
+            PersonActions(profile: p),
+          const SizedBox(height: 8),
+          if (isMe) ListTile(key: const Key('profile-avatar'), contentPadding: EdgeInsets.zero,
+            title: const Text('Your avatar'), subtitle: const Text('Build one or use your own picture'),
+            trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const AvatarScreen()))),
+          ListTile(key: const Key('profile-posts'), contentPadding: EdgeInsets.zero, title: Text(isMe ? 'My posts' : 'Posts'),
+            trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => MemberPostsScreen(userId: p.userId, own: isMe,
+                name: p.displayName.isEmpty ? 'this member' : p.displayName)))),
         ]));
     if (isMe) return body;
     return Scaffold(appBar: AppBar(title: const Text('Profile')), body: body);
@@ -59,8 +73,14 @@ class ProfileDetails extends StatelessWidget {
             Wrap(spacing: 6, runSpacing: 4, children: [for (final i in items) Chip(label: Text(i))]),
           ]));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(p.displayName.isEmpty ? 'Unnamed researcher' : p.displayName, style: t.headlineSmall),
-      if (p.careerStage != null) Text(p.careerStage!, style: t.bodyMedium),
+      Row(children: [
+        MemberAvatar(userId: p.userId, name: p.displayName, size: 72),
+        const SizedBox(width: 16),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(p.displayName.isEmpty ? 'Unnamed researcher' : p.displayName, style: t.headlineSmall),
+          if (p.careerStage != null) Text(p.careerStage!, style: t.bodyMedium),
+        ])),
+      ]),
       if (p.bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(p.bio)),
       section('Fields', p.fields),
       section('Methods', p.methods),
@@ -77,56 +97,6 @@ class ProfileDetails extends StatelessWidget {
       if (p.onboarding != null && !p.onboarding!.completed) Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Text('Profile ${(p.onboarding!.completeness * 100).round()}% complete')),
-    ]);
-  }
-}
-
-class _OtherActions extends StatelessWidget {
-  const _OtherActions({required this.profile});
-
-  final AgoraProfile profile;
-
-  @override
-  Widget build(BuildContext context) {
-    final api = AgoraScope.of(context).agora;
-    return Wrap(spacing: 8, children: [
-      OutlinedButton.icon(
-        key: const Key('profile-block'),
-        icon: const Icon(Icons.block), label: const Text('Block'),
-        onPressed: () async {
-          final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
-            title: Text('Block ${profile.displayName}?'),
-            content: const Text('They will not be able to see you, match with you or message you.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
-              FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Block')),
-            ]));
-          if (ok != true || !context.mounted) return;
-          try {
-            await api.block(profile.userId);
-            if (context.mounted) {
-              showAgoraSnack(context, 'Blocked');
-              Navigator.of(context).maybePop();
-            }
-          } catch (e) {
-            if (context.mounted) showAgoraSnack(context, 'Failed: $e');
-          }
-        }),
-      OutlinedButton.icon(
-        key: const Key('profile-report'),
-        icon: const Icon(Icons.flag_outlined), label: const Text('Report'),
-        onPressed: () async {
-          final r = await showDialog<(String, String)>(context: context,
-            builder: (_) => const ReportDialog());
-          if (r == null || !context.mounted) return;
-          try {
-            await api.report(kind: 'profile', targetId: profile.userId,
-              targetUserId: profile.userId, reason: r.$1, details: r.$2);
-            if (context.mounted) showAgoraSnack(context, 'Report sent to moderators');
-          } catch (e) {
-            if (context.mounted) showAgoraSnack(context, 'Failed: $e');
-          }
-        }),
     ]);
   }
 }
@@ -205,7 +175,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         topics: splitList(_topics.text), availability: _availability.text.trim()));
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) showAgoraSnack(context, 'Could not save: $e');
+      if (mounted) showAgoraError(context, e, doing: 'save');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

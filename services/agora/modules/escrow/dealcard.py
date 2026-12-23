@@ -89,20 +89,19 @@ class AgentNeedsHuman(Forbidden):
 
 def _passport_agent_id(db: Session, agent_id: str) -> str:
     """Escrow knows the acting agent by its User id (the principal); passport's allowance is keyed by the agent id.
-    Map one to the other through the owner's agents. Unmapped ids pass through unchanged, and passport denies them."""
+    passport.api.agent_id_for_user maps one to the other for bring-your-own AND built-in agents. Humans, unknown
+    and ambiguous ids pass through unchanged, and passport denies them."""
     from agora.core.models import User
 
     user = db.get(User, agent_id)
-    owner_id = getattr(user, "owner_user_id", None) if user is not None and user.is_agent else None
-    if not owner_id:
+    if user is None or not user.is_agent:
         return agent_id
     try:
-        from agora.modules.byoagent import api as byoagent
+        from agora.modules.passport import api as passport
 
-        mine = [a["agent_id"] for a in byoagent.agents_of(db, owner_id) if a.get("user_id") == agent_id]
+        return passport.agent_id_for_user(db, agent_id) or agent_id
     except (ImportError, AttributeError):
         return agent_id
-    return mine[0] if len(mine) == 1 else agent_id
 
 
 def authorize_agent(db: Session, agent_id: str, amount_minor: int, currency: str, purpose: str,
@@ -140,8 +139,8 @@ def conflicts(db: Session, deal: EscrowDeal, arbiter_id: str) -> list[str]:
 
         if any(moderation.is_blocked(db, arbiter_id, p) for p in parties):
             out.append("blocked relationship with a party")
-    except ImportError:
-        pass
+    except ImportError:  # the block check cannot run: not eligible, rather than ignoring blocks
+        out.append("the safety check is unavailable")
     try:
         from agora.modules.requests import api as requests_api
 
@@ -153,15 +152,11 @@ def conflicts(db: Session, deal: EscrowDeal, arbiter_id: str) -> list[str]:
     theirs = set().union(*(_groups_of(db, p) for p in parties)) | ({deal.buyer_group_id} - {None})
     if mine & theirs:
         out.append("shares a group with a party")
-    try:
-        from agora.modules.integrations import api as integrations
+    # words the reason for members who opted out; fails closed
+    from agora.modules.matching import api as matching
 
-        keys = set(integrations.coauthor_keys(db, arbiter_id) or set())
-        if keys and any(keys & set(integrations.coauthor_keys(db, p) or set()) for p in parties):
-            out.append("shares co-authors with a party")
-    except ImportError:
-        pass
-    return out
+    tie = matching.coauthor_conflict(db, arbiter_id, parties, "a party")
+    return [*out, tie] if tie else out
 
 
 def expertise_ok(db: Session, deal: EscrowDeal, arbiter_id: str) -> bool | None:

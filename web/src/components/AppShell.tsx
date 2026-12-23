@@ -12,6 +12,7 @@ import { sectionFor } from "./ui";
 import { useApi } from "@/lib/useApi";
 import { useChatUnread } from "@/lib/useChatUnread";
 import { OnboardingReminder } from "./OnboardingReminder";
+import { TermsNotice } from "./TermsNotice";
 import { isMock } from "@/lib/api/http";
 import { saveReturnTo } from "@/lib/auth/returnTo";
 import { useT, type T } from "@/lib/i18n";
@@ -104,7 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sectionHref = MAIN_NAV.find((n) => n.label === section?.label)?.href;
   const myName = me.data?.display_name ?? session?.userId ?? "";
   const accountMenu = session
-    ? <AccountMenu name={myName} userId={session.userId} pathname={pathname} onSignOut={signOut} isStaff={isStaff} />
+    ? <AccountMenu name={myName} userId={session.userId} pathname={pathname} onSignOut={signOut} isStaff={isStaff} features={features.data} />
     : <span className="acct-btn acct-boot" aria-hidden="true"><span className="kit-avatar kit-avatar-sm"><span className="avatar avatar-loading" /></span></span>;
   const skeleton = <RouteSkeleton pathname={pathname} label={t("shell.loading")} />;
   const content = booting ? skeleton
@@ -139,6 +140,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div id="content" className="content" tabIndex={-1} data-width={widthFor(pathname)}>
+          {me.data && <TermsNotice terms={me.data.terms} onAccepted={me.reload} />}
           <OnboardingReminder show={Boolean(me.data?.onboarding_deferred)} />
           <PageFade routeKey={pathname}>{content}</PageFade>
         </div>

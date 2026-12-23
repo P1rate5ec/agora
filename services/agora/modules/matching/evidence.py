@@ -3,7 +3,8 @@
 The card's `why` is one sentence. With the switch on, each card also carries `evidence`: up to `MAX_ITEMS` short,
 separate reasons a member can check, each with a `kind` the apps can show as its own chip:
 `coauthors`, `methods`, `topics`, `offers` (they have what you asked about), `wants` (they asked about what you
-have), `fields` (a different field).
+have), `fields` (a different field), `distance` (how far
+from their field they want to look).
 
 Privacy (fail closed, the same rules as `ranking.why_line`): a method, topic or field of the other person is named
 only when it is on their profile as this viewer may see it; the shared co-author count only when the viewer may
@@ -21,6 +22,8 @@ from .models import Fingerprint
 
 EVIDENCE_ENV = "AGORA_MATCHING_EVIDENCE"
 MAX_ITEMS = 4
+DISTANCE_TEXT = {1: "They are looking within their own field", 2: "They are looking close to their own field",
+                 4: "They are open to people outside their field", 5: "They want to meet people far from their field"}
 
 
 def enabled() -> bool:
@@ -48,16 +51,22 @@ def items(viewer: Fingerprint, other: Fingerprint, feats: dict, visible: dict | 
     wants: list[str] = []
     if (visible or {}).get("open_questions"):
         wants = missing.gives(other, viewer, NOTHING, mine)
+    much: set[str] = set()
     if theirs.show_wants:
         asked = Given(wants=theirs.wants)
         wants += [w for w in missing.gives(_only_answers(other), viewer, asked, mine) if w not in wants]
+        if theirs.show_importance:  # said only of a wish that is itself shown
+            much = {w for w in wants if missing.importance_of(w, theirs) == "high"}
     if wants:
-        out.append({"kind": "wants", "text": f"They asked about {ranking._list(wants)}, which you work with"})
+        out.append({"kind": "wants", "text": f"They asked about {ranking._list(wants)}, which you work with"
+                    + (" (it matters a lot to them)" if much & set(wants[:2]) else "")})
     if shown["topics"]:
         out.append({"kind": "topics", "text": f"You both work on {ranking._list(shown['topics'], 3)}"})
     fields = [f for f in (other.fields or []) if f in t["fields"]]
     if feats.get("cross", 0.0) >= 0.99 and viewer.fields and fields:
         out.append({"kind": "fields", "text": f"A different field: {fields[0]}"})
+    if theirs.show_distance and theirs.distance in DISTANCE_TEXT:
+        out.append({"kind": "distance", "text": DISTANCE_TEXT[theirs.distance]})
     return out[:MAX_ITEMS]
 
 

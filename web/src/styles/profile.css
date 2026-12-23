@@ -8,14 +8,12 @@
    their own tint. */
 .pv-head { position: relative; display: flex; flex-direction: column; gap: var(--space-4); padding: 0 0 var(--space-2); }
 /* Design review: a deliberate dusk band, not an empty bordered box: no outline, a primary-to-pink horizon that melts
-   into the page, and one faint kanji (人, the Profile glyph) at the right. Decorative only (aria-hidden). */
+   into the page. Decorative only (aria-hidden). */
 .pv-cover { position: relative; overflow: hidden; height: 96px; border-radius: var(--radius-card);
   background:
     radial-gradient(120% 160% at 10% 0%, color-mix(in srgb, var(--primary) 34%, transparent) 0%, transparent 60%),
     radial-gradient(80% 140% at 88% 0%, color-mix(in srgb, var(--pink) 18%, transparent) 0%, transparent 62%),
     linear-gradient(180deg, var(--surface-2), var(--bg)); }
-.pv-cover::after { content: "人"; position: absolute; right: var(--space-5); bottom: -18px; font-size: 104px; line-height: 1;
-  color: var(--text); opacity: 0.07; pointer-events: none; }
 .pv-id { position: relative; z-index: 1; display: flex; align-items: flex-start; gap: var(--space-4) var(--space-5); margin: -52px 0 0 var(--space-4); min-width: 0; }
 .pv-id .kit-avatar { box-shadow: 0 0 0 4px var(--bg); border-radius: 50%; flex: none; }
 .pv-avatar-link { position: relative; display: inline-flex; border-radius: 50%; flex: none; }
@@ -161,6 +159,7 @@ textarea.autosize { resize: none; min-height: 44px; line-height: 1.55; }
 .ob { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: var(--space-5); }
 .ob-nav { display: flex; flex-direction: column; gap: var(--space-3); }
 .ob-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.ob-steps.has-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ob-steps button { width: 100%; min-height: 48px; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2);
   border: 1px solid var(--line-1); border-radius: var(--radius-md); background: transparent; color: var(--muted); font: inherit;
   font-size: 12px; text-align: left; cursor: pointer; transition: border-color var(--dur-fast), background-color var(--dur-fast); }
@@ -258,6 +257,10 @@ textarea.autosize { resize: none; min-height: 44px; line-height: 1.55; }
 .ob-remind-text { flex: 1; min-width: 0; font-size: 13px; line-height: 1.45; }
 .ob-remind-x { font-size: 20px; line-height: 1; }
 .ob-remind .btn { flex: none; }
+.terms-notice { flex-wrap: wrap; padding: var(--space-3) var(--space-4); }
+.terms-notice .ob-remind-text { flex: 1 1 260px; }
+.terms-notice .flush { margin: 0; }
+@media (pointer: coarse), (max-width: 860px) { .terms-notice .btn { min-height: 44px; } }
 .avb-vis { display: grid; gap: var(--space-1); }
 .avb-vis-note, .vis-note { margin: 0; }
 .vis-note { margin-top: var(--space-3); }

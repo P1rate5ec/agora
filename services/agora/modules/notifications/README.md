@@ -6,39 +6,62 @@ One inbox and one push relay for Agora. Stores in-app notifications, honours per
 `agora.core.notify.notify(...)` publishes `notify` -> `handlers.on_notify` -> `service.deliver`: stores a `notifications_items` row
 (if `in_app` on for the kind) and queues a `notifications_outbox` row (if `push` on; deferred to the end of the user's quiet hours).
 `process_outbox(db)` (job, every minute) sends due rows, and due e-mails. Each push/e-mail row is claimed before sending (`claim.py`: conditional UPDATE to `sending` with a 5-minute lease, `FOR UPDATE SKIP LOCKED` on Postgres, owner-checked finish, commit per row inside the worker), so parallel workers and the test send never send one row twice; a crashed sender's row is recovered after the lease, and every delivery carries the row id as idempotency key (APNs `apns-collapse-id`, FCM `collapse_key`/tag, Web Push `Topic`, stable e-mail `Message-ID`). `(user_id, ref)` is unique on `notifications_items` (concurrent duplicates become no-ops).
+An account that is paused or has not passed the age check (status `pending`, or `age_passed` false; an agent goes with its owner: `mail.paused_recipient`) gets only `security.*` notices, plus `moderation.*` notices and `support.*` replies kept in-app (never pushed or e-mailed while paused, so they are there after a release or the age check): other kinds are not stored, and pushes or e-mails queued before the pause are marked `skipped` when their turn comes.
+Send-time check (`sendcheck.py`): when a queued push or e-mail comes up it is read again against the release registry
+and the one contact rule. Its module switched off since, the recipient banned, deactivated or deleted since, or the
+member who caused it (`actor_id`, kept in the push row and never sent to a push service) no longer reachable or in a
+block with the recipient, or (`matching.new_fit`) the member turned that notice off: the row is marked `dropped` (never sent, never retried). `security.*` notices are exempt.
 Pause all (`paused_until`) skips push and the e-mail digest while it lasts (in-app items still collect). `security.*` kinds ignore
 pause and quiet hours and are also e-mailed at once (when the member has an e-mail address). Transient errors retry with exponential backoff (30s x 2^n, 6 attempts,
 only to the devices that still failed); `unregistered` responses delete the device token.
 
 ## Routes (`/v1/notifications`, all need auth, scoped to the caller)
-- `GET /` merged list `{items, unread_count, next_cursor, next_before}` ordered by (created_at, id) desc; query `unread_only`, `limit`, `cursor` (opaque keyset cursor = `next_cursor`), `before` (accepts the same cursor, which `next_before` now carries, or a legacy ISO time). Each item: `{id, kind, title, body, data, source, read, read_at, created_at, actor}`; `actor` is `{user_id, display_name}` only for kinds where naming a human actor is the point (`actors.ACTOR_KEYS`: `connect_request`, `request_accepted`, `group_invite`, `chat.message`; each producer checked), resolved at read time as the recipient may see them (`profile.api.visible_profile`; block either way, removed or hidden: null); every other kind (Questions, votes, feed likes/reposts, anonymous activity) is always `actor: null`
+- `GET /` merged list `{items, unread_count, next_cursor, next_before}` ordered by (created_at, id) desc; query `unread_only`, `limit`, `cursor` (opaque keyset cursor = `next_cursor`), `before` (accepts the same cursor, which `next_before` now carries, or a legacy ISO time). Each item: `{id, kind, title, body, data, source, read, read_at, created_at, actor}`; `actor` is `{user_id, display_name}` only for kinds where naming a human actor is the point (`actors.ACTOR_KEYS`: `connect_request`, `request_accepted`, `group_invite`, `chat.message`; each producer checked), resolved at read time as the recipient may see them (`profile.api.visible_names`, one batch per page). An item about or caused by someone the recipient may no longer see (a block either way, banned, deactivated, deleted, held; `sendcheck.subject_id`) is shown neutral: generic title, empty body, `actor: null` and no value naming that member in `data`; the same for every reason; every other kind (Questions, votes, feed likes/reposts, anonymous activity) is always `actor: null`
 - `GET /unread-count`, `POST /{id}/read`, `POST /read-all`
-- `GET|PUT /preferences`: `{kinds: {"<kind or prefix or *>": {in_app, push, email_digest}}, quiet_start "HH:MM", quiet_end, timezone, push_include_body, clear_quiet}`.
-  Most specific kind wins (`chat.message` > `chat` > `*`). Defaults: in_app on, push on, email_digest off.
+- `GET|PUT /preferences`: `{kinds: {"<kind or prefix or *>": {in_app, push, email, email_digest}}, language: en|fr, quiet_start "HH:MM", quiet_end, timezone, push_include_body, clear_quiet}`.
+  Most specific kind wins (`chat.message` > `chat` > `*`). Defaults: in_app on, push on, email_digest off, email = `AGORA_NOTIFY_EMAIL_DEFAULT`.
+  Channels are merged one by one, so a client that does not know a channel never clears it. `email_kinds` lists the kinds
+  that have the `email` channel.
   Also returns `paused_until` (ISO or null), `paused_indefinitely`, `email_include_body`, `email_opt_out` (PUT accepts the last two).
 - `POST /pause {duration: 1h|8h|24h|forever|off}`, `DELETE /pause` (resume); answer = preferences.
 - `GET /controls` preferences + `email {address, digest_kinds, digest_on, opted_out}` + `webpush {configured, subscriptions}`.
+- `GET /mail-health` (admin): `{relay: smtp|none|fake, ok, retrying, oldest_retrying_at, failed_7d, last_error, last_error_at}`; no address or text.
 - `POST /test` the member's own test notification, pushed at once (ignores pause/quiet) -> `{devices, sent}`.
 - `GET /webpush/public-key` (no auth) -> `{public_key, configured}`; `POST /webpush/subscriptions {endpoint, keys: {p256dh, auth}}`
   (browser PushSubscription.toJSON(); endpoint must be https on a known push service: FCM, Mozilla, Windows, Apple, plus
   `AGORA_WEBPUSH_ALLOWED_HOSTS`); `DELETE /webpush/subscriptions?endpoint=`. Stored in the devices table, platform "web".
-- `GET|POST /unsubscribe?token=` (no auth; signed token, no expiry, CASL/RFC 8058 one-click): sets `email_opt_out` (no digests;
+- `GET|POST /unsubscribe?token=` (no auth; signed token, no expiry, CASL/RFC 8058 one-click): sets `email_opt_out` (no digests and no notice e-mail;
   security notices still go out). Plain-text answer.
 - `POST /devices {platform: ios|android|web, token, app_version}`, `DELETE /devices?token=` (tokens unique; re-registering moves it; web
   tokens are validated as subscriptions like above)
 - `POST /relay/zulip` Zulip push bouncer shape (see below)
 
 ## api.py
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `reading_times(db)` and `mail_health(db)`: member ids, counts and times, never content.
+
+`listening(db, user_ids, kind, now=None) -> set[str]` (who would get this kind now: not paused, a channel on),
+`language_of(db, user_id) -> "en" | "fr" | None`,
 `unread_count(db, user_id) -> int`, `export_user_data(db, user_id) -> dict`, `process_outbox(db) -> dict` (stats; push + e-mail),
-`send_digests(db, now=None) -> dict`. Jobs: `notifications.process_outbox` (registry, every minute) and
+`send_digests(db, now=None) -> dict`, `delete_items(db, user_id, kind, data_match=None) -> int` (undo of test-only seeding;
+also drops their queued pushes). Jobs: `notifications.process_outbox` (registry, every minute) and
 `notifications.email_digest` (`PERIODIC_JOBS` in api.py, hourly; one digest per member per ~day).
 
 ## E-mail (`emailer.py`, `mail.py`)
-`EmailSender` client: `SmtpEmailSender` (smtplib, STARTTLS, login when a user is set) when `AGORA_SMTP_HOST` is set, else
-`FakeEmailSender` (records). Env: `AGORA_SMTP_HOST`, `AGORA_SMTP_PORT` (587), `AGORA_SMTP_USER`, `AGORA_SMTP_PASSWORD`,
+`EmailSender` client: `SmtpEmailSender` on the shared `agora/smtp.py` (implicit TLS on port 465, STARTTLS on any other, never
+plain text) when `AGORA_SMTP_HOST` is set. Without it: `FakeEmailSender` (records) in dev and tests; in production nothing
+counts as sent, rows stay queued and are retried for three days, and `mail-health` says so. Env: `AGORA_SMTP_HOST`, `AGORA_SMTP_PORT` (587), `AGORA_SMTP_USER`, `AGORA_SMTP_PASSWORD`,
 `AGORA_SMTP_FROM`. Queue table `notifications_email_outbox` (address looked up at send time, never stored); retries 60s x 2^n,
 6 attempts. Plain text, Agora footer, unsubscribe link in the body and `List-Unsubscribe`/`List-Unsubscribe-Post` headers.
 Digest: unread, non-security items since the last digest whose kind has `email_digest` on; titles only unless `email_include_body`.
+
+### Notice e-mail (`notices.py`)
+For `connect_request`, `request_accepted`, `group_invite`, `group_join_approved`, `group_interview`,
+`group_interview_decision` and `matching.new_fit` (a number of people, never a name) only, when the kind's `email` channel is on (default: `AGORA_NOTIFY_EMAIL_DEFAULT`, off).
+`notifications_email_notices` holds ids; the text is written at send time from what the recipient may see then: who (or
+"Someone") and what kind, never message text, a note or a private group's name. A notice waits 10 minutes, then one mail
+carries everything waiting; the next is at least 3 hours later. Dropped when read or already seen in the list, answered,
+older than 3 days, blocked or no longer reachable; held during quiet hours and pause. English or French by `language`, both
+when never chosen. Unsubscribe link and headers as for digests. A declined join request creates no notification, so no mail.
 
 ## Events
 Consumes: `notify`; `chat.message` {message_id, user_id (sender), recipient_user_ids, text, ...} -> kind `chat.message`, de-duplicated by
@@ -78,3 +101,5 @@ Real network transports untested (SMTP server, browser push services).
   stored before this change (returns `chat_text_cleared` and `feed_text_cleared`; idempotent, keeps title and link).
 - Chat-engine relay: the iOS `aps.alert` is replaced by a generic line unless the device's member allows previews
   (Android payloads are app-rendered data; content is already redacted by the engine setting).
+
+Kinds of a switched-off module are not stored, listed, counted, pushed or e-mailed (`hidden.py`). A kind belongs to module `m` when it is `m` or starts with `m.`; kinds named otherwise are listed in `hidden.KIND_ALIASES` / `PREFIX_ALIASES` (a test scans the source for kinds without an owner). `security.*` is never hidden.

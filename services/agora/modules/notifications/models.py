@@ -1,5 +1,5 @@
 """Tables: notifications_items, notifications_preferences, notifications_devices, notifications_outbox,
-notifications_email_outbox."""
+notifications_email_outbox, notifications_email_notices."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -35,7 +35,8 @@ class NotificationPreference(Base, IdMixin, TimestampMixin):
     __tablename__ = "notifications_preferences"
 
     user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
-    # {"<kind or kind prefix>": {"in_app": bool, "push": bool, "email_digest": bool}}; "*" is the default.
+    # {"<kind or kind prefix>": {"in_app": bool, "push": bool, "email_digest": bool, "email": bool}}; "*" is the default.
+    # A missing "email" means the member never chose: notices.email_default() decides (AGORA_NOTIFY_EMAIL_DEFAULT).
     kinds: Mapped[dict] = mapped_column(JSONType, default=dict)
     quiet_start: Mapped[str | None] = mapped_column(String(5), nullable=True)  # "22:00" local time
     quiet_end: Mapped[str | None] = mapped_column(String(5), nullable=True)  # "07:00"
@@ -46,6 +47,9 @@ class NotificationPreference(Base, IdMixin, TimestampMixin):
     email_include_body: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     email_opt_out: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # one-click unsubscribe
     digest_last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    notice_last_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # notices.py throttle
+    list_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # last opened the list
+    language: Mapped[str | None] = mapped_column(String(2), nullable=True)  # en | fr, for e-mail; None = never said
 
 
 class PushDevice(Base, IdMixin, TimestampMixin):
@@ -66,7 +70,7 @@ class PushOutbox(Base, IdMixin, TimestampMixin):
     item_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     message: Mapped[dict] = mapped_column(JSONType, default=dict)  # minimal push payload
     remaining: Mapped[list | None] = mapped_column(JSONType, nullable=True)  # device ids still to try
-    # pending | sending (claimed by one sender, see claimed_until) | sent | failed | no_devices
+    # pending | sending (claimed by one sender, see claimed_until) | sent | failed | no_devices | skipped | dropped
     status: Mapped[str] = mapped_column(String(12), default="pending", index=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
@@ -76,17 +80,30 @@ class PushOutbox(Base, IdMixin, TimestampMixin):
 
 
 class EmailOutbox(Base, IdMixin, TimestampMixin):
-    """Queued e-mail (security notices, digests). The address is looked up when sending, never stored here."""
+    """Queued e-mail (security notices, digests, immediate notices). The address is looked up when sending, never stored here."""
 
     __tablename__ = "notifications_email_outbox"
 
     user_id: Mapped[str] = mapped_column(String(64), index=True)
-    kind: Mapped[str] = mapped_column(String(64))  # the notification kind, or "digest"
+    kind: Mapped[str] = mapped_column(String(64))  # the notification kind, "digest" or "notice"
     subject: Mapped[str] = mapped_column(String(300))
     text: Mapped[str] = mapped_column(Text)
-    status: Mapped[str] = mapped_column(String(12), default="pending", index=True)  # pending|sending|sent|failed|skipped
+    status: Mapped[str] = mapped_column(String(12), default="pending", index=True)  # pending|sending|sent|failed|skipped|dropped
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     next_attempt_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
     last_error: Mapped[str] = mapped_column(String(300), default="")
     claimed_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     claimed_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class EmailNotice(Base, IdMixin):
+    """Something a member may be e-mailed about soon (notices.py). Ids only, no name or text: the mail is written when
+    it is sent, from what the member may see at that moment. Deleted once mailed, seen in the app or out of date."""
+
+    __tablename__ = "notifications_email_notices"
+
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    kind: Mapped[str] = mapped_column(String(64))
+    item_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # None: in-app is off for the kind
+    actor_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)

@@ -10,6 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core_groups
+from agora.core.config import get_settings
 from agora.core.models import User
 
 log = logging.getLogger("agora.search")
@@ -27,22 +28,51 @@ class Unavailable(Exception):
     """This source cannot be searched here; the message is shown to the member."""
 
 
+NOT_NOW = "Search is not available right now. Try again later."
+
+
+def safety(path: str) -> ModuleType | None:
+    """`lazy` for a module a safety rule depends on (blocks, age rules, privacy settings). Every such module ships
+    with Agora, so in production a module that does not import makes the source unavailable (fail closed) instead of
+    switching the rule off; None is only possible in a development stack without that module."""
+    mod = lazy(path)
+    if mod is None and get_settings().is_production:
+        log.error("safety_check_failed check=search_import module=%s", path)
+        raise Unavailable(NOT_NOW)
+    return mod
+
+
 def blocked(db: Session, user_id: str, strict: bool = False) -> set[str]:
-    """Users blocked by, or blocking, `user_id` (both directions). `strict` (groups, posts, papers, messages): when
-    blocks cannot be read the source is reported unavailable instead of showing results that may include blocked
-    people (fail closed). People search keeps its own handling (owned by the matching/people-search lane)."""
-    mod = lazy("moderation.api")
+    """Users blocked by, or blocking, `user_id` (both directions). When blocks cannot be read the source is reported
+    unavailable instead of showing results that may include blocked people (fail closed). `strict` also refuses a
+    stack without the moderation module; people search passes False only so a development stack without that module
+    still works (production never does: `safety`)."""
+    mod = safety("moderation.api")
     if mod is None:
         if strict:
-            raise Unavailable("Search is not available right now. Try again later.")
+            raise Unavailable(NOT_NOW)
         return set()
     try:
         return set(mod.blocked_ids(db, user_id))
     except Exception as exc:
-        log.warning("search: block lookup failed")
-        if strict:
-            raise Unavailable("Search is not available right now. Try again later.") from exc
+        log.warning("safety_check_failed check=search_blocked_ids")
+        raise Unavailable(NOT_NOW) from exc
+
+
+def hidden_from_search(db: Session, user_ids: set[str]) -> set[str]:
+    """Members who turned "appear in search" off (account.api.hidden_from_search_ids). Fails closed: when the setting
+    cannot be read, people search is unavailable rather than showing someone who opted out."""
+    acct = safety("account.api")
+    fn = getattr(acct, "hidden_from_search_ids", None) if acct else None
+    if fn is None:
+        if acct is not None:  # the module is there but too old to know the setting: never guess "shown"
+            raise Unavailable(NOT_NOW)
         return set()
+    try:
+        return set(fn(db, user_ids))
+    except Exception as exc:
+        log.warning("safety_check_failed check=search_opt_out")
+        raise Unavailable(NOT_NOW) from exc
 
 
 def teen_hidden(db: Session, viewer_id: str, author_ids: set[str]) -> set[str]:
@@ -56,7 +86,7 @@ def teen_hidden(db: Session, viewer_id: str, author_ids: set[str]) -> set[str]:
                 continue
             if mod is None:
                 acct = lazy("account.api")
-                if acct is not None and _flag(acct, "is_member", db, uid) and not _flag(acct, "is_adult", db, uid):
+                if acct is not None and _flag(acct, "is_younger_member", db, uid):
                     out.add(uid)
                 continue
             if mod.is_minor(db, uid) and not mod.teen_pair_allowed(db, viewer_id, uid):
@@ -92,21 +122,39 @@ def shares_group(db: Session, a: str, b: str) -> bool:
 def may_find(db: Session, viewer_id: str, target_id: str) -> bool:
     """Teen protection for people search. Prefer the safety builder's helper when it exists; otherwise an adult
     finds a younger member only when they already share a group."""
-    mod = lazy("moderation.api")
+    mod = safety("moderation.api")
     for name in ("can_discover", "can_contact", "can_request"):
         fn = getattr(mod, name, None) if mod else None
         if fn is None:
             continue
         try:
             out = fn(db, viewer_id, target_id)
-        except Exception:  # noqa: BLE001 - unexpected signature: fall back to our own rule
-            break
+        except Exception:  # noqa: BLE001 - the rule could not be evaluated: not findable (fail closed)
+            log.warning("safety_check_failed check=search_may_find")
+            return False
         return bool(out[0] if isinstance(out, tuple) else out)
     acct = lazy("account.api")
     if _flag(acct, "is_adult", db, viewer_id) and _flag(acct, "is_member", db, target_id) \
             and not _flag(acct, "is_adult", db, target_id):
         return shares_group(db, viewer_id, target_id)
     return True
+
+
+def may_find_many(db: Session, viewer_id: str, target_ids: set[str]) -> set[str]:
+    """`may_find` for many members in a fixed number of queries (moderation.api.requestable_ids); per member only
+    when that batch is not offered."""
+    mod = safety("moderation.api")
+    fn = getattr(mod, "requestable_ids", None) if mod else None
+    single = getattr(mod, "can_request", None) if mod else None
+    # The batch is the same rule as moderation's own can_request; any other helper in front of it decides one by one.
+    if fn is not None and getattr(single, "__module__", None) == mod.__name__ \
+            and not any(getattr(mod, n, None) for n in ("can_discover", "can_contact")):
+        try:
+            return set(fn(db, viewer_id, target_ids))
+        except Exception:  # noqa: BLE001 - the rule could not be evaluated: nobody is findable (fail closed)
+            log.warning("safety_check_failed check=search_requestable_ids")
+            return set()
+    return {t for t in target_ids if may_find(db, viewer_id, t)}
 
 
 def discoverable_by_email(db: Session, user_id: str) -> bool:

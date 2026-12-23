@@ -6,6 +6,25 @@ library;
 
 import 'json_http.dart';
 
+/// The `terms` part of `GET /v1/account/me` (account/terms.py `status`).
+class TermsState {
+  const TermsState({this.version, this.needed = false, this.required = false, this.acceptedBefore = false});
+
+  factory TermsState.fromJson(Json j) => TermsState(version: strOrNull(j['version']),
+    needed: boolean(j['needs_acceptance']), required: boolean(j['required']),
+    acceptedBefore: boolean(j['accepted_before']));
+
+  /// The version of the Terms and Privacy policy in force; null from a server that does not record it.
+  final String? version;
+  final bool needed;
+  final bool required;
+
+  /// An earlier version was accepted, so this one is a change.
+  final bool acceptedBefore;
+
+  bool get asks => version != null && needed;
+}
+
 /// `GET /v1/account/me`
 class AgoraAccount {
   const AgoraAccount({
@@ -20,6 +39,10 @@ class AgoraAccount {
     this.zulipUserId,
     this.mastodonAccountId,
     this.provisioning = const {},
+    this.deactivatedAt,
+    this.deletionScheduledAt,
+    this.ageHold = false,
+    this.terms = const TermsState(),
   });
 
   factory AgoraAccount.fromJson(Json j) => AgoraAccount(
@@ -35,8 +58,13 @@ class AgoraAccount {
     mastodonAccountId: strOrNull(j['mastodon_account_id']),
     provisioning: {
       for (final e in obj(j['provisioning']).entries) e.key: str(e.value)},
+    deactivatedAt: date(j['deactivated_at']),
+    deletionScheduledAt: date(j['deletion_scheduled_at']),
+    ageHold: boolean(j['age_hold']),
+    terms: TermsState.fromJson(obj(j['terms'])),
   );
 
+  final TermsState terms;
   final String userId;
   final String displayName;
   final String? email;
@@ -50,6 +78,19 @@ class AgoraAccount {
   final String? zulipUserId;
   final String? mastodonAccountId;
   final Map<String, String> provisioning;
+
+  /// Set while the member has switched their account off (account/lifecycle.py).
+  final DateTime? deactivatedAt;
+
+  /// Set when the member asked for deletion: the day the account is erased
+  /// unless they keep it before then.
+  final DateTime? deletionScheduledAt;
+
+  /// The account is paused by Agora (account/agehold.py). No reason is shown.
+  final bool ageHold;
+
+  /// Switched off by the member: only "keep my account" works until then.
+  bool get isDeactivated => status == 'deactivated' || deactivatedAt != null || deletionScheduledAt != null;
 }
 
 /// One onboarding step from `GET /v1/profile/onboarding`.
@@ -69,13 +110,16 @@ class OnboardingStep {
 
 class OnboardingState {
   const OnboardingState({this.steps = const [], this.nextStep,
-    this.completed = false, this.completeness = 0});
+    this.completed = false, this.completeness = 0, bool? needsOnboarding, this.deferred = false})
+    : needsOnboarding = needsOnboarding ?? !completed;
 
   factory OnboardingState.fromJson(Json j) => OnboardingState(
     steps: [for (final s in objList(j['steps'])) OnboardingStep.fromJson(s)],
     nextStep: strOrNull(j['next_step']),
     completed: boolean(j['completed']),
-    completeness: number(j['completeness']));
+    completeness: number(j['completeness']),
+    needsOnboarding: j['needs_onboarding'] is bool ? j['needs_onboarding'] as bool : null,
+    deferred: boolean(j['deferred']));
 
   /// Step order as defined in profile/service.py STEPS.
   static const allSteps = ['basics', 'research', 'goals', 'open', 'links'];
@@ -84,6 +128,13 @@ class OnboardingState {
   final String? nextStep;
   final bool completed;
   final double completeness;
+
+  /// Whether to send the member to these steps: false once they finished or chose to finish later. From an older
+  /// server that does not say, it is simply "not completed".
+  final bool needsOnboarding;
+
+  /// The member chose "I'll finish this later" and has not finished since.
+  final bool deferred;
 }
 
 /// A research profile (own full view or another user's visible view).
@@ -182,6 +233,16 @@ class ProfileUpdate {
   };
 }
 
+/// One separate, checkable reason on a Discover card (matching/evidence.py), in the server's words.
+class MatchEvidence {
+  const MatchEvidence({required this.kind, required this.text});
+
+  factory MatchEvidence.fromJson(Json j) => MatchEvidence(kind: str(j['kind']), text: str(j['text']));
+
+  final String kind;
+  final String text;
+}
+
 /// A Discover card from `GET /v1/matching/suggestions`.
 class MatchSuggestion {
   const MatchSuggestion({
@@ -193,6 +254,8 @@ class MatchSuggestion {
     this.crossField = false,
     this.sharedMethods = const [],
     this.sharedTopics = const [],
+    this.headline = '',
+    this.evidence = const [],
   });
 
   factory MatchSuggestion.fromJson(Json j) => MatchSuggestion(
@@ -204,6 +267,8 @@ class MatchSuggestion {
     crossField: boolean(j['cross_field']),
     sharedMethods: strList(j['shared_methods']),
     sharedTopics: strList(j['shared_topics']),
+    headline: str(j['headline']),
+    evidence: [for (final e in objList(j['evidence'])) if (str(e['text']).isNotEmpty) MatchEvidence.fromJson(e)],
   );
 
   final String userId;
@@ -216,6 +281,10 @@ class MatchSuggestion {
   final bool crossField;
   final List<String> sharedMethods;
   final List<String> sharedTopics;
+  final String headline;
+
+  /// Empty unless the server has card evidence switched on.
+  final List<MatchEvidence> evidence;
 }
 
 /// A connect request (`/v1/requests`).
@@ -290,7 +359,8 @@ class NotificationPage {
 class AgoraGroup {
   const AgoraGroup({required this.id, required this.name, this.description = '',
     this.kind = 'study', this.aiPolicy = 'post', this.status = 'active',
-    this.memberCount = 0, this.myRole, this.sizeNote});
+    this.memberCount = 0, this.myRole, this.sizeNote, this.visibility = 'private', this.chatChannelId,
+    this.maxMembers});
 
   factory AgoraGroup.fromJson(Json j) => AgoraGroup(
     id: str(j['id']),
@@ -302,6 +372,9 @@ class AgoraGroup {
     memberCount: integer(j['member_count']),
     myRole: strOrNull(j['my_role']),
     sizeNote: strOrNull(j['size_note']),
+    visibility: str(j['visibility'], 'private'),
+    chatChannelId: strOrNull(j['chat_channel_id']),
+    maxMembers: j['max_members'] == null ? null : integer(j['max_members']),
   );
 
   final String id;
@@ -313,6 +386,18 @@ class AgoraGroup {
   final int memberCount;
   final String? myRole;
   final String? sizeNote;
+
+  /// `private` (invite only) or `public` (listed; people ask to join).
+  final String visibility;
+
+  /// The group's chat, as a conversation id; null while it is still being set up.
+  final String? chatChannelId;
+
+  /// How many people it takes; null from a server that does not say.
+  final int? maxMembers;
+
+  bool get isAdmin => myRole == 'admin' || myRole == 'owner';
+  bool get isPublic => visibility == 'public';
 }
 
 /// Report reasons accepted by `POST /v1/moderation/reports`.
@@ -322,3 +407,17 @@ const reportReasons = ['spam', 'harassment', 'hate', 'sexual', 'violence',
 /// YYYY-MM-DD for a birth date (date only, no time zone).
 String birthDateString(DateTime d) =>
   '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+/// `POST /v1/chat/session`: the member's own chat account, so Chats opens with the Agora sign-in.
+class ChatSession {
+  const ChatSession({required this.realmUrl, required this.email, required this.userId, required this.apiKey});
+
+  factory ChatSession.fromJson(Json j) => ChatSession(
+    realmUrl: Uri.parse(str(j['realm_url'])), email: str(j['email']),
+    userId: integer(j['user_id']), apiKey: str(j['api_key']));
+
+  final Uri realmUrl;
+  final String email;
+  final int userId;
+  final String apiKey;
+}

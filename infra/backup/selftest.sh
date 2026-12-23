@@ -12,7 +12,7 @@
 #
 # Usage (from anywhere): infra/backup/selftest.sh
 #   SELFTEST_ALEMBIC   command that runs migrations with AGORA_DATABASE_URL set, e.g.
-#                      "env PYTHONPATH=services services/.venv/bin/alembic -c services/alembic.ini upgrade head"
+#                      "cd services && PYTHONPATH=. .venv/bin/alembic upgrade head"
 #                      (run from the repo root). Unset: `docker compose run --rm migrate` (builds the API image).
 # Exit 0 only if every step behaves as expected.
 set -euo pipefail

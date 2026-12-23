@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { findArticle, HELP_ARTICLES } from "@/content/help";
 import { PublicPage } from "@/components/help/PublicPage";
+import { publicMetadata } from "@/lib/seo";
 import { HelpArticleView } from "@/components/help/Released";
 
 export function generateStaticParams() {
@@ -12,7 +13,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const a = findArticle((await params).slug);
   // An article about a feature that may be switched off is not named in the page title (the page decides).
-  return a && !a.module ? { title: `${a.title} · Help`, description: a.summary } : { title: "Help" };
+  return a && !a.module ? publicMetadata({ path: `/help/${a.slug}`, title: `${a.title} · Help`, description: a.summary }) : { title: "Help" };
 }
 
 export default async function HelpArticlePage({ params }: { params: Promise<{ slug: string }> }) {

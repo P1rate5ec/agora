@@ -4,10 +4,11 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from agora.core import groups as cg
+from agora.core.auth import age_passed
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
@@ -39,7 +40,7 @@ def eligible(db: Session, s: Survey, user_id: str) -> bool:
     if s.closes_at and _aware(s.closes_at) <= utcnow():
         return False
     user = db.get(User, user_id)
-    if user is None or user.is_agent or user.status != "active" or not (user.age_checked or user.adult_confirmed):
+    if user is None or user.is_agent or user.status != "active" or not age_passed(user):
         return False
     if s.audience == "group":
         return cg.is_member(db, s.group_id, user_id)
@@ -55,8 +56,8 @@ def eligible(db: Session, s: Survey, user_id: str) -> bool:
         from agora.modules.moderation import api as mod
         if mod.is_blocked(db, s.owner_id, user_id):
             return False
-    except ImportError:
-        pass
+    except ImportError:  # the block check cannot run: not offered, rather than ignoring blocks
+        return False
     return svc.matches(db, s, user_id)
 
 
@@ -220,6 +221,13 @@ def report(db: Session, survey_id: str, user_id: str, reason: str) -> dict:
         notify(db, s.owner_id, "surveys.paused", "Your survey is paused for review", s.title, {"survey_id": s.id})
     db.flush()
     return {"status": "reported"}
+
+
+def reported(db: Session, limit: int = 100) -> list[dict]:
+    rows = db.scalars(select(Survey).where(or_(Survey.status == "paused", (Survey.status == "live") & (Survey.reports > 0)))
+                      .order_by((Survey.status == "paused").desc(), Survey.reports.desc(), Survey.id).limit(limit))
+    return [{"id": s.id, "title": s.title, "description": s.description, "status": s.status, "reports": s.reports,
+             "questions": s.questions, "sponsored": s.sponsored} for s in rows]
 
 
 def moderate(db: Session, survey_id: str, action: str) -> dict:

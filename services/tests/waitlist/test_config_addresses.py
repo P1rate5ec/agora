@@ -37,11 +37,11 @@ def test_production_stays_closed_until_the_owner_fills_the_sender_blanks(product
     assert not config.is_open()
 
 
-def test_outside_production_open_needs_only_the_switch(monkeypatch):
+def test_outside_production_open_needs_only_the_switch(monkeypatch, db):
     assert not config.is_open() and config.problems() == []
     monkeypatch.setenv("AGORA_WAITLIST_OPEN", "true")
     assert config.is_open()
-    assert "development only" in service.status()["consent"]["text"]["en"]
+    assert "development only" in service.status(db)["consent"]["text"]["en"]
 
 
 @pytest.mark.parametrize("raw,want", [

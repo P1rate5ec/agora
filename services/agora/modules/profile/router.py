@@ -5,7 +5,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.modules.staffaudit import api as staffaudit
@@ -77,7 +77,7 @@ def put_persona(body: PersonaIn, p: Principal = Depends(require_human), db: Sess
 
 
 @router.post("/persona/{user_id}/verify-career")
-def verify_career(user_id: str, verified: bool = True, p: Principal = Depends(require_moderator),
+def verify_career(user_id: str, verified: bool = True, p: Principal = Depends(staffaudit.staff_human),
                   db: Session = Depends(get_db)):
     persona.verify_career(db, user_id, verified)
     staffaudit.record(db, p, "profile.verify_career", [user_id], ("persona", user_id))

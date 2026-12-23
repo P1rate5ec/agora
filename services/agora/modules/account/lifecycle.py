@@ -6,6 +6,7 @@ Optional bridge methods (looked up with getattr; absence is fine):
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -23,9 +24,10 @@ from .models import AccountLifecycle, AccountPrivacy
 
 log = logging.getLogger("agora.account.lifecycle")
 GRACE = timedelta(days=30)
-PRIVACY_FLAGS = ("discoverable_by_email", "search_engine_indexing", "show_online_status", "read_receipts")
+PRIVACY_FLAGS = ("discoverable_by_email", "search_engine_indexing", "show_online_status", "read_receipts",
+                 "appear_in_search")
 PRIVACY_DEFAULTS = {"discoverable_by_email": False, "search_engine_indexing": False,
-                    "show_online_status": True, "read_receipts": True}
+                    "show_online_status": True, "read_receipts": True, "appear_in_search": True}
 
 
 def _aware(dt: datetime | None) -> datetime | None:
@@ -41,6 +43,15 @@ def _privacy_row(db: Session, user_id: str) -> AccountPrivacy | None:
 def privacy_prefs(db: Session, user_id: str) -> dict[str, bool]:
     row = _privacy_row(db, user_id)
     return dict(PRIVACY_DEFAULTS) if row is None else {f: bool(getattr(row, f)) for f in PRIVACY_FLAGS}
+
+
+def hidden_from_search_ids(db: Session, user_ids: Iterable[str]) -> set[str]:
+    """Those of `user_ids` who turned "appear in search" off (one query; no row = shown)."""
+    ids = [u for u in set(user_ids) if u]
+    if not ids:
+        return set()
+    return set(db.execute(select(AccountPrivacy.user_id).where(AccountPrivacy.user_id.in_(ids),
+                                                              AccountPrivacy.appear_in_search.is_(False))).scalars())
 
 
 def update_privacy(db: Session, user_id: str, changes: dict[str, bool | None]) -> dict[str, Any]:
@@ -123,6 +134,9 @@ def reactivate(db: Session, user_id: str) -> dict[str, Any]:
     if user.status != "deactivated":
         raise BadRequest("this account is not deactivated")
     user.status = row.prior_status if row and row.prior_status in ("active", "pending") else "active"
+    from .agehold import park_reactivated
+
+    park_reactivated(db, user)  # an age-held account comes back paused ("pending"), not active
     if row is not None:
         row.deactivated_at = row.deletion_scheduled_at = None
     db.flush()

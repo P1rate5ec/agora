@@ -92,5 +92,8 @@ def test_declined_join_request_cooldown(client, db, make_user):
     assert client.post(f"/v1/groups/{g['id']}/join-requests", json={"note": ""}, headers=auth(u)).status_code == 409
     row = db.get(GroupJoinRequest, jr["id"])
     row.created_at = row.created_at - timedelta(days=8)
+    db.commit()  # an old request that was declined just now: the wait counts from the decline
+    assert client.post(f"/v1/groups/{g['id']}/join-requests", json={"note": ""}, headers=auth(u)).status_code == 409
+    row.updated_at = row.created_at
     db.commit()
     assert client.post(f"/v1/groups/{g['id']}/join-requests", json={"note": ""}, headers=auth(u)).status_code == 201

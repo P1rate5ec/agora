@@ -1,1 +1,5 @@
+{% if is_demo_organization %}
+{% trans %}Reactivate your Agora demo organization{% endtrans %}
+{% else %}
 {% trans %}Reactivate your Agora organization{% endtrans %}
+{% endif %}

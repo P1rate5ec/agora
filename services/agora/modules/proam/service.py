@@ -20,12 +20,9 @@ log = logging.getLogger("agora.proam")
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        return bool(mod.is_blocked(db, a, b))
-    except Exception:  # noqa: BLE001
-        return False
+    return bool(mod.is_blocked(db, a, b))
 
 
 # --- profiles ---------------------------------------------------------------------------------------------
@@ -90,12 +87,12 @@ def create_request(db: Session, requester_id: str, data: dict) -> PARequest:
 
 
 def _report(db: Session, r: PARequest) -> None:
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        mod.report(db, r.requester_id, "proam_request", r.id, "proam:" + ",".join(r.review_reasons), r.title[:200])
-    except Exception:  # noqa: BLE001
-        log.info("moderation report unavailable; request %s is in the proam review queue", r.id)
+    # Filed by Agora itself (the requester is the subject, not the reporter) with a fixed reason code; the rule hits
+    # go in the details.
+    mod.system_report(db, "other", f"proam_request:{r.id}", "other",
+                      ("proam: " + ", ".join(r.review_reasons) + " | " + r.title)[:2000], target_user_id=r.requester_id)
 
 
 def review(db: Session, r: PARequest, moderator_id: str, approve: bool, note: str) -> PARequest:

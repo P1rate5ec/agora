@@ -22,6 +22,12 @@ SORTS = ("hot", "new", "top", "active", "unanswered", "controversial")
 SCOPES = ("all", "home", "following", "saved", "mine")
 
 
+@pytest.fixture(autouse=True)
+def _open_from_13(monkeypatch):
+    """This file is about younger (13-17) members, who are members only while the minimum age is 13 (default 18)."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
+
+
 def _teen_group(client, adult, kid) -> str:
     """A group the younger member made and let the adult into personally (teen_pair_allowed holds)."""
     g = client.post("/v1/groups", json={"name": "Teen kelp club"}, headers=auth(kid)).json()

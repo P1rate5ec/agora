@@ -81,8 +81,10 @@ def comments(db: Session, survey_id: str, user_id: str) -> list[dict]:
     try:
         from agora.modules.moderation import api as mod
         blocked = mod.blocked_ids(db, user_id)
-    except ImportError:
-        blocked = set()
+    except ImportError as exc:  # blocks cannot be applied: show nothing rather than everything
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
     rows = db.execute(select(SurveyComment).where(SurveyComment.survey_id == s.id, SurveyComment.status == "visible")
                       .order_by(SurveyComment.created_at).limit(500)).scalars()
     return [_view(db, c, user_id) for c in rows if c.author_id not in blocked]

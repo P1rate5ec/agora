@@ -12,6 +12,7 @@ from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import CODE
 
 from . import service as svc
 from .models import PMCheckin, PMFeedback, PMOptIn, PMPilot
@@ -43,13 +44,13 @@ class AcceptIn(BaseModel):
 
 
 class CheckinIn(BaseModel):
-    status: str
+    status: str = Field(max_length=CODE)
     hours_spent: float = 0.0
     note: str = Field(default="", max_length=2000)
 
 
 class FeedbackIn(BaseModel):
-    outcome: str
+    outcome: str = Field(max_length=CODE)
     time_saved_hours: float = 0.0
     blockers: str = Field(default="", max_length=2000)
     comments: str = Field(default="", max_length=4000)

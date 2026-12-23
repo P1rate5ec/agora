@@ -46,6 +46,22 @@ def payments_settings() -> PaymentsSettings:
 
 
 _overrides: dict[str, PaymentProvider] = {}
+DEV_FAKE_SECRET = "fake-webhook-secret"  # public test value: honoured in dev/test only
+
+
+def _fake_secret(configured: str) -> str:
+    """The fake provider's signing secret. Outside dev/test the public test value (or an empty one) is never
+    used: an unguessable per-process secret replaces it, so nobody can sign a "paid" event for the stand-in even
+    if its webhook route were reachable (it answers 404 there as well)."""
+    import secrets
+
+    from agora.core.config import get_settings
+
+    if get_settings().env in ("dev", "test"):
+        return configured or DEV_FAKE_SECRET
+    if configured and configured != DEV_FAKE_SECRET and len(configured) >= 32:
+        return configured
+    return secrets.token_hex(32)
 
 
 def set_provider(name: str, provider: PaymentProvider | None) -> None:
@@ -61,7 +77,7 @@ def get_provider(name: str) -> PaymentProvider:
         return _overrides[name]
     s = payments_settings()
     if name == "fake":
-        _overrides["fake"] = FakeProvider(s.fake_webhook_secret)
+        _overrides["fake"] = FakeProvider(_fake_secret(s.fake_webhook_secret))
         return _overrides["fake"]
     if name == "stripe":
         if not s.stripe_secret_key:

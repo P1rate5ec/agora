@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import CODE, ITEMS, TEXT
 
 from . import service
 from .api import helper_view, request_view
@@ -18,16 +19,16 @@ router = APIRouter(prefix="/overmyshoulder", tags=["overmyshoulder"])
 
 
 class Window(BaseModel):
-    days: list[int] = Field(default_factory=lambda: list(range(7)))
-    start: str = Field(pattern=r"^\d{2}:\d{2}$")
-    end: str = Field(pattern=r"^\d{2}:\d{2}$")
+    days: list[int] = Field(default_factory=lambda: list(range(7)), max_length=ITEMS)
+    start: str = Field(pattern='^\\d{2}:\\d{2}$', max_length=TEXT)
+    end: str = Field(pattern='^\\d{2}:\\d{2}$', max_length=TEXT)
 
 
 class HelperIn(BaseModel):
     skills_text: str = Field(default="", max_length=2000)
     instruments: list[str] = Field(default_factory=list, max_length=30)
     languages: list[str] = Field(default_factory=lambda: ["en"], max_length=10)
-    timezone: str = "UTC"
+    timezone: str = Field("UTC", max_length=CODE)
     windows: list[Window] = Field(default_factory=list, max_length=14)
     active: bool = True
 
@@ -39,7 +40,7 @@ class OnCallIn(BaseModel):
 class RequestIn(BaseModel):
     instrument: str = Field(min_length=1, max_length=200)
     problem: str = Field(min_length=1, max_length=300)
-    urgency: str = "normal"
+    urgency: str = Field("normal", max_length=TEXT)
     languages: list[str] = Field(default_factory=list, max_length=5)
 
 

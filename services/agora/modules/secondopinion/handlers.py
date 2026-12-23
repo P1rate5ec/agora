@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.events import subscribe
 
-from . import api
+from . import api, payment
 from .models import Escalation, Expert
 
 
@@ -40,3 +40,28 @@ def on_released(db: Session, payload: dict[str, Any]) -> None:
     esc = _by_deal(db, payload.get("deal_id"))
     if esc is not None:
         esc.payment_state = "released"
+
+
+def _release_reservation(db: Session, payload: dict[str, Any], why: str) -> None:
+    esc = _by_deal(db, payload.get("deal_id"))
+    if esc is not None:
+        payment.release_reservation(db, esc, why)
+
+
+@subscribe("escrow.cancelled")
+def on_cancelled(db: Session, payload: dict[str, Any]) -> None:
+    """The deal was cancelled later: the agent's reserved spend goes back to its allowance windows."""
+    _release_reservation(db, payload, "deal cancelled")
+
+
+@subscribe("escrow.refund_reason")
+def on_refunded(db: Session, payload: dict[str, Any]) -> None:
+    """A milestone was refunded to the buyer: nothing is paid, so the reservation goes back."""
+    _release_reservation(db, payload, "deal refunded")
+
+
+@subscribe("escrow.settled")
+def on_settled(db: Session, payload: dict[str, Any]) -> None:
+    """Settlement that ended in a refund (state "refunded"); a release keeps the reservation as real spend."""
+    if payload.get("state") == "refunded":
+        _release_reservation(db, payload, "deal settled as a refund")

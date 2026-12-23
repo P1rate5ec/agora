@@ -18,7 +18,7 @@ export function Page({ width = "feed", rail, children, className }: {
   );
 }
 
-/** Section heading (S3): an 11px uppercase tracked label with its kanji, e.g. "探 SUGGESTIONS". One style for every
+/** Section heading (S3): an 11px uppercase tracked label with its icon, e.g. "[explore] SUGGESTIONS". One style for every
  * section inside a page. `action` sits at the right end (a "See all ›" link or a small button). */
 export function SectionHeading({ children, glyph, as: H = "h2", action, id, className }: {
   children: ReactNode; glyph?: GlyphName; as?: "h2" | "h3" | "h4"; action?: ReactNode; id?: string; className?: string;

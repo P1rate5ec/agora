@@ -9,6 +9,11 @@ needs `privacy_kind` (`access`, `correct`, `delete`, `withdraw_consent`; PIPEDA 
 created + 30 days; the staff queue lists those first. Statuses: `open` (waiting on staff), `waiting` (waiting on the
 member), `closed`. A member reply reopens a closed ticket.
 
+Feedback: `POST /feedback {rating: 1..5, text?}` (member) is the optional "How is Agora working for you?" form in Settings >
+Help. It opens a ticket with the category `feedback` (only this form makes one), so staff answer it in the same queue
+(`GET /queue?category=feedback`). It carries the member's id like any ticket, is in their export and is deleted with the
+account. At most 2 in 24 hours, apart from the cap on other tickets.
+
 ## Routes (`/v1/support`)
 - `GET /categories` (public)
 - Member (`MemberHuman`: human, passed the age check): `POST /tickets {category, subject, body, privacy_kind?}`
@@ -20,14 +25,31 @@ member), `closed`. A member reply reopens a closed ticket.
   IP is never stored.
 - Staff (`require_moderator`): `GET /queue?status=open&category=` (`{items}`), `GET /queue/{id}`,
   `POST /queue/{id}/reply {body, status="waiting"}` (notifies the member, kind `support.reply`; for a signed-out
-  ticket sends an email through `mailer.py`), `POST /queue/{id}/status {status}`.
+  ticket sends an email through `mailer.py`), `POST /queue/{id}/status {status}`,
+  `POST /queue/{id}/messages/{message_id}/resend` (try a failed reply e-mail again; 409 when it has not failed, 503 when
+  this server cannot send mail).
+  Staff answers carry `email_delivery` per e-mailed reply and per ticket (the worst one): `sending`, `retrying`, `failed`,
+  `sent` (the mail server took it), or null when nothing goes out by e-mail. A ticket with a failed reply is listed in the
+  `open` queue whatever its status, so it is not lost behind "waiting".
+
+- Crash counts (`crashes.py`): `POST /crash {route, digest?}` (public, anonymous; 202, 422 when `route` is not a pattern
+  such as `/chats/[groupId]`, 429 after 10 a minute per network) is what the web app's error page sends;
+  `GET /crashes?days=7` (staff, audited) sums them. Kept: UTC day, route pattern, error digest and a number. Never an
+  address, message, user id or network. At most 200 different rows a day (the rest count as `/[...]`), deleted after
+  30 days (job `support.purge_crash_counts`). Anyone can send one, so read the numbers as a hint.
 
 ## api.py
-- `export_user_data(db, user_id)` (used by the account data export), `open_ticket_count(db, user_id)`.
+- `export_user_data(db, user_id)` (used by the account data export), `open_ticket_count(db, user_id)`,
+  `open_work(db, since, now)` (counts only, for `staffaudit/alerts.py`), `waiting(db)` (what waits, with the oldest time) and
+  `crashes_in_days(db, days)` (both for the staff Launch page).
 
 ## Events
 - Publishes `notify` (via `core.notify`) on staff reply. Consumes `user.deleted` (erases the member's tickets).
 
 ## Not done
-- `mailer.py` has only a recording fake: replies to signed-out tickets are not really emailed yet (NEEDS_HUMAN).
-- Signed-out contact emails are kept with the ticket; no automatic purge job yet.
+- Replies to signed-out tickets are e-mailed after commit by the side effect `support.email_reply` (`delivery.py`,
+  ids only in its payload, retried, stable Message-ID). `mailer.py` (on the shared `agora/smtp.py`): `SmtpMailer` when `AGORA_SMTP_HOST` is set (TLS
+  only: STARTTLS, or implicit TLS on port 465), a recording fake in dev and tests; production without SMTP answers
+  503 to such a reply instead of pretending to send. Never run against a real mail server.
+- Job `support.purge_signed_out` (daily): closed signed-out tickets, with the visitor's address and messages, are
+  deleted `AGORA_SUPPORT_SIGNED_OUT_RETENTION_DAYS` (default 180) days after closing. The period needs legal sign-off.

@@ -66,3 +66,37 @@ def test_agent_without_allowance_or_revoked_is_refused(client, make_user):
     assert client.post("/v1/escrow/deals", json=body, headers=bot).status_code == 403
     other = make_user("Loose bot", is_agent=True)  # an agent user with no owner and no passport
     assert client.post("/v1/escrow/deals", json=body, headers=auth(other)).status_code == 403
+
+
+def test_builtin_personal_agent_maps_and_can_draft_inside_its_allowance(client, make_user, db):
+    """W3-DEF-1, open part: built-in agents were always refused (no lookup from the agent's User id)."""
+    from agora.modules.agents import runtime
+
+    owner, peer = make_user("Owner2"), make_user("Peer2")
+    agent = runtime.create_agent(db, "personal", "Helper", owner_user_id=owner.id)
+    db.commit()
+    assert dealcard._passport_agent_id(db, agent.user_id) == agent.id
+    body = {"seller_id": peer.id, "title": "t", "purpose": "dataset", "milestones": MS}
+    bot = auth(agent.user_id)
+    # no allowance yet: refused, and the owner (nobody else) gets the approval request
+    r = client.post("/v1/escrow/deals", json=body, headers=bot)
+    assert r.status_code == 403 and r.json().get("needs_human") is True
+    r = client.put(f"/v1/passport/agents/{agent.id}/allowance", headers=auth(owner),
+                   json={"per_tx_minor": 1000, "per_day_minor": 1500, "per_month_minor": 5000,
+                         "purposes": ["escrow:dataset:USD"], "counterparties": None, "currency": "USD"})
+    assert r.status_code == 200, r.text
+    r = client.post("/v1/escrow/deals", json=body, headers=bot)
+    assert r.status_code == 200 and r.json()["state"] == "draft", r.text
+    # over the per-transaction limit: refused again
+    big = {**body, "milestones": [{"amount_minor": 1001}]}
+    assert client.post("/v1/escrow/deals", json=big, headers=bot).status_code == 403
+
+
+def test_system_agent_without_owner_never_spends(client, make_user, db):
+    from agora.modules.agents import runtime
+
+    peer = make_user("Peer3")
+    sys_agent = runtime.create_agent(db, "group_assistant", "Sys")
+    db.commit()
+    body = {"seller_id": peer.id, "title": "t", "purpose": "dataset", "milestones": MS}
+    assert client.post("/v1/escrow/deals", json=body, headers=auth(sys_agent.user_id)).status_code == 403

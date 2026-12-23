@@ -44,6 +44,9 @@ class AccountPrivacy(Base, IdMixin, TimestampMixin):
     search_engine_indexing: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     show_online_status: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     read_receipts: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Shown in people search (`api.hidden_from_search_ids`). On by default. Off = no hit for anyone, by name, profile
+    # text, meaning or e-mail address; the profile stays reachable where it already is (groups, connections, links).
+    appear_in_search: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
 
 class AccountLifecycle(Base, IdMixin, TimestampMixin):
@@ -67,6 +70,46 @@ class AccountAgeRefusal(Base, IdMixin):
 
     subject_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True)
+    # Why it was written: "refusal" (under the minimum at the check), "hold" (a 13-17 account paused at minimum 18) or
+    # "held_deletion" (a paused account deleted). Hold markers are cleared when the minimum goes back to 13.
+    origin: Mapped[str] = mapped_column(String(16), default="refusal", server_default="refusal")
+
+
+class AccountAgeHold(Base, IdMixin, TimestampMixin):
+    """A 13-17 member paused because Agora's minimum age is now 18 (the founder 2026-12-12; agehold.py). Reversible: the
+    row is what lets the release (AGORA_MIN_AGE back to 13) restore the earlier age-check outcome and status.
+
+    Holds only the user id and the account status before the hold: never a date or an age. Nothing else is deleted."""
+
+    __tablename__ = "account_age_holds"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    prior_status: Mapped[str] = mapped_column(String(16), default="active")
+    # The held member signed in with a token that said their e-mail is verified (seen on their own requests, e.g.
+    # deleting the account): only then does deleting it write the e-mail cooldown marker.
+    email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class AccountAdmission(Base, IdMixin, TimestampMixin):
+    """This account was let into Agora (admission.py). One row per member, kept through an age-check reset or an age
+    hold, so nobody who was admitted is ever asked for an invite again. Deleted with the account."""
+
+    __tablename__ = "account_admissions"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    via: Mapped[str] = mapped_column(String(16))  # invite | open | staff | existing (admitted before this record began)
+
+
+class AccountTermsAcceptance(Base, IdMixin):
+    """A member accepted one version of the Terms and the Privacy policy (terms.py). In the export; deleted with the
+    account."""
+
+    __tablename__ = "account_terms_acceptances"
+    __table_args__ = (UniqueConstraint("user_id", "version", name="uq_account_terms_acceptances_user_version"),)
+
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    version: Mapped[str] = mapped_column(String(80))
+    accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class AccountErasure(Base, IdMixin, TimestampMixin):

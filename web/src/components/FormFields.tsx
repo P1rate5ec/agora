@@ -9,6 +9,7 @@ import { tools } from "@/lib/api/tools";
 import { useApi } from "@/lib/useApi";
 import { download, encryptFile, sha256Hex, x25519KeyPair } from "@/lib/browserCrypto";
 import { InstallsPicker } from "./WorkspaceInstalls";
+import { OtherGroupInput } from "./GroupFinder";
 
 type Opt = { value: string; label: string };
 
@@ -110,7 +111,14 @@ function AdminKeyInput({ f, id }: { f: Field; id: string }) {
 
 export function FieldInput({ f, id }: { f: Field; id: string }) {
   switch (f.type) {
+    case "other-group":
+      return <OtherGroupInput name={f.name} id={id} required={f.required} />;
+    case "upload":
+    case "upload-raw":
+    case "file-b64":
+      return <input id={id} name={f.name} type="file" required={f.required} />;
     case "textarea":
+    case "text-b64":
     case "json":
       return <textarea id={id} name={f.name} required={f.required} defaultValue={f.initial} rows={f.type === "json" ? 6 : undefined}
         spellCheck={f.type === "json" ? false : undefined} style={f.type === "json" ? { fontFamily: "var(--font-mono, monospace)" } : undefined} />;
@@ -132,6 +140,25 @@ export function FieldInput({ f, id }: { f: Field; id: string }) {
       return <input id={id} name={f.name} defaultValue={f.initial}
         type={f.type === "number" ? "number" : f.type === "date" ? "date" : "text"} required={f.required} />;
   }
+}
+
+/** Largest file a form sends inside its JSON body. The API takes bodies up to 1 MiB (services/agora/core/config.py,
+ * `max_body_bytes`) and base64 makes a file a third longer; the contract test keeps this under both limits. */
+export const MAX_INLINE_FILE = 750 * 1024;
+
+/** The file chosen in a form's file input, read from the input itself (not every FormData carries chosen files). */
+export function chosenFile(form: HTMLFormElement, name: string): Blob | null {
+  const el = form.elements.namedItem(name);
+  const fromInput = el instanceof HTMLInputElement ? el.files?.[0] : undefined;
+  const v = fromInput ?? new FormData(form).get(name);
+  return v instanceof Blob && v.size > 0 ? v : null;
+}
+
+/** Standard base64 of bytes (in chunks: one call with a large array overflows the stack). */
+export function bytesToB64(bytes: Uint8Array): string {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
 }
 
 /** Whether a field gets an input on screen. */
@@ -173,8 +200,20 @@ export async function collectValues(fields: Field[], form: HTMLFormElement): Pro
       }
       continue;
     }
+    if (f.type === "upload" || f.type === "upload-raw") continue;
+    if (f.type === "file-b64") {
+      const chosen = chosenFile(form, f.name);
+      if (!chosen) continue;
+      if (chosen.size > MAX_INLINE_FILE) throw new Error(`${f.label}: this file is too large to send from this form (limit 750 KB)`);
+      values[f.name] = bytesToB64(new Uint8Array(await chosen.arrayBuffer()));
+      continue;
+    }
     const s = typeof raw === "string" ? raw.trim() : "";
     if (s === "") continue;
+    if (f.type === "text-b64") {
+      values[f.name] = bytesToB64(new TextEncoder().encode(s));
+      continue;
+    }
     if (f.type === "number") values[f.name] = Number(s);
     else if (f.type === "list") values[f.name] = s.split(",").map((x) => x.trim()).filter(Boolean);
     else if (f.type === "installs") values[f.name] = JSON.parse(s) as unknown;

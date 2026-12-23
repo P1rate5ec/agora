@@ -17,7 +17,7 @@ same checkout, `/home/user/agora`, each on its own folders.
    small client class with a fake. If you need a Python package that is missing, `cd services && .venv/bin/pip install <pkg>`
    and name it in your final reply (do not edit pyproject.toml).
 5. Commit early and often with `/home/user/agora/scripts/agent_commit.sh "<type>(<scope>): <summary>" <your paths...>`
-   (it commits only those paths and backs up to GitHub). First commit within 15 minutes. Never use git directly to
+   (it commits only those paths, on a work branch, and never pushes). First commit within 15 minutes. Never use git directly to
    add, commit, stash, reset, checkout or push.
 6. Make reasonable assumptions instead of asking; log each as one bullet in `docs/ASSUMPTIONS.md`
    (`- 2026-12-05 <area>: <assumption>`). Anything needing a human (credentials, accounts, payments, legal review)

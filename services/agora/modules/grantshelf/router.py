@@ -12,6 +12,7 @@ from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.core.ids import utcnow
+from agora.fieldlimits import BLOB, TEXT
 from agora.modules.account.api import MemberHuman
 
 from . import service
@@ -41,7 +42,7 @@ class AppIn(BaseModel):
 
 
 class DocIn(BaseModel):
-    ciphertext: str
+    ciphertext: str = Field(max_length=BLOB)
     nonce: str = Field(max_length=32)
     owner_wrapped_key: dict
     sha256: str = Field(min_length=64, max_length=64)
@@ -49,7 +50,7 @@ class DocIn(BaseModel):
 
 
 class RequestIn(BaseModel):
-    part: str
+    part: str = Field(max_length=TEXT)
     message: str = Field(default="", max_length=1000)
 
 

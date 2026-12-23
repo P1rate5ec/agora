@@ -1,11 +1,11 @@
 "use client";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { MAIN_NAV, TOOL_NAV } from "@/lib/nav";
 import { GROUP_GLYPHS, ROUTE_GLYPHS, glyphForPath, statusGlyph, type GlyphName } from "@/lib/glyphs";
 import { Glyph } from "./Glyph";
 import { EmptyState as KitEmpty, ErrorState, type StateAction } from "./kit/States";
-import { Skeleton, type SkeletonVariant } from "./kit/Skeleton";
+import { Skeleton, reveal, type SkeletonVariant } from "./kit/Skeleton";
 import { useTopBarAction, useTopBarBack, useTopBarTitle, type TopBarBack } from "./kit/topBar";
 import { formatDate } from "@/lib/format";
 
@@ -68,7 +68,7 @@ export function PageHeader({ title, subtitle, actions, topBarTitle, showTitleOnP
   );
 }
 
-/** Empty state: a large faint kanji (空, empty, unless the caller picks one), an optional title, a short line of
+/** Empty state: a large faint icon (empty, unless the caller picks one), an optional title, a short line of
  * text and up to two actions (redesign 5.1). The kit's EmptyState (components/kit) with the old prop names. */
 export function EmptyState({ text = "Nothing here yet.", k = "empty", title, actions, compact, children }: {
   text?: string; k?: GlyphName; title?: ReactNode; actions?: StateAction[]; compact?: boolean; children?: ReactNode;
@@ -76,13 +76,13 @@ export function EmptyState({ text = "Nothing here yet.", k = "empty", title, act
   return <KitEmpty glyph={k} title={title} text={text} actions={actions} compact={compact}>{children}</KitEmpty>;
 }
 
-/** A status chip with a small glyph prefix when the status is a known word (pending 待, accepted 承, declined 否...). */
+/** A status chip with a small glyph prefix when the status is a known word (pending, accepted, declined...). */
 export function StatusTag({ status, label }: { status: string; label?: string }) {
   const k = statusGlyph(status);
   return <span className="tag tag-status">{k && <Glyph k={k} size="sm" />}{label ?? status.replace(/_/g, " ")}</span>;
 }
 
-/** Ryoku-style feature row: columns split by hairline verticals, each led by a bold kanji, a heading, then dim text. */
+/** Ryoku-style feature row: columns split by hairline verticals, each led by an icon, a heading, then dim text. */
 export function GlyphColumns({ items, label }: { items: { k: GlyphName; title: ReactNode; body?: ReactNode; href?: string }[]; label?: string }) {
   return (
     <ul className="gcols" aria-label={label}>
@@ -99,7 +99,7 @@ export function GlyphColumns({ items, label }: { items: { k: GlyphName; title: R
 
 /** Loading / error / empty wrapper for API-backed sections. Loading shows a skeleton (`skeleton` picks the shape,
  * `skeletonCount` how many); errors show a retry when the state can reload (Kimi UI gate 6); `emptyState` replaces
- * the default empty message. */
+ * the default empty message. Content that replaces the skeleton fades in (kit `reveal`); cached data shows at once. */
 export function Async<T>({ state, empty, emptyState, skeleton = "card", skeletonCount = 2, children }: {
   state: { data: T | undefined; error: string | null; loading: boolean; reload?: () => void };
   empty?: (d: T) => boolean;
@@ -108,10 +108,14 @@ export function Async<T>({ state, empty, emptyState, skeleton = "card", skeleton
   skeletonCount?: number;
   children: (d: T) => ReactNode;
 }) {
+  const waiting = state.loading || state.data === undefined;
+  const [sawSkeleton, setSawSkeleton] = useState(false);
+  if (waiting && !state.error && !sawSkeleton) setSawSkeleton(true);
   if (state.error) return <ErrorState message={state.error} onRetry={state.reload} compact />;
-  if (state.loading || state.data === undefined) return <Skeleton variant={skeleton} count={skeletonCount} />;
+  if (waiting || state.data === undefined) return <Skeleton variant={skeleton} count={skeletonCount} />;
   if (empty?.(state.data)) return <>{emptyState ?? <EmptyState />}</>;
-  return <>{children(state.data)}</>;
+  const out = children(state.data);
+  return <>{sawSkeleton ? reveal(out) : out}</>;
 }
 
 export function AiLabel() {

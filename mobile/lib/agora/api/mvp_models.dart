@@ -9,16 +9,25 @@ import 'json_http.dart';
 /// `_iv()` in requests/router.py: the interview opened on accept.
 class Interview {
   const Interview({required this.id, this.kind = 'pair', this.conversationId,
-    this.jitsiUrl, this.rateDueAt, this.groupId, this.status = ''});
+    this.jitsiUrl, this.rateDueAt, this.groupId, this.status = '', this.otherUserId,
+    this.otherDisplayName, this.myRatingDone = false});
 
   factory Interview.fromJson(Json j) => Interview(
     id: str(j['id']), kind: str(j['kind'], 'pair'),
     conversationId: strOrNull(j['conversation_id']), jitsiUrl: strOrNull(j['jitsi_url']),
     rateDueAt: date(j['rate_due_at']), groupId: strOrNull(j['group_id']),
-    status: str(j['status']));
+    status: str(j['status']), otherUserId: strOrNull(j['other_user_id']),
+    otherDisplayName: strOrNull(j['other_display_name']), myRatingDone: boolean(j['my_rating_done']));
 
   final String id;
   final String kind;
+
+  /// The other person of a pair interview (`GET /requests/interviews`).
+  final String? otherUserId;
+  final String? otherDisplayName;
+
+  /// This member's own rating is in. The other side's rating is never sent.
+  final bool myRatingDone;
 
   /// Zulip conversation (DM) id opened by the bridge bot.
   final String? conversationId;
@@ -105,7 +114,7 @@ class ModerationPolicy {
     this.contactEmail = '', this.reportResponse = ''});
 
   factory ModerationPolicy.fromJson(Json j) => ModerationPolicy(
-    minimumAge: j['minimum_age'] == null ? 13 : integer(j['minimum_age']),
+    minimumAge: j['minimum_age'] == null ? 18 : integer(j['minimum_age']),
     summary: strList(j['summary']), contactEmail: str(j['contact_email']),
     reportResponse: str(j['report_response']));
 
@@ -138,40 +147,58 @@ class AgentSettings {
   final bool allowRooms;
 }
 
-/// One kind's channels in notification preferences.
-class KindPrefs {
-  const KindPrefs({this.inApp = true, this.push = true, this.emailDigest = false});
-
-  factory KindPrefs.fromJson(Json j) => KindPrefs(
-    inApp: j['in_app'] != false, push: j['push'] != false, emailDigest: boolean(j['email_digest']));
-
-  final bool inApp;
-  final bool push;
-  final bool emailDigest;
-
-  Json toJson() => {'in_app': inApp, 'push': push, 'email_digest': emailDigest};
-
-  KindPrefs copyWith({bool? inApp, bool? push, bool? emailDigest}) => KindPrefs(
-    inApp: inApp ?? this.inApp, push: push ?? this.push, emailDigest: emailDigest ?? this.emailDigest);
-}
+/// What reaches the member for one kind, by channel: `in_app`, `push`, `email` (at once), `email_digest`. Only the
+/// channels somebody chose are in it.
+typedef KindFlags = Map<String, bool>;
 
 /// `GET|PUT /v1/notifications/preferences`.
 class NotificationPrefs {
-  const NotificationPrefs({this.kinds = const {}, this.quietStart, this.quietEnd,
+  const NotificationPrefs({this.kinds = const {}, this.defaults = const {}, this.emailKinds = const {},
+    this.emailOptOut = false, this.language, this.asksLanguage = false, this.quietStart, this.quietEnd,
     this.timezone, this.pushIncludeBody = false});
 
   factory NotificationPrefs.fromJson(Json j) => NotificationPrefs(
-    kinds: {for (final e in obj(j['kinds']).entries) e.key: KindPrefs.fromJson(obj(e.value))},
+    kinds: {for (final e in obj(j['kinds']).entries) e.key: _flags(e.value)},
+    defaults: _flags(j['defaults']), emailKinds: strList(j['email_kinds']).toSet(),
+    emailOptOut: boolean(j['email_opt_out']), language: strOrNull(j['language']), asksLanguage: j.containsKey('language'),
     quietStart: strOrNull(j['quiet_start']), quietEnd: strOrNull(j['quiet_end']),
     timezone: strOrNull(j['timezone']), pushIncludeBody: boolean(j['push_include_body']));
 
-  final Map<String, KindPrefs> kinds;
+  static KindFlags _flags(Object? v) => {for (final e in obj(v).entries) if (e.value is bool) e.key: e.value! as bool};
+
+  /// What the server uses for a channel nobody chose about, when it does not say itself.
+  static const _defaults = {'in_app': true, 'push': true};
+
+  final Map<String, KindFlags> kinds;
+  final KindFlags defaults;
+
+  /// Kinds Agora can e-mail at once; empty from a server that has only the digest.
+  final Set<String> emailKinds;
+  final bool emailOptOut;
+
+  /// Language of the e-mail Agora sends: `en`, `fr` or null (never chosen: both).
+  final String? language;
+
+  /// The server has the choice of language.
+  final bool asksLanguage;
   final String? quietStart;
   final String? quietEnd;
   final String? timezone;
   final bool pushIncludeBody;
 
-  KindPrefs kind(String k) => kinds[k] ?? kinds['*'] ?? const KindPrefs();
+  /// Is [channel] on for [kind]? The same rule as the server's (notifications/service.py `flags_for`): the most
+  /// specific choice wins, channel by channel: `chat.message`, then `chat`, then `*`, then the default.
+  bool isOn(String kind, String channel) {
+    final parts = kind.split('.');
+    for (final k in [if (kind != '*') for (var n = parts.length; n > 0; n--) parts.take(n).join('.'), '*']) {
+      if (kinds[k]?[channel] case final bool v) return v;
+    }
+    return defaults[channel] ?? _defaults[channel] ?? false;
+  }
+
+  /// The channels there are for [kind], in the order shown.
+  List<String> channelsOf(String kind) =>
+    ['in_app', 'push', if (emailKinds.contains(kind)) 'email', 'email_digest'];
 }
 
 /// Profile fields with per-field visibility (profile/service.py CONTENT_FIELDS).

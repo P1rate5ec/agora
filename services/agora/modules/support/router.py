@@ -5,21 +5,23 @@ from __future__ import annotations
 import re
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, require_moderator
+from agora.core.auth import Principal
 from agora.core.db import get_db
+from agora.fieldlimits import CODE
 from agora.modules.account.api import MemberHuman
 from agora.modules.staffaudit import api as staffaudit
 
-from . import service
-from .service import CATEGORIES, PRIVACY_KINDS, STATUSES
+from . import crashes, service
+from .service import CATEGORIES, PRIVACY_KINDS, QUEUE_CATEGORIES, STATUSES
 
 router = APIRouter(prefix="/support", tags=["support"])
 
 Category = Literal[CATEGORIES]  # type: ignore[valid-type]
+QueueCategory = Literal[QUEUE_CATEGORIES]  # type: ignore[valid-type]
 PrivacyKind = Literal[PRIVACY_KINDS]  # type: ignore[valid-type]
 Status = Literal[STATUSES]  # type: ignore[valid-type]
 EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]+\.[^@\s]{2,}$")
@@ -32,11 +34,16 @@ class TicketIn(BaseModel):
     privacy_kind: PrivacyKind | None = None
 
 
+class AgoraFeedbackIn(BaseModel):
+    rating: int = Field(ge=1, le=5)
+    text: str = Field(default="", max_length=5000)
+
+
 class SignedOutIn(BaseModel):
     email: str = Field(max_length=254)
     subject: str = Field(min_length=3, max_length=200)
     body: str = Field(min_length=10, max_length=5000)
-    category: str = "account"
+    category: str = Field("account", max_length=CODE)
 
     @field_validator("email")
     @classmethod
@@ -58,6 +65,28 @@ class StatusIn(BaseModel):
     status: Status
 
 
+class CrashIn(BaseModel):
+    route: str = Field(max_length=300, pattern=crashes.ROUTE)
+    digest: str = Field(default="", max_length=40, pattern=crashes.DIGEST)
+
+
+@router.post("/crash", status_code=202)
+def crash(body: CrashIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    """The web app showed its error page. Anonymous on purpose: any sign-in sent along is ignored."""
+    ip = request.client.host if request.client else None
+    if not crashes.allowed(request.app.state, service.sender_key(ip)):
+        raise HTTPException(status_code=429, detail="Too many reports. Wait a minute.")
+    crashes.record(db, body.route, body.digest)
+    return {"counted": True}
+
+
+@router.get("/crashes")
+def crash_counts(days: int = Query(7, ge=1, le=crashes.KEEP_DAYS), p: Principal = Depends(staffaudit.staff_human),
+                 db: Session = Depends(get_db)) -> dict:
+    staffaudit.record(db, p, "support.crashes_view", (), ("support_crashes", str(days)))
+    return crashes.summary(db, days)
+
+
 @router.get("/categories")
 def categories() -> dict:
     return {"categories": list(CATEGORIES), "privacy_kinds": list(PRIVACY_KINDS),
@@ -68,6 +97,12 @@ def categories() -> dict:
 def create(body: TicketIn, p: MemberHuman, db: Session = Depends(get_db)) -> dict:
     t = service.create_ticket(db, p.user_id, body.category, body.subject, body.body, body.privacy_kind)
     return service.to_dict(db, t, with_messages=True)
+
+
+@router.post("/feedback", status_code=201)
+def feedback(body: AgoraFeedbackIn, p: MemberHuman, db: Session = Depends(get_db)) -> dict:
+    """ "How is Agora working for you?": a ticket of its own topic in the staff queue (service.create_feedback)."""
+    return service.to_dict(db, service.create_feedback(db, p.user_id, body.rating, body.text), with_messages=True)
 
 
 @router.post("/contact", status_code=201)
@@ -98,28 +133,40 @@ def close(ticket_id: str, p: MemberHuman, db: Session = Depends(get_db)) -> dict
 
 
 @router.get("/queue")
-def staff_queue(status: Status | None = "open", category: Category | None = None,
-                p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
-    items = [service.to_dict(db, t, staff=True) for t in service.queue(db, status, category)]
+def staff_queue(status: Status | None = "open", category: QueueCategory | None = None,
+                p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
+    items = service.staff_queue(db, status, category)
     staffaudit.record(db, p, "support.queue_view", [i.get("user_id") for i in items], ("support_queue", status or "all"))
     return {"items": items}
 
 
 @router.get("/queue/{ticket_id}")
-def staff_view(ticket_id: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def staff_view(ticket_id: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     out = service.to_dict(db, service._get(db, ticket_id), staff=True, with_messages=True)
     staffaudit.record(db, p, "support.ticket_view", [out.get("user_id")], ("support_ticket", ticket_id))
     return out
 
 
 @router.post("/queue/{ticket_id}/reply")
-def staff_reply(ticket_id: str, body: StaffReplyIn, p: Principal = Depends(require_moderator),
+def staff_reply(ticket_id: str, body: StaffReplyIn, p: Principal = Depends(staffaudit.staff_human),
                 db: Session = Depends(get_db)) -> dict:
     t = service.staff_reply(db, p.user_id, ticket_id, body.body, body.status)
+    staffaudit.record(db, p, "support.reply", [t.user_id], ("support_ticket", ticket_id))
+    return service.to_dict(db, t, staff=True, with_messages=True)
+
+
+@router.post("/queue/{ticket_id}/messages/{message_id}/resend")
+def staff_resend(ticket_id: str, message_id: str, p: Principal = Depends(staffaudit.staff_human),
+                 db: Session = Depends(get_db)) -> dict:
+    """Send an e-mailed reply again after it failed (409 when it did not). Same message, same Message-ID."""
+    t = service.resend_reply(db, ticket_id, message_id)
+    staffaudit.record(db, p, "support.reply_resend", [t.user_id], ("support_ticket", ticket_id))
     return service.to_dict(db, t, staff=True, with_messages=True)
 
 
 @router.post("/queue/{ticket_id}/status")
-def staff_status(ticket_id: str, body: StatusIn, _: Principal = Depends(require_moderator),
+def staff_status(ticket_id: str, body: StatusIn, p: Principal = Depends(staffaudit.staff_human),
                  db: Session = Depends(get_db)) -> dict:
-    return service.to_dict(db, service.set_status(db, ticket_id, body.status), staff=True)
+    out = service.to_dict(db, service.set_status(db, ticket_id, body.status), staff=True)
+    staffaudit.record(db, p, "support.status", [out.get("user_id")], ("support_ticket", ticket_id), body.status)
+    return out

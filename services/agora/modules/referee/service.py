@@ -124,15 +124,12 @@ def propose(db: Session, proposer_id: str, a_kind: str, a_id: str, b_kind: str, 
     b_actors = actors(db, b_kind, b_id)
     if a_id == b_id or proposer_id in b_actors:
         raise BadRequest("the two parties must be different and you cannot act for both")
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        if any(mod_api.is_blocked(db, proposer_id, u) for u in b_actors + ([b_id] if b_kind == "user" else [])):
-            raise NotFound("party not found")
-        if not mod_api.allow_action(db, proposer_id, "referee.propose", 10, 86400):
-            raise HTTPException(status_code=429, detail="too many referee proposals today")
-    except ImportError:  # pragma: no cover
-        pass
+    if any(mod_api.is_blocked(db, proposer_id, u) for u in b_actors + ([b_id] if b_kind == "user" else [])):
+        raise NotFound("party not found")
+    if not mod_api.allow_action(db, proposer_id, "referee.propose", 10, 86400):
+        raise HTTPException(status_code=429, detail="too many referee proposals today")
     qs = _screen_or_400(questions)
     _check_cooldown(db, a_id, b_id)
     s = RefereeSession(a_kind=a_kind, a_id=a_id, b_kind=b_kind, b_id=b_id, proposed_by=proposer_id,

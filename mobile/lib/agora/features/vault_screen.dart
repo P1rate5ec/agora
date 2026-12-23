@@ -10,10 +10,12 @@ import '../widgets/loader.dart';
 import 'features_client.dart';
 import 'vault_key_change.dart';
 import '../widgets/agora_glyph.dart';
+import '../widgets/errors.dart';
+import '../widgets/parts.dart';
 
 /// Idea Vault: list, create, open. Content is encrypted on the phone;
-/// the server only gets ciphertext plus a SHA-256 that is sealed with a
-/// timestamp (proof the idea existed then). Sharing is on the web for now.
+/// the server only gets ciphertext plus a salted, keyed commitment that is
+/// sealed with a timestamp (proof the idea existed then). Sharing is on the web for now.
 class VaultScreen extends StatelessWidget {
   const VaultScreen({super.key});
 
@@ -49,17 +51,16 @@ class VaultScreen extends StatelessWidget {
               title: const Text('This phone\'s vault key'),
               subtitle: SelectableText(formatFingerprint(vaultFingerprint(me.publicKeyB64))),
               isThreeLine: true),
-            if (exists != null) ListTile(
+            if (exists != null) ActionRow(
               leading: const Icon(Icons.warning_amber),
               title: const Text('Your account has a vault key from another device'),
               subtitle: Text('Fingerprint ${formatFingerprint(exists.currentFingerprint ?? '')}\n'
                 'Entries locked to it cannot be opened on this phone. Replacing it is possible but has consequences.'),
-              isThreeLine: true,
-              trailing: TextButton(
+              actions: [TextButton(
                 onPressed: () async {
                   if (await replaceVaultKeyFlow(context, keys, exists) != null) await reload();
                 },
-                child: const Text('Replace'))),
+                child: const Text('Replace'))]),
             if (entries.isEmpty) const ListTile(title: Text('No entries yet.')),
             for (final (e, title) in entries) ListTile(
               title: Text(title),
@@ -127,7 +128,7 @@ class _NewVaultEntryScreenState extends State<NewVaultEntryScreen> {
       await features.createVaultEntry(enc.body);
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
-      if (mounted) showAgoraSnack(context, 'Could not save: $e');
+      if (mounted) showAgoraError(context, e, doing: 'save');
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -161,15 +162,25 @@ class VaultEntryScreen extends StatelessWidget {
           final e = await c.vaultEntry(entryId);
           final k = await unwrapKey(e.ownerWrappedKey!, identity);
           final clear = await decryptEntry(e.ciphertext!, e.nonce!, k);
-          return (e, utf8.decode(clear), await sha256Hex(clear) == e.sha256);
+          Map<String, Object?>? meta;
+          try {
+            meta = await decryptMeta(e.encryptedMeta, k);
+          } catch (_) {
+            meta = null; // unreadable details: the check below then fails, which is the honest answer
+          }
+          final ok = await verifyCommitment(e.sha256, clear, commitSaltOf(meta), alg: e.commitAlg);
+          return (e, utf8.decode(clear), ok);
         },
         builder: (context, data, _) {
           final (e, text, hashOk) = data;
           return ListView(padding: const EdgeInsets.all(16), children: [
             SelectableText(text),
             const Divider(),
-            Text('SHA-256 ${e.sha256}', style: Theme.of(context).textTheme.bodySmall),
-            Text(hashOk ? 'Content matches the sealed hash.' : 'Warning: content does not match the sealed hash.'),
+            Text('Seal ${e.sha256}', style: Theme.of(context).textTheme.bodySmall),
+            Text(hashOk ? 'Content matches the seal.' : 'Warning: content does not match the seal.'),
+            if (e.commitAlg == commitLegacy)
+              Text('Sealed with the older method. New entries use a stronger seal.',
+                style: Theme.of(context).textTheme.bodySmall),
             if (e.timestamp != null) Text('Sealed at ${e.timestamp}'),
           ]);
         }));

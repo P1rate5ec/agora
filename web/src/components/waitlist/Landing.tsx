@@ -42,6 +42,7 @@ export function Landing() {
             <a href="#waitlist" className="btn btn-primary btn-lg">{w.formTitle}<span className="arrow" aria-hidden="true">↓</span></a>
             <Link href="/signin" className="btn btn-lg">{w.signIn}</Link>
           </div>
+          <p className="small"><Link href="/invite">{w.haveInvite}</Link></p>
         </section>
         <section aria-labelledby="landing-how" className="entry-section">
           <h2 id="landing-how">{w.howTitle}</h2>

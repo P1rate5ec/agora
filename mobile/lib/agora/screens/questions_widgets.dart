@@ -1,14 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../api/json_http.dart';
 import '../api/questions.dart';
+import '../services.dart';
 import '../theme.dart';
+import '../widgets/errors.dart';
 import '../widgets/loader.dart';
+import '../widgets/parts.dart';
 
 /// Small pieces shared by the Questions screens (list, page, ask form).
 
-/// The server's own words for a failed call (e.g. the rule for younger members), else the error.
-String questionsError(Object e) => e is AgoraApiException ? e.message : '$e';
+/// The server's own words for a failed call when they are written for people (e.g. a community rule),
+/// else a plain-language line (widgets/errors.dart).
+String questionsError(Object e) => friendlyError(e);
 
 Future<void> showQuestionsError(BuildContext context, Object e) async {
   if (context.mounted) showAgoraSnack(context, questionsError(e));
@@ -81,7 +84,6 @@ class _VoteControlState extends State<VoteControl> {
       return IconButton(
         key: Key('vote-${value > 0 ? 'up' : 'down'}-${widget.targetId}'),
         tooltip: value > 0 ? 'Upvote' : 'Downvote',
-        visualDensity: VisualDensity.compact,
         isSelected: active,
         icon: Icon(value > 0 ? Icons.arrow_upward : Icons.arrow_downward, size: 18, color: color),
         onPressed: on ? () => _vote(value) : null);
@@ -104,7 +106,7 @@ class CommunityTag extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => SmallTap(
     onTap: onTap,
     child: Text(community.label, style: TextStyle(
       color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)));
@@ -290,4 +292,47 @@ class _ReasonDialogState extends State<_ReasonDialog> {
       FilledButton(key: const Key('reason-confirm'), onPressed: () => Navigator.pop(context, _text.text.trim()),
         child: Text(widget.action)),
     ]);
+}
+
+/// Private bookmark on a question: only the member sees what they save. Reverts when saving fails.
+class SaveQuestionButton extends StatefulWidget {
+  const SaveQuestionButton({super.key, required this.question});
+
+  final QuestionBrief question;
+
+  @override
+  State<SaveQuestionButton> createState() => _SaveQuestionButtonState();
+}
+
+class _SaveQuestionButtonState extends State<SaveQuestionButton> {
+  late bool _on = widget.question.saved;
+  bool _busy = false;
+
+  @override
+  void didUpdateWidget(SaveQuestionButton old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.question, widget.question)) _on = widget.question.saved;
+  }
+
+  Future<void> _toggle() async {
+    if (_busy) return;
+    final next = !_on;
+    setState(() { _on = next; _busy = true; });
+    try {
+      await AgoraScope.of(context).agora.questions.save(widget.question.id, on: next);
+      if (mounted) showAgoraSnack(context, next ? 'Saved. Find it under Questions, Saved.' : 'Removed from saved.');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _on = !next);
+        await showQuestionsError(context, e);
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(key: Key('save-${widget.question.id}'), onPressed: _toggle,
+    isSelected: _on, tooltip: _on ? 'Remove from saved' : 'Save', iconSize: 20,
+    icon: Icon(_on ? Icons.bookmark : Icons.bookmark_border));
 }

@@ -4,6 +4,7 @@ import { security, type SecurityOverview, type SetupMethod, type SignedInSession
 import { isMock } from "@/lib/api/http";
 import { buildAuthorizeUrl } from "@/lib/auth/oidc";
 import { clearSession, getSession } from "@/lib/auth/session";
+import { saveSignoutNotice } from "@/lib/auth/signoutNotice";
 import { useRouter } from "next/navigation";
 import { useApi } from "@/lib/useApi";
 import { ConfirmButton } from "@/components/Confirm";
@@ -48,6 +49,20 @@ function Devices({ sessions, onChange }: { sessions: SignedInSession[]; onChange
       setErr(e instanceof Error ? e.message : "That didn't work. Please try again.");
     }
   }
+  async function everywhere() {
+    setErr(null);
+    setMsg(null);
+    try {
+      // What really ended is shown on the sign-in page (SignoutResult): this screen is gone by then.
+      saveSignoutNotice(await security.signOutEverywhere());
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "That didn't work. You are still signed in. Please try again.");
+      return;
+    }
+    // "Including this one": the tokens this tab holds are dropped too, not left working until they expire.
+    clearSession();
+    router.replace("/signin");
+  }
   return (
     <div className="st-block">
       <h3 className="st-sub">Signed-in devices</h3>
@@ -76,15 +91,44 @@ function Devices({ sessions, onChange }: { sessions: SignedInSession[]; onChange
         <div className="row">
           <ConfirmButton label="Sign out everywhere" yesLabel="Sign out everywhere"
             question="Sign out on every device, including this one? You'll need to sign in again."
-            onConfirm={() => run(async () => {
-              await security.signOutEverywhere();
-              // "Including this one": the tokens this tab holds are dropped too, not left working until they expire.
-              clearSession();
-              router.replace("/signin");
-            }, "Signed out everywhere. Sign in again to keep using Agora.")} />
+            onConfirm={everywhere} />
         </div>
       )}
       <p className="small muted">See a device you don&apos;t recognise? Sign it out, then change your password.</p>
+    </div>
+  );
+}
+
+/** Where the account signed in from lately (coarse labels only). Its own request, so a failure here never hides the
+ * sign-in methods above. Shown only when there is something to show or something went wrong. */
+function KnownDevices() {
+  const state = useApi(() => security.knownDevices());
+  if (state.loading && !state.data) return null;
+  if (state.error) {
+    return (
+      <div className="st-block">
+        <h3 className="st-sub">Recent sign-ins</h3>
+        <p role="alert" className="alert alert-error">Could not load your recent sign-ins. <button type="button" className="btn btn-sm" onClick={state.reload}>Try again</button></p>
+      </div>
+    );
+  }
+  const items = state.data ?? [];
+  return (
+    <div className="st-block">
+      <h3 className="st-sub">Recent sign-ins</h3>
+      {items.length === 0 ? <p className="small muted">No sign-ins recorded in the last 180 days.</p> : (
+        <ul className="st-people" aria-label="Recent sign-ins">
+          {items.map((d, i) => (
+            <li key={`${d.device}:${i}`}>
+              <span className="st-person">
+                <strong className="st-row-title">{d.device}</strong>
+                <span className="small muted">Last seen {timeAgo(d.last_seen)} · first seen {timeAgo(d.first_seen)}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="small muted">We keep only the kind of browser and device, for 180 days, to warn you about a sign-in from somewhere new.</p>
     </div>
   );
 }
@@ -149,6 +193,7 @@ function Body({ o, sessions, reload }: { o: SecurityOverview; sessions: SignedIn
         </p>
       </details>
       <Devices sessions={sessions} onChange={reload} />
+      <KnownDevices />
       <div className="st-block">
         <h3 className="st-sub">Security checkup</h3>
         {open.length === 0 ? <p className="small">All done. Your account is well protected.</p> : (

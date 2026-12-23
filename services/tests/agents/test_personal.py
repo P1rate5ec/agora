@@ -1,5 +1,6 @@
 from agora.core import events, groups
 from agora.core.models import User
+from agora.core.sideeffects import drain as drain_side_effects
 from agora.modules.agents import api as agents_api
 from agora.modules.agents import rooms as rooms_mod
 from agora.modules.agents.models import Agent, AgentSettings, Approval
@@ -52,6 +53,7 @@ def test_shareable_fields_only(db, client, make_user, monkeypatch):
 def test_draft_goes_to_approvals_then_human_sends(client, db, make_user, chat, fake_llm):
     a = make_user("Ann")
     g = groups.create_group(db, "G", a.id, ai_policy="post")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     _personal(client, a)
     fake_llm.responses.append("Hello team, sharing my notes.")
@@ -74,8 +76,11 @@ def test_draft_goes_to_approvals_then_human_sends(client, db, make_user, chat, f
 def test_brief_reads_owner_groups_only(client, db, make_user, chat, fake_llm):
     a, b = make_user("Ann"), make_user("Bob")
     g1 = groups.create_group(db, "Mine", a.id, ai_policy="read")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     g2 = groups.create_group(db, "Theirs", b.id)
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     g3 = groups.create_group(db, "Private", a.id, ai_policy="humans_only")
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     post(chat, g1.zulip_channel_id, "t", a, "mine-msg")
     post(chat, g2.zulip_channel_id, "t", b, "theirs-msg")

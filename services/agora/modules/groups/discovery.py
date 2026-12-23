@@ -16,7 +16,7 @@ from agora.core import groups as core
 from agora.core.errors import BadRequest, NotFound
 from agora.core.models import Group
 
-from . import states
+from . import origin, states
 
 VISIBILITIES = ("private", "public")
 # Kinds that can never be listed: interview rooms are one-to-one by design; post discussions join by themselves.
@@ -61,7 +61,7 @@ def _blocked(db: Session, viewer_id: str) -> set[str]:
 
 def listable(group: Group, hidden_creators: set[str]) -> bool:
     return (is_public(group) and group.status == "open" and group.kind not in UNLISTABLE_KINDS
-            and group.created_by not in hidden_creators)
+            and group.created_by not in hidden_creators and origin.shown(group))
 
 
 def card(db: Session, group: Group, viewer_id: str) -> dict[str, Any]:
@@ -76,7 +76,7 @@ def card(db: Session, group: Group, viewer_id: str) -> dict[str, Any]:
 def explore(db: Session, viewer_id: str, q: str = "", limit: int = 20, offset: int = 0) -> dict[str, Any]:
     """Public groups, newest first, optionally filtered by `q` in name or description."""
     hidden = _blocked(db, viewer_id)
-    stmt = select(Group).where(Group.status == "open", Group.kind.notin_(UNLISTABLE_KINDS))
+    stmt = select(Group).where(Group.status == "open", Group.kind.notin_((*UNLISTABLE_KINDS, *origin.off_kinds())))
     q = " ".join((q or "").split())[:200]
     if q:
         pat = "%" + q.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
@@ -93,7 +93,7 @@ def group_preview(db: Session, group_id: str, viewer_id: str) -> dict[str, Any]:
     publicly, or when the viewer already has a state with it (member, invited, pending, removed, banned); otherwise
     404, the same answer as a group that does not exist."""
     group = db.get(Group, group_id)
-    if group is None or group.status == "archived":
+    if group is None or group.status == "archived" or not origin.shown(group):
         raise NotFound("group not found")
     state = states.state_of(db, group.id, viewer_id)
     if state == "none" and not listable(group, _blocked(db, viewer_id)):

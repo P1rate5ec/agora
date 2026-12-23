@@ -9,12 +9,23 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
+from agora.core.models import User
 
 from . import compliance, money, payout
 from .killswitch import require_payments_open
 from .models import EscrowDeal, EscrowDispute, EscrowMilestone
 from .providers import build_spend, can_spend, get_psbt_coordinator, required_cosigners
-from .service import _expect, _notify, already_done, get_deal, get_milestone, milestones, record, require_role
+from .service import (
+    _expect,
+    _notify,
+    already_done,
+    get_deal,
+    get_milestone,
+    milestones,
+    record,
+    require_role,
+    role_of,
+)
 
 log = logging.getLogger("agora.escrow")
 SETTLED = ("released", "refunded", "split")
@@ -277,10 +288,18 @@ def assign_mediator(db: Session, dispute_id: str, mediator_id: str, moderator_id
     if d is None:
         raise NotFound("dispute not found")
     deal = get_deal(db, d.deal_id)
-    if mediator_id in (deal.buyer_id, deal.seller_id):
+    if d.status != "open":
+        raise Conflict(f"this dispute is already {d.status}")
+    if mediator_id in (deal.buyer_id, deal.seller_id) or role_of(db, deal, mediator_id) is not None:
         raise BadRequest("a party cannot mediate its own dispute")
+    who = db.get(User, mediator_id)
+    if who is None or who.is_agent or who.status != "active" or not who.adult_confirmed:
+        raise BadRequest("the mediator must be an active member who is 18 or older")
+    if d.mediator_id == mediator_id:
+        return d  # already assigned: nothing to record twice
     d.mediator_id = mediator_id
     record(db, deal, moderator_id, "mediator_assigned", None, dispute_id=d.id, mediator_id=mediator_id)
+    _notify(db, mediator_id, "escrow_mediator", "You were asked to decide an escrow dispute", deal)
     return d
 
 
@@ -297,6 +316,8 @@ def resolve_local(db: Session, dispute_id: str, user_id: str, is_moderator: bool
         deal = payout.lock_deal(db, dispute_id=d.id)
     except NotFound as exc:
         raise Conflict("this dispute has no deal in dispute") from exc
+    if role_of(db, deal, user_id) is not None:
+        raise Forbidden("you are part of this deal; a different staff member must decide it")
     db.refresh(d)
     if d.status != "open":
         raise Conflict(f"this dispute is already {d.status}")

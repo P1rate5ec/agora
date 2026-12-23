@@ -11,6 +11,7 @@ from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.core.groups import groups_of
+from agora.fieldlimits import CODE
 
 from . import service
 from .models import RefereeAudit, RefereeSession
@@ -23,7 +24,7 @@ Human = Annotated[Principal, Depends(require_human)]
 
 
 class Party(BaseModel):
-    kind: str = Field(pattern="^(user|group)$")
+    kind: str = Field(pattern='^(user|group)$', max_length=CODE)
     id: str = Field(max_length=64)
 
 

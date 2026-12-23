@@ -13,6 +13,18 @@ URL = "/v1/account/keycloak/events"
 BODY = json.dumps({"type": "LOGIN", "userId": "kc-nobody"}).encode()
 
 
+def stale_ts(direction: int) -> int:
+    """A timestamp that is certainly outside the freshness window, in either direction.
+
+    `int(time.time()) + WINDOW + 1` was not: int() truncates, so between signing and verifying the distance shrinks
+    below the window whenever the fractional second plus the request time reaches 1.0 (the unexplained 19 December
+    failure). Two whole seconds of slack, rounded away from now, leaves no such race.
+    """
+    now = time.time()
+    span = webhook.WINDOW_SECONDS + 2
+    return int(now) + span if direction > 0 else int(now) - span
+
+
 def post(client, raw=BODY, headers=None):
     return client.post(URL, content=raw, headers={"Content-Type": "application/json", **(headers or {})})
 
@@ -26,12 +38,25 @@ def test_signed_call_is_accepted(client):
     lambda: {"X-Agora-Secret": "dev-secret-change-me"},
     lambda: {"Authorization": "Bearer dev-secret-change-me"},
     lambda: webhook.sign(BODY, secret="wrong"),
-    lambda: webhook.sign(BODY, ts=int(time.time()) - 301),
-    lambda: webhook.sign(BODY, ts=int(time.time()) + 301),
+    lambda: webhook.sign(BODY, ts=stale_ts(-1)),
+    lambda: webhook.sign(BODY, ts=stale_ts(+1)),
     lambda: {"X-Agora-Timestamp": "soon", "X-Agora-Signature": "sha256=00"},
 ])
 def test_unsigned_wrong_or_stale_calls_are_refused(client, make_headers):
     assert post(client, headers=make_headers()).status_code == 401
+
+
+@pytest.mark.parametrize(("offset", "fresh"), [(-300.0, True), (300.0, True), (-300.001, False), (300.001, False)])
+def test_the_freshness_window_boundary_is_exact(offset, fresh):
+    """The window is checked against a server clock the test controls, so the boundary never depends on timing."""
+    ts = 1_700_000_000
+    call = lambda: webhook.verify(BODY, str(ts), webhook.sign(BODY, ts=ts)[webhook.SIG_HEADER], None, now=ts + offset)
+    if fresh:
+        call()
+    else:
+        with pytest.raises(webhook.WebhookAuthError) as exc:
+            call()
+        assert exc.value.status == 401 and exc.value.detail == "stale timestamp"
 
 
 def test_signature_covers_the_body(client):

@@ -4,13 +4,14 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, ID, ITEMS
 
 from . import service
 from .models import MakingofOptIn, MakingofStory
@@ -19,19 +20,19 @@ router = APIRouter(prefix="/makingof", tags=["makingof"])
 
 
 class StoryIn(BaseModel):
-    group_id: str
-    manuscript_id: str | None = None
-    subject_id: str | None = None
+    group_id: str = Field(max_length=ID)
+    manuscript_id: str | None = Field(None, max_length=ID)
+    subject_id: str | None = Field(None, max_length=ID)
 
 
 class ClaimsIn(BaseModel):
-    claims: list[dict[str, Any]]
+    claims: list[dict[str, Any]] = Field(max_length=ITEMS)
 
 
 class OptIn(BaseModel):
-    group_id: str
-    item_kind: str
-    item_id: str
+    group_id: str = Field(max_length=ID)
+    item_kind: str = Field(max_length=CODE)
+    item_id: str = Field(max_length=ID)
 
 
 @router.post("/stories", status_code=201)

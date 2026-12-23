@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../api/questions.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
+import '../widgets/parts.dart';
+import 'questions_community_manage.dart';
 import 'questions_widgets.dart';
 
 /// Community pieces of the Questions tab: the header above a community's list, its rules,
@@ -25,7 +27,7 @@ class CommunityRules extends StatelessWidget {
     expandedCrossAxisAlignment: CrossAxisAlignment.start,
     initiallyExpanded: initiallyExpanded,
     title: Text('Rules of ${community.label}', style: const TextStyle(fontWeight: FontWeight.w600)),
-    children: [SelectableText(community.rules)]);
+    children: [ReadText(community.rules)]);
 }
 
 /// Above a community's list: name, `a/<slug>`, description, members, Join/Leave, admin note, rules.
@@ -89,11 +91,17 @@ class _CommunityHeaderState extends State<CommunityHeader> {
         ]),
         if (c.description.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 6),
           child: Text(c.description)),
-        if (c.isAdmin) Padding(padding: const EdgeInsets.only(top: 6), child: Row(children: [
+        if (c.isAdmin) Padding(padding: const EdgeInsets.only(top: 6), child: Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center, spacing: 4, children: [
           Icon(Icons.shield_outlined, size: 14, color: theme.colorScheme.primary),
-          const SizedBox(width: 4),
-          Expanded(child: Text(c.role == 'owner' ? 'You are an admin (owner) of ${c.label}'
-            : 'You are an admin of ${c.label}', key: const Key('community-admin-note'), style: muted)),
+          Text(c.role == 'owner' ? 'You are an admin (owner) of ${c.label}'
+            : 'You are an admin of ${c.label}', key: const Key('community-admin-note'), style: muted),
+          TextButton(key: const Key('community-manage'), onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => ManageCommunityScreen(slug: c.slug, onChanged: (next) {
+              if (mounted) setState(() => _c = next);
+              widget.onChanged?.call(next);
+            }))),
+            child: const Text('Manage')),
           TextButton(key: const Key('community-bans'), onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => CommunityBansScreen(community: c))),
             child: const Text('Bans')),
@@ -176,56 +184,26 @@ class CommunityBansScreen extends StatefulWidget {
 }
 
 class _CommunityBansScreenState extends State<CommunityBansScreen> {
-  List<CommunityBan>? _items;
-  Object? _error;
-  bool _started = false;
-
-  QuestionsClient get _api => AgoraScope.of(context).agora.questions;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    _load();
-  }
-
-  Future<void> _load() async {
-    try {
-      final items = await _api.bans(widget.community.slug);
-      if (mounted) setState(() { _items = items; _error = null; });
-    } catch (e) {
-      if (mounted) setState(() => _error = e);
-    }
-  }
-
-  Future<void> _unban(CommunityBan b) async {
-    if (!await confirmQuestionsDialog(context, 'Lift this ban?',
-        '${b.displayName} can post in ${widget.community.label} again.', action: 'Lift ban')) {
-      return;
-    }
-    try {
-      await _api.unban(widget.community.slug, b.banId);
-      await _load();
-    } catch (e) {
-      if (mounted) await showQuestionsError(context, e);
-    }
+  Future<void> _unban(CommunityBan b, Future<void> Function() reload) async {
+    final api = AgoraScope.of(context).agora.questions;
+    final done = await confirmAndRun(context, title: 'Lift this ban?',
+      body: '${b.displayName.isEmpty ? 'Member' : b.displayName} can post in ${widget.community.label} again.',
+      action: 'Lift ban', run: () => api.unban(widget.community.slug, b.banId));
+    if (!done || !mounted) return;
+    showAgoraSnack(context, 'Ban lifted.');
+    await reload();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final items = _items;
-    return Scaffold(
-      appBar: AppBar(title: Text('Bans in ${widget.community.label}')),
-      body: items == null
-        ? Center(child: _error == null ? const CircularProgressIndicator()
-            : Text('Could not load: ${questionsError(_error!)}'))
-        : items.isEmpty
-          ? const Center(child: Text('Nobody is banned.'))
-          : ListView(children: [for (final b in items) ListTile(
-              title: Text(b.displayName.isEmpty ? 'Member' : b.displayName),
-              subtitle: Text([if (b.reason.isNotEmpty) b.reason, agoShort(b.createdAt)].join(' · ')),
-              trailing: TextButton(key: Key('unban-${b.banId}'), onPressed: () => _unban(b),
-                child: const Text('Lift')))]));
-  }
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: Text('Bans in ${widget.community.label}')),
+    body: AgoraLoader<List<CommunityBan>>(
+      load: () => AgoraScope.of(context).agora.questions.bans(widget.community.slug),
+      builder: (context, items, reload) => items.isEmpty
+        ? emptyList('Nobody is banned. Ban a writer from the menu on their post.')
+        : ListView(children: [for (final b in items) ActionRow(
+            title: Text(b.displayName.isEmpty ? 'Member' : b.displayName),
+            subtitle: Text([if (b.reason.isNotEmpty) b.reason, agoWords(b.createdAt)].join(' · ')),
+            actions: [TextButton(key: Key('unban-${b.banId}'), onPressed: () => _unban(b, reload),
+              child: Text('Lift ban', semanticsLabel: 'Lift the ban on ${b.displayName}'))])])));
 }

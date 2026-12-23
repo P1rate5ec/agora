@@ -5,7 +5,8 @@ import type { NotificationPrefs } from "./notifications";
 export type PauseChoice = "1h" | "8h" | "24h" | "forever";
 
 export interface NotificationControls extends NotificationPrefs {
-  email: { address: string | null; digest_kinds: string[]; digest_on: boolean; opted_out: boolean };
+  email: { address: string | null; digest_kinds: string[]; digest_on: boolean; opted_out: boolean;
+    /** Kinds e-mailed at once for this member. */ notice_kinds?: string[] };
   webpush: { configured: boolean; subscriptions: number };
 }
 

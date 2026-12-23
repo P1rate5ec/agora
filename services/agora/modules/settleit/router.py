@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_adult_human, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import CODE, HASH, ID
 
 from . import service as svc
 from .models import SIDispute
@@ -18,9 +19,9 @@ router = APIRouter(prefix="/settleit", tags=["settleit"])
 
 
 class CreateIn(BaseModel):
-    other_user_id: str
+    other_user_id: str = Field(max_length=ID)
     topic: str = Field(min_length=3, max_length=300)
-    source_kind: str = "none"
+    source_kind: str = Field("none", max_length=CODE)
     source_ref: str = Field(default="", max_length=200)
 
 
@@ -41,9 +42,9 @@ class SignIn(BaseModel):
 
 
 class LabIn(BaseModel):
-    lab_user_id: str
+    lab_user_id: str = Field(max_length=ID)
     amount_minor: int | None = Field(default=None, ge=1)
-    currency: str = "USD"
+    currency: str = Field("USD", max_length=CODE)
 
 
 class AnswerIn(BaseModel):
@@ -51,9 +52,9 @@ class AnswerIn(BaseModel):
 
 
 class ResultIn(BaseModel):
-    outcome: str
+    outcome: str = Field(max_length=CODE)
     observations: str = Field(default="", max_length=10000)
-    data_sha256: str | None = Field(default=None, pattern="^[0-9a-fA-F]{64}$")
+    data_sha256: str | None = Field(default=None, pattern='^[0-9a-fA-F]{64}$', max_length=HASH)
 
 
 class RespIn(BaseModel):

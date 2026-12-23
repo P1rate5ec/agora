@@ -5,7 +5,7 @@ import 'api/mastodon.dart';
 class MergedNotification {
   const MergedNotification({required this.id, required this.source,
     required this.title, this.body = '', this.createdAt, this.read = false,
-    this.agoraId});
+    this.agoraId, this.item});
 
   final String id;
 
@@ -18,6 +18,9 @@ class MergedNotification {
 
   /// Set for rows that came from our API (so they can be marked read).
   final String? agoraId;
+
+  /// The API's row itself: its `data` says what it opens (links.dart).
+  final AgoraNotification? item;
 }
 
 /// The API writes `source` as agora | chat | feed (services/agora/core/notify.py). Older
@@ -51,7 +54,7 @@ List<MergedNotification> mergeNotifications(
   final serverMerged = agora.any((n) => notificationSource(n.source) == 'feed');
   final out = <MergedNotification>[
     for (final n in agora)
-      MergedNotification(id: 'agora:${n.id}', agoraId: n.id, source: notificationSource(n.source),
+      MergedNotification(id: 'agora:${n.id}', agoraId: n.id, item: n, source: notificationSource(n.source),
         title: n.title.isNotEmpty ? n.title : n.kind, body: n.body,
         createdAt: n.createdAt, read: n.read),
     if (!serverMerged)

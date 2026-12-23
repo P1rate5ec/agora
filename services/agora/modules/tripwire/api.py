@@ -24,7 +24,7 @@ from .switches import PAUSED_DETAIL, SWITCHES  # noqa: F401  (re-exported)
 
 def switch_on(db: Session, name: str) -> bool:
     """True if kill switch `name` is on (env AGORA_KILL_SWITCHES or DB). Names: agents, execution, exports,
-    payments, agent_grants. Unknown names raise ValueError."""
+    payments, agent_grants, signups (no new members: account/admission.py). Unknown names raise ValueError."""
     return switches.switch_on(db, name)
 
 

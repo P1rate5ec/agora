@@ -23,7 +23,7 @@ from .models import TripwireSwitch
 
 log = logging.getLogger("agora.tripwire")
 
-SWITCHES = ("agents", "execution", "exports", "payments", "agent_grants")
+SWITCHES = ("agents", "execution", "exports", "payments", "agent_grants", "signups")
 ENV_VAR = "AGORA_KILL_SWITCHES"
 PAUSED_DETAIL = "paused by operator"
 

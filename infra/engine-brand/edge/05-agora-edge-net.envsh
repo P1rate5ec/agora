@@ -1,0 +1,10 @@
+#!/bin/sh
+# Sourced by the nginx image's entrypoint before it fills identity.conf.template. This container sits on the edge
+# network only, so its own route table says what that network and its gateway are (AGORA_EDGE_SUBNET can change).
+# identity.conf uses them to recognise the chat and feed engines' own calls. Anything unclear = nobody is recognised.
+AGORA_EDGE_GW="$(ip -4 route 2>/dev/null | awk '$1 == "default" { print $3; exit }')"
+AGORA_EDGE_NET="$(ip -4 route 2>/dev/null | awk '$1 ~ /\// && /scope link/ { print $1; exit }')"
+if [ -z "$AGORA_EDGE_GW" ] || [ -z "$AGORA_EDGE_NET" ]; then
+  AGORA_EDGE_GW=255.255.255.255; AGORA_EDGE_NET=255.255.255.255/32
+fi
+export AGORA_EDGE_GW AGORA_EDGE_NET

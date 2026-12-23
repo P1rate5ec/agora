@@ -33,12 +33,13 @@ TEEN_MESSAGE = "This member only accepts requests from people they share a group
 
 # ---------------------------------------------------------------- who is a younger member
 def is_minor(db: Session, user_id: str) -> bool:
-    """A member who passed the 13+ check but not the 18+ one. Uses account.api only; no age is stored or shown."""
+    """A member who passed the age check as 13-17 (account.api.is_younger_member): not adult-confirmed and checked or
+    age-held, whatever the current minimum age. No age is stored or shown."""
     try:
         from agora.modules.account import api as account
     except ImportError:
         return False
-    return bool(account.is_member(db, user_id) and not account.is_adult(db, user_id))
+    return bool(account.is_younger_member(db, user_id))
 
 
 def share_group(db: Session, a: str, b: str) -> bool:
@@ -86,13 +87,15 @@ def teen_pair_allowed(db: Session, a: str, b: str) -> bool:
 
 
 def may_reach(db: Session, a: str, b: str) -> bool:
-    """One answer for every path that creates contact or a shared space between two people: no block either way and
-    the rule for younger members holds. Connect requests add contact preferences on top (`can_request`)."""
+    """One answer for every path that creates contact or a shared space between two people: both accounts may be
+    reached at all (reach.py: active, age check passed), no block either way and the rule for younger members
+    holds. Connect requests add contact preferences on top (`can_request`)."""
     if a == b:
         return True
-    from . import service
+    from . import reach, service
 
-    return not service.is_blocked(db, a, b) and teen_pair_allowed(db, a, b)
+    return (reach.is_reachable(db, a) and reach.is_reachable(db, b) and not service.is_blocked(db, a, b)
+            and teen_pair_allowed(db, a, b))
 
 
 # ---------------------------------------------------------------- mutes and restricts
@@ -290,10 +293,10 @@ def can_request(db: Session, sender: str, target: str) -> tuple[bool, str]:
     filtered folder; (True, "ok") = normal inbox. A younger member's limit on other people (share a group or be
     connected) cannot be widened by their own preferences.
     """
-    from . import service
+    from . import reach, service
 
-    if service.is_blocked(db, sender, target):
-        return False, "blocked"
+    if service.is_blocked(db, sender, target) or not (reach.is_reachable(db, sender) and reach.is_reachable(db, target)):
+        return False, "blocked"  # one neutral answer: a block, a ban, a closed or paused account
     if is_minor(db, target) and not is_minor(db, sender) and not teen_pair_allowed(db, sender, target):
         return False, "teen_protection"  # a younger member may still send requests to adults themselves
     prefs = contact_prefs(db, target)

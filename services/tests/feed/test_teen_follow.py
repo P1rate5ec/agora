@@ -3,8 +3,16 @@ rule never counts as a follower for followers-only profile fields. Ported from t
 (third-pass/poc/B/test_follow.py), which showed the follow succeeding and the field leaking."""
 from __future__ import annotations
 
+import pytest
+
 from tests.conftest import auth
 from tests.moderation.teen_helpers import chosen_group
+
+
+@pytest.fixture(autouse=True)
+def _open_from_13(monkeypatch):
+    """This file is about younger (13-17) members, who are members only while the minimum age is 13 (default 18)."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
 
 
 def _kid_with_followers_only_topics(client, make_user):

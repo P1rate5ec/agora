@@ -15,6 +15,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { STAFF_GATES, STAFF_ROUTES, staffOn } from "./staff-mock.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -24,6 +25,7 @@ const WEB = (process.env.AGORA_SMOKE_WEB_URL || "http://localhost:3000").replace
 const ROUTES = (process.env.AGORA_VIEWPORT_ROUTES || [
   "/home", "/discover", "/requests", "/questions", "/questions/q_bloom", "/chats", "/notifications", "/profile", "/profile/edit",
   "/profile/u_lin", "/settings", "/search?q=plankton", "/tools", "/groups/explore",
+  ...STAFF_GATES,
 ].join(",")).split(",");
 const WIDTHS = process.env.AGORA_VIEWPORT_QUICK ? [320, 390, 1280] : [320, 360, 390, 768, 860, 1024, 1280, 1440];
 const THEMES = ["dark", "light", "sumi"];
@@ -39,6 +41,7 @@ const report = (tag, problems) => {
 };
 
 async function open(page, route) {
+  if (STAFF_ROUTES.includes(route)) await staffOn(page);
   await page.goto(`${WEB}${route}`, { waitUntil: "networkidle", timeout: 60000 });
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }); // the dev-only Next.js badge
   await page.waitForTimeout(250);
@@ -150,6 +153,75 @@ for (const width of WIDTHS) {
     await page.close();
   }
   await context.close();
+}
+
+// ---------------------------------------------------------------- 1b. Discover on phones: the best match is reachable
+// D1: at 360x740, 390x844 and 430x932 the first suggestion card, its "Why you match" line and its Skip / Connect
+//     buttons sit fully inside the viewport and above the bottom nav, with no scrolling (the weekly intro comes after it);
+// D2: the cards keep the API's order at every width (the phone list equals the desktop grid);
+// D3: skipping the top card does not move what is below the stack (no layout shift), and Undo brings the card back;
+// D4: Saved for later is one tap from the top of the screen.
+{
+  const orderAt = async (width, height) => {
+    const context = await browser.newContext({ bypassCSP: true, viewport: { width, height }, isMobile: width <= 860, hasTouch: width <= 860, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    await open(page, "/discover?mockState=off");
+    const list = page.getByRole("button", { name: "Show as list" });
+    if (await list.isVisible().catch(() => false)) await list.click();
+    const names = await page.locator(".dc-card .dc-name").allTextContents();
+    await context.close();
+    return names;
+  };
+  const desktop = await orderAt(1280, 900);
+  for (const [width, height] of [[360, 740], [390, 844], [430, 932]]) {
+    const problems = [];
+    const context = await browser.newContext({ bypassCSP: true, viewport: { width, height }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+    const page = await context.newPage();
+    try {
+      await open(page, "/discover?mockState=off");
+      await page.locator(".dc-card").first().waitFor();
+      const m = await page.evaluate(() => {
+        const card = document.querySelector(".dc-card:not(.is-behind)");
+        const nav = document.querySelector(".bottom-nav");
+        const limit = Math.min(window.innerHeight, nav && nav.getBoundingClientRect().height ? nav.getBoundingClientRect().top : Infinity);
+        const box = (sel) => { const el = card?.querySelector(sel); return el ? el.getBoundingClientRect() : null; };
+        const parts = { card: card?.getBoundingClientRect(), why: box(".dc-why"), skip: box(".dc-acts .dc-act"), connect: box(".dc-connect-btn") };
+        return { scrollY: window.scrollY, limit, parts: Object.fromEntries(Object.entries(parts).map(([k, r]) => [k, r ? { top: r.top, bottom: r.bottom } : null])) };
+      });
+      if (m.scrollY > 0) problems.push(`D1 page scrolled on load (${m.scrollY})`);
+      for (const [k, r] of Object.entries(m.parts)) {
+        if (!r) problems.push(`D1 first card has no ${k}`);
+        else if (r.top < 0 || r.bottom > m.limit + 0.5) problems.push(`D1 first card ${k} ${Math.round(r.top)}..${Math.round(r.bottom)} not within 0..${Math.round(m.limit)}`);
+      }
+      const saved = page.getByRole("button", { name: /^Saved for later/ });
+      const sb = await saved.boundingBox();
+      if (!sb || sb.y + sb.height > m.limit) problems.push("D4 no Saved for later button above the fold");
+      const phone = await orderAt(width, height);
+      if (JSON.stringify(phone) !== JSON.stringify(desktop)) problems.push(`D2 order ${phone.join(", ")} differs from desktop ${desktop.join(", ")}`);
+      // D3: skip the top card; what follows the stack must not move.
+      const below = page.locator(".dc-left");
+      const y0 = (await below.boundingBox())?.y;
+      const first = (await page.locator(".dc-card:not(.is-behind) .dc-name").textContent())?.trim();
+      await page.locator(".dc-card:not(.is-behind)").getByRole("button", { name: "Skip" }).click();
+      await page.getByText(`Skipped ${first}.`).first().waitFor();
+      await page.waitForTimeout(400);
+      const y1 = (await below.boundingBox())?.y;
+      if (y0 === undefined || y1 === undefined) problems.push("D3 no line under the stack");
+      else if (Math.abs(y1 - y0) > 1) problems.push(`D3 content under the stack moved ${Math.round(y1 - y0)}px after Skip`);
+      await page.getByRole("button", { name: "Undo" }).click();
+      await page.waitForTimeout(400);
+      const back = (await page.locator(".dc-card:not(.is-behind) .dc-name").textContent())?.trim();
+      if (back !== first) problems.push(`D3 Undo did not bring ${first} back to the top (top is ${back})`);
+      await saved.click();
+      await page.waitForTimeout(700);
+      const focused = await page.evaluate(() => document.activeElement?.id);
+      if (focused !== "saved-h") problems.push(`D4 Saved for later did not move to the saved list (focus on ${focused})`);
+    } catch (e) {
+      problems.push(String(e.message || e).split("\n")[0]);
+    }
+    report(`discover ${width}x${height}`, problems);
+    await context.close();
+  }
 }
 
 // ---------------------------------------------------------------- 2. focus visible and reduced motion

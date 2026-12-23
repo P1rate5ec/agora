@@ -79,12 +79,9 @@ def names_individual(text: str) -> bool:
 
 
 def _moderation_ok(text: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        return mod_api.check_text(text)[0]
-    except Exception:  # noqa: BLE001
-        return True
+    return mod_api.check_text(text)[0]
 
 
 def _tokens(s: str) -> set[str]:
@@ -203,13 +200,10 @@ def submit(db: Session, user_id: str, scope_kind: str, scope_name: str, text: st
         raise BadRequest("statement was not accepted by the content filter; please rephrase")
     if not is_insider(db, user_id, scope_name):
         raise Forbidden("only verified insiders of this scope (by imported works or badges) can submit")
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        if not mod_api.allow_action(db, user_id, "folklore.submit", 5, 86400):
-            raise Conflict("too many statements today")
-    except ImportError:
-        pass
+    if not mod_api.allow_action(db, user_id, "folklore.submit", 5, 86400):
+        raise Conflict("too many statements today")
     st = Statement(scope_kind=scope_kind, scope_name=scope_name, text=text, submitter_id=user_id)
     db.add(st)
     db.flush()
@@ -308,6 +302,9 @@ def withdraw(db: Session, user_id: str, statement_id: str) -> None:
     db.flush()
 
 
+REPORT_REASONS = ("spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other")
+
+
 def report(db: Session, user_id: str, statement_id: str, reason: str) -> dict[str, Any]:
     st = db.get(Statement, statement_id)
     if st is None or st.status != "visible":
@@ -317,17 +314,24 @@ def report(db: Session, user_id: str, statement_id: str, reason: str) -> dict[st
     if exists is None:
         db.add(FolkloreReport(statement_id=st.id, reporter_id=user_id, reason=reason[:200]))
         db.flush()
-        try:
-            from agora.modules.moderation import api as mod_api
+        from agora.modules.moderation import api as mod_api
 
-            mod_api.report(db, user_id, "other", f"folklore_statement:{st.id}", reason[:200] or "report")
-        except Exception:  # noqa: BLE001
-            log.debug("folklore: optional module call failed")
+        code = reason.strip().lower() if reason.strip().lower() in REPORT_REASONS else "other"
+        mod_api.report(db, user_id, "other", f"folklore_statement:{st.id}", code, reason[:2000] or "report")
     n = len(db.execute(select(FolkloreReport.id).where(FolkloreReport.statement_id == st.id)).all())
     if n >= REPORTS_TO_HIDE:
         st.status = "hidden"  # waits for a moderator: takedown or restore
     db.flush()
     return {"reported": True}
+
+
+def staff_statements(db: Session, status: str, limit: int = 100) -> list[dict[str, Any]]:
+    out = []
+    for st in db.scalars(select(Statement).where(Statement.status == status).order_by(Statement.updated_at.desc()).limit(limit)):
+        reasons = list(db.scalars(select(FolkloreReport.reason).where(FolkloreReport.statement_id == st.id)))
+        out.append({**entry_view(st), "status": st.status, "reports": len(reasons),
+                    "reasons": sorted({r.strip() for r in reasons if r.strip()})})
+    return out
 
 
 def moderate(db: Session, statement_id: str, action: str) -> dict[str, Any]:

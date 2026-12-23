@@ -25,6 +25,10 @@ abstract class TokenProvider extends ChangeNotifier {
   /// True when this provider needs an interactive sign-in screen.
   bool get interactive => false;
 
+  /// How many times the member signed in by hand since the app started. After each, what other sign-ins handed out
+  /// (the chat key) may have been ended meanwhile, so it is fetched again.
+  int signIns = 0;
+
   /// Interactive sign-in (browser). No-op for providers that cannot.
   Future<void> signIn() async {}
 
@@ -33,6 +37,15 @@ abstract class TokenProvider extends ChangeNotifier {
   /// fresh `auth_time`. Needed before sensitive changes such as replacing a
   /// vault key (server: vault/reauth.py). Default: same as [signIn].
   Future<void> signInAgain() => signIn();
+
+  /// Whether [runSetUp] works here (a browser sign-in is configured).
+  bool get canRunSetUp => false;
+
+  /// Opens the sign-in server's own page for one set-up step ([kcAction], given by
+  /// `GET /v1/security/setup/{method}`) in the system browser and comes back signed in, with a new
+  /// token. The app never sees a password, a code or a key. True when the step was finished, false when
+  /// the member backed out of it. Throws [SignInCancelled] when they closed the browser.
+  Future<bool> runSetUp(String kcAction) => throw UnsupportedError('no browser sign-in');
 
   Future<void> signOut() async {}
 }
@@ -56,7 +69,8 @@ class DevTokenProvider extends TokenProvider {
 
 /// Tokens returned by Keycloak's token endpoint.
 class OidcTokens {
-  const OidcTokens({required this.accessToken, this.refreshToken, this.idToken, this.expiresAt});
+  const OidcTokens({required this.accessToken, this.refreshToken, this.idToken, this.expiresAt,
+    this.actionStatus});
 
   factory OidcTokens.fromJson(Map<String, Object?> json, DateTime now) {
     final expiresIn = json['expires_in'];
@@ -73,6 +87,9 @@ class OidcTokens {
   final String? refreshToken;
   final String? idToken;
   final DateTime? expiresAt;
+
+  /// `kc_action_status` of a set-up step (`success` or `cancelled`); never stored.
+  final String? actionStatus;
 
   /// Storage form (absolute expiry, not `expires_in`).
   Map<String, Object?> toJson() => {
@@ -93,6 +110,8 @@ class OidcTokens {
 ///   Keychain on iOS, EncryptedSharedPreferences/Keystore on Android).
 /// - [refresh]: refresh grant over plain HTTP against
 ///   `<issuer>/protocol/openid-connect/token`, 30 s before expiry or after a 401.
+///   Only a refusal (400/401) signs the member out; no network, a 5xx or a 429
+///   (too many calls from a shared network) keeps the session.
 /// - [signOut]: clears storage and ends the Keycloak session (RP-initiated logout).
 class KeycloakTokenProvider extends TokenProvider {
   KeycloakTokenProvider({
@@ -166,8 +185,10 @@ class KeycloakTokenProvider extends TokenProvider {
   Future<void> signIn() async {
     final b = browser;
     if (b == null) throw StateError('no OIDC browser configured');
-    await _set(await b.authorize(
-      issuer: issuer, clientId: clientId, redirectUri: redirectUri, scopes: scopes));
+    final t = await b.authorize(
+      issuer: issuer, clientId: clientId, redirectUri: redirectUri, scopes: scopes);
+    signIns++;
+    await _set(t);
   }
 
   @override
@@ -179,12 +200,27 @@ class KeycloakTokenProvider extends TokenProvider {
   }
 
   @override
+  bool get canRunSetUp => browser != null;
+
+  @override
+  Future<bool> runSetUp(String kcAction) async {
+    final b = browser;
+    if (b == null) throw StateError('no OIDC browser configured');
+    final t = await b.authorize(issuer: issuer, clientId: clientId,
+      redirectUri: redirectUri, scopes: scopes, kcAction: kcAction);
+    await _set(t);
+    return t.actionStatus == null || t.actionStatus == 'success';
+  }
+
+  @override
   Future<String?> accessToken() async {
     final t = tokens;
     if (t == null) return null;
     final exp = t.expiresAt;
     if (exp != null && _clock().isAfter(exp.subtract(const Duration(seconds: 30)))) {
-      if (!await refresh()) return null;
+      // Refused: signed out, null. Sign-in server busy or unreachable: the
+      // tokens stay and the next call tries again.
+      await refresh();
     }
     return tokens?.accessToken;
   }
@@ -214,8 +250,10 @@ class KeycloakTokenProvider extends TokenProvider {
         refreshToken: next.refreshToken ?? rt, idToken: next.idToken ?? tokens?.idToken,
         expiresAt: next.expiresAt));
       return true;
-    } on Exception {
+    } on _TokenRefused {
       await _set(null);
+      return false;
+    } on Exception {
       return false;
     }
   }
@@ -233,10 +271,23 @@ class KeycloakTokenProvider extends TokenProvider {
 
   Future<OidcTokens> _post(Map<String, String> form) async {
     final resp = await _http.post(tokenEndpoint, body: form);
+    if (resp.statusCode == 400 || resp.statusCode == 401) {
+      throw _TokenRefused(resp.statusCode);
+    }
     if (resp.statusCode != 200) {
       throw Exception('token endpoint returned ${resp.statusCode}');
     }
     return OidcTokens.fromJson(
       (jsonDecode(resp.body) as Map).cast<String, Object?>(), _clock());
   }
+}
+
+/// The sign-in server said no: the refresh token or code is expired, used or revoked.
+class _TokenRefused implements Exception {
+  const _TokenRefused(this.statusCode);
+
+  final int statusCode;
+
+  @override
+  String toString() => 'token endpoint returned $statusCode';
 }

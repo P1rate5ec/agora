@@ -51,10 +51,7 @@ def list_for_group(db: Session, group_id: str, user_id: str) -> list[dict]:
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as moderation
-    except ImportError:
-        return False
+    from agora.modules.moderation import api as moderation
     return moderation.is_blocked(db, a, b)
 
 

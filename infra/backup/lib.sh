@@ -38,17 +38,20 @@ stream_to_restic() {
   age "${args[@]}" | restic backup --stdin --stdin-filename "$name" --tag "$tag" --host "${BACKUP_HOST_TAG:-agora-prod}"
 }
 
-# ensure_repo: the first run on a new repository must not fail. restic exits 10 when the repository does not exist
-# (restic >= 0.17); only then is it initialised (an append-only rest-server accepts init: it only adds files). Any
-# other error (wrong password, unreachable host) stops the job.
+# ensure_repo: the first run on a new repository must not fail. A repository that does not exist yet is initialised
+# (an append-only rest-server accepts init: it only adds files). restic >= 0.17 says so with exit code 10; older
+# releases (0.16.x, what Ubuntu 24.04 packages) exit 1 for every error, so there the message is read instead
+# ("Is there a repository at the following location?"). Any other error (wrong password, unreachable host) stops the
+# job: a wrong password must never be answered by creating a second repository.
 ensure_repo() {
-  local rc=0
-  restic cat config >/dev/null 2>&1 || rc=$?
-  case "$rc" in
-    0) ;;
-    10) log "restic repository does not exist yet: initialising"; restic init >/dev/null ;;
-    *) echo "restic repository not usable (restic exit $rc; check RESTIC_REPOSITORY / RESTIC_PASSWORD_FILE)" >&2; exit 1 ;;
-  esac
+  local rc=0 err
+  err="$(LC_ALL=C restic cat config 2>&1 >/dev/null)" || rc=$?
+  if [ "$rc" = 0 ]; then return 0; fi
+  if [ "$rc" = 10 ] || { [ "$rc" = 1 ] && grep -qF "Is there a repository at the following location?" <<<"$err"; }; then
+    log "restic repository does not exist yet: initialising"; restic init >/dev/null
+    return 0
+  fi
+  echo "restic repository not usable (restic exit $rc; check RESTIC_REPOSITORY / RESTIC_PASSWORD_FILE)" >&2; exit 1
 }
 
 # write_metric <job> : records the success time for Prometheus (alert BackupTooOld, threshold 26h).

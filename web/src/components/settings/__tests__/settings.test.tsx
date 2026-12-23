@@ -91,6 +91,40 @@ describe("notification kinds (M70)", () => {
     expect(row).toHaveTextContent(/^Connect requestsIn app›?$/);
   });
 
+  it("offers e-mail at once only for the kinds the API names, off by default, and saves it", async () => {
+    const prefs = await notifications.prefs();
+    const set = vi.spyOn(notifications, "setPrefs");
+    const user = userEvent.setup();
+    render(<NotifSection initial={prefs} enabled={() => false} />);
+    await user.click(screen.getByRole("button", { name: /Interview invitations/ }));
+    const sheet = screen.getByRole("dialog", { name: "Interview invitations" });
+    const sw = within(sheet).getByRole("switch", { name: "E-mail at once" });
+    expect(sw).not.toBeChecked();
+    expect(sheet).toHaveTextContent("never message text");
+    await user.click(sw);
+    await waitFor(() => expect(set).toHaveBeenCalled());
+    expect(set.mock.calls[0]![0]).toMatchObject({ kinds: { group_interview: { email: true } }, language: "en" });
+    expect(screen.getByRole("button", { name: /Interview invitations/ })).toHaveTextContent("In app · Push · E-mail");
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: /New followers/ }));
+    expect(within(screen.getByRole("dialog", { name: "New followers" })).queryByRole("switch", { name: "E-mail at once" })).toBeNull();
+  });
+
+  it("follows a server default of on, keeps a chosen language, and says when all e-mail was stopped", async () => {
+    const prefs = await notifications.prefs();
+    const set = vi.spyOn(notifications, "setPrefs");
+    const user = userEvent.setup();
+    render(<NotifSection initial={{ ...prefs, defaults: { ...prefs.defaults, email: true }, language: "fr", email_opt_out: true }} enabled={() => false} />);
+    await user.click(screen.getByRole("button", { name: /Group invitations/ }));
+    const sheet = screen.getByRole("dialog", { name: "Group invitations" });
+    expect(sheet).toHaveTextContent("You stopped all e-mail");
+    const sw = within(sheet).getByRole("switch", { name: "E-mail at once" });
+    expect(sw).toBeChecked();
+    await user.click(sw);
+    await waitFor(() => expect(set).toHaveBeenCalled());
+    expect(set.mock.calls[0]![0]).not.toHaveProperty("language");
+  });
+
   it("a refused save puts the switch back and says so", async () => {
     const prefs = await notifications.prefs();
     vi.spyOn(notifications, "setPrefs").mockRejectedValue(new Error("offline"));

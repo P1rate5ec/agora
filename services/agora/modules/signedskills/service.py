@@ -187,6 +187,10 @@ def verify_version(db: Session, v: SSVersion) -> dict[str, Any]:
             "revoked": revoked, "scan_clean": bool(v.scan.get("clean")), "tests_passed": v.tests_passed}
 
 
+def author_of(db: Session, version_id: str) -> str:
+    return db.get(SSSkill, get_version(db, version_id).skill_id).author_id  # type: ignore[union-attr]
+
+
 def revoke(db: Session, user_id: str, is_admin: bool, version_id: str, reason: str) -> SSVersion:
     v = get_version(db, version_id)
     if not is_admin and db.get(SSSkill, v.skill_id).author_id != user_id:  # type: ignore[union-attr]

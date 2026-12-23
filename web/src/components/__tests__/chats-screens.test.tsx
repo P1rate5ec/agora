@@ -177,7 +177,7 @@ describe("group page", () => {
     render(<><GroupPage /><Toaster /></>);
     await user.click(await screen.findByRole("button", { name: /Manage 4 members/ }));
     const sheet = screen.getByRole("dialog", { name: "Members (4)" });
-    expect(within(sheet).queryByRole("button", { name: "Actions for Ada Okafor" })).toBeNull(); // admins have no menu
+    expect(within(sheet).getByRole("button", { name: "Actions for Ada Okafor" })).toBeInTheDocument(); // admins: "Remove as admin" only
     await user.click(within(sheet).getByRole("button", { name: "Actions for Lin Haoran" }));
     await user.click(screen.getByRole("button", { name: "Remove from group" }));
     expect(remove).not.toHaveBeenCalled();

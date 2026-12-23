@@ -12,8 +12,10 @@ step endpoints (and the mobile app) still use.
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest
@@ -120,3 +122,16 @@ def preview(db: Session, user_id: str, levels: dict[str, str] | None = None) -> 
         "connection": service.filtered(row, user, follows=False, connected=True, levels=levels),
     }
     return {"audiences": [{"audience": a, "profile": views[a]} for a in AUDIENCES]}
+
+
+def finished_times(db: Session) -> dict[str, datetime]:
+    """{member id: when onboarding was finished}: the moment "finish" was pressed, else the last change of a profile
+    whose required steps are all filled in."""
+    out: dict[str, datetime] = {}
+    for row in db.scalars(select(Profile)):
+        done_at = (row.onboarding or {}).get("finished_at")
+        if done_at:
+            out[row.user_id] = datetime.fromisoformat(str(done_at))
+        elif service.onboarding_state(row)["completed"]:
+            out[row.user_id] = row.updated_at
+    return out

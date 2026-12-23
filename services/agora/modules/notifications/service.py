@@ -15,13 +15,14 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 
-from . import claim, mail, providers, webpush
-from .models import EmailOutbox, NotificationItem, NotificationPreference, PushDevice, PushOutbox
+from . import claim, hidden, mail, notices, providers, sendcheck, webpush
+from .models import EmailNotice, EmailOutbox, NotificationItem, NotificationPreference, PushDevice, PushOutbox
 from .pushprivacy import GENERIC_PUSH_TITLES, generic_title, prune_items, push_payload, relay_payload  # noqa: F401
 
 log = logging.getLogger("agora.notifications")
 PLATFORMS = ("ios", "android", "web")
-DEFAULT_FLAGS = {"in_app": True, "push": True, "email_digest": False}
+# "email" (at once, only for notices.EMAIL_KINDS) has no fixed default: `default_flags()` reads the operator's setting.
+DEFAULT_FLAGS = {"in_app": True, "push": True, "email_digest": False, "email": False}
 MAX_ATTEMPTS = 6
 BACKOFF_BASE_SECONDS = 30
 PAUSE_CHOICES = {"1h": timedelta(hours=1), "8h": timedelta(hours=8), "24h": timedelta(hours=24), "forever": None}
@@ -29,6 +30,11 @@ PAUSED_FOREVER = datetime(9999, 1, 1, tzinfo=UTC)  # "until I turn them back on"
 
 
 # ---- preferences -----------------------------------------------------------------------------
+
+def default_flags() -> dict[str, bool]:
+    """What applies to a kind the member never chose about."""
+    return {**DEFAULT_FLAGS, "email": notices.email_default()}
+
 
 def get_prefs(db: Session, user_id: str) -> NotificationPreference:
     row = db.execute(select(NotificationPreference).where(NotificationPreference.user_id == user_id)).scalar_one_or_none()
@@ -57,13 +63,17 @@ def _valid_hhmm(v: str | None) -> bool:
 def update_prefs(db: Session, user_id: str, *, kinds: dict | None = None, quiet_start: str | None = None,
                  quiet_end: str | None = None, timezone_name: str | None = None,
                  push_include_body: bool | None = None, clear_quiet: bool = False,
-                 email_include_body: bool | None = None, email_opt_out: bool | None = None) -> NotificationPreference:
+                 email_include_body: bool | None = None, email_opt_out: bool | None = None,
+                 language: str | None = None) -> NotificationPreference:
     row = get_prefs(db, user_id)
     if kinds is not None:
-        clean = {}
+        # Merged flag by flag: an app version that does not know a channel (it sends only the ones it shows) must not
+        # erase what the member chose for it elsewhere.
+        merged = dict(row.kinds or {})
         for k, flags in kinds.items():
-            clean[str(k)[:64]] = {f: bool(flags[f]) for f in DEFAULT_FLAGS if f in flags}
-        row.kinds = {**(row.kinds or {}), **clean}
+            key = str(k)[:64]
+            merged[key] = {**merged.get(key, {}), **{f: bool(flags[f]) for f in DEFAULT_FLAGS if f in flags}}
+        row.kinds = merged
     if not (_valid_hhmm(quiet_start) and _valid_hhmm(quiet_end)):
         raise BadRequest("quiet hours must be HH:MM")
     if clear_quiet:
@@ -85,6 +95,10 @@ def update_prefs(db: Session, user_id: str, *, kinds: dict | None = None, quiet_
         row.email_include_body = email_include_body
     if email_opt_out is not None:
         row.email_opt_out = email_opt_out
+    if language is not None:
+        if language not in notices.LANGS:
+            raise BadRequest("language must be en or fr")
+        row.language = language
     db.flush()
     return row
 
@@ -109,7 +123,7 @@ def paused_until(prefs: NotificationPreference | None, now: datetime) -> datetim
 
 
 def unsubscribe(db: Session, user_id: str) -> NotificationPreference:
-    """One-click e-mail unsubscribe: no more digests. Security notices about the account are still sent."""
+    """One-click e-mail unsubscribe: no more notices or digests. Security notices about the account are still sent."""
     return update_prefs(db, user_id, email_opt_out=True)
 
 
@@ -118,7 +132,7 @@ def flags_for(prefs: NotificationPreference | None, kind: str) -> dict[str, bool
     kinds = (prefs.kinds if prefs else None) or {}
     parts = kind.split(".")
     keys = [".".join(parts[:i]) for i in range(len(parts), 0, -1)] + ["*"]
-    out = dict(DEFAULT_FLAGS)
+    out = default_flags()
     for key in reversed(keys):  # least specific first, more specific overrides
         out.update(kinds.get(key, {}))
     return out
@@ -146,6 +160,11 @@ def quiet_until(now: datetime, prefs: NotificationPreference | None) -> datetime
     return end.astimezone(UTC) if inside else None
 
 
+# Kinds a paused or unchecked account still gets in-app (never pushed or e-mailed while paused): what moderation and
+# support tell the member about their own account.
+KEPT_WHILE_PAUSED = ("moderation.", "support.")
+
+
 # ---- items -----------------------------------------------------------------------------------
 
 def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", data: dict | None = None,
@@ -156,6 +175,12 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     Pause skips push; quiet hours defer it. `security.*` kinds ignore both and are also e-mailed at once.
     `immediate` (the member's own test notification) ignores both too."""
     now = now or utcnow()
+    if hidden.kind_hidden(kind):  # an off module reaches no one (release registry)
+        log.info("notification of a switched-off module dropped kind=%s", kind.split(".", 1)[0][:32])
+        return None
+    held = not mail.is_security(kind) and mail.paused_recipient(db, user_id)
+    if held and not kind.startswith(KEPT_WHILE_PAUSED):
+        return None  # a paused or unchecked account: only notices about its own security reach it
     if ref and db.execute(select(NotificationItem.id).where(
             NotificationItem.user_id == user_id, NotificationItem.ref == ref)).first():
         return None
@@ -173,14 +198,20 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
             if not ref:
                 raise
             return None
+    if held:
+        return item  # a moderation notice or support reply: kept in-app for after the release or the age check
     urgent = immediate or mail.is_security(kind)
     if flags["push"] and (urgent or paused_until(prefs, now) is None):
         message = push_payload(prefs, kind, title, body, item.id if item else None, own_test=immediate)
+        if actor := sendcheck.subject_id(kind, data):  # re-checked at send time; never sent to the push service
+            message["actor_id"] = actor
         db.add(PushOutbox(user_id=user_id, item_id=item.id if item else None, message=message,
                           next_attempt_at=now if urgent else (quiet_until(now, prefs) or now)))
         db.flush()
     if mail.is_security(kind):
         mail.queue_security(db, user_id, kind, title, body, now)
+    elif kind in notices.EMAIL_KINDS:
+        notices.record(db, prefs, kind, item, data, now)
     return item
 
 
@@ -211,7 +242,8 @@ def list_items(db: Session, user_id: str, *, unread_only: bool = False, limit: i
                before: datetime | None = None, cursor: str | None = None) -> list[NotificationItem]:
     """Newest first, ordered by (created_at, id) descending. `cursor` (from `encode_cursor`, or a legacy ISO
     timestamp) continues after the last item of the previous page; `before` is the legacy timestamp filter."""
-    stmt = select(NotificationItem).where(NotificationItem.user_id == user_id)
+    stmt = select(NotificationItem).where(NotificationItem.user_id == user_id,
+                                          hidden.visible_clause(NotificationItem.kind))
     if unread_only:
         stmt = stmt.where(NotificationItem.read_at.is_(None))
     after_id: str | None = None
@@ -229,9 +261,16 @@ def list_items(db: Session, user_id: str, *, unread_only: bool = False, limit: i
                            .limit(max(1, min(limit, 100)))).scalars())
 
 
+def list_opened(db: Session, user_id: str, now: datetime | None = None) -> None:
+    """The member just opened their notifications list: what it holds needs no e-mail any more (notices.py)."""
+    get_prefs(db, user_id).list_seen_at = now or utcnow()
+    db.flush()
+
+
 def unread_count(db: Session, user_id: str) -> int:
     return db.execute(select(func.count()).select_from(NotificationItem).where(
-        NotificationItem.user_id == user_id, NotificationItem.read_at.is_(None))).scalar_one()
+        NotificationItem.user_id == user_id, NotificationItem.read_at.is_(None),
+        hidden.visible_clause(NotificationItem.kind))).scalar_one()
 
 
 def mark_read(db: Session, user_id: str, item_id: str) -> NotificationItem:
@@ -328,6 +367,19 @@ def _send_one(db: Session, row_id: str, now: datetime, stats: dict[str, int], du
         stats["failed"] += 1
         claim.commit_point(db, durable)
         return
+    if not mail.is_security(str((row.message or {}).get("kind") or "")) and mail.paused_recipient(db, row.user_id):
+        claim.finish(db, PushOutbox, row, token, status="skipped")  # queued before the account was paused
+        stats["skipped"] = stats.get("skipped", 0) + 1
+        claim.commit_point(db, durable)
+        return
+    msg_kind, actor = str((row.message or {}).get("kind") or ""), (row.message or {}).get("actor_id")
+    if reason := sendcheck.drop_reason(db, row.user_id, msg_kind, str(actor) if actor else None):
+        # Queued before its module was switched off, or before the recipient or the actor became unreachable or a
+        # block was made: dropped for good, never sent or retried.
+        claim.finish(db, PushOutbox, row, token, status="dropped", last_error=reason, remaining=[])
+        stats["dropped"] = stats.get("dropped", 0) + 1
+        claim.commit_point(db, durable)
+        return
     claim.commit_point(db, durable)  # the claim is durable before any provider call
     devs = {d.id: d for d in devices_of(db, row.user_id)}
     todo = [d for d in (row.remaining if row.remaining is not None else list(devs)) if d in devs]
@@ -368,7 +420,7 @@ def _send_one(db: Session, row_id: str, now: datetime, stats: dict[str, int], du
 
 
 def purge_user(db: Session, user_id: str) -> None:
-    for model in (NotificationItem, NotificationPreference, PushDevice, PushOutbox, EmailOutbox):
+    for model in (NotificationItem, NotificationPreference, PushDevice, PushOutbox, EmailOutbox, EmailNotice):
         db.execute(delete(model).where(model.user_id == user_id))
 
 

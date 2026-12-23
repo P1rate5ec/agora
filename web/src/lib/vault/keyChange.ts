@@ -3,7 +3,6 @@ import { ApiError } from "@/lib/api/http";
 import { account, vault } from "@/lib/api";
 import type { KeyErrorDetail, VaultKey } from "@/lib/api/vault";
 import { startFreshSignIn } from "@/lib/auth/stepUp";
-import { fingerprint } from "./fingerprint";
 
 /** The server wants a sign-in within the last few minutes before it replaces a key. */
 export function isReauthRequired(e: unknown): boolean {
@@ -34,6 +33,8 @@ export async function myRegisteredKey(): Promise<{ userId: string; key: VaultKey
 /** Register `publicKeyB64`, replacing `current` (the key the server returned) if there is one. */
 export async function registerKey(publicKeyB64: string, current: VaultKey | null): Promise<void> {
   if (current && current.public_key === publicKeyB64) return;
+  // The hash library loads only here: screens that just check isReauthRequired (profile, settings) stay light.
+  const { fingerprint } = await import("./fingerprint");
   await vault.putMyKey(publicKeyB64, current ? fingerprint(current.public_key) : undefined);
 }
 

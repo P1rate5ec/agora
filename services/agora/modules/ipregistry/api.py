@@ -136,13 +136,13 @@ def terms_conflicts(parent_terms: dict | None, intended_use: dict | str) -> list
     return _terms.terms_conflicts(parent_terms, intended_use)
 
 
-def trail_for(db: Session, item_id: str) -> list[dict]:
+def trail_for(db: Session, item_id: str, viewer_id: str | None = _trail.CREATOR_VIEW) -> list[dict]:
     """Unified timeline for a Title or legacy record id: seals, ledger, vault timestamps, registry events."""
-    return _trail.trail_for(db, item_id)
+    return _trail.trail_for(db, item_id, viewer_id)
 
 
-def export_trail(db: Session, item_id: str) -> dict:
-    return _trail.export_trail(db, item_id)
+def export_trail(db: Session, item_id: str, viewer_id: str | None = _trail.CREATOR_VIEW) -> dict:
+    return _trail.export_trail(db, item_id, viewer_id)
 
 
 def _must(db: Session, item_id: str) -> IPTitle:

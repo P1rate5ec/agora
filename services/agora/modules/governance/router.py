@@ -9,10 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_admin, require_human
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden
 from agora.core.ids import utcnow
+from agora.fieldlimits import CODE, ID, ITEMS, LINE, TEXT, Text
+from agora.modules.staffaudit import api as staffaudit
 
 from . import disputes as dp
 from . import service as sv
@@ -22,31 +24,31 @@ router = APIRouter(prefix="/governance", tags=["governance"])
 
 
 class CharterIn(BaseModel):
-    template: str = "standard"
+    template: str = Field("standard", max_length=TEXT)
     rules: dict[str, Any] | None = None
 
 
 class ProposeIn(BaseModel):
-    action: str
+    action: str = Field(max_length=CODE)
     payload: dict[str, Any] = {}
     title: str = Field(max_length=300)
 
 
 class VoteIn(BaseModel):
-    choice: str
+    choice: str = Field(max_length=TEXT)
 
 
 class DisputeIn(BaseModel):
-    subject_kind: str
-    subject_id: str
-    parties: list[str]
+    subject_kind: str = Field(max_length=CODE)
+    subject_id: str = Field(max_length=ID)
+    parties: list[Text] = Field(max_length=ITEMS)
     statement: str = Field(max_length=5000)
-    group_id: str | None = None
+    group_id: str | None = Field(None, max_length=ID)
     money: bool = False
 
 
 class VolunteerIn(BaseModel):
-    note: str = ""
+    note: str = Field("", max_length=LINE)
     active: bool = True
 
 
@@ -109,7 +111,8 @@ def vote(proposal_id: str, body: VoteIn, p: Principal = Depends(require_human), 
 
 
 @router.post("/admin/close-due")
-def close_due(_: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def close_due(p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)):
+    staffaudit.record(db, p, "governance.close_due_votes", (), ("governance", None))
     return {"closed": sv.close_due_votes(db, utcnow())}
 
 

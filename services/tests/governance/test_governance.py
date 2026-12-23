@@ -78,6 +78,8 @@ def test_admit_member_and_agents_cannot_vote(client, db, team, make_user):
     bot = make_user("Bot", is_agent=True)
     groups.add_member(db, g.id, bot.id)
     db.commit()
+    # they asked to join; a vote about someone who never asked sends an invite (tests/groups/test_admission_matrix.py)
+    assert client.post(f"/v1/groups/{g.id}/join-requests", headers=auth(newbie), json={"note": ""}).status_code == 201
     r = client.post(f"/v1/governance/groups/{g.id}/proposals", headers=auth(us[0]),
                     json={"action": "admit_member", "payload": {"user_id": newbie.id}, "title": "admit"})
     assert r.status_code == 201

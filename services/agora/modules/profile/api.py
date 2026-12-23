@@ -1,6 +1,7 @@
 """Functions other modules may call. See README.md."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -41,6 +42,23 @@ def visible_profile(db: Session, user_id: str, viewer_id: str | None) -> dict[st
     return service.visible(db, user_id, viewer_id)
 
 
+def visible_names(db: Session, user_ids: list[str] | set[str], viewer_id: str) -> dict[str, str]:
+    """{user_id: display name as `viewer_id` may see it} for many members in a fixed number of queries; members the
+    viewer may not see (a block either way, or not reachable at all) are left out."""
+    from . import names
+
+    return names.visible_names(db, user_ids, viewer_id)
+
+
+def visible_cards(db: Session, user_ids: list[str] | set[str], viewer_id: str,
+                  fields: tuple[str, ...] = ()) -> dict[str, dict[str, Any]]:
+    """{user_id: {user_id, display_name, <each of `fields` the viewer may see>}} for many members in a fixed number of
+    queries (author cards in lists); members the viewer may not see are left out."""
+    from . import names
+
+    return names.visible_cards(db, user_ids, viewer_id, fields)
+
+
 def viewer_follows(db: Session, viewer_id: str, user_ids: list[str]) -> dict[str, bool]:
     """{user_id: bool} "does the viewer follow them on the feed", one engine read for the whole batch (<= 100 ids)."""
     from . import follows
@@ -66,6 +84,14 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 - no pen name
         out["persona"] = None
     return out
+
+
+def onboarding_finished(db: Session) -> dict[str, datetime]:
+    """{member id: when they finished onboarding}, for the anonymous launch totals (staffaudit/launch.py). A profile
+    completed step by step, without the final "finish", counts from its last change."""
+    from . import onboarding
+
+    return onboarding.finished_times(db)
 
 
 def reconcile_mirrors(db: Session) -> dict[str, int]:

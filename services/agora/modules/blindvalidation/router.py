@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
+from agora.fieldlimits import BLOB, CODE, HASH, ID, TEXT
 from agora.modules.account.api import AdultHuman
 
 from . import service
@@ -30,23 +31,23 @@ DB = Annotated[Session, Depends(get_db)]
 
 class StudyIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
-    field: str = ""
+    field: str = Field("", max_length=TEXT)
     price_minor: int = Field(gt=0)
-    currency: str = "USD"
+    currency: str = Field("USD", max_length=CODE)
     result_deadline: datetime | None = None
 
 
 class PayloadIn(BaseModel):
-    payload_b64: str
+    payload_b64: str = Field(max_length=BLOB)
 
 
 class LabIn(BaseModel):
-    lab_id: str
+    lab_id: str = Field(max_length=ID)
 
 
 class ResultIn(BaseModel):
-    payload_b64: str
-    protocol_sha256: str
+    payload_b64: str = Field(max_length=BLOB)
+    protocol_sha256: str = Field(max_length=HASH)
 
 
 @router.post("/studies")

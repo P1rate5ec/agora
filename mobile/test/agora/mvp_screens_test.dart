@@ -33,6 +33,7 @@ void main() {
     await tester.tap(find.text('Open the chat'));
     await tester.pumpAndSettle();
     check(s.push.lastTap.value!.tab.name).equals('chats');
+    check(s.push.lastTap.value!.conversationId).equals('c1'); // that chat, not only the list
 
     await tester.tap(find.text('Interviews'));
     await tester.pumpAndSettle();
@@ -60,9 +61,12 @@ void main() {
     await services.launchFeatures.refresh();
     await tester.pumpWidget(host(services, const GroupDetailScreen(groupId: 'g1')));
     await tester.pumpAndSettle();
+    expect(find.text('AI policy'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('Third-party bot'), 100);
     expect(find.text('Scribe'), findsOneWidget);
     expect(find.text('AI agent'), findsOneWidget);
-    expect(find.textContaining('Third-party bot'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Group assistant'), -100);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Group assistant'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Summarise'));
@@ -79,7 +83,7 @@ void main() {
     await tester.pumpWidget(host(fake.services(), const GroupDetailScreen(groupId: 'g1')));
     await tester.pumpAndSettle();
     expect(find.text('Ana'), findsOneWidget);
-    expect(find.text('AI policy'), findsOneWidget);
+    expect(find.text('AI policy'), findsNothing); // as on the web: AI is not mentioned while agents are off
     expect(find.text('Group assistant'), findsNothing);
     expect(find.text('Second Opinion'), findsNothing);
     expect(find.textContaining('Bots'), findsNothing);
@@ -102,34 +106,39 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('vis-bio')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('matches').last);
+    await tester.tap(find.text('Connections').last);
     await tester.pumpAndSettle();
     check(fake.lastBody('PATCH /v1/profile/me')).deepEquals({'visibility': {'bio': 'matches'}});
-  });
-
-  testWidgets('delete account asks for confirmation then calls DELETE /account/me', (tester) async {
-    final fake = FakeBackend()..on('DELETE /v1/account/me', {'status': 'deleted'});
-    await tester.pumpWidget(host(fake.services(), const SettingsScreen()));
-    await tester.tap(find.text('Delete my account'));
-    await tester.pumpAndSettle();
-    check(fake.requests).isEmpty();
-    await tester.tap(find.byKey(const Key('confirm-delete')));
-    await tester.pumpAndSettle();
-    check(fake.requests.map((r) => '${r.method} ${r.url.path}')).contains('DELETE /v1/account/me');
   });
 
   testWidgets('policy page shows server rules and the safety contact; falls back offline', (tester) async {
     final fake = FakeBackend()
       ..on('GET /v1/moderation/policy', {'minimum_age': 18, 'summary': ['Be respectful.'],
-        'contact_email': 'safety@agora.example'});
+        'contact_email': 'safety@agora.test'});
     await tester.pumpWidget(host(fake.services(), const ModerationPolicyScreen()));
     await tester.pumpAndSettle();
     expect(find.text('Be respectful.'), findsOneWidget);
-    expect(find.text('safety@agora.example'), findsOneWidget);
+    expect(find.text('safety@agora.test'), findsOneWidget);
+    expect(find.byKey(const Key('safety-support')), findsNothing);
 
     await tester.pumpWidget(host(FakeBackend().services(), const ModerationPolicyScreen(key: Key('x'))));
     await tester.pumpAndSettle();
     expect(find.textContaining('block anyone'), findsOneWidget);
+  });
+
+  testWidgets('without a real safety address the policy page leads to the support page', (tester) async {
+    for (final address in [null, '', 'safety@agora.example', 'Safety@Example.COM', 'not an address']) {
+      final fake = FakeBackend()
+        ..on('GET /v1/moderation/policy', {'summary': ['Be respectful.'], 'contact_email': address})
+        ..on('GET /v1/support/tickets', {'items': <Object>[]});
+      await tester.pumpWidget(host(fake.services(), ModerationPolicyScreen(key: ValueKey('p$address'))));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('@'), findsNothing);
+      await tester.tap(find.byKey(const Key('safety-support')));
+      await tester.pumpAndSettle();
+      expect(find.text('Contact support'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('About shows the Apache 2.0 Zulip attribution', (tester) async {

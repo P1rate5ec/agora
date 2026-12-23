@@ -21,36 +21,30 @@ RECOMMENDATIONS = ("accept", "minor", "major", "reject")
 REVIEWABLE = ("preprint_posted", "under_review", "reviewed")
 
 
-def _try(fn, default):
-    try:
-        return fn()
-    except ImportError:
-        return default
-
-
 def conflict_reason(db: Session, person_id: str, author_user_ids: set[str], group_id: str | None = None) -> str | None:
     """Why `person_id` may not review/decide on work by these authors (None = no conflict found).
     Checks: is an author, member of the authors' group, connected to an author, shares a co-author key with any
-    author (OpenAlex-derived `integrations.api.coauthor_keys`), or blocked either way."""
+    author (`matching.api.coauthor_conflict`: a neutral reason when a member opted out), or blocked either way."""
+    # Conflict checks fail closed: moderation and requests are core modules (always present); an error is an error.
+    from agora.modules.moderation import api as moderation_api
+    from agora.modules.requests import api as requests_api
+
     if person_id in author_user_ids:
         return "is an author"
     if group_id and groups.is_member(db, group_id, person_id):
         return "member of the authors' group"
     for a in author_user_ids:
-        if _try(lambda a=a: __import__("agora.modules.moderation.api", fromlist=["x"]).is_blocked(db, person_id, a), False):
+        if moderation_api.is_blocked(db, person_id, a):
             return "blocked relationship with an author"
     conns: set[str] = set()
     for a in author_user_ids:
-        conns |= set(_try(lambda a=a: __import__("agora.modules.requests.api", fromlist=["x"]).connections_of(db, a), []))
+        conns |= set(requests_api.connections_of(db, a))
     if person_id in conns:
         return "connected to an author"
-    mine = _try(lambda: set(__import__("agora.modules.integrations.api", fromlist=["x"]).coauthor_keys(db, person_id)), set())
-    if mine:
-        for a in author_user_ids:
-            theirs = _try(lambda a=a: set(__import__("agora.modules.integrations.api", fromlist=["x"]).coauthor_keys(db, a)), set())
-            if mine & theirs:
-                return "shares co-authors with an author"
-    return None
+    # words the reason for members who opted out; fails closed
+    from agora.modules.matching import api as matching_api
+
+    return matching_api.coauthor_conflict(db, person_id, sorted(author_user_ids), "an author")
 
 
 def _log_coi(db: Session, ms_id: str | None, user_id: str, role: str, reason: str, journal_id: str | None = None) -> None:

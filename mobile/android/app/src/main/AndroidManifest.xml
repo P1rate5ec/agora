@@ -51,6 +51,29 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <!-- AGORA: links to Agora's website that open the app (invites and group links). Off unless the build has
+             AGORA_WEB_URL (build.gradle.kts), and Android only sends them here once the website vouches for this app
+             (/.well-known/assetlinks.json, docs/RUNBOOK.md). An alias has its own meta-data. -->
+        <activity-alias
+            android:name=".AgoraLinks"
+            android:targetActivity=".MainActivity"
+            android:enabled="${agoraLinksEnabled}"
+            android:exported="true">
+            <meta-data
+              android:name="io.flutter.embedding.android.NormalTheme"
+              android:resource="@style/NormalTheme"
+              />
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="true" />
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="${agoraWebHost}" />
+                <data android:path="/invite" />
+                <data android:pathPrefix="/join/" />
+            </intent-filter>
+        </activity-alias>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

@@ -6,9 +6,9 @@ from datetime import date
 from typing import Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,29 +17,29 @@ from agora.core.auth import (
     Principal,
     first_seen_user,
     get_principal,
-    require_admin,
     require_human,
-    require_moderator,
     require_recent_auth,
 )
 from agora.core.config import get_settings
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
+from agora.fieldlimits import LINE
 from agora.modules.staffaudit import api as staffaudit
 from agora.modules.tripwire.api import exports_open
 
-from . import agegate, erasure, feedlink, lifecycle, remote, service, webhook
+from . import admission, agegate, agehold, erasure, feedlink, lifecycle, remote, service, terms, webhook
 from . import export as bundle
 from .admin_routes import register as register_admin_routes
+from .admission_routes import limited as invite_tries_used_up
+from .admission_routes import register as register_admission_routes
 from .privacy_routes import register as register_privacy_routes
 
 router = APIRouter(prefix="/account", tags=["account"])
 DB = Depends(get_db)
 PRINCIPAL = Depends(get_principal)
 HUMAN = Depends(require_human)
-MOD = Depends(require_moderator)
-ADMIN = Depends(require_admin)
+MOD = Depends(staffaudit.staff_human)
 
 
 class ConfirmAdult(BaseModel):
@@ -47,7 +47,7 @@ class ConfirmAdult(BaseModel):
 
 
 class BanBody(BaseModel):
-    reason: str = ""
+    reason: str = Field("", max_length=LINE)
 
 
 async def _raw_body(request: Request) -> bytes:
@@ -145,11 +145,19 @@ def me(p: Principal = PRINCIPAL, db: Session = DB) -> dict[str, Any]:
     out = service.user_summary(user)
     out["provisioning"] = {"zulip": prov.zulip_status, "mastodon": prov.mastodon_status}
     out.update(lifecycle.state(db, user.id))  # deactivated_at, deletion_scheduled_at
+    out["age_hold"] = agehold.is_held(db, user.id)  # paused while the minimum age is 18 (agehold.py); no age shown
+    if not user.is_agent:  # what the sign-in screens need: is there a place for this person, and the terms version
+        admitted = admission.is_admitted(db, user)
+        open_door = admitted or p.is_moderator or user.is_admin
+        out["admission"] = {"admitted": admitted, "state": "open" if open_door else admission.state(db)}
+        out["terms"] = terms.status(db, user.id)
     return out
 
 
 class ConfirmAge(BaseModel):
     birth_date: date  # used once to work out the two flags below, then dropped: never stored or logged
+    invite_code: str | None = Field(default=None, max_length=200)  # needed while Agora is invite-only (admission.py)
+    terms_version: str | None = Field(default=None, max_length=80)  # the version shown and accepted (GET /me `terms`)
 
 
 def _age_call(fn: Any, *args: Any) -> dict[str, Any] | JSONResponse:
@@ -157,18 +165,25 @@ def _age_call(fn: Any, *args: Any) -> dict[str, Any] | JSONResponse:
     try:
         return fn(*args)
     except agegate.AgeCheckError as exc:
-        return JSONResponse({"detail": exc.detail}, status_code=exc.status)
+        return JSONResponse({"detail": exc.detail, **({"code": exc.code} if exc.code else {})}, status_code=exc.status)
 
 
 @router.post("/confirm-age", response_model=None)
-def confirm_age(body: ConfirmAge, p: Principal = HUMAN, db: Session = DB) -> dict[str, Any] | JSONResponse:
+def confirm_age(body: ConfirmAge, request: Request, p: Principal = HUMAN, db: Session = DB,
+                authorization: str | None = Header(default=None)) -> dict[str, Any] | JSONResponse:
     """One-time age check at sign-up (agegate.py). Only the outcome is kept (age_checked, adult_confirmed), never
     the date. Write-once: the same outcome again is answered as before; a different one is 409. Under 13: refused
-    with a neutral message, and a hashed marker blocks an immediate retry."""
+    with a neutral message, and a hashed marker blocks an immediate retry.
+    Admission: 403 with `code` invite_required | invite_invalid | paused | full, 409 with terms_required |
+    terms_changed, 429 after too many codes in a minute."""
     user = db.get(User, p.user_id)
     if user is None:
         raise NotFound()
-    return _age_call(agegate.confirm_age, db, user, body.birth_date)
+    verified = agegate.token_email_verified(authorization)  # the e-mail cooldown marker only for a verified e-mail
+    if body.invite_code and not user.age_checked and invite_tries_used_up(request, p.user_id):
+        raise HTTPException(429, "Too many tries. Wait a minute and try again.", headers={"Retry-After": "60"})
+    entry = admission.Entry(body.invite_code, body.terms_version, staff=p.is_moderator)
+    return _age_call(agegate.confirm_age, db, user, body.birth_date, None, verified, entry)
 
 
 @router.post("/confirm-adult", response_model=None)
@@ -196,9 +211,12 @@ def export(format: str = "json", p: Principal = HUMAN, db: Session = DB) -> dict
 
 
 @router.delete("/me")
-def delete_me(now: bool = False, p: Principal = HUMAN, db: Session = DB) -> dict[str, Any]:
+def delete_me(now: bool = False, p: Principal = HUMAN, db: Session = DB,
+              authorization: str | None = Header(default=None)) -> dict[str, Any]:
     """Schedules deletion 30 days out (account deactivated meanwhile; cancel with POST /me/cancel-deletion).
     `?now=true` deletes at once (the web asks the member to type DELETE first)."""
+    if agehold.is_held(db, p.user_id):  # a paused account: its deletion writes the e-mail marker only if verified
+        agehold.note_email_verified(db, p.user_id, agegate.token_email_verified(authorization))
     if now:
         require_recent_auth(p, "delete your account at once")  # audit N16 (the 30-day schedule stays reversible)
         er = erasure.start(db, p.user_id, source="member")
@@ -246,11 +264,6 @@ def unban_user(user_id: str, body: BanBody | None = None, p: Principal = MOD, db
     return {"user_id": user_id, "status": "active", "report_id": out["report_id"], "engines": remote.status(db, user_id)}
 
 
-@router.post("/admin/provisioning/retry")
-def retry(_: Principal = ADMIN, db: Session = DB) -> dict[str, int]:
-    return {"retried": service.retry_failed(db)}
-
-
 # ---- feed engine link (LIVE-002): the member's feed account is made by the engine at their first SSO sign-in;
 # these routes get Agora a token for it through the engine's OAuth consent.
 @router.get("/feed/link")
@@ -285,4 +298,5 @@ def feed_link_callback(state: str = "", code: str | None = None, error: str | No
 
 
 register_privacy_routes(router)  # /privacy, /deactivate, /reactivate, /me/cancel-deletion
+register_admission_routes(router)  # /admission, /terms/accept, /admin/admission
 register_admin_routes(router)  # /erasures/{id}, /admin/erasures, /admin/users/{id}/age-check/reset

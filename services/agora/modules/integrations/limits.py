@@ -3,7 +3,8 @@
 - One per-member bucket of PER_MINUTE calls SHARED by author search, identity claim, `/{source}/sync` and the verified
   import (one key per member, not one per route). It sits on the app's shared limiter (core.ratelimit), the same
   pattern as waitlist/limits.py: Redis-backed and shared by every API process when the app's anonymous limiter uses
-  Redis (AGORA_REDIS_URL), else in process; the Redis limiter's circuit breaker falls back to the in-process one.
+  Redis (AGORA_REDIS_URL), else in process. Cost class "external": while a configured Redis is unreachable the
+  lookups are refused (Kimi H7), not counted in process.
   Keys are HMACs of the member id with a server secret, so no member id is written into Redis.
 - A per-member daily cap on syncs (SYNCS_PER_DAY, UTC day), counted in the database (`integrations_sync_quota`), so
   it holds across processes and restarts, and disconnecting a source does not reset it.
@@ -20,7 +21,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.config import get_settings
 from agora.core.ids import utcnow
-from agora.core.ratelimit import AnonRateLimiter, RedisRateLimiter
+from agora.core.ratelimit import AnonRateLimiter, shared_limiter
 
 PER_MINUTE = 12
 SYNCS_PER_DAY = 20
@@ -47,15 +48,9 @@ def keyed(user_id: str) -> str:
 
 
 def limiter(app_state: Any) -> Any:
-    """The shared Redis limiter when the app has one, else the in-process limiter."""
-    shared = getattr(getattr(app_state, "rate_limits", None), "anon", None)
-    if not isinstance(shared, RedisRateLimiter):
-        return local
-    cached = getattr(app_state, "integrations_limiter", None)
-    if not isinstance(cached, RedisRateLimiter) or cached.client is not shared.client or cached.per_minute != PER_MINUTE:
-        cached = RedisRateLimiter(shared.client, SCOPE, PER_MINUTE, local)
-        app_state.integrations_limiter = cached
-    return cached
+    """The core shared limiter (cost class "external": Redis-backed when the app has Redis, denying while that Redis
+    is unreachable), else the in-process limiter."""
+    return shared_limiter(app_state, SCOPE, PER_MINUTE, "external", local)
 
 
 def check(app_state: Any, user_id: str) -> None:

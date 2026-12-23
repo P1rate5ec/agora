@@ -9,7 +9,7 @@ Every primitive keeps 44x44 targets, has an accessible name, works by keyboard a
 |---|---|---|
 | `Skeleton` | Loading placeholder, announced once. Variants `line`, `avatar`, `row`, `post`, `card`, `field`. | `<Skeleton variant="post" count={3} />` |
 | `SkeletonGroup`, `SkeletonShape` | Build a custom placeholder. | `<SkeletonGroup><SkeletonShape variant="avatar" width={56} height={56} /></SkeletonGroup>` |
-| `BottomSheet` (`Dialog`) | Sheet from the bottom on phones, centred dialog above 680px. Focus trap, Escape, backdrop tap, drag-down, scroll lock, focus return. | `<BottomSheet open={o} onClose={() => setO(false)} title="Connect" footer={<button className="btn btn-primary">Send</button>}>…</BottomSheet>` |
+| `BottomSheet` (`Dialog`) | Sheet from the bottom on phones, centred dialog above 680px. Focus trap, Escape, backdrop tap, drag-down, scroll lock, focus return, enter and exit motion (the last content stays while it leaves). | `<BottomSheet open={o} onClose={() => setO(false)} title="Connect" footer={<button className="btn btn-primary">Send</button>}>…</BottomSheet>` |
 | `ActionSheet`, `ActionList`, `ActionItem`, `ActionNote` | Sheet/menu rows (52px, kanji, `danger`, `href` or `onClick`, `pressed`); `radio` list = single choice with a check mark. | `<ActionSheet open={o} onClose={c} title="This post"><ActionItem glyph="report" onClick={r}>Report</ActionItem></ActionSheet>` |
 | `toast`, `useToast`, `dismissToast` | Snackbar from anywhere (the shell mounts `<Toaster/>`). Tones `info`/`success`/`warning`/`error`; one action; `onClose` runs once when it leaves for any reason but its action (send deferred calls then). | `toast("Saved")`, `toast.undo("Post hidden", restore)`, `toast({ message, action, onClose: commit })` |
 | `Toaster`, `clearToasts` | The live region (already in AppShell); mount it yourself in tests, `clearToasts()` in `afterEach`. | `render(<Toaster />)` |
@@ -21,7 +21,9 @@ Every primitive keeps 44x44 targets, has an accessible name, works by keyboard a
 | `EmptyState` | Faint kanji, title, text, up to 2 actions (first is primary). | `<EmptyState glyph="voice" title="Your feed is quiet" text="…" actions={[{ label: "Discover people", href: "/discover" }]} />` |
 | `ErrorState` | `role="alert"` message + retry; after 3 retries links to support. | `<ErrorState message={state.error} onRetry={state.reload} />` |
 | `Tabs`, `TabPanel` | ARIA tabs: arrows/Home/End, roving tabindex, sliding underline, scrolls sideways with edge fades and keeps the active tab in view; `sticky` marks the screen's primary tabs (`data-primary`) and pins them under the phone top bar; item `count` badge (`countTone: "neutral"` for plain totals). S2: primary tabs are the first thing under the top bar on phones; page actions go below them (`.kit-tabs-after`) or in an overflow. | `<Tabs base="feed" label="Feed" items={[{id:"following",label:"Following"}]} value={v} onChange={setV} sticky /><TabPanel base="feed" id={v}>…</TabPanel>` |
-| `pop(el)` | One-shot "pop" on like/save (no-op under reduced motion). | `onClick={() => { like(); pop(ref.current); }}` |
+| `pop(el)` | One-shot "pop" on like/save, 240ms (no-op under reduced motion). | `onClick={() => { like(); pop(ref.current); }}` |
+| `reveal(node)` | Skeleton to content: adds `.kit-reveal` (200ms opacity fade, nothing moves) to DOM elements or a fragment of them; component elements pass through. `Async` already does it when content replaces its skeleton (not for cached data). | `{loading ? <Skeleton variant="row" /> : reveal(<ul>…</ul>)}` |
+| `canAnimate`, `EXIT_MS` | Exit motion gate: false under reduced motion or without the Web Animations API (jsdom), so unit tests see overlays leave at once. `EXIT_MS` = 180. | `if (canAnimate()) el.animate(frames, EXIT_MS)` |
 | `PageFade`, `fadeIn(el)` | Route fade + 8px lift (the shell already wraps every page). | — |
 | `useReducedMotion`, `prefersReducedMotion` | Reduced motion: member choice (`<html data-motion>`) or device setting. | `const still = useReducedMotion();` |
 | `useFocusTrap`, `useScrollLock`, `focusables` | Building blocks for custom overlays. | `useFocusTrap(ref, open, { onEscape: close })` |
@@ -37,7 +39,18 @@ Every primitive keeps 44x44 targets, has an accessible name, works by keyboard a
 | `RouteSkeleton` | Route-shaped loading placeholder (posts, rows, cards, fields, profile head) chosen from the pathname; every `loading.tsx` and the shell boot use it (S17). | `export default function Loading() { return <RouteSkeleton />; }` |
 
 CSS helpers (no component): `.press` (scale on `:active`; `.btn`, `.kit-icon-btn`, `a.card`, nav items already have it),
-`.kit-fade-in` (CSS page enter), `.kit-pop` (what `pop()` adds), `.kit-decor` (decorative motion the "subtle" tier drops).
+`.press-row` (a wash on `:active`, no scale, for full-width rows; ActionItem, settings rows, connections, saved people,
+Q&A cards, search and help rows already have it; pressing a button inside a row presses only the button),
+`.kit-fade-in` (CSS page enter), `.kit-reveal` (what `reveal()` adds), `.kit-pop` (what `pop()` adds), `.kit-decor`
+(decorative motion the "subtle" tier drops).
+
+## Motion (M-pass 2026-12-13)
+
+150-250ms, transform and opacity only, all of it off under reduced motion (device setting or Settings > Accessibility).
+Enter: sheet 250ms slide up (dialog: fade + 8px lift), toast 250ms rise, page 200ms fade, skeleton to content 200ms fade.
+Exit: sheet and dialog 180ms (slide down on phones, fade on desktop) and toast 180ms fade down; the leaving copy is inert
+and `aria-hidden`, focus and page scroll come back when the exit starts, and a replaced toast crossfades with the new
+one. Press: `.press` scale or `.press-row` wash. Tabs: the underline slides (250ms). Like/save: `pop()` + colour.
 
 Full-screen editors (`isEditorRoute` in `lib/layout.ts`: /profile/edit, /profile/avatar, /questions/ask, new community)
 hide the bottom nav below 700px (`.shell[data-editor]`); give them a PageHeader `back`.

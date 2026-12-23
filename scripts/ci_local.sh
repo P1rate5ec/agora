@@ -3,13 +3,14 @@
 # .github/workflows/ci.yml calls this same script, so a job means the same thing in both places). docs/TESTING.md.
 #
 #   scripts/ci_local.sh                 the default set: lock-check lint services-sqlite services-postgres concurrency
-#                                       migrations web flutter e2e-mock compose
+#                                       migrations web flutter e2e-mock compose edge docs
 #   scripts/ci_local.sh <job> [job...]  only those jobs
 #   scripts/ci_local.sh lock            regenerate services/requirements*.lock after a pyproject change (needs uv)
 #
 # Jobs: lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock e2e-live compose
-#       docker-build pg-down. e2e-live (live-local harness: Keycloak, Zulip, Mastodon in containers, ~10 GB of images, ~20 min)
-#       and docker-build are not in the default set.
+#       edge docs docker-build container-smoke web-contract (part of web) pg-down. e2e-live (live-local harness: Keycloak, Zulip, Mastodon in containers,
+#       ~10 GB of images, ~20 min), docker-build and container-smoke (builds the API and web images and starts them in
+#       production mode: scripts/container_smoke.sh) are not in the default set.
 # Settings (environment):
 #   CI_PY             directory with python/pytest/ruff/alembic (default services/.venv/bin)
 #   CI_PG_URL         an existing Postgres 16 + pgvector server (superuser), no database part. Unset (default): the script
@@ -153,6 +154,8 @@ run_suite() {  # $1 backend
     else
       [ "$(cat "$LOGS/$backend/$d.rc" 2>/dev/null)" = 124 ] && line="TIMEOUT (CI_FOLDER_TIMEOUT)"
       printf '  FAIL  %-22s %s (log %s)\n' "$d" "${line:-no summary}" "$LOGS/$backend/$d.log"; rc=1
+      # Which test and why, here too: on GitHub the log files are only in the artifact.
+      grep -E '^(FAILED|ERROR|E  ) ?' "$LOGS/$backend/$d.log" | head -n 40 | cut -c1-300 | sed 's/^/        /'
     fi
   done
   return $rc
@@ -190,8 +193,12 @@ job_migrations() {  # alembic upgrade head + alembic check on an EMPTY Postgres/
 
 # ------------------------------------------------------------------ web, mobile, browser
 # Node must match web/.nvmrc / package.json engines (audit Kimi H9); check-node fails fast with a clear message.
-job_web() { (cd "$ROOT/web" && node scripts/check-node.mjs && npm ci --no-audit --no-fund && npm run lint && npm run typecheck \
+job_web() { job_web_contract && (cd "$ROOT/web" && node scripts/check-node.mjs && npm ci --no-audit --no-fund && npm run lint && npm run typecheck \
   && npm test --if-present && npm run build); }
+
+# The API schema the web tests check every call against is the API's real one (scripts/web_contract.py). Needs the
+# services dependencies, so the workflow runs it in the services job.
+job_web_contract() { "$PY/python" "$ROOT/scripts/web_contract.py"; }
 
 find_flutter() {
   if [ -n "${FLUTTER:-}" ]; then echo "$FLUTTER"; return; fi
@@ -281,13 +288,50 @@ job_compose() {
   [ -z "$unpinned" ] || { echo "images without a digest in infra/docker-compose.yml:"; echo "$unpinned"; return 1; }
   grep -qE '^FROM \$\{PYTHON_IMAGE\}' "$SVC/Dockerfile" && grep -qE '^ARG PYTHON_IMAGE=.*@sha256:' "$SVC/Dockerfile" \
     || { echo "services/Dockerfile base image is not pinned by digest"; return 1; }
+  grep -qE '^ARG NODE_IMAGE=.*@sha256:' "$ROOT/web/Dockerfile" \
+    || { echo "web/Dockerfile base image is not pinned by digest"; return 1; }
+  # The edge configuration loads on the pinned Caddy image (skipped without a Docker daemon).
+  if docker info >/dev/null 2>&1; then
+    local caddy_image; caddy_image="$(grep -oE 'caddy:2@sha256:[0-9a-f]{64}' "$ROOT/infra/docker-compose.yml" | head -1)"
+    docker run --rm -e DOMAIN=example.test -e ACME_EMAIL=ops@example.test -e MINIO_MASTODON_BUCKET=feed \
+      -v "$ROOT/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy_image" \
+      caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>"$LOGS/caddy-validate.log" \
+      || { echo "infra/caddy/Caddyfile does not validate:"; tail -n 5 "$LOGS/caddy-validate.log"; return 1; }
+    # Every public host is served, the bare domain and www redirect to the app, headers and log rules everywhere.
+    docker run --rm -e DOMAIN=example.test -e ACME_EMAIL=ops@example.test -e MINIO_MASTODON_BUCKET=feed \
+      -v "$ROOT/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy_image" \
+      caddy adapt --config /etc/caddy/Caddyfile 2>/dev/null | python3 "$ROOT/infra/caddy/test/check_sites.py" || return 1
+  fi
+  # The chat engine's e-mail template override is mounted over the engine's own folder: it must come from the pinned
+  # engine version (a set generated from another release can break e-mails).
+  local zv bv
+  zv="$(grep -oE 'zulip-server:[0-9]+\.[0-9]+' "$ROOT/infra/docker-compose.yml" | head -1 | cut -d: -f2)"
+  bv="$(grep -oE '[0-9]+\.[0-9]+' "$ROOT/infra/engine-brand/zulip/VERSION" | head -1)"
+  [ -n "$zv" ] && [ "$zv" = "$bv" ] || { echo "engine-brand/zulip is from $bv, compose pins $zv: run build-overrides.sh"; return 1; }
   echo "compose config ok, images pinned"
 }
 
-job_docker_build() { docker build -t agora-api:ci "$SVC" && docker build --build-arg EXTRAS=embeddings -t agora-api:ci-emb "$SVC"; }
+# Sign-in limits per visitor address, the forwarded-address trust chain and log retention, on the pinned Caddy and nginx
+# images with a stub in Keycloak's place (infra/caddy/test/), about three minutes; needs a Docker daemon.
+job_edge() {
+  "$ROOT/infra/caddy/test/log-cleanup-test.sh" || return 1
+  docker info >/dev/null 2>&1 || { echo "no Docker daemon: the edge test needs one"; return 1; }
+  "$ROOT/infra/caddy/test/edge-test.sh"
+}
+
+# Docs say what the code says (audit Kimi M11): core list and module count against the release manifest.
+job_docs() { python3 "$ROOT/scripts/check_docs.py"; }
+
+# The images a deployment runs, started in production mode on their fakes (audit Kimi H9).
+job_container_smoke() { "$ROOT/scripts/container_smoke.sh"; }
+
+job_docker_build() {
+  docker build --build-context "infra=$ROOT/infra" -t agora-api:ci "$SVC" \
+    && docker build --build-context "infra=$ROOT/infra" --build-arg EXTRAS=embeddings -t agora-api:ci-emb "$SVC"
+}
 
 # ------------------------------------------------------------------ main
-DEFAULT=(lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose)
+DEFAULT=(lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs)
 JOBS=("$@"); [ ${#JOBS[@]} -gt 0 ] || JOBS=("${DEFAULT[@]}")
 overall=0
 for j in "${JOBS[@]}"; do

@@ -14,7 +14,7 @@ from agora.core.notify import notify
 from . import deps, ranking
 from .fingerprint import get_fingerprint
 from .models import Collision, CollisionOptIn, Fingerprint
-from .service import _active_humans, shown_name
+from .service import _active_humans, shown_name, skipped_ids
 
 MIN_SIMILARITY = 0.08  # "quietly overlaps": some textual overlap is required
 NEIGHBOURS = 25
@@ -67,9 +67,9 @@ def current(db: Session, user_id: str, now: datetime | None = None) -> dict:
     if row is None:
         return out
     other_id = row.user_b if row.user_a == user_id else row.user_a
-    users = _active_humans(db, [other_id])
-    if other_id not in users or deps.is_blocked(db, user_id, other_id):
-        return out
+    users = _active_humans(db, [other_id])  # reachable people only (moderation.api.reachable_ids)
+    if other_id not in users or deps.is_blocked(db, user_id, other_id) or other_id in skipped_ids(db, user_id):
+        return out  # skipped, blocked either way, or unreachable: no card, as in the suggestions
     fm, fo = get_fingerprint(db, user_id), get_fingerprint(db, other_id)
     if fm is None or fo is None:
         return out
@@ -118,6 +118,7 @@ def run_weekly_collisions(db: Session, now: datetime) -> list[Collision]:
     used_pairs = set(db.execute(select(Collision.pair_key)).scalars())
 
     candidates: list[tuple[float, str, str, dict]] = []
+    skipped: dict[str, set[str]] = {}
     for uid in sorted(eligible):
         fp = get_fingerprint(db, uid)
         if fp is None or not fp.vector:
@@ -139,6 +140,9 @@ def run_weekly_collisions(db: Session, now: datetime) -> list[Collision]:
                 continue
             if deps.are_connected(db, uid, other.user_id) or deps.has_pending(db, uid, other.user_id):
                 continue
+            if other.user_id in skipped.setdefault(uid, skipped_ids(db, uid)) or uid in skipped.setdefault(
+                    other.user_id, skipped_ids(db, other.user_id)):
+                continue  # either skipped the other
             s = feats["sim"] + 0.3 * feats["methods"] + 0.1 * feats["topics"]
             candidates.append((s, uid, other.user_id, feats))
 

@@ -9,14 +9,17 @@ import { blocksText } from "@/content/help/types";
 import { itemText, WHATS_NEW } from "@/content/help/whatsNew";
 import { setMockFeatures } from "@/lib/api/mock/features";
 import WhatsNewPage from "@/app/help/whats-new/page";
-import { TERMS } from "@/content/legal/terms";
-import { PRIVACY } from "@/content/legal/privacy";
+import { TERMS, termsFor } from "@/content/legal/terms";
+import { PRIVACY, privacyFor } from "@/content/legal/privacy";
 import { RULES } from "@/content/legal/rules";
 import { DRAFT_NOTICE, type LegalDoc } from "@/content/legal/types";
 import { finalText } from "../legalText";
 import { FEED_ENGINE } from "@/content/legal/licences";
 import { LegalFooter } from "../LegalFooter";
 import { LegalDocument } from "../LegalDocument";
+import { SafetyContact } from "../SafetyContact";
+import { moderation } from "@/lib/api/moderation";
+import { support } from "@/lib/api/support";
 import { HelpSearch } from "../HelpSearch";
 import { StatusBoard } from "../StatusBoard";
 import { ContactForm } from "../ContactForm";
@@ -77,6 +80,18 @@ describe("legal drafts", () => {
     expect(JSON.stringify(TERMS)).toMatch(/\[TBD by lawyer/);
   });
 
+  it("Terms and Privacy state the minimum age, and the open-from-13 wording comes back with AGORA_MIN_AGE 13", () => {
+    const pv = legalText(PRIVACY);
+    expect(pv).toMatch(/18 or older/);
+    expect(pv).not.toMatch(/Profiles of members under 18/);
+    expect(pv).toMatch(/paused/);
+    const t13 = legalText(termsFor(13));
+    expect(t13).toMatch(/at least 13/);
+    expect(t13).toMatch(/under 18/);
+    expect(JSON.stringify(termsFor(13))).toMatch(/\[TBD by lawyer: parental consent wording/);
+    expect(legalText(privacyFor(13))).toMatch(/Members aged 13 to 17 get protective defaults/);
+  });
+
   it("drops a placeholder cleanly, and a sentence that needs the missing value", () => {
     expect(finalText("Governed by the laws of Ontario [TBD by lawyer: confirm province] and Canada.")).toBe("Governed by the laws of Ontario and Canada.");
     expect(finalText("Done here. [TBD by lawyer: more.]")).toBe("Done here.");
@@ -86,8 +101,8 @@ describe("legal drafts", () => {
 
   it("states the agreed terms", () => {
     const t = legalText(TERMS);
-    expect(t).toMatch(/at least 13/);
-    expect(t).toMatch(/under 18/);
+    expect(t).toMatch(/at least 18/);  // adults-only for now (the founder 2026-12-12)
+    expect(t).not.toMatch(/at least 13|under 18/);
     expect(t).toMatch(/Ontario \[TBD by lawyer/);
     expect(t).toMatch(/hate propaganda as defined in the Criminal Code/i);
     expect(t).toMatch(/misleading advertising/);
@@ -238,5 +253,39 @@ describe("components", () => {
     await userEvent.type(await screen.findByLabelText("Reply to member"), "Your export is attached.");
     await userEvent.click(screen.getByRole("button", { name: "Send reply" }));
     expect(await screen.findByText("Your export is attached.")).toBeInTheDocument();
+  });
+
+  it("SupportQueue shows a reply e-mail that failed and sends it again", async () => {
+    render(<SupportQueue />);
+    const card = await screen.findByRole("article", { name: "Ticket Cannot sign in" });
+    expect(within(card).getByText("E-mail not delivered")).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole("button", { name: "Cannot sign in" }));
+    const again = vi.spyOn(support, "resend").mockRejectedValueOnce(new Error("Mail is not set up on this server."));
+    await userEvent.click(await within(card).findByRole("button", { name: "Send again" }));
+    expect(await within(card).findByRole("alert")).toHaveTextContent("Mail is not set up");
+    expect(within(card).getAllByText("E-mail not delivered")).toHaveLength(2);
+    await userEvent.click(within(card).getByRole("button", { name: "Send again" }));
+    expect(again).toHaveBeenLastCalledWith("st_3", "sm_5");
+    expect(await within(card).findByText("E-mail on its way")).toBeInTheDocument();
+    expect(within(card).queryByText("E-mail not delivered")).toBeNull();
+    expect(within(card).queryByRole("button", { name: "Send again" })).toBeNull();
+  });
+
+  it("SafetyContact always offers the contact page, and an address only when one is set", async () => {
+    const policy = vi.spyOn(moderation, "policy");
+    const base = { minimum_age: 18, summary: [], contact_page: "/contact" };
+    for (const answer of [async () => ({ ...base, contact_email: "" }), async () => { throw new Error("down"); }]) {
+      policy.mockImplementationOnce(answer);
+      const { unmount, container } = render(<SafetyContact />);
+      await waitFor(() => expect(policy).toHaveBeenCalled());
+      expect(screen.getByRole("link", { name: "contact page" })).toHaveAttribute("href", "/contact");
+      expect(container.querySelector("a[href^='mailto:']")).toBeNull();
+      unmount();
+      policy.mockClear();
+    }
+    policy.mockResolvedValueOnce({ ...base, contact_email: "help@example.org" });
+    render(<SafetyContact />);
+    expect(await screen.findByRole("link", { name: "help@example.org" })).toHaveAttribute("href", "mailto:help@example.org");
+    expect(screen.getByRole("link", { name: "contact page" })).toBeInTheDocument();
   });
 });

@@ -64,7 +64,8 @@ def test_member_daily_cap(client, make_user, monkeypatch):
     assert client.post("/v1/support/tickets", headers=auth(m), json=T).status_code == 429
 
 
-def test_agents_and_unchecked_members_refused(client, make_user):
+def test_agents_and_unchecked_members_refused(client, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     agent = make_user(is_agent=True)
     assert client.post("/v1/support/tickets", headers=auth(agent), json=T).status_code == 403
     kid = make_user(adult_confirmed=False, age_checked=True)

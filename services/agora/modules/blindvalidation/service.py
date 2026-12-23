@@ -95,20 +95,14 @@ def lab_conflicts(db: Session, team_id: str, lab_id: str) -> list[str]:
     if lab_id == team_id:
         return ["is the team"]
     out: list[str] = []
-    try:
-        from agora.modules.moderation import api as moderation
+    from agora.modules.moderation import api as moderation
 
-        if moderation.is_blocked(db, team_id, lab_id):
-            out.append("blocked relationship")
-    except ImportError:
-        pass
-    try:
-        from agora.modules.requests import api as requests_api
+    if moderation.is_blocked(db, team_id, lab_id):
+        out.append("blocked relationship")
+    from agora.modules.requests import api as requests_api
 
-        if requests_api.are_connected(db, team_id, lab_id):
-            out.append("connected to the team")
-    except ImportError:
-        pass
+    if requests_api.are_connected(db, team_id, lab_id):
+        out.append("connected to the team")
     from agora.core.models import GroupMember
 
     def groups(uid: str) -> set[str]:
@@ -116,15 +110,11 @@ def lab_conflicts(db: Session, team_id: str, lab_id: str) -> list[str]:
 
     if groups(team_id) & groups(lab_id):
         out.append("shares a group with the team")
-    try:
-        from agora.modules.integrations import api as integrations
+    # words the reason for members who opted out; fails closed
+    from agora.modules.matching import api as matching
 
-        a, b = set(integrations.coauthor_keys(db, team_id) or ()), set(integrations.coauthor_keys(db, lab_id) or ())
-        if a & b:
-            out.append("shares co-authors with the team")
-    except ImportError:
-        pass
-    return out
+    tie = matching.coauthor_conflict(db, lab_id, [team_id], "the team")
+    return [*out, tie] if tie else out
 
 
 def invite_lab(db: Session, study_id: str, team_id: str, lab_id: str) -> BvStudy:

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
+from agora.fieldlimits import HASH, ID, ITEMS, ROWS, TEXT, Text
 
 from . import service as svc
 from .models import MHInvite, MHLab, MHStudy, MHSubmission
@@ -27,21 +28,21 @@ class StudyIn(BaseModel):
     data_schema: dict[str, Any] = Field(default_factory=dict)
     target_labs: int = Field(default=20, ge=2, le=200)
     deadline: datetime | None = None
-    authorship_rule: str = "alphabetical_by_lab"
+    authorship_rule: str = Field("alphabetical_by_lab", max_length=TEXT)
     authorship_terms: str = Field(default="", max_length=3000)
-    group_id: str | None = None
+    group_id: str | None = Field(None, max_length=ID)
 
 
 class StudyPatch(BaseModel):
     title: str | None = Field(default=None, max_length=300)
     summary: str | None = Field(default=None, max_length=3000)
     protocol: str | None = Field(default=None, max_length=20000)
-    materials: list[str] | None = None
-    required_methods: list[str] | None = None
+    materials: list[Text] | None = Field(None, max_length=ITEMS)
+    required_methods: list[Text] | None = Field(None, max_length=ITEMS)
     data_schema: dict[str, Any] | None = None
     target_labs: int | None = Field(default=None, ge=2, le=200)
     deadline: datetime | None = None
-    authorship_rule: str | None = None
+    authorship_rule: str | None = Field(None, max_length=TEXT)
     authorship_terms: str | None = Field(default=None, max_length=3000)
 
 
@@ -51,13 +52,13 @@ class RecruitIn(BaseModel):
 
 
 class JoinIn(BaseModel):
-    group_id: str
-    terms_hash: str
+    group_id: str = Field(max_length=ID)
+    terms_hash: str = Field(max_length=HASH)
     signed_name: str = Field(min_length=2, max_length=200)
 
 
 class SubmitIn(BaseModel):
-    data: list[dict[str, Any]]
+    data: list[dict[str, Any]] = Field(max_length=ROWS)
     protocol_version: int
     deviations: list[str] = Field(max_length=50)  # required; use [] to declare "no deviations"
 
