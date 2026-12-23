@@ -157,6 +157,21 @@ def retry_chat_provisioning(db: Session, user_id: str) -> dict:
     return {"queued": True, "retry_after": 0}
 
 
+def admission_state(db: Session) -> str:
+    """What someone new meets now: "open" | "invite_only" | "paused" | "full" (admission.py)."""
+    from . import admission
+
+    return admission.state(db)
+
+
+def admission_overview(db: Session) -> dict:
+    """For staff screens of other modules: {mode, state, paused_by_switch, switch, member_limit, members, places_left,
+    problems}. Counts only."""
+    from . import admission
+
+    return admission.staff_state(db)
+
+
 PERIODIC_JOBS = [("account.perform_due_deletions", perform_due_deletions, 3600),
                  ("account.retry_erasures", retry_erasures, 900),
                  ("account.purge_age_refusals", purge_age_refusals, 3600),

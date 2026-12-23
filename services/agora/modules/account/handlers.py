@@ -79,6 +79,10 @@ def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
         # signing up again after deleting a paused account meets the refusal cooldown
         write_markers(db, user, email_verified=bool(hold.email_verified), origin=ORIGIN_HELD_DELETION)
     agehold.forget(db, payload["user_id"])
+    from . import admission, terms
+
+    admission.forget(db, payload["user_id"])
+    terms.forget(db, payload["user_id"])
 
 
 # ---- engine gate (third-pass N1, N8): the sign-in role and younger members' feed settings (membership.py) --------

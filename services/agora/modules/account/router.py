@@ -28,9 +28,11 @@ from agora.fieldlimits import LINE
 from agora.modules.staffaudit import api as staffaudit
 from agora.modules.tripwire.api import exports_open
 
-from . import agegate, agehold, erasure, feedlink, lifecycle, remote, service, webhook
+from . import admission, agegate, agehold, erasure, feedlink, lifecycle, remote, service, terms, webhook
 from . import export as bundle
 from .admin_routes import register as register_admin_routes
+from .admission_routes import limited as invite_tries_used_up
+from .admission_routes import register as register_admission_routes
 from .privacy_routes import register as register_privacy_routes
 
 router = APIRouter(prefix="/account", tags=["account"])
@@ -144,11 +146,18 @@ def me(p: Principal = PRINCIPAL, db: Session = DB) -> dict[str, Any]:
     out["provisioning"] = {"zulip": prov.zulip_status, "mastodon": prov.mastodon_status}
     out.update(lifecycle.state(db, user.id))  # deactivated_at, deletion_scheduled_at
     out["age_hold"] = agehold.is_held(db, user.id)  # paused while the minimum age is 18 (agehold.py); no age shown
+    if not user.is_agent:  # what the sign-in screens need: is there a place for this person, and the terms version
+        admitted = admission.is_admitted(db, user)
+        open_door = admitted or p.is_moderator or user.is_admin
+        out["admission"] = {"admitted": admitted, "state": "open" if open_door else admission.state(db)}
+        out["terms"] = terms.status(db, user.id)
     return out
 
 
 class ConfirmAge(BaseModel):
     birth_date: date  # used once to work out the two flags below, then dropped: never stored or logged
+    invite_code: str | None = Field(default=None, max_length=200)  # needed while Agora is invite-only (admission.py)
+    terms_version: str | None = Field(default=None, max_length=80)  # the version shown and accepted (GET /me `terms`)
 
 
 def _age_call(fn: Any, *args: Any) -> dict[str, Any] | JSONResponse:
@@ -156,20 +165,25 @@ def _age_call(fn: Any, *args: Any) -> dict[str, Any] | JSONResponse:
     try:
         return fn(*args)
     except agegate.AgeCheckError as exc:
-        return JSONResponse({"detail": exc.detail}, status_code=exc.status)
+        return JSONResponse({"detail": exc.detail, **({"code": exc.code} if exc.code else {})}, status_code=exc.status)
 
 
 @router.post("/confirm-age", response_model=None)
-def confirm_age(body: ConfirmAge, p: Principal = HUMAN, db: Session = DB,
+def confirm_age(body: ConfirmAge, request: Request, p: Principal = HUMAN, db: Session = DB,
                 authorization: str | None = Header(default=None)) -> dict[str, Any] | JSONResponse:
     """One-time age check at sign-up (agegate.py). Only the outcome is kept (age_checked, adult_confirmed), never
     the date. Write-once: the same outcome again is answered as before; a different one is 409. Under 13: refused
-    with a neutral message, and a hashed marker blocks an immediate retry."""
+    with a neutral message, and a hashed marker blocks an immediate retry.
+    Admission: 403 with `code` invite_required | invite_invalid | paused | full, 409 with terms_required |
+    terms_changed, 429 after too many codes in a minute."""
     user = db.get(User, p.user_id)
     if user is None:
         raise NotFound()
     verified = agegate.token_email_verified(authorization)  # the e-mail cooldown marker only for a verified e-mail
-    return _age_call(agegate.confirm_age, db, user, body.birth_date, None, verified)
+    if body.invite_code and not user.age_checked and invite_tries_used_up(request, p.user_id):
+        raise HTTPException(429, "Too many tries. Wait a minute and try again.", headers={"Retry-After": "60"})
+    entry = admission.Entry(body.invite_code, body.terms_version, staff=p.is_moderator)
+    return _age_call(agegate.confirm_age, db, user, body.birth_date, None, verified, entry)
 
 
 @router.post("/confirm-adult", response_model=None)
@@ -284,4 +298,5 @@ def feed_link_callback(state: str = "", code: str | None = None, error: str | No
 
 
 register_privacy_routes(router)  # /privacy, /deactivate, /reactivate, /me/cancel-deletion
+register_admission_routes(router)  # /admission, /terms/accept, /admin/admission
 register_admin_routes(router)  # /erasures/{id}, /admin/erasures, /admin/users/{id}/age-check/reset
