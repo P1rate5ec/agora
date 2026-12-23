@@ -17,9 +17,7 @@ from agora.core.auth import (
     Principal,
     first_seen_user,
     get_principal,
-    require_admin,
     require_human,
-    require_moderator,
     require_recent_auth,
 )
 from agora.core.config import get_settings
@@ -38,8 +36,7 @@ router = APIRouter(prefix="/account", tags=["account"])
 DB = Depends(get_db)
 PRINCIPAL = Depends(get_principal)
 HUMAN = Depends(require_human)
-MOD = Depends(require_moderator)
-ADMIN = Depends(require_admin)
+MOD = Depends(staffaudit.staff_human)
 
 
 class ConfirmAdult(BaseModel):
@@ -250,11 +247,6 @@ def unban_user(user_id: str, body: BanBody | None = None, p: Principal = MOD, db
         return {"user_id": user_id, "status": "awaiting_second", "report_id": out["report_id"]}
     staffaudit.record(db, p, "account.unban", [user_id], ("user", user_id), reason)
     return {"user_id": user_id, "status": "active", "report_id": out["report_id"], "engines": remote.status(db, user_id)}
-
-
-@router.post("/admin/provisioning/retry")
-def retry(_: Principal = ADMIN, db: Session = DB) -> dict[str, int]:
-    return {"retried": service.retry_failed(db)}
 
 
 # ---- feed engine link (LIVE-002): the member's feed account is made by the engine at their first SSO sign-in;
