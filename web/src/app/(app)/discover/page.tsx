@@ -57,6 +57,10 @@ export default function DiscoverPage() {
   // Cards just brought back by Undo: they settle in with a short scale/fade instead of popping into place.
   const [back, setBack] = useState<ReadonlySet<string>>(new Set());
 
+  // Skips, saves and requests on their way: an empty list says why only once the server knows about them.
+  const [sending, setSending] = useState(0);
+  const settle = () => setSending((n) => n - 1);
+
   const hide = (id: string) => setGone((g) => new Set(g).add(id));
   const show = (id: string) => {
     setGone((g) => { const n = new Set(g); n.delete(id); return n; });
@@ -88,6 +92,7 @@ export default function DiscoverPage() {
       if (kind === "save") { setUnsavedFlag(s.user_id, false); setSavedExtra((x) => [s, ...x.filter((y) => y.user_id !== s.user_id)]); }
       else setSkippedFlag(s.user_id, true);
       let failed = false;
+      setSending((n) => n + 1);
       const call = kind === "save" ? matching.save(s.user_id) : matching.skip(s.user_id);
       call.catch((e) => {
         failed = true;
@@ -95,7 +100,7 @@ export default function DiscoverPage() {
         dropExtra(s.user_id);
         if (kind === "skip") setSkippedFlag(s.user_id, false);
         toast({ message: errText(e, `Could not ${kind} ${name}. Try again.`), tone: "error" });
-      });
+      }).finally(settle);
       toast({
         message: kind === "save" ? `Saved ${name} for later.` : `Skipped ${name}.`,
         tone: "success", duration: UNDO_MS,
@@ -143,6 +148,7 @@ export default function DiscoverPage() {
 
   function connect(s: Suggestion, note: string) {
     leave(s, "up", () => {
+      setSending((n) => n + 1);
       requests.send(s.user_id, note)
         .then(() => {
           invalidate(["requests"]);
@@ -151,8 +157,17 @@ export default function DiscoverPage() {
         .catch((e) => {
           show(s.user_id);
           toast({ message: errText(e, `Could not send your request to ${s.display_name}.`), tone: "error" });
-        });
+        })
+        .finally(settle);
     });
+  }
+
+  /** "Bring back the people you skipped", on the empty list: also those skipped a moment ago on this page. */
+  function restoreSkipped() {
+    setGone((g) => new Set([...g].filter((id) => !skipped.has(id))));
+    setSkipped(new Set());
+    list.reload();
+    collision.reload();
   }
 
   async function toggleCollision(on: boolean) {
@@ -220,7 +235,7 @@ export default function DiscoverPage() {
           {(items) => (
             <Deck items={items.filter((s) => !gone.has(s.user_id))} stack={stack} leaving={leaving} back={back}
               featured={featured} after={weekly} hint={hint} onSave={(s) => act(s, "save")} onSkip={(s) => act(s, "skip")}
-              onConnect={connect} onReload={list.reload} />
+              onConnect={connect} onReload={list.reload} onRestored={restoreSkipped} settled={sending === 0} />
           )}
         </Async>
         <ColleaguesRow state={colleagues} />

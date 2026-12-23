@@ -199,11 +199,84 @@ describe("Discover suggestions", () => {
     await waitFor(() => expect(optIn).toHaveBeenLastCalledWith(true));
   });
 
-  it("shows an empty state with actions when every suggestion is handled", async () => {
+  it("an empty list says why, and what helps, in the words of the API", async () => {
     vi.spyOn(matching, "suggestions").mockResolvedValue([]);
+    vi.spyOn(matching, "emptyState").mockResolvedValue({
+      reason: "few_members", title: "Agora is still small", text: "Few people here yet.", new_fit: { enabled: false },
+      facts: [{ kind: "field_few", text: "Fewer than five in your field." }],
+      steps: [
+        { kind: "complete_profile", label: "Complete your profile", hint: "Still missing: your topics.", path: "/profile/edit?section=research" },
+        { kind: "something_new", label: "From a later version", hint: "", path: null },
+        { kind: "check_again", label: "Check again", hint: "", path: null },
+      ],
+    });
     page();
-    expect(await screen.findByText("You are all caught up")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Improve your profile" })).toHaveAttribute("href", "/profile");
+    expect(await screen.findByText("Agora is still small")).toBeInTheDocument();
+    expect(screen.getByText("Fewer than five in your field.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Complete your profile/ })).toHaveAttribute("href", "/profile/edit?section=research");
+    expect(screen.getByRole("button", { name: "Check again" })).toBeInTheDocument();
+    expect(screen.queryByText("From a later version")).toBeNull();
+    expect(screen.queryByText("You are all caught up")).toBeNull();
+  });
+
+  it("asks for the reason only after the last skip arrived, and brings skipped people back", async () => {
+    const one = (await matching.suggestions()).slice(1, 2);
+    const list = vi.spyOn(matching, "suggestions").mockResolvedValue(one);
+    const why = vi.spyOn(matching, "emptyState");
+    let arrived = () => {};
+    vi.spyOn(matching, "skip").mockImplementation(() => new Promise((r) => { arrived = () => r({ ok: true }); }));
+    const all = vi.spyOn(matching, "unskipAll").mockResolvedValue({ ok: true, restored: 1 });
+    why.mockResolvedValue({ reason: "few_members", title: "Agora is still small", text: "", facts: [], new_fit: { enabled: false },
+      steps: [{ kind: "undo_skips", label: "Bring back the people you skipped", hint: "", path: null, count: 1 }] });
+    const user = userEvent.setup();
+    page();
+    await user.click(within(await sofia()).getByRole("button", { name: "Skip" }));
+    await screen.findByText("Skipped Sofía Ramírez.");
+    expect(why).not.toHaveBeenCalled();
+    await act(async () => arrived());
+    await user.click(await screen.findByRole("button", { name: /Bring back the people you skipped/ }));
+    expect(all).toHaveBeenCalledOnce();
+    expect(await sofia()).toBeTruthy();
+    expect(list.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it("turns on the notice from the empty list when it is offered, and keeps the focus there", async () => {
+    vi.spyOn(matching, "suggestions").mockResolvedValue([]);
+    const base = { reason: "few_members" as const, title: "Agora is still small", text: "" };
+    vi.spyOn(matching, "emptyState")
+      .mockResolvedValueOnce({ ...base, facts: [], new_fit: { enabled: true, wanted: false },
+        steps: [{ kind: "new_fit_notice", label: "Tell me when new people fit my work", hint: "", path: null }] })
+      .mockResolvedValue({ ...base, facts: [{ kind: "notice_on", text: "We will tell you." }], new_fit: { enabled: true, wanted: true }, steps: [] });
+    const set = vi.spyOn(matching, "setNewFit").mockResolvedValue({ enabled: true, wanted: true });
+    const user = userEvent.setup();
+    page();
+    await user.click(await screen.findByRole("button", { name: /Tell me when new people fit my work/ }));
+    expect(set).toHaveBeenCalledWith(true);
+    expect(await screen.findByText("We will tell you.")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Agora is still small" })).toHaveFocus();
+  });
+
+  it("says a refused step did not work and keeps it there", async () => {
+    vi.spyOn(matching, "suggestions").mockResolvedValue([]);
+    vi.spyOn(matching, "emptyState").mockResolvedValue({ reason: "all_seen", title: "All seen", text: "", facts: [], new_fit: { enabled: false },
+      steps: [{ kind: "undo_skips", label: "Bring them back", hint: "", path: null, count: 1 }] });
+    vi.spyOn(matching, "unskipAll").mockRejectedValue(new ApiError(500, "Agora had a problem."));
+    const user = userEvent.setup();
+    page();
+    await user.click(await screen.findByRole("button", { name: "Bring them back" }));
+    expect(await screen.findByText("Agora had a problem.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bring them back" })).toBeInTheDocument();
+  });
+
+  it("when the reason cannot be read, one true sentence and a retry", async () => {
+    vi.spyOn(matching, "suggestions").mockResolvedValue([]);
+    const why = vi.spyOn(matching, "emptyState").mockRejectedValue(new ApiError(500, "down"));
+    const user = userEvent.setup();
+    page();
+    expect(await screen.findByText("Nobody to show right now")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Edit your profile" })).toHaveAttribute("href", "/profile/edit");
+    await user.click(screen.getByRole("button", { name: "Check again" }));
+    await waitFor(() => expect(why).toHaveBeenCalledTimes(2));
   });
 
   it("shows an error with a retry", async () => {
