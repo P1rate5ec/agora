@@ -22,6 +22,9 @@ the person opens the single confirmation link.
 | `AGORA_WAITLIST_CLAIM_STALE_MINUTES` | a send claim older than this with no outcome belongs to a stopped worker (default 15, min 5) |
 | `AGORA_WAITLIST_JOIN_PER_MINUTE` | joins per minute per network prefix (default 5) |
 | `AGORA_WAITLIST_JOIN_PER_MINUTE_PER_ADDRESS` | joins per minute for one address (default 2) |
+| `AGORA_WAITLIST_INVITE_DAYS` | days an invite can be used (default 14) |
+| `AGORA_WAITLIST_INVITE_TRIES_PER_MINUTE` | invite codes one account may try per minute (default 6) |
+| `AGORA_WAITLIST_INVITE_TRIES_PER_MINUTE_NET` | the same per network prefix (default 40) |
 
 **Production rule.** With `AGORA_ENV=production` the waitlist only opens when all of these hold (`config.problems()`):
 a plausible legal sender name (3+ letters) and postal address (20+ characters with a civic number, box or postal
@@ -88,6 +91,31 @@ because module settings cannot join the core start-up check (`core/config.proble
   local parts, IP literals and non-ASCII local parts are refused.
 - No age question and no age statement: the Terms and Privacy pages carry the age rule.
 
+## Invites (`invites.py`, `invite_jobs.py`, `invite_routes.py`)
+
+An invite lets one person become a member while Agora is invite-only. The account module asks for it at the one-time
+sign-up check (`account/admission.py`); this module makes, sends and uses up the codes.
+
+- **Code**: `AGORA-XXXXX-XXXXX-XXXXX-XXXXX`, 100 random bits, no look-alike letters. Only its SHA-256 is stored. In links it
+  travels in the `#fragment` of `/invite`, which browsers never send to a server.
+- **Table** `waitlist_invites`: at most one row per waitlist address (two admins together invite nobody twice).
+- **Status** for staff: waiting, invited, joined, expired, revoked, refused (the relay said no for good), unsure (the relay
+  may have it; never sent twice by itself, staff may send again).
+- **Who is e-mailed**: only confirmed waitlist rows, oldest confirmation first. Unsubscribing deletes the row, also between
+  the button and the sending, so nobody who unsubscribed can be written to (a code they already received still works until
+  it expires). Anyone else: staff make a link, shown once; no address is
+  stored and nothing is sent.
+- **Sending**: `waitlist.send_invites` (every minute) with the claim, hand-off and back-off of the confirmation job. The code is
+  made at that moment. It sends nothing while the sender or relay settings are incomplete or Agora is paused or full.
+  English or French, with sender name, postal address, contact and the working unsubscribe link and headers.
+- **Not bound to the invited address**, on purpose: people sign in with ORCID, a relay or an institution's address, and a
+  bound code would have to tell a stranger that it is real. A forwarded code still admits one person.
+- **No oracle**: wrong, used, withdrawn and expired codes get one answer; tries are limited per account and per network.
+- **One use**: a single conditional UPDATE, in the same transaction as the admission. A refused birth date, a pause or a full
+  Agora leaves the invite unused.
+- **Erasure**: when a member deletes their account the invite's link to them goes too (`handlers.py`). Their export has
+  when they were invited and joined.
+
 ## Operations: the one-click unsubscribe URL
 
 RFC 8058 needs the token in the URL itself: `POST /v1/waitlist/unsubscribe/one-click?token=<row id>.<HMAC>`. Whoever
@@ -124,16 +152,24 @@ Retention of confirmed addresses after launch is an owner decision (docs/NEEDS_H
   record and a working unsubscribe URL; audited `waitlist.export`), `POST /admin/erase {email, reason}` (audited
   `waitlist.erase`).
 
+- `POST /invites/check` (public) `{code}` -> `{status: ready|invalid|paused|full}`; uses nothing up; `429` over the limit.
+- Staff, human admins only, audited: `GET /admin/invites?status=&limit=&offset=` (counts, places left, who is waiting per
+  field, why nothing goes out, shortened addresses), `POST /admin/invites/preview {field?, count}`,
+  `/admin/invites/batch {field?, count, reason}`, `/admin/invites/one {email, reason}` (404: not a confirmed address),
+  `/admin/invites/link {reason}` (the only answer that ever contains a code), `/admin/invites/{id}/resend`, `/admin/invites/{id}/revoke`.
+
 ## api.py
 - `summary(db) -> dict` (the staff counts; no address).
-- `PERIODIC_JOBS`: `waitlist.send_confirmations` (60 s), `waitlist.purge_expired` (3600 s).
+- `invite_usable(db, code) -> bool`, `use_invite(db, code, user_id) -> bool` (atomic, once), `allow_invite_try(app_state, ip, user_id) -> bool`.
+- `export_user_data(db, user_id)`.
+- `PERIODIC_JOBS`: `waitlist.send_confirmations` (60 s), `waitlist.send_invites` (60 s), `waitlist.purge_expired` (3600 s).
 
 ## Events
-None published or consumed. Calls `staffaudit.api.record` from the staff routes.
+Consumes `user.deleted`; publishes none. Calls `staffaudit.api.record` from the staff routes.
 
 ## Not done / needs a human
 - Sender legal name, postal address and contact, the SMTP relay, and the lawyer's review of the waitlist section of
   the Privacy policy (web `src/content/legal/privacy.ts`, section "The waitlist"), then
   `AGORA_WAITLIST_PRIVACY_REVIEWED=1` (docs/NEEDS_HUMAN.md).
-- No mailing to confirmed addresses is built here (launch invitations are a later, separate decision); the export
-  carries each address's unsubscribe URL so any such mailing keeps a working link.
+- Invites are the only mail to confirmed addresses. For any other mailing use the export: it carries each address's
+  unsubscribe URL.

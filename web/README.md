@@ -209,6 +209,21 @@ One screen with parties (and who signed), deliverable, check, price and fee, lic
 and the actions your role can take in that state (propose, sign, fund (sandbox), start, deliver, approve and release,
 cancel, dispute). Shows the backend's notice: Agora never holds funds, card = payment on acceptance, not legal advice.
 
+## Getting in (`/invite`, the join step, `/waitlist-staff`)
+
+`/invite#code=...` (from the invite e-mail) reads the code from the fragment, removes it from the address bar, checks it
+without using it up and keeps it in localStorage for at most two days (`src/lib/auth/invite.ts`), because confirming an
+e-mail address can open a new tab. `src/components/entry/JoinStep.tsx` is the one-time step after sign-in: the invite
+while Agora is invite-only, the date of birth, and accepting the Terms and the Privacy policy, in one call. `DoorCard`
+shows invite-only, paused and full, with a way out (sign out, or remove the account just made). `TermsNotice` asks a
+member once when a new version is out and blocks nothing. A `/join/[groupId]` link opened without an account says that
+it is not an invite, and is opened again after joining.
+
+In mock mode `?mockDoor=invite_only|paused|full` (`off` clears) makes the fixture person a newcomer, and
+`?mockTerms=changed` shows the notice; any well-formed code works except one starting with `00000`. Walk:
+`e2e/invite.mock.mjs`. When the "updated" date of `src/content/legal/terms.ts` or `privacy.ts` changes, change `CURRENT` in
+`services/agora/modules/account/terms.py` too (`src/lib/__tests__/legal-version.test.ts` fails otherwise).
+
 ## Mock-only / not verified
 
 - Screens were exercised against the mock router only; the client was matched to the routers by reading code, not by

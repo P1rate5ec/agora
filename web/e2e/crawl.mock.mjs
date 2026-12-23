@@ -32,7 +32,7 @@ mkdirSync(OUT, { recursive: true });
 // Static routes (find web/src/app -name page.tsx), plus seeds for dynamic ones from the mock fixtures.
 const SEEDS = [
   "/", "/signin", "/terms", "/privacy", "/help", "/help/whats-new", "/rules", "/contact", "/status", "/licences",
-  "/kit-preview", "/waitlist/confirm", "/waitlist/unsubscribe", "/auth/callback",
+  "/kit-preview", "/waitlist/confirm", "/waitlist/unsubscribe", "/invite", "/auth/callback",
   "/home", "/discover", "/requests", "/chats", "/profile", "/profile/edit", "/profile/avatar", "/notifications",
   "/settings", "/search", "/search?q=plankton", "/questions", "/questions/ask", "/questions/communities",
   "/questions/communities/new", "/questions/review", "/surveys", "/secure", "/reputation", "/tools", "/connect-ai",

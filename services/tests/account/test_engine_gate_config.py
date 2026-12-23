@@ -30,7 +30,7 @@ def _cfg(realm: dict, alias: str) -> dict:
 def test_member_role_exists_and_is_never_a_default(realm):
     assert "agora-member" in {r["name"] for r in realm["roles"]["realm"]}
     assert "agora-member" not in json.dumps(realm.get("defaultRole", {}))
-    assert realm["registrationAllowed"] is True  # Agora sign-up stays open (from 13; the age check is Agora's)
+    assert realm["registrationAllowed"] is True  # gives no access by itself: account/admission.py decides (infra/keycloak/README.md)
 
 
 def test_engine_clients_are_exactly_the_clients_without_web_origins(realm):

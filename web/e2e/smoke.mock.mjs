@@ -18,7 +18,7 @@ const ROUTES = [
   "/home", "/discover", "/requests", "/chats", "/profile", "/notifications", "/settings", "/search",
   "/questions", "/questions/q_bloom", "/questions/ask", "/questions?c=replication", "/questions/q_anon",
   "/questions/communities/new", "/questions/communities/replication", "/questions/review",
-  "/chats/g_bayes", "/chats/g_bayes/manage", "/account-status", "/moderation", "/support-queue", "/waitlist-staff", "/operations", "/escrow-staff", "/feature-queues", "/no-such-page",
+  "/chats/g_bayes", "/chats/g_bayes/manage", "/account-status", "/moderation", "/support-queue", "/waitlist-staff", "/operations", "/escrow-staff", "/feature-queues", "/invite", "/no-such-page",
   "/surveys", "/secure", "/reputation", "/profile/avatar", "/profile/u_lin", "/tools", "/connect-ai", "/idea-market", "/escrow", "/business",
   ...STAFF_ROUTES, // last: they switch features and the admin role on (see staff-mock.mjs)
 ];
