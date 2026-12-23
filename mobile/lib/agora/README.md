@@ -121,8 +121,33 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
   reply, delete, photos with descriptions, content warnings, audience, conversation, For you, a member's posts). Only
   blocking an account from outside Agora still uses the member's feed token.
 
-Still web-only for launch core: "Why this post?" and show more/less on For you, people suggestions on Home, the avatar
-builder and profile photo, member limit of a group, signed-out contact.
+### Settings, photos, avatars and links
+
+- `screens/notification_settings.dart`: "E-mail at once" for each kind the server lists in `email_kinds`, and the mail
+  language. A server that lacks them shows nothing new.
+- `widgets/terms_notice.dart`: one notice when the Terms or the Privacy policy changed. It never blocks. "Not now" hides
+  it until the app starts again. Needs `AGORA_WEB_URL`, because the texts live on the web app.
+- `photos/photos.dart`: photos are made small on the phone, below the API's 1 MiB body limit; one that already
+  fits is sent as it is, and the server removes the hidden data from both. An animated GIF is never silently frozen:
+  the member is told.
+- `api/avatars.dart`, `widgets/avatar_art.dart`, `widgets/member_avatar.dart`, `screens/avatar_builder.dart`,
+  `screens/avatar_photo.dart`: the drawn avatar and the profile photo. Pictures are kept in memory only.
+- `screens/group_limit.dart`: how many members a group may have. `screens/contact_signed_out.dart`: "Can't sign in?".
+- `widgets/match_answers.dart`: the matching questions, also an optional page of onboarding when the server offers them.
+
+### Links that open the app
+
+`app_links.dart` accepts `https://<web>/invite#code=...` and a group join link, only for the address in `AGORA_WEB_URL`.
+The invite code is kept in secure storage for up to two days, until sign-up uses it; a group link is kept in memory.
+Joining a group always waits for the member's tap. Android and iOS open the app only when the build has
+`AGORA_WEB_URL` and the web app serves its two association files; see "Links that open the phone app" in
+`docs/RUNBOOK.md`.
+
+### Accessibility
+
+`test/agora/accessibility_test.dart` opens every Agora screen in dark and light and checks Flutter's guidelines
+(labelled tap targets, 48 dp, contrast), and opens every screen at twice the text size on a 360 px phone.
+**A new screen must be added there.** For small links in running text use `SmallTap` from `widgets/parts.dart`.
 
 ## Stubbed / open (`// TODO(reconcile)` in code)
 

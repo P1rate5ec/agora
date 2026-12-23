@@ -220,6 +220,11 @@ class CareClient {
     SupportTicket.fromJson(obj(await http.post('$_v/support/tickets',
       body: {'category': category, 'subject': subject, 'body': body})));
 
+  /// Signed out: only for getting into an account; the answer comes by e-mail.
+  Future<void> contactSignedOut({required String email, required String subject, required String body}) =>
+    http.post('$_v/support/contact',
+      body: {'email': email, 'subject': subject, 'body': body, 'category': 'account'});
+
   Future<void> replyToTicket(String id, String body) => http.post('$_v/support/tickets/$id/reply', body: {'body': body});
 
   Future<void> closeTicket(String id) => http.post('$_v/support/tickets/$id/close');

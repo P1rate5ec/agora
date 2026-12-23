@@ -55,6 +55,14 @@ perl -pi -e "s/^DEVELOPMENT_TEAM=.*/DEVELOPMENT_TEAM=$TEAM_ID/; s/^AGORA_BUNDLE_
 perl -pi -e "s/const iosAppGroupIdentifier = '[^']*';/const iosAppGroupIdentifier = '$app_group';/" lib/model/store.dart
 grep -q "DEVELOPMENT_TEAM=$TEAM_ID" ios/Flutter/Zulip.xcconfig
 grep -q "iosAppGroupIdentifier = '$app_group'" lib/model/store.dart
+# Links to Agora's website open the app: needs the Associated Domains capability and, on the website,
+# AGORA_IOS_APP_ID="$TEAM_ID.$BUNDLE_ID" (docs/RUNBOOK.md). AGORA_LINKS=0 leaves them to the browser.
+web_host=""
+if [[ "${AGORA_LINKS:-1}" = 1 && "${AGORA_WEB_URL:-}" =~ ^https://([A-Za-z0-9.-]+)/?$ ]]; then web_host="${BASH_REMATCH[1]}"; fi
+if [ -n "$web_host" ]; then entitlements=Runner/RunnerLinks.entitlements; else entitlements=Runner/Runner.entitlements; fi
+perl -pi -e "s/^AGORA_WEB_HOST=.*/AGORA_WEB_HOST=$web_host/; s#^AGORA_RUNNER_ENTITLEMENTS=.*#AGORA_RUNNER_ENTITLEMENTS=$entitlements#" ios/Flutter/Zulip.xcconfig
+grep -q "^AGORA_RUNNER_ENTITLEMENTS=$entitlements\$" ios/Flutter/Zulip.xcconfig
+echo "Website links open the app: ${web_host:-no}"
 echo "Signing: team $TEAM_ID, bundle id $BUNDLE_ID, app group $app_group"
 
 # 3. Build the archive (and an .ipa if Xcode can sign it automatically).

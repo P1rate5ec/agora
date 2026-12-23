@@ -5,6 +5,7 @@ import '../services.dart';
 import '../theme.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
+import '../widgets/parts.dart';
 
 /// Small pieces shared by the Questions screens (list, page, ask form).
 
@@ -83,7 +84,6 @@ class _VoteControlState extends State<VoteControl> {
       return IconButton(
         key: Key('vote-${value > 0 ? 'up' : 'down'}-${widget.targetId}'),
         tooltip: value > 0 ? 'Upvote' : 'Downvote',
-        visualDensity: VisualDensity.compact,
         isSelected: active,
         icon: Icon(value > 0 ? Icons.arrow_upward : Icons.arrow_downward, size: 18, color: color),
         onPressed: on ? () => _vote(value) : null);
@@ -106,7 +106,7 @@ class CommunityTag extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => SmallTap(
     onTap: onTap,
     child: Text(community.label, style: TextStyle(
       color: Theme.of(context).colorScheme.primary, fontWeight: FontWeight.w600)));

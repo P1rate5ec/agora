@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../api/group_admin.dart' show PersonRow;
 import '../services.dart';
 import '../widgets/loader.dart';
+import '../widgets/member_avatar.dart';
 import '../widgets/parts.dart';
 import 'profile.dart';
 
@@ -18,6 +19,7 @@ class ConnectionList extends StatelessWidget {
       builder: (context, people, reload) => people.isEmpty
         ? emptyList('No connections yet. Accepted requests become connections, each with a private chat.')
         : ListView(children: [for (final c in people) ActionRow(
+            leading: MemberAvatar(userId: c.userId, name: c.displayName),
             title: Text(c.displayName),
             subtitle: Text(c.conversationId == null ? 'Connected' : 'Connected · private chat open'),
             onTap: () async {

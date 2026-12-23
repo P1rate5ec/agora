@@ -6,6 +6,25 @@ library;
 
 import 'json_http.dart';
 
+/// The `terms` part of `GET /v1/account/me` (account/terms.py `status`).
+class TermsState {
+  const TermsState({this.version, this.needed = false, this.required = false, this.acceptedBefore = false});
+
+  factory TermsState.fromJson(Json j) => TermsState(version: strOrNull(j['version']),
+    needed: boolean(j['needs_acceptance']), required: boolean(j['required']),
+    acceptedBefore: boolean(j['accepted_before']));
+
+  /// The version of the Terms and Privacy policy in force; null from a server that does not record it.
+  final String? version;
+  final bool needed;
+  final bool required;
+
+  /// An earlier version was accepted, so this one is a change.
+  final bool acceptedBefore;
+
+  bool get asks => version != null && needed;
+}
+
 /// `GET /v1/account/me`
 class AgoraAccount {
   const AgoraAccount({
@@ -23,6 +42,7 @@ class AgoraAccount {
     this.deactivatedAt,
     this.deletionScheduledAt,
     this.ageHold = false,
+    this.terms = const TermsState(),
   });
 
   factory AgoraAccount.fromJson(Json j) => AgoraAccount(
@@ -41,8 +61,10 @@ class AgoraAccount {
     deactivatedAt: date(j['deactivated_at']),
     deletionScheduledAt: date(j['deletion_scheduled_at']),
     ageHold: boolean(j['age_hold']),
+    terms: TermsState.fromJson(obj(j['terms'])),
   );
 
+  final TermsState terms;
   final String userId;
   final String displayName;
   final String? email;
@@ -337,7 +359,8 @@ class NotificationPage {
 class AgoraGroup {
   const AgoraGroup({required this.id, required this.name, this.description = '',
     this.kind = 'study', this.aiPolicy = 'post', this.status = 'active',
-    this.memberCount = 0, this.myRole, this.sizeNote, this.visibility = 'private', this.chatChannelId});
+    this.memberCount = 0, this.myRole, this.sizeNote, this.visibility = 'private', this.chatChannelId,
+    this.maxMembers});
 
   factory AgoraGroup.fromJson(Json j) => AgoraGroup(
     id: str(j['id']),
@@ -351,6 +374,7 @@ class AgoraGroup {
     sizeNote: strOrNull(j['size_note']),
     visibility: str(j['visibility'], 'private'),
     chatChannelId: strOrNull(j['chat_channel_id']),
+    maxMembers: j['max_members'] == null ? null : integer(j['max_members']),
   );
 
   final String id;
@@ -368,6 +392,9 @@ class AgoraGroup {
 
   /// The group's chat, as a conversation id; null while it is still being set up.
   final String? chatChannelId;
+
+  /// How many people it takes; null from a server that does not say.
+  final int? maxMembers;
 
   bool get isAdmin => myRole == 'admin' || myRole == 'owner';
   bool get isPublic => visibility == 'public';

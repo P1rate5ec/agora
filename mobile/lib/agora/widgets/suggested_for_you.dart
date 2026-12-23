@@ -6,6 +6,7 @@ import '../screens/profile.dart';
 import '../services.dart';
 import 'errors.dart';
 import 'loader.dart';
+import 'member_avatar.dart';
 import 'parts.dart';
 import 'post_tile.dart' show showFeedError;
 
@@ -96,6 +97,7 @@ class _SuggestedForYouState extends State<SuggestedForYou> with AutomaticKeepAli
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SectionTitle('Suggested for you'),
       for (final p in _all.people) ActionRow(
+        leading: MemberAvatar(userId: p.userId, name: p.name),
         title: Text(p.name),
         subtitle: p.why.isEmpty ? null : Text(p.why, maxLines: 3, overflow: TextOverflow.ellipsis),
         onTap: () => _push(ProfileScreen(userId: p.userId)),

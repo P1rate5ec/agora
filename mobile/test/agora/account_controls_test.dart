@@ -4,6 +4,7 @@ import 'package:checks/checks.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:zulip/agora/api/mvp_models.dart' show NotificationPrefs;
 import 'package:zulip/agora/auth/device_wipe.dart';
 import 'package:zulip/agora/auth/oidc_browser.dart';
 import 'package:zulip/agora/auth/token_store.dart';
@@ -160,6 +161,87 @@ void main() {
     testWidgets('fits at twice the text size', (tester) async {
       serve({'quiet_start': '22:00', 'quiet_end': '07:00'});
       await checkLargeText(tester, fake.services(), const DeliveryScreen());
+    });
+
+    test('the most specific choice wins, channel by channel, like on the server', () {
+      final p = NotificationPrefs.fromJson({'defaults': {'in_app': true, 'push': true, 'email': true},
+        'kinds': {'*': {'push': false}, 'feed': {'push': true, 'in_app': false}, 'feed.follow': {'in_app': true}}});
+      check(p.isOn('chat.message', 'push')).isFalse();
+      check(p.isOn('feed.follow', 'push')).isTrue();
+      check(p.isOn('feed.follow', 'in_app')).isTrue();
+      check(p.isOn('feed.mention', 'in_app')).isFalse();
+      check(p.isOn('group_invite', 'email')).isTrue();
+    });
+
+    testWidgets('e-mail at once exists only for the kinds the server names, and keeps the other choices', (tester) async {
+      var kinds = <String, Object?>{'connect_request': {'push': false}};
+      var fails = false;
+      Map<String, Object?> prefs() => {'kinds': kinds, 'defaults': {'in_app': true, 'push': true, 'email': false,
+        'email_digest': false}, 'email_kinds': ['connect_request'], 'language': null, 'email_opt_out': false};
+      fake
+        ..routes['GET /v1/notifications/preferences'] = ((_) => prefs())
+        ..routes['PUT /v1/notifications/preferences'] = ((_) {
+          if (fails) return http.Response('{}', 500);
+          kinds = (fake.lastBody('PUT /v1/notifications/preferences')['kinds']! as Map).cast();
+          return prefs();
+        });
+      await tester.pumpWidget(screen(fake.services(), const NotificationPrefsScreen()));
+      await tester.pumpAndSettle();
+      await tapShown(tester, find.byKey(const Key('kind-connect_request')));
+      final row = find.byKey(const Key('email-connect_request'));
+      await tapShown(tester, row);
+      check(fake.lastBody('PUT /v1/notifications/preferences')['kinds']).isA<Map<String, Object?>>()
+        .deepEquals({'connect_request': {'push': false, 'email': true}});
+      check(tester.widget<SwitchListTile>(row).value).isTrue();
+      fails = true;
+      await tapShown(tester, row);
+      check(tester.widget<SwitchListTile>(row).value).isTrue(); // refused: as it was
+      expect(find.textContaining("Couldn't save"), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+      expect(find.text('In app · E-mail'), findsOneWidget);
+      await tapShown(tester, find.byKey(const Key('kind-chat.message')));
+      expect(find.text('Daily e-mail digest'), findsOneWidget);
+      expect(find.text('E-mail at once'), findsNothing);
+    });
+
+    testWidgets('a server from before e-mail at once shows nothing new', (tester) async {
+      fake
+        ..on('GET /v1/notifications/preferences', {'kinds': <String, Object?>{}})
+        ..on('GET /v1/notifications/controls', {'email': {'address': 'me@example.org', 'digest_kinds': ['chat']}});
+      await tester.pumpWidget(screen(fake.services(), const NotificationPrefsScreen()));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('at once'), findsNothing);
+      await tapShown(tester, find.byKey(const Key('kind-connect_request')));
+      expect(find.text('E-mail at once'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(screen(fake.services(), const DeliveryScreen()));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byKey(const Key('email-body')), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.textContaining('at once'), findsNothing);
+      expect(find.text('Language of the e-mail Agora sends'), findsNothing);
+      expect(find.text('Stop all e-mail digests'), findsOneWidget);
+    });
+
+    testWidgets('mail language and stopping all e-mail, when the server has them', (tester) async {
+      var c = <String, Object?>{'language': null, 'email': {'address': 'me@example.org', 'digest_kinds': <String>[],
+        'notice_kinds': ['connect_request'], 'opted_out': false}};
+      fake
+        ..routes['GET /v1/notifications/controls'] = ((_) => c)
+        ..routes['PUT /v1/notifications/preferences'] = ((_) => c = {...c,
+          ...fake.lastBody('PUT /v1/notifications/preferences')});
+      await tester.pumpWidget(screen(fake.services(), const DeliveryScreen()));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(find.byKey(const Key('email-body')), 200, scrollable: find.byType(Scrollable).first);
+      expect(find.text('E-mail at once is on for 1 kind of notification.'), findsOneWidget);
+      await tapShown(tester, find.byKey(const ValueKey('email-language-null')));
+      await tester.tap(find.text('Français').last);
+      await tester.pumpAndSettle();
+      check(fake.lastBody('PUT /v1/notifications/preferences')).deepEquals({'language': 'fr'});
+      expect(find.byKey(const ValueKey('email-language-fr')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5)); // the first message leaves
+      await tapShown(tester, find.byKey(const Key('email-opt')));
+      expect(find.text('You will get no more e-mail, except security notices.'), findsOneWidget);
     });
 
     test('time zones: the guess matches the phone\'s offsets, or falls back to UTC', () {

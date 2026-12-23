@@ -220,7 +220,14 @@ void main() {
       pickPhotos = (_) async => [(name: 'a.png', bytes: png), (name: 'b.heic', bytes: Uint8List.fromList([1, 2, 3]))];
       await tester.pumpWidget(screen(fake.services(), const ComposePostScreen()));
       await tester.pumpAndSettle();
-      await tapShown(tester, find.byKey(const Key('compose-photo')));
+      await tester.runAsync(() async { // the phone tries to read the second one
+        await tapShown(tester, find.byKey(const Key('compose-photo')));
+        for (var i = 0; i < 50 && find.textContaining('Only JPEG').evaluate().isEmpty; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+          await tester.pump();
+        }
+      });
+      await tester.pumpAndSettle();
       expect(find.text('Only JPEG, PNG, WebP or GIF photos can be attached.'), findsOneWidget);
       await tester.tap(find.byKey(const Key('compose-send')));
       await tester.pumpAndSettle();

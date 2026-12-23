@@ -121,7 +121,7 @@ class _NewTicketScreenState extends State<NewTicketScreen> {
     appBar: AppBar(title: const Text('Contact support'), actions: [
       TextButton(key: const Key('ticket-send'), onPressed: _busy ? null : _send, child: const Text('Send'))]),
     body: ListView(padding: const EdgeInsets.all(16), children: [
-      DropdownButtonFormField<String>(initialValue: _category,
+      DropdownButtonFormField<String>(initialValue: _category, isExpanded: true,
         decoration: const InputDecoration(labelText: 'What is it about?'),
         items: [for (final e in CareClient.ticketCategories.entries)
           DropdownMenuItem(value: e.key, child: Text(e.value))],
@@ -191,10 +191,9 @@ class _TicketScreenState extends State<TicketScreen> {
           if (t.status != 'closed') ...[
             TextField(key: const Key('ticket-reply'), controller: _reply, maxLines: 4, maxLength: 5000,
               decoration: const InputDecoration(labelText: 'Reply')),
-            Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            Wrap(alignment: WrapAlignment.end, spacing: 8, children: [
               TextButton(onPressed: _busy ? null : () => _run(() => care.closeTicket(t.id), 'close this'),
                 child: const Text('Close, this is solved')),
-              const SizedBox(width: 8),
               FilledButton(key: const Key('ticket-reply-send'), onPressed: _busy ? null : () {
                 final text = _reply.text.trim();
                 if (text.isEmpty) return;

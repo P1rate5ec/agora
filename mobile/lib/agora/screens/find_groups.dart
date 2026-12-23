@@ -6,6 +6,7 @@ import '../api/care.dart';
 import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
+import '../widgets/parts.dart';
 
 const _stateText = {'member': 'You are a member', 'requested': 'Request sent', 'pending': 'Request sent',
   'invited': 'You are invited: see Groups'};
@@ -75,15 +76,15 @@ class _FindGroupsScreenState extends State<FindGroupsScreen> {
           builder: (context, groups, _) => groups.isEmpty
             ? emptyList(_q.text.trim().isEmpty ? 'No public groups yet. You can start one from Groups.'
                 : 'No public group matches. Try other words.')
-            : ListView(children: [for (final g in groups) ListTile(
-                isThreeLine: g.description.isNotEmpty,
+            : ListView(children: [for (final g in groups) ActionRow(
                 title: Text(g.name),
                 subtitle: Text([if (g.description.isNotEmpty) g.description,
                   '${g.memberCount} ${g.memberCount == 1 ? 'member' : 'members'}'].join('\n'),
                   maxLines: 3, overflow: TextOverflow.ellipsis),
-                trailing: g.state == 'none' || g.state == 'removed'
-                  ? TextButton(key: Key('join-${g.id}'), onPressed: () => _ask(g), child: const Text('Ask to join'))
-                  : Text(_stateText[g.state] ?? '', style: Theme.of(context).textTheme.bodySmall))]))),
+                actions: [g.state == 'none' || g.state == 'removed'
+                  ? TextButton(key: Key('join-${g.id}'), onPressed: () => _ask(g),
+                      child: Text('Ask to join', semanticsLabel: 'Ask to join ${g.name}'))
+                  : Text(_stateText[g.state] ?? '', style: Theme.of(context).textTheme.bodySmall)])]))),
       ]));
   }
 }

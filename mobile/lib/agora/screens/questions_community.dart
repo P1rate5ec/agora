@@ -27,7 +27,7 @@ class CommunityRules extends StatelessWidget {
     expandedCrossAxisAlignment: CrossAxisAlignment.start,
     initiallyExpanded: initiallyExpanded,
     title: Text('Rules of ${community.label}', style: const TextStyle(fontWeight: FontWeight.w600)),
-    children: [SelectableText(community.rules)]);
+    children: [ReadText(community.rules)]);
 }
 
 /// Above a community's list: name, `a/<slug>`, description, members, Join/Leave, admin note, rules.

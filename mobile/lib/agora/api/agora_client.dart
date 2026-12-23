@@ -1,5 +1,6 @@
 import 'account_controls.dart';
 import 'agora_models.dart';
+import 'avatars.dart';
 import 'care.dart';
 import 'feed.dart';
 import 'group_admin.dart';
@@ -35,6 +36,9 @@ class AgoraClient {
 
   /// Matching questions, co-author recognition and known colleagues (api/matching.dart).
   late final MatchingClient matching = MatchingClient(http);
+
+  /// Built avatars and profile pictures (api/avatars.dart).
+  late final AvatarsClient avatars = AvatarsClient(http);
 
   // ---- account ----------------------------------------------------------
 
@@ -202,11 +206,11 @@ class AgoraClient {
   Future<NotificationPrefs> notificationPrefs() async =>
     NotificationPrefs.fromJson(obj(await http.get('$_v/notifications/preferences')));
 
-  /// `kinds` maps a kind or prefix (`chat`, `feed`, `*`) to its channels.
-  Future<NotificationPrefs> updateNotificationPrefs({Map<String, KindPrefs>? kinds,
+  /// `kinds` maps a kind or prefix (`chat`, `feed`, `*`) to the channels to change.
+  Future<NotificationPrefs> updateNotificationPrefs({Map<String, KindFlags>? kinds,
       String? quietStart, String? quietEnd, bool clearQuiet = false, bool? pushIncludeBody}) async =>
     NotificationPrefs.fromJson(obj(await http.put('$_v/notifications/preferences', body: {
-      if (kinds != null) 'kinds': {for (final e in kinds.entries) e.key: e.value.toJson()},
+      'kinds': ?kinds,
       'quiet_start': ?quietStart, 'quiet_end': ?quietEnd,
       'clear_quiet': clearQuiet, 'push_include_body': ?pushIncludeBody,
     })));

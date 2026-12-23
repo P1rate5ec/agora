@@ -151,14 +151,18 @@ const membershipHelp = {
 
 /// Groups > Join with a link: paste what someone sent, see the group, then join (or ask to).
 class JoinByLinkScreen extends StatefulWidget {
-  const JoinByLinkScreen({super.key});
+  const JoinByLinkScreen({super.key, this.link});
+
+  /// A link that opened the app: looked up at once.
+  final String? link;
 
   @override
   State<JoinByLinkScreen> createState() => _JoinByLinkScreenState();
 }
 
 class _JoinByLinkScreenState extends State<JoinByLinkScreen> {
-  final _link = TextEditingController();
+  late final _link = TextEditingController(text: widget.link);
+  bool _looked = false;
   JoinPreview? _preview;
   String? _token;
   String? _problem;
@@ -168,6 +172,13 @@ class _JoinByLinkScreenState extends State<JoinByLinkScreen> {
   void dispose() {
     _link.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (widget.link != null && !_looked) _look();
+    _looked = true;
   }
 
   Future<void> _guard(Future<void> Function() call) async {

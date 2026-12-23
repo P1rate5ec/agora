@@ -89,6 +89,10 @@ After 5 to 30 minutes the build shows under the app's TestFlight tab.
 - **Sign-in** goes through Agora's own sign-in page (Keycloak) in a browser sheet. Accounts are by invitation;
   the servers must be running and the tester must have an account.
 - **Chats tab** signs in with the member's Agora sign-in; nobody is asked for a chat server or a second log-in.
+- **Links that open the app**: with a website set (`AGORA_WEB_URL`), the script signs with
+  `ios/Runner/RunnerLinks.entitlements`, so the bundle ID also needs the **Associated Domains** capability (automatic
+  signing normally adds it). The website must name the app too: `AGORA_IOS_APP_ID=<TEAM_ID>.<BUNDLE_ID>` on the server
+  (`docs/RUNBOOK.md`, "Links that open the phone app"). `AGORA_LINKS=0` turns this off.
 - **Help, Terms and Privacy links** (Settings > Help and support) open the Agora website: `AGORA_WEB_URL`, or
   `https://app.<AGORA_DOMAIN>` when only the domain is set. Left empty, the links are not shown.
 - **App icon** is a plain blue square for now (no logo yet). Replace the PNGs in

@@ -6,7 +6,9 @@ import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/errors.dart';
+import '../widgets/member_avatar.dart';
 import '../widgets/post_list.dart';
+import 'avatar_builder.dart';
 import 'profile_actions.dart';
 
 /// Profile: own profile (view + edit) when [userId] is null, otherwise
@@ -40,6 +42,10 @@ class ProfileScreen extends StatelessWidget {
           else
             PersonActions(profile: p),
           const SizedBox(height: 8),
+          if (isMe) ListTile(key: const Key('profile-avatar'), contentPadding: EdgeInsets.zero,
+            title: const Text('Your avatar'), subtitle: const Text('Build one or use your own picture'),
+            trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const AvatarScreen()))),
           ListTile(key: const Key('profile-posts'), contentPadding: EdgeInsets.zero, title: Text(isMe ? 'My posts' : 'Posts'),
             trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => MemberPostsScreen(userId: p.userId, own: isMe,
@@ -67,8 +73,14 @@ class ProfileDetails extends StatelessWidget {
             Wrap(spacing: 6, runSpacing: 4, children: [for (final i in items) Chip(label: Text(i))]),
           ]));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(p.displayName.isEmpty ? 'Unnamed researcher' : p.displayName, style: t.headlineSmall),
-      if (p.careerStage != null) Text(p.careerStage!, style: t.bodyMedium),
+      Row(children: [
+        MemberAvatar(userId: p.userId, name: p.displayName, size: 72),
+        const SizedBox(width: 16),
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(p.displayName.isEmpty ? 'Unnamed researcher' : p.displayName, style: t.headlineSmall),
+          if (p.careerStage != null) Text(p.careerStage!, style: t.bodyMedium),
+        ])),
+      ]),
       if (p.bio.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(p.bio)),
       section('Fields', p.fields),
       section('Methods', p.methods),

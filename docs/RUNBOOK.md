@@ -122,6 +122,23 @@ engines list the landing, help, privacy, terms and rules pages and turns the sit
 Shared links show a title, a description and `web/public/share/agora-1200x630.png` either way. After a deploy check
 `curl -sI https://app.DOMAIN/ | grep -i x-robots-tag` (present = not indexed) and `curl -sI https://DOMAIN/` (301 to app.).
 
+## Links that open the phone app
+
+Invites to Agora (`/invite#code=...`) and group links (`/join/...`) open in the browser until both sides name each other:
+
+1. **The app** is built with `--dart-define=AGORA_WEB_URL=https://<web address>` (https, no path). That alone switches the
+   links on: Android through the `.AgoraLinks` alias (`mobile/android/app/build.gradle.kts`), iOS through
+   `ios-testflight/build-ios.sh`, which signs with `Runner/RunnerLinks.entitlements` (the bundle id needs the Associated
+   Domains capability; `AGORA_LINKS=0` leaves it out).
+2. **The website** gets the app's public ids in `.env`, then recreate `web`: `AGORA_ANDROID_APP_ID`,
+   `AGORA_ANDROID_CERT_SHA256` (the certificate that signs what people install: with Play App Signing, the one in Play
+   Console > App integrity; several with commas) and `AGORA_IOS_APP_ID` (`<team id>.<bundle id>`).
+
+Check: `curl -si https://<web address>/.well-known/assetlinks.json` and `.../.well-known/apple-app-site-association` answer
+200 with `application/json` and no redirect; 404 means an id is missing or malformed. Phones read these files when the app is
+installed or updated, Apple through its own cache, so allow a day after a change. The code of an invite stays in the part
+after `#`, which is never sent to a server.
+
 ## Sign-in limits per address
 `id.DOMAIN` goes Caddy -> `engine-edge` (nginx, :8083) -> Keycloak. Keycloak locks an account after repeated wrong
 passwords; the edge limits how much one address (IPv6: one /64) can send, over all accounts. Budgets and the reasoning

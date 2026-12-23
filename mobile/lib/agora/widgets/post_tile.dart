@@ -10,6 +10,7 @@ import '../screens/profile.dart';
 import '../services.dart';
 import 'errors.dart';
 import 'loader.dart';
+import 'member_avatar.dart';
 import 'parts.dart';
 import 'safety_menu.dart';
 import 'why_this_post.dart';
@@ -231,14 +232,18 @@ class _PostTileState extends State<PostTile> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (s.reposted) Text('Reposted by ${s.repostedBy ?? 'someone'}', style: muted),
           if (s.inReplyToId != null && !widget.detail) Text('A reply', style: muted),
-          Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-            InkWell(
-              onTap: author == null || s.mine ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => ProfileScreen(userId: author))),
-              child: Text(s.label, style: theme.textTheme.titleSmall)),
-            if (s.createdAt != null) Text(agoWords(s.createdAt), style: muted),
-            if (s.visibility != 'public' && audienceWords[s.visibility] != null)
-              Text(audienceWords[s.visibility]!.$1, style: muted),
+          Row(children: [
+            MemberAvatar(userId: author, name: s.label, size: 36),
+            const SizedBox(width: 10),
+            Expanded(child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              SmallTap(
+                onTap: author == null || s.mine ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => ProfileScreen(userId: author))),
+                child: Text(s.label, style: theme.textTheme.titleSmall)),
+              if (s.createdAt != null) Text(agoWords(s.createdAt), style: muted),
+              if (s.visibility != 'public' && audienceWords[s.visibility] != null)
+                Text(audienceWords[s.visibility]!.$1, style: muted),
+            ])),
           ]),
           const SizedBox(height: 4),
           if (s.spoilerText.isNotEmpty) ...[
@@ -247,7 +252,7 @@ class _PostTileState extends State<PostTile> {
               child: Text(_open ? 'Hide post' : 'Show post')),
           ],
           if (_open) ...[
-            if (s.text.isNotEmpty) widget.detail ? SelectableText(s.text) : Text(s.text),
+            if (s.text.isNotEmpty) widget.detail ? ReadText(s.text) : Text(s.text),
             if (s.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8, right: 8),
               child: PostMedia(media: s.media)),
           ],
