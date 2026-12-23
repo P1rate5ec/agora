@@ -4,6 +4,7 @@ import 'care.dart';
 import 'feed.dart';
 import 'group_admin.dart';
 import 'json_http.dart';
+import 'matching.dart';
 import 'mvp_models.dart';
 import 'questions.dart';
 
@@ -31,6 +32,9 @@ class AgoraClient {
 
   /// Posts, replies, likes, reposts, saves and photos (api/feed.dart).
   late final FeedClient feed = FeedClient(http);
+
+  /// Matching questions, co-author recognition and known colleagues (api/matching.dart).
+  late final MatchingClient matching = MatchingClient(http);
 
   // ---- account ----------------------------------------------------------
 

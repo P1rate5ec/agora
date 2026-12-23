@@ -1,0 +1,85 @@
+/// The optional parts of matching (`services/agora/modules/matching/{answers,recognition,colleagues}.py`). Each can
+/// be switched off on the server, which then says so and the app shows nothing.
+library;
+
+import 'agora_models.dart' show MatchSuggestion;
+import 'json_http.dart';
+
+/// How far from the member's own field to look, when they have no wish.
+const noDistancePreference = 3;
+
+/// The member's own answers to the matching questions (`GET|PUT /v1/matching/answers`).
+class MatchAnswers {
+  const MatchAnswers({this.enabled = false, this.offers = const [], this.wants = const [], this.levels = const {},
+    this.importance = const {}, this.distance = noDistancePreference, this.maxItems = 8, this.maxLength = 80});
+
+  factory MatchAnswers.fromJson(Json j) {
+    final limits = obj(j['limits']);
+    int limit(String k, int fallback) => integer(limits[k]) > 0 ? integer(limits[k]) : fallback;
+    final distance = integer(j['distance']);
+    return MatchAnswers(enabled: boolean(j['enabled']), offers: strList(j['offers']), wants: strList(j['wants']),
+      levels: {for (final e in obj(j['levels']).entries) e.key: str(e.value)},
+      importance: {for (final e in obj(j['importance']).entries) e.key: str(e.value)},
+      distance: distance >= 1 && distance <= 5 ? distance : noDistancePreference,
+      maxItems: limit('items', 8), maxLength: limit('length', 80));
+  }
+
+  /// False when the server has the questions switched off: nothing about them is shown then.
+  final bool enabled;
+  final List<String> offers;
+  final List<String> wants;
+
+  /// Question (`offers`, `wants`, `importance`, `distance`) to `matching` | `shown` | `off`. A question the server
+  /// does not name here is one it does not ask.
+  final Map<String, String> levels;
+
+  /// Wish as written to `low` | `normal` | `high`.
+  final Map<String, String> importance;
+
+  /// 1 (my own field) to 5 (as far as possible).
+  final int distance;
+  final int maxItems;
+  final int maxLength;
+}
+
+/// "Let my co-authors recognise me" (`GET|PUT /v1/matching/recognition`).
+class CoauthorRecognition {
+  const CoauthorRecognition({this.enabled = false, this.recognised = true});
+
+  factory CoauthorRecognition.fromJson(Json j) =>
+    CoauthorRecognition(enabled: boolean(j['enabled']), recognised: j['recognised'] != false);
+
+  /// False when the server does not offer the choice.
+  final bool enabled;
+  final bool recognised;
+}
+
+class MatchingClient {
+  const MatchingClient(this.http);
+
+  final JsonHttp http;
+  static const _m = '/v1/matching';
+
+  Future<MatchAnswers> answers() async => MatchAnswers.fromJson(obj(await http.get('$_m/answers')));
+
+  Future<MatchAnswers> saveAnswers({required List<String> offers, required List<String> wants,
+      required Map<String, String> levels, Map<String, String>? importance, int? distance}) async =>
+    MatchAnswers.fromJson(obj(await http.put('$_m/answers', body: {'offers': offers, 'wants': wants,
+      'levels': levels, 'importance': ?importance, 'distance': ?distance})));
+
+  /// People the member already publishes with and is not connected to; empty unless the server looks for them.
+  Future<List<MatchSuggestion>> colleagues() async =>
+    [for (final i in objList(obj(await http.get('$_m/colleagues'))['items'])) MatchSuggestion.fromJson(i)];
+
+  Future<CoauthorRecognition> recognition() async {
+    try {
+      return CoauthorRecognition.fromJson(obj(await http.get('$_m/recognition')));
+    } on AgoraApiException catch (e) {
+      if (e.statusCode == 404) return const CoauthorRecognition(); // a server from before the setting
+      rethrow;
+    }
+  }
+
+  Future<CoauthorRecognition> setRecognition(bool recognised) async =>
+    CoauthorRecognition.fromJson(obj(await http.put('$_m/recognition', body: {'recognised': recognised})));
+}

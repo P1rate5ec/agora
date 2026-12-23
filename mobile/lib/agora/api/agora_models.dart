@@ -211,6 +211,16 @@ class ProfileUpdate {
   };
 }
 
+/// One separate, checkable reason on a Discover card (matching/evidence.py), in the server's words.
+class MatchEvidence {
+  const MatchEvidence({required this.kind, required this.text});
+
+  factory MatchEvidence.fromJson(Json j) => MatchEvidence(kind: str(j['kind']), text: str(j['text']));
+
+  final String kind;
+  final String text;
+}
+
 /// A Discover card from `GET /v1/matching/suggestions`.
 class MatchSuggestion {
   const MatchSuggestion({
@@ -222,6 +232,8 @@ class MatchSuggestion {
     this.crossField = false,
     this.sharedMethods = const [],
     this.sharedTopics = const [],
+    this.headline = '',
+    this.evidence = const [],
   });
 
   factory MatchSuggestion.fromJson(Json j) => MatchSuggestion(
@@ -233,6 +245,8 @@ class MatchSuggestion {
     crossField: boolean(j['cross_field']),
     sharedMethods: strList(j['shared_methods']),
     sharedTopics: strList(j['shared_topics']),
+    headline: str(j['headline']),
+    evidence: [for (final e in objList(j['evidence'])) if (str(e['text']).isNotEmpty) MatchEvidence.fromJson(e)],
   );
 
   final String userId;
@@ -245,6 +259,10 @@ class MatchSuggestion {
   final bool crossField;
   final List<String> sharedMethods;
   final List<String> sharedTopics;
+  final String headline;
+
+  /// Empty unless the server has card evidence switched on.
+  final List<MatchEvidence> evidence;
 }
 
 /// A connect request (`/v1/requests`).
