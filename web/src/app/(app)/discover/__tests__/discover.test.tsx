@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
@@ -275,23 +275,35 @@ describe("Discover suggestions", () => {
     expect(screen.queryByRole("heading", { name: "Help us find the right people" })).toBeNull();
   });
 
-  it("saves the two answers with the member's choice of who each is for, and says why a save failed", async () => {
+  it("saves every answer with the member's choice of who each is for, and says why a save failed", async () => {
     vi.spyOn(matching, "answers").mockResolvedValue(
       { enabled: true, offers: ["flow cytometry"], wants: [], levels: { offers: "matching", wants: "matching" }, limits: { items: 8, length: 80 } });
     const save = vi.spyOn(matching, "saveAnswers").mockRejectedValueOnce(new ApiError(400, "this text is not allowed"))
       .mockResolvedValue({ enabled: true });
+    const user = userEvent.setup();
     page();
     const offers = await screen.findByLabelText("What could you help someone with?");
     await waitFor(() => expect(offers).toHaveValue("flow cytometry"));
-    const levels = screen.getAllByLabelText("Who is this for?");
-    expect(levels[0]).toHaveValue("matching"); // nobody sees an answer unless the member says so
-    await userEvent.type(screen.getByLabelText("What are you looking for?"), "beam time{enter} cryostat ");
-    await userEvent.selectOptions(levels[1]!, "shown");
-    await userEvent.click(screen.getByRole("button", { name: "Save answers" }));
+    expect(screen.queryByText("How much does each one matter?")).toBeNull(); // no wishes yet
+    for (const box of screen.getAllByRole("combobox", { name: /Who is this for/ })) {
+      expect(box).toHaveTextContent("Matching only, never shown"); // nobody sees an answer unless the member says so
+    }
+    await user.type(screen.getByLabelText("What are you looking for?"), "beam time{enter} cryostat {enter}Beam  time");
+    await user.click(within(screen.getByRole("radiogroup", { name: "How much does this matter: cryostat" })).getByRole("radio", { name: "A lot" }));
+    const far = screen.getByRole("slider", { name: "How far from your own field should we look?" });
+    expect(far).toHaveAttribute("aria-valuetext", "No preference");
+    fireEvent.change(far, { target: { value: "5" } });
+    expect(far).toHaveAttribute("aria-valuetext", "As far from my field as possible");
+    await user.click(screen.getByRole("combobox", { name: /Who is this for\?\s*\(What are you looking for/ }));
+    await user.click(await screen.findByRole("option", { name: "Also shown on my match cards" }));
+    await user.click(screen.getByRole("button", { name: "Save answers" }));
     expect(await screen.findByText("this text is not allowed")).toHaveAttribute("role", "alert");
-    await userEvent.click(screen.getByRole("button", { name: "Save answers" }));
+    await user.click(screen.getByRole("button", { name: "Save answers" }));
     await waitFor(() => expect(save).toHaveBeenCalledTimes(2));
-    expect(save).toHaveBeenLastCalledWith({ offers: ["flow cytometry"], wants: ["beam time", "cryostat"], levels: { offers: "matching", wants: "shown" } });
+    expect(save).toHaveBeenLastCalledWith({
+      offers: ["flow cytometry"], wants: ["beam time", "cryostat"], importance: { "beam time": "normal", cryostat: "high" }, distance: 5,
+      levels: { offers: "matching", wants: "shown", importance: "matching", distance: "matching" },
+    });
     await screen.findByText("Saved. Your suggestions will take it into account.");
   });
 

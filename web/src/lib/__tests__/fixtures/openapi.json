@@ -1230,6 +1230,19 @@
     "title": "ClubIn",
     "type": "object"
    },
+   "CoauthorRecognitionIn": {
+    "properties": {
+     "recognised": {
+      "title": "Recognised",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "recognised"
+    ],
+    "title": "CoauthorRecognitionIn",
+    "type": "object"
+   },
    "CommentIn": {
     "properties": {
      "text": {
@@ -3414,6 +3427,42 @@
    "MatchAnswersIn": {
     "description": "All optional: send only what changed.",
     "properties": {
+     "distance": {
+      "anyOf": [
+       {
+        "maximum": 5.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Distance"
+     },
+     "importance": {
+      "anyOf": [
+       {
+        "additionalProperties": {
+         "enum": [
+          "low",
+          "normal",
+          "high"
+         ],
+         "type": "string"
+        },
+        "maxProperties": 40,
+        "propertyNames": {
+         "maxLength": 400
+        },
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Importance"
+     },
      "levels": {
       "anyOf": [
        {
@@ -3428,7 +3477,9 @@
         "propertyNames": {
          "enum": [
           "offers",
-          "wants"
+          "wants",
+          "importance",
+          "distance"
          ]
         },
         "type": "object"
@@ -48142,7 +48193,7 @@
   },
   "/v1/matching/answers": {
    "get": {
-    "description": "The member's own answers to the two matching questions (answers.py); `{enabled: false}` when switched off.",
+    "description": "The member's own answers to the matching questions (answers.py); `{enabled: false}` when switched off.",
     "operationId": "get_answers_v1_matching_answers_get",
     "parameters": [
      {
@@ -48463,6 +48514,117 @@
      }
     },
     "summary": "Collision Opt Out",
+    "tags": [
+     "matching"
+    ]
+   }
+  },
+  "/v1/matching/recognition": {
+   "get": {
+    "description": "The member's own choice: may co-authors recognise them (recognition.py); `{enabled: false}` when not offered.",
+    "operationId": "get_recognition_v1_matching_recognition_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Recognition V1 Matching Recognition Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Recognition",
+    "tags": [
+     "matching"
+    ]
+   },
+   "put": {
+    "operationId": "put_recognition_v1_matching_recognition_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CoauthorRecognitionIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Put Recognition V1 Matching Recognition Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Recognition",
     "tags": [
      "matching"
     ]

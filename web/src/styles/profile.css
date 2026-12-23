@@ -159,6 +159,7 @@ textarea.autosize { resize: none; min-height: 44px; line-height: 1.55; }
 .ob { width: 100%; max-width: 640px; display: flex; flex-direction: column; gap: var(--space-5); }
 .ob-nav { display: flex; flex-direction: column; gap: var(--space-3); }
 .ob-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+.ob-steps.has-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ob-steps button { width: 100%; min-height: 48px; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2);
   border: 1px solid var(--line-1); border-radius: var(--radius-md); background: transparent; color: var(--muted); font: inherit;
   font-size: 12px; text-align: left; cursor: pointer; transition: border-color var(--dur-fast), background-color var(--dur-fast); }

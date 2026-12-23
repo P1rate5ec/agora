@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 
-from . import answers, colleagues, collision, service
+from . import answers, colleagues, collision, recognition, service
 
 router = APIRouter(prefix="/matching", tags=["matching"])
 
@@ -33,13 +33,24 @@ def get_colleagues(p: Anyone, db: DB, limit: Annotated[int, Query(ge=1, le=50)] 
 
 @router.get("/answers")
 def get_answers(p: Anyone, db: DB) -> dict:
-    """The member's own answers to the two matching questions (answers.py); `{enabled: false}` when switched off."""
+    """The member's own answers to the matching questions (answers.py); `{enabled: false}` when switched off."""
     return answers.view(db, p.user_id)
 
 
 @router.put("/answers")
 def put_answers(body: answers.MatchAnswersIn, p: Human, db: DB) -> dict:
     return answers.save(db, p.user_id, body)
+
+
+@router.get("/recognition")
+def get_recognition(p: Anyone, db: DB) -> dict:
+    """The member's own choice: may co-authors recognise them (recognition.py); `{enabled: false}` when not offered."""
+    return recognition.view(db, p.user_id)
+
+
+@router.put("/recognition")
+def put_recognition(body: recognition.CoauthorRecognitionIn, p: Human, db: DB) -> dict:
+    return recognition.save(db, p.user_id, body.recognised)
 
 
 @router.post("/suggestions/{user_id}/save")

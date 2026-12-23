@@ -49,7 +49,8 @@ def test_answers_are_cleaned_limited_and_private_by_default(client, db, make_use
             "levels": {"wants": "shown"}}
     out = client.put("/v1/matching/answers", json=body, headers=auth(u)).json()
     assert out["offers"][0] == "Flow cytometry" and len(out["offers"][1]) == answers.MAX_LEN
-    assert len(out["offers"]) == answers.MAX_ITEMS and out["levels"] == {"offers": "matching", "wants": "shown"}
+    assert len(out["offers"]) == answers.MAX_ITEMS and out["levels"] == {
+        "offers": "matching", "wants": "shown", "importance": "matching", "distance": "matching"}
     assert client.put("/v1/matching/answers", json={"levels": {"offers": "public"}}, headers=auth(u)).status_code == 422
     assert client.put("/v1/matching/answers", json={"levels": {"bio": "off"}}, headers=auth(u)).status_code == 422
     assert client.get("/v1/matching/answers", headers=auth(u)).json()["offers"] == out["offers"]
@@ -99,7 +100,8 @@ def test_shelf_ignores_answers_when_the_questions_are_switched_off(db, make_user
 def test_answers_are_exported_and_deleted_with_the_member(db, make_user, world, on):
     ana, _ = _pair(db, make_user, world)
     assert api.export_user_data(db, ana.id)["answers"] == {
-        "offers": [], "wants": ["Flow cytometry time"], "levels": {"offers": "matching", "wants": "matching"}}
+        "offers": [], "wants": ["Flow cytometry time"], "importance": {"Flow cytometry time": "normal"},
+        "distance": None, "levels": dict.fromkeys(("offers", "wants", "importance", "distance"), "matching")}
     api.delete_user_data(db, ana.id)
     assert answers.export_for(db, ana.id) is None
 

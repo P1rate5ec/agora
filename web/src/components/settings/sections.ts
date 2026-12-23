@@ -29,7 +29,7 @@ const ANCHORS: Record<string, SectionId> = {
   "vault-recovery": "account", "vault-recovery-h": "account",
   import: "papers", papers: "papers", orcid: "papers",
   "set-privacy": "privacy", privacy: "privacy", "privacy-h": "privacy", "privacy-checkup": "privacy", "checkup-h": "privacy",
-  "rep-h": "privacy", "set-rank-vis": "privacy", reputation: "privacy",
+  "rep-h": "privacy", "set-rank-vis": "privacy", "recognition-h": "privacy", recognition: "privacy", reputation: "privacy",
   "set-feed": "feed", feed: "feed", "feed-h": "feed", ai: "feed", "ai-h": "feed",
   "set-notifications": "notifications", notifications: "notifications", "notif-h": "notifications",
   "notification-extras": "notifications", "notif-extras-h": "notifications", "quiet-h": "notifications",
