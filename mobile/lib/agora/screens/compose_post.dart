@@ -1,16 +1,15 @@
-import 'dart:typed_data';
-
-import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/feed_models.dart';
+import '../photos/photos.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
 import '../widgets/post_tile.dart';
 
+export '../photos/photos.dart' show PickedPhoto, pickPhotos;
+
 const _maxPhotos = 4;
-const _maxPhotoBytes = 8 * 1024 * 1024;
 
 /// What came of the compose screen. [post] is null when the server could not read the new post back.
 class Written {
@@ -19,39 +18,17 @@ class Written {
   final FeedStatus? post;
 }
 
-/// A photo chosen on the phone.
-typedef PickedPhoto = ({String name, Uint8List bytes});
-
-/// Opens the phone's own photo picker (the app never sees photos that were not chosen). Replaced in tests.
-Future<List<PickedPhoto>> Function(int limit) pickPhotos = _pickPhotos;
-
-Future<List<PickedPhoto>> _pickPhotos(int limit) async {
-  final picker = ImagePicker();
-  // Scaled to what a feed needs, which also keeps them under the server's size limit and out of phone-only formats.
-  final files = limit < 2
-    ? [?await picker.pickImage(source: ImageSource.gallery, maxWidth: 2560, maxHeight: 2560, imageQuality: 90,
-        requestFullMetadata: false)]
-    : await picker.pickMultiImage(maxWidth: 2560, maxHeight: 2560, imageQuality: 90, limit: limit,
-        requestFullMetadata: false);
-  return [for (final f in files) (name: f.name, bytes: await f.readAsBytes())];
-}
-
-/// Told by its first bytes, never its name: JPEG, PNG, GIF or WebP.
-bool isFeedPhoto(Uint8List b) {
-  bool at(int i, List<int> want) =>
-    b.length >= i + want.length && [for (var k = 0; k < want.length; k++) b[i + k] == want[k]].every((x) => x);
-  return at(0, [0xFF, 0xD8]) || at(0, [0x89, 0x50, 0x4E, 0x47]) || at(0, [0x47, 0x49, 0x46, 0x38])
-    || (at(0, [0x52, 0x49, 0x46, 0x46]) && at(8, [0x57, 0x45, 0x42, 0x50]));
-}
-
 /// Write a post, or a reply to [replyTo]. Null when nothing was sent.
 Future<Written?> writePost(BuildContext context, {FeedStatus? replyTo}) => Navigator.of(context).push<Written>(
   MaterialPageRoute(fullscreenDialog: true, builder: (_) => ComposePostScreen(replyTo: replyTo)));
 
 class _Photo {
-  _Photo(this.photo);
+  _Photo(this.photo, this.note);
 
   final PickedPhoto photo;
+
+  /// What the member should know about how it is posted.
+  final String? note;
   final description = TextEditingController();
 
   /// Set once uploaded, with the description it was uploaded with.
@@ -79,6 +56,9 @@ class _ComposePostScreenState extends State<ComposePostScreen> {
   bool _warn = false;
   final List<_Photo> _photos = [];
   bool _busy = false;
+
+  /// Photos are being chosen and made small enough.
+  bool _adding = false;
   String? _problem;
 
   bool get _empty => _text.text.trim().isEmpty && _photos.isEmpty;
@@ -95,30 +75,30 @@ class _ComposePostScreenState extends State<ComposePostScreen> {
   }
 
   Future<void> _addPhotos() async {
-    setState(() => _problem = null);
+    setState(() { _problem = null; _adding = true; });
     try {
       final picked = await pickPhotos(_maxPhotos - _photos.length);
-      if (!mounted) return;
-      setState(() {
-        for (final p in picked) {
-          if (_photos.length >= _maxPhotos) {
-            _problem = 'At most $_maxPhotos photos per post.';
-          } else if (!isFeedPhoto(p.bytes)) {
-            _problem = 'Only JPEG, PNG, WebP or GIF photos can be attached.';
-          } else if (p.bytes.length > _maxPhotoBytes) {
-            _problem = 'Photos can be at most 8 MB.';
-          } else {
-            _photos.add(_Photo(p));
-          }
+      for (final p in picked) {
+        if (_photos.length >= _maxPhotos) {
+          _problem = 'At most $_maxPhotos photos per post.';
+          break;
         }
-      });
+        try {
+          final (:photo, :note) = await readyPhoto(p, animates: true);
+          if (!mounted) return;
+          setState(() => _photos.add(_Photo(photo, note)));
+        } on PhotoProblem catch (e) {
+          _problem = e.message;
+        }
+      }
     } catch (_) {
-      if (mounted) setState(() => _problem = "Couldn't open your photos. Check that Agora may use them, then try again.");
+      _problem = "Couldn't open your photos. Check that Agora may use them, then try again.";
     }
+    if (mounted) setState(() => _adding = false);
   }
 
   Future<void> _send() async {
-    if (_empty || _busy) return;
+    if (_empty || _busy || _adding) return;
     if (_undescribed) {
       setState(() => _problem = 'Every photo needs a description before you can post.');
       return;
@@ -177,6 +157,7 @@ class _ComposePostScreenState extends State<ComposePostScreen> {
         IconButton(tooltip: 'Remove photo ${i + 1}', icon: const Icon(Icons.close), onPressed: _busy ? null
           : () => setState(() => _photos.removeAt(i).description.dispose())),
       ]),
+      if (p.note != null) HelpText(p.note!, padding: const EdgeInsets.only(top: 4)),
       if (p.problem != null) ProblemText(p.problem!),
     ];
   }
@@ -191,7 +172,7 @@ class _ComposePostScreenState extends State<ComposePostScreen> {
       child: Scaffold(
         appBar: AppBar(title: Text(reply == null ? 'New post' : 'Reply'), actions: [
           Padding(padding: const EdgeInsets.only(right: 8), child: FilledButton(key: const Key('compose-send'),
-            onPressed: _busy || _empty ? null : _send,
+            onPressed: _busy || _adding || _empty ? null : _send,
             child: Text(_busy ? 'Posting…' : reply == null ? 'Post' : 'Reply'))),
         ]),
         body: ListView(padding: const EdgeInsets.all(16), children: [
@@ -221,8 +202,8 @@ class _ComposePostScreenState extends State<ComposePostScreen> {
             onChanged: _busy ? null : (v) => setState(() => _warn = v)),
           Align(alignment: AlignmentDirectional.centerStart, child: OutlinedButton.icon(
             key: const Key('compose-photo'), icon: const Icon(Icons.photo_outlined),
-            label: Text(_photos.isEmpty ? 'Add photos' : 'Add another photo'),
-            onPressed: _busy || _photos.length >= _maxPhotos ? null : _addPhotos)),
+            label: Text(_adding ? 'Adding…' : _photos.isEmpty ? 'Add photos' : 'Add another photo'),
+            onPressed: _busy || _adding || _photos.length >= _maxPhotos ? null : _addPhotos)),
         ])));
   }
 }
