@@ -1,12 +1,16 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../api/agora_models.dart';
 import '../api/json_http.dart';
 import '../services.dart';
 import '../widgets/errors.dart';
+import '../widgets/match_answers.dart';
 import '../widgets/parts.dart';
 import 'age_step.dart';
 import 'profile.dart' show splitList;
+import 'recognition.dart';
 
 export 'age_step.dart' show agoraMinimumAge, longDate;
 
@@ -18,7 +22,8 @@ const careerStages = {'undergrad': 'Undergraduate', 'masters': "Master's", 'phd'
 // TODO(reconcile): pull goal/career-stage options from GET /v1/profile/taxonomy.
 
 /// Multi-step onboarding: a one-time date-of-birth check (18+, age_step.dart), then the profile steps defined in
-/// profile/service.py (basics, research, goals, open questions).
+/// profile/service.py (basics, research, goals, open questions), with the optional matching questions among them and
+/// the co-author switch on the last page when the server offers those.
 ///
 /// The steps start from what the server has saved and send only what the member changed, so a box they never
 /// touched can not empty a saved answer. Nothing in them is compulsory: Finish and "I'll finish this later" both
@@ -54,10 +59,19 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   String? _stage, _keptStage;
   Set<String> _goals = {}, _keptGoals = {};
 
-  static const _titles = ['Confirm your age', 'About you', 'Your research', 'What you are looking for', 'Open questions'];
+  static const _titles = ['Confirm your age', 'About you', 'Your research', 'What you are looking for',
+    'Open questions', 'Better matches (optional)'];
   static const _stepNames = ['', 'basics', 'research', 'goals', 'open'];
 
-  bool get _last => _index == _titles.length - 1;
+  /// The matching questions, when the server offers them: not one of its profile steps, so passing them by saves
+  /// nothing and nothing is asked again.
+  static const _matchPage = 5;
+  MatchDraft? _match;
+
+  /// The pages after the age check, in order.
+  List<int> get _pages => [1, 2, 3, if (_match != null) _matchPage, 4];
+  int get _at => _pages.indexOf(_index);
+  bool get _last => _index == _pages.last;
 
   @override
   void didChangeDependencies() {
@@ -67,13 +81,24 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   @override
   void dispose() {
+    _match?.dispose();
     for (final c in _text.values) {
       c.dispose();
     }
     super.dispose();
   }
 
+  Future<void> _offerMatch() async {
+    try {
+      final a = await AgoraScope.of(context).agora.matching.answers();
+      if (mounted && a.enabled && a.levels.isNotEmpty && _match == null) setState(() => _match = MatchDraft(a));
+    } catch (_) {
+      // Optional: they are on Discover too.
+    }
+  }
+
   Future<void> _load() async {
+    unawaited(_offerMatch());
     try {
       final p = await AgoraScope.of(context).agora.myProfile();
       if (!mounted) return;
@@ -132,6 +157,10 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
 
   Future<void> _saveStep({bool skip = false}) async {
     final step = _index;
+    if (step == _matchPage) {
+      if (!skip && _match!.dirty) await _match!.save(AgoraScope.of(context).agora.matching);
+      return;
+    }
     // As sent: what is typed while the call runs is not saved yet.
     final sent = {for (final k in _boxes[step]) k: _now(k)};
     final stage = _stage, goals = {..._goals};
@@ -164,13 +193,13 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     final api = AgoraScope.of(context).agora;
     await _saveStep(skip: skip);
     if (!mounted) return;
-    if (!_last) return _show(_index + 1);
+    if (!_last) return _show(_pages[_at + 1]);
     await _tell(api.finishOnboarding);
   });
 
   Future<void> _back() => _run(() async {
     await _saveStep();
-    if (mounted) _show(_index - 1);
+    if (mounted) _show(_pages[_at - 1]);
   });
 
   Future<void> _later() => _run(() async {
@@ -231,6 +260,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         label: Text(g), selected: _goals.contains(g),
         onSelected: (on) => setState(() => on ? _goals.add(g) : _goals.remove(g)))]),
     ],
+    _matchPage => [MatchAnswersFields(draft: _match!, busy: _busy)],
     _ => [
       _box('open_questions', 'Open questions (one per line)', lines: 6),
       _box('availability', 'Availability', lines: 3, max: 500),
@@ -240,24 +270,32 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
     ],
   });
 
-  Widget _steps(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-    LinearProgressIndicator(value: _index / (_titles.length - 1),
-      semanticsLabel: 'Part $_index of ${_titles.length - 1}'),
-    const SizedBox(height: 16),
-    if (_resumed) const Padding(padding: EdgeInsets.only(bottom: 12), child: Text(
-      'Welcome back. Your answers were saved; you are picking up where you left off.')),
-    AbsorbPointer(absorbing: _busy, child: _page(context)),
-    const SizedBox(height: 24),
-    Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
-      if (_index > 1) TextButton(key: const Key('onboarding-back'), onPressed: _busy ? null : _back,
-        child: const Text('Back')),
-      if (!_last) TextButton(onPressed: _busy ? null : () => _next(skip: true), child: const Text('Skip for now')),
-      FilledButton(key: const Key('onboarding-next'), onPressed: _busy ? null : _next,
-        child: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-          : Text(_last ? 'Finish' : 'Continue')),
-    ]),
-    _laterButton(),
-  ]);
+  Widget _steps(BuildContext context) {
+    Widget inset(List<Widget> children) => Padding(padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children));
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      inset([
+        LinearProgressIndicator(value: (_at + 1) / _pages.length, semanticsLabel: 'Part ${_at + 1} of ${_pages.length}'),
+        const SizedBox(height: 16),
+        if (_resumed) const Padding(padding: EdgeInsets.only(bottom: 12), child: Text(
+          'Welcome back. Your answers were saved; you are picking up where you left off.')),
+        AbsorbPointer(absorbing: _busy, child: _page(context)),
+      ]),
+      if (_last) const RecognitionSection(optional: true),
+      inset([
+        const SizedBox(height: 24),
+        Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 8, children: [
+          if (_at > 0) TextButton(key: const Key('onboarding-back'), onPressed: _busy ? null : _back,
+            child: const Text('Back')),
+          if (!_last) TextButton(onPressed: _busy ? null : () => _next(skip: true), child: const Text('Skip for now')),
+          FilledButton(key: const Key('onboarding-next'), onPressed: _busy ? null : _next,
+            child: _busy ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
+              : Text(_last ? 'Finish' : 'Continue')),
+        ]),
+        _laterButton(),
+      ]),
+    ]);
+  }
 
   Widget _laterButton() => Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(
     key: const Key('onboarding-later'), onPressed: _busy ? null : _later, child: const Text("I'll finish this later")));
@@ -274,12 +312,12 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
             })),
             Padding(padding: const EdgeInsets.all(16), child: _laterButton()),
           ])
-      : ListView(key: ValueKey(_index), padding: const EdgeInsets.all(16), children: [
-          if (_index == 0) AgeStep(onConfirmed: () {
+      : ListView(key: ValueKey(_index), padding: const EdgeInsets.symmetric(vertical: 16), children: [
+          if (_index == 0) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: AgeStep(onConfirmed: () {
             final then = widget.onAgeConfirmed;
             if (then != null) return then();
             _show(1);
             _load();
-          }) else _steps(context),
+          })) else _steps(context),
         ])));
 }

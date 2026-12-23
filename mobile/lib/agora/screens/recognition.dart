@@ -9,7 +9,10 @@ import '../widgets/parts.dart';
 /// "Recognised by co-authors" on the privacy screen, in the web's words. Applies at once, like the other switches.
 /// Nothing while it loads and when the server does not offer the choice.
 class RecognitionSection extends StatefulWidget {
-  const RecognitionSection({super.key});
+  const RecognitionSection({super.key, this.optional = false});
+
+  /// In onboarding: a failed read shows nothing (the setting is always in Privacy).
+  final bool optional;
 
   @override
   State<RecognitionSection> createState() => _RecognitionSectionState();
@@ -64,7 +67,7 @@ class _RecognitionSectionState extends State<RecognitionSection> {
   @override
   Widget build(BuildContext context) {
     final now = _now;
-    if (_error == null && !(now?.enabled ?? false)) return const SizedBox.shrink();
+    if ((_error == null || widget.optional) && !(now?.enabled ?? false)) return const SizedBox.shrink();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       const SectionTitle('Recognised by co-authors'),
       if (_error != null) PartProblem(text: 'This setting could not be loaded.', error: _error!, onRetry: _load)
