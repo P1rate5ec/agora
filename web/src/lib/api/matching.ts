@@ -14,19 +14,29 @@ export interface Suggestion {
   /** Network ranker only: why the person is listed. */
   shelf?: "periphery_contact" | "same_shelf" | "known_colleague" | "missing_volume";
   /** Separate, checkable reasons (only when the server has card evidence switched on). */
-  evidence?: { kind: "coauthors" | "methods" | "topics" | "offers" | "wants" | "fields"; text: string }[];
+  evidence?: { kind: "coauthors" | "methods" | "topics" | "offers" | "wants" | "fields" | "distance"; text: string }[];
 }
 
 /** Who an answer to a matching question is for: named on match cards, used for matching only, or not used. */
 export type AnswerLevel = "shown" | "matching" | "off";
+export type MatchQuestion = "offers" | "wants" | "importance" | "distance";
+/** How much one wish matters to the member. */
+export type WishImportance = "low" | "normal" | "high";
 export interface MatchAnswers {
   /** False when the server has the questions switched off: the section is then not shown at all. */
   enabled: boolean;
   offers?: string[];
   wants?: string[];
-  levels?: { offers: AnswerLevel; wants: AnswerLevel };
+  levels?: Partial<Record<MatchQuestion, AnswerLevel>>;
+  /** Every wish as written -> how much it matters. */
+  importance?: Record<string, WishImportance>;
+  /** How far from the member's own field to look: 1 (my own field) to 5 (as far as possible); 3 is no preference. */
+  distance?: number;
   limits?: { items: number; length: number };
 }
+
+/** May co-authors recognise this member? `enabled: false`: the server does not offer the setting. */
+export interface Recognition { enabled: boolean; recognised?: boolean }
 
 export interface Collision {
   user_id: string;
@@ -45,10 +55,12 @@ export const matching = {
   saved: async () => (await http.get<{ items: Suggestion[] }>("/matching/saved")).items,
   /** People the member already publishes with (empty unless the network ranker is on). */
   colleagues: async () => (await http.get<{ items: Suggestion[] }>("/matching/colleagues")).items,
-  /** The member's own answers to the two matching questions. */
+  /** The member's own answers to the matching questions. */
   answers: () => http.get<MatchAnswers>("/matching/answers"),
-  saveAnswers: (body: { offers?: string[]; wants?: string[]; levels?: Partial<Record<"offers" | "wants", AnswerLevel>> }) =>
+  saveAnswers: (body: Partial<Pick<MatchAnswers, "offers" | "wants" | "levels" | "importance" | "distance">>) =>
     http.put<MatchAnswers>("/matching/answers", body),
+  recognition: () => http.get<Recognition>("/matching/recognition"),
+  setRecognition: (recognised: boolean) => http.put<Recognition>("/matching/recognition", { recognised }),
   save: (userId: string) => http.post<{ ok: boolean }>(`/matching/suggestions/${encodeURIComponent(userId)}/save`),
   skip: (userId: string) => http.post<{ ok: boolean }>(`/matching/suggestions/${encodeURIComponent(userId)}/skip`),
   /** Undo a save (idempotent). */

@@ -35,7 +35,7 @@ from .models import CoauthorKey, Fingerprint, Outcome, Recognition
 RECOGNITION_ENV = "AGORA_MATCHING_RECOGNITION"
 
 
-class RecognitionIn(BaseModel):
+class CoauthorRecognitionIn(BaseModel):
     recognised: bool
 
 

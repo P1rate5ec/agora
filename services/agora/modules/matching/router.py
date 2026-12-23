@@ -49,7 +49,7 @@ def get_recognition(p: Anyone, db: DB) -> dict:
 
 
 @router.put("/recognition")
-def put_recognition(body: recognition.RecognitionIn, p: Human, db: DB) -> dict:
+def put_recognition(body: recognition.CoauthorRecognitionIn, p: Human, db: DB) -> dict:
     return recognition.save(db, p.user_id, body.recognised)
 
 
