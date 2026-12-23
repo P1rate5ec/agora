@@ -7,6 +7,7 @@ import 'auth/device_wipe.dart';
 import 'auth/sign_in_screen.dart';
 import 'auth/token_provider.dart' show KeycloakTokenProvider;
 import 'api/agora_models.dart' show AgoraAccount;
+import 'chat/open_chat.dart' show ChatOpenedObserver;
 import 'config.dart';
 import 'screens/account_paused.dart';
 import 'screens/onboarding.dart';
@@ -34,6 +35,9 @@ class _AgoraAppState extends State<AgoraApp> {
   late final AgoraServices _services =
     widget.services ?? AgoraServices.fromConfig(AgoraConfig.fromEnvironment());
 
+  /// One instance for the life of the app: its observer must not be swapped on a rebuild.
+  final Widget _chats = ZulipApp(navigatorObservers: [ChatOpenedObserver()]);
+
   @override
   Widget build(BuildContext context) => AgoraScope(
     services: _services,
@@ -42,7 +46,7 @@ class _AgoraAppState extends State<AgoraApp> {
       debugShowCheckedModeBanner: false,
       theme: AgoraBrand.theme(Brightness.light),
       darkTheme: AgoraBrand.theme(Brightness.dark),
-      home: AgoraGate(chats: widget.chats ?? const ZulipApp())));
+      home: AgoraGate(chats: widget.chats ?? _chats)));
 }
 
 /// Shows onboarding until the account has passed the age check and the required

@@ -309,7 +309,7 @@ class NotificationPage {
 class AgoraGroup {
   const AgoraGroup({required this.id, required this.name, this.description = '',
     this.kind = 'study', this.aiPolicy = 'post', this.status = 'active',
-    this.memberCount = 0, this.myRole, this.sizeNote});
+    this.memberCount = 0, this.myRole, this.sizeNote, this.visibility = 'private', this.chatChannelId});
 
   factory AgoraGroup.fromJson(Json j) => AgoraGroup(
     id: str(j['id']),
@@ -321,6 +321,8 @@ class AgoraGroup {
     memberCount: integer(j['member_count']),
     myRole: strOrNull(j['my_role']),
     sizeNote: strOrNull(j['size_note']),
+    visibility: str(j['visibility'], 'private'),
+    chatChannelId: strOrNull(j['chat_channel_id']),
   );
 
   final String id;
@@ -332,6 +334,15 @@ class AgoraGroup {
   final int memberCount;
   final String? myRole;
   final String? sizeNote;
+
+  /// `private` (invite only) or `public` (listed; people ask to join).
+  final String visibility;
+
+  /// The group's chat, as a conversation id; null while it is still being set up.
+  final String? chatChannelId;
+
+  bool get isAdmin => myRole == 'admin' || myRole == 'owner';
+  bool get isPublic => visibility == 'public';
 }
 
 /// Report reasons accepted by `POST /v1/moderation/reports`.

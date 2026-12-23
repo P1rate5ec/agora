@@ -97,6 +97,8 @@ void main() {
     final fake = FakeBackend()..on('POST /v1/account/export', {'account': <String, Object?>{}});
     await tester.pumpWidget(AgoraScope(services: fake.services(),
       child: const MaterialApp(home: SettingsScreen())));
+    await tester.scrollUntilVisible(find.byKey(const Key('export-data')), 100);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('export-data')));
     await tester.pumpAndSettle();
     expect(find.text('Export your data?'), findsOneWidget);

@@ -93,4 +93,13 @@ class FakeChatSessions implements ChatSessions {
     added.add(session);
     connected = true;
   }
+
+  /// Conversations asked for: (id, topic, message id).
+  final List<(String, String?, int?)> opened = [];
+
+  @override
+  Future<bool> openConversation(String conversationId, {String? topic, int? messageId}) async {
+    opened.add((conversationId, topic, messageId));
+    return true;
+  }
 }

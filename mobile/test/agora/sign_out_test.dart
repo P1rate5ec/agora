@@ -260,4 +260,7 @@ class _FailingChat implements ChatSessions {
 
   @override
   Future<void> add(ChatSession session) async {}
+
+  @override
+  Future<bool> openConversation(String conversationId, {String? topic, int? messageId}) async => false;
 }

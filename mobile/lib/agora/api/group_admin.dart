@@ -39,15 +39,18 @@ class PersonRow {
 
 /// An invite link (`GET|POST /v1/groups/{id}/links`).
 class InviteLink {
-  const InviteLink({required this.id, this.token = '', this.expiresAt, this.maxUses, this.uses = 0,
+  const InviteLink({required this.id, this.token = '', this.path = '', this.expiresAt, this.maxUses, this.uses = 0,
     this.status = 'active'});
 
-  factory InviteLink.fromJson(Json j) => InviteLink(id: str(j['id']), token: str(j['token']),
+  factory InviteLink.fromJson(Json j) => InviteLink(id: str(j['id']), token: str(j['token']), path: str(j['path']),
     expiresAt: date(j['expires_at']), maxUses: j['max_uses'] == null ? null : integer(j['max_uses']),
     uses: integer(j['uses']), status: str(j['status'], 'active'));
 
   final String id;
   final String token;
+
+  /// Page on the website that opens it (`/join/<token>`).
+  final String path;
   final DateTime? expiresAt;
 
   /// Null: no limit.
@@ -96,6 +99,20 @@ class GroupInterview {
   final String? callUrl;
 }
 
+/// The member's own standing with a group (`GET /v1/groups/memberships/mine`).
+class GroupStanding {
+  const GroupStanding({required this.groupId, this.groupName = 'A group', this.state = 'none'});
+
+  factory GroupStanding.fromJson(Json j) => GroupStanding(groupId: str(j['group_id']),
+    groupName: str(j['group_name'], 'A group'), state: str(j['state'], 'none'));
+
+  final String groupId;
+  final String groupName;
+
+  /// member | invited | pending | removed | banned | none.
+  final String state;
+}
+
 class GroupAdminClient {
   GroupAdminClient(this.http);
 
@@ -104,6 +121,9 @@ class GroupAdminClient {
 
   static String _g(String id) => '$_v/groups/${Uri.encodeComponent(id)}';
   static String _id(String id) => Uri.encodeComponent(id);
+
+  Future<List<GroupStanding>> standing() async =>
+    [for (final g in objList(await http.get('$_v/groups/memberships/mine'))) GroupStanding.fromJson(g)];
 
   // ---- settings -----------------------------------------------------------
 
@@ -175,6 +195,16 @@ class GroupAdminClient {
 
   Future<JoinPreview> linkPreview(String token) async =>
     JoinPreview.fromJson(obj(await http.get('$_v/groups/links/${_id(token)}')));
+
+  /// A group someone shared by its plain address: what it is, before asking to join.
+  Future<JoinPreview> groupPreview(String groupId) async {
+    final j = obj(await http.get('${_g(groupId)}/preview'));
+    return JoinPreview.fromJson(j['group'] is Map ? j : {'group': j, 'my_state': j['my_state']});
+  }
+
+  /// A member's own post about the group's work (`POST /v1/feed/groups/{id}/share-summary`).
+  Future<void> shareUpdate(String groupId, String text, {required String visibility}) =>
+    http.post('$_v/feed/groups/${_id(groupId)}/share-summary', body: {'text': text, 'visibility': visibility});
 
   /// Joins through a link; returns the group's id.
   Future<String> acceptLink(String token) async =>

@@ -17,10 +17,14 @@ String _words(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1
 /// Safety (Settings): people you blocked, muted or restricted, who can reach you, words you muted, reports you sent,
 /// and anything Agora's moderators did to your account, with one appeal each.
 class SafetyScreen extends StatelessWidget {
-  const SafetyScreen({super.key});
+  const SafetyScreen({super.key, this.initialTab = 0});
+
+  /// Position in the tab row; [decisionsTab] shows moderator decisions.
+  final int initialTab;
+  static const decisionsTab = 4;
 
   @override
-  Widget build(BuildContext context) => DefaultTabController(length: 5, child: Scaffold(
+  Widget build(BuildContext context) => DefaultTabController(length: 5, initialIndex: initialTab, child: Scaffold(
     appBar: AppBar(title: const Text('Safety'), bottom: const TabBar(isScrollable: true, tabs: [
       Tab(text: 'People'), Tab(text: 'Requests'), Tab(text: 'Muted words'), Tab(text: 'My reports'), Tab(text: 'Decisions')])),
     body: const TabBarView(children: [SafetyPeople(), ContactSettings(), _MutedWords(), _MyReports(), _Decisions()])));

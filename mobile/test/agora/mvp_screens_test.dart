@@ -33,6 +33,7 @@ void main() {
     await tester.tap(find.text('Open the chat'));
     await tester.pumpAndSettle();
     check(s.push.lastTap.value!.tab.name).equals('chats');
+    check(s.push.lastTap.value!.conversationId).equals('c1'); // that chat, not only the list
 
     await tester.tap(find.text('Interviews'));
     await tester.pumpAndSettle();
@@ -60,9 +61,12 @@ void main() {
     await services.launchFeatures.refresh();
     await tester.pumpWidget(host(services, const GroupDetailScreen(groupId: 'g1')));
     await tester.pumpAndSettle();
+    expect(find.text('AI policy'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('Third-party bot'), 100);
     expect(find.text('Scribe'), findsOneWidget);
     expect(find.text('AI agent'), findsOneWidget);
-    expect(find.textContaining('Third-party bot'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Group assistant'), -100);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Group assistant'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Summarise'));
@@ -79,7 +83,7 @@ void main() {
     await tester.pumpWidget(host(fake.services(), const GroupDetailScreen(groupId: 'g1')));
     await tester.pumpAndSettle();
     expect(find.text('Ana'), findsOneWidget);
-    expect(find.text('AI policy'), findsOneWidget);
+    expect(find.text('AI policy'), findsNothing); // as on the web: AI is not mentioned while agents are off
     expect(find.text('Group assistant'), findsNothing);
     expect(find.text('Second Opinion'), findsNothing);
     expect(find.textContaining('Bots'), findsNothing);

@@ -298,7 +298,15 @@ class AgoraClient {
   // ---- feed helpers (our API, beside Mastodon) ----------------------------
 
   /// Follow a matched person on Mastodon in one tap, via our feed module.
-  Future<void> followOnFeed(String userId) => http.post('$_v/feed/follow/$userId');
+  Future<void> followOnFeed(String userId) => http.post('$_v/feed/follow/${Uri.encodeComponent(userId)}');
+
+  Future<void> unfollowOnFeed(String userId) => http.delete('$_v/feed/follow/${Uri.encodeComponent(userId)}');
+
+  Future<bool> followState(String userId) async {
+    final j = obj(await http.get('$_v/feed/follow/${Uri.encodeComponent(userId)}'));
+    if (j['following'] is! bool) throw const FormatException('no follow state');
+    return j['following'] == true;
+  }
 
   /// Opens a Zulip group to discuss a feed post. Returns the server's payload.
   Future<Json> discussPost(String statusId) async =>
