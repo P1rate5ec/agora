@@ -11,6 +11,7 @@ import type { WaitlistLang } from "@/lib/api/waitlist";
 const en = {
   skip: "Skip to the waitlist form",
   signIn: "Sign in",
+  haveInvite: "I have an invite",
   private: "Private by default",
   title: "Agora",
   lead: "Find the researcher who is working on what you are working on.",
@@ -87,6 +88,7 @@ export type WaitlistWords = typeof en;
 const fr: WaitlistWords = {
   skip: "Aller au formulaire de la liste d’attente",
   signIn: "Se connecter",
+  haveInvite: "Utiliser mon invitation",
   private: "Privé par défaut",
   title: "Agora",
   lead: "Trouvez la chercheuse ou le chercheur qui travaille sur la même chose que vous.",

@@ -14,12 +14,14 @@ Widget host(AgoraServices s, Widget child) =>
 void main() {
   testWidgets('onboarding asks for a date of birth once, then saves steps', (tester) async {
     final fake = FakeBackend()
+      ..on('GET /v1/account/me', {'user_id': 'u1', 'age_checked': false})
       ..on('POST /v1/account/confirm-age', {'age_checked': true, 'adult_confirmed': true})
       ..on('GET /v1/profile/me', {'user_id': 'u1', 'display_name': 'A'})
       ..on('PUT /v1/profile/onboarding', {'steps': <Object>[], 'completed': false})
       ..on('POST /v1/profile/onboarding/finish', {'steps': <Object>[], 'completed': true});
     var done = false;
     await tester.pumpWidget(host(fake.services(), OnboardingFlow(onDone: () => done = true)));
+    await tester.pumpAndSettle();
     final next = find.byKey(const Key('onboarding-next'));
     check(tester.widget<FilledButton>(next).onPressed).isNull();
     expect(find.text('Agora is for adults 18 and over.'), findsOneWidget);
@@ -71,7 +73,7 @@ void main() {
     expect(find.text('Date of birth'), findsOneWidget);
     expect(find.text('Agora is for adults 18 and over.'), findsOneWidget);
     // Nothing else is asked of the server before the check: every other route is refused until then.
-    check(fake.requests.map((r) => r.url.path)).deepEquals(['/v1/account/me']);
+    check(fake.requests.map((r) => r.url.path)).deepEquals(['/v1/account/me', '/v1/account/me']);
     expect(find.text('CHATS'), findsNothing);
   });
 

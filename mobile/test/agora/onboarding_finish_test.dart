@@ -179,20 +179,26 @@ void main() {
     expect(find.byKey(const Key('profile-reminder')), findsNothing);
   });
 
-  testWidgets('something extra on the age step goes in the same call as the date', (tester) async {
-    fake.on('POST /v1/account/confirm-age', {'age_checked': true});
-    final extra = TextEditingController();
-    addTearDown(extra.dispose);
-    await tester.pumpWidget(screen(fake.services(), OnboardingFlow(onDone: () {}, onAgeConfirmed: () {},
-      ageExtra: AgeStepExtra(field: (_) => TextField(controller: extra),
-        body: () => {if (extra.text.isNotEmpty) 'made_up': extra.text}))));
-    await tester.enterText(find.byType(TextField), 'abc');
+  testWidgets('invite-only: the date is asked after the code, and both go in the same call', (tester) async {
+    fake
+      ..on('GET /v1/account/me', {'user_id': 'u1', 'age_checked': false, 'admission': {'admitted': false,
+        'state': 'invite_only'}, 'terms': {'version': 'v1', 'required': false, 'ask': false}})
+      ..on('POST /v1/waitlist/invites/check', {'status': 'ready'})
+      ..on('POST /v1/account/confirm-age', {'age_checked': true});
+    var joined = false;
+    await tester.pumpWidget(screen(fake.services(), OnboardingFlow(onDone: () {}, onAgeConfirmed: () => joined = true)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('birth-date')), findsNothing);
+    await tester.enterText(find.byKey(const Key('invite-code')), 'AGORA-ABCDE-FGHJK-MNPQR-STVWX');
+    await tester.tap(find.byKey(const Key('use-invite')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('birth-date')));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
     await next(tester);
-    check(fake.lastBody('POST /v1/account/confirm-age').keys).unorderedEquals(['birth_date', 'made_up']);
+    check(fake.lastBody('POST /v1/account/confirm-age').keys).unorderedEquals(['birth_date', 'invite_code']);
+    check(joined).isTrue();
   });
 
   testWidgets('the steps fit a small phone at twice the text size', (tester) async {

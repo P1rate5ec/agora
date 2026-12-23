@@ -76,7 +76,8 @@ def test_the_export_holds_the_members_own_entry_only(db, make_user):
     e = account_service.collect_export(db, u.id)["modules"]["waitlist"]["entry"]
     assert e["email"] == "ada@example.org" and e["field_other"] == "History of maps" and e["confirmed"] is True
     assert "may e-mail me" in e["consent_text"] and "token" not in str(e)
-    assert api.export_user_data(db, v.id) == {"entry": None} and api.export_user_data(db, "nobody") == {"entry": None}
+    nothing = {"entry": None, "invite": None}
+    assert api.export_user_data(db, v.id) == nothing and api.export_user_data(db, "nobody") == nothing
 
 
 def test_retention_keeps_by_default_and_deletes_after_the_set_period(db, monkeypatch):

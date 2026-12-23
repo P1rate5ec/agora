@@ -11,7 +11,7 @@ from agora.core.config import get_settings
 from agora.core.ids import utcnow
 from agora.modules.staffaudit.models import StaffAccess
 from agora.modules.tripwire import switches
-from agora.modules.waitlist import invite_jobs, invites, mailer, service, wording
+from agora.modules.waitlist import api, handlers, invite_jobs, invites, mailer, service, wording
 from agora.modules.waitlist.models import WaitlistEntry, WaitlistInvite
 from tests.conftest import auth
 
@@ -224,10 +224,14 @@ def test_erasure_removes_the_members_own_waitlist_row_only(db, make_user):
         u = make_user(email=email if own else "other@example.org")
         db.add(WaitlistInvite(entry_id=e.id, delivery="sent", code_hash=e.id, invited_by="x", used_at=utcnow(), used_by=u.id))
         db.commit()
-        assert (invites.export_for(db, u.id)["waitlist"] is not None) is own
-        invites.forget(db, u.id)
+        out = api.export_user_data(db, u.id)
+        assert (out["entry"] is not None) is own and out["invite"]["used_at"]
+        handlers.on_user_deleted(db, {"user_id": u.id})
         db.commit()
+        db.expire_all()
         assert (db.get(WaitlistEntry, e.id) is None) is own
+        inv = db.query(WaitlistInvite).filter_by(code_hash=e.id).one()
+        assert inv.used_by is None and inv.used_at is not None  # used stays used, by nobody in particular
 
 
 @pytest.mark.parametrize("method,path,body", [

@@ -42,9 +42,9 @@ class AgoraClient {
     AgoraAccount.fromJson(obj(await http.get('$_v/account/me')));
 
   /// One-time sign-up age check. The server keeps only the outcome, never the date.
-  /// [extra]: optional further keys of the same call (screens/age_step.dart `AgeStepExtra`).
-  Future<void> confirmAge(DateTime birthDate, {Json extra = const {}}) =>
-    http.post('$_v/account/confirm-age', body: {...extra, 'birth_date': birthDateString(birthDate)});
+  /// Screens use `AdmissionClient.join` (admission.dart), which also carries the invite and the terms.
+  Future<void> confirmAge(DateTime birthDate) =>
+    http.post('$_v/account/confirm-age', body: {'birth_date': birthDateString(birthDate)});
 
   /// The member's own chat account for the Chats tab (`POST /v1/chat/session`, never cached).
   Future<ChatSession> chatSession() async =>

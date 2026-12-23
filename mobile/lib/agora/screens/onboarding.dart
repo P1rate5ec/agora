@@ -8,7 +8,7 @@ import '../widgets/parts.dart';
 import 'age_step.dart';
 import 'profile.dart' show splitList;
 
-export 'age_step.dart' show AgeStepExtra, agoraMinimumAge, longDate;
+export 'age_step.dart' show agoraMinimumAge, longDate;
 
 const goalOptions = ['collaborator', 'co-author', 'mentor', 'mentee', 'study group'];
 
@@ -24,8 +24,7 @@ const careerStages = {'undergrad': 'Undergraduate', 'masters': "Master's", 'phd'
 /// touched can not empty a saved answer. Nothing in them is compulsory: Finish and "I'll finish this later" both
 /// tell the server and let the member in, and the last step says what is still empty.
 class OnboardingFlow extends StatefulWidget {
-  const OnboardingFlow({super.key, required this.onDone, this.needsAdultConfirm = true, this.onAgeConfirmed,
-    this.ageExtra});
+  const OnboardingFlow({super.key, required this.onDone, this.needsAdultConfirm = true, this.onAgeConfirmed});
 
   /// The member finished the steps or put them off, and the server knows.
   final VoidCallback onDone;
@@ -33,9 +32,6 @@ class OnboardingFlow extends StatefulWidget {
 
   /// Called once the age check passes; when null the profile steps follow directly.
   final VoidCallback? onAgeConfirmed;
-
-  /// Something optional asked and sent with the date of birth; nothing when null.
-  final AgeStepExtra? ageExtra;
 
   @override
   State<OnboardingFlow> createState() => _OnboardingFlowState();
@@ -279,7 +275,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
             Padding(padding: const EdgeInsets.all(16), child: _laterButton()),
           ])
       : ListView(key: ValueKey(_index), padding: const EdgeInsets.all(16), children: [
-          if (_index == 0) AgeStep(extra: widget.ageExtra, onConfirmed: () {
+          if (_index == 0) AgeStep(onConfirmed: () {
             final then = widget.onAgeConfirmed;
             if (then != null) return then();
             _show(1);
