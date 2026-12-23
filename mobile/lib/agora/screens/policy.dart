@@ -4,6 +4,18 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api/mvp_models.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
+import 'support.dart';
+
+/// The address to write to, or null when the server has none set: missing, or a placeholder (`.example` is
+/// reserved and never delivers mail, RFC 2606).
+String? safetyAddress(String value) {
+  final v = value.trim();
+  final at = v.lastIndexOf('@');
+  if (at < 1 || at == v.length - 1) return null;
+  final host = v.substring(at + 1).toLowerCase().replaceFirst(RegExp(r'\.$'), '');
+  return host == 'example' || host.endsWith('.example') || RegExp(r'(^|\.)example\.(com|net|org)$').hasMatch(host)
+    ? null : v;
+}
 
 /// Community rules, how to report and block, and a safety contact
 /// (App Store Review Guideline 1.2, user-generated content). Text comes from
@@ -38,12 +50,23 @@ class ModerationPolicyScreen extends StatelessWidget {
           if (p.reportResponse.isNotEmpty) ...[
             const SizedBox(height: 12), Text(p.reportResponse)],
           const SizedBox(height: 12),
-          if (p.contactEmail.isNotEmpty) ListTile(
+          if (safetyAddress(p.contactEmail) case final String address) ListTile(
             contentPadding: EdgeInsets.zero,
             leading: const Icon(Icons.mail_outline),
             title: const Text('Safety contact'),
-            subtitle: Text(p.contactEmail),
-            onTap: () => launchUrl(Uri(scheme: 'mailto', path: p.contactEmail))),
+            subtitle: Text(address),
+            onTap: () async {
+              final ok = await launchUrl(Uri(scheme: 'mailto', path: address));
+              if (!ok && context.mounted) showAgoraSnack(context, 'No mail app here. Write to $address.');
+            })
+          else ListTile(
+            key: const Key('safety-support'),
+            contentPadding: EdgeInsets.zero,
+            leading: const Icon(Icons.support_agent),
+            title: const Text('Safety contact'),
+            subtitle: const Text('Write to the team in Help and support'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const SupportScreen()))),
         ])));
   }
 }
