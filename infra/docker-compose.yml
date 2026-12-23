@@ -331,6 +331,10 @@ services:
       AGORA_WEB_URL: ${AGORA_WEB_URL:-${PUBLIC_SCHEME}://app.${DOMAIN}}
       # 1 = search engines may list the landing, help, privacy, terms and rules pages (nothing else, ever). Off: noindex.
       AGORA_WEB_INDEXING: ${AGORA_WEB_INDEXING:-0}
+      # Invite and group links open the phone app once its (public) ids are set (web/src/lib/appLinks.ts, docs/RUNBOOK.md).
+      AGORA_ANDROID_APP_ID: ${AGORA_ANDROID_APP_ID:-}
+      AGORA_ANDROID_CERT_SHA256: ${AGORA_ANDROID_CERT_SHA256:-}
+      AGORA_IOS_APP_ID: ${AGORA_IOS_APP_ID:-}
       NEXT_PUBLIC_ORCID_SIGNIN: ${ORCID_SIGNIN:-0}  # 1 once ORCID_CLIENT_ID is a real registered client
       NEXT_PUBLIC_AGORA_MIN_AGE: ${AGORA_MIN_AGE:-18}  # same value as the API's (Terms, Privacy and in-app wording)
     cap_drop: [ALL]
