@@ -7,7 +7,7 @@
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; infra="$(cd "$here/../.." && pwd)"
 work="$(mktemp -d)"
-export AGORA_EDGE_SUBNET=172.31.253.0/24 AGORA_CADDY_IP=172.31.253.200 TEST_NET4=198.51.100 TEST_ENGINE_IP=172.31.253.201
+export AGORA_EDGE_SUBNET=172.31.253.0/24 AGORA_EDGE_IP_RANGE=172.31.253.0/25 AGORA_CADDY_IP=172.31.253.200 TEST_NET4=198.51.100 TEST_ENGINE_IP=172.31.253.201
 export COMPOSE_ENV_FILES="$infra/.env.example"
 dc() { docker compose -p "agora-edgetest-$$" --project-directory "$infra" -f "$infra/docker-compose.yml" \
   -f "$here/edge-test.compose.yml" "$@"; }

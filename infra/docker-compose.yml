@@ -446,9 +446,12 @@ services:
       SECRETS_social_auth_oidc_secret: ${KC_ZULIP_CLIENT_SECRET}
       # Agora's phone app: the api trades a 60-second HS256 token for the member's own chat key
       # (POST /api/v1/jwt/fetch_api_key). Key per realm subdomain; Agora's chat realm is the root ("").
+      # Without a key of 32+ characters (the api asks for the same) this sign-in is off: {}. The outer parentheses make
+      # docker-zulip write the value as Python instead of quoting it.
       SECRETS_jwt_auth_key: ${AGORA_CHAT_JWT_KEY:-}
       SETTING_JWT_AUTH_KEYS: >-
-        {"": {"key": get_secret("jwt_auth_key"), "algorithms": ["HS256"]}}
+        ({"": {"key": get_secret("jwt_auth_key"), "algorithms": ["HS256"]}}
+        if len(get_secret("jwt_auth_key") or "") >= 32 else {})
       # Single sign-on through Keycloak, same Agora account as the feed engine and the app. docker-zulip writes
       # ZULIP_AUTH_BACKENDS into AUTHENTICATION_BACKENDS and SETTING_SOCIAL_AUTH_OIDC_ENABLED_IDPS as a raw Python
       # dict (checked in the docker-zulip 11.6 entrypoint; 12.x unverified, see docs/DEFECTS.md LIVE-022). The
@@ -784,11 +787,15 @@ services:
 # edge: Caddy, engine-edge and every service Caddy proxies. app: service-to-service traffic (bridges, OIDC, S3).
 # data: databases and cache, internal (no route out, nothing public). exec: sandboxed execution, internal.
 networks:
-  # Fixed subnet so Caddy can have a fixed address (AGORA_EDGE_SUBNET / AGORA_CADDY_IP override both if it collides).
+  # Fixed subnet so Caddy can have a fixed address. ip_range: Docker hands every other container an address from there,
+  # so none can be given Caddy's (the api, engine-edge and the chat engine trust that address). If the subnet collides
+  # with another network, set AGORA_EDGE_SUBNET, AGORA_EDGE_IP_RANGE (inside it) and AGORA_CADDY_IP (inside the subnet,
+  # outside the range) together. A server started before the range existed: docs/RUNBOOK.md "Edge network".
   edge:
     ipam:
       config:
         - subnet: ${AGORA_EDGE_SUBNET:-172.30.0.0/24}
+          ip_range: ${AGORA_EDGE_IP_RANGE:-172.30.0.128/25}
   app: {}
   data: {internal: true}
   exec: {internal: true}

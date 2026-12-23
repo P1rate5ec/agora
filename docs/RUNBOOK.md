@@ -55,7 +55,7 @@ See `docs/NEEDS_HUMAN.md`.
 ## Bring-up order
 ```
 cd infra
-./scripts/gen-secrets.sh          # writes .env and env/*.env (chmod 600) with random secrets (per-service secrets: docs/security/CREDENTIALS.md); then edit DOMAIN, SMTP_*, ACME_EMAIL
+./scripts/gen-secrets.sh          # writes .env and env/*.env (chmod 600) with random secrets, adds new settings on a rerun (per-service secrets: docs/security/CREDENTIALS.md); then edit DOMAIN, SMTP_*, ACME_EMAIL
 make -C .. compose-config         # static check
 docker compose --profile core --profile proxy up -d      # 1. Agora DB/Redis/API/web + Caddy
 docker compose --profile id up -d                         # 2. Keycloak (imports realm agora)
@@ -145,6 +145,42 @@ rebase onto each release tag.
 2. Back up (above). 3. Bump the tag in `docker-compose.yml`, `docker compose pull <svc>`.
 4. Mastodon: run pre-deploy migrations `SKIP_POST_DEPLOYMENT_MIGRATIONS=true rails db:migrate`, restart, then `rails db:migrate`; never skip more than one minor version. Zulip: the image migrates on start; one version step at a time.
 5. Keycloak: back up the DB first; upgrade one minor at a time. 6. Re-verify the image tags marked `[UNVERIFIED]` in the compose file.
+
+### Agora itself: every upgrade
+Do the "once" steps below first if this server has not had them (the edge network one replaces the `up` here). From
+`infra/`, after pulling the new code:
+```
+cp -p .env .env.before-upgrade && ./scripts/gen-secrets.sh    # then delete the copy
+docker compose --profile all up -d --build
+```
+`gen-secrets.sh` appends the settings `.env.example` has gained since the server was set up (secrets get a random value)
+and prints their names, never their values. It changes no value that is already there and does nothing the second time.
+A secret that is present but empty stays empty and is named: set it to `CHANGE_ME` and run the script again to fill it.
+
+### Chats in the phone app (`AGORA_CHAT_JWT_KEY`), once
+A server set up before this key existed starts with it empty: the rest of the chat works, the phone app says Chats is not
+available, and the chat engine's token sign-in is off. Run `gen-secrets.sh` as above, then recreate both sides together:
+`docker compose --profile all up -d --force-recreate api worker zulip`. The key needs 32+ characters; anything shorter
+leaves the sign-in off on both sides. Check without printing it: `grep -cE '^AGORA_CHAT_JWT_KEY=.{32,}' .env` says 1.
+
+### Edge network, once
+Docker now gives containers on the `edge` network addresses from `172.30.0.128/25` only, so none can take Caddy's fixed
+address (`172.30.0.10`), which the api, `engine-edge` and the chat engine trust. A network created before that has to be
+recreated once. Plan a minute or two of downtime:
+```
+docker compose --profile all down        # never with -v: that deletes the data
+docker compose --profile all up -d
+docker network inspect agora_edge --format '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{println}}{{end}}' | grep caddy
+```
+The last line must show Caddy at `172.30.0.10`. **Do not rely on a plain `up -d` for this step**: Compose recreates the
+network but reconnects the running Caddy with an address from the range (seen with Compose 5.8.1), and then every sign-in
+page answers 403 and all visitors count as one address. If that happened: `docker compose up -d --force-recreate caddy`.
+With your own `AGORA_EDGE_SUBNET`, also set `AGORA_EDGE_IP_RANGE` to a part of it that does not contain `AGORA_CADDY_IP`;
+otherwise Docker refuses to create the network. On the test server use `/opt/agora/dc` in place of `docker compose`.
+
+### Browser sign-in only, once
+A realm imported earlier keeps its old client settings: apply `infra/keycloak/CHANGES-security.md` "Browser sign-in only"
+(test server: rerun `deploy/test-server/security-realm.sh`).
 
 ## Not production-ready
 - The `core` profile (database, cache, migration, API, worker, web) starts in production mode in `scripts/container_smoke.sh`; the engines, sign-in server, video and media services have only run on the harness and the private test server, not from this file as it is. Compose files, env names for Zulip's `SETTING_*`/`SECRETS_*`, Jitsi env and MinIO tag need a first-boot pass.

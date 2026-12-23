@@ -1,41 +1,68 @@
 #!/usr/bin/env bash
 # Create infra/.env from infra/.env.example and replace every CHANGE_ME with a strong random value.
-# Re-running keeps existing values (it only touches CHANGE_ME lines); pass --force to start over.
+# Re-running (every upgrade) appends the settings .env.example has gained since, secrets filled in, and never changes a
+# value that is already there: a line is only rewritten while it still says CHANGE_ME. Pass --force to start over.
+# Prints setting names only, never values.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+umask 077
 if [[ "${1:-}" == "--force" || ! -f .env ]]; then cp .env.example .env; fi
 chmod 600 .env
+tmp=""
+trap '[[ -z "$tmp" ]] || rm -f "$tmp"' EXIT
 rand() { openssl rand -hex "${1:-32}"; }
-tmp="$(mktemp)"
-while IFS= read -r line; do
-  if [[ "$line" == *=CHANGE_ME ]]; then
+secret_for() {  # secret_for <name>: a random value of the shape that setting needs
+  case "$1" in
+    # Mastodon ActiveRecord encryption keys and Rails secrets: long hex.
+    MASTODON_SECRET_KEY_BASE|MASTODON_OTP_SECRET|ZULIP_SECRET_KEY) rand 64 ;;
+    # MinIO secret keys must be >= 8 chars; access keys are alphanumeric.
+    MINIO_APP_ACCESS_KEY) rand 10 ;;
+    # Fernet key: urlsafe base64 of 32 random bytes.
+    AGORA_SECRETS_KEY) openssl rand -base64 32 | tr '+/' '-_' ;;
+    *) rand 24 ;;
+  esac
+}
+# Settings the example has and .env does not (a server set up before they existed): copied with their example value.
+has() { grep -qE "^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*(=|$)" .env; }
+added=()
+while IFS= read -r line || [[ -n "$line" ]]; do
+  [[ "$line" =~ ^([A-Za-z_][A-Za-z0-9_]*)= ]] || continue
+  has "${BASH_REMATCH[1]}" || added+=("$line")
+done <.env.example
+if ((${#added[@]})); then
+  [[ ! -s .env || -z "$(tail -c1 .env)" ]] || echo >>.env  # the last line may lack its newline
+  { echo; echo "# Added by gen-secrets.sh from .env.example"; printf '%s\n' "${added[@]}"; } >>.env
+  for line in "${added[@]}"; do echo "added to infra/.env: ${line%%=*}"; done
+fi
+tmp="$(mktemp .env.XXXXXX)"
+while IFS= read -r line || [[ -n "$line" ]]; do
+  if [[ "$line" == *=CHANGE_ME && "$line" != \#* ]]; then
     key="${line%%=*}"
-    case "$key" in
-      # Mastodon ActiveRecord encryption keys and Rails secrets: long hex.
-      MASTODON_SECRET_KEY_BASE|MASTODON_OTP_SECRET|ZULIP_SECRET_KEY) val="$(rand 64)" ;;
-      # MinIO secret keys must be >= 8 chars; access keys are alphanumeric.
-      MINIO_APP_ACCESS_KEY) val="$(rand 10)" ;;
-      # Fernet key: urlsafe base64 of 32 random bytes.
-      AGORA_SECRETS_KEY) val="$(openssl rand -base64 32 | tr '+/' '-_')" ;;
-      *) val="$(rand 24)" ;;
-    esac
-    echo "$key=$val" >>"$tmp"
-  else
-    echo "$line" >>"$tmp"
+    val="$(secret_for "$key")"
+    line="$key=$val"
   fi
+  printf '%s\n' "$line" >>"$tmp"
 done <.env
-mv "$tmp" .env
+mv "$tmp" .env; tmp=""
 chmod 600 .env
+# A secret somebody emptied on purpose stays empty; say so, because the feature behind it is off.
+while IFS= read -r line || [[ -n "$line" ]]; do
+  [[ "$line" == *=CHANGE_ME && "$line" != \#* ]] || continue
+  if grep -qE "^${line%%=*}=[[:space:]]*$" .env; then
+    echo "still empty in infra/.env: ${line%%=*} (to fill it, set it to CHANGE_ME and run this again)"
+  fi
+done <.env.example
 # Per-service env files (infra/env/*.env.example -> *.env): same CHANGE_ME replacement, existing files are kept.
 for ex in env/*.env.example; do
   [[ -e "$ex" ]] || continue
   f="${ex%.example}"
   [[ -f "$f" ]] || cp "$ex" "$f"
   chmod 600 "$f"
-  tmp="$(mktemp)"
-  while IFS= read -r line; do
-    if [[ "$line" == *=CHANGE_ME ]]; then echo "${line%%=*}=$(rand 24)" >>"$tmp"; else echo "$line" >>"$tmp"; fi
+  tmp="$(mktemp .env.XXXXXX)"
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ "$line" == *=CHANGE_ME ]]; then line="${line%%=*}=$(rand 24)"; fi
+    printf '%s\n' "$line" >>"$tmp"
   done <"$f"
-  mv "$tmp" "$f"; chmod 600 "$f"
+  mv "$tmp" "$f"; tmp=""; chmod 600 "$f"
 done
 echo "infra/.env written. Still empty by design: VAPID keys, bridge bot credentials, OAuth client ids (see docs/RUNBOOK.md)."

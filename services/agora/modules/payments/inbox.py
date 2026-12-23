@@ -33,7 +33,7 @@ log = logging.getLogger("agora.payments")
 APPLIED_KINDS = ("paid", "expired", "refunded")
 RETRY_WINDOW = timedelta(days=3)
 MAX_ATTEMPTS = 200
-NEEDS_HUMAN = ("amount_mismatch", "currency_mismatch")
+NEEDS_HUMAN = ("amount_mismatch", "currency_mismatch", "disputed", "refunded_at_provider", "refund_state_unknown")
 
 
 def _aware(dt: datetime) -> datetime:
@@ -157,6 +157,10 @@ def retry_dead(db: Session, row_id: str) -> WebhookInbox:
     if row is None:
         raise NotFound("webhook not found")
     if row.status in ("dead", "held"):
+        from . import reconcile
+
+        if row.raw_type == reconcile.RAW_TYPE and reconcile.recheck(db, row):
+            return row  # settled on the provider's newest answer (or still held)
         row.status, row.received_at, row.attempts = "pending", utcnow(), 0
         db.flush()
     return process(db, row.id)

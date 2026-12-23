@@ -26,6 +26,11 @@ class WebhookEvent:
     currency: str = ""
     event_id: str = ""
     raw_type: str = ""
+    # retrieve_checkout only, on a "paid" answer. refunded_minor: the CUMULATIVE amount already returned to the payer.
+    refunded_minor: int = 0
+    # retrieve_checkout only: why staff must decide instead of crediting: disputed | refunded_at_provider |
+    # refund_state_unknown. "" when nothing stands in the way.
+    hold: str = ""
     extra: dict = field(default_factory=dict)
 
 
@@ -41,7 +46,8 @@ class PaymentProvider(Protocol):
 
     def retrieve_checkout(self, provider_ref: str) -> WebhookEvent | None:
         """Ask the provider for the checkout's state NOW (audit C5 reconciliation). Returns a normalised "paid" or
-        "expired" event, or None while the checkout is still open (or unknown to the provider)."""
+        "expired" event, or None while the checkout is still open (or unknown to the provider). A "paid" answer also
+        reports money that has since gone back: `refunded_minor`, or `hold` when it cannot be settled automatically."""
         ...
 
     def refund(self, *, provider_ref: str, amount_minor: int | None = None) -> str: ...

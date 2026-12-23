@@ -64,6 +64,15 @@ kc update realms/$R -b '{"webAuthnPolicyPasswordlessRpEntityName":"Agora","webAu
   "webAuthnPolicyPasswordlessUserVerificationRequirement":"required","webAuthnPolicyPasswordlessRequireResidentKey":"Yes",
   "webAuthnPolicyPasswordlessAttestationConveyancePreference":"none","webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister":true,
   "webAuthnPolicyPasswordlessPasskeysEnabled":true}'
+# Members sign in through the browser flow only: no client of this realm takes a password directly, the built-in
+# admin-cli included. The master realm's admin-cli (staff scripts, kcadm) is another client and stays as it is.
+kc get clients -r $R --fields id,clientId,directAccessGrantsEnabled -l 1000 | python3 -c '
+import json, sys
+for c in json.load(sys.stdin):
+    if c.get("directAccessGrantsEnabled"):
+        print(c["id"], c["clientId"])' | while read -r id name; do
+  kc update clients/$id -r $R -s directAccessGrantsEnabled=false </dev/null && echo "$name: browser sign-in only"
+done
 # Agora Dusk sign-in pages (infra/keycloak/themes/agora, mounted by docker-compose.yml). The realm import only runs on a
 # fresh database, so an existing realm is switched here. Keycloak must have been (re)created with the theme mounted.
 kc update realms/$R -s loginTheme=agora
