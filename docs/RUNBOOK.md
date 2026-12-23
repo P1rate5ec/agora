@@ -105,6 +105,27 @@ behind each number: `infra/engine-brand/edge/identity.conf.template`. Over a bud
 - The AI-app endpoints on `api.DOMAIN` (`/token`, `/register`, `/authorize`, `/revoke`) are limited per address by the
   API itself (`services/agora/core/ratelimit.py`, class `auth` in `costclasses.py`), so the edge adds nothing there.
 
+## E-mail: one port rule and a check
+Agora's three senders (waitlist, support replies, notifications and staff alerts), Keycloak and the chat engine read the same
+`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` and `SMTP_PASSWORD` from `infra/.env`: port 465 is TLS from the first byte, any other
+port must offer STARTTLS. Nothing is sent without TLS. Two exceptions need a hand: the feed engine with port 465 needs
+`SMTP_SSL=true` in `mastodon/mastodon.env`, and a realm that was already imported keeps its old setting until it is changed
+under Realm settings > Email (`infra/keycloak/README.md`).
+
+After setting or changing it, from the API container:
+
+```bash
+python -m agora.ops.mail_check --to <address>   # one test mail per Agora sender; exit code 1 if any fails (waitlist: only with AGORA_WAITLIST_EMAIL=smtp)
+```
+
+It does not test Keycloak, the chat engine or the feed engine (send a test from their own consoles). "Sent" means the mail
+server accepted it: check that all of them arrived, and not in the spam folder. Staff see whether member e-mail is leaving
+under Operations > Delivery. Without a mail server, production keeps member e-mail for three days and retries; it never
+counts it as sent. A reply to a signed-out support ticket that failed shows on the ticket with "Send again".
+
+Settings that ship empty or off: `AGORA_NOTIFY_EMAIL_DEFAULT` (e-mail at once for requests, invitations and interviews, for
+members who never chose), `AGORA_STAFF_ALERT_EMAILS`, `AGORA_SAFETY_CONTACT_EMAIL`.
+
 ## Access logs: 14 days
 Caddy rolls its access log at midnight and deletes old files itself. Install the daily host job that covers a stopped
 Caddy and files from an older version (it only touches `access*.log*` in the caddy-data volume's `logs` folder):
