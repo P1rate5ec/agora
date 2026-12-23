@@ -35,6 +35,9 @@ class DoorController extends ChangeNotifier {
   bool get agreed => _agreed;
   String? get codeError => _codeError;
 
+  /// The server said no to the code (not: it could not be asked).
+  bool get codeRefused => _codeError == _unusable;
+
   /// Said above the terms when the server refused for them (for example a newer version).
   String? get notice => _notice;
   bool get hasInvite => _code != null;

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'app_links.dart' show PendingLinks;
 import 'chat/chats_tab.dart';
 import 'chat/open_chat.dart' show ChatOpenedObserver;
 import 'links.dart';
@@ -10,6 +11,7 @@ import 'screens/home_feed.dart';
 import 'screens/notifications.dart';
 import 'screens/profile.dart';
 import 'screens/questions.dart';
+import 'screens/group_links.dart' show JoinByLinkScreen;
 import 'screens/groups.dart';
 import 'screens/requests.dart';
 import 'screens/search.dart';
@@ -19,6 +21,7 @@ import 'services.dart';
 import 'features/features_hub.dart';
 import 'features/launch_features.dart';
 import 'widgets/agora_glyph.dart';
+import 'widgets/loader.dart' show showAgoraSnack;
 import 'widgets/parts.dart';
 import 'widgets/terms_notice.dart';
 
@@ -52,6 +55,7 @@ class AgoraShell extends StatefulWidget {
 class _AgoraShellState extends State<AgoraShell> {
   late AgoraTab _tab = widget.initialTab;
   ValueNotifier<PushTap?>? _taps;
+  PendingLinks? _links;
   bool _built = false;
 
   /// The profile reminder was dismissed; it comes back with the next start of the app.
@@ -69,11 +73,18 @@ class _AgoraShellState extends State<AgoraShell> {
       _taps = taps..addListener(_onTap);
       if (taps.value != null) _onTap();
     }
+    final links = AgoraScope.of(context).links;
+    if (!identical(links, _links)) {
+      _links?.removeListener(_onLink);
+      _links = links..addListener(_onLink);
+      links.restored.then((_) => WidgetsBinding.instance.addPostFrameCallback((_) => _onLink()));
+    }
   }
 
   @override
   void dispose() {
     _taps?.removeListener(_onTap);
+    _links?.removeListener(_onLink);
     ChatOpenedObserver.opened.removeListener(_onChatOpened);
     super.dispose();
   }
@@ -100,6 +111,20 @@ class _AgoraShellState extends State<AgoraShell> {
       await openLink(context, linkFor(n));
     } catch (_) {
       // The tab is already the right one; the item is in Alerts too.
+    }
+  }
+
+  /// A link to Agora's website opened the app (app_links.dart), now or before the member was in.
+  void _onLink() {
+    final links = _links;
+    if (!mounted || links == null) return;
+    if (links.invite != null || links.cutShort) {
+      links.forgetInvite();
+      showAgoraSnack(context, 'You are already a member, so this invite is not used up. You can pass it on.');
+    }
+    if (links.takeGroup() case final String link) {
+      final nav = Navigator.of(context)..popUntil((r) => r.isFirst);
+      nav.push(MaterialPageRoute<void>(builder: (_) => JoinByLinkScreen(link: link)));
     }
   }
 

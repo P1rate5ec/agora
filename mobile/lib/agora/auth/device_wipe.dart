@@ -102,6 +102,7 @@ const deviceOwnerKey = 'agora.device.owner';
 /// Returns what the server says it could and could not end (only with [everywhere]).
 Future<SignOutResult?> signOutAndWipe(AgoraServices s, {bool everywhere = false, bool removeVaultKey = false}) async {
   final result = everywhere ? await s.agora.signOutEverywhere() : null;
+  await _step('links', s.links.clear);
   await _step('push', s.push.stop);
   await _step('chat', s.chat.signOutAll);
   await _step('feed', () async => s.mastodonTokens?.signOut());

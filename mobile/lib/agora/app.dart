@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../widgets/app.dart' show ZulipApp;
+import 'app_links.dart';
 import 'auth/device_wipe.dart';
 import 'auth/sign_in_screen.dart';
 import 'auth/token_provider.dart' show KeycloakTokenProvider;
@@ -35,12 +36,38 @@ class AgoraApp extends StatefulWidget {
   State<AgoraApp> createState() => _AgoraAppState();
 }
 
-class _AgoraAppState extends State<AgoraApp> {
+class _AgoraAppState extends State<AgoraApp> with WidgetsBindingObserver {
   late final AgoraServices _services =
     widget.services ?? AgoraServices.fromConfig(AgoraConfig.fromEnvironment());
 
   /// One instance for the life of the app: its observer must not be swapped on a rebuild.
   final Widget _chats = ZulipApp(navigatorObservers: [ChatOpenedObserver()]);
+
+  @override
+  void initState() {
+    super.initState();
+    // Before the navigators below register theirs, so a link to Agora's website never reaches them as a route name.
+    WidgetsBinding.instance.addObserver(this);
+    final launchedBy = Uri.tryParse(WidgetsBinding.instance.platformDispatcher.defaultRouteName);
+    if (launchedBy != null) _open(launchedBy);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  void _open(Uri uri) {
+    if (parseAppLink(uri, base: widget.webBase) case final link?) _services.links.open(link);
+  }
+
+  @override
+  Future<bool> didPushRouteInformation(RouteInformation routeInformation) async {
+    if (!isAgoraWeb(routeInformation.uri, base: widget.webBase)) return false;
+    _open(routeInformation.uri);
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) => AgoraScope(
@@ -135,7 +162,7 @@ class _AgoraGateState extends State<AgoraGate> {
     try {
       final me = await api.me();
       // Data left by another member (or of unknown owner) is wiped before anything is shown (audit N6).
-      await claimDeviceFor(services, me.userId, keep: {KeycloakTokenProvider.storeKey});
+      await claimDeviceFor(services, me.userId, keep: {KeycloakTokenProvider.storeKey, PendingLinks.storeKey});
       if (me.isDeactivated || me.ageHold) {
         // A switched-off or paused account is refused on every other route: say so, and offer the way back.
         if (mounted) setState(() { _paused = me; _state = _GateState.paused; });

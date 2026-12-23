@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/admission.dart';
+import '../app_links.dart' show PendingLinks;
 import '../auth/device_wipe.dart';
 import '../services.dart';
 import '../widgets/agora_mark.dart';
@@ -38,18 +39,46 @@ class _AgeStepState extends State<AgeStep> {
 
   /// Invite, closed door and terms (invite_step.dart).
   DoorController? _door;
+  PendingLinks? _links;
+  String? _tried;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_door != null) return;
     _door = DoorController(AdmissionClient(AgoraScope.of(context).agora.http))
-      ..addListener(() { if (mounted) setState(() {}); });
+      ..addListener(() {
+        if (mounted) setState(() {});
+        _useOpened();
+      });
+    _links = AgoraScope.of(context).links..addListener(_linkOpened);
     WidgetsBinding.instance.addPostFrameCallback((_) => _door?.load());
+  }
+
+  void _linkOpened() {
+    _tried = null; // opened again: try it again
+    _useOpened();
+  }
+
+  /// The code of an invite link that opened the app, as soon as the door asks for one. Tried once each: "Use another
+  /// code" must stay possible.
+  Future<void> _useOpened() async {
+    final door = _door!, links = _links!;
+    await links.restored;
+    if (mounted && links.cutShort && door.asksCode && !door.checking) {
+      await links.forgetInvite();
+      return door.useCode('cut short'); // says what a complete code looks like
+    }
+    final code = links.invite;
+    if (!mounted || code == null || code == _tried || !door.asksCode || door.checking) return;
+    _tried = code;
+    await door.useCode(code);
+    if (door.codeRefused) await links.forgetInvite();
   }
 
   @override
   void dispose() {
+    _links?.removeListener(_linkOpened);
     _door?.dispose();
     super.dispose();
   }
@@ -58,6 +87,7 @@ class _AgeStepState extends State<AgeStep> {
     setState(() { _busy = true; _error = null; });
     try {
       final joined = await _door!.join(_birth!);
+      if (joined) await _links!.forgetInvite();
       if (joined && mounted) widget.onConfirmed();
     } catch (e) {
       if (mounted) setState(() => _error = friendlyError(e));

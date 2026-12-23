@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
+import 'app_links.dart' show PendingLinks;
 import 'api/agora_client.dart';
 import 'api/json_http.dart';
 import 'api/mastodon.dart';
@@ -75,6 +76,9 @@ class AgoraServices {
 
   /// Members' avatars as this member may see them, in memory only.
   late final MemberAvatars avatars = MemberAvatars(agora.avatars);
+
+  /// Links to Agora's website that opened the app and are not dealt with yet.
+  late final PendingLinks links = PendingLinks(store);
 
   /// Mastodon OAuth token (Keycloak mode); null when Mastodon shares [tokens] (dev mode, tests).
   final TokenProvider? mastodonTokens;
