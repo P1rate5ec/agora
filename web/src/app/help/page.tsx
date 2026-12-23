@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HelpSearch } from "@/components/help/HelpSearch";
 import { PublicPage } from "@/components/help/PublicPage";
+import { publicMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = { title: "Help centre", description: "Answers about using Agora: your profile, matching, groups, safety, privacy and your account." };
+export function generateMetadata(): Metadata {
+  return publicMetadata({ path: "/help", title: "Help centre", description: "Answers about using Agora: your profile, matching, groups, safety, privacy and your account." });
+}
 
 export default function HelpPage() {
   return (

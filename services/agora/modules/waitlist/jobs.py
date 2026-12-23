@@ -15,8 +15,12 @@ Outcomes:
 - failure while or after the content was transmitted: the message may be in the inbox, so it is never sent again;
   the sign-up is deleted (`send_failed`) and the person may simply join again. Deleting rather than keeping it means
   a re-join works at once instead of being a silent no-op for the whole confirmation window.
+- the sign-up went away between claim and hand-off (unsubscribed, erased, joined): nothing is sent (`skipped`).
 - a worker that stopped: a `claimed` row older than AGORA_WAITLIST_CLAIM_STALE_MINUTES is re-queued (provably
   nothing was handed over); a `handed_off` one is treated as possibly sent and deleted (`send_failed`).
+
+Every claim takes one unit of the overall hourly and daily budget in the same transaction (sending.py). With the
+budget used up, too many refusals today, or staff holding it, the job sends nothing and the sign-ups wait.
 """
 from __future__ import annotations
 
@@ -30,7 +34,7 @@ from sqlalchemy.orm import Session
 from agora.core.ids import utcnow
 from agora.jobs import commit_point
 
-from . import mailer
+from . import mailer, sending
 from .config import WaitlistSettings, mail_problems, waitlist_settings
 from .models import WaitlistCounter, WaitlistEntry
 from .service import _bump, _hash, _mail, aware
@@ -107,7 +111,8 @@ def send_due_confirmations(db: Session, now: datetime | None = None) -> dict[str
     """Every minute: one confirmation per pending sign-up, never a second one (see the module docstring)."""
     now = now or utcnow()
     s = waitlist_settings()
-    stats = {"sent": 0, "failed": 0, "refused": 0, "deferred": 0, **recover_stale_claims(db, now)}
+    stats = {"sent": 0, "failed": 0, "refused": 0, "deferred": 0, "skipped": 0,
+             **recover_stale_claims(db, now)}
     commit_point(db)
     if mail_problems(s):
         log.warning("waitlist: confirmations held: production e-mail settings incomplete (see admin summary)")
@@ -115,11 +120,16 @@ def send_due_confirmations(db: Session, now: datetime | None = None) -> dict[str
     retry_at = next_attempt_at(db)
     if retry_at is not None and now < retry_at:
         return {**stats, "backing_off": 1}
+    # Every link sent still works for at least a day (the message says for how many).
     ids = list(db.scalars(select(WaitlistEntry.id).where(
         WaitlistEntry.status == "pending", WaitlistEntry.confirmation_sent_at.is_(None),
-        WaitlistEntry.expires_at > now).order_by(WaitlistEntry.created_at).limit(BATCH)))
+        WaitlistEntry.expires_at > now + timedelta(hours=23)).order_by(WaitlistEntry.created_at).limit(BATCH)))
     sender = mailer.get_sender()
     for entry_id in ids:
+        block = sending.blocked_until(db, now, s)  # read again each time: staff or another worker may have stopped it
+        if block:
+            log.warning("waitlist: confirmations wait (%s)", block[0])
+            return {**stats, "held": 1}
         outcome = _send_one(db, sender, entry_id, now, s)
         if outcome is None:
             continue
@@ -133,27 +143,32 @@ def send_due_confirmations(db: Session, now: datetime | None = None) -> dict[str
 def _send_one(db: Session, sender: mailer.Sender, entry_id: str, now: datetime, s: WaitlistSettings) -> str | None:
     token = secrets.token_urlsafe(32)
     token_hash = _hash(token)
+    if not sending.reserve(db, now, s):
+        return None  # another worker took the last unit
     claimed = db.execute(update(WaitlistEntry).where(
         WaitlistEntry.id == entry_id, WaitlistEntry.status == "pending", WaitlistEntry.confirmation_sent_at.is_(None))
         .values(status="claimed", confirmation_sent_at=now, confirm_token_hash=token_hash)
         .execution_options(synchronize_session=False))
     if not claimed.rowcount:
+        sending.refund(db, now)
+        commit_point(db)
         return None
     commit_point(db)  # durable claim before any contact with the relay (inside the worker; elsewhere a flush)
     entry = db.get(WaitlistEntry, entry_id)
-    if entry is None:
-        return None
+    if entry is None:  # gone since the claim (unsubscribed, erased, joined)
+        sending.refund(db, now)
+        return "skipped"
     db.refresh(entry)
-    mail = _mail(entry, token, s)
-    handed = False
+    mail = _mail(entry, token, s, now)
+    handed = gone = False
 
     def hand_off() -> bool:
-        nonlocal handed
+        nonlocal handed, gone
         n = db.execute(update(WaitlistEntry).where(
             WaitlistEntry.id == entry_id, WaitlistEntry.status == "claimed", WaitlistEntry.confirm_token_hash == token_hash)
             .values(status="handed_off").execution_options(synchronize_session=False)).rowcount
         commit_point(db)  # committed before DATA: from here on this claim is never re-queued
-        handed = bool(n)
+        handed, gone = bool(n), not n
         return handed
 
     try:
@@ -162,9 +177,13 @@ def _send_one(db: Session, sender: mailer.Sender, entry_id: str, now: datetime, 
         log.warning("waitlist confirmation refused by the relay (%s); sign-up deleted", exc)
         _drop(db, entry_id, token_hash)
         _note_failure(db, "send_refused", now)
+        sending.note_refusal(db, now)
         return "refused"
     except Exception as exc:  # noqa: BLE001 - classified below; never the address in the log
         if isinstance(exc, mailer.NotSent) or not handed:
+            sending.refund(db, now)
+            if gone:  # the claim is no longer ours: nothing wrong with the relay, so no back-off
+                return "skipped"
             log.warning("waitlist confirmation not sent (%s); will try again later", exc if isinstance(
                 exc, mailer.SendError) else type(exc).__name__)
             _release(db, entry_id, token_hash)
@@ -194,4 +213,5 @@ def purge_expired(db: Session, now: datetime | None = None) -> dict[str, int]:
                    .execution_options(synchronize_session=False)).rowcount or 0
     db.flush()
     _bump(db, "expired", n)
+    sending.purge_old_counters(db, now)
     return {"expired": n}

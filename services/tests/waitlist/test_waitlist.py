@@ -58,7 +58,7 @@ def test_double_opt_in_flow(client, db, sender):
     assert st["open"] is True and "Example Sender Inc." in st["consent"]["text"]["en"]
     assert {f["key"] for f in st["fields"]} == set(wording.FIELDS) and st["field_other_max"] == 60
     r = client.post("/v1/waitlist/join", json={**J, "email": "  Ada.Lovelace@EXAMPLE.org "})
-    assert r.status_code == 202 and r.json() == {"status": "check_inbox"}
+    assert r.status_code == 202 and r.json() == {"status": "check_inbox", "sending": "normal"}
     assert sender.sent == []  # never sent from the request: the job sends it
     assert _send(db) == {"sent": 1, "failed": 0}
     mail = sender.sent[0]

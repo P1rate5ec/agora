@@ -4,7 +4,7 @@ Self-hosted stack definition for Agora. Static config only: nothing is deployed 
 
 - `docker-compose.yml`: profiles `core id chat social video media proxy all`. See header comments.
 - `.env.example` -> `.env` via `scripts/gen-secrets.sh` (random secrets; `.env` is git-ignored).
-- `caddy/Caddyfile`: app. api. id. chat. social. meet. media. subdomains of `DOMAIN`.
+- `caddy/Caddyfile`: the bare `DOMAIN` and www. (permanent redirect to app.), app. api. id. chat. social. meet. media. subdomains of `DOMAIN`.
 - `keycloak/`: realm `agora` (clients, ORCID/Google/Apple, roles). `zulip/`, `mastodon/`: settings with doc citations.
 - Validate: `make compose-config` from the repo root.
 

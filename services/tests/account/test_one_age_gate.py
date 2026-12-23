@@ -28,6 +28,7 @@ ALLOWED = {
     ("POST", "/v1/notifications/unsubscribe"): "one-click e-mail unsubscribe from a signed link (anti-spam law)",
     ("POST", "/v1/notifications/relay/zulip"): "chat engine push relay: no member token, its own shared secret",
     ("POST", "/v1/support/contact"): "signed-out contact form: reaches staff only (a held account is told to use it)",
+    ("POST", "/v1/support/crash"): "anonymous count of error pages: a route pattern and a digest, any sign-in is ignored",
     ("POST", "/v1/waitlist/join"): "signed-out waitlist (public front door, before any account exists)",
     ("POST", "/v1/waitlist/confirm"): "waitlist e-mail confirmation from a signed link",
     ("POST", "/v1/waitlist/unsubscribe"): "waitlist removal from a signed link",

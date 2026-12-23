@@ -43,6 +43,9 @@ export interface TrapHit { id: string; source: string; placement: string; ip_pre
 export type ForumKind = "question" | "post";
 export interface ForumText { id: string; kind: ForumKind; status: string; author_id: string; anonymous: boolean; title?: string; body: string; removed_reason: string | null }
 
+/** Error pages shown in the web app: a route pattern, the error's digest and a number (support/crashes.py). */
+export interface CrashCounts { since: string; days: number; total: number; different: number; items: { route: string; digest: string; count: number; last_day: string }[] }
+
 export const staffOps = {
   // accounts
   provisioning: () => http.get<ProvisioningList>("/account/admin/provisioning"),
@@ -54,6 +57,7 @@ export const staffOps = {
   resyncEngines: (userId: string) => http.post<EngineStatus>(`/account/admin/users/${e(userId)}/engines/resync`),
   resetAgeCheck: (userId: string, reason: string) => http.post<AgeStatus>(`/account/admin/users/${e(userId)}/age-check/reset`, { reason }),
   // delivery
+  crashes: (days: number) => http.get<CrashCounts>("/support/crashes", { days }),
   deadItems: (kind: string) => http.get<DeadItems>("/staffaudit/outbox/dead/items", { kind }),
   reconcile: () => http.post<Record<string, unknown>>("/reconcile/run"),
   closeDueVotes: () => http.post<{ closed: unknown }>("/governance/admin/close-due"),

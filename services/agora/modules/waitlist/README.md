@@ -20,6 +20,10 @@ the person opens the single confirmation link.
 | `AGORA_WAITLIST_PRIVACY_REVIEWED` | `1` once a lawyer has reviewed the waitlist section of the Privacy policy (production gate) |
 | `AGORA_WAITLIST_PENDING_DAYS` | days an unconfirmed address and its link live (default 14) |
 | `AGORA_WAITLIST_CLAIM_STALE_MINUTES` | a send claim older than this with no outcome belongs to a stopped worker (default 15, min 5) |
+| `AGORA_WAITLIST_CONFIRMATIONS_PER_DAY` | confirmation e-mails per UTC day, over everybody (default 300) |
+| `AGORA_WAITLIST_CONFIRMATIONS_PER_HOUR` | the same per clock hour (default 50) |
+| `AGORA_WAITLIST_REFUSALS_PER_DAY` | permanently refused addresses in a UTC day that stop sending until the next one (default 20, 0 = off) |
+| `AGORA_WAITLIST_CONFIRMED_DAYS` | delete a confirmed address this many days after it was confirmed (default 0 = keep; the lawyer sets the period) |
 | `AGORA_WAITLIST_JOIN_PER_MINUTE` | joins per minute per network prefix (default 5) |
 | `AGORA_WAITLIST_JOIN_PER_MINUTE_PER_ADDRESS` | joins per minute for one address (default 2) |
 
@@ -34,6 +38,26 @@ were off, and `GET /admin/summary` lists what is missing (setting names only, ne
 and leaves the sign-ups untouched. Mail always goes over TLS with a verified certificate (implicit TLS on 465,
 STARTTLS elsewhere; a relay without STARTTLS gets nothing), in every environment. This is enforced at request time
 because module settings cannot join the core start-up check (`core/config.problems`) without a core change.
+
+## Sending limits (`sending.py`)
+
+The form takes any address, so a script could use it to write to strangers and get the sending domain blocked. The
+limits per network and per address slow one caller down; these limits hold whoever calls and however many workers run.
+
+- **Budget** per hour and per day. A unit is taken with a conditional UPDATE in the transaction that claims the
+  sign-up (safe between workers on Postgres, `tests/pg/test_waitlist_concurrency.py`) and given back only when the
+  relay certainly did not get the message. Raise the budget for an announced launch, once the domain has a history.
+- **Refusals**: too many permanently refused addresses in a day stop sending until the next day.
+- **Staff hold**: `POST /admin/sending {held, reason}` (audited) stops confirmations at once, also in a running batch.
+- **Queue**: sign-ups wait, oldest first, and lose nothing. The queue holds at most what the budget sends in half of
+  `PENDING_DAYS`; when it is full `POST /join` answers `503` for every address. So an accepted sign-up gets its
+  message with at least half the window left; the e-mail states the days that remain. Only a staff hold longer
+  than that can let queued sign-ups expire unsent (`limits.oldest_queued_at` in the summary shows the oldest).
+- **State** in `GET /status` (`sending`) and the summary: `normal`, `slowed` (hour used up, relay trouble or a long
+  queue), `paused` (day used up, refusals or staff hold), `full`. `POST /join` returns the state too, the same for
+  every address, and the page tells the visitor.
+- **Honeypot**: `homepage` in the join body is hidden from people and labelled "leave this empty". Filled in, nothing
+  is kept but the anonymous count `honeypot`, and the answer looks like a normal one.
 
 ## CASL and privacy
 
@@ -107,29 +131,37 @@ the query string (or not log) for `/v1/waitlist/unsubscribe/one-click`.
    (reason required, recorded in the staff audit log); the answer says whether anything was removed.
    Confirm the request comes from the address's owner (reply from that address) before erasing.
 
-Retention of confirmed addresses after launch is an owner decision (docs/NEEDS_HUMAN.md).
+4. Joined Agora? The entry is deleted when the person passes the one-time check (`user.age_checked`), when their
+   account is deleted (`user.deleted`), and by the daily job `waitlist.retention`, which also catches members who
+   changed their e-mail address. Members find an entry that still exists in their data export.
+5. `AGORA_WAITLIST_CONFIRMED_DAYS` deletes confirmed addresses after a period (same job). Off by default: how long to
+   keep them is a legal decision. Once set, the Privacy policy must state the same period.
 
 ## Routes (`/v1/waitlist`)
 - `GET /status` (public): `{open, consent: {version, text: {en, fr}}, sender: {name, address, contact}, fields:
-  [{key, label: {en, fr}}], field_other_max, pending_days}`.
-- `POST /join` (public) `{email, field, field_other?, consent: true, consent_version, lang: en|fr}` -> `202
-  {"status": "check_inbox"}`. `403` closed, `409` stale consent version, `422` invalid, `429` rate limited.
+  [{key, label: {en, fr}}], field_other_max, pending_days, sending}`.
+- `POST /join` (public) `{email, field, field_other?, consent: true, consent_version, lang: en|fr, homepage?}` -> `202
+  {"status": "check_inbox", "sending": normal|slowed|paused}`. `403` closed, `503` full, `409` stale consent version, `422` invalid, `429` rate limited.
 - `POST /confirm` (public) `{token}` -> `{"status": "confirmed"}` (idempotent); `400` invalid or expired.
 - `POST /unsubscribe` (public) `{token}` -> `{"status": "removed"}` (also when already gone); `400` bad link.
 - `POST /unsubscribe/one-click?token=` (public, RFC 8058; body ignored) -> same.
 - Staff, human admins only (`require_admin`, agents refused): `GET /admin/summary` (counts only: confirmed by field,
   pending, join requests, removal counters, open state, problems, and `sending`: `deferred_total`,
   `consecutive_deferrals`, `maybe_sent_deleted`, `refused_deleted`, `in_flight`, `last_failure_at`,
-  `next_attempt_at`; no address, no relay reply; audited `waitlist.summary`), `POST /admin/export {reason}` (confirmed rows with their consent
-  record and a working unsubscribe URL; audited `waitlist.export`), `POST /admin/erase {email, reason}` (audited
+  `next_attempt_at`, `limits` (the state above with its reason, end, budget and queue); no address, no relay reply; audited `waitlist.summary`), `POST /admin/export {reason}` (confirmed rows with their consent
+  record and a working unsubscribe URL; audited `waitlist.export`), `POST /admin/sending {held, reason}` (audited `waitlist.hold` / `waitlist.release`), `POST /admin/erase {email, reason}` (audited
   `waitlist.erase`).
 
 ## api.py
 - `summary(db) -> dict` (the staff counts; no address).
-- `PERIODIC_JOBS`: `waitlist.send_confirmations` (60 s), `waitlist.purge_expired` (3600 s).
+- `mark_joined(db, email) -> bool`: this person has an account now; deletes their entry (count `joined`). For app
+  invites: call it with an address the person has proved is theirs.
+- `erase_for_user(db, user_id, email=None) -> bool`: deletes the account's entry (count `erased`).
+- `export_user_data(db, user_id) -> {"entry": {...} | null}`: for the account data export.
+- `PERIODIC_JOBS`: `waitlist.send_confirmations` (60 s), `waitlist.purge_expired` (3600 s), `waitlist.retention` (daily).
 
 ## Events
-None published or consumed. Calls `staffaudit.api.record` from the staff routes.
+Consumes `user.age_checked` and `user.deleted` (`handlers.py`). Publishes none. Calls `staffaudit.api.record` from the staff routes.
 
 ## Not done / needs a human
 - Sender legal name, postal address and contact, the SMTP relay, and the lawyer's review of the waitlist section of

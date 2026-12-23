@@ -22,6 +22,12 @@ member), `closed`. A member reply reopens a closed ticket.
   `POST /queue/{id}/reply {body, status="waiting"}` (notifies the member, kind `support.reply`; for a signed-out
   ticket sends an email through `mailer.py`), `POST /queue/{id}/status {status}`.
 
+- Crash counts (`crashes.py`): `POST /crash {route, digest?}` (public, anonymous; 202, 422 when `route` is not a pattern
+  such as `/chats/[groupId]`, 429 after 10 a minute per network) is what the web app's error page sends;
+  `GET /crashes?days=7` (staff, audited) sums them. Kept: UTC day, route pattern, error digest and a number. Never an
+  address, message, user id or network. At most 200 different rows a day (the rest count as `/[...]`), deleted after
+  30 days (job `support.purge_crash_counts`). Anyone can send one, so read the numbers as a hint.
+
 ## api.py
 - `export_user_data(db, user_id)` (used by the account data export), `open_ticket_count(db, user_id)`.
 

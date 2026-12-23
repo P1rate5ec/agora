@@ -1674,6 +1674,28 @@
     "title": "CosignIn",
     "type": "object"
    },
+   "CrashIn": {
+    "properties": {
+     "digest": {
+      "default": "",
+      "maxLength": 40,
+      "pattern": "^[A-Za-z0-9_-]{0,40}$",
+      "title": "Digest",
+      "type": "string"
+     },
+     "route": {
+      "maxLength": 300,
+      "pattern": "^/$|^(/([a-z][a-z-]{0,30}|\\[([A-Za-z]{1,30}|\\.\\.\\.)\\])){1,8}$",
+      "title": "Route",
+      "type": "string"
+     }
+    },
+    "required": [
+     "route"
+    ],
+    "title": "CrashIn",
+    "type": "object"
+   },
    "CreateRoom": {
     "properties": {
      "audience": {
@@ -5671,6 +5693,26 @@
      "refresh_url"
     ],
     "title": "SellerAccountIn",
+    "type": "object"
+   },
+   "SendingIn": {
+    "properties": {
+     "held": {
+      "title": "Held",
+      "type": "boolean"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason",
+     "held"
+    ],
+    "title": "SendingIn",
     "type": "object"
    },
    "ShamirIn": {
@@ -13308,6 +13350,12 @@
        }
       ],
       "title": "Field Other"
+     },
+     "homepage": {
+      "default": "",
+      "maxLength": 2000,
+      "title": "Homepage",
+      "type": "string"
      },
      "lang": {
       "default": "en",
@@ -77795,6 +77843,113 @@
     ]
    }
   },
+  "/v1/support/crash": {
+   "post": {
+    "description": "The web app showed its error page. Anonymous on purpose: any sign-in sent along is ignored.",
+    "operationId": "crash_v1_support_crash_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CrashIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "202": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Crash V1 Support Crash Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Crash",
+    "tags": [
+     "support"
+    ]
+   }
+  },
+  "/v1/support/crashes": {
+   "get": {
+    "operationId": "crash_counts_v1_support_crashes_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 30,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Crash Counts V1 Support Crashes Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Crash Counts",
+    "tags": [
+     "support"
+    ]
+   }
+  },
   "/v1/support/queue": {
    "get": {
     "operationId": "staff_queue_v1_support_queue_get",
@@ -84179,6 +84334,68 @@
      }
     },
     "summary": "Admin Export",
+    "tags": [
+     "waitlist"
+    ]
+   }
+  },
+  "/v1/waitlist/admin/sending": {
+   "post": {
+    "description": "Hold the confirmation e-mails (sign-ups stay queued) or start them again.",
+    "operationId": "admin_sending_v1_waitlist_admin_sending_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SendingIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Admin Sending V1 Waitlist Admin Sending Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Admin Sending",
     "tags": [
      "waitlist"
     ]

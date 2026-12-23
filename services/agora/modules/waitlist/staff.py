@@ -3,15 +3,14 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from . import wording
-from .addresses import InvalidEmail, normalise_email
+from . import membership, sending, wording
 from .config import is_open, problems, real_email, waitlist_settings
 from .jobs import next_attempt_at
 from .models import WaitlistCounter, WaitlistEntry
-from .service import _bump, aware, unsubscribe_page_url
+from .service import aware, unsubscribe_page_url
 
 
 def summary(db: Session) -> dict[str, Any]:
@@ -35,14 +34,17 @@ def summary(db: Session) -> dict[str, Any]:
     retry = next_attempt_at(db)
     return {"open": is_open(s), "open_setting": bool(s.open), "problems": problems(s), "email": "real" if real_email(s) else "fake",
             "confirmed": sum(by_field.values()), "confirmed_by_field": by_field, "pending": pending,
+            "honeypot": counters.get("honeypot", 0), "confirmed_days": max(0, s.confirmed_days),  # 0 = kept
             "join_requests": counters.get("join_requests", 0),
-            "removed": {k: counters.get(k, 0) for k in ("unsubscribed", "expired", "send_failed", "send_refused", "erased")},
+            "removed": {k: counters.get(k, 0) for k in ("unsubscribed", "expired", "send_failed", "send_refused", "erased",
+                                                           "joined", "retired")},
             # Confirmation sending health (counts and times only; no address, no relay reply).
             "sending": {"deferred_total": counters.get("send_deferred", 0),
                         "consecutive_deferrals": counters.get("send_backoff", 0),
                         "maybe_sent_deleted": counters.get("send_failed", 0),
                         "refused_deleted": counters.get("send_refused", 0),
                         "in_flight": int(in_flight),
+                        "limits": sending.state(db, s=s),
                         "last_failure_at": max(failures).isoformat() if failures else None,  # type: ignore[type-var]
                         "next_attempt_at": retry.isoformat() if retry else None}}
 
@@ -60,12 +62,4 @@ def export(db: Session) -> list[dict[str, Any]]:
 
 def erase(db: Session, email: str) -> bool:
     """Delete an address on request (a non-member who lost the link). True when something was deleted."""
-    try:
-        address = normalise_email(email)
-    except InvalidEmail:
-        return False
-    n = db.execute(delete(WaitlistEntry).where(WaitlistEntry.email == address)
-                   .execution_options(synchronize_session=False)).rowcount or 0
-    db.flush()
-    _bump(db, "erased", n)
-    return bool(n)
+    return membership.remove(db, email, "erased")

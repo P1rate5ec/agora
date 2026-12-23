@@ -66,6 +66,19 @@
 	}
 }
 
+# The bare domain and www: what people type and what printed links say. A permanent redirect to the app host, path and
+# query kept, not a second proxy to it: sign-in return addresses, the API's allowed origins, the web app's own CSP and the
+# session (kept per origin in the browser) all name app.<domain>, so the same pages on two more hosts would look right
+# and then fail at sign-in. Search engines and link previews follow the redirect and credit one address.
+# Both names need a DNS record to this host (docs/RUNBOOK.md); without one Caddy keeps retrying their certificates and
+# the other sites are unaffected. The shared HSTS header says includeSubDomains: here that covers every name under DOMAIN,
+# so anything else served under it must have https too.
+{$DOMAIN}, www.{$DOMAIN} {
+	import access_log
+	import sec_headers
+	redir https://app.{$DOMAIN}{uri} permanent
+}
+
 app.{$DOMAIN} {
 	import access_log
 	import sec_headers

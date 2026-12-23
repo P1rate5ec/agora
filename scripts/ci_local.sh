@@ -295,6 +295,10 @@ job_compose() {
       -v "$ROOT/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy_image" \
       caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>"$LOGS/caddy-validate.log" \
       || { echo "infra/caddy/Caddyfile does not validate:"; tail -n 5 "$LOGS/caddy-validate.log"; return 1; }
+    # Every public host is served, the bare domain and www redirect to the app, headers and log rules everywhere.
+    docker run --rm -e DOMAIN=example.test -e ACME_EMAIL=ops@example.test -e MINIO_MASTODON_BUCKET=feed \
+      -v "$ROOT/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy_image" \
+      caddy adapt --config /etc/caddy/Caddyfile 2>/dev/null | python3 "$ROOT/infra/caddy/test/check_sites.py" || return 1
   fi
   # The chat engine's e-mail template override is mounted over the engine's own folder: it must come from the pinned
   # engine version (a set generated from another release can break e-mails).

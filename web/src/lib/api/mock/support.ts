@@ -54,6 +54,11 @@ export function supportMock(method: string, path: string, body: unknown, me: str
   const b = (body ?? {}) as Obj;
   const now = new Date().toISOString();
   const find = (id: string | undefined, staff: boolean) => tickets.find((t) => t.id === id && (staff || t.user_id === me));
+  if (method === "POST" && path === "/support/crash") return ok({ counted: true });
+  if (method === "GET" && path === "/support/crashes") {
+    const items = [{ route: "/chats/[groupId]", digest: "2338459871", count: 3, last_day: now.slice(0, 10) }, { route: "/home", digest: "", count: 1, last_day: now.slice(0, 10) }];
+    return ok({ since: now.slice(0, 10), days: Number(query.days ?? 7), total: 4, different: 2, items });
+  }
   if (method === "GET" && path === "/support/categories") {
     return ok({ categories: ["account", "security", "safety", "billing", "bug", "feature", "privacy", "other"],
       privacy_kinds: ["access", "correct", "delete", "withdraw_consent"], signed_out_categories: ["account"] });

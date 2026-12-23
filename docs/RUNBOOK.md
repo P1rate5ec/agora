@@ -49,7 +49,7 @@ been started, pulled or deployed, so every step is untested until someone runs i
 
 ## Prerequisites
 A Linux host with Docker (Compose v2), 8 GB RAM minimum for the full stack, a domain with wildcard or per-subdomain DNS
-(`app. api. id. chat. social. meet. media.` -> host), ports 80, 443, and UDP 10000 open, and SMTP credentials.
+(the bare domain and `www. app. api. id. chat. social. meet. media.` -> host), ports 80, 443, and UDP 10000 open, and SMTP credentials.
 See `docs/NEEDS_HUMAN.md`.
 
 ## Bring-up order
@@ -76,6 +76,12 @@ The `web` service needs `../web/Dockerfile` (owned by the web app).
 4. **Mastodon**: follow `infra/mastodon/README.md` (VAPID, `db:setup`, admin account, registrations closed, webhook, admin token).
 5. Put the bridge credentials into `.env` (`ZULIP_BOT_*`, `MASTODON_ADMIN_TOKEN`) and `docker compose up -d api`.
 6. Smoke test: sign up through `app.DOMAIN`, confirm the account module created Zulip and Mastodon users.
+
+## Search engines and shared links
+Nothing is indexed by default: every page says noindex. `AGORA_WEB_INDEXING=1` in `.env` (then recreate `web`) lets search
+engines list the landing, help, privacy, terms and rules pages and turns the sitemap on; all other pages stay noindex.
+Shared links show a title, a description and `web/public/share/agora-1200x630.png` either way. After a deploy check
+`curl -sI https://app.DOMAIN/ | grep -i x-robots-tag` (present = not indexed) and `curl -sI https://DOMAIN/` (301 to app.).
 
 ## Sign-in limits per address
 `id.DOMAIN` goes Caddy -> `engine-edge` (nginx, :8083) -> Keycloak. Keycloak locks an account after repeated wrong

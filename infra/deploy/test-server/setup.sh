@@ -53,9 +53,8 @@ for f in env/api-transitional.env env/worker-transitional.env; do
     k="${kv%%=*}"; if grep -q "^$k=" "$f"; then sed -i "s|^$k=.*|$kv|" "$f"; else echo "$kv" >>"$f"; fi
   done
 done
-# Caddyfile for this server: drop the ACME e-mail (optional for Let's Encrypt), send the bare domain to the app.
+# Caddyfile for this server: drop the ACME e-mail (optional for Let's Encrypt).
 grep -v 'email {\$ACME_EMAIL}' caddy/Caddyfile >deploy/test-server/Caddyfile.test
-printf '\n{$DOMAIN} {\n\tredir https://app.{$DOMAIN}{uri}\n}\n' >>deploy/test-server/Caddyfile.test
 echo "test-server .env ready for $domain"
 # Real secure analysis sandbox (compose.sandbox.yml): job keys, remote-executor settings, and the sandbox features off
 # the accepted-fakes list. Load the job image after exec-docker is up: deploy/test-server/sandbox-setup.sh image

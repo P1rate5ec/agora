@@ -2,7 +2,7 @@
 #   docker compose -f docker-compose.yml -f deploy/test-server/compose.base.yml --profile all up -d
 # - mailpit catches ALL engine and Keycloak mail; nothing leaves the server. UI only on the host's 127.0.0.1:8025
 #   (reach it over an SSH tunnel). Not for production.
-# - Caddy reads the generated Caddyfile.test (setup.sh): no ACME e-mail, plus the bare DOMAIN redirecting to app.DOMAIN.
+# - Caddy reads the generated Caddyfile.test (setup.sh): the shared one without the ACME e-mail.
 services:
   mailpit:
     image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d

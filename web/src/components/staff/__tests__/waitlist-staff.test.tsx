@@ -66,3 +66,19 @@ describe("WaitlistStaff", () => {
     expect(document.body.textContent).not.toMatch(/403/);
   });
 });
+
+describe("confirmation e-mails", () => {
+  it("shows the limits, holds with a reason, and starts again", async () => {
+    const spy = vi.spyOn(waitlistAdmin, "setHeld");
+    render(<WaitlistStaff />);
+    expect(within(await screen.findByRole("list", { name: "Sending" })).getByText("4 of 300")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Hold e-mails" }));
+    const sheet = await screen.findByRole("dialog");
+    await userEvent.type(within(sheet).getByRole("textbox"), "Someone feeds us lists");
+    await userEvent.click(within(sheet).getByRole("button", { name: "Hold e-mails" }));
+    expect(await screen.findByText(/Staff put them on hold/)).toBeInTheDocument();
+    expect(spy).toHaveBeenCalledWith(true, "Someone feeds us lists");
+    expect(screen.getByText("Paused")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Start sending again" })).toBeInTheDocument();
+  });
+});
