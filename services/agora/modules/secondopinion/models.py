@@ -57,6 +57,8 @@ class Escalation(Base, IdMixin, TimestampMixin):
     # none | needs_human_approval | authorized | deal_created | release_requested | released | disputed
     payment_state: Mapped[str] = mapped_column(String(24), default="none")
     deal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # passport spend reservation held for an agent-initiated paid answer; cleared when it is given back
+    spend_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     review_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     accepted: Mapped[bool | None] = mapped_column(Boolean, nullable=True)

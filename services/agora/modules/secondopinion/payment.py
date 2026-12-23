@@ -17,13 +17,22 @@ def paid_enabled() -> bool:
     return os.environ.get(PAID_FLAG, "0") == "1"
 
 
-def authorize_agent_spend(db: Session, esc: Escalation) -> bool:
-    """True only if the agent's passport allowance covers the price. Missing module or any error -> False (human approves)."""
-    if not esc.agent_id:
-        return False
+def _passport():
     try:
         from agora.modules.passport import api as passport  # type: ignore[import-not-found]
     except Exception:  # noqa: BLE001
+        return None
+    return passport
+
+
+def authorize_agent_spend(db: Session, esc: Escalation) -> bool:
+    """True only if the agent's passport allowance covers the price. Missing module or any error -> False (human approves).
+
+    On success the reservation id is kept on the escalation so it can be given back (`release_reservation`)."""
+    if not esc.agent_id:
+        return False
+    passport = _passport()
+    if passport is None:
         return False
     fn = getattr(passport, "authorize_spend", None)
     if fn is None:
@@ -37,8 +46,34 @@ def authorize_agent_spend(db: Session, esc: Escalation) -> bool:
         log.exception("passport.authorize_spend failed")
         return False
     if isinstance(res, dict):
-        return bool(res.get("allowed") or res.get("authorized") or res.get("ok"))
+        ok = bool(res.get("allowed") or res.get("authorized") or res.get("ok"))
+        if ok and res.get("spend_id"):
+            esc.spend_id = str(res["spend_id"])[:64]
+        return ok
     return bool(res)
+
+
+def release_reservation(db: Session, esc: Escalation, why: str) -> bool:
+    """Give an agent's reserved spend back to its allowance windows when the answer will not be paid for (cancelled,
+    expired, no-show, rejected, refunded). Idempotent: the id is cleared, and passport ignores a second release.
+    True when a reservation was actually given back."""
+    spend_id = esc.spend_id
+    if not spend_id:
+        return False
+    esc.spend_id = None
+    passport = _passport()
+    fn = getattr(passport, "release_spend", None) if passport is not None else None
+    if fn is None:
+        log.warning("passport.release_spend unavailable: the reservation stays until passport can release it")
+        return False
+    try:
+        out = bool(fn(db, spend_id))
+    except Exception:
+        log.exception("passport.release_spend failed")
+        return False
+    if out:
+        log.info("secondopinion: spend reservation released (%s)", why)
+    return out
 
 
 def create_deal(db: Session, esc: Escalation) -> str | None:
