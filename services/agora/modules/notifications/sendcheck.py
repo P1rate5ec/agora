@@ -5,6 +5,7 @@ A row can wait in the outbox (quiet hours, retries, the worker's interval). When
 - the recipient may no longer be reached (banned, deactivated, deleted, age-held, never checked),
 - the person who caused it (`actor_id`, stored with the row) may no longer be reached, or a block now stands between
   them and the recipient.
+- it is the notice about new people who fit, and the member turned that notice off since.
 Any of these drops the row: status "dropped", never sent, never retried. Security notices about the account itself
 (`security.*`) are exempt: they are about the recipient's own account and must arrive."""
 from __future__ import annotations
@@ -21,6 +22,7 @@ log = logging.getLogger("agora.notifications")
 
 # Data keys that name the person who caused a notification, beyond actors.ACTOR_KEYS (which are also shown).
 SUBJECT_KEYS: dict[str, str] = {"matching.collision": "user_id"}
+NEW_FIT = "matching.new_fit"
 GENERIC_KEYS = ("actor_id", "actor_user_id", "from_user_id", "sender_id")
 
 
@@ -47,6 +49,11 @@ def drop_reason(db: Session, user_id: str, kind: str, actor_id: str | None = Non
         return None
     if hidden.kind_hidden(kind):
         return "module_off"
+    if kind == NEW_FIT:  # the member can turn this one off where they turned it on, outside the notification settings
+        from agora.modules.matching.api import new_fit_wanted
+
+        if not new_fit_wanted(db, user_id):
+            return "turned_off"
     mod = _mod()
     if not mod.is_reachable(db, user_id):
         return "recipient"

@@ -12,6 +12,7 @@ from agora.core.db import cosine
 from . import answers as _answers
 from . import exposure as _exposure
 from . import fingerprint as _fp
+from . import newfit as _newfit
 from . import recognition as _recognition
 from . import service as _service
 from .models import Collision, CollisionOptIn, Exposure, Fingerprint, Outcome, Saved
@@ -55,7 +56,8 @@ def reindex_stale(db: Session, limit: int = 200) -> dict:
     return {"reindexed": len(rows)}
 
 
-PERIODIC_JOBS = [("matching.reindex_stale", reindex_stale, 600), ("matching.exposure_purge", _exposure.purge, 86400)]
+PERIODIC_JOBS = [("matching.reindex_stale", reindex_stale, 600), ("matching.exposure_purge", _exposure.purge, 86400),
+                 ("matching.new_fit", _newfit.run, 3600)]
 
 
 def fields_of(db: Session, user_id: str) -> set[str]:
@@ -67,6 +69,11 @@ def recognised_by_coauthors(db: Session, user_id: str) -> bool:
     """False when the member opted out of being recognised by co-authors: another module must then not tell anyone
     that they share a co-author or a paper with this member (recognition.py)."""
     return not _recognition.opted_out(db, user_id)
+
+
+def new_fit_wanted(db: Session, user_id: str) -> bool:
+    """Is the notice about new people who fit on for this member now? Notifications asks again before it sends one."""
+    return _newfit.wanted(db, user_id)
 
 
 def coauthor_conflict(db: Session, candidate_id: str, other_ids: Iterable[str], label: str) -> str | None:
@@ -112,6 +119,9 @@ def export_user_data(db: Session, user_id: str) -> dict:
             k: getattr(fp, k) for k in
             ("fields", "methods", "topics", "keywords", "goals", "languages", "career_stage", "n_works")
         },
+        # When there was first enough in the profile to match on, and the member's own "new people" notice.
+        "profile_ready_since": fp.ready_at.isoformat() if fp is not None and fp.ready_at else None,
+        "new_fit_notice": _newfit.export_for(db, user_id),
         "outcomes": [{"other_id": o.other_id, "kind": o.kind, "at": o.created_at.isoformat()} for o in outcomes],
         "saved": [s.other_id for s in saved],
         "collision_opt_in": bool(optin and optin.opted_in),
@@ -131,4 +141,5 @@ def delete_user_data(db: Session, user_id: str) -> None:
     _exposure.delete_for(db, user_id)
     _answers.delete_for(db, user_id)
     _recognition.delete_for(db, user_id)
+    _newfit.delete_for(db, user_id)
     db.flush()

@@ -1,7 +1,7 @@
 """HTTP routes, mounted under /v1/matching."""
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 
-from . import answers, colleagues, collision, recognition, service
+from . import answers, colleagues, collision, emptystate, newfit, recognition, service
 
 router = APIRouter(prefix="/matching", tags=["matching"])
 
@@ -22,7 +22,26 @@ Anyone = Annotated[Principal, Depends(get_principal)]
 def get_suggestions(
     p: Anyone, db: DB, limit: Annotated[int, Query(ge=1, le=50)] = 10
 ) -> dict:
-    return {"items": service.suggestions(db, p.user_id, limit=limit)}
+    items = service.suggestions(db, p.user_id, limit=limit)
+    newfit.seen(db, p.user_id)  # no news about people who could be seen here (only when the member wants the notice)
+    return {"items": items}
+
+
+@router.get("/empty-state")
+def get_empty_state(p: Human, db: DB, lang: Literal["en", "fr"] = "en") -> dict:
+    """Why the member's list is empty and what they can do next, in words both apps show (emptystate.py)."""
+    return emptystate.describe(db, p.user_id, lang)
+
+
+@router.get("/new-fit")
+def get_new_fit(p: Anyone, db: DB) -> dict:
+    """The member's own choice: tell them when new people fit (newfit.py); `{enabled: false}` when not offered."""
+    return newfit.view(db, p.user_id)
+
+
+@router.put("/new-fit")
+def put_new_fit(body: newfit.NewFitIn, p: Human, db: DB) -> dict:
+    return newfit.save(db, p.user_id, body.wanted)
 
 
 @router.get("/colleagues")
@@ -77,6 +96,13 @@ def unskip_suggestion(user_id: str, p: Human, db: DB) -> dict:
     """Undo skip. Always `{ok: true, skipped: false}` (idempotent; the other person is never told)."""
     service.unskip(db, p.user_id, user_id)
     return {"ok": True, "skipped": False}
+
+
+@router.delete("/skips")
+def unskip_everyone(p: Human, db: DB) -> dict:
+    """Undo every skip that still counts. `restored`: how many people the member had skipped (their own count; not all
+    of them can necessarily be suggested again, and nobody is told)."""
+    return {"ok": True, "restored": service.unskip_all(db, p.user_id)}
 
 
 @router.get("/saved")
