@@ -84,16 +84,20 @@ future route of that kind must use it (code review rule).
   The request id is kept for correlation.
 - Caddy: one shared `access_log` snippet on every site: drops remote/client IP, port, all headers, TLS details and
   user id; replaces ids and the query string in the URI with `:id`; file `/data/logs/access.log` (caddy-data volume),
-  rolled at 50 MiB, rolled files deleted after 14 days (`roll_keep_for 336h`, `roll_keep 14`).
-  Checked with `caddy validate` on the pinned image (`scripts/ci_local.sh compose`).
-- **Retention: 14 days** for proxy access logs. Because Caddy rolls by size only, the host should also delete or
-  truncate the live file daily when older than 14 days, e.g. a cron entry
-  `find /var/lib/docker/volumes/*caddy-data/_data/logs -name 'access*.log*' -mtime +14 -delete` (or use
-  docker log rotation if logs are moved to stdout).
+  rolled every midnight (UTC) and at 50 MiB, rolled files deleted 12 days later (`roll_at 00:00`, `roll_keep_for 288h`,
+  `roll_keep 14`). Checked with `caddy validate` (`scripts/ci_local.sh compose`) and run in `scripts/ci_local.sh edge`.
+- engine-edge nginx: no access log for chat, feed or sign-in; the sign-in edge writes one line per refused request with
+  the time and the budget's name only, and no error log (nginx error lines carry the client address).
+- **Retention: 14 days** for proxy access logs: up to a day of lines in a file, 12 days, up to a day until the next
+  deletion. Caddy does this alone while it runs. The host also runs `infra/caddy/log-cleanup.sh` daily
+  (`infra/caddy/systemd/agora-log-cleanup.timer`, install steps in docs/RUNBOOK.md) for what Caddy leaves: rolled files
+  named by an older Caddy, and a live file while Caddy is stopped or has had no visitor since a restart. The script only
+  touches `access*.log` and `access*.log.gz` directly in the `logs` folder of the caddy-data volume (test:
+  `infra/caddy/test/log-cleanup-test.sh`). The volume backup leaves that folder out, so backups keep no access logs.
 
 **Recommended (outside this lane's paths):** add `--no-access-log` to the uvicorn command in `services/Dockerfile`
 (the app's own redacted line is enough); call `agora.core.http.install_log_redaction()` from `agora/worker.py` and the
-neutralground executor after `logging.basicConfig`; apply the same rules to engine-edge nginx, Keycloak, Zulip and
+neutralground executor after `logging.basicConfig`; apply the same rules to Keycloak, Zulip and
 Mastodon logs (they log client IPs by default) and to `docker` json-file log rotation (`max-size`, `max-file`).
 
 ## 4. Follow-up: member ids in URL paths
