@@ -34,6 +34,15 @@ abstract class TokenProvider extends ChangeNotifier {
   /// vault key (server: vault/reauth.py). Default: same as [signIn].
   Future<void> signInAgain() => signIn();
 
+  /// Whether [runSetUp] works here (a browser sign-in is configured).
+  bool get canRunSetUp => false;
+
+  /// Opens the sign-in server's own page for one set-up step ([kcAction], given by
+  /// `GET /v1/security/setup/{method}`) in the system browser and comes back signed in, with a new
+  /// token. The app never sees a password, a code or a key. True when the step was finished, false when
+  /// the member backed out of it. Throws [SignInCancelled] when they closed the browser.
+  Future<bool> runSetUp(String kcAction) => throw UnsupportedError('no browser sign-in');
+
   Future<void> signOut() async {}
 }
 
@@ -56,7 +65,8 @@ class DevTokenProvider extends TokenProvider {
 
 /// Tokens returned by Keycloak's token endpoint.
 class OidcTokens {
-  const OidcTokens({required this.accessToken, this.refreshToken, this.idToken, this.expiresAt});
+  const OidcTokens({required this.accessToken, this.refreshToken, this.idToken, this.expiresAt,
+    this.actionStatus});
 
   factory OidcTokens.fromJson(Map<String, Object?> json, DateTime now) {
     final expiresIn = json['expires_in'];
@@ -73,6 +83,9 @@ class OidcTokens {
   final String? refreshToken;
   final String? idToken;
   final DateTime? expiresAt;
+
+  /// `kc_action_status` of a set-up step (`success` or `cancelled`); never stored.
+  final String? actionStatus;
 
   /// Storage form (absolute expiry, not `expires_in`).
   Map<String, Object?> toJson() => {
@@ -176,6 +189,19 @@ class KeycloakTokenProvider extends TokenProvider {
     if (b == null) throw StateError('no OIDC browser configured');
     await _set(await b.authorize(issuer: issuer, clientId: clientId,
       redirectUri: redirectUri, scopes: scopes, freshLogin: true));
+  }
+
+  @override
+  bool get canRunSetUp => browser != null;
+
+  @override
+  Future<bool> runSetUp(String kcAction) async {
+    final b = browser;
+    if (b == null) throw StateError('no OIDC browser configured');
+    final t = await b.authorize(issuer: issuer, clientId: clientId,
+      redirectUri: redirectUri, scopes: scopes, kcAction: kcAction);
+    await _set(t);
+    return t.actionStatus == null || t.actionStatus == 'success';
   }
 
   @override

@@ -1,6 +1,8 @@
+import 'account_controls.dart';
 import 'agora_models.dart';
 import 'care.dart';
 import 'feed_models.dart';
+import 'group_admin.dart';
 import 'json_http.dart';
 import 'mvp_models.dart';
 import 'questions.dart';
@@ -20,6 +22,12 @@ class AgoraClient {
 
   /// Search, safety, sessions, support and group discovery (api/care.dart).
   late final CareClient care = CareClient(http);
+
+  /// Sign-in methods, privacy switches, quiet people, contact and delivery settings (api/account_controls.dart).
+  late final AccountControlsClient controls = AccountControlsClient(http);
+
+  /// Running a group: members, join requests, links, settings (api/group_admin.dart).
+  late final GroupAdminClient groupAdmin = GroupAdminClient(http);
 
   // ---- account ----------------------------------------------------------
 
@@ -156,7 +164,11 @@ class AgoraClient {
   Future<int> unreadCount() async =>
     integer(obj(await http.get('$_v/notifications/unread-count'))['unread_count']);
 
-  Future<void> markRead(String id) => http.post('$_v/notifications/$id/read');
+  /// Marks it read and returns it whole (`data` says what it is about), or null from an older server.
+  Future<AgoraNotification?> markRead(String id) async {
+    final j = await http.post('$_v/notifications/${Uri.encodeComponent(id)}/read');
+    return j is Map && j['id'] != null ? AgoraNotification.fromJson(obj(j)) : null;
+  }
 
   Future<void> markAllRead() => http.post('$_v/notifications/read-all');
 
@@ -202,7 +214,9 @@ class AgoraClient {
 
   /// Admins only. `policy` is one of [groupAiPolicies].
   Future<void> setGroupAiPolicy(String id, String policy) =>
-    http.put('$_v/groups/$id/ai-policy', body: {'ai_policy': policy});
+    http.put('$_v/groups/$id/ai-policy', body: {'ai_policy': policy,
+      // The server wants "AI may post" confirmed; the screen asks first (groups/router.py).
+      if (policy == 'post') 'confirm_post': true});
 
   Future<List<GroupBot>> groupBots(String groupId) async =>
     [for (final b in objList(await http.get('$_v/bots/groups/$groupId'))) GroupBot.fromJson(b)];

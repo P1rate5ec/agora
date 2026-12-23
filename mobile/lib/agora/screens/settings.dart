@@ -4,17 +4,24 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
-import '../api/agora_models.dart';
 import '../api/mvp_models.dart';
 import '../auth/device_wipe.dart';
+import '../auth/reauth.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import 'about.dart';
+import 'notification_settings.dart';
 import 'policy.dart';
+import 'privacy.dart';
 import 'safety.dart';
+import 'security.dart';
 import 'support.dart';
 import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
+import '../widgets/parts.dart';
+
+export 'notification_settings.dart' show NotificationPrefsScreen;
+export 'privacy.dart' show VisibilityScreen, fieldLabel;
 
 /// Settings: per-field visibility, AI opt-in, notification preferences,
 /// data export, delete account, sign out, policy and About.
@@ -30,15 +37,22 @@ class SettingsScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(children: [
+        ListTile(key: const Key('privacy'), leading: const AgoraGlyph('conceal'), title: const Text('Privacy'),
+          subtitle: const Text('Who can find you, and what they see of your activity'),
+          onTap: () => _go(context, const PrivacyScreen())),
         ListTile(leading: const AgoraGlyph('private'), title: const Text('Profile visibility'),
           subtitle: const Text('Who sees each field'), onTap: () => _go(context, const VisibilityScreen())),
         ListTile(leading: const AgoraGlyph('know'), title: const Text('AI features'),
           subtitle: const Text('Opt in or out'), onTap: () => _go(context, const AiSettingsScreen())),
         ListTile(leading: const AgoraGlyph('bell'), title: const Text('Notifications'),
+          subtitle: const Text('What reaches you, quiet hours, pause and e-mail'),
           onTap: () => _go(context, const NotificationPrefsScreen())),
         ListTile(key: const Key('safety'), leading: const AgoraGlyph('block'), title: const Text('Safety'),
-          subtitle: const Text('Blocked people, muted words, your reports and appeals'),
+          subtitle: const Text('Who can reach you, blocked and muted people, muted words, your reports'),
           onTap: () => _go(context, const SafetyScreen())),
+        ListTile(key: const Key('security'), leading: const AgoraGlyph('protect'), title: const Text('Security'),
+          subtitle: const Text('Password, two-step sign-in, passkeys and recovery codes'),
+          onTap: () => _go(context, const SecurityScreen())),
         ListTile(key: const Key('sessions'), leading: const AgoraGlyph('key'),
           title: const Text('Where you are signed in'),
           subtitle: const Text('See your sessions and end any you do not recognise'),
@@ -48,6 +62,10 @@ class SettingsScreen extends StatelessWidget {
           title: const Text('Export my data'),
           subtitle: const Text('A copy of everything Agora holds about you, as a file'),
           onTap: () => exportMyData(context, s)),
+        ListTile(key: const Key('take-a-break'), leading: const AgoraGlyph('quiet'),
+          title: const Text('Take a break'),
+          subtitle: const Text('Hide your account without deleting anything'),
+          onTap: () => confirmTakeABreak(context)),
         ListTile(leading: const AgoraGlyph('erase'), title: const Text('Delete my account'),
           textColor: Theme.of(context).colorScheme.error, iconColor: Theme.of(context).colorScheme.error,
           onTap: () => confirmDeleteAccount(context)),
@@ -87,7 +105,9 @@ Future<void> exportMyData(BuildContext context, AgoraServices s) async {
   final box = context.findRenderObject() as RenderBox?;
   final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
   try {
-    final data = await s.agora.exportMyData();
+    // The server wants a recent sign-in for this (account/router.py): ask, sign in in the browser, go on.
+    final data = await withRecentSignIn(context, s.agora.exportMyData, why: 'download all your data');
+    if (data == null) return;
     final bytes = utf8.encode(const JsonEncoder.withIndent('  ').convert(data));
     final day = DateTime.now().toIso8601String().substring(0, 10);
     final name = 'agora-export-$day.json';
@@ -151,6 +171,21 @@ const deleteAccountText = 'Your account is switched off now: nobody can see your
   'To change your mind, sign in again before then and choose Keep my account. '
   'Export your data first if you want a copy.';
 
+const takeABreakText = 'Nobody can find your profile or contact you while you are away, and you are signed out. '
+  'Nothing is deleted. Come back whenever you like: sign in again and choose Switch my account back on.';
+
+/// "Take a break": the server hides the account until the member returns; the phone signs out and keeps the
+/// vault key, as for a normal sign-out.
+Future<void> confirmTakeABreak(BuildContext context) async {
+  final s = AgoraScope.of(context);
+  final nav = Navigator.of(context);
+  final done = await confirmAndRun(context, title: 'Take a break?', body: takeABreakText,
+    action: 'Hide my account', run: s.agora.controls.deactivate);
+  if (!done) return;
+  await signOutAndWipe(s);
+  if (nav.mounted) nav.popUntil((r) => r.isFirst);
+}
+
 /// Asks once, then the server switches the account off and schedules its
 /// deletion (30 days; account/lifecycle.py). The phone signs out but KEEPS the
 /// vault key: if the member keeps the account, the vault must still open.
@@ -172,42 +207,6 @@ Future<void> confirmDeleteAccount(BuildContext context) async {
     if (nav.mounted) nav.popUntil((r) => r.isFirst);
   } catch (e) {
     if (context.mounted) showAgoraError(context, e, doing: 'delete your account');
-  }
-}
-
-String fieldLabel(String f) => f.replaceAll('_', ' ').replaceFirstMapped(
-  RegExp('^.'), (m) => m[0]!.toUpperCase());
-
-class VisibilityScreen extends StatelessWidget {
-  const VisibilityScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final api = AgoraScope.of(context).agora;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Profile visibility')),
-      body: AgoraLoader<AgoraProfile>(
-        load: api.myProfile,
-        builder: (context, p, reload) => ListView(children: [
-          const Padding(padding: EdgeInsets.all(16), child: Text(
-            'Public: anyone. Followers: people who follow you. Matches: people you are connected with. '
-            'Private: only you.')),
-          for (final f in profileContentFields) ListTile(
-            title: Text(fieldLabel(f)),
-            trailing: DropdownButton<String>(
-              key: Key('vis-$f'),
-              value: visibilityLevels.contains(p.visibility[f]) ? p.visibility[f] : 'private',
-              items: [for (final l in visibilityLevels) DropdownMenuItem(value: l, child: Text(l))],
-              onChanged: (l) async {
-                if (l == null) return;
-                try {
-                  await api.setVisibility({f: l});
-                } catch (e) {
-                  if (context.mounted) showAgoraError(context, e);
-                }
-                await reload();
-              })),
-        ])));
   }
 }
 
@@ -243,69 +242,6 @@ class AiSettingsScreen extends StatelessWidget {
             SwitchListTile(value: st.allowRooms,
               title: const Text('Let my agent take part in agent rooms'),
               onChanged: (v) => set(() => api.updateAgentSettings(allowRooms: v))),
-          ]);
-        }));
-  }
-}
-
-/// Kinds shown on the phone; the server also accepts finer kinds and `*`.
-const _prefKinds = {
-  '*': 'Everything (default)',
-  'chat': 'Chat messages',
-  'request': 'Requests and interviews',
-  'feed': 'Feed (likes, replies, follows)',
-  'group': 'Groups',
-};
-
-class NotificationPrefsScreen extends StatelessWidget {
-  const NotificationPrefsScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final api = AgoraScope.of(context).agora;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Notifications')),
-      body: AgoraLoader<NotificationPrefs>(
-        load: api.notificationPrefs,
-        builder: (context, prefs, reload) {
-          Future<void> save(Future<void> Function() call) async {
-            try {
-              await call();
-            } catch (e) {
-              if (context.mounted) showAgoraError(context, e);
-            }
-            await reload();
-          }
-          return ListView(children: [
-            // Honest about this phone: without a push registration only the in-app list works.
-            if (AgoraScope.of(context).push.registeredToken == null) const Padding(
-              key: Key('push-not-set-up'), padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Text('Push notifications are not set up on this phone yet. '
-                'Your alerts still appear in the Alerts tab.')),
-            for (final e in _prefKinds.entries) ...[
-              ListTile(title: Text(e.value)),
-              SwitchListTile(key: Key('push-${e.key}'), dense: true, title: const Text('Push'),
-                value: prefs.kind(e.key).push,
-                onChanged: (v) => save(() => api.updateNotificationPrefs(
-                  kinds: {e.key: prefs.kind(e.key).copyWith(push: v)}))),
-              SwitchListTile(dense: true, title: const Text('In the app'),
-                value: prefs.kind(e.key).inApp,
-                onChanged: (v) => save(() => api.updateNotificationPrefs(
-                  kinds: {e.key: prefs.kind(e.key).copyWith(inApp: v)}))),
-            ],
-            const Divider(),
-            SwitchListTile(value: prefs.pushIncludeBody,
-              title: const Text('Show previews in push notifications'),
-              subtitle: const Text('Names and message text. Off: only "New message on Agora" goes through Apple/Google'),
-              onChanged: (v) => save(() => api.updateNotificationPrefs(pushIncludeBody: v))),
-            ListTile(title: const Text('Quiet hours'),
-              subtitle: Text(prefs.quietStart == null ? 'Off'
-                : '${prefs.quietStart} to ${prefs.quietEnd}'),
-              trailing: prefs.quietStart == null
-                ? TextButton(child: const Text('22:00 to 07:00'), onPressed: () => save(() =>
-                    api.updateNotificationPrefs(quietStart: '22:00', quietEnd: '07:00')))
-                : TextButton(child: const Text('Turn off'), onPressed: () => save(() =>
-                    api.updateNotificationPrefs(clearQuiet: true)))),
           ]);
         }));
   }

@@ -19,6 +19,10 @@ import 'fake_http.dart';
 class FakeBrowser implements OidcBrowser {
   int authorizeCalls = 0;
   bool? lastFreshLogin;
+  String? lastKcAction;
+
+  /// The member closes the browser.
+  bool cancel = false;
   int endCalls = 0;
   String? endedIdToken;
   List<String>? scopes;
@@ -27,8 +31,11 @@ class FakeBrowser implements OidcBrowser {
 
   @override
   Future<OidcTokens> authorize({required String issuer, required String clientId,
-      required String redirectUri, required List<String> scopes, bool freshLogin = false}) async {
+      required String redirectUri, required List<String> scopes, bool freshLogin = false,
+      String? kcAction}) async {
     authorizeCalls++;
+    lastKcAction = kcAction;
+    if (cancel) throw const SignInCancelled();
     lastFreshLogin = freshLogin;
     this.scopes = scopes;
     return result;
@@ -69,6 +76,31 @@ void main() {
     store = MemoryTokenStore();
     browser = FakeBrowser();
     now = DateTime(2026, 12, 5, 10);
+  });
+
+  test('a set-up step runs in the browser with its action, keeps the new tokens and says how it ended', () async {
+    final kc = provider();
+    await kc.signIn();
+    check(browser.lastKcAction).isNull();
+    browser.result = OidcTokens(accessToken: 'a2', refreshToken: 'r2', idToken: 'id2',
+      expiresAt: DateTime(2026, 12, 5, 12), actionStatus: 'success');
+    check(kc.canRunSetUp).isTrue();
+    check(await kc.runSetUp('CONFIGURE_TOTP')).isTrue();
+    check(browser.lastKcAction).equals('CONFIGURE_TOTP');
+    check(await kc.accessToken()).equals('a2');
+    check(store.values[KeycloakTokenProvider.storeKey]!).not((s) => s.contains('success'));
+    browser.result = OidcTokens(accessToken: 'a3', expiresAt: DateTime(2026, 12, 5, 12), actionStatus: 'cancelled');
+    check(await kc.runSetUp('CONFIGURE_TOTP')).isFalse();
+    browser.cancel = true;
+    await check(kc.runSetUp('CONFIGURE_TOTP')).throws<SignInCancelled>();
+    check(await kc.accessToken()).equals('a3'); // closing the browser keeps the member signed in
+  });
+
+  test('the sign-in request carries only what was asked for', () {
+    check(AppAuthBrowser.authorizeParameters()).isNull();
+    check(AppAuthBrowser.authorizeParameters(kcAction: 'UPDATE_PASSWORD')).isNotNull()
+      .deepEquals({'kc_action': 'UPDATE_PASSWORD'});
+    check(AppAuthBrowser.authorizeParameters(freshLogin: true)).isNotNull().deepEquals({'max_age': '0'});
   });
 
   test('signIn uses the browser, persists tokens, restore reads them back', () async {

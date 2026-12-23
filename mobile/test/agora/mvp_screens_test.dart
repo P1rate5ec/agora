@@ -102,7 +102,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('vis-bio')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('matches').last);
+    await tester.tap(find.text('Connections').last);
     await tester.pumpAndSettle();
     check(fake.lastBody('PATCH /v1/profile/me')).deepEquals({'visibility': {'bio': 'matches'}});
   });

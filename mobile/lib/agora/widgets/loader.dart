@@ -31,8 +31,9 @@ class _AgoraLoaderState<T> extends State<AgoraLoader<T>> {
     return FutureBuilder<T>(
       future: _future,
       builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+        // A reload keeps what is on the screen (and its scroll place) until the new answer is in.
+        if (snap.connectionState != ConnectionState.done && !snap.hasData) {
+          return const Center(child: CircularProgressIndicator(semanticsLabel: 'Loading'));
         }
         if (snap.hasError) {
           return AgoraErrorState(error: snap.error!, onRetry: _reload);
