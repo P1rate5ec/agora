@@ -16,7 +16,7 @@ beforeEach(() => { setMockMode(true); resetMock(); clearQueryCache(); setSession
 afterEach(() => { vi.restoreAllMocks(); });
 
 const ON = { enabled: true, offers: [], wants: [], limits: { items: 8, length: 80 } };
-const PART = "Matching questions (optional)";
+const PART = "Better matches (optional)";
 const steps = () => within(screen.getByRole("navigation", { name: "Onboarding parts" })).getAllByRole("listitem");
 
 async function toMatchPart(user: ReturnType<typeof userEvent.setup>) {

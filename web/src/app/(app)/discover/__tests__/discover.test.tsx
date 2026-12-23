@@ -286,7 +286,7 @@ describe("Discover suggestions", () => {
     await waitFor(() => expect(offers).toHaveValue("flow cytometry"));
     expect(screen.queryByText("How much does each one matter?")).toBeNull(); // no wishes yet
     for (const box of screen.getAllByRole("combobox", { name: /Who is this for/ })) {
-      expect(box).toHaveTextContent("Use for matching only (nobody sees it)"); // nobody sees an answer unless the member says so
+      expect(box).toHaveTextContent("Matching only, never shown"); // nobody sees an answer unless the member says so
     }
     await user.type(screen.getByLabelText("What are you looking for?"), "beam time{enter} cryostat {enter}Beam  time");
     await user.click(within(screen.getByRole("radiogroup", { name: "How much does this matter: cryostat" })).getByRole("radio", { name: "A lot" }));
@@ -295,7 +295,7 @@ describe("Discover suggestions", () => {
     fireEvent.change(far, { target: { value: "5" } });
     expect(far).toHaveAttribute("aria-valuetext", "As far from my field as possible");
     await user.click(screen.getByRole("combobox", { name: /Who is this for\?\s*\(What are you looking for/ }));
-    await user.click(await screen.findByRole("option", { name: "Use for matching and show on my match cards" }));
+    await user.click(await screen.findByRole("option", { name: "Also shown on my match cards" }));
     await user.click(screen.getByRole("button", { name: "Save answers" }));
     expect(await screen.findByText("this text is not allowed")).toHaveAttribute("role", "alert");
     await user.click(screen.getByRole("button", { name: "Save answers" }));
