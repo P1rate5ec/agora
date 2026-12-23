@@ -9,6 +9,7 @@ import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import 'group_limit.dart';
 import 'group_links.dart';
 import 'group_members.dart';
 import 'group_requests.dart';
@@ -66,6 +67,8 @@ class ManageGroupScreen extends StatelessWidget {
             row('details', 'write', 'Name and description', g.name, () => go(EditGroupScreen(group: g))),
             row('visibility', 'private', 'Who can find this group', g.isPublic ? 'Public' : 'Private',
               () => go(GroupVisibilityScreen(group: g))),
+            if (g.maxMembers case final most?) row('limit', 'group', 'Member limit', 'Up to $most members',
+              () => go(GroupLimitScreen(group: g))),
             if (agentsOn) row('ai', 'machine', 'AI policy', groupAiPolicies[g.aiPolicy] ?? g.aiPolicy,
               () => chooseAiPolicy(context, g, reload)),
             const SectionTitle('Danger zone'),

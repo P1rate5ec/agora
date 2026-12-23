@@ -359,7 +359,8 @@ class NotificationPage {
 class AgoraGroup {
   const AgoraGroup({required this.id, required this.name, this.description = '',
     this.kind = 'study', this.aiPolicy = 'post', this.status = 'active',
-    this.memberCount = 0, this.myRole, this.sizeNote, this.visibility = 'private', this.chatChannelId});
+    this.memberCount = 0, this.myRole, this.sizeNote, this.visibility = 'private', this.chatChannelId,
+    this.maxMembers});
 
   factory AgoraGroup.fromJson(Json j) => AgoraGroup(
     id: str(j['id']),
@@ -373,6 +374,7 @@ class AgoraGroup {
     sizeNote: strOrNull(j['size_note']),
     visibility: str(j['visibility'], 'private'),
     chatChannelId: strOrNull(j['chat_channel_id']),
+    maxMembers: j['max_members'] == null ? null : integer(j['max_members']),
   );
 
   final String id;
@@ -390,6 +392,9 @@ class AgoraGroup {
 
   /// The group's chat, as a conversation id; null while it is still being set up.
   final String? chatChannelId;
+
+  /// How many people it takes; null from a server that does not say.
+  final int? maxMembers;
 
   bool get isAdmin => myRole == 'admin' || myRole == 'owner';
   bool get isPublic => visibility == 'public';

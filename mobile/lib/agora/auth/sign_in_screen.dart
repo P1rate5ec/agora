@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../screens/contact_signed_out.dart';
 import '../services.dart';
 import '../widgets/agora_mark.dart';
 import '../widgets/errors.dart';
@@ -35,7 +36,7 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(body: SafeArea(child: Center(child: Padding(
+  Widget build(BuildContext context) => Scaffold(body: SafeArea(child: Center(child: SingleChildScrollView(
     padding: const EdgeInsets.all(32),
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       const AgoraMark(size: 72),
@@ -54,5 +55,8 @@ class _SignInScreenState extends State<SignInScreen> {
       if (_error != null) Padding(padding: const EdgeInsets.only(top: 16),
         child: Text(_error!, textAlign: TextAlign.center,
           style: TextStyle(color: Theme.of(context).colorScheme.error))),
+      const SizedBox(height: 16),
+      TextButton(key: const Key('cannot-sign-in'), onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const SignedOutContactScreen())), child: const Text("Can't sign in?")),
     ])))));
 }

@@ -127,8 +127,9 @@ class GroupAdminClient {
 
   // ---- settings -----------------------------------------------------------
 
-  Future<void> update(String groupId, {String? name, String? description, String? visibility}) =>
-    http.patch(_g(groupId), body: {'name': ?name, 'description': ?description, 'visibility': ?visibility});
+  Future<void> update(String groupId, {String? name, String? description, String? visibility, int? maxMembers}) =>
+    http.patch(_g(groupId), body: {'name': ?name, 'description': ?description, 'visibility': ?visibility,
+      'max_members': ?maxMembers});
 
   Future<void> archive(String groupId) => http.post('${_g(groupId)}/archive');
 
