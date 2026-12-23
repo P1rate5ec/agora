@@ -159,3 +159,45 @@ String dayText(DateTime? d) {
   final l = d.toLocal();
   return '${l.year}-${l.month.toString().padLeft(2, '0')}-${l.day.toString().padLeft(2, '0')}';
 }
+
+/// A tappable name or tag inside running content, with the 48 dp a finger needs around it. Plain when [onTap] is null.
+class SmallTap extends StatelessWidget {
+  const SmallTap({super.key, required this.child, this.onTap});
+
+  final Widget child;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => onTap == null ? child : Semantics(button: true, child: InkWell(onTap: onTap,
+    child: ConstrainedBox(constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+      child: Align(alignment: AlignmentDirectional.centerStart, widthFactor: 1, heightFactor: 1, child: child))));
+}
+
+/// Text to read and select, with room for the long press that selects it.
+class ReadText extends StatelessWidget {
+  const ReadText(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(constraints: const BoxConstraints(minHeight: 48),
+    child: SelectableText(text));
+}
+
+/// "Answer anonymously" above the buttons that send: the words are part of what is tapped and read out.
+class AnonymousChoice extends StatelessWidget {
+  const AnonymousChoice({super.key, required this.label, required this.value, required this.onChanged,
+    required this.actions});
+
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    CheckboxListTile(contentPadding: EdgeInsets.zero, controlAffinity: ListTileControlAffinity.leading, title: Text(label),
+      value: value, onChanged: (v) => onChanged(v ?? false)),
+    Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 4, children: actions),
+  ]);
+}

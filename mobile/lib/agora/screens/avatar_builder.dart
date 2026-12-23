@@ -152,7 +152,8 @@ class _Option extends StatelessWidget {
     return Semantics(button: true, inMutuallyExclusiveGroup: true, checked: on, enabled: !o.locked,
       label: unlock == null ? o.label : '${o.label}. $unlock', onTap: o.locked ? null : onPick, excludeSemantics: true,
       child: InkWell(onTap: o.locked ? null : onPick, borderRadius: BorderRadius.circular(12), child: Container(
-        width: wide ? 150 : 78, padding: const EdgeInsets.all(6),
+        width: wide ? (o.locked ? 280 : 150) : o.locked ? 132 : 78, // the longest tier name on one line
+        padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(12),
           border: Border.all(width: 2, color: on ? colors.primary : Colors.transparent)),
         child: Column(children: [

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/questions.dart';
 import '../services.dart';
+import '../widgets/parts.dart';
 import 'questions_community.dart';
 import 'questions_widgets.dart';
 
@@ -101,17 +102,18 @@ class _PostTileState extends State<PostTile> {
   Widget _header(BuildContext context) {
     final theme = Theme.of(context);
     final muted = TextStyle(color: theme.colorScheme.onSurfaceVariant, fontSize: 12);
-    return InkWell(
+    return Semantics(button: true, expanded: !_collapsed, child: InkWell(
       key: Key('post-header-${_p.id}'),
       onTap: _toggle,
-      child: Padding(padding: const EdgeInsets.symmetric(vertical: 4), child: Wrap(
+      child: Container(constraints: const BoxConstraints(minHeight: 48), alignment: AlignmentDirectional.centerStart,
+        padding: const EdgeInsets.symmetric(vertical: 4), child: Wrap(
         spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
           if (_collapsed) Text('[+]', style: muted),
           ...authorLabel(_p.author, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
           Text(agoShort(_p.createdAt) + (_p.editedAt != null ? ' (edited)' : ''), style: muted),
           if (_p.accepted) const SolvedBadge(label: 'Accepted answer'),
           if (_collapsed) Text('${_p.score} points · ${_p.threadSize - 1} replies hidden', style: muted),
-        ])));
+        ]))));
   }
 
   Widget _body(BuildContext context) {
@@ -122,11 +124,11 @@ class _PostTileState extends State<PostTile> {
       final why = _p.removedReason;
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(why == null ? '[removed by moderators]' : '[removed by moderators: $why]', style: muted),
-        if (_p.body.isNotEmpty) SelectableText(_p.body),
+        if (_p.body.isNotEmpty) ReadText(_p.body),
       ]);
     }
     // Plain text only: line breaks kept, nothing interpreted as markup.
-    return SelectableText(_p.body);
+    return ReadText(_p.body);
   }
 
   Widget _actions(BuildContext context) {
@@ -156,9 +158,8 @@ class _PostTileState extends State<PostTile> {
     crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       TextField(key: Key('reply-field-${_p.id}'), controller: _reply, maxLength: 2000,
         minLines: 2, maxLines: 6, decoration: const InputDecoration(hintText: 'Write a reply')),
-      Row(children: [
-        Checkbox(value: _anonymous, onChanged: (v) => setState(() => _anonymous = v ?? false)),
-        const Expanded(child: Text('Reply anonymously')),
+      AnonymousChoice(label: 'Reply anonymously', value: _anonymous,
+        onChanged: (v) => setState(() => _anonymous = v), actions: [
         TextButton(onPressed: () => setState(() => _replying = false), child: const Text('Cancel')),
         FilledButton(key: Key('send-reply-${_p.id}'), onPressed: _sending ? null : _sendReply,
           child: const Text('Reply')),
@@ -180,9 +181,9 @@ class _PostTileState extends State<PostTile> {
             children: [for (final r in _p.replies) PostTile(key: ValueKey(r.id),
               questionId: widget.questionId, post: r, community: widget.community,
               onChanged: widget.onChanged, onReload: widget.onReload)])),
-          // The thread line: tap to collapse this post and everything under it.
-          Positioned(left: 0, top: 0, bottom: 0, width: 16, child: Semantics(
-            button: true, label: 'Collapse thread',
+          // The thread line: tap to collapse this post and everything under it. A shortcut for a finger only: the
+          // header above does the same, is large enough, and is what screen readers offer.
+          Positioned(left: 0, top: 0, bottom: 0, width: 16, child: ExcludeSemantics(
             child: GestureDetector(
               key: Key('thread-line-${_p.id}'),
               behavior: HitTestBehavior.opaque,

@@ -85,7 +85,7 @@ class _WhyThisPostState extends State<WhyThisPost> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Semantics(button: true, expanded: _open, child: InkWell(key: Key('why-${widget.post.id}'),
         onTap: () => setState(() => _open = !_open),
-        child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 44), child: Row(children: [
+        child: ConstrainedBox(constraints: const BoxConstraints(minHeight: 48), child: Row(children: [
           Expanded(child: Text.rich(TextSpan(style: quiet, children: [
             TextSpan(text: 'Why this post?', style: quiet?.copyWith(fontWeight: FontWeight.w600)),
             if (lead != null) TextSpan(text: ' $lead'),

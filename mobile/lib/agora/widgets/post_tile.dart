@@ -236,7 +236,7 @@ class _PostTileState extends State<PostTile> {
             MemberAvatar(userId: author, name: s.label, size: 36),
             const SizedBox(width: 10),
             Expanded(child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              InkWell(
+              SmallTap(
                 onTap: author == null || s.mine ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(
                   builder: (_) => ProfileScreen(userId: author))),
                 child: Text(s.label, style: theme.textTheme.titleSmall)),
@@ -252,7 +252,7 @@ class _PostTileState extends State<PostTile> {
               child: Text(_open ? 'Hide post' : 'Show post')),
           ],
           if (_open) ...[
-            if (s.text.isNotEmpty) widget.detail ? SelectableText(s.text) : Text(s.text),
+            if (s.text.isNotEmpty) widget.detail ? ReadText(s.text) : Text(s.text),
             if (s.media.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8, right: 8),
               child: PostMedia(media: s.media)),
           ],

@@ -11,6 +11,7 @@ import 'features_client.dart';
 import 'vault_key_change.dart';
 import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
+import '../widgets/parts.dart';
 
 /// Idea Vault: list, create, open. Content is encrypted on the phone;
 /// the server only gets ciphertext plus a salted, keyed commitment that is
@@ -50,17 +51,16 @@ class VaultScreen extends StatelessWidget {
               title: const Text('This phone\'s vault key'),
               subtitle: SelectableText(formatFingerprint(vaultFingerprint(me.publicKeyB64))),
               isThreeLine: true),
-            if (exists != null) ListTile(
+            if (exists != null) ActionRow(
               leading: const Icon(Icons.warning_amber),
               title: const Text('Your account has a vault key from another device'),
               subtitle: Text('Fingerprint ${formatFingerprint(exists.currentFingerprint ?? '')}\n'
                 'Entries locked to it cannot be opened on this phone. Replacing it is possible but has consequences.'),
-              isThreeLine: true,
-              trailing: TextButton(
+              actions: [TextButton(
                 onPressed: () async {
                   if (await replaceVaultKeyFlow(context, keys, exists) != null) await reload();
                 },
-                child: const Text('Replace'))),
+                child: const Text('Replace'))]),
             if (entries.isEmpty) const ListTile(title: Text('No entries yet.')),
             for (final (e, title) in entries) ListTile(
               title: Text(title),
