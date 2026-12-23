@@ -30,12 +30,14 @@ Respected: the notification settings for the kind, pause (the look waits until t
 quiet hours (push and e-mail wait), one-click unsubscribe. Turning the notice off also stops one that is queued.
 
 Cost: one query for the due members and one for the new people per run; a member with fewer than `MIN_PEOPLE` new people on
-the whole server is done without ranking; the others cost one suggestions call without its cards. At most `BATCH` members per
-run, so a run stays short (measured: README)."""
+the whole server is done without ranking; the others cost one suggestions call without its cards. At most `BATCH` members and about
+`RUN_SECONDS` per run, longest waiting first; whoever is left comes first in the next one (measured:
+docs/matching-redesign.md, section 11)."""
 from __future__ import annotations
 
 import logging
 import os
+import time
 from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime, timedelta
 
@@ -59,6 +61,7 @@ MIN_PEOPLE = 3
 TOP_PLACES = 10  # one Discover list
 TOP_SHARE = 0.25
 BATCH = 500
+RUN_SECONDS = 60.0  # a run never keeps the worker from its other jobs for longer (plus one member)
 CHUNK = 500  # ids per IN (...) list
 
 TITLE = {"en": "{n} new people fit your work", "fr": "{n} nouvelles personnes correspondent à vos travaux"}
@@ -207,8 +210,12 @@ def run(db: Session, now: datetime | None = None) -> dict[str, int]:
     can_hear = _listening(db, due, now)
     todo = [uid for uid in due if uid in can_hear][:BATCH]
     people = _new_people(db, now) if todo else {}
-    told = 0
+    looked = told = 0
+    stop = time.monotonic() + RUN_SECONDS
     for uid in todo:
+        if time.monotonic() >= stop:
+            break
+        looked += 1
         with each_item(db, "matching.new_fit"):
             told += look(db, uid, people, now)
-    return {"looked": len(todo), "told": told}
+    return {"looked": looked, "told": told}

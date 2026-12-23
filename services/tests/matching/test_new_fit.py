@@ -337,6 +337,23 @@ def test_one_members_error_does_not_stop_the_others(db, town, on, monkeypatch):
     assert len(_items(db, ana)) == 1 and _items(db, ben) == []
 
 
+def test_a_run_stops_when_its_time_is_up_and_the_next_one_goes_on(db, make_user, world, on, monkeypatch):
+    now = utcnow()
+    for i in range(3):  # user i has waited longest
+        db.add(NewFit(user_id=make_user(f"w{i}").id, wanted=True, since=now, looked_at=now - timedelta(days=20 - i)))
+    db.flush()
+    seen: list[str] = []
+    clock = iter(range(100))
+    monkeypatch.setattr(newfit.time, "monotonic", lambda: next(clock))  # one second per member
+    monkeypatch.setattr(newfit, "RUN_SECONDS", 3)
+    real = newfit.look
+    monkeypatch.setattr(newfit, "look", lambda db_, uid, *a: seen.append(uid) or real(db_, uid, *a))
+    order = [r.user_id for r in db.execute(select(NewFit).order_by(NewFit.looked_at)).scalars()]
+    assert newfit.run(db, now=now)["looked"] == 2
+    assert newfit.run(db, now=now)["looked"] == 1
+    assert seen == order
+
+
 def test_looking_counts_as_no_exposure(db, town, on, monkeypatch):
     monkeypatch.setenv("AGORA_MATCHING_EXPOSURE_CAP", "20")
     _ana, join = town
