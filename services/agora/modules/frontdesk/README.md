@@ -30,7 +30,7 @@ do not cover goes to the author, whose answer is sent back and can be saved as a
   paper metadata, owner name, AI label, published top questions, join call. Slug = `doi-10-1234-abc` / `arxiv-2101-00001`.
 - Stats: `GET /desks/{id}/stats`. Abuse: `POST /public/{slug}/report` (signed-in; goes to `moderation.api.report`, kind
   other, target `frontdesk:desk:<id>` or `frontdesk:question:<id>`); moderators: `/desks/{id}/takedown|restore|verify`,
-  `/desks/{id}/questions/{qid}/hide`.
+  `/desks/{id}/questions/{qid}/hide`; lists: `GET /staff/desks?show=unverified|reported|taken_down`, `GET /staff/questions`.
 - Every desk answer carries `label` (AI) and `desk_owner.display_name`.
 
 ## api.py

@@ -60,7 +60,7 @@ Posting a preprint is open publication, not a patent, not legal advice, not a pe
 `.../ready`, `.../preprint`, `.../deposits/{dep}/confirm`, `GET .../reviewers/suggest`, `POST/GET .../invitations`,
 `GET .../reviews`, `.../close-round`, `.../revision`, `GET .../badges`, `POST .../badges/open`;
 `GET /invitations/mine`, `POST /invitations/{id}/respond`, `.../review`, `GET .../manuscript` (review copy);
-`POST /reviews/{id}/responses`; flagged: `POST /journals`, `GET /journals/{id}`, `.../board`, `.../activate`,
+`POST /reviews/{id}/responses`; flagged: `GET /admin/journals` (admin), `POST /journals`, `GET /journals/{id}`, `.../board`, `.../activate`,
 `.../submissions`, `.../submissions/{sid}/decision|consent|publish`; `POST .../figures` (multipart image), `GET .../integrity`.
 
 ## api.py

@@ -1,7 +1,7 @@
 // Matches services/agora/modules/moderation/router.py.
 import { http } from "./http";
 
-export type ReportTarget = "user" | "chat_message" | "feed_status" | "profile" | "group" | "agent" | "other";
+export type ReportTarget = "user" | "chat_message" | "feed_status" | "profile" | "group" | "agent" | "question" | "question_post" | "other";
 export const REPORT_REASONS = ["spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other"] as const;
 export type ReportReason = (typeof REPORT_REASONS)[number];
 export type ResolveAction = "dismiss" | "warn" | "remove_content" | "suspend" | "ban";

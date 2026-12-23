@@ -15,6 +15,7 @@ import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { STAFF_GATES, STAFF_ROUTES, staffOn } from "./staff-mock.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -24,6 +25,7 @@ const WEB = (process.env.AGORA_SMOKE_WEB_URL || "http://localhost:3000").replace
 const ROUTES = (process.env.AGORA_VIEWPORT_ROUTES || [
   "/home", "/discover", "/requests", "/questions", "/questions/q_bloom", "/chats", "/notifications", "/profile", "/profile/edit",
   "/profile/u_lin", "/settings", "/search?q=plankton", "/tools", "/groups/explore",
+  ...STAFF_GATES,
 ].join(",")).split(",");
 const WIDTHS = process.env.AGORA_VIEWPORT_QUICK ? [320, 390, 1280] : [320, 360, 390, 768, 860, 1024, 1280, 1440];
 const THEMES = ["dark", "light", "sumi"];
@@ -39,6 +41,7 @@ const report = (tag, problems) => {
 };
 
 async function open(page, route) {
+  if (STAFF_ROUTES.includes(route)) await staffOn(page);
   await page.goto(`${WEB}${route}`, { waitUntil: "networkidle", timeout: 60000 });
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }); // the dev-only Next.js badge
   await page.waitForTimeout(250);

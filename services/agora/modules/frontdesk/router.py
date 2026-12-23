@@ -1,12 +1,14 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.fieldlimits import CODE, HASH, ID
 from agora.modules.staffaudit import api as staffaudit
@@ -208,26 +210,40 @@ def _desk_by_id(db: Session, desk_id: str) -> Desk:
     return svc.get_desk(db, desk_id)
 
 
+@router.get("/staff/desks")
+def staff_desks(show: Literal["unverified", "reported", "taken_down"] = "unverified",
+                p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
+    """Staff: desks waiting for an author check, reported ones, or ones taken down (public paper details only)."""
+    return staffaudit.audited(db, p, "frontdesk.desks_view", queue.staff_desks(db, show), ("frontdesk_desks", show))
+
+
+@router.get("/staff/questions")
+def staff_questions(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
+    """Staff: reported questions still showing on a desk page. Never who asked."""
+    staffaudit.record(db, p, "frontdesk.questions_view", (), ("frontdesk_questions", None))
+    return queue.staff_questions(db)
+
+
 @router.post("/desks/{desk_id}/verify")
-def verify(desk_id: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def verify(desk_id: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "frontdesk.verify", svc.desk_view(db, queue.moderate_desk(db, _desk_by_id(db, desk_id),
                               "verify")), ("desk", desk_id))
 
 
 @router.post("/desks/{desk_id}/takedown")
-def takedown(desk_id: str, body: ModIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def takedown(desk_id: str, body: ModIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "frontdesk.takedown", svc.desk_view(db, queue.moderate_desk(
         db, _desk_by_id(db, desk_id), "takedown", body.reason)), ("desk", desk_id), body.reason)
 
 
 @router.post("/desks/{desk_id}/restore")
-def restore(desk_id: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def restore(desk_id: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "frontdesk.restore", svc.desk_view(db, queue.moderate_desk(db, _desk_by_id(db, desk_id),
                               "restore")), ("desk", desk_id))
 
 
 @router.post("/desks/{desk_id}/questions/{qid}/hide")
-def hide(desk_id: str, qid: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def hide(desk_id: str, qid: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     d = _desk_by_id(db, desk_id)
     queue.hide_question(db, queue.get_question(db, d, qid))
     staffaudit.record(db, p, "frontdesk.hide_question", [], ("desk_question", qid))

@@ -7,10 +7,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_admin, require_human
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.fieldlimits import HASH, ID, ITEMS
+from agora.modules.staffaudit import api as staffaudit
 
 from . import service
 from .models import AnomalyEntry, AnomalyMatch
@@ -115,5 +116,6 @@ def connect_data(match_id: str, p: Human, db: DB) -> dict:
 
 
 @router.post("/jobs/find-matches")
-def run_job(_: Annotated[Principal, Depends(require_admin)], db: DB) -> dict:
+def run_job(p: Annotated[Principal, Depends(staffaudit.admin_human)], db: DB) -> dict:
+    staffaudit.record(db, p, "anomaly.find_matches", (), ("anomaly", None))
     return {"new_matches": service.find_matches(db)}

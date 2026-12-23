@@ -104,7 +104,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sectionHref = MAIN_NAV.find((n) => n.label === section?.label)?.href;
   const myName = me.data?.display_name ?? session?.userId ?? "";
   const accountMenu = session
-    ? <AccountMenu name={myName} userId={session.userId} pathname={pathname} onSignOut={signOut} isStaff={isStaff} />
+    ? <AccountMenu name={myName} userId={session.userId} pathname={pathname} onSignOut={signOut} isStaff={isStaff} features={features.data} />
     : <span className="acct-btn acct-boot" aria-hidden="true"><span className="kit-avatar kit-avatar-sm"><span className="avatar avatar-loading" /></span></span>;
   const skeleton = <RouteSkeleton pathname={pathname} label={t("shell.loading")} />;
   const content = booting ? skeleton

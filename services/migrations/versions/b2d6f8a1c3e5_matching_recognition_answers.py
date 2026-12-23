@@ -2,7 +2,7 @@
 (matching_answers.importance, matching_answers.distance). Expand-only: one new table and two nullable columns.
 
 Revision ID: b2d6f8a1c3e5
-Revises: a7c3e9f1b2d4
+Revises: b4d7e1c90a12
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from alembic import op
 import agora.core.db
 
 revision = "b2d6f8a1c3e5"
-down_revision = "a7c3e9f1b2d4"
+down_revision = "b4d7e1c90a12"
 branch_labels = None
 depends_on = None
 

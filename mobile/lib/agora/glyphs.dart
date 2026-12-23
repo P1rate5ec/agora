@@ -125,6 +125,8 @@ const Map<String, AgoraGlyphData> agoraGlyphs = {
   'grant': AgoraGlyphData(Icons.card_giftcard_rounded, Icons.card_giftcard_outlined, 'to encourage, award'),
   'colour': AgoraGlyphData(Icons.palette_rounded, Icons.palette_outlined, 'colour'),
   'cover': AgoraGlyphData(Icons.masks_rounded, Icons.masks_outlined, 'to cover, mask'),
+  'operate': AgoraGlyphData(Icons.engineering_rounded, Icons.engineering_outlined, 'to operate, repair'),
+  'tasks': AgoraGlyphData(Icons.checklist_rounded, Icons.checklist_outlined, 'list of tasks'),
 };
 
 const Map<String, String> agoraRouteGlyphs = {
@@ -143,6 +145,10 @@ const Map<String, String> agoraRouteGlyphs = {
   '/account-status': 'judge',
   '/help': 'help',
   '/support-queue': 'respond',
+  '/operations': 'operate',
+  '/waitlist-staff': 'wait',
+  '/escrow-staff': 'money',
+  '/feature-queues': 'tasks',
   '/search': 'search',
   '/business': 'make',
   '/connect-ai': 'machine',

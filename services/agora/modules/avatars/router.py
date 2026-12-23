@@ -6,9 +6,10 @@ from fastapi import APIRouter, Depends, File, Header, HTTPException, Query, Resp
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_member_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
+from agora.modules.staffaudit import api as staffaudit
 
 from . import catalogue, service
 
@@ -137,7 +138,7 @@ def user_photo(user_id: str, p: Principal = Depends(get_principal), db: Session 
 
 
 @router.post("/staff/{user_id}/remove-photo")
-def staff_remove(user_id: str, body: ReasonIn, p: Principal = Depends(require_moderator),
+def staff_remove(user_id: str, body: ReasonIn, p: Principal = Depends(staffaudit.staff_human),
                  db: Session = Depends(get_db)) -> dict[str, Any]:
     from agora.modules.staffaudit import api as audit
 

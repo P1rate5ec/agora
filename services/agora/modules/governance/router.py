@@ -9,11 +9,12 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_admin, require_human
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden
 from agora.core.ids import utcnow
 from agora.fieldlimits import CODE, ID, ITEMS, LINE, TEXT, Text
+from agora.modules.staffaudit import api as staffaudit
 
 from . import disputes as dp
 from . import service as sv
@@ -110,7 +111,8 @@ def vote(proposal_id: str, body: VoteIn, p: Principal = Depends(require_human), 
 
 
 @router.post("/admin/close-due")
-def close_due(_: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def close_due(p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)):
+    staffaudit.record(db, p, "governance.close_due_votes", (), ("governance", None))
     return {"closed": sv.close_due_votes(db, utcnow())}
 
 

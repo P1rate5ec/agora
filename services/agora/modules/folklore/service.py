@@ -325,6 +325,15 @@ def report(db: Session, user_id: str, statement_id: str, reason: str) -> dict[st
     return {"reported": True}
 
 
+def staff_statements(db: Session, status: str, limit: int = 100) -> list[dict[str, Any]]:
+    out = []
+    for st in db.scalars(select(Statement).where(Statement.status == status).order_by(Statement.updated_at.desc()).limit(limit)):
+        reasons = list(db.scalars(select(FolkloreReport.reason).where(FolkloreReport.statement_id == st.id)))
+        out.append({**entry_view(st), "status": st.status, "reports": len(reasons),
+                    "reasons": sorted({r.strip() for r in reasons if r.strip()})})
+    return out
+
+
 def moderate(db: Session, statement_id: str, action: str) -> dict[str, Any]:
     st = db.get(Statement, statement_id)
     if st is None:

@@ -1,0 +1,21 @@
+/* Staff screens (components/staff): lists of tasks with their buttons, and the confirm sheet. */
+.staff-rows { display: flex; flex-direction: column; margin: 0; padding: 0; }
+.staff-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line-1); }
+.staff-row:first-child { border-top: 0; padding-top: 0; }
+.staff-row-main { min-width: 0; flex: 1 1 260px; display: flex; flex-direction: column; gap: var(--space-1); }
+.staff-row-title { margin: 0; overflow-wrap: anywhere; }
+.staff-row-tags { display: inline-flex; margin-inline-start: var(--space-2); vertical-align: middle; }
+.staff-row-acts { flex: 0 0 auto; justify-content: flex-end; }
+.staff-row-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.staff-id { overflow-wrap: anywhere; }
+.staff-effect { display: flex; flex-direction: column; gap: var(--space-2); overflow-wrap: anywhere; }
+.staff-effect p, .staff-effect ul { margin: 0; }
+.staff-dialog-acts { justify-content: flex-end; }
+@media (max-width: 680px) {
+  .staff-row { flex-direction: column; }
+  .staff-row-main { flex-basis: auto; width: 100%; }
+  .staff-row-acts { justify-content: flex-start; }
+}
+.staff-panel > .spread { flex-wrap: nowrap; align-items: center; }
+.staff-panel > .spread > .gh { margin: 0; min-width: 0; }
+.staff-panel > .spread > .row { flex-wrap: nowrap; flex: none; }

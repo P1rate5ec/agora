@@ -12,6 +12,7 @@ makes unnecessary here.
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime
 from typing import Any
 
@@ -53,6 +54,23 @@ def dead_counts(db: Session) -> list[dict[str, Any]]:
                       .where(SideEffect.status == "dead").group_by(SideEffect.kind).order_by(SideEffect.kind)).all()
     return [{"kind": k, "dead": int(n), "oldest_at": service_iso(oldest), "replayable": replayable(k)}
             for k, n, oldest in rows]
+
+
+_ERROR_CLASS = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,79}")
+_FIXED_ERRORS = {"held: module off", "no handler registered"}
+
+
+def _error_name(text: str | None) -> str:
+    """The error class (what core stores) or one of core's fixed notes; anything else is withheld."""
+    text = text or ""
+    return text if text in _FIXED_ERRORS or _ERROR_CLASS.fullmatch(text) else ("other" if text else "")
+
+
+def dead_items(db: Session, kind: str, limit: int = 50) -> list[dict[str, Any]]:
+    rows = db.scalars(select(SideEffect).where(SideEffect.status == "dead", SideEffect.kind == kind)
+                      .order_by(SideEffect.created_at, SideEffect.id).limit(min(max(limit, 1), 200)))
+    return [{"id": r.id, "created_at": service_iso(r.created_at), "attempts": r.attempts,
+             "error": _error_name(r.last_error)} for r in rows]
 
 
 def service_iso(dt: datetime | None) -> str | None:

@@ -51,6 +51,7 @@ All text passes `moderation.api.check_text` (threats and scams wordlist, link/co
 - `POST /{id}/reaction` {value: like|dislike|none}. `GET|POST /{id}/comments`. `DELETE /comments/{cid}` (author or
   moderator; owners cannot remove critics). `POST /comments/{cid}/report`.
 - Moderators: `GET /review/queue`, `POST /{id}/review` {decision: approve|reject, reason: incites_violence|illegal, note},
+  `GET /moderation/queue` (surveys paused by reports), `POST /{id}/moderate` {action, note},
   `POST /{id}/moderate` {action: restore|remove} for reported surveys.
 
 ## api.py
@@ -71,5 +72,4 @@ Publishes `surveys.ad_reviewed` {survey_id, decision, reason, reviewer_id}; `not
 - Commenting shows your pen name on a survey that was targeted at a field, which hints at your interests. The UI should say so.
 - Web screens: `web/src/app/(app)/surveys` (answer, my surveys, builder, owner view with results and 402 top-up,
   moderator ad review). Respondents cannot list surveys they answered, so "withdraw" is offered right after
-  answering only. No screen yet for the moderator `moderate` action on reported (paused) surveys: there is no API
-  to list them. No mobile screens yet.
+  answering only. Reported (paused) surveys: web `/feature-queues`, tab Surveys. No mobile screens yet.

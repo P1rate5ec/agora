@@ -4,6 +4,7 @@ import "../styles/shell.css";
 import "../styles/kit.css";
 import "../styles/kit-controls.css";
 import "../styles/questions.css";
+import "../styles/staff.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { headers } from "next/headers";
 import { RuntimeConfig } from "./RuntimeConfig";

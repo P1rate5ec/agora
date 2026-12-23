@@ -24,6 +24,15 @@ function fromStorage(): Record<string, Channel> {
     return {};
   }
 }
+/** Mock mode in a browser only: localStorage "agora.mockAdmin" = "1" shows the admin parts of the staff screens (the
+ * mock member is a moderator otherwise). */
+export function mockAdmin(): boolean {
+  try {
+    return typeof window !== "undefined" && window.localStorage.getItem("agora.mockAdmin") === "1";
+  } catch {
+    return false;
+  }
+}
 export function mockFeatures(roles: string[] = sessionRoles(getSession())): FeatureSet {
   const modules: Record<string, Channel> = Object.fromEntries(LAUNCH_CORE.map((m) => [m, "core" as Channel]));
   return { modules: { ...modules, ...fromStorage(), ...extra }, staff: roles.some((r) => r === "admin" || r === "moderator") };

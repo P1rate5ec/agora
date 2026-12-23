@@ -9,19 +9,19 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.fieldlimits import CODE, HASH, ID, ITEMS, LINE, TEXT, Text
 from agora.modules.account.api import Adult, AdultHuman
 from agora.modules.staffaudit import api as staffaudit
 
-from . import api, arbiterdraw, dealcard, rules, service, settlement
+from . import api, arbiterdraw, dealcard, rules, service, settlement, staff_routes, staffqueue
+from .staff_routes import ResolutionIn, StaffReasonIn, commit_payouts, settled
 
 router = APIRouter(prefix="/escrow", tags=["escrow"])
 Human = Annotated[Principal, Depends(require_human)]
 Anyone = Annotated[Principal, Depends(get_principal)]
-Moderator = Annotated[Principal, Depends(require_moderator)]
 DB = Annotated[Session, Depends(get_db)]
 
 DISCLAIMER = ("Agora never holds or moves funds. Cards: payment on acceptance (the processor holds the money in the "
@@ -108,29 +108,6 @@ class DeliverIn(BaseModel):
 
 class DisputeIn(BaseModel):
     statement: str = Field(min_length=1, max_length=5000)
-
-
-class MediatorIn(BaseModel):
-    mediator_id: str = Field(max_length=ID)
-
-
-class ResolutionIn(BaseModel):
-    buyer_bps: int = Field(ge=0, le=10_000)
-    seller_bps: int = Field(ge=0, le=10_000)
-
-
-def _commit_payouts(db: Session) -> None:
-    """Commit the claimed payouts now so the provider calls (outbox, after commit) run before the response is
-    built; the reply then shows 'released' when the partner answered, or 'releasing' while it retries (audit C2)."""
-    db.commit()
-
-
-def _settled(db: Session, out: dict) -> dict:
-    """A resolution result re-read after the payouts ran (state/outcome may have moved to closed)."""
-    if isinstance(out, dict) and out.get("deal_id"):
-        deal = service.get_deal(db, out["deal_id"])
-        out = {**out, "state": deal.state, "outcome": deal.outcome}
-    return out
 
 
 def _view(db: Session, deal_id: str, user_id: str) -> dict:
@@ -248,7 +225,7 @@ def deliver(deal_id: str, milestone_id: str, body: DeliverIn, p: AdultHuman,
 def approve(deal_id: str, milestone_id: str, p: AdultHuman, db: DB,
             idempotency_key: Annotated[str | None, Header()] = None) -> dict:
     settlement.approve_release(db, deal_id, milestone_id, p.user_id, idempotency_key)
-    _commit_payouts(db)
+    commit_payouts(db)
     return _view(db, deal_id, p.user_id)
 
 
@@ -268,12 +245,10 @@ def dispute(deal_id: str, body: DisputeIn, p: AdultHuman, db: DB) -> dict:
     return settlement.open_dispute(db, deal_id, p.user_id, body.statement)
 
 
-@router.post("/disputes/{dispute_id}/mediator")
-def mediator(dispute_id: str, body: MediatorIn, p: Moderator,
-             db: DB) -> dict:
-    d = settlement.assign_mediator(db, dispute_id, body.mediator_id, p.user_id)
-    staffaudit.record(db, p, "escrow.assign_mediator", [body.mediator_id], ("escrow_dispute", dispute_id))
-    return {"dispute_id": d.id, "mediator_id": d.mediator_id}
+@router.get("/disputes/mine")
+def my_cases(p: AdultHuman, db: DB) -> list[dict]:
+    """Open disputes staff named you to decide, with what you need to decide them."""
+    return staffqueue.mediator_cases(db, p.user_id)
 
 
 @router.post("/disputes/{dispute_id}/resolve")
@@ -281,21 +256,9 @@ def resolve(dispute_id: str, body: ResolutionIn, p: AdultHuman,
             db: DB) -> dict:
     out = settlement.resolve_local(db, dispute_id, p.user_id, p.is_moderator, body.buyer_bps, body.seller_bps)
     if p.is_moderator:
-        staffaudit.audited(db, p, "escrow.resolve", out, ("escrow_dispute", dispute_id))
-    _commit_payouts(db)
-    return _settled(db, out)
-
-
-@router.post("/disputes/{dispute_id}/apply-split")
-def apply_split(dispute_id: str, body: ResolutionIn, p: Moderator,
-                db: DB) -> dict:
-    """Staff apply the money split decided through the governance ladder (mediation/arbitration outcome)."""
-    if p.is_agent:
-        raise BadRequest("a human must apply a resolution")
-    out = staffaudit.audited(db, p, "escrow.apply_split", settlement.apply_resolution(db, dispute_id, body.model_dump(),
-                             actor=p.user_id), ("escrow_dispute", dispute_id))
-    _commit_payouts(db)
-    return _settled(db, out)
+        staffaudit.audited(db, p, "escrow.resolve", out, ("escrow_dispute", dispute_id), body.reason)
+    commit_payouts(db)
+    return settled(db, out)
 
 
 @router.post("/webhooks/card")
@@ -344,15 +307,15 @@ def arbiter_respond(deal_id: str, body: ArbiterRespondIn, p: AdultHuman, db: DB)
 @router.post("/deals/{deal_id}/arbiter/decide")
 def arbiter_decide(deal_id: str, body: ArbiterDecisionIn, p: AdultHuman, db: DB) -> dict:
     out = dealcard.decide(db, deal_id, p.user_id, body.outcome, body.buyer_bps)
-    _commit_payouts(db)
-    return _settled(db, out)
+    commit_payouts(db)
+    return settled(db, out)
 
 
 @router.post("/deals/{deal_id}/milestones/{milestone_id}/release-on-check")
 def release_on_check(deal_id: str, milestone_id: str, p: AdultHuman, db: DB) -> dict:
     """Moves money (a passed check pays the seller): a human only, never an AI agent (review round 2, finding 6)."""
     rules.release_on_check(db, deal_id, milestone_id, p.user_id)
-    _commit_payouts(db)
+    commit_payouts(db)
     return _view(db, deal_id, p.user_id)
 
 
@@ -385,35 +348,16 @@ def funding_vote(deal_id: str, p: AdultHuman, db: DB) -> dict:
 
 
 @router.post("/deals/{deal_id}/milestones/{milestone_id}/retry-payout")
-def retry_payout(deal_id: str, milestone_id: str, p: AdultHuman, db: DB) -> dict:
+def retry_payout(deal_id: str, milestone_id: str, p: AdultHuman, db: DB, body: StaffReasonIn | None = None) -> dict:
     """A payout/refund the partner failed or the bank returned is sent again (same destination, new key)."""
     from . import payout
 
     staff = p.is_moderator and dealcard_role(db, deal_id, p.user_id) is None
     payout.retry(db, deal_id, milestone_id, p.user_id, is_moderator=p.is_moderator)
     if staff:
-        staffaudit.record(db, p, "escrow.retry_payout", [], ("escrow_deal", deal_id))
-    _commit_payouts(db)
+        staffaudit.record(db, p, "escrow.retry_payout", [], ("escrow_deal", deal_id), body.reason if body else "")
+    commit_payouts(db)
     return api.deal_status(db, deal_id) if staff else _view(db, deal_id, p.user_id)
-
-
-class FundingReviewIn(BaseModel):
-    accept: bool
-    note: str = Field(default="", max_length=500)
-
-
-@router.post("/deals/{deal_id}/funding-review")
-def funding_review(deal_id: str, body: FundingReviewIn, p: Moderator, db: DB) -> dict:
-    """Staff decide a funding the partner reported with a different amount/currency/account (held, not funded)."""
-    from . import webhooks
-
-    if p.is_agent:
-        raise BadRequest("a human must review funding")
-    out = staffaudit.audited(db, p, "escrow.funding_review",
-                             webhooks.review_funding(db, deal_id, p.user_id, body.accept, body.note),
-                             ("escrow_deal", deal_id))
-    _commit_payouts(db)
-    return out
 
 
 def dealcard_role(db: Session, deal_id: str, user_id: str) -> str | None:
@@ -421,3 +365,6 @@ def dealcard_role(db: Session, deal_id: str, user_id: str) -> str | None:
         return dealcard.viewer_role(db, service.get_deal(db, deal_id), user_id)
     except NotFound:
         return None
+
+
+router.include_router(staff_routes.router)

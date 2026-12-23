@@ -14,10 +14,10 @@ from agora.core.auth import (
     require_adult_human,
     require_human,
     require_member_human,
-    require_moderator,
 )
 from agora.core.db import get_db
 from agora.fieldlimits import CODE, ID, ITEMS, LINE, TEXT
+from agora.modules.staffaudit import api as staffaudit
 from agora.modules.tripwire.api import exports_open
 
 from . import ads, social, taking
@@ -75,6 +75,7 @@ class ReportIn(BaseModel):
 
 class ModerateIn(BaseModel):
     action: str = Field(max_length=CODE)
+    note: str = Field(default="", max_length=500)  # kept in the staff audit log
 
 
 def owner_view(s: Survey) -> dict:
@@ -127,14 +128,24 @@ def put_prefs(body: PrefsIn, p: Principal = Depends(require_human), db: Session 
 
 
 @router.get("/review/queue")
-def review_queue(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> list[dict]:
+def review_queue(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
+    staffaudit.record(db, p, "surveys.ads_view", (), ("surveys_ads", None))
     return ads.queue(db)
 
 
+@router.get("/moderation/queue")
+def reported_queue(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
+    """Staff: surveys members reported (paused ones first): the public survey text and a count, never who reported."""
+    staffaudit.record(db, p, "surveys.reported_view", (), ("surveys_reported", None))
+    return taking.reported(db)
+
+
 @router.post("/{survey_id}/review")
-def review(survey_id: str, body: ReviewIn, p: Principal = Depends(require_moderator),
+def review(survey_id: str, body: ReviewIn, p: Principal = Depends(staffaudit.staff_human),
            db: Session = Depends(get_db)) -> dict:
-    return ads.review(db, survey_id, p.user_id, body.decision, body.reason, body.note)
+    out = ads.review(db, survey_id, p.user_id, body.decision, body.reason, body.note)
+    staffaudit.record(db, p, "surveys.ad_" + body.decision, [svc.get_survey(db, survey_id).owner_id], ("survey", survey_id), body.note)
+    return out
 
 
 @router.post("/{survey_id}/reaction")
@@ -236,6 +247,8 @@ def report(survey_id: str, body: ReportIn, p: Principal = Depends(require_human)
 
 
 @router.post("/{survey_id}/moderate")
-def moderate(survey_id: str, body: ModerateIn, p: Principal = Depends(require_moderator),
+def moderate(survey_id: str, body: ModerateIn, p: Principal = Depends(staffaudit.staff_human),
              db: Session = Depends(get_db)) -> dict:
-    return taking.moderate(db, survey_id, body.action)
+    out = taking.moderate(db, survey_id, body.action)
+    staffaudit.record(db, p, "surveys." + body.action, [svc.get_survey(db, survey_id).owner_id], ("survey", survey_id), body.note)
+    return out

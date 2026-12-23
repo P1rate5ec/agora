@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core_groups
-from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.fieldlimits import ID, ITEMS, TEXT, Text
@@ -63,8 +63,16 @@ class BudgetIn(BaseModel):
     monthly_usd: float | None = Field(default=None, ge=0)
 
 
+@router.get("/budgets/{scope_type}/{scope_id}")
+def read_budget(scope_type: Literal["owner", "group", "system"], scope_id: str, p: Principal = Depends(staffaudit.admin_human),
+                db: Session = Depends(get_db)):
+    """Admin: the AI limits of one member, group or the whole system, and what was used today and this month."""
+    staffaudit.record(db, p, "agents.budget_view", [scope_id] if scope_type == "owner" else [], (f"budget_{scope_type}", scope_id))
+    return {"budget": rt.budget_for(db, scope_type, scope_id), "used": rt.usage_totals(db, scope_type, scope_id)}
+
+
 @router.put("/budgets/{scope_type}/{scope_id}")
-def put_budget(scope_type: Literal["owner", "group", "system"], scope_id: str, body: BudgetIn, p: Principal = Depends(require_admin),
+def put_budget(scope_type: Literal["owner", "group", "system"], scope_id: str, body: BudgetIn, p: Principal = Depends(staffaudit.admin_human),
                db: Session = Depends(get_db)):
     staffaudit.record(db, p, "agents.set_budget", [scope_id] if scope_type == "owner" else [], (f"budget_{scope_type}", scope_id))
     return rt.set_budget(db, scope_type, scope_id, **body.model_dump())

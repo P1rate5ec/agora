@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_admin, require_human
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.fieldlimits import ID, LINE
 from agora.modules.staffaudit import api as staffaudit
@@ -95,7 +95,7 @@ def donate(body: AmountIn, db: Session = Depends(get_db), p: Principal = Depends
 
 
 @router.post("/pool/grant")
-def grant(body: GrantIn, db: Session = Depends(get_db), p: Principal = Depends(require_admin)):
+def grant(body: GrantIn, db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)):
     if not fairshare.sponsors_enabled():
         return _off()
     staffaudit.record(db, p, "workspaces.pool_grant", [], ("workspace", body.workspace_id), body.reason)

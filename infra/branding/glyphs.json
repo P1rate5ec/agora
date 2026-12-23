@@ -112,12 +112,14 @@
     "mistake": { "icon": "error_outline", "en": "mistake, error" },
     "grant": { "icon": "card_giftcard", "en": "to encourage, award" },
     "colour": { "icon": "palette", "en": "colour" },
-    "cover": { "icon": "masks", "en": "to cover, mask" }
+    "cover": { "icon": "masks", "en": "to cover, mask" },
+    "operate": { "icon": "engineering", "en": "to operate, repair" },
+    "tasks": { "icon": "checklist", "en": "list of tasks" }
   },
   "routes": {
     "/home": "voice", "/discover": "seek", "/requests": "bond", "/questions": "question", "/chats": "talk", "/surveys": "vote", "/secure": "key", "/notifications": "bell",
     "/profile": "person", "/settings": "setup", "/moderation": "review", "/tools": "tool",
-    "/account-status": "judge", "/help": "help", "/support-queue": "respond", "/search": "search",
+    "/account-status": "judge", "/help": "help", "/support-queue": "respond", "/operations": "operate", "/waitlist-staff": "wait", "/escrow-staff": "money", "/feature-queues": "tasks", "/search": "search",
     "/business": "make",
     "/connect-ai": "machine",
     "/vault": "storehouse", "/seals": "seal", "/ip-registry": "right", "/missing-piece": "lack", "/opportunities": "chance",

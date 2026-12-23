@@ -1,11 +1,13 @@
 """The Folklore File routes. Behind AGORA_FLAG_FOLKLORE (off by default: needs legal review)."""
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.fieldlimits import CODE, TEXT
 from agora.modules.staffaudit import api as staffaudit
@@ -77,12 +79,21 @@ def report(statement_id: str, body: ReportIn, p: Principal = Depends(get_princip
     return service.report(db, p.user_id, statement_id, body.reason)
 
 
+@router.get("/admin/statements")
+def staff_statements(status: Literal["hidden", "taken_down"] = "hidden", p: Principal = Depends(staffaudit.staff_human),
+                     db: Session = Depends(get_db)):
+    """Entries that reports hid (or staff took down). Never who wrote or reported them."""
+    staffaudit.record(db, p, "folklore.statements_view", (), ("folklore_statements", status))
+    return service.staff_statements(db, status)
+
+
 @router.post("/admin/statements/{statement_id}")
-def moderate(statement_id: str, body: ModerateIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)):
+def moderate(statement_id: str, body: ModerateIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)):
     return staffaudit.audited(db, p, "folklore.moderate", service.moderate(db, statement_id, body.action),
                               ("folklore_statement", statement_id))
 
 
 @router.post("/admin/maintenance")
-def maintenance(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)):
+def maintenance(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)):
+    staffaudit.record(db, p, "folklore.maintenance", (), ("folklore", None))
     return service.run_maintenance(db)

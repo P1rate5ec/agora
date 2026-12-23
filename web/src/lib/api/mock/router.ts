@@ -10,6 +10,8 @@ import { resetVaultBackup, vaultBackupMock } from "./vaultbackup";
 import { escrowMock, resetEscrow } from "./escrow";
 import { resetWave3, wave3Mock } from "./wave3";
 import { staffauditMock } from "./staffaudit";
+import { resetStaffops, staffopsMock } from "./staffops";
+import { resetStaffqueues, staffqueuesMock } from "./staffqueues";
 import { FEED_RECONNECT_DETAIL, feedReconnectGate, feedlinkMock, resetFeedlink } from "./feedlink";
 import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
@@ -24,7 +26,7 @@ import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetWaitlist, waitlistMock } from "./waitlist";
 import { resetSafety, safetyMock } from "./safety";
-import { mockFeatures, resetFeatures } from "./features";
+import { mockAdmin, mockFeatures, resetFeatures } from "./features";
 import { chatMock, resetChat } from "./chat";
 import * as ob from "./onboarding";
 import { groupsJoinMock, resetGroupsJoin } from "./groupsjoin";
@@ -59,6 +61,8 @@ export function resetMock(): void {
   resetVaultBackup();
   resetEscrow();
   resetWave3();
+  resetStaffops();
+  resetStaffqueues();
   resetFeedlink();
   resetBusiness();
   resetSurveys();
@@ -90,7 +94,7 @@ const me = () => db.me.user_id;
 const onboardingState = () => ob.onboardingState(db);
 
 const routes: [string, RegExp, Handler][] = [
-  ["GET", /^\/account\/me$/, () => db.me],
+  ["GET", /^\/account\/me$/, () => (mockAdmin() ? { ...db.me, is_admin: true } : db.me)],
   ["GET", /^\/features$/, () => mockFeatures()],
   ["POST", /^\/account\/confirm-age$/, (_m, body) => {
     const b = (body as { birth_date?: string }).birth_date;
@@ -390,7 +394,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
     if (fs.status) throw new ApiError(fs.status, fs.error ?? "Error");
     return structuredClone(fs.out) as T;
   }
-  for (const special of [staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
+  for (const special of [staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

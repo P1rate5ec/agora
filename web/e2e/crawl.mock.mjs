@@ -37,7 +37,7 @@ const SEEDS = [
   "/settings", "/search", "/search?q=plankton", "/questions", "/questions/ask", "/questions/communities",
   "/questions/communities/new", "/questions/review", "/surveys", "/secure", "/reputation", "/tools", "/connect-ai",
   "/connect-ai/authorize", "/idea-market", "/escrow", "/business", "/groups/explore", "/onboarding", "/account-status",
-  "/cold-read", "/moderation", "/support-queue", "/tickles", "/vault",
+  "/cold-read", "/moderation", "/support-queue", "/operations", "/waitlist-staff", "/escrow-staff", "/feature-queues", "/tickles", "/vault",
   "/profile/u_lin", "/questions/q_bloom", "/questions/communities/replication", "/chats/g_bayes",
   "/chats/g_bayes/manage", "/join/g_bayes", "/home/post/p_bloom1", "/escrow/deal_1", "/idea-market/idea_1",
   "/tickles/tk_1", "/business/northwind-bio",
