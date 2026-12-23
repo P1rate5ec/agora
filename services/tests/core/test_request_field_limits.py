@@ -107,6 +107,6 @@ def test_lists_that_are_long_in_real_research_are_not_cut_short():
     from agora.modules.anomaly import router as anomaly
     from agora.modules.manyhands import router as manyhands
 
-    assert len(manyhands.SubmitIn(data=[{"x": i} for i in range(5_000)]).data) == 5_000
+    assert len(manyhands.SubmitIn(data=[{"x": i} for i in range(5_000)], protocol_version=1, deviations=[]).data) == 5_000
     bound = [m.max_length for m in anomaly.EntryIn.model_fields["vector"].metadata if hasattr(m, "max_length")]
     assert bound and bound[0] >= 4_096
