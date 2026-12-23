@@ -139,13 +139,14 @@ class ContactPrefs {
 /// `GET /v1/notifications/controls`: preferences plus pause and e-mail delivery.
 class DeliveryControls {
   const DeliveryControls({this.prefs = const NotificationPrefs(), this.pausedUntil, this.pausedIndefinitely = false,
-    this.emailAddress, this.digestKinds = 0, this.emailOptedOut = false, this.emailIncludeBody = false});
+    this.emailAddress, this.digestKinds = 0, this.noticeKinds, this.emailOptedOut = false, this.emailIncludeBody = false});
 
   factory DeliveryControls.fromJson(Json j) {
     final e = obj(j['email']);
     return DeliveryControls(prefs: NotificationPrefs.fromJson(j), pausedUntil: date(j['paused_until']),
       pausedIndefinitely: boolean(j['paused_indefinitely']), emailAddress: strOrNull(e['address']),
-      digestKinds: strList(e['digest_kinds']).length, emailOptedOut: boolean(e['opted_out']),
+      digestKinds: strList(e['digest_kinds']).length,
+      noticeKinds: e['notice_kinds'] is List ? strList(e['notice_kinds']).length : null, emailOptedOut: boolean(e['opted_out']),
       emailIncludeBody: boolean(j['email_include_body']));
   }
 
@@ -154,6 +155,9 @@ class DeliveryControls {
   final bool pausedIndefinitely;
   final String? emailAddress;
   final int digestKinds;
+
+  /// How many kinds are e-mailed at once; null from a server that has only the digest.
+  final int? noticeKinds;
   final bool emailOptedOut;
   final bool emailIncludeBody;
 
@@ -239,8 +243,9 @@ class AccountControlsClient {
 
   Future<void> clearQuietHours() => http.put('$_v/notifications/preferences', body: {'clear_quiet': true});
 
-  Future<void> setEmail({bool? optOut, bool? includeBody}) => http.put('$_v/notifications/preferences',
-    body: {'email_opt_out': ?optOut, 'email_include_body': ?includeBody});
+  Future<void> setEmail({bool? optOut, bool? includeBody, String? language}) =>
+    http.put('$_v/notifications/preferences',
+      body: {'email_opt_out': ?optOut, 'email_include_body': ?includeBody, 'language': ?language});
 
   /// Sends one test notification; returns how many devices it went to.
   Future<int> sendTest() async => integer(obj(await http.post('$_v/notifications/test'))['devices']);
