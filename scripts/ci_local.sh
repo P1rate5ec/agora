@@ -154,6 +154,8 @@ run_suite() {  # $1 backend
     else
       [ "$(cat "$LOGS/$backend/$d.rc" 2>/dev/null)" = 124 ] && line="TIMEOUT (CI_FOLDER_TIMEOUT)"
       printf '  FAIL  %-22s %s (log %s)\n' "$d" "${line:-no summary}" "$LOGS/$backend/$d.log"; rc=1
+      # Which test and why, here too: on GitHub the log files are only in the artifact.
+      grep -E '^(FAILED|ERROR|E  ) ?' "$LOGS/$backend/$d.log" | head -n 40 | cut -c1-300 | sed 's/^/        /'
     fi
   done
   return $rc
