@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import delete, func, or_, select, text
@@ -34,6 +34,8 @@ log = logging.getLogger("agora.moderation")
 
 TARGET_KINDS = ("user", "chat_message", "feed_status", "profile", "group", "agent", "question", "question_post", "other")
 REASONS = ("spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other")
+# A person may be in danger: staff are told at once, not with the next batch (staffaudit/alerts.py).
+URGENT_REASONS = ("minor", "self_harm", "violence")
 RESOLUTIONS = ("dismiss", "warn", "remove_content", "suspend", "ban")
 _USER_KINDS = ("user", "profile", "agent")
 
@@ -142,6 +144,21 @@ def queue(db: Session, status: str | None = "open", limit: int = 50, offset: int
     elif status:
         stmt = stmt.where(Report.status == status)
     return list(db.execute(stmt).scalars())
+
+
+def open_work(db: Session, since: datetime | None, now: datetime, overdue_hours: int) -> dict[str, int]:
+    def count(model: Any, *where: Any) -> int:
+        return int(db.scalar(select(func.count()).select_from(model).where(*where)) or 0)
+
+    waiting, urgent, appeal = Report.status != "resolved", Report.reason.in_(URGENT_REASONS), Appeal.status == "open"
+
+    def fresh(model: Any) -> list[Any]:
+        return [model.created_at <= now] + ([model.created_at > since] if since else [])
+
+    return {"reports": count(Report, waiting), "reports_new": count(Report, waiting, ~urgent, *fresh(Report)),
+            "urgent_new": count(Report, waiting, urgent, *fresh(Report)),
+            "reports_overdue": count(Report, waiting, Report.created_at <= now - timedelta(hours=overdue_hours)),
+            "appeals": count(Appeal, appeal), "appeals_new": count(Appeal, appeal, *fresh(Appeal))}
 
 
 def _report(db: Session, report_id: str) -> Report:

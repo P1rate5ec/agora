@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import mail, service
+from . import emailer, mail, service
 from .models import NotificationItem, NotificationPreference, PushDevice
 
 
@@ -43,6 +43,13 @@ def process_outbox(db: Session) -> dict[str, int]:
 def send_digests(db: Session, now=None) -> dict[str, int]:
     """Job function (hourly): queue each member's daily e-mail digest (sent by process_outbox)."""
     return mail.send_digests(db, now=now)
+
+
+def send_operator_mail(to: str, subject: str, text: str, key: str = "") -> None:
+    """Send one message to a configured staff address (staff alerts), now. Raises when it was not sent: the caller's
+    side effect retries. `key` makes the Message-ID stable, so a retry is the same message."""
+    emailer.get_email_sender().send(emailer.Email(to, subject, text, {"Auto-Submitted": "auto-generated"},
+                                                  idempotency_key=key))
 
 
 def prune_items(db: Session, now=None) -> dict[str, int]:

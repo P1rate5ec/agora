@@ -18,16 +18,19 @@ only to the devices that still failed); `unregistered` responses delete the devi
 ## Routes (`/v1/notifications`, all need auth, scoped to the caller)
 - `GET /` merged list `{items, unread_count, next_cursor, next_before}` ordered by (created_at, id) desc; query `unread_only`, `limit`, `cursor` (opaque keyset cursor = `next_cursor`), `before` (accepts the same cursor, which `next_before` now carries, or a legacy ISO time). Each item: `{id, kind, title, body, data, source, read, read_at, created_at, actor}`; `actor` is `{user_id, display_name}` only for kinds where naming a human actor is the point (`actors.ACTOR_KEYS`: `connect_request`, `request_accepted`, `group_invite`, `chat.message`; each producer checked), resolved at read time as the recipient may see them (`profile.api.visible_names`, one batch per page). An item about or caused by someone the recipient may no longer see (a block either way, banned, deactivated, deleted, held; `sendcheck.subject_id`) is shown neutral: generic title, empty body, `actor: null` and no value naming that member in `data`; the same for every reason; every other kind (Questions, votes, feed likes/reposts, anonymous activity) is always `actor: null`
 - `GET /unread-count`, `POST /{id}/read`, `POST /read-all`
-- `GET|PUT /preferences`: `{kinds: {"<kind or prefix or *>": {in_app, push, email_digest}}, quiet_start "HH:MM", quiet_end, timezone, push_include_body, clear_quiet}`.
-  Most specific kind wins (`chat.message` > `chat` > `*`). Defaults: in_app on, push on, email_digest off.
+- `GET|PUT /preferences`: `{kinds: {"<kind or prefix or *>": {in_app, push, email, email_digest}}, language: en|fr, quiet_start "HH:MM", quiet_end, timezone, push_include_body, clear_quiet}`.
+  Most specific kind wins (`chat.message` > `chat` > `*`). Defaults: in_app on, push on, email_digest off, email = `AGORA_NOTIFY_EMAIL_DEFAULT`.
+  Channels are merged one by one, so a client that does not know a channel never clears it. `email_kinds` lists the kinds
+  that have the `email` channel.
   Also returns `paused_until` (ISO or null), `paused_indefinitely`, `email_include_body`, `email_opt_out` (PUT accepts the last two).
 - `POST /pause {duration: 1h|8h|24h|forever|off}`, `DELETE /pause` (resume); answer = preferences.
 - `GET /controls` preferences + `email {address, digest_kinds, digest_on, opted_out}` + `webpush {configured, subscriptions}`.
+- `GET /mail-health` (admin): `{relay: smtp|none|fake, ok, retrying, oldest_retrying_at, failed_7d, last_error, last_error_at}`; no address or text.
 - `POST /test` the member's own test notification, pushed at once (ignores pause/quiet) -> `{devices, sent}`.
 - `GET /webpush/public-key` (no auth) -> `{public_key, configured}`; `POST /webpush/subscriptions {endpoint, keys: {p256dh, auth}}`
   (browser PushSubscription.toJSON(); endpoint must be https on a known push service: FCM, Mozilla, Windows, Apple, plus
   `AGORA_WEBPUSH_ALLOWED_HOSTS`); `DELETE /webpush/subscriptions?endpoint=`. Stored in the devices table, platform "web".
-- `GET|POST /unsubscribe?token=` (no auth; signed token, no expiry, CASL/RFC 8058 one-click): sets `email_opt_out` (no digests;
+- `GET|POST /unsubscribe?token=` (no auth; signed token, no expiry, CASL/RFC 8058 one-click): sets `email_opt_out` (no digests and no notice e-mail;
   security notices still go out). Plain-text answer.
 - `POST /devices {platform: ios|android|web, token, app_version}`, `DELETE /devices?token=` (tokens unique; re-registering moves it; web
   tokens are validated as subscriptions like above)
@@ -40,11 +43,21 @@ also drops their queued pushes). Jobs: `notifications.process_outbox` (registry,
 `notifications.email_digest` (`PERIODIC_JOBS` in api.py, hourly; one digest per member per ~day).
 
 ## E-mail (`emailer.py`, `mail.py`)
-`EmailSender` client: `SmtpEmailSender` (smtplib, STARTTLS, login when a user is set) when `AGORA_SMTP_HOST` is set, else
-`FakeEmailSender` (records). Env: `AGORA_SMTP_HOST`, `AGORA_SMTP_PORT` (587), `AGORA_SMTP_USER`, `AGORA_SMTP_PASSWORD`,
+`EmailSender` client: `SmtpEmailSender` on the shared `agora/smtp.py` (implicit TLS on port 465, STARTTLS on any other, never
+plain text) when `AGORA_SMTP_HOST` is set. Without it: `FakeEmailSender` (records) in dev and tests; in production nothing
+counts as sent, rows stay queued and are retried for three days, and `mail-health` says so. Env: `AGORA_SMTP_HOST`, `AGORA_SMTP_PORT` (587), `AGORA_SMTP_USER`, `AGORA_SMTP_PASSWORD`,
 `AGORA_SMTP_FROM`. Queue table `notifications_email_outbox` (address looked up at send time, never stored); retries 60s x 2^n,
 6 attempts. Plain text, Agora footer, unsubscribe link in the body and `List-Unsubscribe`/`List-Unsubscribe-Post` headers.
 Digest: unread, non-security items since the last digest whose kind has `email_digest` on; titles only unless `email_include_body`.
+
+### Notice e-mail (`notices.py`)
+For `connect_request`, `request_accepted`, `group_invite`, `group_join_approved`, `group_interview` and
+`group_interview_decision` only, when the kind's `email` channel is on (default: `AGORA_NOTIFY_EMAIL_DEFAULT`, off).
+`notifications_email_notices` holds ids; the text is written at send time from what the recipient may see then: who (or
+"Someone") and what kind, never message text, a note or a private group's name. A notice waits 10 minutes, then one mail
+carries everything waiting; the next is at least 3 hours later. Dropped when read or already seen in the list, answered,
+older than 3 days, blocked or no longer reachable; held during quiet hours and pause. English or French by `language`, both
+when never chosen. Unsubscribe link and headers as for digests. A declined join request creates no notification, so no mail.
 
 ## Events
 Consumes: `notify`; `chat.message` {message_id, user_id (sender), recipient_user_ids, text, ...} -> kind `chat.message`, de-duplicated by

@@ -4,7 +4,7 @@ One safety layer for chat, feed and Agora's own features: block, report, one mod
 suspend/ban, appeals, rate limiting. Satisfies App Store guideline 1.2 (filter, report, block, contact info, minimum age 13 in the policy).
 
 ## Routes (`/v1/moderation`)
-- `GET /policy` (public): rules summary, `contact_email` (placeholder), `minimum_age: 18`.
+- `GET /policy` (public): rules summary, `contact_email` (`AGORA_SAFETY_CONTACT_EMAIL`, "" when unset), `contact_page` (the web contact page: use it when there is no address), `minimum_age: 18`.
 - `POST /blocks/{user_id}`, `DELETE /blocks/{user_id}`, `GET /blocks`. Block mutes on Zulip (`set_muted`; Zulip has no per-pair block, Agora itself refuses DMs, requests and calls) and blocks on Mastodon (`SocialBridge.block`) through the side-effect outbox (`moderation.chat_block` / `moderation.feed_block`, state-based handlers in handlers.py, retried by the worker), publishes `moderation.blocked`. Suspend/ban queue `moderation.chat_deactivate` / `moderation.feed_suspend` the same way. `api.reconcile_engine_blocks(db)` (nightly, reconcile module) queues fixes where the engines disagree.
 - `POST /reports` `{kind, target_id, reason, details, evidence_ids, target_user_id?}`. kinds: user, chat_message, feed_status, profile, group, agent, other. reasons: spam, harassment, hate, sexual, violence, self_harm, impersonation, scam, minor, other. 20/hour per user. For non-user kinds pass `target_user_id` so a moderator can act on the owner.
 - Moderators: `GET /queue?status=open|assigned|resolved|pending`, `POST /queue/{id}/assign`, `POST /queue/{id}/resolve {action: dismiss|warn|remove_content|suspend|ban, note}`, `GET /audit`, `POST /users/{id}/unban`, `GET /appeals`, `POST /appeals/{id}/decide {overturn, note}`.

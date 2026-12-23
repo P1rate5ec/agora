@@ -56,3 +56,12 @@ class BreakGlass(Base, IdMixin, TimestampMixin):
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class AlertState(Base, IdMixin):
+    """Up to when staff were told about waiting work (alerts.py): one row per kind of alert."""
+
+    __tablename__ = "staffaudit_alert_state"
+
+    name: Mapped[str] = mapped_column(String(16), unique=True)  # batch | urgent | reminder
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
