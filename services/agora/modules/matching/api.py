@@ -29,7 +29,8 @@ def similarity(db: Session, a: str, b: str) -> float:
 
 def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, viewer_id: str | None = None,
                   basis: str | None = None) -> list[dict]:
-    """[{user_id, score, why}] best first; only active human users with a fingerprint. Pass `viewer_id` (the asker):
+    """[{user_id, score, why}] best first; only active human users with a fingerprint who did not
+    turn "appear in search" off (fails closed: nobody when the setting cannot be read). Pass `viewer_id` (the asker):
     younger members are then shown only to other younger members and to adults who share a group with them; without
     it younger members are left out. With a viewer, candidates come from public fields only (typed queries cannot
     probe hidden fields); pass basis="matching" for queries built from the viewer's own profile. `why` names only

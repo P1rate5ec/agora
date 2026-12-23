@@ -174,6 +174,22 @@ def reachable_ids(db: Session, user_ids: set[str]) -> set[str]:
         return set()
 
 
+def searchable_ids(db: Session, user_ids: set[str]) -> set[str]:
+    """Those of `user_ids` who may be found by a text lookup: everyone except members who turned "appear in search"
+    off (account.api.hidden_from_search_ids, one query). Fails closed: a setting that cannot be read (module missing,
+    too old, or failing) finds no one, never someone who opted out."""
+    api = _api("account")
+    fn = getattr(api, "hidden_from_search_ids", None) if api is not None else None
+    if fn is None:
+        log.error("safety_check_failed check=matching_search_opt_out")
+        return set()
+    try:
+        return set(user_ids) - set(fn(db, set(user_ids)))
+    except Exception:
+        log.exception("safety_check_failed check=matching_search_opt_out")
+        return set()
+
+
 def is_blocked(db: Session, a: str, b: str) -> bool:
     api = _api("moderation")
     if api is None or not hasattr(api, "is_blocked"):
