@@ -142,7 +142,9 @@ export function FieldInput({ f, id }: { f: Field; id: string }) {
   }
 }
 
-const MAX_INLINE_FILE = 5 * 1024 * 1024;
+/** Largest file a form sends inside its JSON body. The API takes bodies up to 1 MiB (services/agora/core/config.py,
+ * `max_body_bytes`) and base64 makes a file a third longer; the contract test keeps this under both limits. */
+export const MAX_INLINE_FILE = 750 * 1024;
 
 /** The file chosen in a form's file input, read from the input itself (not every FormData carries chosen files). */
 export function chosenFile(form: HTMLFormElement, name: string): Blob | null {
@@ -202,7 +204,7 @@ export async function collectValues(fields: Field[], form: HTMLFormElement): Pro
     if (f.type === "file-b64") {
       const chosen = chosenFile(form, f.name);
       if (!chosen) continue;
-      if (chosen.size > MAX_INLINE_FILE) throw new Error(`${f.label}: this file is too large to send from this form (limit 5 MB)`);
+      if (chosen.size > MAX_INLINE_FILE) throw new Error(`${f.label}: this file is too large to send from this form (limit 750 KB)`);
       values[f.name] = bytesToB64(new Uint8Array(await chosen.arrayBuffer()));
       continue;
     }

@@ -13,7 +13,7 @@ from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
-from agora.fieldlimits import CODE, HASH, ID, ITEMS, LINE, NAME, ROWS, TEXT, URL, Text
+from agora.fieldlimits import BLOB, CODE, HASH, ID, ITEMS, LINE, NAME, ROWS, TEXT, URL, Text
 from agora.modules.staffaudit import api as staffaudit
 
 from . import badges, integrity, journals, manuscripts, review
@@ -37,7 +37,7 @@ class ManuscriptIn(BaseModel):
     license: str = Field("CC-BY-4.0", max_length=CODE)
     funding: list[Text] = Field([], max_length=ITEMS)
     references: list[Text] = Field([], max_length=ROWS)
-    content: str = Field("", max_length=TEXT)
+    content: str = Field("", max_length=BLOB)
     ledger_subject_id: str | None = Field(None, max_length=ID)
 
 
@@ -51,7 +51,7 @@ class MetaIn(BaseModel):
 
 
 class VersionIn(BaseModel):
-    content: str = Field(max_length=TEXT)
+    content: str = Field(max_length=BLOB)
     note: str = Field("", max_length=LINE)
 
 

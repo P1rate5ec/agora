@@ -13,7 +13,7 @@ from agora.core.auth import Principal, get_principal, is_recent_auth, reauth_det
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.core.ids import utcnow
-from agora.fieldlimits import ID, TEXT
+from agora.fieldlimits import BLOB, ID
 
 from . import keys, service
 from .models import VaultAccess, VaultEntry, VaultKey, VaultShare
@@ -36,7 +36,7 @@ class VerifyIn(BaseModel):
 
 
 class EntryIn(BaseModel):
-    ciphertext: str = Field(max_length=TEXT)
+    ciphertext: str = Field(max_length=BLOB)
     nonce: str = Field(max_length=32)
     owner_wrapped_key: dict
     sha256: str = Field(min_length=64, max_length=64)  # the content commitment, per commit_alg
