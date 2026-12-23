@@ -9,6 +9,5 @@ export function staffauditMock(method: string, path: string): Res {
     ];
     return { hit: true, out: { total: kinds.reduce((n, k) => n + k.dead, 0), kinds } };
   }
-  if (method === "POST" && /^\/staffaudit\/outbox\/dead\/[^/]+\/replay$/.test(path)) return { hit: true, out: null, status: 404, error: "not found" };
   return { hit: false };
 }

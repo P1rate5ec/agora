@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { account } from "@/lib/api";
 import { staffaudit, type DeadKind } from "@/lib/api/staffaudit";
 import { useApi, useQuery } from "@/lib/useApi";
@@ -7,7 +8,7 @@ import { Glyph } from "@/components/Glyph";
 import { Skeleton } from "@/components/kit";
 
 /** Admin only: side effects (notifications, mail, chat or feed writes, payments) that gave up after their retries.
- * Counts by kind only: the server lists no payloads, keys or row ids, so there is nothing to replay from here. Money
+ * Counts by kind only: the server lists no payloads, keys or row ids, retries are on /operations. Money
  * kinds are quarantined and reconciled by hand. Hidden for everyone who is not an admin. */
 export function DeliveryProblems() {
   const me = useQuery(["account", "me"], () => account.me());
@@ -30,7 +31,7 @@ function DeliveryCard() {
         : q.data.total === 0 ? <p className="small muted" role="status">Nothing stuck. Every side effect was delivered.</p>
         : (
           <>
-            <p className="small muted">{q.data.total} side {q.data.total === 1 ? "effect" : "effects"} gave up after retrying. Counts only: no content is shown here.</p>
+            <p className="small muted">{q.data.total} side {q.data.total === 1 ? "effect" : "effects"} gave up after retrying. See the items and retry them in <Link href="/operations?tab=delivery">Operations</Link>.</p>
             <ul className="plain staff-delivery-list">{q.data.kinds.map((k) => <KindRow key={k.kind} k={k} />)}</ul>
           </>
         )}

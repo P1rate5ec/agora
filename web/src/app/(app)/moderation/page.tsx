@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { moderation } from "@/lib/api";
 import { ApiError } from "@/lib/api/http";
@@ -13,6 +14,7 @@ import { DeliveryProblems } from "@/components/staff/DeliveryProblems";
 import { Appeals } from "@/components/staff/Appeals";
 import { ModerationLog } from "@/components/staff/ModerationLog";
 import { MemberTools } from "@/components/staff/MemberTools";
+import { ReportedText } from "@/components/staff/ReportedText";
 import { TabPanel, Tabs } from "@/components/kit";
 
 const TABS = [{ id: "reports", label: "Reports" }, { id: "appeals", label: "Appeals" }, { id: "member", label: "Member" }, { id: "log", label: "Log" }];
@@ -22,7 +24,9 @@ const UNBOUND_KINDS = new Set(["chat_message", "group", "other"]);
 const STEP_UP = "step_up" as const;
 
 export default function ModerationPage() {
-  const [tab, setTab] = useState("reports");
+  // Links from other staff screens open a tab directly (/moderation?tab=member).
+  const asked = useSearchParams()?.get("tab") ?? "";
+  const [tab, setTab] = useState(TABS.some((t) => t.id === asked) ? asked : "reports");
   const q = useApi(async () => {
     try {
       return await moderation.queue();
@@ -105,6 +109,7 @@ function ReportCard({ report: r, onDone, onAssigned }: {
         <span className="small muted">{timeAgo(r.created_at)}</span>
       </div>
       {r.details && <p style={{ margin: 0 }}>{r.details}</p>}
+      <ReportedText reportKind={r.kind} targetId={r.target_id} />
       {r.status === "awaiting_second" && (
         <p className="small" role="status" style={{ margin: 0 }}>
           {r.proposed_action === "ban" ? "Ban" : "Suspension"} proposed{r.proposed_by ? ` by ${r.proposed_by}` : ""}: another

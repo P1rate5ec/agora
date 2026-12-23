@@ -9,6 +9,7 @@ import { needsStaffStepUp } from "@/lib/auth/stepUp";
 import { StaffStepUp } from "@/components/StaffStepUp";
 import { timeAgo } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
+import { MemberRepairs } from "./MemberRepairs";
 
 function plain(e: unknown, fallback: string): string {
   if (!(e instanceof ApiError)) return fallback;
@@ -39,6 +40,7 @@ export function MemberTools() {
         <div className="row"><button type="submit" className="btn btn-sm" disabled={!draft.trim()}>Open tools</button></div>
       </form>
       {userId && <Tools key={userId} userId={userId} />}
+      {userId && <MemberRepairs key={`r-${userId}`} userId={userId} />}
     </div>
   );
 }

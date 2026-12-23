@@ -3476,7 +3476,15 @@
    "MediatorIn": {
     "properties": {
      "mediator_id": {
+      "maxLength": 64,
+      "minLength": 1,
       "title": "Mediator Id",
+      "type": "string"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
       "type": "string"
      }
     },
@@ -4556,6 +4564,12 @@
      "plan": {
       "title": "Plan",
       "type": "string"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
      }
     },
     "required": [
@@ -5615,6 +5629,18 @@
      "max_monthly_minor"
     ],
     "title": "SponsorIn",
+    "type": "object"
+   },
+   "StaffReasonIn": {
+    "properties": {
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "title": "StaffReasonIn",
     "type": "object"
    },
    "StaffReplyIn": {
@@ -7253,6 +7279,12 @@
    },
    "agora__modules__business__router__StaffIn": {
     "properties": {
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
+     },
      "status": {
       "anyOf": [
        {
@@ -7845,13 +7877,19 @@
     "title": "DisputeIn",
     "type": "object"
    },
-   "agora__modules__escrow__router__ResolutionIn": {
+   "agora__modules__escrow__staff_routes__ResolutionIn": {
     "properties": {
      "buyer_bps": {
       "maximum": 10000.0,
       "minimum": 0.0,
       "title": "Buyer Bps",
       "type": "integer"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
      },
      "seller_bps": {
       "maximum": 10000.0,
@@ -12200,6 +12238,12 @@
      "action": {
       "title": "Action",
       "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
+      "type": "string"
      }
     },
     "required": [
@@ -13176,9 +13220,71 @@
     ]
    }
   },
+  "/v1/account/admin/provisioning": {
+   "get": {
+    "description": "Members whose chat or feed account could not be set up yet (what the retry works through).",
+    "operationId": "list_provisioning_v1_account_admin_provisioning_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Provisioning V1 Account Admin Provisioning Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Provisioning",
+    "tags": [
+     "account"
+    ]
+   }
+  },
   "/v1/account/admin/provisioning/retry": {
    "post": {
-    "operationId": "retry_v1_account_admin_provisioning_retry_post",
+    "operationId": "retry_all_provisioning_v1_account_admin_provisioning_retry_post",
     "parameters": [
      {
       "in": "header",
@@ -13205,7 +13311,7 @@
          "additionalProperties": {
           "type": "integer"
          },
-         "title": "Response Retry V1 Account Admin Provisioning Retry Post",
+         "title": "Response Retry All Provisioning V1 Account Admin Provisioning Retry Post",
          "type": "object"
         }
        }
@@ -13223,7 +13329,68 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Retry",
+    "summary": "Retry All Provisioning",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/v1/account/admin/provisioning/{user_id}/retry": {
+   "post": {
+    "description": "Set up one member's missing accounts now. Accounts that already exist are kept (idempotent).",
+    "operationId": "retry_provisioning_v1_account_admin_provisioning__user_id__retry_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "user_id",
+      "required": true,
+      "schema": {
+       "title": "User Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Retry Provisioning V1 Account Admin Provisioning  User Id  Retry Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Retry Provisioning",
     "tags": [
      "account"
     ]
@@ -14704,6 +14871,75 @@
    }
   },
   "/v1/agents/budgets/{scope_type}/{scope_id}": {
+   "get": {
+    "description": "Admin: the AI limits of one member, group or the whole system, and what was used today and this month.",
+    "operationId": "read_budget_v1_agents_budgets__scope_type___scope_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "scope_type",
+      "required": true,
+      "schema": {
+       "enum": [
+        "owner",
+        "group",
+        "system"
+       ],
+       "title": "Scope Type",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "scope_id",
+      "required": true,
+      "schema": {
+       "title": "Scope Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Read Budget",
+    "tags": [
+     "agents"
+    ]
+   },
    "put": {
     "operationId": "put_budget_v1_agents_budgets__scope_type___scope_id__put",
     "parameters": [
@@ -18909,6 +19145,76 @@
     ]
    }
   },
+  "/v1/business/admin/orgs": {
+   "get": {
+    "description": "Organisations for staff (their public page details), newest first.",
+    "operationId": "staff_orgs_v1_business_admin_orgs_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "show",
+      "required": false,
+      "schema": {
+       "default": "unverified",
+       "enum": [
+        "unverified",
+        "suspended",
+        "all"
+       ],
+       "title": "Show",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Staff Orgs V1 Business Admin Orgs Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Orgs",
+    "tags": [
+     "business"
+    ]
+   }
+  },
   "/v1/business/admin/orgs/{slug}/plan": {
    "post": {
     "operationId": "staff_plan_v1_business_admin_orgs__slug__plan_post",
@@ -19044,6 +19350,61 @@
      }
     },
     "summary": "Staff Status",
+    "tags": [
+     "business"
+    ]
+   }
+  },
+  "/v1/business/admin/plan-requests": {
+   "get": {
+    "description": "Plan changes waiting for an admin (setting the plan answers them).",
+    "operationId": "staff_plan_requests_v1_business_admin_plan_requests_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Staff Plan Requests V1 Business Admin Plan Requests Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Plan Requests",
     "tags": [
      "business"
     ]
@@ -26729,6 +27090,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/StaffReasonIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {
@@ -27079,6 +27457,61 @@
     ]
    }
   },
+  "/v1/escrow/disputes/mine": {
+   "get": {
+    "description": "Open disputes staff named you to decide, with what you need to decide them.",
+    "operationId": "my_cases_v1_escrow_disputes_mine_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response My Cases V1 Escrow Disputes Mine Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Cases",
+    "tags": [
+     "escrow"
+    ]
+   }
+  },
   "/v1/escrow/disputes/{dispute_id}/apply-split": {
    "post": {
     "description": "Staff apply the money split decided through the governance ladder (mediation/arbitration outcome).",
@@ -27114,7 +27547,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/agora__modules__escrow__router__ResolutionIn"
+        "$ref": "#/components/schemas/agora__modules__escrow__staff_routes__ResolutionIn"
        }
       }
      },
@@ -27254,7 +27687,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/agora__modules__escrow__router__ResolutionIn"
+        "$ref": "#/components/schemas/agora__modules__escrow__staff_routes__ResolutionIn"
        }
       }
      },
@@ -27285,6 +27718,119 @@
      }
     },
     "summary": "Resolve",
+    "tags": [
+     "escrow"
+    ]
+   }
+  },
+  "/v1/escrow/staff/disputes/{dispute_id}": {
+   "get": {
+    "description": "Staff: one dispute with the statement its opener wrote for whoever decides it. Logged each time.",
+    "operationId": "staff_dispute_v1_escrow_staff_disputes__dispute_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dispute_id",
+      "required": true,
+      "schema": {
+       "title": "Dispute Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Dispute V1 Escrow Staff Disputes  Dispute Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Dispute",
+    "tags": [
+     "escrow"
+    ]
+   }
+  },
+  "/v1/escrow/staff/queue": {
+   "get": {
+    "description": "Staff: held fundings, open disputes and stopped payouts (ids, states and amounts; no member text).",
+    "operationId": "staff_queue_v1_escrow_staff_queue_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Queue V1 Escrow Staff Queue Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Queue",
     "tags": [
      "escrow"
     ]
@@ -30166,6 +30712,56 @@
    }
   },
   "/v1/fieldverdict/admin/models": {
+   "get": {
+    "description": "Admin: the models taking part and how many live questions each field has (never the question text).",
+    "operationId": "list_models_v1_fieldverdict_admin_models_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response List Models V1 Fieldverdict Admin Models Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Models",
+    "tags": [
+     "fieldverdict"
+    ]
+   },
    "post": {
     "operationId": "add_model_v1_fieldverdict_admin_models_post",
     "parameters": [
@@ -30790,6 +31386,68 @@
      }
     },
     "summary": "Maintenance",
+    "tags": [
+     "folklore"
+    ]
+   }
+  },
+  "/v1/folklore/admin/statements": {
+   "get": {
+    "description": "Entries that reports hid (or staff took down). Never who wrote or reported them.",
+    "operationId": "staff_statements_v1_folklore_admin_statements_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "default": "hidden",
+       "enum": [
+        "hidden",
+        "taken_down"
+       ],
+       "title": "Status",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Statements",
     "tags": [
      "folklore"
     ]
@@ -33082,6 +33740,131 @@
      }
     },
     "summary": "Report",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
+  "/v1/frontdesk/staff/desks": {
+   "get": {
+    "description": "Staff: desks waiting for an author check, reported ones, or ones taken down (public paper details only).",
+    "operationId": "staff_desks_v1_frontdesk_staff_desks_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "show",
+      "required": false,
+      "schema": {
+       "default": "unverified",
+       "enum": [
+        "unverified",
+        "reported",
+        "taken_down"
+       ],
+       "title": "Show",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Staff Desks V1 Frontdesk Staff Desks Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Desks",
+    "tags": [
+     "frontdesk"
+    ]
+   }
+  },
+  "/v1/frontdesk/staff/questions": {
+   "get": {
+    "description": "Staff: reported questions still showing on a desk page. Never who asked.",
+    "operationId": "staff_questions_v1_frontdesk_staff_questions_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Staff Questions V1 Frontdesk Staff Questions Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Questions",
     "tags": [
      "frontdesk"
     ]
@@ -58762,7 +59545,7 @@
   },
   "/v1/payments/admin/webhooks/{row_id}/retry": {
    "post": {
-    "description": "Staff: retry a dead-lettered or held webhook after fixing its cause.",
+    "description": "Staff: retry a dead-lettered or held webhook after fixing its cause (its credit is applied at most once).",
     "operationId": "retry_webhook_v1_payments_admin_webhooks__row_id__retry_post",
     "parameters": [
      {
@@ -62532,6 +63315,54 @@
     "summary": "Get User Profile",
     "tags": [
      "profile"
+    ]
+   }
+  },
+  "/v1/publishing/admin/journals": {
+   "get": {
+    "description": "Admin: every journal with what still blocks its activation.",
+    "operationId": "list_journals_v1_publishing_admin_journals_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Journals",
+    "tags": [
+     "publishing"
     ]
    }
   },
@@ -76074,6 +76905,77 @@
     ]
    }
   },
+  "/v1/staffaudit/outbox/dead/items": {
+   "get": {
+    "description": "The dead rows of one kind, oldest first: id, age, attempts and error class, so one can be replayed. No payload\nand no key (a key can hold a member id).",
+    "operationId": "dead_items_v1_staffaudit_outbox_dead_items_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "kind",
+      "required": true,
+      "schema": {
+       "title": "Kind",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Dead Items V1 Staffaudit Outbox Dead Items Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dead Items",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
   "/v1/staffaudit/outbox/dead/{item_id}/replay": {
    "post": {
     "description": "Put one dead item back to pending (audited). Money kinds answer 409: quarantined.",
@@ -76130,6 +77032,58 @@
      }
     },
     "summary": "Replay Dead",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
+  "/v1/staffaudit/safety-checks": {
+   "get": {
+    "description": "How often a safety rule (blocks, age, contact, visibility) could not be evaluated and failed closed, by check\nname, in this process since it started. Names and counts only.",
+    "operationId": "safety_checks_v1_staffaudit_safety_checks_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Safety Checks V1 Staffaudit Safety Checks Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Safety Checks",
     "tags": [
      "staffaudit"
     ]
@@ -77118,6 +78072,61 @@
      }
     },
     "summary": "Mine",
+    "tags": [
+     "surveys"
+    ]
+   }
+  },
+  "/v1/surveys/moderation/queue": {
+   "get": {
+    "description": "Staff: surveys members reported (paused ones first): the public survey text and a count, never who reported.",
+    "operationId": "reported_queue_v1_surveys_moderation_queue_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Reported Queue V1 Surveys Moderation Queue Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reported Queue",
     "tags": [
      "surveys"
     ]
