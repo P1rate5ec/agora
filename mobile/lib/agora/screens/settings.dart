@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../api/account_controls.dart' show SignOutResult;
 import '../api/mvp_models.dart';
 import '../auth/device_wipe.dart';
 import '../auth/reauth.dart';
@@ -87,7 +88,7 @@ class SettingsScreen extends StatelessWidget {
           onTap: () => _signOut(context)),
         ListTile(key: const Key('sign-out-everywhere'), leading: const AgoraGlyph('protect'),
           title: const Text('Sign out everywhere'),
-          subtitle: const Text('Ends every session on every device, then signs out here'),
+          subtitle: const Text('Ends your sign-in on every device, then signs out here'),
           onTap: () => _signOut(context, everywhere: true)),
       ]));
   }
@@ -125,26 +126,44 @@ Future<void> exportMyData(BuildContext context, AgoraServices s) async {
 
 /// Signs out and wipes this member's data from the phone (auth/device_wipe.dart), after a confirmation that
 /// says what stays: the vault key is kept for this member's next sign-in unless they tick "remove". With
-/// [everywhere], the server ends every session first; if that fails nothing changes here.
+/// [everywhere], the server ends the sessions first; if that fails nothing changes here, and afterwards the member
+/// reads the server's own account of what ended and what may still be open.
 Future<void> _signOut(BuildContext context, {bool everywhere = false}) async {
   final s = AgoraScope.of(context);
   final nav = Navigator.of(context);
   final removeKey = await confirmSignOut(context, everywhere: everywhere);
   if (removeKey == null || !context.mounted) return;
+  final SignOutResult? result;
   try {
-    await signOutAndWipe(s, everywhere: everywhere, removeVaultKey: removeKey);
+    result = await signOutAndWipe(s, everywhere: everywhere, removeVaultKey: removeKey);
   } catch (e) {
     if (context.mounted) showAgoraError(context, e, doing: 'sign out everywhere');
     return;
   }
-  if (nav.mounted) nav.popUntil((r) => r.isFirst);
+  if (!nav.mounted) return;
+  nav.popUntil((r) => r.isFirst);
+  if (result != null) await showSignOutResult(nav.context, result);
 }
+
+/// Stays until it is read: a part that is still open is something the member may have to act on.
+Future<void> showSignOutResult(BuildContext context, SignOutResult r) => showDialog<void>(context: context,
+  builder: (c) => AlertDialog(key: const Key('sign-out-result'),
+    title: Text(r.complete ? 'Signed out everywhere'
+      : r.stillOpen.isEmpty ? 'Signed out on this phone' : 'Not everything is signed out yet'),
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(r.message),
+        for (final part in r.stillOpen) Padding(padding: const EdgeInsets.only(top: 12), child: Text(part)),
+      ])),
+    actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('OK'))]));
 
 const signOutKeepsKeyText = 'Your chats, feed and saved calls are removed from this phone. Your vault key stays on '
   'this phone, tied to your account, so your vault opens again when you sign back in. It is deleted if someone '
   'else signs in on this phone.';
-const signOutEverywhereText = 'Every session on every device ends (use this if a phone or computer was lost or '
-  'stolen), then you are signed out here. Your chats, feed and saved calls are removed from this phone.';
+const signOutEverywhereText = 'Use this if a phone or computer was lost or stolen. Your sign-in, saved agent '
+  'connections and push notifications end on every device, then you are signed out here. If chat or your feed could '
+  'not be ended on another device, you are told right after. Your chats, feed and saved calls are removed from this '
+  'phone.';
 const removeVaultKeyWarning = 'Only remove it if you have your vault key somewhere else (another device, or the key '
   'backup you downloaded on the web). Without it, entries locked to this key can never be opened again.';
 

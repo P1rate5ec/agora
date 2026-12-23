@@ -69,6 +69,29 @@ class KnownDevice {
   final DateTime? lastSeen;
 }
 
+/// `POST /v1/security/sign-out-everywhere`: what ended, and what did not (security/signout.py `member_words`).
+class SignOutResult {
+  const SignOutResult({required this.message, this.stillOpen = const [], this.complete = false});
+
+  factory SignOutResult.fromJson(Json j) {
+    final open = strList(j['still_open']);
+    final message = str(j['message']).trim();
+    return SignOutResult(message: message.isEmpty ? unknown : message, stillOpen: open,
+      complete: boolean(j['complete']) && open.isEmpty);
+  }
+
+  /// When the server does not say how it went, nothing is claimed for the other devices.
+  static const unknown = 'You are signed out on this phone. Agora did not say whether everything ended on your '
+    'other devices, so sign out there too if you can.';
+
+  /// The server's own words for the member.
+  final String message;
+
+  /// Each part that may still be open, in plain words.
+  final List<String> stillOpen;
+  final bool complete;
+}
+
 /// `GET|PUT /v1/account/privacy`: switch name to value, in the order shown.
 class PrivacySwitches {
   const PrivacySwitches(this.values);

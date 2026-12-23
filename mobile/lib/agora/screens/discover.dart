@@ -2,13 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/agora_client.dart';
 import '../api/agora_models.dart';
+import '../api/matching.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
-import 'profile.dart';
 import '../widgets/errors.dart';
+import '../widgets/parts.dart';
+import 'match_questions.dart';
+import 'profile.dart';
 
 /// Discover: one suggestion card at a time, swipe right to save, left to
-/// skip, or press Connect to send a request with a short note.
+/// skip, or press Connect to send a request with a short note. Below the card, only when the server offers them:
+/// people the member already publishes with, and the matching questions.
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
 
@@ -21,12 +25,33 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   Object? _error;
   bool _loading = false;
 
+  /// Both optional: nothing shows while they load, when they fail and when the server has them switched off.
+  List<MatchSuggestion> _colleagues = const [];
+  MatchAnswers? _answers;
+  final _scroll = ScrollController();
+
   AgoraClient get _api => AgoraScope.of(context).agora;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_cards == null && !_loading) _load();
+    if (_cards == null && !_loading) _refresh();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _refresh() async {
+    final matching = _api.matching;
+    void quietly<T>(Future<T> f, void Function(T) take) => f.then((v) {
+      if (mounted) setState(() => take(v));
+    }, onError: (Object _) {});
+    quietly(matching.colleagues(), (v) => _colleagues = v);
+    quietly(matching.answers(), (v) => _answers = v);
+    await _load();
   }
 
   Future<void> _load() async {
@@ -37,6 +62,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       setState(() => _cards = cards);
     } catch (e) {
       if (!mounted) return;
+      if (_cards != null) showAgoraError(context, e, doing: 'load suggestions');
       setState(() => _error = e);
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -45,6 +71,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
 
   void _pop(MatchSuggestion card) {
     setState(() => _cards = [...?_cards]..remove(card));
+    if (_scroll.hasClients) _scroll.jumpTo(0); // the next card, from its top
   }
 
   Future<void> _act(MatchSuggestion card, Future<void> Function() call, String done) async {
@@ -79,30 +106,36 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     if (_error != null && _cards == null) {
       return AgoraErrorState(error: _error!, onRetry: _load, title: "Couldn't load suggestions");
     }
-    final cards = _cards ?? const [];
-    if (cards.isEmpty) {
-      return Center(child: Padding(padding: const EdgeInsets.all(32),
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('No more suggestions right now. Adding papers or topics to '
-            'your profile gives matching more to work with.',
-            textAlign: TextAlign.center),
-          TextButton(onPressed: _load, child: const Text('Refresh')),
-        ])));
-    }
-    final card = cards.first;
+    final card = _cards?.firstOrNull;
     return Column(children: [
-      Expanded(child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Dismissible(
-          key: ValueKey('match-${card.userId}'),
-          onDismissed: (dir) => dir == DismissDirection.startToEnd ? save(card) : skip(card),
-          background: const _SwipeHint(icon: Icons.bookmark, label: 'Save', left: true),
-          secondaryBackground: const _SwipeHint(icon: Icons.close, label: 'Skip', left: false),
-          child: MatchCard(suggestion: card, onOpen: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => ProfileScreen(userId: card.userId))))))),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+      Expanded(child: RefreshIndicator(onRefresh: _refresh, child: ListView(controller: _scroll,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 24), children: [
+          if (card == null) _none() else Padding(
+            padding: const EdgeInsets.all(16),
+            child: Dismissible(
+              key: ValueKey('match-${card.userId}'),
+              onDismissed: (dir) => dir == DismissDirection.startToEnd ? save(card) : skip(card),
+              background: const _SwipeHint(icon: Icons.bookmark, label: 'Save', left: true),
+              secondaryBackground: const _SwipeHint(icon: Icons.close, label: 'Skip', left: false),
+              child: MatchCard(suggestion: card, onOpen: () => _openProfile(card.userId)))),
+          if (_colleagues.isNotEmpty) ...[
+            const SectionTitle('People you already publish with'),
+            const HelpText('On Agora and not yet connected to you. Open a profile to connect.'),
+            for (final c in _colleagues) ListTile(key: Key('colleague-${c.userId}'),
+              title: Text(c.displayName), subtitle: c.headline.isEmpty ? null : Text(c.headline),
+              trailing: const Icon(Icons.chevron_right), onTap: () => _openProfile(c.userId)),
+          ],
+          if (_answers case final answers? when answers.enabled) ...[
+            const Divider(),
+            ListTile(key: const Key('match-questions'), title: const Text(matchQuestionsTitle),
+              subtitle: const Text('Optional questions. You choose, for each one, whether anybody can see your answer.'),
+              trailing: const Icon(Icons.chevron_right), onTap: _questions),
+          ],
+        ]))),
+      if (card != null) Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: Wrap(alignment: WrapAlignment.spaceEvenly, spacing: 8, runSpacing: 8, children: [
           OutlinedButton.icon(key: const Key('discover-skip'), onPressed: () => skip(card),
             icon: const Icon(Icons.close), label: const Text('Skip')),
           OutlinedButton.icon(key: const Key('discover-save'), onPressed: () => save(card),
@@ -112,6 +145,24 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         ])),
     ]);
   }
+
+  void _openProfile(String userId) => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => ProfileScreen(userId: userId)));
+
+  Future<void> _questions() async {
+    final saved = await Navigator.of(context).push(MaterialPageRoute<MatchAnswers>(
+      builder: (_) => MatchQuestionsScreen(answers: _answers!)));
+    if (saved == null || !mounted) return;
+    setState(() => _answers = saved);
+    showAgoraSnack(context, 'Saved. Your suggestions will take it into account.');
+    await _load();
+  }
+
+  Widget _none() => Padding(padding: const EdgeInsets.all(32), child: Column(children: [
+    const Text('No more suggestions right now. Adding papers or topics to '
+      'your profile gives matching more to work with.', textAlign: TextAlign.center),
+    TextButton(onPressed: _refresh, child: const Text('Refresh')),
+  ]));
 }
 
 class MatchCard extends StatelessWidget {
@@ -128,8 +179,9 @@ class MatchCard extends StatelessWidget {
       elevation: 2,
       child: InkWell(onTap: onOpen, child: Padding(
         padding: const EdgeInsets.all(20),
-        child: ListView(children: [
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(s.displayName, style: theme.textTheme.headlineSmall),
+          if (s.headline.isNotEmpty) Text(s.headline, style: theme.textTheme.bodyMedium),
           if (s.fields.isNotEmpty) Text(s.fields.join(' · '), style: theme.textTheme.bodyMedium),
           if (s.crossField) Padding(padding: const EdgeInsets.only(top: 8),
             child: Align(alignment: Alignment.centerLeft,
@@ -139,6 +191,14 @@ class MatchCard extends StatelessWidget {
           Text('Why you match', style: theme.textTheme.titleSmall),
           const SizedBox(height: 4),
           Text(s.why.isNotEmpty ? s.why : 'Similar research interests'),
+          if (s.evidence.isNotEmpty) Semantics(container: true, label: 'What this is based on', child: Padding(
+            padding: const EdgeInsets.only(top: 8), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final e in s.evidence) Padding(padding: const EdgeInsets.only(bottom: 4),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const ExcludeSemantics(child: Text('•  ')),
+                  Expanded(child: Text(e.text, style: theme.textTheme.bodyMedium)),
+                ])),
+            ]))),
           if (s.sharedMethods.isNotEmpty) ...[
             const SizedBox(height: 12),
             Text('Shared methods', style: theme.textTheme.titleSmall),

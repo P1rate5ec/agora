@@ -114,15 +114,31 @@ void main() {
   testWidgets('policy page shows server rules and the safety contact; falls back offline', (tester) async {
     final fake = FakeBackend()
       ..on('GET /v1/moderation/policy', {'minimum_age': 18, 'summary': ['Be respectful.'],
-        'contact_email': 'safety@agora.example'});
+        'contact_email': 'safety@agora.test'});
     await tester.pumpWidget(host(fake.services(), const ModerationPolicyScreen()));
     await tester.pumpAndSettle();
     expect(find.text('Be respectful.'), findsOneWidget);
-    expect(find.text('safety@agora.example'), findsOneWidget);
+    expect(find.text('safety@agora.test'), findsOneWidget);
+    expect(find.byKey(const Key('safety-support')), findsNothing);
 
     await tester.pumpWidget(host(FakeBackend().services(), const ModerationPolicyScreen(key: Key('x'))));
     await tester.pumpAndSettle();
     expect(find.textContaining('block anyone'), findsOneWidget);
+  });
+
+  testWidgets('without a real safety address the policy page leads to the support page', (tester) async {
+    for (final address in [null, '', 'safety@agora.example', 'Safety@Example.COM', 'not an address']) {
+      final fake = FakeBackend()
+        ..on('GET /v1/moderation/policy', {'summary': ['Be respectful.'], 'contact_email': address})
+        ..on('GET /v1/support/tickets', {'items': <Object>[]});
+      await tester.pumpWidget(host(fake.services(), ModerationPolicyScreen(key: ValueKey('p$address'))));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('@'), findsNothing);
+      await tester.tap(find.byKey(const Key('safety-support')));
+      await tester.pumpAndSettle();
+      expect(find.text('Contact support'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('About shows the Apache 2.0 Zulip attribution', (tester) async {

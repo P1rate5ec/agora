@@ -49,8 +49,8 @@ class _AgoraAppState extends State<AgoraApp> {
       home: AgoraGate(chats: widget.chats ?? _chats)));
 }
 
-/// Shows onboarding until the account has passed the age check and the required
-/// profile steps are done, then the shell.
+/// Shows onboarding until the account has passed the age check and the member has finished the profile
+/// steps or put them off (the server's `needs_onboarding`), then the shell.
 class AgoraGate extends StatefulWidget {
   const AgoraGate({super.key, required this.chats});
 
@@ -65,6 +65,13 @@ enum _GateState { loading, signIn, onboarding, paused, ready, error }
 class _AgoraGateState extends State<AgoraGate> {
   _GateState _state = _GateState.loading;
   bool _needsAdult = true;
+
+  /// The member finished the profile steps, or put them off, and the server took it: they are in for this session
+  /// whatever it still lists as missing (they must never be sent round the same steps again).
+  bool _leftSteps = false;
+
+  /// "I'll finish this later" was chosen: the shell shows a reminder.
+  bool _remind = false;
   Object? _error;
   AgoraAccount? _paused;
 
@@ -138,7 +145,8 @@ class _AgoraGateState extends State<AgoraGate> {
       if (!mounted) return;
       setState(() {
         _needsAdult = false;
-        _state = ob.completed ? _GateState.ready : _GateState.onboarding;
+        _remind = ob.deferred;
+        _state = ob.needsOnboarding && !_leftSteps ? _GateState.onboarding : _GateState.ready;
       });
       // Register for push once signed in (no-op without a token source).
       unawaited(services.push.start());
@@ -154,22 +162,42 @@ class _AgoraGateState extends State<AgoraGate> {
     }
   }
 
-  /// After the age step (or the whole onboarding) is done: check again, so the profile steps
-  /// follow only if the server still lists them.
-  void _afterOnboarding() {
+  /// After the age step: check again, so the profile steps follow only if the server lists them.
+  void _afterAge() {
     setState(() => _state = _GateState.loading);
     _check();
+  }
+
+  /// After Finish or "I'll finish this later".
+  void _afterSteps() {
+    _leftSteps = true;
+    _afterAge();
+  }
+
+  void _signedIn() {
+    _leftSteps = false; // maybe someone else
+    _afterAge();
+  }
+
+  /// From the reminder: the same steps on top of the app, then see whether the reminder is still needed.
+  Future<void> _continueSteps() async {
+    final api = AgoraScope.of(context).agora;
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (c) => OnboardingFlow(
+      needsAdultConfirm: false, onDone: () => Navigator.of(c).pop())));
+    try {
+      final ob = await api.onboarding();
+      if (mounted) setState(() => _remind = ob.deferred);
+    } catch (_) {
+      // The reminder stays; nothing is lost.
+    }
   }
 
   @override
   Widget build(BuildContext context) => switch (_state) {
     _GateState.loading => const Scaffold(body: Center(child: CircularProgressIndicator())),
-    _GateState.signIn => SignInScreen(onSignedIn: () {
-      setState(() => _state = _GateState.loading);
-      _check();
-    }),
+    _GateState.signIn => SignInScreen(onSignedIn: _signedIn),
     _GateState.onboarding => OnboardingFlow(key: ValueKey(_needsAdult), needsAdultConfirm: _needsAdult,
-      onAgeConfirmed: _afterOnboarding, onDone: _afterOnboarding),
+      onAgeConfirmed: _afterAge, onDone: _afterSteps),
     _GateState.paused => AccountPausedScreen(account: _paused!,
       onKept: () {
         setState(() => _state = _GateState.loading);
@@ -179,7 +207,7 @@ class _AgoraGateState extends State<AgoraGate> {
         await signOutAndWipe(_services!);
         if (mounted) setState(() => _state = _GateState.signIn);
       }),
-    _GateState.ready => AgoraShell(chats: widget.chats),
+    _GateState.ready => AgoraShell(chats: widget.chats, onFinishProfile: _remind ? _continueSteps : null),
     // No way past this screen without a working account: every tab needs it.
     _GateState.error => Scaffold(body: SafeArea(child: Column(children: [
       Expanded(child: AgoraErrorState(error: _error ?? '', title: "Couldn't open Agora",

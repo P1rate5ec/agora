@@ -1,11 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../api/feed_models.dart';
 import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
+import '../widgets/parts.dart';
 import '../widgets/post_list.dart';
+import '../widgets/suggested_for_you.dart';
 import 'compose_post.dart';
+import 'feed_settings.dart';
 
 const _tabs = {'following': 'Following', 'for_you': 'For you', 'saved': 'Saved'};
 
@@ -69,6 +73,21 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
       TextButton(onPressed: reload, child: const Text('I have connected it')),
     ])));
 
+  /// What For you goes by, when the server ranks it for this member.
+  Widget? _note(FeedTimeline first) {
+    if (_tab != 'for_you' || !first.explained || !first.feedLinked) return null;
+    final text = first.coldStart ? 'For you gets better once your profile says what you work on. Add your research '
+        'interests in Profile.'
+      : first.personalized ? 'Picked for you from your research profile and your network.'
+      : 'Personalisation is off, so For you shows recent posts from your network and Agora.';
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      HelpText(text, padding: const EdgeInsets.fromLTRB(16, 4, 16, 0)),
+      Padding(padding: const EdgeInsets.only(left: 4), child: TextButton(
+        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const FeedSettingsScreen())),
+        child: const Text('Feed settings'))),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final feed = AgoraScope.of(context).agora.feed;
@@ -82,6 +101,8 @@ class _HomeFeedScreenState extends State<HomeFeedScreen> {
           _ => feed.home(maxId: c),
         },
         notLinked: _notLinked,
+        note: _note,
+        aside: _tab == 'saved' ? null : const SuggestedForYou(),
         empty: (_) => switch (_tab) {
           'for_you' => 'Nothing picked for you yet. For you picks posts that fit your research profile and your '
             'network. Say what you work on and it fills up.',

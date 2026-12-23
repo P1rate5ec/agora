@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/app.dart';
 import 'package:zulip/agora/api/agora_models.dart' show ChatSession;
+import 'package:zulip/agora/api/account_controls.dart';
 import 'package:zulip/agora/auth/device_wipe.dart';
 import 'package:zulip/agora/auth/token_store.dart';
 import 'package:zulip/agora/push/push.dart';
@@ -139,6 +140,36 @@ void main() {
     await tester.pumpWidget(_settings(s));
     await tapSignOut(tester, 'sign-out-everywhere');
     checkWiped();
+  });
+
+  testWidgets('sign out everywhere shows what the server could not end, in its words', (tester) async {
+    fake.on('POST /v1/security/sign-out-everywhere', {'ended': 3, 'complete': false,
+      'message': 'Signed out on this device. Not everything could be ended yet:',
+      'still_open': ['Chat on a device that is already signed in may keep working for now.']});
+    await tester.pumpWidget(_settings(s));
+    await tapSignOut(tester, 'sign-out-everywhere');
+    checkWiped();
+    expect(find.text('Not everything is signed out yet'), findsOneWidget);
+    expect(find.text('Signed out on this device. Not everything could be ended yet:'), findsOneWidget);
+    expect(find.text('Chat on a device that is already signed in may keep working for now.'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sign-out-result')), findsNothing);
+  });
+
+  testWidgets('sign out everywhere claims everything only when the server says so', (tester) async {
+    fake.on('POST /v1/security/sign-out-everywhere', {'ended': 3, 'complete': true, 'still_open': <String>[],
+      'message': 'Signed out everywhere. Sign in again to keep using Agora.'});
+    await tester.pumpWidget(_settings(s));
+    await tapSignOut(tester, 'sign-out-everywhere');
+    expect(find.text('Signed out everywhere. Sign in again to keep using Agora.'), findsOneWidget);
+  });
+
+  testWidgets('sign out everywhere claims nothing when the server does not say', (tester) async {
+    await tester.pumpWidget(_settings(s)); // {ended: 3} only
+    await tapSignOut(tester, 'sign-out-everywhere');
+    expect(find.text('Signed out on this phone'), findsOneWidget);
+    expect(find.text(SignOutResult.unknown), findsOneWidget);
   });
 
   testWidgets('sign out everywhere failing changes nothing, so the member can retry', (tester) async {
