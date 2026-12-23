@@ -15,6 +15,7 @@ const SWITCH: Record<SwitchName, { title: string; paused: string }> = {
   exports: { title: "Exports", paused: "Nobody can download data, their own account export included." },
   payments: { title: "Payments", paused: "No payment, payout, refund or escrow decision can be made." },
   agent_grants: { title: "New AI permissions", paused: "No member can give an AI agent a new permission." },
+  signups: { title: "New members", paused: "Nobody new can join and no invite is sent. Members notice nothing, and invites are not used up." },
 };
 const switchOf = (s: KillSwitch) => SWITCH[s.name] ?? { title: words(s.name), paused: "This part of Agora is paused." };
 

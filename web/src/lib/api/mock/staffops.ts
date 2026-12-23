@@ -20,7 +20,7 @@ const seed = () => ({
   engines: { chat: { state: "in_sync" }, feed: { state: "dead", attempts: 10, error: "ReadTimeout" }, in_sync: false } as Obj,
   dead: [{ id: "ob_1", kind: "notify.push" }, { id: "ob_2", kind: "notify.push" }, { id: "ob_3", kind: "payments.payout" }],
   chat: { status: "open", ok: false, problems: ["can_invite_users_by_email"], warnings: [], applied: [] } as Obj,
-  switches: ["agents", "execution", "exports", "payments", "agent_grants"].map((name) => ({ name, on: false, db_on: false, env_forced: false, reason: "", set_by: "", set_at: null as string | null })),
+  switches: ["agents", "execution", "exports", "payments", "agent_grants", "signups"].map((name) => ({ name, on: false, db_on: false, env_forced: false, reason: "", set_by: "", set_at: null as string | null })),
   traps: [{ id: "ht_0", kind: "api_key", prefix: "mock0", placement: "example", created_by: "u_mod2", created_at: ago(300), active: true }] as Obj[],
   requests: [{ id: "bg_1", requester_id: "u_mod2", requester_role: "moderator", action: "moderation.view_message", subject_user_ids: ["u_lin"], resource_type: "chat_message", resource_id: "m_42",
     reason: "Two reports say this message threatens someone.", status: "pending", approver_id: null, expires_at: new Date(Date.now() + 1_500_000).toISOString() }] as Obj[],

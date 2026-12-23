@@ -257,6 +257,10 @@ textarea.autosize { resize: none; min-height: 44px; line-height: 1.55; }
 .ob-remind-text { flex: 1; min-width: 0; font-size: 13px; line-height: 1.45; }
 .ob-remind-x { font-size: 20px; line-height: 1; }
 .ob-remind .btn { flex: none; }
+.terms-notice { flex-wrap: wrap; padding: var(--space-3) var(--space-4); }
+.terms-notice .ob-remind-text { flex: 1 1 260px; }
+.terms-notice .flush { margin: 0; }
+@media (pointer: coarse), (max-width: 860px) { .terms-notice .btn { min-height: 44px; } }
 .avb-vis { display: grid; gap: var(--space-1); }
 .avb-vis-note, .vis-note { margin: 0; }
 .vis-note { margin-top: var(--space-3); }

@@ -25,6 +25,7 @@ import { questionsMock, resetQuestions } from "./questions";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetWaitlist, waitlistMock } from "./waitlist";
+import { admit, doorCheck, doorMock, resetDoor, withDoor } from "./door";
 import { resetSafety, safetyMock } from "./safety";
 import { mockAdmin, mockFeatures, resetFeatures } from "./features";
 import { chatMock, resetChat } from "./chat";
@@ -72,6 +73,7 @@ export function resetMock(): void {
   resetSecurity();
   resetSupport();
   resetWaitlist();
+  resetDoor();
   resetSafety();
   resetFeatures();
   resetChat();
@@ -94,17 +96,19 @@ const me = () => db.me.user_id;
 const onboardingState = () => ob.onboardingState(db);
 
 const routes: [string, RegExp, Handler][] = [
-  ["GET", /^\/account\/me$/, () => (mockAdmin() ? { ...db.me, is_admin: true } : db.me)],
+  ["GET", /^\/account\/me$/, () => withDoor(mockAdmin() ? { ...db.me, is_admin: true } : db.me)],
   ["GET", /^\/features$/, () => mockFeatures()],
   ["POST", /^\/account\/confirm-age$/, (_m, body) => {
     const b = (body as { birth_date?: string }).birth_date;
     const d = b ? new Date(`${b}T00:00:00Z`) : null;
     if (!d || Number.isNaN(d.getTime()) || d > new Date()) throw new MockError(400, "enter a real date of birth");
+    doorCheck(body as { invite_code?: string; terms_version?: string });
     const now = new Date();
     const age = now.getUTCFullYear() - d.getUTCFullYear()
       - (now.getUTCMonth() * 100 + now.getUTCDate() < d.getUTCMonth() * 100 + d.getUTCDate() ? 1 : 0);
     if (age < config.minAge) throw new MockError(403, "We can't create an Agora account for you right now.");
     db.me = { ...db.me, age_checked: true, adult_confirmed: age >= 18 };
+    admit();
     return { age_checked: true, adult_confirmed: age >= 18 };
   }],
   ["POST", /^\/account\/export$/, () => ({ user: db.me, profile: db.profiles[me()], requests: db.requests, exported_at: new Date().toISOString() })],
@@ -383,6 +387,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
       if (method !== "GET") ob.persist(db);
       return structuredClone(out) as T;
     } catch (e) {
+      if (e instanceof ApiError) throw e; // already whole (e.g. with a `code` beside the detail)
       if (e instanceof MockError) throw new ApiError(e.status, e.message);
       const status = (e as { status?: unknown }).status;
       if (typeof status === "number") throw new ApiError(status, (e as Error).message);
@@ -394,6 +399,8 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
     if (fs.status) throw new ApiError(fs.status, fs.error ?? "Error");
     return structuredClone(fs.out) as T;
   }
+  const dm = doorMock(method, path, body, query ?? {});
+  if (dm.hit) return structuredClone(dm.out) as T;
   for (const special of [staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {

@@ -1,6 +1,7 @@
 // Matches services/agora/modules/account/router.py. `onboarded` comes from GET /profile/me (onboarding.completed);
 // roles come from the token (the API reads them from the token too) plus is_admin.
 import { http, request } from "./http";
+import type { Admission, TermsStatus } from "./admission";
 import { getSession, sessionRoles } from "@/lib/auth/session";
 
 export interface AccountWire {
@@ -22,6 +23,10 @@ export interface AccountWire {
   deletion_scheduled_at?: string | null;
   /** Paused because the minimum age changed (services/agora/modules/account/agehold.py). No age is ever sent. */
   age_hold?: boolean;
+  /** Is there a place for this person (account/admission.py). Missing from an older server: treated as open. */
+  admission?: Admission;
+  /** The current Terms + Privacy version and whether this person accepted it (account/terms.py). */
+  terms?: TermsStatus;
 }
 
 export interface Me {
@@ -42,6 +47,8 @@ export interface Me {
   onboarding_deferred?: boolean;
   zulip_user_id?: string | null;
   orcid?: string | null;
+  admission?: Admission;
+  terms?: TermsStatus;
 }
 
 async function me(): Promise<Me> {
@@ -62,7 +69,7 @@ async function me(): Promise<Me> {
     user_id: a.user_id, display_name: a.display_name, email: a.email, roles: [...roles],
     age_confirmed: checked, is_adult: a.adult_confirmed, onboarded: ob ? (ob.needs_onboarding === undefined ? ob.completed : !ob.needs_onboarding) : false,
     onboarding_deferred: Boolean(ob?.deferred), zulip_user_id: a.zulip_user_id,
-    orcid: a.orcid, paused: Boolean(a.age_hold),
+    orcid: a.orcid, paused: Boolean(a.age_hold), admission: a.admission, terms: a.terms,
   };
 }
 
@@ -90,8 +97,11 @@ export const feedLink = {
 export const account = {
   me,
   /** One-time age check: the server keeps only the outcome, never the date (YYYY-MM-DD). */
-  confirmAge: async (birthDate: string) => {
-    await http.post<{ age_checked: boolean; adult_confirmed: boolean }>("/account/confirm-age", { birth_date: birthDate });
+  confirmAge: async (birthDate: string, join: { inviteCode?: string; termsVersion?: string } = {}) => {
+    await http.post<{ age_checked: boolean; adult_confirmed: boolean }>("/account/confirm-age", {
+      birth_date: birthDate, ...(join.inviteCode ? { invite_code: join.inviteCode } : {}),
+      ...(join.termsVersion ? { terms_version: join.termsVersion } : {}),
+    });
     return me();
   },
   /** Full data export (privacy promise). Returns a JSON bundle. */

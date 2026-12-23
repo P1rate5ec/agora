@@ -21,7 +21,7 @@ export interface DeadItem { id: string; created_at: string | null; attempts: num
 export interface DeadItems { kind: string; replayable: boolean; items: DeadItem[] }
 export interface SafetyChecks { since: string; scope: string; total: number; checks: { check: string; count: number; first_at: string; last_at: string }[] }
 export interface ChatSafety { status: "ok" | "open" | "unreachable" | "not_applicable"; ok: boolean; problems: string[]; warnings: string[]; applied: string[]; last_worker_state?: string | null }
-export type SwitchName = "agents" | "execution" | "exports" | "payments" | "agent_grants";
+export type SwitchName = "agents" | "execution" | "exports" | "payments" | "agent_grants" | "signups";
 export interface KillSwitch { name: SwitchName; on: boolean; db_on: boolean; env_forced: boolean; reason: string; set_by: string; set_at: string | null }
 export interface ReleaseState {
   commit_sha: string | null; env: string; mode: string; payments_activated: boolean; enabled: string[]; failed_modules: Record<string, string>;

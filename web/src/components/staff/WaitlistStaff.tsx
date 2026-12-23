@@ -9,6 +9,7 @@ import { needsStaffStepUp } from "@/lib/auth/stepUp";
 import { StaffStepUp } from "@/components/StaffStepUp";
 import { timeAgo } from "@/components/ui";
 import { EmptyState, ErrorState, Skeleton } from "@/components/kit";
+import { InviteStaff } from "./InviteStaff";
 
 const STEP_UP = "step_up" as const;
 const DENIED = "denied" as const;
@@ -38,6 +39,7 @@ export function WaitlistStaff() {
   return (
     <div className="stack">
       <Summary s={q.data} onReload={q.reload} />
+      <InviteStaff />
       <ExportForm disabled={q.data.confirmed === 0} />
       <EraseForm onDone={q.reload} />
     </div>
