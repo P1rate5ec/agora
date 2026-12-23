@@ -173,10 +173,8 @@ def track_record(db: Session, info: dict) -> dict[str, int]:
     except ImportError:
         pass
     # A passport that cannot read its upheld reports is an error, never a clean record.
-    from agora.modules.moderation.models import Report
+    from agora.modules.moderation import api as moderation
 
-    for res in db.execute(select(Report.resolution).where(Report.target_kind == "agent", Report.target_id.in_([aid, info["user_id"]]),
-                                                          Report.status == "resolved")).scalars():
-        upheld += res not in (None, "dismiss")
+    upheld += moderation.upheld_report_count(db, "agent", [aid, info["user_id"]])
     return {"actions": actions, "approvals_granted": granted, "approvals_refused": refused, "approvals_pending": pending,
             "reports_upheld": upheld}
