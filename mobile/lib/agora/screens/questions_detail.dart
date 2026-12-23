@@ -147,6 +147,7 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
         if (q.can.follow) OutlinedButton(key: const Key('follow-question'),
           onPressed: () => _follow(!b.following),
           child: Text(b.following ? 'Following' : 'Follow')),
+        if (b.status == 'open' || b.status == 'closed' || b.saved) SaveQuestionButton(question: b),
       ]),
     ];
   }
