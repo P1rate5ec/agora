@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import secrets
 
+import httpx
 import jwt
 import pytest
 
@@ -66,3 +67,21 @@ def test_tampered_token_is_refused(client, live_oidc):
     head, body, sig = tok.split(".")
     bad = ".".join([head, body, sig[:-4] + ("AAAA" if not sig.endswith("AAAA") else "BBBB")])
     assert client.get("/v1/account/me", headers={"Authorization": f"Bearer {bad}"}).status_code == 401
+
+
+def _password_grant(realm: str, client_id: str, user: str, pw: str) -> httpx.Response:
+    return httpx.post(f"{KC}/realms/{realm}/protocol/openid-connect/token",
+                      data={"grant_type": "password", "client_id": client_id, "username": user, "password": pw})
+
+
+def test_members_sign_in_through_the_browser_flow_only():
+    user, pw, email = _new_person()
+    create_user(KC, REALM, user, pw, email)
+    h = {"Authorization": f"Bearer {admin_token(KC)}"}  # the master realm's own admin-cli keeps working
+    clients = httpx.get(f"{KC}/admin/realms/{REALM}/clients", headers=h).json()
+    assert {"admin-cli", "agora-web", "agora-mobile", "agora-admin", "account"} <= {c["clientId"] for c in clients}
+    assert [c["clientId"] for c in clients if c["directAccessGrantsEnabled"]] == []
+    for cid in (c["clientId"] for c in clients if c["publicClient"]):
+        r = _password_grant(REALM, cid, user, pw)
+        assert r.status_code == 400 and r.json()["error"] == "unauthorized_client", (cid, r.text)
+    assert browser_login(KC, REALM, "agora-web", user, pw)["access_token"]

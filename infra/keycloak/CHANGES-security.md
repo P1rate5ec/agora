@@ -136,6 +136,20 @@ is broad, so keep the secret only in the API's env. API env: `AGORA_KEYCLOAK_ADM
 3. Admin and moderator test accounts: still must present passkey/security key or app code.
 4. `GET /v1/security/overview` lists the credentials; a sign-in from a new browser creates a "New sign-in" notification.
 
+## Browser sign-in only
+
+No client in realm `agora` takes a username and password directly (`directAccessGrantsEnabled` is false on all of them,
+Keycloak's built-in `admin-cli` included), so every member goes through `agora-browser`. Nothing in this repository uses
+the direct grant in this realm; the admin scripts sign in to the **master** realm, whose own `admin-cli` is unchanged.
+A fresh import has it; `deploy/test-server/security-realm.sh` applies it to a running realm. By hand:
+
+```sh
+$KC get clients -r $R --fields id,clientId,directAccessGrantsEnabled      # every "true" needs the next line
+$KC update clients/<id> -r $R -s directAccessGrantsEnabled=false
+```
+
+Checked on a throwaway Keycloak 26.8.2 with this realm file (`services/tests/live/test_keycloak_live.py`).
+
 ## If the admin API refuses the agora-security token (401)
 
 Solved on the test server (2026-12-07): Keycloak logged "Failed to verify identity token: Expected audience not
