@@ -67,8 +67,9 @@ class AgoraClient {
 
   // ---- security ---------------------------------------------------------
 
-  /// Ends every session of this member on the server (security/router.py).
-  Future<void> signOutEverywhere() => http.post('$_v/security/sign-out-everywhere');
+  /// Ends what the server can end of this member's sessions everywhere, and says what it could not.
+  Future<SignOutResult> signOutEverywhere() async =>
+    SignOutResult.fromJson(obj(await http.post('$_v/security/sign-out-everywhere')));
 
   // ---- profile ----------------------------------------------------------
 

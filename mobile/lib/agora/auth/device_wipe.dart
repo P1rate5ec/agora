@@ -6,6 +6,7 @@ import 'package:drift/drift.dart' show Value;
 import '../../model/actions.dart' show logOutAccount;
 import '../../model/binding.dart';
 import '../../model/database.dart' show AccountsCompanion, AccountAlreadyExistsException;
+import '../api/account_controls.dart' show SignOutResult;
 import '../api/agora_models.dart' show ChatSession;
 import '../../model/settings.dart' show IntGlobalSetting;
 import '../chat/open_chat.dart' show openEngineConversation;
@@ -86,7 +87,7 @@ class ZulipChatSessions implements ChatSessions {
 const deviceOwnerKey = 'agora.device.owner';
 
 /// Signs the member out and removes what they left on this phone (audit N6), in this order:
-/// 1. with [everywhere], ends every session on the server first (`POST /v1/security/sign-out-everywhere`);
+/// 1. with [everywhere], asks the server to end every session first (`POST /v1/security/sign-out-everywhere`);
 ///    if that fails it throws and nothing is wiped, so the member is still signed in and can retry;
 /// 2. push: unregisters the device and deletes the platform token;
 /// 3. chat: logs out every chat account (API keys, cached data, chat push registration);
@@ -98,8 +99,9 @@ const deviceOwnerKey = 'agora.device.owner';
 /// 6. in-memory caches (images, enabled features);
 /// 7. Agora sign-in tokens, last, which returns the app to the sign-in screen.
 /// Steps 2-6 are best effort each: one failing never stops the others.
-Future<void> signOutAndWipe(AgoraServices s, {bool everywhere = false, bool removeVaultKey = false}) async {
-  if (everywhere) await s.agora.signOutEverywhere();
+/// Returns what the server says it could and could not end (only with [everywhere]).
+Future<SignOutResult?> signOutAndWipe(AgoraServices s, {bool everywhere = false, bool removeVaultKey = false}) async {
+  final result = everywhere ? await s.agora.signOutEverywhere() : null;
   await _step('push', s.push.stop);
   await _step('chat', s.chat.signOutAll);
   await _step('feed', () async => s.mastodonTokens?.signOut());
@@ -111,6 +113,7 @@ Future<void> signOutAndWipe(AgoraServices s, {bool everywhere = false, bool remo
   });
   _clearMemory(s);
   await s.tokens.signOut();
+  return result;
 }
 
 /// Called at every sign-in with the member's Agora user id, before anything is shown:
