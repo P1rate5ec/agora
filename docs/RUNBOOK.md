@@ -49,7 +49,7 @@ been started, pulled or deployed, so every step is untested until someone runs i
 
 ## Prerequisites
 A Linux host with Docker (Compose v2), 8 GB RAM minimum for the full stack, a domain with wildcard or per-subdomain DNS
-(`app. api. id. chat. social. meet. media.` -> host), ports 80, 443, and UDP 10000 open, and SMTP credentials.
+(the bare domain and `www. app. api. id. chat. social. meet. media.` -> host), ports 80, 443, and UDP 10000 open, and SMTP credentials.
 See `docs/NEEDS_HUMAN.md`.
 
 ## Bring-up order
