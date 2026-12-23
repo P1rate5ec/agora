@@ -37,16 +37,18 @@
 }
 
 # Access logs (OPSEC P1-2, docs/security/STAFF_ACCESS.md): logs must not record who looked at whom. Client IP,
-# port and all headers are dropped; ids in the URI and the query string are replaced by ":id". The file rolls at 50 MiB
-# and rolled files older than 14 days (336h) are deleted; the live file can be older on a quiet server, so the host
-# also runs the daily cleanup in STAFF_ACCESS.md. Without this block Caddy writes no access log at all (its default).
+# port and all headers are dropped; ids in the URI and the query string are replaced by ":id". Kept 14 days
+# at most: the file rolls every midnight (UTC) and at 50 MiB, and rolled files are deleted 12 days (288h) later, which
+# leaves a day for the lines in the file and a day until the next roll. log-cleanup.sh on the host covers a stopped or
+# just restarted Caddy (STAFF_ACCESS.md section 3). Without this block Caddy writes no access log at all (its default).
 # Checked with `caddy validate` on the pinned image (scripts/ci_local.sh compose runs it when Docker is there).
 (access_log) {
 	log {
 		output file /data/logs/access.log {
 			roll_size 50MiB
+			roll_at 00:00
 			roll_keep 14
-			roll_keep_for 336h
+			roll_keep_for 288h
 		}
 		format filter {
 			wrap json
@@ -130,8 +132,10 @@ id.{$DOMAIN} {
 	respond @kc_ops_only 404
 	# Keycloak's own "/" redirects to the admin console; members have no business there, so send them to the app.
 	redir / https://app.{$DOMAIN}/ 302
-	# Keycloak behind a proxy needs the forwarded headers (KC_PROXY_HEADERS=xforwarded).
-	reverse_proxy keycloak:8080
+	# Through the sign-in edge (nginx, infra/engine-brand/edge/identity.conf.template), which limits sign-in, sign-up,
+	# reset and token calls per visitor address and then proxies to keycloak:8080. Stock Caddy has no rate limit. It takes
+	# the address from the X-Forwarded-For set here: never add trusted_proxies without changing that file too.
+	reverse_proxy engine-edge:8083
 }
 
 chat.{$DOMAIN} {

@@ -1,0 +1,136 @@
+# Sign-in edge: id.<domain> -> Caddy -> here (:8083) -> keycloak:8080. Keycloak only slows down guesses per ACCOUNT;
+# this adds a limit per ADDRESS, so one address cannot try passwords over many accounts or flood sign-up and reset mail.
+# Test: infra/caddy/test/edge-test.sh (`scripts/ci_local.sh edge`).
+#
+# Whose address: the nginx image's entrypoint fills in AGORA_CADDY_IP (Caddy's fixed address, docker-compose.yml) and
+# AGORA_EDGE_NET / AGORA_EDGE_GW (05-agora-edge-net.envsh). Caddy has no trusted_proxies, so it REPLACES any
+# X-Forwarded-For a client sends with the address it saw. This server believes that header from Caddy only and refuses
+# every other peer, so a client cannot choose its key and another container cannot use up someone else's budget.
+# IPv6 counts per /64 (one subscriber's network), by the binary address, so spelling does not matter. An AAAA record
+# needs IPv6 enabled on the edge network as well: without it Docker hands over every IPv6 visitor with the network's
+# gateway address and they share one budget.
+#
+# Budgets (leaky bucket, "burst" passes at once, nodelay). A whole university can sit behind one address, so they are
+# sized for a room of people, while the per-account lock stays Keycloak's:
+#   form   every request that can carry a password, code or sign-up form. A member sends two per sign-in, password and
+#          authenticator code. 30 a minute, burst 120 (a class of 60 signs in at the same moment), AND 15 a minute,
+#          burst 600, over the longer run (about 3,900 sign-ins in an 8-hour day; it halves what a patient guesser gets).
+#   mail   sign-up and password reset, which send e-mail; on top of `form`: 10 a minute, burst 60 (a workshop of 40
+#          signs up, some of them twice because the password was too short).
+#   token  code exchange and silent renewal by the apps: 120 a minute, burst 120. An open app renews every 4 to 4.5
+#          minutes, so this carries about 500 open apps behind one address.
+#   page   opening the sign-in pages (each opens a server-side sign-in session): 5 a second, burst 300 (60 people
+#          opening about 5 pages each).
+# Not limited: theme files, public keys, discovery, everything else that only reads; the operators' /admin and master
+# realm (Caddy lets only operators reach them); and token calls by the chat and feed engines, which come from one
+# container address for ALL members (a shared budget there would let one visitor block chat sign-in for everybody).
+# No limit_conn: `form` already bounds how many can be open, and a second refusal rule would hit the class of 60 first.
+
+map $realip_remote_addr $agora_id_from_caddy { default 0; "${AGORA_CADDY_IP}" 1; }
+geo $agora_id_engine { default 0; ${AGORA_EDGE_NET} 1; ${AGORA_EDGE_GW} 0; }
+
+# 4 bytes = IPv4, 16 bytes = IPv6 (keep the first 8).
+map $binary_remote_addr $agora_id_key {
+  default $binary_remote_addr;
+  "~(?s)^(?<agora_id_net64>.{8}).{8}$" $agora_id_net64;
+}
+
+# Paths another parser could read differently (";x=1", "..", "//", encoded "/", "\", "." or ";"): refused, so the
+# classes below and Caddy's operator-only rule mean the same path as Keycloak does. Keycloak never links to such a path.
+map $request_uri $agora_id_odd_path { default 0; "~*^[^?]*(;|//|\.\.|\\|%3b|%2f|%5c|%2e)" 1; }
+
+# Anything that is not a plain read, or that brings a body, may carry credentials, whatever its path.
+map "$request_method|$http_content_length|$http_transfer_encoding" $agora_id_writes {
+  default 1;
+  "~^(GET|HEAD|OPTIONS)\|0?\|$" 0;
+}
+map $request_uri $agora_id_token_path {
+  default 0;
+  "~^/realms/[A-Za-z0-9_-]+/protocol/openid-connect/(token|revoke|userinfo|logout)(\?|$)" 1;
+}
+map "$agora_id_writes:$agora_id_token_path:$uri" $agora_id_class {
+  default "";
+  "~^[01]:[01]:/(admin|realms/master)(/|$)" "";
+  "~^1:1:" token;
+  "~^1:0:" form;
+  "~^0:[01]:/realms/[^/]+/(login-actions|broker|protocol/openid-connect/(auth|registrations|forgot-credentials))(/|$)" page;
+}
+
+# One key per budget; an empty key is not counted.
+map $agora_id_class $agora_id_k_form { default ""; form $agora_id_key; }
+map $agora_id_class $agora_id_k_page { default ""; page $agora_id_key; }
+map "$agora_id_class:$agora_id_engine" $agora_id_k_token { default ""; "token:0" $agora_id_key; }
+map "$agora_id_class:$uri" $agora_id_k_mail {
+  default "";
+  "~^form:/realms/[^/]+/login-actions/(registration|reset-credentials)(/|$)" $agora_id_key;
+}
+limit_req_zone $agora_id_k_form zone=agora_id_form:10m rate=30r/m;
+limit_req_zone $agora_id_k_form zone=agora_id_form_long:10m rate=15r/m;
+limit_req_zone $agora_id_k_mail zone=agora_id_mail:10m rate=10r/m;
+limit_req_zone $agora_id_k_token zone=agora_id_token:10m rate=120r/m;
+limit_req_zone $agora_id_k_page zone=agora_id_page:10m rate=5r/s;
+
+# People get a page, apps get JSON (the token endpoint always, in OAuth's error shape). The JSON has no CORS header on
+# purpose: the web app then treats it like "sign-in server unreachable", keeps the session and tries again.
+map "$agora_id_class:$http_accept" $agora_id_format { default json; "~^token:" json; "~*text/html" html; }
+
+# The only log: how often each budget refused somebody. No address, path, account or browser.
+map "$status:$agora_id_class" $agora_id_refused { default 0; "~^429:" 1; }
+log_format agora_identity escape=json '{"time":"$time_iso8601","edge":"identity","refused":"$agora_id_class"}';
+
+server {
+  listen 8083;
+  server_tokens off;
+  access_log /var/log/nginx/access.log agora_identity if=$agora_id_refused;
+  error_log /dev/null emerg;  # nginx error lines carry the visitor's address; Caddy logs the status without it
+
+  set_real_ip_from ${AGORA_CADDY_IP};
+  real_ip_header X-Forwarded-For;
+  default_type text/plain;
+  if ($agora_id_from_caddy = 0) { return 403 "Not allowed\n"; }
+  if ($agora_id_odd_path) { return 400 "Not allowed\n"; }
+
+  resolver 127.0.0.11 valid=10s;
+  set $keycloak http://keycloak:8080;
+  client_max_body_size 10m;
+  client_body_timeout 15s;
+  large_client_header_buffers 4 32k;  # sign-in links and cookies are long
+
+  location / {
+    limit_req zone=agora_id_form burst=120 nodelay;
+    limit_req zone=agora_id_form_long burst=600 nodelay;
+    limit_req zone=agora_id_mail burst=60 nodelay;
+    limit_req zone=agora_id_token burst=120 nodelay;
+    limit_req zone=agora_id_page burst=300 nodelay;
+    limit_req_status 429;
+    error_page 429 /__agora_identity/busy.$agora_id_format;
+    error_page 502 504 /__agora_identity/down.$agora_id_format;
+
+    proxy_pass $keycloak;
+    proxy_http_version 1.1;
+    proxy_redirect off;
+    proxy_buffer_size 32k;
+    proxy_buffers 8 32k;
+    proxy_busy_buffers_size 64k;
+    proxy_connect_timeout 5s;
+    # Keycloak runs with KC_PROXY_HEADERS=xforwarded: exactly one address, the visitor's. Scheme and host are Caddy's.
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $http_x_forwarded_proto;
+    proxy_set_header X-Forwarded-Host $http_x_forwarded_host;
+    # Headers Caddy passes on as the client sent them:
+    proxy_set_header X-Forwarded-Port "";
+    proxy_set_header X-Forwarded-Prefix "";
+    proxy_set_header X-Real-IP "";
+    proxy_set_header Forwarded "";
+  }
+
+  location ^~ /__agora_identity/ {
+    internal;
+    alias /srv/agora-identity/;
+    charset utf-8;
+    add_header Retry-After 60 always;
+    add_header Cache-Control "no-store" always;
+    add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'" always;
+  }
+}

@@ -1,0 +1,39 @@
+# Overlay for edge-test.sh: the real caddy and engine-edge services of infra/docker-compose.yml, nothing published, with
+# a stub in Keycloak's place that says what it received, and visitors on a second network ("inet").
+services:
+  caddy:
+    restart: "no"
+    ports: !override []
+    networks:
+      inet: {ipv4_address: "${TEST_NET4}.200"}
+  engine-edge:
+    restart: "no"
+  keycloak:
+    image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
+    restart: "no"
+    command: !override ["caddy", "run", "--adapter", "caddyfile", "--config", "/stub"]
+    depends_on: !reset {}
+    volumes: !override ["./caddy/test/stub.Caddyfile:/stub:ro"]
+    networks: !override [edge]
+  # One idle container with curl; the test gives it several addresses.
+  visitor:
+    image: nginx:1-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+    entrypoint: ["sleep", "3600"]
+    cap_add: [NET_ADMIN]
+    networks: [inet]
+  # Same, inside the edge network: where the chat and feed engines sit.
+  engine:
+    image: nginx:1-alpine@sha256:7fc0fb4af7bf006aeb31aea88069976060f8f0a0a86b667126742cc17f4e31ae
+    entrypoint: ["sleep", "3600"]
+    networks:
+      edge: {ipv4_address: "${TEST_ENGINE_IP}"}
+  # The same sign-in edge, told that `engine` is Caddy: the test can then hand it IPv6 visitors on any machine (many
+  # CI and build machines have no IPv6 in Docker).
+  edge6:
+    extends: {file: docker-compose.yml, service: engine-edge}
+    restart: "no"
+    environment: {AGORA_CADDY_IP: "${TEST_ENGINE_IP}"}
+networks:
+  inet:
+    ipam:
+      config: [{subnet: "${TEST_NET4}.0/24"}]
