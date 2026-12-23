@@ -166,6 +166,7 @@ Future<void> wipeStore(AgoraServices s, {Set<String> keep = const {}}) async {
 
 void _clearMemory(AgoraServices s) {
   s.launchFeatures.reset();
+  s.avatars.clear();
   final images = PaintingBinding.instance.imageCache;
   images.clear();
   images.clearLiveImages();

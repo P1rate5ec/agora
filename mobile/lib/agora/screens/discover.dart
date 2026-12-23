@@ -5,6 +5,7 @@ import '../api/agora_models.dart';
 import '../api/matching.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
+import '../widgets/member_avatar.dart';
 import '../widgets/errors.dart';
 import '../widgets/parts.dart';
 import 'match_questions.dart';
@@ -123,6 +124,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             const SectionTitle('People you already publish with'),
             const HelpText('On Agora and not yet connected to you. Open a profile to connect.'),
             for (final c in _colleagues) ListTile(key: Key('colleague-${c.userId}'),
+              leading: MemberAvatar(userId: c.userId, name: c.displayName),
               title: Text(c.displayName), subtitle: c.headline.isEmpty ? null : Text(c.headline),
               trailing: const Icon(Icons.chevron_right), onTap: () => _openProfile(c.userId)),
           ],
@@ -180,7 +182,12 @@ class MatchCard extends StatelessWidget {
       child: InkWell(onTap: onOpen, child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(s.displayName, style: theme.textTheme.headlineSmall),
+          Row(children: [
+            MemberAvatar(userId: s.userId, name: s.displayName, size: 56),
+            const SizedBox(width: 12),
+            Expanded(child: Text(s.displayName, style: theme.textTheme.headlineSmall)),
+          ]),
+          const SizedBox(height: 4),
           if (s.headline.isNotEmpty) Text(s.headline, style: theme.textTheme.bodyMedium),
           if (s.fields.isNotEmpty) Text(s.fields.join(' · '), style: theme.textTheme.bodyMedium),
           if (s.crossField) Padding(padding: const EdgeInsets.only(top: 8),

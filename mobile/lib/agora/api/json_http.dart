@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -82,7 +83,21 @@ class JsonHttp {
     return http.Response.fromStream(await _client.send(req));
   });
 
+  /// A file behind the member's sign-in (a profile picture), as it is. [path] may carry its own query.
+  Future<Uint8List> bytes(String path) async => (await _checked(() async {
+    final req = http.Request('GET', url(path));
+    final token = await tokens.accessToken();
+    if (token != null) req.headers['Authorization'] = 'Bearer $token';
+    return http.Response.fromStream(await _client.send(req));
+  })).bodyBytes;
+
   Future<Object?> _answer(Future<http.Response> Function() once) async {
+    final resp = await _checked(once);
+    if (resp.body.isEmpty) return null;
+    return jsonDecode(utf8.decode(resp.bodyBytes));
+  }
+
+  Future<http.Response> _checked(Future<http.Response> Function() once) async {
     var resp = await once();
     if (resp.statusCode == 401 && await tokens.refresh()) resp = await once();
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
@@ -90,8 +105,7 @@ class JsonHttp {
       if (error.isAgeCheckRequired) onAgeCheckRequired?.call();
       throw error;
     }
-    if (resp.body.isEmpty) return null;
-    return jsonDecode(utf8.decode(resp.bodyBytes));
+    return resp;
   }
 
   Future<http.Response> _once(

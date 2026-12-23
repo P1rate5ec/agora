@@ -15,6 +15,7 @@ import 'features/features_client.dart';
 import 'features/launch_features.dart';
 import '../notifications/receive.dart';
 import 'push/push.dart';
+import 'widgets/member_avatar.dart' show MemberAvatars;
 
 /// The Agora-side clients, made available to Agora screens.
 class AgoraServices {
@@ -71,6 +72,9 @@ class AgoraServices {
 
   /// Features enabled for this member (`GET /v1/features`); core only until known.
   final LaunchFeatures launchFeatures;
+
+  /// Members' avatars as this member may see them, in memory only.
+  late final MemberAvatars avatars = MemberAvatars(agora.avatars);
 
   /// Mastodon OAuth token (Keycloak mode); null when Mastodon shares [tokens] (dev mode, tests).
   final TokenProvider? mastodonTokens;

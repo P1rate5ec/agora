@@ -4,6 +4,7 @@ import '../api/mvp_models.dart';
 import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
+import '../widgets/member_avatar.dart';
 import '../widgets/parts.dart';
 import 'profile.dart';
 
@@ -49,6 +50,7 @@ class MemberTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final m = member;
     return ListTile(
+      leading: MemberAvatar(userId: m.isAgent ? null : m.userId, name: m.displayName),
       title: Text(m.displayName.isEmpty ? 'Member' : m.displayName),
       subtitle: m.isAgent ? const Text('AI agent') : m.role == 'admin' || m.role == 'owner' ? const Text('Admin') : null,
       trailing: trailing,

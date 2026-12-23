@@ -5,7 +5,8 @@ are fine) AND can upload their own picture. Launch core.
 
 ## What it does
 - **Builder:** parts in `data/catalogue.json` (background, sky object, skin, hair, hair colour, eyes, mouth, top, top
-  colour, extra). The web draws them (`web/src/components/avatar/AvatarArt.tsx`, colours kept equal by a test).
+  colour, extra). The web draws them (`web/src/components/avatar/AvatarArt.tsx`), and so does the phone app
+  (`mobile/lib/agora/widgets/avatar_art.dart`); a test on each side keeps the colours equal, the phone's also the option ids.
   Options with `min_step` unlock with rank: the sky object is the tier object of the rank badges (moon at Scholar,
   planet at Encyclopedist, star at Psychohistorian, nebula at First Speaker, galaxy at Bombadil); star pin and orbit
   halo are extras. A member who never opened the builder gets a starter look picked from their id (like Reddit), with
@@ -55,4 +56,3 @@ Consumes `user.deleted`. Publishes none.
 - The chat and feed engines still show their own default pictures inside their own screens; pushing the Agora avatar
   into them needs a bridge change.
 - No member report flow for pictures yet (moderators can remove; reporting goes through the profile report).
-- Mobile (Flutter) app does not draw builder avatars yet.

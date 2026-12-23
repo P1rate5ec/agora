@@ -1,5 +1,6 @@
 import 'account_controls.dart';
 import 'agora_models.dart';
+import 'avatars.dart';
 import 'care.dart';
 import 'feed.dart';
 import 'group_admin.dart';
@@ -35,6 +36,9 @@ class AgoraClient {
 
   /// Matching questions, co-author recognition and known colleagues (api/matching.dart).
   late final MatchingClient matching = MatchingClient(http);
+
+  /// Built avatars and profile pictures (api/avatars.dart).
+  late final AvatarsClient avatars = AvatarsClient(http);
 
   // ---- account ----------------------------------------------------------
 
