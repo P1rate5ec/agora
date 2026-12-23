@@ -11,7 +11,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 
 | Path | What |
 |---|---|
-| `app.dart` | `AgoraApp` (root, wired from `lib/main.dart`) and `AgoraGate` (one-time age check + onboarding until complete, then the shell) |
+| `app.dart` | `AgoraApp` (root, wired from `lib/main.dart`) and `AgoraGate` (one-time age check, then the profile steps while the server says `needs_onboarding`, then the shell; Finish and "I'll finish this later" always lead into the app) |
 | `shell.dart` | `AgoraShell`: bottom navigation Home / Discover / Questions / Chats / Notifications / Profile. Chats hosts Zulip's unmodified `ZulipApp`; tabs are kept alive in an `IndexedStack` |
 | `config.dart` | `AgoraConfig.fromEnvironment()` from `--dart-define`s |
 | `theme.dart` | `AgoraBrand`: name and placeholder palette (no store ids or icons changed) |
@@ -21,7 +21,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | `api/mastodon.dart` | `MastodonClient` + models, written from docs.joinmastodon.org (not from Mastodon's GPL apps) |
 | `notifications_merge.dart` | `mergeNotifications()`: our list + Mastodon's, newest first |
 | `services.dart` | `AgoraServices` (clients) and the `AgoraScope` inherited widget |
-| `screens/` | `home_feed.dart` (Report/Block on every post), `discover.dart`, `requests.dart` (incoming/sent/interviews, Jitsi, open chat, private fit rating), `notifications.dart`, `profile.dart` (Block/Report, Assists), `onboarding.dart`, `groups.dart` (list, members, AI policy, bots, assistant ask/summarise, Second Opinion), `settings.dart` (visibility per field, AI opt-in, notification prefs, export, delete account, sign out), `policy.dart` (community rules + safety contact, App Store 1.2), `about.dart` (Apache 2.0 Zulip notice, licenses) |
+| `screens/` | `home_feed.dart` (Report/Block on every post), `discover.dart`, `requests.dart` (incoming/sent/interviews, Jitsi, open chat, private fit rating), `notifications.dart`, `profile.dart` (Block/Report, Assists), `onboarding.dart` (starts from the saved profile, sends only changes) with `age_step.dart` (`AgeStepExtra`: something optional sent with the date of birth), `match_questions.dart`, `recognition.dart`, `groups.dart` (list, members, AI policy, bots, assistant ask/summarise, Second Opinion), `settings.dart` (visibility per field, AI opt-in, notification prefs, export, delete account, sign out), `policy.dart` (community rules + safety contact, App Store 1.2), `about.dart` (Apache 2.0 Zulip notice, licenses) |
 | `auth/` | `token_provider.dart`, `oidc_browser.dart` (flutter_appauth), `token_store.dart` (flutter_secure_storage), `sign_in_screen.dart`; see `auth/README.md` for how Zulip and Mastodon sessions follow from the same login |
 | `push/` | `PushService` (device registration, taps -> tab); see `push/README.md` for how Zulip's push path is replaced by our relay |
 | `api/mvp_models.dart` | Interview, GroupMember, GroupBot, AssistantAnswer, ModerationPolicy, AgentSettings, NotificationPrefs |
@@ -58,8 +58,9 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
 ## Agora API routes used (all under `/v1`, read from `services/agora/modules/*/router.py` on 2026-12-05)
 
 - account: `GET /account/me`, `POST /account/confirm-age`, `POST /account/export`, `DELETE /account/me`
-- profile: `GET /profile/taxonomy`, `GET|PATCH /profile/me`, `GET|PUT /profile/onboarding`, `GET /profile/{user_id}`
-- matching: `GET /matching/suggestions?limit=`, `POST /matching/suggestions/{id}/save|skip`, `GET /matching/saved`
+- profile: `GET /profile/taxonomy`, `GET|PATCH /profile/me`, `GET|PUT /profile/onboarding`, `POST /profile/onboarding/finish|later`, `GET /profile/{user_id}`
+- matching: `GET /matching/suggestions?limit=`, `POST /matching/suggestions/{id}/save|skip`, `GET /matching/saved`; optional, shown only when the server offers them (`api/matching.dart`): `GET /matching/colleagues`, `GET|PUT /matching/answers`, `GET|PUT /matching/recognition`
+- feed extras: `POST|DELETE /feed/posts/{id}/feedback`, `GET /feed/suggestions`, `GET /feed/following`
 - requests: `POST /requests`, `GET /requests/incoming|outgoing|connections`, `POST /requests/{id}/accept|decline|withdraw`,
   `POST /requests/interviews/{id}/rate`
 - notifications: `GET /notifications`, `GET /notifications/unread-count`, `POST /notifications/read-all`,

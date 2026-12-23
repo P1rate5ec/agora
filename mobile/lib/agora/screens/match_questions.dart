@@ -92,7 +92,7 @@ class _MatchQuestionsScreenState extends State<MatchQuestionsScreen> {
     if (leave && mounted) nav.pop();
   }
 
-  Widget _level(String question, String about) => Padding(padding: const EdgeInsets.only(top: 8),
+  Widget _level(String question, String about) => Padding(padding: const EdgeInsets.only(top: 16),
     child: DropdownButtonFormField<String>(key: Key('mq-$question-level'), initialValue: _levels[question],
       isExpanded: true, decoration: InputDecoration(label: Text('Who is this for?', semanticsLabel: 'Who is this for? ($about)')),
       items: [for (final e in answerLevels.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
