@@ -4,7 +4,7 @@ enough to match on (matching_fingerprints.ready_at). Expand-only: one new table,
 Members who are already described well enough to be matched get `ready_at` = the day their fingerprint was made, so
 nobody who has been here for months is ever announced as new.
 
-Revision ID: a4c8e2f6b0d3
+Revision ID: 5f1d9ab37c20
 Revises: d7a3f9c1e5b2
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ from alembic import op
 
 import agora.core.db
 
-revision = "a4c8e2f6b0d3"
+revision = "5f1d9ab37c20"
 down_revision = "d7a3f9c1e5b2"
 branch_labels = None
 depends_on = None
