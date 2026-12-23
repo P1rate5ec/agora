@@ -203,6 +203,9 @@ Scheduling is not wired here: a worker/cron should call it weekly (e.g. Monday 0
   callers must still apply their own block checks for the asker)
 - `fields_of(db, user_id) -> set[str]` (lower-cased labels)
 - `recognised_by_coauthors(db, user_id) -> bool`: False = do not tell anyone they share a co-author or paper with them
+- `coauthor_conflict(db, candidate_id, other_ids, label) -> str | None`: the co-author part of a conflict-of-interest
+  check. A shared co-author always counts; it is named only when both people allow being recognised by co-authors, else
+  (and when the record cannot be read) the reason is "could not be confirmed as independent of <label>"
 - `export_user_data(db, user_id) -> dict`, `delete_user_data(db, user_id)`
 
 ## Events

@@ -110,15 +110,11 @@ def lab_conflicts(db: Session, team_id: str, lab_id: str) -> list[str]:
 
     if groups(team_id) & groups(lab_id):
         out.append("shares a group with the team")
-    try:
-        from agora.modules.integrations import api as integrations
+    # words the reason for members who opted out; fails closed
+    from agora.modules.matching import api as matching
 
-        a, b = set(integrations.coauthor_keys(db, team_id) or ()), set(integrations.coauthor_keys(db, lab_id) or ())
-        if a & b:
-            out.append("shares co-authors with the team")
-    except ImportError:
-        pass
-    return out
+    tie = matching.coauthor_conflict(db, lab_id, [team_id], "the team")
+    return [*out, tie] if tie else out
 
 
 def invite_lab(db: Session, study_id: str, team_id: str, lab_id: str) -> BvStudy:

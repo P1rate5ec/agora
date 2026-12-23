@@ -152,15 +152,11 @@ def conflicts(db: Session, deal: EscrowDeal, arbiter_id: str) -> list[str]:
     theirs = set().union(*(_groups_of(db, p) for p in parties)) | ({deal.buyer_group_id} - {None})
     if mine & theirs:
         out.append("shares a group with a party")
-    try:
-        from agora.modules.integrations import api as integrations
+    # words the reason for members who opted out; fails closed
+    from agora.modules.matching import api as matching
 
-        keys = set(integrations.coauthor_keys(db, arbiter_id) or set())
-        if keys and any(keys & set(integrations.coauthor_keys(db, p) or set()) for p in parties):
-            out.append("shares co-authors with a party")
-    except ImportError:
-        pass
-    return out
+    tie = matching.coauthor_conflict(db, arbiter_id, parties, "a party")
+    return [*out, tie] if tie else out
 
 
 def expertise_ok(db: Session, deal: EscrowDeal, arbiter_id: str) -> bool | None:

@@ -1,6 +1,9 @@
 """Functions other modules may call (agreed names in CLAUDE.md)."""
 from __future__ import annotations
 
+import logging
+from collections.abc import Iterable
+
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
 
@@ -12,6 +15,8 @@ from . import fingerprint as _fp
 from . import recognition as _recognition
 from . import service as _service
 from .models import Collision, CollisionOptIn, Exposure, Fingerprint, Outcome, Saved
+
+log = logging.getLogger("agora.matching")
 
 
 def refresh_fingerprint(db: Session, user_id: str) -> None:
@@ -62,6 +67,30 @@ def recognised_by_coauthors(db: Session, user_id: str) -> bool:
     """False when the member opted out of being recognised by co-authors: another module must then not tell anyone
     that they share a co-author or a paper with this member (recognition.py)."""
     return not _recognition.opted_out(db, user_id)
+
+
+def coauthor_conflict(db: Session, candidate_id: str, other_ids: Iterable[str], label: str) -> str | None:
+    """For conflict-of-interest checks (settleit, escrow, blindvalidation, publishing): the reason `candidate_id` is
+    not independent of `other_ids` (called `label` in the text) because of shared co-authors, or None.
+    The check itself never changes. Only the words do: "shares co-authors" is said when everyone in that tie allows
+    being recognised by co-authors; otherwise the reason is neutral. Fails closed: when the record cannot be read the
+    answer is that same neutral reason, so it does not say which of the two happened."""
+    neutral = f"could not be confirmed as independent of {label}"
+    hidden = False
+    try:
+        from agora.modules.integrations import api as integrations
+
+        mine = set(integrations.coauthor_keys(db, candidate_id) or ())
+        for other in other_ids if mine else ():
+            if not mine & set(integrations.coauthor_keys(db, other) or ()):
+                continue
+            if recognised_by_coauthors(db, candidate_id) and recognised_by_coauthors(db, other):
+                return f"shares co-authors with {label}"
+            hidden = True
+    except Exception as exc:  # noqa: BLE001 - "cannot check" is never "no conflict"
+        log.warning("co-author conflict check failed: %s", type(exc).__name__)
+        return neutral
+    return neutral if hidden else None
 
 
 def export_user_data(db: Session, user_id: str) -> dict:

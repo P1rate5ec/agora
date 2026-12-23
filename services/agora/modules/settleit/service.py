@@ -187,15 +187,13 @@ def conflicts(db: Session, lab_id: str, a: str, b: str) -> list[str]:
         shared = {g.id for g in groups.groups_of(db, lab_id)} & {g.id for g in groups.groups_of(db, who)}
         if shared:
             reasons.append(f"shares a group with {label}")
-    try:
-        from agora.modules.integrations import api as integ
+    # words the reason for members who opted out; fails closed
+    from agora.modules.matching import api as matching
 
-        keys = integ.coauthor_keys(db, lab_id)
-        for who, label in ((a, "party A"), (b, "party B")):
-            if keys & integ.coauthor_keys(db, who):
-                reasons.append(f"shares co-authors with {label}")
-    except Exception:  # noqa: BLE001
-        log.debug("integrations module unavailable")
+    for who, label in ((a, "party A"), (b, "party B")):
+        tie = matching.coauthor_conflict(db, lab_id, [who], label) if who != lab_id else None
+        if tie:
+            reasons.append(tie)
     return reasons
 
 

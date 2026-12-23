@@ -31,7 +31,7 @@ Card terms can be edited only in `draft` (`PATCH .../card`). Both sides then sig
 
 - Named before funding (`create_deal(arbiter_id=)` or `POST /deals/{id}/arbiter`; naming one resets both
   signatures). Conflict check (`dealcard.conflicts`): is a party; blocked; connected (`requests.api.are_connected`);
-  shares a group; shares co-authors (`integrations.api.coauthor_keys` intersection). If the card lists
+  shares a group; shares co-authors (`matching.api.coauthor_conflict`; a neutral reason for members who opted out). If the card lists
   `expertise`, `matching.api.fields_of` must overlap it.
 - Accepts the role (`POST .../arbiter/respond {accept, pubkey}`) before the deal can be funded. On crypto deals
   the arbiter registers its own public key, which becomes the third multisig key. Ties are re-checked at acceptance.

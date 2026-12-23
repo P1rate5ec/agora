@@ -24,7 +24,7 @@ REVIEWABLE = ("preprint_posted", "under_review", "reviewed")
 def conflict_reason(db: Session, person_id: str, author_user_ids: set[str], group_id: str | None = None) -> str | None:
     """Why `person_id` may not review/decide on work by these authors (None = no conflict found).
     Checks: is an author, member of the authors' group, connected to an author, shares a co-author key with any
-    author (OpenAlex-derived `integrations.api.coauthor_keys`), or blocked either way."""
+    author (`matching.api.coauthor_conflict`: a neutral reason when a member opted out), or blocked either way."""
     # Conflict checks fail closed: moderation and requests are core modules (always present); an error is an error.
     from agora.modules.moderation import api as moderation_api
     from agora.modules.requests import api as requests_api
@@ -41,15 +41,10 @@ def conflict_reason(db: Session, person_id: str, author_user_ids: set[str], grou
         conns |= set(requests_api.connections_of(db, a))
     if person_id in conns:
         return "connected to an author"
-    from agora.modules.integrations import api as integrations_api
+    # words the reason for members who opted out; fails closed
+    from agora.modules.matching import api as matching_api
 
-    mine = set(integrations_api.coauthor_keys(db, person_id))
-    if mine:
-        for a in author_user_ids:
-            theirs = set(integrations_api.coauthor_keys(db, a))
-            if mine & theirs:
-                return "shares co-authors with an author"
-    return None
+    return matching_api.coauthor_conflict(db, person_id, sorted(author_user_ids), "an author")
 
 
 def _log_coi(db: Session, ms_id: str | None, user_id: str, role: str, reason: str, journal_id: str | None = None) -> None:
