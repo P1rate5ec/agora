@@ -1,18 +1,21 @@
 "use client";
 import { LegalFooter } from "@/components/help/LegalFooter";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { config } from "@/lib/config";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import { buildAuthorizeUrl } from "@/lib/auth/oidc";
 import { account } from "@/lib/api";
+import type { Me } from "@/lib/api/account";
+import { DoorNote } from "@/components/entry/DoorNote";
+import { JoinStep } from "@/components/entry/JoinStep";
 import { AgoraMark } from "@/components/AgoraMark";
 import { SignoutResult } from "@/components/security/SignoutResult";
 import { MOTTO, MOTTO_EN } from "@/components/ui";
 import Link from "next/link";
 import { Skeleton } from "@/components/kit";
 import "@/styles/entry.css";
-import { takeReturnTo } from "@/lib/auth/returnTo";
+import { peekReturnTo, takeReturnTo } from "@/lib/auth/returnTo";
 import { endMockSignedOut } from "@/lib/auth/mockSwitch";
 import { useT } from "@/lib/i18n";
 import { LanguageSwitch } from "@/components/a11y/LanguageSwitch";
@@ -36,8 +39,11 @@ function SignIn() {
   const params = useSearchParams();
   const router = useRouter();
   const [devUser, setDevUser] = useState("u_ada:moderator");
-  const [birthDate, setBirthDate] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [who, setWho] = useState<Me | null>(null);
+  // Came here from a group link (/join/...): the page explains what a group link does and does not do.
+  const [groupLink, setGroupLink] = useState(false);
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- browser storage is only readable after mount
+  useEffect(() => { setGroupLink(Boolean(peekReturnTo()?.startsWith("/join/"))); }, []);
   const ageStep = params.get("step") === "age" || !!session;
   // Signed in: the account says whether the one-time check is still needed. Until it answers, the form is not shown
   // (a returning member must not see, or start filling in, a check they already did).
@@ -45,15 +51,16 @@ function SignIn() {
   const [paused, setPaused] = useState(false);
 
   // Already signed in and confirmed: skip the age step.
-  useEffect(() => {
+  const load = useCallback(() => {
     if (!session) return;
     account.me()
       .then((me) => {
         if (me.age_confirmed) router.replace(me.onboarded ? takeReturnTo("/home") : "/onboarding");
-        else { setPaused(Boolean(me.paused)); setNeedsCheck(true); }
+        else { setWho(me); setPaused(Boolean(me.paused)); setNeedsCheck(true); }
       })
       .catch(() => setNeedsCheck(true));
   }, [session, router]);
+  useEffect(load, [load]);
 
   /** Mock mode (QA, `?mock=signedout`): signs the fixture member in; otherwise the real sign-in. */
   async function start() {
@@ -67,17 +74,6 @@ function SignIn() {
 
   async function oidc(idpHint?: string) {
     window.location.assign(await buildAuthorizeUrl({ idpHint }));
-  }
-
-  async function confirmAge(e: React.FormEvent) {
-    e.preventDefault();
-    if (!birthDate) return setError(t("signin.dobMissing"));
-    try {
-      const me = await account.confirmAge(birthDate);
-      router.replace(me.onboarded ? takeReturnTo("/home") : "/onboarding");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("signin.confirmFailed"));
-    }
   }
 
   return (
@@ -119,6 +115,7 @@ function SignIn() {
                   )}
                 </>
               )}
+              <DoorNote groupLink={groupLink} />
             </>
           ) : paused ? (
             <div className="card stack entry-age" role="status">
@@ -127,18 +124,9 @@ function SignIn() {
               <Link className="btn" href="/contact">{t("signin.pausedContact")}</Link>
             </div>
           ) : (
-            <form className="card stack entry-age" onSubmit={confirmAge}>
-              <h2>{t("signin.checkTitle")}</h2>
-              <div className="field">
-                <label htmlFor="birth-date">{t("signin.dob")}</label>
-                <input id="birth-date" type="date" value={birthDate} max={new Date().toISOString().slice(0, 10)}
-                  onChange={(e) => setBirthDate(e.target.value)} required />
-                <span className="hint">{t("signin.dobHint")}</span>
-              </div>
-              <button className="btn btn-primary btn-lg" type="submit">{t("signin.continue")}</button>
-            </form>
+            <JoinStep me={who} groupLink={groupLink} onReload={load}
+              onJoined={(me) => router.replace(me.onboarded ? takeReturnTo("/home") : "/onboarding")} />
           )}
-          {error && <p role="alert" className="alert alert-error">{error}</p>}
           <p className="entry-promise">{t("signin.promise")}</p>
         </div>
       </main>

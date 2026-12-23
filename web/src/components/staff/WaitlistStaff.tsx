@@ -10,6 +10,7 @@ import { StaffStepUp } from "@/components/StaffStepUp";
 import { WaitlistSending } from "./WaitlistSending";
 import { timeAgo } from "@/components/ui";
 import { EmptyState, ErrorState, Skeleton } from "@/components/kit";
+import { InviteStaff } from "./InviteStaff";
 
 const STEP_UP = "step_up" as const;
 const DENIED = "denied" as const;
@@ -40,6 +41,7 @@ export function WaitlistStaff() {
     <div className="stack">
       <Summary s={q.data} onReload={q.reload} />
       {q.data.sending.limits && <WaitlistSending s={q.data.sending.limits} onDone={q.reload} />}
+      <InviteStaff />
       <ExportForm disabled={q.data.confirmed === 0} />
       <EraseForm onDone={q.reload} />
     </div>

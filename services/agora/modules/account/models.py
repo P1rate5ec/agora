@@ -90,6 +90,28 @@ class AccountAgeHold(Base, IdMixin, TimestampMixin):
     email_verified: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
+class AccountAdmission(Base, IdMixin, TimestampMixin):
+    """This account was let into Agora (admission.py). One row per member, kept through an age-check reset or an age
+    hold, so nobody who was admitted is ever asked for an invite again. Deleted with the account."""
+
+    __tablename__ = "account_admissions"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    via: Mapped[str] = mapped_column(String(16))  # invite | open | staff | existing (admitted before this record began)
+
+
+class AccountTermsAcceptance(Base, IdMixin):
+    """A member accepted one version of the Terms and the Privacy policy (terms.py). In the export; deleted with the
+    account."""
+
+    __tablename__ = "account_terms_acceptances"
+    __table_args__ = (UniqueConstraint("user_id", "version", name="uq_account_terms_acceptances_user_version"),)
+
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+    version: Mapped[str] = mapped_column(String(80))
+    accepted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 class AccountErasure(Base, IdMixin, TimestampMixin):
     """One tracked account deletion (audit H4). `status` is "complete" only when every step is done."""
 

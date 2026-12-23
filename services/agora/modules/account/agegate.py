@@ -9,6 +9,7 @@ else means 18). At 13 (the 2026-12-06 rule) paid, payment, escrow, deal, contrac
   anything: the member enters their date again.
 - `adult_confirmed` comes ONLY from the birth-date check. The old `/confirm-adult` route reports the derived status
   and never upgrades anyone.
+- Admission (invite, member limit, pause) and the Terms record are decided in the same call: admission.py, terms.py.
 - "Today" is the UTC date. A refusal one day before the birthday that makes the person old enough gets the same
   neutral answer but no cooldown marker (it may already be that birthday in their time zone; they retry tomorrow).
 - A refusal (under the minimum age) stores a keyed hash of the sign-in subject, and one of the verified e-mail (review safety #10:
@@ -27,7 +28,7 @@ import hashlib
 import hmac
 import os
 from datetime import UTC, date, datetime, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.exc import IntegrityError
@@ -40,6 +41,9 @@ from agora.core.models import User
 
 from .models import AccountAgeRefusal
 
+if TYPE_CHECKING:
+    from . import admission
+
 ADULT_AGE = 18
 LOWEST_MIN_AGE = 13  # the law's floor without parental consent; the 2026-12-06 rule (open from 13)
 REFUSED_DETAIL = "We can't create an Agora account for you right now."
@@ -47,9 +51,10 @@ ALREADY_DONE_DETAIL = "The age check is already done for this account. If it is 
 
 
 class AgeCheckError(Exception):
-    def __init__(self, status: int, detail: str) -> None:
+    def __init__(self, status: int, detail: str, code: str | None = None) -> None:
         super().__init__(detail)
         self.status, self.detail = status, detail
+        self.code = code  # machine-readable reason of an admission or terms refusal; None for the age check's own
 
 
 def min_age() -> int:
@@ -196,10 +201,27 @@ def _activate(db: Session, user: User) -> None:
     events.publish(db, "user.age_checked", {"user_id": user.id, "adult": user.adult_confirmed})
 
 
+def _admission(step: Any, *args: Any) -> None:
+    from . import admission, terms
+
+    try:
+        step(*args)
+    except admission.NotAdmitted as exc:
+        raise AgeCheckError(403, exc.detail, exc.code) from exc
+    except terms.TermsError as exc:
+        raise AgeCheckError(409, exc.detail, exc.code) from exc
+
+
 def confirm_age(db: Session, user: User, birth_date: date, now: datetime | None = None,
-                email_verified: bool = False) -> dict[str, bool]:
+                email_verified: bool = False, entry: admission.Entry | None = None) -> dict[str, bool]:
     """`email_verified`: the sign-in token said the e-mail is verified (`token_email_verified`); only then is the
-    e-mail cooldown marker honoured and written."""
+    e-mail cooldown marker honoured and written. `entry`: the invite code and terms version sent along. Order: is
+    there a place for this person at all (admission.check, changes nothing), then the date, then the place is taken
+    (admission.admit) together with the flags. So a refused date never uses up an invite, and an uninvited person's
+    date is never judged."""
+    from . import admission, terms
+
+    entry = entry or admission.Entry()
     now = now or utcnow()
     today = now.astimezone(UTC).date()
     from . import agehold
@@ -208,12 +230,16 @@ def confirm_age(db: Session, user: User, birth_date: date, now: datetime | None 
         raise AgeCheckError(403, agehold.HELD_DETAIL)
     if birth_date > today or birth_date.year < today.year - 120:
         raise AgeCheckError(400, "enter a real date of birth")
+    db.flush()  # one check at a time per account: a second tab waits here and then sees the first one's outcome
+    db.execute(select(User).where(User.id == user.id).with_for_update().execution_options(populate_existing=True))
     age = age_on(birth_date, today)
     adult, minimum = age >= ADULT_AGE, min_age()
     if user.age_checked:  # write-once: the same answer again is fine, a different one is not
         if age >= minimum and adult == bool(user.adult_confirmed):
             return status(user)
         raise AgeCheckError(409, ALREADY_DONE_DETAIL)
+    _admission(admission.check, db, user, entry, now)
+    _admission(terms.check, db, user.id, entry.terms_version)
     if _refusal(db, user, now, email_verified) is not None:
         raise AgeCheckError(403, REFUSED_DETAIL)  # same neutral answer as the refusal itself
     if age < minimum:
@@ -227,6 +253,9 @@ def confirm_age(db: Session, user: User, birth_date: date, now: datetime | None 
 
             remote.sync(db, user)
         raise AgeCheckError(403, REFUSED_DETAIL)
+    _admission(admission.admit, db, user, entry, now)
+    if entry.terms_version:
+        terms.accept(db, user.id, entry.terms_version, now)
     # The first real check decides both flags; an older self-declared "adult" flag is replaced by the derived one.
     # Conditional update: of two concurrent first checks exactly one writes (write-once also under races).
     res = db.execute(update(User).where(User.id == user.id, User.age_checked.is_(False))
@@ -251,9 +280,11 @@ def staff_reset(db: Session, user: User) -> dict[str, Any]:
     """Staff correction for a genuine typo: clear both flags and any refusal marker, so the member enters their date
     once more. Grants nothing by itself (an age hold is cleared too: the new date decides, under today's minimum age).
     The router requires a moderator and records it in the staff audit log."""
-    from . import agehold
+    from . import admission, agehold
 
     before = status(user)
+    if admission.is_admitted(db, user):  # stays a member: the new check never asks for an invite
+        admission.remember(db, user)
     agehold.forget(db, user.id)
     user.age_checked, user.adult_confirmed = False, False
     clear_markers(db, user)

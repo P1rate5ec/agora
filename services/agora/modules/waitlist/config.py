@@ -36,6 +36,9 @@ class WaitlistSettings(BaseSettings):
     refusals_per_day: int = 20  # permanently refused addresses in one UTC day that stop sending until the next (0 = off)
     # Confirmed addresses are deleted this many days after they were confirmed. 0 = keep: the lawyer sets the period.
     confirmed_days: int = 0
+    invite_days: int = 14  # an invite can be used for this many days after it was sent (or made, for a link)
+    invite_tries_per_minute: int = 6  # invite codes one account may try per minute (0 disables)
+    invite_tries_per_minute_net: int = 40  # the same per network prefix (0 disables)
     # AGORA_WAITLIST_PRIVACY_REVIEWED=1: a lawyer reviewed the waitlist section of the Privacy policy (production gate)
     privacy_reviewed: bool = False
     # A claim older than this with no recorded outcome belongs to a worker that stopped (jobs.recover_stale_claims).

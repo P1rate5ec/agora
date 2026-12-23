@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.events import subscribe
 
-from . import api
+from . import api, invites
 
 
 @subscribe("user.age_checked")
@@ -22,4 +22,6 @@ def on_joined(db: Session, payload: dict[str, Any]) -> None:
 @subscribe("user.deleted")
 def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
     """Runs before the account module blanks the e-mail address (erasure.start)."""
-    api.erase_for_user(db, str(payload.get("user_id") or ""))
+    user_id = str(payload.get("user_id") or "")
+    api.erase_for_user(db, user_id)
+    invites.forget(db, user_id)

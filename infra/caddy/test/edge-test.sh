@@ -69,7 +69,12 @@ denied() {
 }
 for _ in $(seq 1 60); do [ "$(from "$V" -o /dev/null -w '%{http_code}' "https://$H/ready")" = 200 ] && break; sleep 1; done
 
-docker exec "$roller" wget -q --no-check-certificate -O /dev/null https://app.agora.localhost/ 2>/dev/null
+# The visit answers 502 (nothing runs behind it); ask again until this Caddy is up and has logged one.
+for _ in $(seq 1 30); do
+  docker exec "$roller" wget -q --no-check-certificate -O /dev/null https://app.agora.localhost/ 2>/dev/null
+  grep -q '"status":502' "$work/logs/access.log" 2>/dev/null && break
+  sleep 1
+done
 is "the retention check's Caddy logged a visit" "$(grep -c '"status":502' "$work/logs/access.log")" 1
 
 echo "== sign-in works, and Keycloak sees the right visitor"

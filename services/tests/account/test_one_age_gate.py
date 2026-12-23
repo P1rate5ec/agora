@@ -31,6 +31,7 @@ ALLOWED = {
     ("POST", "/v1/support/crash"): "anonymous count of error pages: a route pattern and a digest, any sign-in is ignored",
     ("POST", "/v1/waitlist/join"): "signed-out waitlist (public front door, before any account exists)",
     ("POST", "/v1/waitlist/confirm"): "waitlist e-mail confirmation from a signed link",
+    ("POST", "/v1/waitlist/invites/check"): "does an invite code work (before any account exists; uses nothing up)",
     ("POST", "/v1/waitlist/unsubscribe"): "waitlist removal from a signed link",
     ("POST", "/v1/waitlist/unsubscribe/one-click"): "waitlist one-click removal (RFC 8058)",
 }

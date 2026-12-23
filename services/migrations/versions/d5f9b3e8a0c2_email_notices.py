@@ -3,7 +3,7 @@
 preferences.
 
 Revision ID: d5f9b3e8a0c2
-Revises: c4e8a2d7f9b1
+Revises: d8b3f1a6c704
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "d5f9b3e8a0c2"
-down_revision = "c4e8a2d7f9b1"
+down_revision = "d8b3f1a6c704"
 branch_labels = None
 depends_on = None
 

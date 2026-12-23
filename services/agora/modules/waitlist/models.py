@@ -39,3 +39,22 @@ class WaitlistCounter(Base, IdMixin, TimestampMixin):
 
     name: Mapped[str] = mapped_column(String(32), unique=True)
     value: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class WaitlistInvite(Base, IdMixin, TimestampMixin):
+    """One place in Agora offered to someone (invites.py). Never an e-mail address and never the code in clear: an
+    invite sent by e-mail points at its waitlist row, and a code made to hand over by hand points at nobody."""
+
+    __tablename__ = "waitlist_invites"
+
+    entry_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)  # null: a hand-over link
+    lang: Mapped[str] = mapped_column(String(5), default="en")
+    # link (never e-mailed) | queued | claimed | handed_off | sent | unsure (may have been sent) | refused (invite_jobs.py)
+    delivery: Mapped[str] = mapped_column(String(16), index=True)
+    code_hash: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)  # SHA-256; null: no code out
+    invited_by: Mapped[str] = mapped_column(String(64))  # staff user id
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # claim time, then sent
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    used_by: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # cleared when they leave

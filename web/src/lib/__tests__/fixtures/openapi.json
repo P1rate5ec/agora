@@ -24,6 +24,21 @@
     "title": "AIUseIn",
     "type": "object"
    },
+   "AcceptTermsIn": {
+    "properties": {
+     "version": {
+      "maxLength": 80,
+      "minLength": 1,
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "title": "AcceptTermsIn",
+    "type": "object"
+   },
    "AckIn": {
     "properties": {
      "delivery_ids": {
@@ -1325,6 +1340,30 @@
       "format": "date",
       "title": "Birth Date",
       "type": "string"
+     },
+     "invite_code": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invite Code"
+     },
+     "terms_version": {
+      "anyOf": [
+       {
+        "maxLength": 80,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Terms Version"
      }
     },
     "required": [
@@ -3288,6 +3327,118 @@
      "message"
     ],
     "title": "IntroIn",
+    "type": "object"
+   },
+   "InviteBatchIn": {
+    "properties": {
+     "count": {
+      "maximum": 500.0,
+      "minimum": 1.0,
+      "title": "Count",
+      "type": "integer"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "maxLength": 32,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "count",
+     "reason"
+    ],
+    "title": "InviteBatchIn",
+    "type": "object"
+   },
+   "InviteCodeIn": {
+    "properties": {
+     "code": {
+      "maxLength": 400,
+      "minLength": 1,
+      "title": "Code",
+      "type": "string"
+     }
+    },
+    "required": [
+     "code"
+    ],
+    "title": "InviteCodeIn",
+    "type": "object"
+   },
+   "InviteLinkIn": {
+    "properties": {
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "InviteLinkIn",
+    "type": "object"
+   },
+   "InviteOneIn": {
+    "properties": {
+     "email": {
+      "maxLength": 320,
+      "title": "Email",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 500,
+      "minLength": 10,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "email",
+     "reason"
+    ],
+    "title": "InviteOneIn",
+    "type": "object"
+   },
+   "InvitePreviewIn": {
+    "properties": {
+     "count": {
+      "maximum": 500.0,
+      "minimum": 1.0,
+      "title": "Count",
+      "type": "integer"
+     },
+     "field": {
+      "anyOf": [
+       {
+        "maxLength": 32,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Field"
+     }
+    },
+    "required": [
+     "count"
+    ],
+    "title": "InvitePreviewIn",
     "type": "object"
    },
    "Item": {
@@ -13655,6 +13806,58 @@
     ]
    }
   },
+  "/v1/account/admin/admission": {
+   "get": {
+    "description": "Mode, member count, limit and what is misconfigured. Counts only.",
+    "operationId": "admission_staff_v1_account_admin_admission_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Admission Staff V1 Account Admin Admission Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Admission Staff",
+    "tags": [
+     "account"
+    ]
+   }
+  },
   "/v1/account/admin/erasures": {
    "get": {
     "operationId": "list_erasures_v1_account_admin_erasures_get",
@@ -14307,6 +14510,30 @@
     ]
    }
   },
+  "/v1/account/admission": {
+   "get": {
+    "description": "Public: can someone new join now? One word, no numbers.",
+    "operationId": "admission_state_v1_account_admission_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Admission State V1 Account Admission Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Admission State",
+    "tags": [
+     "account"
+    ]
+   }
+  },
   "/v1/account/confirm-adult": {
    "post": {
     "description": "Older clients. Reports the status derived from the birth-date check; never upgrades on a bare claim\n(409 when the age check is not done yet; use /confirm-age).",
@@ -14367,7 +14594,7 @@
   },
   "/v1/account/confirm-age": {
    "post": {
-    "description": "One-time age check at sign-up (agegate.py). Only the outcome is kept (age_checked, adult_confirmed), never\nthe date. Write-once: the same outcome again is answered as before; a different one is 409. Under 13: refused\nwith a neutral message, and a hashed marker blocks an immediate retry.",
+    "description": "One-time age check at sign-up (agegate.py). Only the outcome is kept (age_checked, adult_confirmed), never\nthe date. Write-once: the same outcome again is answered as before; a different one is 409. Under 13: refused\nwith a neutral message, and a hashed marker blocks an immediate retry.\nAdmission: 403 with `code` invite_required | invite_invalid | paused | full, 409 with terms_required |\nterms_changed, 429 after too many codes in a minute.",
     "operationId": "confirm_age_v1_account_confirm_age_post",
     "parameters": [
      {
@@ -15096,6 +15323,64 @@
      }
     },
     "summary": "Reactivate",
+    "tags": [
+     "account"
+    ]
+   }
+  },
+  "/v1/account/terms/accept": {
+   "post": {
+    "description": "A member accepts the current Terms and Privacy policy (asked once per version; nothing is blocked).",
+    "operationId": "accept_terms_v1_account_terms_accept_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AcceptTermsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Accept Terms",
     "tags": [
      "account"
     ]
@@ -84625,6 +84910,52 @@
      }
     },
     "summary": "Confirm",
+    "tags": [
+     "waitlist"
+    ]
+   }
+  },
+  "/v1/waitlist/invites/check": {
+   "post": {
+    "description": "For the invite page, before the person makes an account: ready | invalid | paused | full. Every code that\ndoes not work is \"invalid\". Nothing is used up.",
+    "operationId": "check_invite_v1_waitlist_invites_check_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/InviteCodeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": {
+          "type": "string"
+         },
+         "title": "Response Check Invite V1 Waitlist Invites Check Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Check Invite",
     "tags": [
      "waitlist"
     ]

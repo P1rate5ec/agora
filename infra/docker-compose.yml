@@ -70,6 +70,10 @@ x-agora-base: &agora-base
   # Minimum age to join (13 or 18, anything else = 18). Adults-only for now (the founder 2026-12-12); the API (age check) and
   # the worker (job account.apply_age_holds) must agree, so it is set once here. Keep NEXT_PUBLIC_AGORA_MIN_AGE equal.
   AGORA_MIN_AGE: ${AGORA_MIN_AGE:-18}
+  # Who may become a member (services/agora/modules/account/admission.py): invite | open | paused, and the most members.
+  # Empty mode in production = invite. The worker reads them too: it sends no invites while nobody can join.
+  AGORA_ADMISSION_MODE: ${AGORA_ADMISSION_MODE:-}
+  AGORA_MEMBER_LIMIT: ${AGORA_MEMBER_LIMIT:-}
 
 x-agora-bridges: &agora-bridges
   # The engines answer only under their public names (the chat engine picks its organization by Host; the feed engine

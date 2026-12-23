@@ -1,7 +1,7 @@
 """support: daily counts of the web app's error page, by route pattern and error digest. Expand-only: one new table.
 
 Revision ID: d8b3f1a6c704
-Revises: c4e8a2d7f9b1
+Revises: e7b3c9d1a5f2
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "d8b3f1a6c704"
-down_revision = "c4e8a2d7f9b1"
+down_revision = "e7b3c9d1a5f2"
 branch_labels = None
 depends_on = None
 

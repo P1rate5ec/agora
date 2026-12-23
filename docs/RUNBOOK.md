@@ -75,7 +75,46 @@ The `web` service needs `../web/Dockerfile` (owned by the web app).
 3. **Zulip**: create the realm: `docker compose exec -u zulip zulip /home/zulip/deployments/current/manage.py generate_realm_creation_link`, then follow `infra/zulip/README.md` (OIDC snippet, DM policy, bridge bot, outgoing webhook, Jitsi).
 4. **Mastodon**: follow `infra/mastodon/README.md` (VAPID, `db:setup`, admin account, registrations closed, webhook, admin token).
 5. Put the bridge credentials into `.env` (`ZULIP_BOT_*`, `MASTODON_ADMIN_TOKEN`) and `docker compose up -d api`.
-6. Smoke test: sign up through `app.DOMAIN`, confirm the account module created Zulip and Mastodon users.
+6. The first admin (Agora is invite-only by default, see "Letting people in"): create the user in Keycloak, give it the
+   realm role `admin`, let it set up two-step sign-in, then sign in on `app.DOMAIN`. Staff need no invite.
+7. Smoke test: as that admin make an invite link (`/waitlist-staff`), open it in a private window, register, and confirm
+   the account module created the chat and feed users.
+
+## Letting people in
+Who may become a member is decided by the API at the one-time sign-up check (`services/agora/modules/account/admission.py`).
+Nothing here ever locks out a member who is already in.
+
+| Setting (`infra/.env`) | Effect |
+|---|---|
+| `AGORA_ADMISSION_MODE=invite` | default in production: a new person needs a working invite. A misspelt value also means `invite` |
+| `AGORA_ADMISSION_MODE=open` | anyone who signs in may join |
+| `AGORA_ADMISSION_MODE=paused` | nobody new. Invites are not used up meanwhile |
+| `AGORA_MEMBER_LIMIT=50` | at most 50 members (staff, switched-off and banned accounts count, deleted ones do not). Empty or 0: no limit. Not a number: nobody new until fixed |
+
+Apply a change with `docker compose up -d api worker`. Check: `curl https://api.DOMAIN/v1/account/admission` answers `open`,
+`invite_only`, `paused` or `full`; `/waitlist-staff` shows the mode, the count, the places left and any wrong setting.
+
+- **Stop at once, without a deploy**: the "New members" switch (`signups`) on `/operations` (Safety). It also holds
+  invite e-mails that are waiting. Switch it off to go on.
+- **Invite from the waitlist**: `/waitlist-staff`, admins only. Choose a field or all, a number, a reason; "See who gets
+  one" shows the count first; then send. Those who confirmed first go first. The worker sends them, within minutes, only
+  to confirmed addresses, each with its unsubscribe link. Nothing is sent while the sender or relay settings are
+  incomplete, or while Agora is paused or full: the page says which. Invites work once, for `AGORA_WAITLIST_INVITE_DAYS` (14).
+- **Invite someone who is not on the waitlist**: "Make a link instead" on the same page. The link is shown once; hand it
+  over yourself. Agora stores no address and sends nothing.
+- **Lost or expired**: "Send again" makes a new code and ends the old one. "Withdraw" ends an unused invite.
+- **More invites than places**: allowed (not everyone comes), the page warns. Latecomers see "full" and keep their invite.
+- **Staff** (Keycloak role `admin` or `moderator` with two-step sign-in) need no invite and pass a limit or pause.
+- **"My invite does not work"**: a used, expired, withdrawn and mistyped code give the same answer on purpose. Look the
+  invite up on `/waitlist-staff` and send it again.
+- **The sign-in server**: registration there stays on and gives no access by itself. For a hard stop, see
+  `infra/keycloak/README.md` "Registration and invites".
+- **Terms and Privacy policy**: a new member must accept them (always in production). When the lawyer changes either page,
+  change its "updated" date and `CURRENT` in `services/agora/modules/account/terms.py` together (a web test fails
+  otherwise); every member is then asked once, by a notice that blocks nothing.
+- **Test server**: `deploy/test-server/setup.sh` writes `AGORA_ADMISSION_MODE=open` and `AGORA_TERMS_REQUIRED=0` so the
+  scripted walks can sign up. To try the real door there: `TEST_ADMISSION_MODE=invite` when running it.
+- **Rollback**: set the mode to `open`. The migration only adds tables, so the previous release runs on the same database.
 
 ## Search engines and shared links
 Nothing is indexed by default: every page says noindex. `AGORA_WEB_INDEXING=1` in `.env` (then recreate `web`) lets search

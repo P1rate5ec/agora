@@ -9,7 +9,7 @@ from agora.core.auth import Principal, require_admin
 from agora.core.db import get_db
 from agora.modules.tripwire.api import exports_open
 
-from . import limits, sending, service, staff
+from . import invite_routes, limits, sending, service, staff
 from .addresses import InvalidEmail, normalise_email
 
 router = APIRouter(prefix="/waitlist", tags=["waitlist"])
@@ -117,3 +117,6 @@ def admin_sending(body: SendingIn, p: Principal = Depends(human_admin), db: Sess
 def admin_erase(body: EraseIn, p: Principal = Depends(human_admin), db: Session = Depends(get_db)) -> dict:
     _audit(db, p, "waitlist.erase", body.reason)
     return {"removed": staff.erase(db, body.email)}
+
+
+invite_routes.register(router, human_admin, _audit)
