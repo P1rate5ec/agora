@@ -46,7 +46,8 @@ if [ -n "$smtp_auth" ]; then
   python3 - "$(ev SMTP_HOST)" "$(ev SMTP_PORT)" "$(ev SMTP_FROM)" "$smtp_auth" "$(ev SMTP_USER)" "$(ev SMTP_PASSWORD)" >/tmp/agora-smtp.json <<'PY'
 import json, sys
 host, port, frm, auth, user, pw = sys.argv[1:7]
-s = {"host": host, "port": port, "from": frm, "auth": auth, "starttls": "false" if auth == "false" else "true"}
+s = {"host": host, "port": port, "from": frm, "auth": auth, "ssl": "true" if port == "465" else "false",
+     "starttls": "false" if auth == "false" or port == "465" else "true"}  # port 465 = implicit TLS
 if auth != "false":
     s.update(user=user, password=pw)
 print(json.dumps({"smtpServer": s}))

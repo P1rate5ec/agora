@@ -79,4 +79,11 @@ def dead_letter_watch(db: Session) -> dict[str, Any]:
     return {"dead": sum(k["dead"] for k in kinds)}
 
 
-PERIODIC_JOBS = [("staffaudit.dead_letter_watch", dead_letter_watch, 900)]
+def staff_alerts(db: Session, now=None) -> dict[str, int]:
+    """Job (every minute): tell staff that reports, appeals, tickets or privacy requests wait (alerts.py)."""
+    from . import alerts
+
+    return alerts.run(db, now=now)
+
+
+PERIODIC_JOBS = [("staffaudit.dead_letter_watch", dead_letter_watch, 900), ("staffaudit.alerts", staff_alerts, 60)]

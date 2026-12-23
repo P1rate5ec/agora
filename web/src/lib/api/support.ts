@@ -26,7 +26,11 @@ export const PRIVACY_KIND_LABELS: Record<PrivacyKind, string> = {
 };
 export const STATUS_LABELS: Record<TicketStatus, string> = { open: "Waiting on Agora", waiting: "Waiting on you", closed: "Closed" };
 
-export interface TicketMessage { id: string; from_staff: boolean; body: string; created_at: string | null; author_id?: string | null }
+/** Where the e-mail of a staff reply stands (signed-out tickets only; null: nothing goes out by e-mail). */
+export type EmailDelivery = "sending" | "retrying" | "failed" | "sent";
+export interface TicketMessage {
+  id: string; from_staff: boolean; body: string; created_at: string | null; author_id?: string | null; email_delivery?: EmailDelivery | null;
+}
 export interface Ticket {
   id: string;
   category: SupportCategory;
@@ -40,6 +44,8 @@ export interface Ticket {
   user_id?: string | null;
   source?: "member" | "signed_out";
   contact_email?: string | null;
+  /** Staff view: the worst state among this ticket's e-mailed replies. */
+  email_delivery?: EmailDelivery | null;
 }
 export interface NewTicket { category: SupportCategory; subject: string; body: string; privacy_kind?: PrivacyKind }
 export interface SignedOutContact { email: string; subject: string; body: string }
@@ -62,6 +68,8 @@ export const support = {
   staffGet: (id: string) => http.get<Ticket>(`/support/queue/${enc(id)}`),
   staffReply: (id: string, body: string, status: TicketStatus = "waiting") =>
     http.post<Ticket>(`/support/queue/${enc(id)}/reply`, { body, status }),
+  /** Try a failed reply e-mail again (409 when it has not failed, 503 when the server cannot send mail). */
+  resend: (id: string, messageId: string) => http.post<Ticket>(`/support/queue/${enc(id)}/messages/${enc(messageId)}/resend`),
   setStatus: (id: string, status: TicketStatus) => http.post<Ticket>(`/support/queue/${enc(id)}/status`, { status }),
   health: checkHealth,
 };

@@ -64,6 +64,7 @@ export function staffopsMock(method: string, path: string, body: unknown, me: st
     st.dead = st.dead.filter((x) => x !== r);
     return ok({ id: r.id, status: "pending" });
   }
+  if (is("GET", "/notifications/mail-health")) return ok({ relay: "smtp", ok: true, retrying: 0, oldest_retrying_at: null, failed_7d: 0, last_error: "", last_error_at: null });
   if (is("GET", "/staffaudit/safety-checks")) return ok({ since: ago(48), scope: "process", total: 3, checks: [{ check: "moderation.is_blocked", count: 3, first_at: ago(20), last_at: ago(2) }] });
   if (is("GET", "/staffaudit/log")) return ok([
     { id: "sa_2", at: ago(1), staff_user_id: me, role: "moderator", action: "moderation.resolve", subject_user_ids: ["u_lin"], resource_type: "report", resource_id: "rep_1", reason: "Spam links", break_glass_id: null },

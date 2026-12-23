@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, get_principal_allow_banned
 from agora.core.db import get_db
+from agora.core.meetings import web_url
 from agora.modules.staffaudit import api as staffaudit
 
 from . import safety_routes, service, staff_actions
@@ -34,7 +37,6 @@ POLICY = {
         "You can block anyone and report any user, message, post, profile, group or agent from its menu.",
         "Moderators review reports; actions can be appealed once per action.",
     ],
-    "contact_email": "safety@agora.example",  # placeholder: replace before launch (see docs/NEEDS_HUMAN.md)
     "report_response": "Reports are reviewed by people; urgent threats to safety should go to local emergency services.",
 }
 
@@ -80,9 +82,17 @@ def _appeal(a: Appeal) -> dict:
     return {"id": a.id, "action_id": a.action_id, "user_id": a.user_id, "text": a.text, "status": a.status, "decision_note": a.decision_note}
 
 
+def safety_contact() -> str:
+    """AGORA_SAFETY_CONTACT_EMAIL: an address people outside the app can write to about safety. Empty when it is not set
+    (or not one plain address): clients then point to the in-app contact page, never to an address nobody reads."""
+    value = os.environ.get("AGORA_SAFETY_CONTACT_EMAIL", "").strip()
+    return value if re.fullmatch(r"[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+", value) else ""
+
+
 @router.get("/policy")
 def policy() -> dict:
-    return {"minimum_age": minimum_age(), **POLICY}
+    """`contact_email` is "" when no safety address is set; `contact_page` always works (a page of the web app)."""
+    return {"minimum_age": minimum_age(), **POLICY, "contact_email": safety_contact(), "contact_page": f"{web_url()}/contact"}
 
 
 @router.post("/blocks/{user_id}", status_code=201)

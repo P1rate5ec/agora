@@ -10,7 +10,7 @@ import {
   CATEGORY_LABELS, PRIVACY_KIND_LABELS, STATUS_LABELS, SUPPORT_CATEGORIES, support,
   type SupportCategory, type Ticket, type TicketStatus,
 } from "@/lib/api/support";
-import { TicketThread } from "./TicketThread";
+import { DELIVERY_LABELS, TicketThread } from "./TicketThread";
 
 const STATUS_FILTERS: { value: TicketStatus | ""; label: string }[] = [
   { value: "open", label: "Waiting on staff" }, { value: "waiting", label: "Waiting on member" },
@@ -40,7 +40,7 @@ export function SupportQueue() {
   function update(t: Ticket) {
     if (t.messages) setOpen(t);
     else if (open) setOpen({ ...open, status: t.status });
-    q.setData((q.data ?? []).map((x) => (x.id === t.id ? { ...x, status: t.status } : x)));
+    q.setData((q.data ?? []).map((x) => (x.id === t.id ? { ...x, status: t.status, email_delivery: t.email_delivery === undefined ? x.email_delivery : t.email_delivery } : x)));
   }
 
   return (
@@ -63,6 +63,7 @@ export function SupportQueue() {
                 <span className="tag">{t.category}</span>
                 {t.privacy_kind && <span className="tag tag-accent">{PRIVACY_KIND_LABELS[t.privacy_kind]}</span>}
                 {t.source === "signed_out" && <span className="tag">Signed out</span>}
+                {(t.email_delivery === "failed" || t.email_delivery === "retrying") && <span className="tag tag-accent">{DELIVERY_LABELS[t.email_delivery]}</span>}
                 <button type="button" className="btn btn-ghost btn-sm" aria-expanded={open?.id === t.id} onClick={() => void show(t.id)}>{t.subject}</button>
               </div>
               <span className="row small muted">
@@ -76,7 +77,8 @@ export function SupportQueue() {
                 <p className="small muted" style={{ margin: 0 }}>
                   {open.user_id ? <>Member <code>{open.user_id}</code></> : <>Reply goes by email to {open.contact_email}</>}
                 </p>
-                <TicketThread ticket={open} staff onReply={async (b) => update(await support.staffReply(t.id, b, replyStatus))} />
+                <TicketThread ticket={open} staff onReply={async (b) => update(await support.staffReply(t.id, b, replyStatus))}
+                  onResend={async (m) => update(await support.resend(t.id, m))} />
                 <div className="row">
                   <label htmlFor={`sq-after-${t.id}`} className="small">After replying, mark as</label>
                   <Select id={`sq-after-${t.id}`} value={replyStatus} onChange={(v) => setReplyStatus(v as TicketStatus)} options={[{ value: "waiting", label: "Waiting on member" }, { value: "closed", label: "Closed" }, { value: "open", label: "Still waiting on staff" }]} />

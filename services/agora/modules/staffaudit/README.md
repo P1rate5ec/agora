@@ -21,6 +21,15 @@ Policy and design decisions: `docs/security/STAFF_ACCESS.md`.
 - `GET /break-glass` (human staff): pending, unexpired requests made by others.
 - `POST /break-glass/{id}/approve|deny` (human staff, not the requester, before expiry). Approval valid AGORA_STAFF_BREAK_GLASS_TTL_MINUTES (default 15, max 60).
 
+## Staff alerts (`alerts.py`, job `staffaudit.alerts`, every minute)
+Tells staff that reports, appeals, support tickets or privacy requests arrived: an in-app notice to admins and to people who
+took a staff action in the last 30 days, and an e-mail to `AGORA_STAFF_ALERT_EMAILS` (comma separated, empty = none). Counts
+and links only, never a name or content. The first item after a quiet time is told at once; what follows is collected for
+`AGORA_STAFF_ALERT_BATCH_MINUTES` (30) into one message;
+reports for a minor's safety, self-harm or violence are not held. Reminders: privacy requests near or past `due_by`, reports
+open longer than `AGORA_STAFF_REPORT_OVERDUE_HOURS` (48). State: `staffaudit_alert_state`. The moderator role lives in the
+identity provider, not in this database, which is why recent staff actions stand in for it.
+
 ## api.py
 - `record(db, principal, action, subject_ids=(), resource=None, reason="")` -> StaffAccess. `resource` is (type, id), "type:id" or None. Non-user ids are dropped.
 - `audited(db, principal, action, result, resource=None, reason="", subject_ids=())` -> result: records with subjects taken from member-id keys in the result (user_id, reporter_id, requester_id, seller_id, buyer_id, author_id, owner_id, subject_id, *_user_id ...). One-line auditing for staff routes.

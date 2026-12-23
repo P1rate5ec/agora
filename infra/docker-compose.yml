@@ -94,12 +94,20 @@ x-agora-bridges: &agora-bridges
   AGORA_ZULIP_WEBHOOK_TOKEN: ${AGORA_ZULIP_WEBHOOK_TOKEN:-}
   AGORA_ZULIP_WEBHOOK_BOT_EMAIL: ${AGORA_ZULIP_WEBHOOK_BOT_EMAIL:-}
   AGORA_MASTODON_WEBHOOK_SECRET: ${AGORA_MASTODON_WEBHOOK_SECRET:-}
-  # Notifications: security notices and daily digests by e-mail (same SMTP server as the engines), browser push.
+  # Notifications: security notices, notices and daily digests by e-mail (same SMTP server as the engines), browser push.
   AGORA_SMTP_HOST: ${SMTP_HOST:-}
   AGORA_SMTP_PORT: ${SMTP_PORT:-587}
   AGORA_SMTP_USER: ${SMTP_USER:-}
   AGORA_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   AGORA_SMTP_FROM: ${AGORA_SMTP_FROM:-Agora <${SMTP_FROM:-no-reply@localhost}>}
+  # E-mail a member at once about a connect request, an acceptance, a group invitation or decision or an interview, when
+  # they never chose: on | off (default off; the member's own choice always wins).
+  AGORA_NOTIFY_EMAIL_DEFAULT: ${AGORA_NOTIFY_EMAIL_DEFAULT:-off}
+  # Staff addresses that are told (counts and links only) when reports, appeals, tickets or privacy requests wait.
+  # Comma-separated; empty = staff are told in the app only.
+  AGORA_STAFF_ALERT_EMAILS: ${AGORA_STAFF_ALERT_EMAILS:-}
+  # Safety contact shown in the community rules; empty = the rules point to the contact page in Agora.
+  AGORA_SAFETY_CONTACT_EMAIL: ${AGORA_SAFETY_CONTACT_EMAIL:-}
   AGORA_WEBPUSH_VAPID_PUBLIC_KEY: ${AGORA_WEBPUSH_VAPID_PUBLIC_KEY:-}
   AGORA_WEBPUSH_VAPID_PRIVATE_KEY: ${AGORA_WEBPUSH_VAPID_PRIVATE_KEY:-}
   AGORA_WEBPUSH_SUBJECT: ${AGORA_WEBPUSH_SUBJECT:-}
@@ -337,6 +345,14 @@ services:
     # TODO(digest): quay.io is blocked from the build sandbox; resolve with `docker buildx imagetools inspect` and pin @sha256 (docs/security/SUPPLY_CHAIN.md).
     image: quay.io/keycloak/keycloak:26.8.2@sha256:7e66a96e4739239070aeaf72e4c5decf0f7f682cfc725b9f7ea2b336eaba38b3 # tag 26.8.2 (index digest, 2026-12-07)
     profiles: [id, all]
+    # Mail port rule, the same for Agora's own mail (services/agora/smtp.py), Keycloak and the chat engine: port 465 =
+    # implicit TLS, any other port = STARTTLS. The realm file can only substitute values, so they are derived here. The
+    # realm is imported once; for a running realm see infra/keycloak/README.md ("Mail port").
+    entrypoint:
+      - /bin/bash
+      - -c
+      - 'if [ "$$SMTP_PORT" = 465 ]; then export SMTP_SSL=true SMTP_STARTTLS=false; else export SMTP_SSL=false SMTP_STARTTLS=true; fi; exec /opt/keycloak/bin/kc.sh "$$@"'
+      - kc.sh
     command: ["start", "--import-realm"]
     depends_on:
       agora-db: {condition: service_healthy}
@@ -367,6 +383,7 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD}
       SMTP_FROM: ${SMTP_FROM}
       SMTP_AUTH: ${SMTP_AUTH:-true}  # realm import: "false" for a relay without a login (the test server's mail catcher)
+      # SMTP_SSL / SMTP_STARTTLS (also realm import placeholders) come from the port, in `entrypoint` above.
     volumes:
       - ./keycloak/agora-realm.json:/opt/keycloak/data/import/agora-realm.json:ro
       - ./keycloak/themes/agora:/opt/keycloak/themes/agora:ro  # Agora Dusk sign-in theme (realm loginTheme "agora")
@@ -500,7 +517,8 @@ services:
       # local relay; without SETTING_EMAIL_HOST the engine silently drops mail. Harness: mailpit (live-local/compose.yml).
       SETTING_EMAIL_HOST: ${SMTP_HOST:?set SMTP_HOST to the operator SMTP server (engine mail)}
       SETTING_EMAIL_PORT: ${SMTP_PORT:-587}
-      SETTING_EMAIL_USE_TLS: "True"
+      # EMAIL_USE_SSL / EMAIL_USE_TLS follow the port (465 = implicit TLS, else STARTTLS) in ZULIP_CUSTOM_SETTINGS
+      # below: a SETTING_EMAIL_USE_TLS here would override it (the image applies SETTING_* after the custom settings).
       SETTING_EMAIL_HOST_USER: ${SMTP_USER}
       SETTING_NOREPLY_EMAIL_ADDRESS: ${SMTP_FROM:?set SMTP_FROM (sender of engine mail)}
       SETTING_ADD_TOKENS_TO_NOREPLY_ADDRESS: "False"
@@ -516,7 +534,7 @@ services:
       # E-mail side (missed-message mails without content, topics or names) is an organization setting applied by
       # infra/engine-brand/scripts/zulip_apply.py (message_content_allowed_in_email_notifications=false).
       SETTING_PUSH_NOTIFICATION_REDACT_CONTENT: "True"
-      ZULIP_CUSTOM_SETTINGS: 'WELCOME_EMAIL_SENDER = {"name": "Agora", "email": "${SMTP_FROM}"}'
+      ZULIP_CUSTOM_SETTINGS: 'WELCOME_EMAIL_SENDER = {"name": "Agora", "email": "${SMTP_FROM}"}\nEMAIL_USE_SSL = "${SMTP_PORT:-587}" == "465"\nEMAIL_USE_TLS = not EMAIL_USE_SSL'
     volumes:
       - zulip-data:/data
       - ./zulip/settings.snippet.py:/opt/agora/zulip-settings.snippet.py:ro

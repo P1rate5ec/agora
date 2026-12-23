@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { mockDb, resetMock } from "@/lib/api/mock/router";
 import { enableBrowserPush, notifyPrefs, remaining, urlBase64ToBytes } from "@/lib/api/notifyprefs";
+import { notifications } from "@/lib/api/notifications";
 import { NotificationExtrasSection } from "../NotificationControls";
 import { chooseOption } from "@/test/select";
 
@@ -48,6 +49,15 @@ describe("NotificationExtrasSection", () => {
     expect(await screen.findByText(/paused until you turn them back on/)).toBeInTheDocument();
   });
 
+  it("says how many kinds are e-mailed at once", async () => {
+    const { unmount } = render(<NotificationExtrasSection />);
+    expect(await screen.findByText(/E-mail at once is off/)).toBeInTheDocument();
+    unmount();
+    await notifications.setPrefs({ kinds: { connect_request: { email: true } } });
+    render(<NotificationExtrasSection />);
+    expect(await screen.findByText("E-mail at once is on for 1 kind of notification.")).toBeInTheDocument();
+  });
+
   it("saves quiet hours with a time zone", async () => {
     render(<NotificationExtrasSection />);
     await userEvent.click(await screen.findByLabelText("Use quiet hours"));
@@ -72,12 +82,12 @@ describe("NotificationExtrasSection", () => {
     expect(screen.getByRole("button", { name: "Save quiet hours" })).toBeDisabled();
   });
 
-  it("stops e-mail digests, sends a test, and asks nothing before the click", async () => {
+  it("stops all e-mail, sends a test, and asks nothing before the click", async () => {
     const perm = vi.fn();
     vi.stubGlobal("Notification", Object.assign(function N() {}, { requestPermission: perm }));
     render(<NotificationExtrasSection />);
-    await userEvent.click(await screen.findByRole("button", { name: "Stop all e-mail digests" }));
-    expect(await screen.findByText("You unsubscribed from e-mail digests.")).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: "Stop all e-mail" }));
+    expect(await screen.findByText("You stopped all e-mail from Agora, except security notices about your account.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send a test notification" }));
     expect(await screen.findByText(/No browser or phone is set up/)).toBeInTheDocument();
     expect(perm).not.toHaveBeenCalled();

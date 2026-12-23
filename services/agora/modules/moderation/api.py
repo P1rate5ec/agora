@@ -85,6 +85,12 @@ def system_report(db: Session, kind: str, target_id: str, reason: str, details: 
                                  source="system").id
 
 
+def open_work(db: Session, since: Any, now: Any, overdue_hours: int = 48) -> dict[str, int]:
+    """Counts only, for the staff alert: open reports and appeals, how many are newer than `since`, how many reports
+    have waited longer than `overdue_hours`. Urgent reports (service.URGENT_REASONS) are counted apart from the others."""
+    return service.open_work(db, since, now, overdue_hours)
+
+
 def upheld_report_count(db: Session, target_kind: str, target_ids: Any) -> int:
     """How many reports against these targets were resolved against them (any resolution but "dismiss"). Used by the
     agent passport's track record, so a passport never has to read this module's tables itself."""

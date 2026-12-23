@@ -1,4 +1,5 @@
-"""E-mail: security notices (sent at once) and the daily digest, with a signed one-click unsubscribe link (CASL).
+"""E-mail: security notices (sent at once), the daily digest and the outbox that sends them and the immediate notices
+(written in notices.py), with a signed one-click unsubscribe link (CASL).
 
 Plain text, Agora-branded. Bodies of notifications (which can be private message text) are left out unless the
 member opted in with `email_include_body`; security notices carry their own text (it is about the account).
@@ -11,18 +12,21 @@ import hmac
 import logging
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core.config import get_settings
 from agora.core.ids import utcnow
 from agora.core.models import User
+from agora.smtp import MailNotConfigured, NotSent, describe_failure
 
-from . import claim, emailer
+from . import claim, emailer, notices
 from .models import EmailOutbox, NotificationItem, NotificationPreference
 
 log = logging.getLogger("agora.notifications.mail")
 MAX_ATTEMPTS = 6
+# While our own relay is missing or not taking mail, a message is kept and tried hourly this long before it is given up.
+OUTAGE_RETRY = timedelta(days=3)
 DIGEST_EVERY = timedelta(hours=23)  # the job runs hourly; once a day, give or take its interval
 DIGEST_MAX_ITEMS = 30
 SECURITY_PREFIX = "security."
@@ -71,7 +75,7 @@ def unsubscribe_url(user_id: str) -> str:
 def _footer(user_id: str, security: bool) -> str:
     lines = ["", "-- ", "Agora: the free market of ideas",
              "Change what Agora e-mails you in Settings > Notifications.",
-             f"Unsubscribe from Agora e-mail digests with one click: {unsubscribe_url(user_id)}"]
+             f"Unsubscribe from Agora e-mail notices and digests with one click: {unsubscribe_url(user_id)}"]
     if security:
         lines.append("Security notices about your own account are always sent, even after you unsubscribe.")
     return "\n".join(lines) + "\n"
@@ -127,23 +131,66 @@ def send_row(db: Session, row: EmailOutbox, now: datetime | None = None, durable
     if row.attempts > MAX_ATTEMPTS:  # claimed again after senders kept dying mid-send
         claim.finish(db, EmailOutbox, row, token, status="failed", last_error="sender lease expired")
         return row.status
+    subject, text, notice_ids = row.subject, row.text, []
+    if row.kind == notices.KIND:  # written now, from what still counts and what the member may see now
+        plan = notices.plan(db, row.user_id, now)
+        if plan.wait_until is not None:  # quiet hours or the throttle: not an attempt
+            claim.finish(db, EmailOutbox, row, token, status="pending", next_attempt_at=plan.wait_until,
+                         attempts=row.attempts - 1)
+            claim.commit_point(db, durable)
+            return row.status
+        if not plan.ids:
+            claim.finish(db, EmailOutbox, row, token, status="skipped")
+            claim.commit_point(db, durable)
+            return row.status
+        subject, text, notice_ids = plan.subject, plan.text, plan.ids
     claim.commit_point(db, durable)  # the claim is durable before the provider call (inside the worker)
     try:
-        emailer.get_email_sender().send(emailer.Email(user.email, row.subject, row.text, _headers(row.user_id),
+        emailer.get_email_sender().send(emailer.Email(user.email, subject, text, _headers(row.user_id),
                                                       idempotency_key=row.id))
-        values: dict = {"status": "sent"}
+        values: dict = {"status": "sent", "last_error": ""}
+        notices.done(db, notice_ids, sent_to=row.user_id if notice_ids else None, now=now)
     except Exception as exc:  # noqa: BLE001 - recorded and retried
-        err = type(exc).__name__[:300]
-        values = {"last_error": err}
-        if row.attempts >= MAX_ATTEMPTS:
-            values["status"] = "failed"
-        else:
-            values.update(status="pending", next_attempt_at=now + timedelta(seconds=60 * 2 ** (row.attempts - 1)))
-        log.warning("e-mail send failed (%s)", err)
+        values = _failed(row, exc, now)
+        if values["status"] == "failed":
+            notices.done(db, notice_ids)
     if not claim.finish(db, EmailOutbox, row, token, **values):
         log.warning("e-mail outbox row lost its claim before finishing; the new owner decides")
     claim.commit_point(db, durable)
     return row.status
+
+
+def _failed(row: EmailOutbox, exc: Exception, now: datetime) -> dict:
+    """The outcome of a failed send. A relay that is missing or not taking mail is our problem, not the message's: such
+    a message is kept for OUTAGE_RETRY. Never counted as sent."""
+    err = describe_failure(exc)
+    log.warning("e-mail send failed (%s)", err)
+    outage = isinstance(exc, MailNotConfigured | NotSent) and (aware(row.created_at) or now) > now - OUTAGE_RETRY
+    if row.attempts >= MAX_ATTEMPTS and not outage:
+        return {"status": "failed", "last_error": err}
+    wait = min(3600, 60 * 2 ** (row.attempts - 1))
+    return {"status": "pending", "last_error": err, "next_attempt_at": now + timedelta(seconds=wait),
+            "attempts": min(row.attempts, MAX_ATTEMPTS - 1) if outage else row.attempts}
+
+
+def health(db: Session, now: datetime | None = None) -> dict:
+    """For staff: is member e-mail leaving Agora? Counts, times and an error class only (no address, no text)."""
+    now = now or utcnow()
+    try:
+        relay = "smtp" if emailer.get_email_sender().name == "smtp" else "fake"
+    except MailNotConfigured:
+        relay = "none"
+    waiting = EmailOutbox.status.in_(("pending", "sending"))
+    held = db.execute(select(func.count(), func.min(EmailOutbox.created_at)).where(
+        waiting, EmailOutbox.last_error != "")).one()
+    failed = db.scalar(select(func.count()).select_from(EmailOutbox).where(
+        EmailOutbox.status == "failed", EmailOutbox.updated_at > now - timedelta(days=7))) or 0
+    last = db.execute(select(EmailOutbox.last_error, EmailOutbox.updated_at).where(EmailOutbox.last_error != "")
+                      .order_by(EmailOutbox.updated_at.desc()).limit(1)).first()
+    oldest, last_at = aware(held[1]), aware(last[1]) if last else None
+    return {"relay": relay, "ok": relay != "none" and not held[0] and not failed, "retrying": int(held[0]),
+            "oldest_retrying_at": oldest.isoformat() if oldest else None, "failed_7d": int(failed),
+            "last_error": last[0] if last else "", "last_error_at": last_at.isoformat() if last_at else None}
 
 
 def process_email_outbox(db: Session, now: datetime | None = None, limit: int = 100,

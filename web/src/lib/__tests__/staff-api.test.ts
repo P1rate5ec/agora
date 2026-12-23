@@ -24,7 +24,7 @@ const OPS: Calls<typeof staffOps> = {
   provisioning: () => staffOps.provisioning(), retryProvisioning: () => staffOps.retryProvisioning("u_new1"), retryAllProvisioning: () => staffOps.retryAllProvisioning(),
   erasures: () => staffOps.erasures("in_progress"), retryErasure: () => staffOps.retryErasure("er_1"), engines: () => staffOps.engines("u_lin"),
   resyncEngines: () => staffOps.resyncEngines("u_lin"), resetAgeCheck: () => staffOps.resetAgeCheck("u_lin", WHY), crashes: () => staffOps.crashes(7), deadItems: () => staffOps.deadItems("notify.push"),
-  reconcile: () => staffOps.reconcile(), closeDueVotes: () => staffOps.closeDueVotes(), safetyChecks: () => staffOps.safetyChecks(), chatSafety: () => staffOps.chatSafety(),
+  reconcile: () => staffOps.reconcile(), closeDueVotes: () => staffOps.closeDueVotes(), mailHealth: () => staffOps.mailHealth(), safetyChecks: () => staffOps.safetyChecks(), chatSafety: () => staffOps.chatSafety(),
   applyChatSafety: () => staffOps.applyChatSafety(), switches: () => staffOps.switches(), setSwitch: () => staffOps.setSwitch("exports", true, WHY), release: () => staffOps.release(),
   trapHits: () => staffOps.trapHits(), mintTrap: () => staffOps.mintTrap("api_key", "example"), traps: () => staffOps.traps(), retireTrap: () => staffOps.retireTrap("ht_0"),
   markTrapGroup: () => staffOps.markTrapGroup("g_1", "example"), unmarkTrapGroup: () => staffOps.unmarkTrapGroup("g_1"), log: () => staffOps.log(50, 0), accessRequests: () => staffOps.accessRequests(),

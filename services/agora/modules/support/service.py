@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from agora.core.config import get_settings
@@ -25,6 +25,7 @@ PRIVACY_KINDS = ("access", "correct", "delete", "withdraw_consent")
 STATUSES = ("open", "waiting", "closed")
 SIGNED_OUT_CATEGORIES = ("account",)
 PRIVACY_DUE_DAYS = 30  # PIPEDA: answer an access request within 30 days
+PRIVACY_SOON_DAYS = 7  # staff are reminded from this long before the deadline
 
 
 def _cap(name: str, default: int) -> int:
@@ -147,8 +148,11 @@ def member_close(db: Session, user_id: str, ticket_id: str) -> Ticket:
 
 
 def queue(db: Session, status: str | None = "open", category: str | None = None) -> list[Ticket]:
+    """`open` (waiting on staff) also holds tickets whose e-mailed reply failed: the visitor never got an answer."""
     q = select(Ticket)
-    if status:
+    if status == "open":
+        q = q.where(or_(Ticket.status == status, Ticket.id.in_(delivery.failed_ticket_ids(db))))
+    elif status:
         q = q.where(Ticket.status == status)
     if category:
         q = q.where(Ticket.category == category)
@@ -174,6 +178,51 @@ def staff_reply(db: Session, staff_id: str, ticket_id: str, body: str, status: s
     return t
 
 
+def resend_reply(db: Session, ticket_id: str, message_id: str) -> Ticket:
+    t = _get(db, ticket_id)
+    if not mailer.can_send():
+        raise HTTPException(503, "E-mail is not set up on this server, so this reply cannot be sent yet.")
+    delivery.resend(db, t, message_id)
+    return t
+
+
+_WORST_FIRST = ("failed", "retrying", "sending", "sent")
+
+
+def email_delivery(db: Session, tickets: list[Ticket]) -> tuple[dict[str, str], dict[str, str]]:
+    """({ticket id: the worst state of its e-mailed replies}, {message id: state}), in two queries."""
+    ids = [t.id for t in tickets if t.contact_email and not t.user_id]
+    if not ids:
+        return {}, {}
+    rows = db.execute(select(Message.id, Message.ticket_id).where(Message.ticket_id.in_(ids), Message.from_staff.is_(True))).all()
+    states = delivery.states(db, [m for m, _ in rows])
+    per_ticket: dict[str, str] = {}
+    for m, tid in rows:
+        per_ticket[tid] = min(per_ticket.get(tid, "sent"), states[m], key=_WORST_FIRST.index)
+    return per_ticket, states
+
+
+def staff_queue(db: Session, status: str | None, category: str | None) -> list[dict[str, Any]]:
+    tickets = queue(db, status, category)
+    per_ticket, _ = email_delivery(db, tickets)
+    return [{**to_dict(db, t, staff=True), "email_delivery": per_ticket.get(t.id)} for t in tickets]
+
+
+def open_work(db: Session, since: datetime | None, now: datetime) -> dict[str, Any]:
+    """Counts for the staff alert (staffaudit/alerts.py): what waits on staff, and how much of it is newer than `since`."""
+    def count(*where: Any) -> int:
+        return int(db.scalar(select(func.count()).select_from(Ticket).where(*where)) or 0)
+
+    waiting, privacy = Ticket.status == "open", Ticket.category == "privacy"
+    fresh = [Ticket.last_activity_at <= now] + ([Ticket.last_activity_at > since] if since else [])
+    dated = (Ticket.status != "closed", Ticket.due_by.is_not(None))
+    return {"tickets": count(waiting, ~privacy), "tickets_new": count(waiting, ~privacy, *fresh),
+            "privacy": count(waiting, privacy), "privacy_new": count(waiting, privacy, *fresh),
+            "privacy_overdue": count(*dated, Ticket.due_by <= now),
+            "privacy_due_soon": count(*dated, Ticket.due_by > now, Ticket.due_by <= now + timedelta(days=PRIVACY_SOON_DAYS)),
+            "replies_failed": count(Ticket.id.in_(delivery.failed_ticket_ids(db)))}
+
+
 def set_status(db: Session, ticket_id: str, status: str) -> Ticket:
     t = _get(db, ticket_id)
     t.status, t.last_activity_at = status, utcnow()
@@ -191,11 +240,15 @@ def to_dict(db: Session, t: Ticket, *, staff: bool = False, with_messages: bool 
     }
     if staff:
         out.update(user_id=t.user_id, source=t.source, contact_email=t.contact_email)
+    states: dict[str, str] = {}
+    if staff and with_messages:  # None: nothing goes out by e-mail for this ticket
+        per_ticket, states = email_delivery(db, [t])
+        out["email_delivery"] = per_ticket.get(t.id)
     if with_messages:
         out["messages"] = [
             {"id": m.id, "from_staff": m.from_staff, "body": m.body,
              "created_at": m.created_at.isoformat() if m.created_at else None,
-             **({"author_id": m.author_id} if staff else {})}
+             **({"author_id": m.author_id, "email_delivery": states.get(m.id)} if staff else {})}
             for m in messages(db, t.id)
         ]
     return out

@@ -3,14 +3,18 @@
 // twice changes nothing; and the two repair jobs. No payload, key or message text ever reaches this screen.
 import { useState } from "react";
 import { staffaudit, type DeadKind } from "@/lib/api/staffaudit";
-import { staffOps } from "@/lib/api/staffOps";
+import { staffOps, type MailHealth } from "@/lib/api/staffOps";
 import { timeAgo } from "@/components/ui";
 import { StaffAction, StaffPanel, StaffRow, StaffRows, useStaffList } from "../staffKit";
 
 export function DeliveryOps() {
   const q = useStaffList(staffaudit.deadOutbox);
+  const mail = useStaffList(staffOps.mailHealth);
   return (
     <div className="stack">
+      <StaffPanel title="E-mail to members" role="admin" state={mail} note="Security notices, notices and digests. Counts and times only: no address or text is shown.">
+        {(d) => <MailState d={d} />}
+      </StaffPanel>
       <StaffPanel title="Stuck deliveries" role="admin" state={q} isEmpty={(d) => d.total === 0} empty="Nothing is stuck. Every side effect was delivered."
         note="Things Agora had to do elsewhere (notify, update chat or the feed, sign out) that failed ten times. Kinds and counts only: no content is shown.">
         {(d) => <StaffRows label="Stuck deliveries">{d.kinds.map((k) => <Kind key={k.kind} k={k} onDone={q.reload} />)}</StaffRows>}
@@ -28,6 +32,23 @@ export function DeliveryOps() {
         </StaffRows>
       </StaffPanel>
     </div>
+  );
+}
+
+function MailState({ d }: { d: MailHealth }) {
+  if (d.relay === "none") {
+    return <p role="alert" className="alert alert-error flush">No mail server is set, so Agora cannot e-mail anyone. Waiting e-mail is kept for up to three days{d.retrying > 0 && ` (${d.retrying} waiting)`}. Follow the mail section of the runbook.</p>;
+  }
+  if (d.ok) return <p className="flush">{d.relay === "fake" ? "This is a test server: e-mail is recorded, not sent." : "E-mail is leaving Agora. Nothing is waiting for a retry."}</p>;
+  return (
+    <>
+      <p role="alert" className="alert alert-warning flush">Some e-mail did not go out.</p>
+      <StaffRows label="E-mail problems">
+        {d.retrying > 0 && <StaffRow title={`${d.retrying} waiting for another try`} meta={d.oldest_retrying_at && <>oldest {timeAgo(d.oldest_retrying_at)}</>} />}
+        {d.failed_7d > 0 && <StaffRow title={`${d.failed_7d} given up in the last 7 days`} meta="These are not tried again." />}
+        {d.last_error && <StaffRow title={<>Last error: <code>{d.last_error}</code></>} meta={d.last_error_at && timeAgo(d.last_error_at)} />}
+      </StaffRows>
+    </>
   );
 }
 

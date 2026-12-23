@@ -59,6 +59,25 @@ describe("Operations", () => {
     expect(await screen.findByText("No deletion is unfinished.")).toBeInTheDocument();
   });
 
+  it("shows whether e-mail to members leaves Agora", async () => {
+    const health = vi.spyOn(staffOps, "mailHealth");
+    const base = { relay: "smtp" as const, ok: false, retrying: 0, oldest_retrying_at: null, failed_7d: 0, last_error: "", last_error_at: null };
+    const show = async () => { const r = render(<Operations />); await user.click(await screen.findByRole("tab", { name: /Deliver/ })); return r; };
+    let r = await show();
+    expect(await screen.findByText(/E-mail is leaving Agora/)).toBeInTheDocument();
+    r.unmount();
+    health.mockResolvedValue({ ...base, relay: "none", retrying: 4 });
+    r = await show();
+    expect(await screen.findByText(/No mail server is set/)).toHaveTextContent("(4 waiting)");
+    r.unmount();
+    health.mockResolvedValue({ ...base, retrying: 2, failed_7d: 1, last_error: "NotSent:timeout" });
+    await show();
+    const list = await screen.findByRole("list", { name: "E-mail problems" });
+    expect(list).toHaveTextContent("2 waiting for another try");
+    expect(list).toHaveTextContent("1 given up in the last 7 days");
+    expect(list).toHaveTextContent("NotSent:timeout");
+  });
+
   it("pauses a part of Agora only with a reason, and says what stops", async () => {
     const put = vi.spyOn(staffOps, "setSwitch");
     render(<Operations />);

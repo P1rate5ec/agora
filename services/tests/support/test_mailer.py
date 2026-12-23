@@ -1,6 +1,7 @@
 """The real support mailer (SMTP) and the after-commit delivery of replies to signed-out visitors."""
 import types
 from datetime import timedelta
+from email import message_from_bytes, policy
 
 import pytest
 
@@ -26,10 +27,7 @@ class Smtp:
         self.log.append(("connect", host, port, context is not None))
         return self
 
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *a):
+    def quit(self):
         self.log.append(("quit",))
 
     def ehlo(self):
@@ -43,8 +41,15 @@ class Smtp:
     def login(self, user, password):
         self.log.append(("login", user))
 
-    def send_message(self, msg):
-        self.log.append(("send", msg))
+    def mail(self, addr):
+        return 250, b"ok"
+
+    def rcpt(self, addr):
+        return 250, b"ok"
+
+    def data(self, raw):
+        self.log.append(("send", message_from_bytes(raw, policy=policy.default)))
+        return 250, b"queued"
 
 
 @pytest.fixture(autouse=True)

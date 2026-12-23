@@ -123,7 +123,7 @@ def close(ticket_id: str, p: MemberHuman, db: Session = Depends(get_db)) -> dict
 @router.get("/queue")
 def staff_queue(status: Status | None = "open", category: Category | None = None,
                 p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
-    items = [service.to_dict(db, t, staff=True) for t in service.queue(db, status, category)]
+    items = service.staff_queue(db, status, category)
     staffaudit.record(db, p, "support.queue_view", [i.get("user_id") for i in items], ("support_queue", status or "all"))
     return {"items": items}
 
@@ -140,6 +140,15 @@ def staff_reply(ticket_id: str, body: StaffReplyIn, p: Principal = Depends(staff
                 db: Session = Depends(get_db)) -> dict:
     t = service.staff_reply(db, p.user_id, ticket_id, body.body, body.status)
     staffaudit.record(db, p, "support.reply", [t.user_id], ("support_ticket", ticket_id))
+    return service.to_dict(db, t, staff=True, with_messages=True)
+
+
+@router.post("/queue/{ticket_id}/messages/{message_id}/resend")
+def staff_resend(ticket_id: str, message_id: str, p: Principal = Depends(staffaudit.staff_human),
+                 db: Session = Depends(get_db)) -> dict:
+    """Send an e-mailed reply again after it failed (409 when it did not). Same message, same Message-ID."""
+    t = service.resend_reply(db, ticket_id, message_id)
+    staffaudit.record(db, p, "support.reply_resend", [t.user_id], ("support_ticket", ticket_id))
     return service.to_dict(db, t, staff=True, with_messages=True)
 
 
