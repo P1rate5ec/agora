@@ -93,6 +93,8 @@ class OidcTokens {
 ///   Keychain on iOS, EncryptedSharedPreferences/Keystore on Android).
 /// - [refresh]: refresh grant over plain HTTP against
 ///   `<issuer>/protocol/openid-connect/token`, 30 s before expiry or after a 401.
+///   Only a refusal (400/401) signs the member out; no network, a 5xx or a 429
+///   (too many calls from a shared network) keeps the session.
 /// - [signOut]: clears storage and ends the Keycloak session (RP-initiated logout).
 class KeycloakTokenProvider extends TokenProvider {
   KeycloakTokenProvider({
@@ -184,7 +186,9 @@ class KeycloakTokenProvider extends TokenProvider {
     if (t == null) return null;
     final exp = t.expiresAt;
     if (exp != null && _clock().isAfter(exp.subtract(const Duration(seconds: 30)))) {
-      if (!await refresh()) return null;
+      // Refused: signed out, null. Sign-in server busy or unreachable: the
+      // tokens stay and the next call tries again.
+      await refresh();
     }
     return tokens?.accessToken;
   }
@@ -214,8 +218,10 @@ class KeycloakTokenProvider extends TokenProvider {
         refreshToken: next.refreshToken ?? rt, idToken: next.idToken ?? tokens?.idToken,
         expiresAt: next.expiresAt));
       return true;
-    } on Exception {
+    } on _TokenRefused {
       await _set(null);
+      return false;
+    } on Exception {
       return false;
     }
   }
@@ -233,10 +239,23 @@ class KeycloakTokenProvider extends TokenProvider {
 
   Future<OidcTokens> _post(Map<String, String> form) async {
     final resp = await _http.post(tokenEndpoint, body: form);
+    if (resp.statusCode == 400 || resp.statusCode == 401) {
+      throw _TokenRefused(resp.statusCode);
+    }
     if (resp.statusCode != 200) {
       throw Exception('token endpoint returned ${resp.statusCode}');
     }
     return OidcTokens.fromJson(
       (jsonDecode(resp.body) as Map).cast<String, Object?>(), _clock());
   }
+}
+
+/// The sign-in server said no: the refresh token or code is expired, used or revoked.
+class _TokenRefused implements Exception {
+  const _TokenRefused(this.statusCode);
+
+  final int statusCode;
+
+  @override
+  String toString() => 'token endpoint returned $statusCode';
 }

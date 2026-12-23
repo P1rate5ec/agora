@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:checks/checks.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/api/agora_client.dart';
 import 'package:zulip/agora/api/json_http.dart';
@@ -117,6 +118,26 @@ void main() {
     now = DateTime(2026, 12, 5, 12);
     check(await kc.accessToken()).isNull();
     check(store.values).isEmpty();
+  });
+
+  test('a busy or unreachable sign-in server does not sign out', () async {
+    var calls = 0;
+    fake.routes['POST /realms/agora/protocol/openid-connect/token'] = (_) {
+      calls++;
+      if (calls == 1) return http.Response('{"error":"temporarily_unavailable"}', 429);
+      if (calls == 2) return http.Response('<html>', 502);
+      if (calls == 3) throw http.ClientException('no network');
+      return http.Response('{"access_token":"a2","refresh_token":"r2","expires_in":300}', 200);
+    };
+    final kc = provider();
+    await kc.signIn();
+    now = DateTime(2026, 12, 5, 12);
+    for (var i = 0; i < 3; i++) {
+      check(await kc.accessToken()).equals('a1');
+      check(jsonDecode(store.values['agora.oidc.tokens']!) as Map)['refresh_token'].equals('r1');
+    }
+    check(await kc.accessToken()).equals('a2');
+    check(calls).equals(4);
   });
 
   test('signOut clears storage and ends the Keycloak session', () async {
