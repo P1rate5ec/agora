@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, require_moderator
+from agora.core.auth import Principal
 from agora.core.db import get_db
 from agora.modules.account.api import MemberHuman
 from agora.modules.staffaudit import api as staffaudit
@@ -99,27 +99,30 @@ def close(ticket_id: str, p: MemberHuman, db: Session = Depends(get_db)) -> dict
 
 @router.get("/queue")
 def staff_queue(status: Status | None = "open", category: Category | None = None,
-                p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+                p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     items = [service.to_dict(db, t, staff=True) for t in service.queue(db, status, category)]
     staffaudit.record(db, p, "support.queue_view", [i.get("user_id") for i in items], ("support_queue", status or "all"))
     return {"items": items}
 
 
 @router.get("/queue/{ticket_id}")
-def staff_view(ticket_id: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def staff_view(ticket_id: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     out = service.to_dict(db, service._get(db, ticket_id), staff=True, with_messages=True)
     staffaudit.record(db, p, "support.ticket_view", [out.get("user_id")], ("support_ticket", ticket_id))
     return out
 
 
 @router.post("/queue/{ticket_id}/reply")
-def staff_reply(ticket_id: str, body: StaffReplyIn, p: Principal = Depends(require_moderator),
+def staff_reply(ticket_id: str, body: StaffReplyIn, p: Principal = Depends(staffaudit.staff_human),
                 db: Session = Depends(get_db)) -> dict:
     t = service.staff_reply(db, p.user_id, ticket_id, body.body, body.status)
+    staffaudit.record(db, p, "support.reply", [t.user_id], ("support_ticket", ticket_id))
     return service.to_dict(db, t, staff=True, with_messages=True)
 
 
 @router.post("/queue/{ticket_id}/status")
-def staff_status(ticket_id: str, body: StatusIn, _: Principal = Depends(require_moderator),
+def staff_status(ticket_id: str, body: StatusIn, p: Principal = Depends(staffaudit.staff_human),
                  db: Session = Depends(get_db)) -> dict:
-    return service.to_dict(db, service.set_status(db, ticket_id, body.status), staff=True)
+    out = service.to_dict(db, service.set_status(db, ticket_id, body.status), staff=True)
+    staffaudit.record(db, p, "support.status", [out.get("user_id")], ("support_ticket", ticket_id), body.status)
+    return out

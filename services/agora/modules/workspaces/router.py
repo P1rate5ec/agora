@@ -10,7 +10,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_admin, require_human
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.config import get_settings
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
@@ -222,21 +222,22 @@ def end_confirm(workspace_id: str, body: ConfirmIn, db: Session = Depends(get_db
 # ---- staff ---------------------------------------------------------------------------------------------
 
 @router.get("/admin/operator-tasks")
-def operator_tasks(db: Session = Depends(get_db), p: Principal = Depends(require_admin)):
+def operator_tasks(db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)):
     rows = db.execute(select(OperatorTask).where(OperatorTask.status == "pending")).scalars().all()
     return staffaudit.audited(db, p, "workspaces.operator_tasks_view", {"tasks": [
         {"id": t.id, "workspace_id": t.workspace_id, "action": t.action, "details": t.details} for t in rows]}, ("operator_tasks", None))
 
 
 @router.post("/admin/operator-tasks/{task_id}/complete")
-def complete_task(task_id: str, body: TaskDoneIn, db: Session = Depends(get_db), p: Principal = Depends(require_admin)):
+def complete_task(task_id: str, body: TaskDoneIn, db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)):
     t = service.complete_task(db, task_id, p.user_id, body.model_dump(exclude_none=True))
     staffaudit.record(db, p, "workspaces.operator_task_complete", [], ("operator_task", task_id))
     return {"id": t.id, "status": t.status}
 
 
 @router.post("/admin/tick")
-def run_tick(db: Session = Depends(get_db), p: Principal = Depends(require_admin)):
+def run_tick(db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)):
+    staffaudit.record(db, p, "workspaces.tick", (), ("workspaces", None))
     return {"processed": lifecycle.tick(db)}
 
 

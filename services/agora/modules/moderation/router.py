@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, get_principal_allow_banned, require_moderator
+from agora.core.auth import Principal, get_principal, get_principal_allow_banned
 from agora.core.db import get_db
 from agora.modules.staffaudit import api as staffaudit
 
@@ -115,25 +115,25 @@ def create_report(body: ReportIn, p: Principal = Depends(get_principal), db: Ses
 
 @router.get("/queue")
 def get_queue(status: str | None = "open", limit: int = 50, offset: int = 0,
-              p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> list[dict]:
+              p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
     return staffaudit.audited(db, p, "moderation.queue_view", [_rep(r) for r in service.queue(db, status, limit, offset)],
                               ("moderation_queue", status or "all"))
 
 
 @router.post("/queue/{report_id}/assign")
-def assign(report_id: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def assign(report_id: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "moderation.assign", _rep(service.assign(db, report_id, p.user_id)), ("report", report_id))
 
 
 @router.post("/queue/{report_id}/resolve")
-def resolve(report_id: str, body: ResolveIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def resolve(report_id: str, body: ResolveIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "moderation.resolve", _rep(service.resolve(db, report_id, p.user_id, body.action, body.note, p.is_admin,
                                                                        body.target_user_id)),
                               ("report", report_id))
 
 
 @router.get("/audit")
-def audit(limit: int = 100, offset: int = 0, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> list[dict]:
+def audit(limit: int = 100, offset: int = 0, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
     def row(a: AuditLog) -> dict:
         return {"id": a.id, "actor_id": a.actor_id, "action": a.action, "subject_type": a.subject_type,
                 "subject_id": a.subject_id, "detail": a.detail, "created_at": a.created_at}
@@ -142,7 +142,7 @@ def audit(limit: int = 100, offset: int = 0, p: Principal = Depends(require_mode
 
 
 @router.post("/users/{user_id}/unban")
-def unban(user_id: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def unban(user_id: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     """Two staff members (staff_actions.py): the first call proposes, a different staff member's call lifts it."""
     out = staff_actions.act(db, p.user_id, p.is_admin, user_id, "unban")
     if out["state"] == "proposed":
@@ -164,12 +164,12 @@ def appeal(action_id: str, body: AppealIn, p: Principal = Depends(get_principal_
 
 
 @router.get("/appeals")
-def appeals(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> list[dict]:
+def appeals(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
     return staffaudit.audited(db, p, "moderation.appeals_view", [_appeal(a) for a in service.open_appeals(db)], ("appeals", None))
 
 
 @router.post("/appeals/{appeal_id}/decide")
-def decide(appeal_id: str, body: DecideIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def decide(appeal_id: str, body: DecideIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "moderation.appeal_decide",
                               _appeal(service.decide_appeal(db, appeal_id, p.user_id, body.overturn, body.note)), ("appeal", appeal_id))
 

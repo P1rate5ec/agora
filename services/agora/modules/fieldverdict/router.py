@@ -4,12 +4,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_admin, require_human
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
+from agora.modules.staffaudit import api as staffaudit
 
 from . import service
 from .models import FVModel, Question
@@ -18,7 +19,7 @@ router = APIRouter(prefix="/fieldverdict", tags=["fieldverdict"])
 DB = Annotated[Session, Depends(get_db)]
 Me = Annotated[Principal, Depends(get_principal)]
 Human = Annotated[Principal, Depends(require_human)]
-Admin = Annotated[Principal, Depends(require_admin)]
+Admin = Annotated[Principal, Depends(staffaudit.admin_human)]
 
 
 class ModelIn(BaseModel):
@@ -94,8 +95,19 @@ def leaderboard(field: str, db: DB) -> dict:
     return service.leaderboard(db, field)
 
 
+@router.get("/admin/models")
+def list_models(db: DB, _: Admin) -> dict:
+    """Admin: the models taking part and how many live questions each field has (never the question text)."""
+    models = db.scalars(select(FVModel).order_by(FVModel.label))
+    fields = db.execute(select(Question.field, func.count()).where(Question.status == "active")
+                        .group_by(Question.field).order_by(Question.field)).all()
+    return {"models": [{"id": m.id, "label": m.label, "vendor": m.vendor, "zero_retention": m.zero_retention,
+                        "active": m.active} for m in models],
+            "fields": [{"field": f, "active_questions": int(n)} for f, n in fields]}
+
+
 @router.post("/admin/models")
-def add_model(body: ModelIn, db: DB, _: Admin) -> dict:
+def add_model(body: ModelIn, db: DB, p: Admin) -> dict:
     from agora.core.config import get_settings
 
     from .runners import is_fake
@@ -105,14 +117,17 @@ def add_model(body: ModelIn, db: DB, _: Admin) -> dict:
     m = FVModel(**body.model_dump())
     db.add(m)
     db.flush()
+    staffaudit.record(db, p, "fieldverdict.add_model", (), ("fieldverdict_model", m.id))
     return {"id": m.id, "label": m.label, "vendor": m.vendor}
 
 
 @router.post("/admin/fields/{field}/collect")
-def collect(field: str, db: DB, _: Admin) -> dict:
+def collect(field: str, db: DB, p: Admin) -> dict:
+    staffaudit.record(db, p, "fieldverdict.collect", (), ("fieldverdict_field", field))
     return {"answers_created": service.collect_answers(db, field)}
 
 
 @router.post("/admin/rotate")
-def rotate(db: DB, _: Admin) -> dict:
+def rotate(db: DB, p: Admin) -> dict:
+    staffaudit.record(db, p, "fieldverdict.rotate", (), ("fieldverdict", None))
     return {"retired": service.retire_due(db)}

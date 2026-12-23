@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human, require_member_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.modules.staffaudit import api as staffaudit
@@ -184,12 +184,12 @@ def decide(sid: str, body: DecideIn, p: Principal = Depends(require_human), db: 
 
 
 @router.get("/review-queue")
-def queue(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> list[dict]:
+def queue(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
     rows = db.execute(select(PARequest).where(PARequest.status == "pending_review").order_by(PARequest.created_at)).scalars()
     return staffaudit.audited(db, p, "proam.review_queue", [svc.request_view(r, True) for r in rows], ("proam_queue", None))
 
 
 @router.post("/review-queue/{rid}")
-def review(rid: str, body: DecideIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def review(rid: str, body: DecideIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "proam.review", svc.request_view(svc.review(db, svc.get_request(db, rid), p.user_id,
                               body.accept, body.note), True), ("proam_request", rid))

@@ -15,6 +15,8 @@ Policy and design decisions: `docs/security/STAFF_ACCESS.md`.
 - `GET /me` (human): accesses to my data: at, staff **role**, action, resource_type, reason_given, break_glass. Not the staff identity, not the reason text.
 - `GET /transparency` (public): total, counts by month and action, break-glass counts by month and status. No ids.
 - `GET /log` (admin): full log with staff ids and reasons; reading it is itself logged.
+- `GET /outbox/dead` (counts) and `GET /outbox/dead/items?kind=` (ids, tries, error class; no payload or key), `POST /outbox/dead/{id}/replay`, `GET /safety-checks` (admin).
+- `api.staff_human` / `api.admin_human`: the dependencies for staff routes of every module (role plus a person, never an AI agent). `tests/staffaudit/test_staff_route_guard.py` fails on a staff route without them.
 - `POST /break-glass` (human moderator/admin): request access {action, subject_user_ids, resource_type, resource_id, reason>=10}.
 - `GET /break-glass` (human staff): pending, unexpired requests made by others.
 - `POST /break-glass/{id}/approve|deny` (human staff, not the requester, before expiry). Approval valid AGORA_STAFF_BREAK_GLASS_TTL_MINUTES (default 15, max 60).

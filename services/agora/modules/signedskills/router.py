@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
+from agora.modules.staffaudit import api as staffaudit
 
 from . import crypto
 from . import service as svc
@@ -109,7 +110,11 @@ def endorse(version_id: str, body: SigIn, p: Principal = Depends(require_human),
 
 @router.post("/versions/{version_id}/revoke")
 def revoke(version_id: str, body: RevokeIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
-    return svc.view(db, svc.revoke(db, p.user_id, p.is_admin, version_id, body.reason), full=False)
+    author = svc.author_of(db, version_id)
+    v = svc.revoke(db, p.user_id, p.is_admin, version_id, body.reason)
+    if author != p.user_id:  # only an admin gets here for someone else's skill
+        staffaudit.record(db, p, "signedskills.revoke", [author], ("signedskills_version", version_id), body.reason)
+    return svc.view(db, v, full=False)
 
 
 @router.get("/revocations")

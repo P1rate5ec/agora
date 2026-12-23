@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
+from agora.modules.staffaudit import api as staffaudit
 
 from . import ai
 from . import service as svc
@@ -92,5 +93,6 @@ def answer(assignment_id: str, body: AnswerIn, p: Principal = Depends(require_hu
 
 
 @router.post("/maintenance")
-def maintenance(_: Principal = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+def maintenance(p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)) -> dict:
+    staffaudit.record(db, p, "coldread.maintenance", (), ("coldread", None))
     return svc.maintenance(db)

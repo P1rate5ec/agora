@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, require_member_human, require_moderator
+from agora.core.auth import Principal, require_member_human
 from agora.core.db import get_db
+from agora.modules.staffaudit import api as staffaudit
 
 from . import community_routes, listing, saves, views
 from . import service as svc
@@ -196,10 +197,8 @@ def report_post(post_id: str, body: ReportIn, p: Member, db: DB) -> dict:
 
 @router.post("/staff/{kind}/{target_id}")
 def staff_remove(kind: Literal["question", "post"], target_id: str, body: StaffIn, db: DB,
-                 p: Principal = Depends(require_moderator)) -> dict:
+                 p: Principal = Depends(staffaudit.staff_human)) -> dict:
     out = svc.staff_set_removed(db, kind, target_id, body.removed, body.reason)
-    from agora.modules.staffaudit import api as staffaudit
-
     staffaudit.record(db, p, "questions.remove" if body.removed else "questions.restore", [out["author_id"]],
                       (f"questions_{kind}", target_id), body.reason)
     return out
@@ -207,10 +206,8 @@ def staff_remove(kind: Literal["question", "post"], target_id: str, body: StaffI
 
 @router.get("/staff/{kind}/{target_id}")
 def staff_view(kind: Literal["question", "post"], target_id: str, db: DB,
-               p: Principal = Depends(require_moderator)) -> dict:
+               p: Principal = Depends(staffaudit.staff_human)) -> dict:
     """What a moderator needs to decide on a report: the text, its author and where it sits. Logged to staff audit."""
     out = svc.staff_view(db, kind, target_id)
-    from agora.modules.staffaudit import api as staffaudit
-
     staffaudit.record(db, p, "questions.view", [out["author_id"]], (f"questions_{kind}", target_id), "report review")
     return out

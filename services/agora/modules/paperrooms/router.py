@@ -6,8 +6,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
+from agora.modules.staffaudit import api as staffaudit
 
 from . import clubs, extras, meeting, scheduler, service
 
@@ -101,7 +102,8 @@ def schedule_now(club_id: str, p: Principal = Depends(require_human), db: Sessio
 
 
 @router.post("/clubs/run-due")
-def run_due(p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def run_due(p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)):
+    staffaudit.record(db, p, "paperrooms.run_due", (), ("paperrooms_clubs", None))
     return scheduler.schedule_due_sessions(db, datetime.now(UTC))
 
 

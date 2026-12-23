@@ -192,6 +192,27 @@ def moderate_desk(db: Session, desk: Desk, action: str, reason: str = "") -> Des
     return desk
 
 
+def staff_desks(db: Session, show: str, limit: int = 100) -> list[dict[str, Any]]:
+    q = select(Desk).order_by(Desk.report_count.desc(), Desk.created_at).limit(limit)
+    if show == "unverified":
+        q = q.where(Desk.verified.is_(False), Desk.status != "taken_down")
+    elif show == "reported":
+        q = q.where(Desk.report_count > 0, Desk.status != "taken_down")
+    else:
+        q = q.where(Desk.status == "taken_down")
+    return [{"id": d.id, "slug": d.slug, "title": d.title, "authors": d.authors, "doi": d.doi, "arxiv_id": d.arxiv_id,
+             "owner_id": d.owner_id, "status": d.status, "verified": d.verified, "report_count": d.report_count,
+             "takedown_reason": d.takedown_reason} for d in db.scalars(q)]
+
+
+def staff_questions(db: Session, limit: int = 100) -> list[dict[str, Any]]:
+    rows = db.execute(select(DeskQuestion, Desk).join(Desk, Desk.id == DeskQuestion.desk_id)
+                      .where(DeskQuestion.report_count > 0, DeskQuestion.published.is_(True))
+                      .order_by(DeskQuestion.report_count.desc(), DeskQuestion.created_at).limit(limit)).all()
+    return [{"id": q.id, "desk_id": d.id, "desk_title": d.title, "text": q.text, "answer": q.answer,
+             "report_count": q.report_count} for q, d in rows]
+
+
 def hide_question(db: Session, q: DeskQuestion) -> None:
     q.status, q.published = "hidden", False
     db.flush()

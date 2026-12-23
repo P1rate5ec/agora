@@ -7,10 +7,8 @@ from sqlalchemy.orm import Session
 from agora.core.auth import (
     Principal,
     get_principal,
-    require_admin,
     require_human,
     require_member_human,
-    require_moderator,
 )
 from agora.core.db import get_db
 from agora.modules.account.api import require_member
@@ -88,16 +86,17 @@ def confirm(leg_id: str, body: LegIn, p: Principal = Depends(require_human), db:
 
 
 @router.get("/review")
-def review_queue(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> list[dict]:
+def review_queue(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
     return staffaudit.audited(db, p, "favorloops.review_queue", svc.review_queue(db), ("favorloops_queue", None))
 
 
 @router.post("/review/{item_id}")
-def review(item_id: str, body: ReviewIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def review(item_id: str, body: ReviewIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "favorloops.review", svc.item_dict(svc.review(db, item_id, p.user_id, body.approve)),
                               ("favorloops_item", item_id))
 
 
 @router.post("/run")
-def run(_: Principal = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+def run(p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)) -> dict:
+    staffaudit.record(db, p, "favorloops.run", (), ("favorloops", None))
     return {"loop_ids": svc.find_loops(db)}

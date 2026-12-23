@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.groups import groups_of
+from agora.modules.staffaudit import api as staffaudit
 
 from . import service
 from .models import Engagement, Lab, LabStaff
@@ -85,12 +86,15 @@ def labs(db: DB, _: Me) -> list[dict]:
 
 @router.post("/labs")
 def create_lab(body: LabIn, db: DB, me: Human) -> dict:
-    return _lab(service.create_lab(db, me, body.name, body.field, body.capacity, body.description), db)
+    lab = service.create_lab(db, me, body.name, body.field, body.capacity, body.description)
+    staffaudit.record(db, me, "ftlabs.lab_create", (), ("ftlabs_lab", lab.id))
+    return _lab(lab, db)
 
 
 @router.post("/labs/{lab_id}/staff")
 def add_staff(lab_id: str, body: StaffIn, db: DB, me: Human) -> dict:
     s = service.add_staff(db, me, lab_id, body.user_id, body.title)
+    staffaudit.record(db, me, "ftlabs.staff_add", [body.user_id], ("ftlabs_lab", lab_id))
     return {"lab_id": s.lab_id, "user_id": s.user_id, "title": s.title}
 
 

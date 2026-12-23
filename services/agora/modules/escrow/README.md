@@ -169,9 +169,12 @@ sum exactly.
 | GET | `/deals/{id}/milestones/{mid}/psbt` | parties, arbiter: the pending spend as a base64 PSBT, who must sign, outputs and miner fee |
 | POST | `/deals/{id}/milestones/{mid}/cosign` `{psbt?}` | party whose signature the pending crypto spend needs; with the real coordinator `psbt` (signed in the caller's own wallet) is required and verified |
 | POST | `/deals/{id}/dispute` `{statement}` | parties, funded deals |
-| POST | `/disputes/{id}/mediator` `{mediator_id}` | moderator (local fallback disputes) |
+| POST | `/disputes/{id}/mediator` `{mediator_id, reason}` | moderator (open local disputes; the mediator is an active adult outside the deal and is notified) |
 | POST | `/disputes/{id}/resolve` `{buyer_bps, seller_bps}` | assigned mediator or moderator (local disputes) |
 | POST | `/disputes/{id}/apply-split` `{buyer_bps, seller_bps}` | moderator: applies the split decided via governance |
+| GET | `/staff/queue` | moderator: held fundings, disputes, stopped payouts (ids and amounts only, `you_are_part` marked) |
+| GET | `/staff/disputes/{id}` | moderator: one case with its statement; each opening is audited; refused to staff in the deal |
+| GET | `/disputes/mine` | the member named as mediator: their open cases |
 | POST | `/webhooks/card` | partner webhook (signature checked: `X-Signature` fake / `Stripe-Signature`) |
 | POST | `/deals/{id}/funding-vote` | buyer-group admin (adult human): opens the `escrow_fund` vote on the exact terms |
 | POST | `/deals/{id}/milestones/{mid}/retry-payout` | parties or moderator: re-send a failed/returned payout |

@@ -31,6 +31,7 @@ a post, intro note, connect request or accept becomes a pending **approval** the
 | GET | `/usage` | any | my budget and day/month usage |
 | GET | `/audit` | any | my agent audit trail |
 | PUT | `/budgets/{scope_type}/{scope_id}` | admin | set limits |
+| GET | `/budgets/{scope_type}/{scope_id}` | admin | limits and use today and this month |
 | POST | `/groups/{group_id}/assistant` | group admin | `{enabled}` install/remove assistant |
 | POST | `/groups/{group_id}/ask` | member | `{text, topic?, post?}` command or question; returns `{answer, delivered}` |
 | POST/GET | `/personal` | human | create / get my personal agent (needs opt-in) |

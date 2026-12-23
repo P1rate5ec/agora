@@ -10,9 +10,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.modules.staffaudit import api as staffaudit
 
 from . import badges, integrity, journals, manuscripts, review
 from .common import get_manuscript, require_group_member
@@ -298,10 +299,21 @@ def _journal(db: Session, journal_id: str) -> PubJournal:
     return journals.get_journal(db, journal_id)
 
 
-@router.post("/journals", status_code=201)
-def create_journal(body: JournalIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+@router.get("/admin/journals")
+def list_journals(p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)):
+    """Admin: every journal with what still blocks its activation."""
     _journals_on()
-    return journals.journal_view(db, journals.create_journal(db, p.user_id, body.name, body.field, body.policies))
+    rows = db.scalars(select(PubJournal).order_by(PubJournal.created_at.desc()).limit(100))
+    return staffaudit.audited(db, p, "publishing.journals_view", [journals.journal_view(db, j) for j in rows],
+                              ("publishing_journals", None))
+
+
+@router.post("/journals", status_code=201)
+def create_journal(body: JournalIn, p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)):
+    _journals_on()
+    j = journals.create_journal(db, p.user_id, body.name, body.field, body.policies)
+    staffaudit.record(db, p, "publishing.journal_create", (), ("publishing_journal", j.id))
+    return journals.journal_view(db, j)
 
 
 @router.get("/journals/{jid}")
@@ -310,14 +322,17 @@ def get_journal(jid: str, p: Principal = Depends(get_principal), db: Session = D
 
 
 @router.post("/journals/{jid}/board", status_code=201)
-def add_board(jid: str, body: BoardIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add_board(jid: str, body: BoardIn, p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)):
     journals.add_board_member(db, _journal(db, jid), body.user_id, body.role)
+    staffaudit.record(db, p, "publishing.board_add", [body.user_id], ("publishing_journal", jid), body.role)
     return journals.journal_view(db, _journal(db, jid))
 
 
 @router.post("/journals/{jid}/activate")
-def activate(jid: str, body: ActivateIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
-    return journals.journal_view(db, journals.activate(db, _journal(db, jid), body.issn))
+def activate(jid: str, body: ActivateIn, p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)):
+    j = journals.activate(db, _journal(db, jid), body.issn)
+    staffaudit.record(db, p, "publishing.journal_activate", (), ("publishing_journal", jid))
+    return journals.journal_view(db, j)
 
 
 @router.post("/journals/{jid}/submissions", status_code=201)
