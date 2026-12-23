@@ -20,17 +20,23 @@ member), `closed`. A member reply reopens a closed ticket.
   IP is never stored.
 - Staff (`require_moderator`): `GET /queue?status=open&category=` (`{items}`), `GET /queue/{id}`,
   `POST /queue/{id}/reply {body, status="waiting"}` (notifies the member, kind `support.reply`; for a signed-out
-  ticket sends an email through `mailer.py`), `POST /queue/{id}/status {status}`.
+  ticket sends an email through `mailer.py`), `POST /queue/{id}/status {status}`,
+  `POST /queue/{id}/messages/{message_id}/resend` (try a failed reply e-mail again; 409 when it has not failed, 503 when
+  this server cannot send mail).
+  Staff answers carry `email_delivery` per e-mailed reply and per ticket (the worst one): `sending`, `retrying`, `failed`,
+  `sent` (the mail server took it), or null when nothing goes out by e-mail. A ticket with a failed reply is listed in the
+  `open` queue whatever its status, so it is not lost behind "waiting".
 
 ## api.py
-- `export_user_data(db, user_id)` (used by the account data export), `open_ticket_count(db, user_id)`.
+- `export_user_data(db, user_id)` (used by the account data export), `open_ticket_count(db, user_id)`,
+  `open_work(db, since, now)` (counts only, for `staffaudit/alerts.py`).
 
 ## Events
 - Publishes `notify` (via `core.notify`) on staff reply. Consumes `user.deleted` (erases the member's tickets).
 
 ## Not done
 - Replies to signed-out tickets are e-mailed after commit by the side effect `support.email_reply` (`delivery.py`,
-  ids only in its payload, retried, stable Message-ID). `mailer.py`: `SmtpMailer` when `AGORA_SMTP_HOST` is set (TLS
+  ids only in its payload, retried, stable Message-ID). `mailer.py` (on the shared `agora/smtp.py`): `SmtpMailer` when `AGORA_SMTP_HOST` is set (TLS
   only: STARTTLS, or implicit TLS on port 465), a recording fake in dev and tests; production without SMTP answers
   503 to such a reply instead of pretending to send. Never run against a real mail server.
 - Job `support.purge_signed_out` (daily): closed signed-out tickets, with the visitor's address and messages, are

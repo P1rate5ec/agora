@@ -18,6 +18,12 @@ def open_ticket_count(db: Session, user_id: str) -> int:
     return sum(1 for t in service.list_mine(db, user_id) if t.status != "closed")
 
 
+def open_work(db: Session, since, now) -> dict[str, Any]:
+    """Counts only, for the staff alert: tickets and privacy requests waiting on staff (and how many are newer than
+    `since`), privacy requests past or near their deadline, e-mailed replies that failed."""
+    return service.open_work(db, since, now)
+
+
 def purge_signed_out(db: Session, now=None) -> dict[str, int]:
     """Job: delete closed signed-out tickets (the visitor's e-mail address and messages) after the retention period."""
     return service.purge_signed_out(db, now=now)
