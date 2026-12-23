@@ -1,7 +1,7 @@
 import 'account_controls.dart';
 import 'agora_models.dart';
 import 'care.dart';
-import 'feed_models.dart';
+import 'feed.dart';
 import 'group_admin.dart';
 import 'json_http.dart';
 import 'mvp_models.dart';
@@ -28,6 +28,9 @@ class AgoraClient {
 
   /// Running a group: members, join requests, links, settings (api/group_admin.dart).
   late final GroupAdminClient groupAdmin = GroupAdminClient(http);
+
+  /// Posts, replies, likes, reposts, saves and photos (api/feed.dart).
+  late final FeedClient feed = FeedClient(http);
 
   // ---- account ----------------------------------------------------------
 
@@ -285,16 +288,6 @@ class AgoraClient {
   Future<void> setVisibility(Map<String, String> visibility) =>
     http.patch('$_v/profile/me', body: {'visibility': visibility});
 
-  // ---- feed (our API; the phone reads the feed only through it, audit N18) --
-
-  /// Home timeline, filtered by Agora's safety rules for this viewer (feed/router.py).
-  Future<FeedTimeline> homeFeed({int limit = 40, String? maxId}) async =>
-    FeedTimeline.fromJson(await http.get('$_v/feed/home', query: {'limit': limit, 'max_id': maxId}));
-
-  /// New post through Agora's text check (`POST /v1/feed/posts`).
-  Future<void> createFeedPost(String text, {String visibility = 'public'}) =>
-    http.post('$_v/feed/posts', body: {'text': text, 'visibility': visibility});
-
   // ---- feed helpers (our API, beside Mastodon) ----------------------------
 
   /// Follow a matched person on Mastodon in one tap, via our feed module.
@@ -307,8 +300,4 @@ class AgoraClient {
     if (j['following'] is! bool) throw const FormatException('no follow state');
     return j['following'] == true;
   }
-
-  /// Opens a Zulip group to discuss a feed post. Returns the server's payload.
-  Future<Json> discussPost(String statusId) async =>
-    obj(await http.post('$_v/feed/posts/$statusId/discuss'));
 }

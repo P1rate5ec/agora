@@ -218,13 +218,12 @@ void main() {
     expect(find.text('Sign in or create an account'), findsOneWidget);
   });
 
-  testWidgets('Home reads through Agora; a like asks for the feed token first', (tester) async {
+  testWidgets('blocking an account from outside Agora asks for the feed token first', (tester) async {
     fake
       ..on('POST /api/v1/apps', {'client_id': 'cid', 'client_secret': 'sec'})
       ..on('GET /v1/feed/home', {'feed_linked': true, 'items': [
-        {'id': 's1', 'account_id': 'a1', 'text': 'Hello', 'favourites': 0,
-         'author': {'user_id': 'u2', 'display_name': 'Bob'}}]})
-      ..on('POST /api/v1/statuses/s1/favourite', statusJson('s1', favourited: true));
+        {'id': 's1', 'account_id': 'a1', 'text': 'Hello', 'favourites': 0, 'author': null}]})
+      ..on('POST /api/v1/accounts/a1/block', <String, Object?>{});
     final base = fake.services();
     final mt = MastodonTokenProvider(baseUrl: Uri.parse('http://social.test'),
       store: store, browser: browser, httpClient: fake.client);
@@ -236,10 +235,12 @@ void main() {
     // The list comes from Agora's API with the Agora token, never from the feed engine.
     check(fake.last('GET /v1/feed/home').headers['Authorization']).equals('Bearer dev:alice');
     check(fake.requests.where((r) => r.url.path == '/api/v1/timelines/home')).isEmpty();
-    expect(find.text('Bob'), findsOneWidget);
-    await tester.tap(find.byTooltip('Like'));
+    await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
-    check(fake.last('POST /api/v1/statuses/s1/favourite').headers['Authorization']).equals('Bearer masto-token');
-    expect(find.byTooltip('Unlike'), findsOneWidget);
+    await tester.tap(find.text('Block Feed member'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Block'));
+    await tester.pumpAndSettle();
+    check(fake.last('POST /api/v1/accounts/a1/block').headers['Authorization']).equals('Bearer masto-token');
   });
 }

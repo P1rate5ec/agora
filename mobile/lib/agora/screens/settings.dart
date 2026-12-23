@@ -10,6 +10,7 @@ import '../auth/reauth.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import 'about.dart';
+import 'feed_settings.dart';
 import 'notification_settings.dart';
 import 'policy.dart';
 import 'privacy.dart';
@@ -42,6 +43,9 @@ class SettingsScreen extends StatelessWidget {
           onTap: () => _go(context, const PrivacyScreen())),
         ListTile(leading: const AgoraGlyph('private'), title: const Text('Profile visibility'),
           subtitle: const Text('Who sees each field'), onTap: () => _go(context, const VisibilityScreen())),
+        ListTile(key: const Key('feed-settings'), leading: const AgoraGlyph('voice'), title: const Text('Home feed'),
+          subtitle: const Text('What Home opens on and what For you may use'),
+          onTap: () => _go(context, const FeedSettingsScreen())),
         ListTile(leading: const AgoraGlyph('know'), title: const Text('AI features'),
           subtitle: const Text('Opt in or out'), onTap: () => _go(context, const AiSettingsScreen())),
         ListTile(leading: const AgoraGlyph('bell'), title: const Text('Notifications'),

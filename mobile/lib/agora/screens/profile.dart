@@ -6,6 +6,7 @@ import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/errors.dart';
+import '../widgets/post_list.dart';
 import 'profile_actions.dart';
 
 /// Profile: own profile (view + edit) when [userId] is null, otherwise
@@ -38,6 +39,11 @@ class ProfileScreen extends StatelessWidget {
               })
           else
             PersonActions(profile: p),
+          const SizedBox(height: 8),
+          ListTile(key: const Key('profile-posts'), contentPadding: EdgeInsets.zero, title: Text(isMe ? 'My posts' : 'Posts'),
+            trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => MemberPostsScreen(userId: p.userId, own: isMe,
+                name: p.displayName.isEmpty ? 'this member' : p.displayName)))),
         ]));
     if (isMe) return body;
     return Scaffold(appBar: AppBar(title: const Text('Profile')), body: body);

@@ -48,6 +48,7 @@ void main() {
       check(because: kind, name(linkFor(note(kind, data)))).equals(want);
     }
     check(name(linkFor(note('feed.reply', {}, source: 'feed')))).equals('home');
+    check(name(linkFor(note('feed.mention', {'status_id': 's1'}, source: 'feed')))).equals('PostThreadScreen');
   });
 
   group('shell', () {

@@ -67,10 +67,24 @@ class JsonHttp {
 
   Future<Object?> send(String method, String path,
       {Object? body, Map<String, Object?>? query}) async {
-    var resp = await _once(method, path, body, query);
-    if (resp.statusCode == 401 && await tokens.refresh()) {
-      resp = await _once(method, path, body, query);
-    }
+    return _answer(() => _once(method, path, body, query));
+  }
+
+  /// One file with form fields (`multipart/form-data`, the file under `file`).
+  Future<Object?> upload(String path, {required List<int> bytes, required String fileName,
+      Map<String, String> fields = const {}}) => _answer(() async {
+    final req = http.MultipartRequest('POST', url(path))
+      ..headers['Accept'] = 'application/json'
+      ..fields.addAll(fields)
+      ..files.add(http.MultipartFile.fromBytes('file', bytes, filename: fileName));
+    final token = await tokens.accessToken();
+    if (token != null) req.headers['Authorization'] = 'Bearer $token';
+    return http.Response.fromStream(await _client.send(req));
+  });
+
+  Future<Object?> _answer(Future<http.Response> Function() once) async {
+    var resp = await once();
+    if (resp.statusCode == 401 && await tokens.refresh()) resp = await once();
     if (resp.statusCode < 200 || resp.statusCode >= 300) {
       final error = AgoraApiException(resp.statusCode, _errorMessage(resp), _errorDetail(resp));
       if (error.isAgeCheckRequired) onAgeCheckRequired?.call();

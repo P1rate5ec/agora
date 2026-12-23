@@ -5,6 +5,7 @@ import 'notifications_merge.dart' show notificationSource;
 import 'push/push.dart' show AgoraTab;
 import 'screens/group_requests.dart';
 import 'screens/groups.dart';
+import 'screens/post_thread.dart';
 import 'screens/questions_detail.dart';
 import 'screens/requests.dart';
 import 'screens/safety.dart';
@@ -65,7 +66,9 @@ AppLink? linkFor(AgoraNotification n) {
     case 'matching':
       return const AppLink(tab: AgoraTab.discover);
   }
-  return notificationSource(n.source) == 'feed' ? const AppLink(tab: AgoraTab.home) : null;
+  if (notificationSource(n.source) != 'feed') return null;
+  final post = _id(d['status_id']);
+  return post == null ? const AppLink(tab: AgoraTab.home) : AppLink(screen: () => PostThreadScreen(postId: post));
 }
 
 /// Follows [link] from a screen inside the shell.
