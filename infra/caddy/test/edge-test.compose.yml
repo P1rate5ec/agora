@@ -11,7 +11,9 @@ services:
   keycloak:
     image: caddy:2@sha256:4851e54a46b206517c574821bb5cc67f170d2156041e9fbc4c9193b45e84a75b
     restart: "no"
-    command: !override ["caddy", "run", "--adapter", "caddyfile", "--config", "/stub"]
+    # Not empty: some versions of Compose keep the original entrypoint when the override is an empty list.
+    entrypoint: !override ["caddy"]
+    command: !override ["run", "--adapter", "caddyfile", "--config", "/stub"]
     depends_on: !reset {}
     volumes: !override ["./caddy/test/stub.Caddyfile:/stub:ro"]
     networks: !override [edge]
