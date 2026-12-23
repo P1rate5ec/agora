@@ -1,0 +1,44 @@
+/* Staff screens (components/staff): lists of tasks with their buttons, and the confirm sheet. */
+.staff-rows { display: flex; flex-direction: column; margin: 0; padding: 0; }
+.staff-row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--line-1); }
+.staff-row:first-child { border-top: 0; padding-top: 0; }
+.staff-row-main { min-width: 0; flex: 1 1 260px; display: flex; flex-direction: column; gap: var(--space-1); }
+.staff-row-title { margin: 0; overflow-wrap: anywhere; }
+.staff-row-tags { display: inline-flex; margin-inline-start: var(--space-2); vertical-align: middle; }
+.staff-row-acts { flex: 0 0 auto; justify-content: flex-end; }
+.staff-row-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.staff-id { overflow-wrap: anywhere; }
+.staff-effect { display: flex; flex-direction: column; gap: var(--space-2); overflow-wrap: anywhere; }
+.staff-effect p, .staff-effect ul { margin: 0; }
+.staff-dialog-acts { justify-content: flex-end; }
+@media (max-width: 680px) {
+  .staff-row { flex-direction: column; }
+  .staff-row-main { flex-basis: auto; width: 100%; }
+  .staff-row-acts { justify-content: flex-start; }
+}
+.staff-panel > .spread { flex-wrap: nowrap; align-items: center; }
+.staff-panel > .spread > .gh { margin: 0; min-width: 0; }
+.staff-panel > .spread > .row { flex-wrap: nowrap; flex: none; }
+
+/* Invites (components/staff/InviteStaff.tsx) */
+.iv-row { gap: var(--space-2); padding: var(--space-3) 0; border-top: 1px solid var(--line-1); }
+.iv-row:first-child { border-top: 0; }
+.iv-who { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.iv-row [role="status"]:empty { display: none; }
+
+/* Launch figures (components/staff/ops/LaunchOps.tsx): plain tables; a bar repeats the number beside it. */
+.lp-table { width: 100%; border-collapse: collapse; }
+.lp-table th, .lp-table td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border-top: 1px solid var(--line-1); text-align: start; vertical-align: top; font-weight: 400; }
+.lp-table thead th, .lp-table thead td { border-top: 0; color: var(--muted); font-size: 12px; }
+.lp-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lp-of { display: block; }
+.lp-table .lp-barcell { width: 36%; padding-inline-end: 0; vertical-align: middle; }
+.lp-bar { display: block; height: 8px; }
+.lp-bar > span { display: block; height: 100%; background: var(--primary); border-radius: 0 4px 4px 0; forced-color-adjust: none; }
+.lp-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.lp-scroll:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.lp-wide th, .lp-wide td { min-width: 92px; }
+.lp-wide tbody th { white-space: nowrap; }
+.lp-wide .lp-bar { height: 4px; margin-top: 4px; }
+@media (max-width: 480px) { .lp-table .lp-barcell { width: 24%; } }
+@media (forced-colors: active) { .lp-bar > span { background: CanvasText; } }

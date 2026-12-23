@@ -1,4 +1,5 @@
-"""E-mail: security notices (sent at once) and the daily digest, with a signed one-click unsubscribe link (CASL).
+"""E-mail: security notices (sent at once), the daily digest and the outbox that sends them and the immediate notices
+(written in notices.py), with a signed one-click unsubscribe link (CASL).
 
 Plain text, Agora-branded. Bodies of notifications (which can be private message text) are left out unless the
 member opted in with `email_include_body`; security notices carry their own text (it is about the account).
@@ -11,18 +12,21 @@ import hmac
 import logging
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core.config import get_settings
 from agora.core.ids import utcnow
 from agora.core.models import User
+from agora.smtp import MailNotConfigured, NotSent, describe_failure
 
-from . import claim, emailer
+from . import claim, emailer, notices
 from .models import EmailOutbox, NotificationItem, NotificationPreference
 
 log = logging.getLogger("agora.notifications.mail")
 MAX_ATTEMPTS = 6
+# While our own relay is missing or not taking mail, a message is kept and tried hourly this long before it is given up.
+OUTAGE_RETRY = timedelta(days=3)
 DIGEST_EVERY = timedelta(hours=23)  # the job runs hourly; once a day, give or take its interval
 DIGEST_MAX_ITEMS = 30
 SECURITY_PREFIX = "security."
@@ -71,7 +75,7 @@ def unsubscribe_url(user_id: str) -> str:
 def _footer(user_id: str, security: bool) -> str:
     lines = ["", "-- ", "Agora: the free market of ideas",
              "Change what Agora e-mails you in Settings > Notifications.",
-             f"Unsubscribe from Agora e-mail digests with one click: {unsubscribe_url(user_id)}"]
+             f"Unsubscribe from Agora e-mail notices and digests with one click: {unsubscribe_url(user_id)}"]
     if security:
         lines.append("Security notices about your own account are always sent, even after you unsubscribe.")
     return "\n".join(lines) + "\n"
@@ -112,35 +116,87 @@ def send_row(db: Session, row: EmailOutbox, now: datetime | None = None, durable
         return "claimed"
     token = got.claimed_by
     user = db.get(User, row.user_id)
-    if user is None or not user.email or user.status == "deleted":
+    paused = not is_security(row.kind) and paused_recipient(db, row.user_id)
+    if user is not None and not paused:
+        from .sendcheck import drop_reason
+
+        # Queued before its module was switched off or the recipient was banned, deactivated or deleted: dropped
+        # for good (never sent, never retried). Security notices about the account itself are exempt.
+        if reason := drop_reason(db, row.user_id, row.kind):
+            claim.finish(db, EmailOutbox, row, token, status="dropped", last_error=reason)
+            return row.status
+    if user is None or not user.email or user.status == "deleted" or paused:
         claim.finish(db, EmailOutbox, row, token, status="skipped")
         return row.status
     if row.attempts > MAX_ATTEMPTS:  # claimed again after senders kept dying mid-send
         claim.finish(db, EmailOutbox, row, token, status="failed", last_error="sender lease expired")
         return row.status
+    subject, text, notice_ids = row.subject, row.text, []
+    if row.kind == notices.KIND:  # written now, from what still counts and what the member may see now
+        plan = notices.plan(db, row.user_id, now)
+        if plan.wait_until is not None:  # quiet hours or the throttle: not an attempt
+            claim.finish(db, EmailOutbox, row, token, status="pending", next_attempt_at=plan.wait_until,
+                         attempts=row.attempts - 1)
+            claim.commit_point(db, durable)
+            return row.status
+        if not plan.ids:
+            claim.finish(db, EmailOutbox, row, token, status="skipped")
+            claim.commit_point(db, durable)
+            return row.status
+        subject, text, notice_ids = plan.subject, plan.text, plan.ids
     claim.commit_point(db, durable)  # the claim is durable before the provider call (inside the worker)
     try:
-        emailer.get_email_sender().send(emailer.Email(user.email, row.subject, row.text, _headers(row.user_id),
+        emailer.get_email_sender().send(emailer.Email(user.email, subject, text, _headers(row.user_id),
                                                       idempotency_key=row.id))
-        values: dict = {"status": "sent"}
+        values: dict = {"status": "sent", "last_error": ""}
+        notices.done(db, notice_ids, sent_to=row.user_id if notice_ids else None, now=now)
     except Exception as exc:  # noqa: BLE001 - recorded and retried
-        err = type(exc).__name__[:300]
-        values = {"last_error": err}
-        if row.attempts >= MAX_ATTEMPTS:
-            values["status"] = "failed"
-        else:
-            values.update(status="pending", next_attempt_at=now + timedelta(seconds=60 * 2 ** (row.attempts - 1)))
-        log.warning("e-mail send failed (%s)", err)
+        values = _failed(row, exc, now)
+        if values["status"] == "failed":
+            notices.done(db, notice_ids)
     if not claim.finish(db, EmailOutbox, row, token, **values):
         log.warning("e-mail outbox row lost its claim before finishing; the new owner decides")
     claim.commit_point(db, durable)
     return row.status
 
 
+def _failed(row: EmailOutbox, exc: Exception, now: datetime) -> dict:
+    """The outcome of a failed send. A relay that is missing or not taking mail is our problem, not the message's: such
+    a message is kept for OUTAGE_RETRY. Never counted as sent."""
+    err = describe_failure(exc)
+    log.warning("e-mail send failed (%s)", err)
+    outage = isinstance(exc, MailNotConfigured | NotSent) and (aware(row.created_at) or now) > now - OUTAGE_RETRY
+    if row.attempts >= MAX_ATTEMPTS and not outage:
+        return {"status": "failed", "last_error": err}
+    wait = min(3600, 60 * 2 ** (row.attempts - 1))
+    return {"status": "pending", "last_error": err, "next_attempt_at": now + timedelta(seconds=wait),
+            "attempts": min(row.attempts, MAX_ATTEMPTS - 1) if outage else row.attempts}
+
+
+def health(db: Session, now: datetime | None = None) -> dict:
+    """For staff: is member e-mail leaving Agora? Counts, times and an error class only (no address, no text)."""
+    now = now or utcnow()
+    try:
+        relay = "smtp" if emailer.get_email_sender().name == "smtp" else "fake"
+    except MailNotConfigured:
+        relay = "none"
+    waiting = EmailOutbox.status.in_(("pending", "sending"))
+    held = db.execute(select(func.count(), func.min(EmailOutbox.created_at)).where(
+        waiting, EmailOutbox.last_error != "")).one()
+    failed = db.scalar(select(func.count()).select_from(EmailOutbox).where(
+        EmailOutbox.status == "failed", EmailOutbox.updated_at > now - timedelta(days=7))) or 0
+    last = db.execute(select(EmailOutbox.last_error, EmailOutbox.updated_at).where(EmailOutbox.last_error != "")
+                      .order_by(EmailOutbox.updated_at.desc()).limit(1)).first()
+    oldest, last_at = aware(held[1]), aware(last[1]) if last else None
+    return {"relay": relay, "ok": relay != "none" and not held[0] and not failed, "retrying": int(held[0]),
+            "oldest_retrying_at": oldest.isoformat() if oldest else None, "failed_7d": int(failed),
+            "last_error": last[0] if last else "", "last_error_at": last_at.isoformat() if last_at else None}
+
+
 def process_email_outbox(db: Session, now: datetime | None = None, limit: int = 100,
                          durable: bool = False) -> dict[str, int]:
     now = now or utcnow()
-    stats = {"sent": 0, "retry": 0, "failed": 0, "skipped": 0}
+    stats = {"sent": 0, "retry": 0, "failed": 0, "skipped": 0, "dropped": 0}
     clock = claim.pass_clock(now)
     for row_id in claim.due_ids(db, EmailOutbox, now, limit):
         row = db.get(EmailOutbox, row_id)
@@ -170,8 +226,34 @@ def digest_text(user_id: str, items: list[NotificationItem], include_body: bool)
     return "\n".join(lines) + "\n" + _footer(user_id, False)
 
 
+def paused_recipient(db: Session, user_id: str) -> bool:
+    """An account that is paused or never finished the age check (status "pending", or the check not passed for
+    the current minimum age; an AI agent goes with its owner). It gets only `security.*` notices about itself:
+    nothing from other people or features is stored, pushed or e-mailed (moderation
+    notices and support replies are stored in-app only: service.KEPT_WHILE_PAUSED)."""
+    from agora.core.auth import age_passed
+
+    user = db.get(User, user_id)
+    if user is not None and user.is_agent and user.owner_user_id:
+        user = db.get(User, user.owner_user_id)
+    if user is None or user.is_agent:
+        return False  # group and system agents (no owner): not a person's account
+    return user.status == "pending" or not age_passed(user)
+
+
+def _reachable(db: Session, user_id: str) -> bool:
+    """moderation.api.is_reachable (the one contact rule): no digest to a held or never-checked account."""
+    try:
+        from agora.modules.moderation import api as mod
+    except ImportError:
+        return True
+    fn = getattr(mod, "is_reachable", None)
+    return bool(fn(db, user_id)) if fn is not None else True
+
+
 def send_digests(db: Session, now: datetime | None = None) -> dict[str, int]:
     """Job (hourly): queue one digest per member per day with the unread items whose kinds have email_digest on."""
+    from .hidden import visible_clause
     from .service import flags_for
 
     now = now or utcnow()
@@ -185,13 +267,14 @@ def send_digests(db: Session, now: datetime | None = None) -> dict[str, int]:
             stats["skipped"] += 1
             continue
         user = db.get(User, prefs.user_id)
-        if user is None or not user.email or user.status != "active" or user.is_agent:
+        if user is None or not user.email or user.status != "active" or user.is_agent or not _reachable(db, user.id):
             stats["skipped"] += 1
             continue
         since = last or now - timedelta(days=1)
         items = [i for i in db.execute(select(NotificationItem).where(
             NotificationItem.user_id == prefs.user_id, NotificationItem.read_at.is_(None),
-            NotificationItem.created_at > since).order_by(NotificationItem.created_at)).scalars()
+            NotificationItem.created_at > since, visible_clause(NotificationItem.kind))
+            .order_by(NotificationItem.created_at)).scalars()
             if not is_security(i.kind) and flags_for(prefs, i.kind)["email_digest"]]
         prefs.digest_last_sent_at = now
         if not items:

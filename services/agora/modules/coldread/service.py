@@ -209,14 +209,11 @@ def answer(db: Session, assignment_id: str, user_id: str, answers: dict[str, str
         if len(v) < 3 or len(v) > 2000:
             raise BadRequest(f"answer '{q}' must be 3-2000 characters")
         clean[q] = v
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        ok, why = mod.check_text(" ".join(clean.values()))
-        if not ok:
-            raise BadRequest("text not allowed: " + ", ".join(why))
-    except ImportError:
-        pass
+    ok, why = mod.check_text(" ".join(clean.values()))
+    if not ok:
+        raise BadRequest("text not allowed: " + ", ".join(why))
     n = db.execute(select(func.count()).select_from(CRReading).where(CRReading.submission_id == a.submission_id)).scalar_one()
     db.add(CRReading(submission_id=a.submission_id, assignment_id=a.id, label=f"Reader {n + 1}", understood=clean))
     a.status, a.answered_at = "answered", now

@@ -10,7 +10,8 @@ need, whatever the fields and however different the writing.
 - A need matches an offer only when EVERY word of the offer is among the need words ("statistical model" does
   not match "mouse model"), and the person looking does not already list that offer themselves.
 
-Order: people where it works both ways first, then by the number of matched offers, then by text similarity.
+Order: people where it works both ways, or who have something the viewer said matters a lot, come first; then by the
+number of matched offers (a wish that matters a lot counts 2, one that matters little 0.5), then by text similarity.
 Places: one place in five (the 3rd, 8th, 13th, ...) when the shelf has anyone; the other places keep the
 network ranker's order. Nobody enters who fails a hard rule, and only people already in the ranker's candidate
 pool are looked at (nearest by text plus network links; a needs index would widen that: not built).
@@ -34,7 +35,7 @@ from collections.abc import Callable
 
 from agora.core.embeddings import tokenize
 
-from .answers import NOTHING, Given
+from .answers import IMPORTANCE_WEIGHT, NOTHING, Given
 from .models import Fingerprint
 
 MV_ENV = "AGORA_MATCHING_MISSING_VOLUME"
@@ -68,6 +69,14 @@ def gives(seeker: Fingerprint, other: Fingerprint, a_seeker: Given = NOTHING, a_
     return out
 
 
+def importance_of(offer: str, seeker: Given) -> str:
+    """How much the wish behind a matched offer matters to the seeker: the strongest wish that holds the whole offer;
+    `normal` when it came from an open question or no importance was given."""
+    words = set(tokenize(offer))
+    found = [seeker.importance.get(w.lower(), "normal") for w in seeker.wants if words <= set(tokenize(w))]
+    return max(found, key=IMPORTANCE_WEIGHT.__getitem__) if found else "normal"
+
+
 def shelf(viewer: Fingerprint, pool: dict[str, Fingerprint], tie: dict[str, float],
           ans: dict[str, Given] | None = None) -> list[str]:
     """People in `pool` with a need and offer fit in either direction, best first. `ans`: answers.given(...)."""
@@ -76,9 +85,11 @@ def shelf(viewer: Fingerprint, pool: dict[str, Fingerprint], tie: dict[str, floa
     rows = []
     for uid, other in pool.items():
         theirs = ans.get(uid, NOTHING)
-        to_me, from_me = len(gives(viewer, other, mine, theirs)), len(gives(other, viewer, theirs, mine))
+        to_me = [importance_of(o, mine) for o in gives(viewer, other, mine, theirs)]
+        from_me = [importance_of(o, theirs) for o in gives(other, viewer, theirs, mine)]
         if to_me or from_me:
-            rows.append((-(1 if to_me and from_me else 0), -(to_me + from_me), -tie.get(uid, 0.0), uid))
+            first = bool(to_me and from_me) or "high" in to_me
+            rows.append((-int(first), -sum(IMPORTANCE_WEIGHT[i] for i in to_me + from_me), -tie.get(uid, 0.0), uid))
     return [uid for *_, uid in sorted(rows)]
 
 

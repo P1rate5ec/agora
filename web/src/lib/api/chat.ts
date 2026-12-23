@@ -15,9 +15,11 @@ export interface ChatLastMessage {
   topic: string | null;
   sender_name: string;
   sender_is_me: boolean;
-  /** Plain one-line preview (max 120 chars); null when hidden (sender blocked). Never stored by Agora. */
+  /** Plain one-line preview (max 120 chars); null when hidden. Never stored by Agora. */
   preview: string | null;
-  hidden: "blocked" | null;
+  /** "hidden": the sender is someone the member does not see (a block either way, or an account no longer in good
+   * standing); the same value for every reason, so no name and no text. */
+  hidden: "hidden" | null;
 }
 export interface ChatConversation {
   conversation_id: string;

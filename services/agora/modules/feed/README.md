@@ -3,7 +3,7 @@
 Agora's layer on top of Mastodon (clients call Mastodon directly for posting and the plain timeline). Everything goes through `get_social_bridge()`.
 
 ## Routes (`/v1/feed`)
-- `GET /home` chronological Mastodon home timeline, enriched (`author` = Agora user id + display profile, `discuss_group_id`, set only when the viewer is a member), blocked and muted users and posts with the viewer's muted words (`moderation.api.muted_words`) removed for that viewer only. Members without a linked feed get `{items: [], feed_linked: false}` (not an error); otherwise `feed_linked: true`. Same for `/for-you`.
+- `GET /home` chronological Mastodon home timeline, enriched (`author` = Agora user id + display profile, `discuss_group_id`, set only when the viewer is a member), blocked and muted users, authors who may not be reached (banned, deactivated, deleted, held, never checked) and posts with the viewer's muted words (`moderation.api.muted_words`) removed for that viewer only. Author cards come from one batch per page (`profile.api.visible_cards`), never a query per post. Members without a linked feed get `{items: [], feed_linked: false}` (not an error); otherwise `feed_linked: true`. Same for `/for-you`.
 - `GET /for-you` (and `POST /for-you` `{limit, seen: [status ids]}`): the For you list. Which ranker answers is the
   server setting `AGORA_FEED_FOR_YOU`:
   - `classic` (default): the launch ranker in `ranking.py` (similarity to the research fingerprint, recency,
@@ -72,6 +72,8 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
 - Dead Ends board: `POST /dead-ends`, `GET /dead-ends?q=&method=`, `GET|PATCH|DELETE /dead-ends/{id}`. Visibility `private` (author + connections via `requests.api.connections_of`) or `public`; search is by text embedding and method tag; blocked authors hidden.
 
 ## api.py
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `posting_times(db)`: member ids, counts and times, never content.
+
 `index_status(db, status) -> FeedPost | None` (only public and quiet-public text gets an embedding), `rank_for_you(db, user_id, limit=40, weights=None) -> list[dict]` (the classic ranker), `export_user_data(db, user_id) -> dict` (includes `for_you`: preferences and feedback rows), `delete_user_data(db, user_id)`.
 
 ## Tables added

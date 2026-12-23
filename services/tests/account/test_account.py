@@ -19,6 +19,7 @@ def kc_post(client, body, **headers):
 
 def new_user(db, **kw):
     kw.setdefault("age_checked", True)  # third-pass N5: the chat account is made only after the age check
+    kw.setdefault("adult_confirmed", True)  # under the default minimum (18) only an adult's check counts
     u = User(display_name=kw.pop("display_name", "Ann Lee"), email="ann@x.org", status="pending", **kw)
     db.add(u)
     db.flush()
@@ -99,6 +100,17 @@ def test_me_and_confirm_adult(client, make_user):
     assert me["adult_confirmed"] and me["status"] == "active"
 
 
+def _patch_discover(monkeypatch, names):
+    """Patch the `agora.main` that `from agora.main import ...` resolves (sys.modules). The dotted-string form walks
+    the `agora.main` ATTRIBUTE instead, which is a different module object once another test re-imported agora.main
+    (tests/core/test_main_lazy_app.py), so the patch silently missed when tests/core ran first in the same process."""
+    import importlib
+    import sys
+
+    importlib.import_module("agora.main")
+    monkeypatch.setattr(sys.modules["agora.main"], "discover_modules", lambda: list(names))
+
+
 def test_export_collects_modules(client, make_user, monkeypatch):
     u = make_user()
     import sys
@@ -116,7 +128,7 @@ def test_export_collects_modules(client, make_user, monkeypatch):
         monkeypatch.setitem(sys.modules, f"agora.modules.{name}", pkg)
         monkeypatch.setitem(sys.modules, f"agora.modules.{name}.api", api)
         monkeypatch.setattr(modules_pkg, name, pkg, raising=False)
-    monkeypatch.setattr("agora.main.discover_modules", lambda: ["account", "fakemod", "badmod", "nomodule"])
+    _patch_discover(monkeypatch, ["account", "fakemod", "badmod", "nomodule"])
     out = client.post("/v1/account/export", headers=auth(u)).json()
     assert out["modules"]["fakemod"] == {"hello": u.id}
     assert out["modules"]["account"]["user"]["email"] == u.email
@@ -139,7 +151,7 @@ def test_export_reports_nested_import_failure(client, make_user, monkeypatch):
         return real_import_module(name, *a, **kw)
 
     monkeypatch.setattr(importlib, "import_module", fake_import_module)
-    monkeypatch.setattr("agora.main.discover_modules", lambda: ["account", "nested", "absent"])
+    _patch_discover(monkeypatch, ["account", "nested", "absent"])
     out = client.post("/v1/account/export", headers=auth(u)).json()
     assert "account" in out["modules"]
     assert "nested" in out["errors"] and "some_missing_dependency" in out["errors"]["nested"]
@@ -203,6 +215,7 @@ def test_late_chat_account_joins_existing_group_channels(db, chat, monkeypatch, 
     monkeypatch.setattr(chat, "create_user", lambda *a: (_ for _ in ()).throw(RuntimeError("zulip down")))
     service.provision_user(db, u.id)
     g = create_group(db, "Reading group", owner.id)
+    sideeffects.drain(db)  # the channel is made after commit (Kimi M5)
     add_member(db, g.id, u.id)
     assert not [c for c in chat.called("add_channel_members") if c[0][0] == g.zulip_channel_id]
     monkeypatch.undo()

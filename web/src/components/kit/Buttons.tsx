@@ -8,7 +8,7 @@ type IconSpec = GlyphName | ReactNode;
 /** The one "More" (overflow) icon: three dots, used by every overflow button that opens a sheet of actions. */
 export const MoreIcon = <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="currentColor"><circle cx="4" cy="10" r="1.7" /><circle cx="10" cy="10" r="1.7" /><circle cx="16" cy="10" r="1.7" /></svg>;
 const isGlyphName = (s: string): s is GlyphName => Object.prototype.hasOwnProperty.call(GLYPHS, s);
-/** A glyph name renders as its kanji; any other string ("×", "⋯") or node renders as decorative text. */
+/** A glyph name renders as its icon; any other string ("×", "⋯") or node renders as decorative text. */
 const renderIcon = (icon: IconSpec, size: "sm" | "md" | "lg" = "md") =>
   typeof icon === "string" && isGlyphName(icon) ? <Glyph k={icon} size={size} />
     : <span aria-hidden="true" className={`kit-icon${typeof icon === "string" ? " kit-icon-text" : ""}`}>{icon}</span>;
@@ -16,7 +16,7 @@ const renderIcon = (icon: IconSpec, size: "sm" | "md" | "lg" = "md") =>
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, "children"> {
   /** Accessible name (required: the button shows only an icon). Also the hover tooltip. */
   label: string;
-  /** A glyph name from lib/glyphs (rendered as the kanji) or any decorative node (an inline SVG, "×"). */
+  /** A glyph name from lib/glyphs (rendered as its icon) or any decorative node (an inline SVG, "×"). */
   icon: IconSpec;
   variant?: "ghost" | "outline" | "filled";
   /** Toggle buttons: sets aria-pressed. */

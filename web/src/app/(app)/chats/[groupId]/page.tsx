@@ -8,6 +8,7 @@ import { ActionItem, ActionSheet, Avatar, EmptyState, ErrorState, IconButton, Se
   useTopBarBack, useTopBarTitle } from "@/components/kit";
 import { GroupMembers } from "@/components/groups/GroupMembers";
 import { copyGroupLink, LeaveGroupSheet } from "@/components/groups/GroupActions";
+import { ShareUpdateSheet } from "@/components/groups/GroupShare";
 import { AI_POLICY_CHIP, AiPolicyBadge, members as memberCount } from "@/components/groups/InboxRows";
 import { AiConsentPrompt } from "@/components/groups/GroupAi";
 import { channelUrl } from "@/lib/chatLinks";
@@ -31,6 +32,7 @@ export default function GroupPage() {
   const agentsOn = isEnabled(features.data, "agents");
   const [menu, setMenu] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [sharing, setSharing] = useState(false);
   useTopBarTitle("Group");
   useTopBarBack({ href: "/chats", label: "Chats" });
 
@@ -83,9 +85,11 @@ export default function GroupPage() {
         {admin && <ActionItem glyph="send" href={`${manage}?open=links`}>Invite people</ActionItem>}
         <WhenEnabled module="governance"><ActionItem glyph="govern" href="/governance">Rules and governance</ActionItem></WhenEnabled>
         {admin && <ActionItem glyph="setup" href={manage}>Manage group</ActionItem>}
+        <ActionItem glyph="write" onClick={() => { close(); setSharing(true); }}>Share an update on your feed</ActionItem>
         <ActionItem glyph="withdraw" danger onClick={() => { close(); setLeaving(true); }}>Leave group</ActionItem>
       </ActionSheet>
       <LeaveGroupSheet group={group} open={leaving} onClose={() => setLeaving(false)} />
+      <ShareUpdateSheet group={group} open={sharing} onClose={() => setSharing(false)} />
 
       {(group.description || group.size_note || agentsOn) && (
         <section className="gsection" aria-labelledby="about-h">

@@ -10,9 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import BLOB, CODE, HASH, ID, ITEMS, LINE, NAME, ROWS, TEXT, URL, Text
+from agora.modules.staffaudit import api as staffaudit
 
 from . import badges, integrity, journals, manuscripts, review
 from .common import get_manuscript, require_group_member
@@ -27,34 +29,34 @@ def _journals_on() -> None:
 
 
 class ManuscriptIn(BaseModel):
-    group_id: str
-    title: str
-    abstract: str = ""
-    format: str = "markdown"
-    keywords: list[str] = []
-    license: str = "CC-BY-4.0"
-    funding: list[str] = []
-    references: list[str] = []
-    content: str = ""
-    ledger_subject_id: str | None = None
+    group_id: str = Field(max_length=ID)
+    title: str = Field(max_length=NAME)
+    abstract: str = Field("", max_length=TEXT)
+    format: str = Field("markdown", max_length=CODE)
+    keywords: list[Text] = Field([], max_length=ITEMS)
+    license: str = Field("CC-BY-4.0", max_length=CODE)
+    funding: list[Text] = Field([], max_length=ITEMS)
+    references: list[Text] = Field([], max_length=ROWS)
+    content: str = Field("", max_length=BLOB)
+    ledger_subject_id: str | None = Field(None, max_length=ID)
 
 
 class MetaIn(BaseModel):
-    title: str | None = None
-    abstract: str | None = None
-    keywords: list[str] | None = None
-    license: str | None = None
-    funding: list[str] | None = None
-    references: list[str] | None = None
+    title: str | None = Field(None, max_length=NAME)
+    abstract: str | None = Field(None, max_length=TEXT)
+    keywords: list[Text] | None = Field(None, max_length=ITEMS)
+    license: str | None = Field(None, max_length=CODE)
+    funding: list[Text] | None = Field(None, max_length=ITEMS)
+    references: list[Text] | None = Field(None, max_length=ROWS)
 
 
 class VersionIn(BaseModel):
-    content: str
-    note: str = ""
+    content: str = Field(max_length=BLOB)
+    note: str = Field("", max_length=LINE)
 
 
 class AuthorsIn(BaseModel):
-    manual: list[dict[str, Any]] | None = None
+    manual: list[dict[str, Any]] | None = Field(None, max_length=ROWS)
 
 
 class ConfirmIn(BaseModel):
@@ -62,19 +64,19 @@ class ConfirmIn(BaseModel):
 
 
 class PreprintIn(BaseModel):
-    target: str = "zenodo"
-    version_id: str | None = None
+    target: str = Field("zenodo", max_length=TEXT)
+    version_id: str | None = Field(None, max_length=ID)
     post_to_feed: bool = True
 
 
 class ExternalIn(BaseModel):
-    identifier: str
+    identifier: str = Field(max_length=TEXT)
 
 
 class InviteIn(BaseModel):
-    reviewer_id: str
+    reviewer_id: str = Field(max_length=ID)
     due_days: int = 21
-    why: str = ""
+    why: str = Field("", max_length=LINE)
 
 
 class RespondIn(BaseModel):
@@ -83,7 +85,7 @@ class RespondIn(BaseModel):
 
 
 class ReviewIn(BaseModel):
-    recommendation: str
+    recommendation: str = Field(max_length=TEXT)
     summary: str = Field(default="", max_length=20000)
     strengths: str = Field(default="", max_length=20000)
     weaknesses: str = Field(default="", max_length=20000)
@@ -93,14 +95,14 @@ class ReviewIn(BaseModel):
 
 
 class TextIn(BaseModel):
-    text: str
+    text: str = Field(max_length=TEXT)
 
 
 class OpenIn(BaseModel):
-    kind: str
-    url: str
-    sha256: str = ""
-    ip_record_id: str | None = None
+    kind: str = Field(max_length=CODE)
+    url: str = Field(max_length=URL)
+    sha256: str = Field("", max_length=HASH)
+    ip_record_id: str | None = Field(None, max_length=ID)
 
 
 @router.post("/manuscripts", status_code=201)
@@ -270,27 +272,27 @@ def claim_badge(ms_id: str, body: OpenIn, p: Principal = Depends(require_human),
 # ---- overlay journals (flagged) ----
 
 class JournalIn(BaseModel):
-    name: str
-    field: str
+    name: str = Field(max_length=NAME)
+    field: str = Field(max_length=TEXT)
     policies: dict[str, str] = {}
 
 
 class BoardIn(BaseModel):
-    user_id: str
-    role: str
+    user_id: str = Field(max_length=ID)
+    role: str = Field(max_length=CODE)
 
 
 class ActivateIn(BaseModel):
-    issn: str | None = None
+    issn: str | None = Field(None, max_length=TEXT)
 
 
 class SelectIn(BaseModel):
-    manuscript_id: str
+    manuscript_id: str = Field(max_length=ID)
 
 
 class DecisionIn(BaseModel):
-    decision: str
-    reasoning: str
+    decision: str = Field(max_length=CODE)
+    reasoning: str = Field(max_length=TEXT)
 
 
 def _journal(db: Session, journal_id: str) -> PubJournal:
@@ -298,10 +300,21 @@ def _journal(db: Session, journal_id: str) -> PubJournal:
     return journals.get_journal(db, journal_id)
 
 
-@router.post("/journals", status_code=201)
-def create_journal(body: JournalIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+@router.get("/admin/journals")
+def list_journals(p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)):
+    """Admin: every journal with what still blocks its activation."""
     _journals_on()
-    return journals.journal_view(db, journals.create_journal(db, p.user_id, body.name, body.field, body.policies))
+    rows = db.scalars(select(PubJournal).order_by(PubJournal.created_at.desc()).limit(100))
+    return staffaudit.audited(db, p, "publishing.journals_view", [journals.journal_view(db, j) for j in rows],
+                              ("publishing_journals", None))
+
+
+@router.post("/journals", status_code=201)
+def create_journal(body: JournalIn, p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)):
+    _journals_on()
+    j = journals.create_journal(db, p.user_id, body.name, body.field, body.policies)
+    staffaudit.record(db, p, "publishing.journal_create", (), ("publishing_journal", j.id))
+    return journals.journal_view(db, j)
 
 
 @router.get("/journals/{jid}")
@@ -310,14 +323,17 @@ def get_journal(jid: str, p: Principal = Depends(get_principal), db: Session = D
 
 
 @router.post("/journals/{jid}/board", status_code=201)
-def add_board(jid: str, body: BoardIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def add_board(jid: str, body: BoardIn, p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)):
     journals.add_board_member(db, _journal(db, jid), body.user_id, body.role)
+    staffaudit.record(db, p, "publishing.board_add", [body.user_id], ("publishing_journal", jid), body.role)
     return journals.journal_view(db, _journal(db, jid))
 
 
 @router.post("/journals/{jid}/activate")
-def activate(jid: str, body: ActivateIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
-    return journals.journal_view(db, journals.activate(db, _journal(db, jid), body.issn))
+def activate(jid: str, body: ActivateIn, p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)):
+    j = journals.activate(db, _journal(db, jid), body.issn)
+    staffaudit.record(db, p, "publishing.journal_activate", (), ("publishing_journal", jid))
+    return journals.journal_view(db, j)
 
 
 @router.post("/journals/{jid}/submissions", status_code=201)

@@ -33,8 +33,9 @@ Config lives in `infra/monitoring/`. Placeholders (`*.mgmt.invalid`, `*.example.
 
 **Not in the code:** any `/metrics` endpoint or Prometheus client; JSON logging; an `agora.audit` logger; auth-failure
 logging in `core/auth.py` (no log call there); a payments reconciliation job (HARDENING_PLAN B3); a counter for
-budget refusals; a log line for kill-switch changes; Caddy access logging (the Caddyfile has no `log` block, and
-`metrics` is not enabled).
+budget refusals; a log line for kill-switch changes; Caddy metrics (`metrics` is not enabled; the filtered access
+log goes to a file in the caddy-data volume, not to the shipper). The sign-in edge logs one JSON line per refused request
+(`"edge":"identity","refused":"form|token|page"`, no address): a rise means somebody is guessing or a room is too big.
 
 ## 3. How the design copes, and what must be added
 Today's signals are turned into metrics at the edge (Vector `log_to_metric`) and from the database

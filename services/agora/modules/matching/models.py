@@ -31,6 +31,9 @@ class Fingerprint(Base, IdMixin, TimestampMixin):
     languages: Mapped[list] = mapped_column(JSONType, default=list)
     career_stage: Mapped[str] = mapped_column(String(64), default="")
     n_works: Mapped[int] = mapped_column(Integer, default=0)
+    # When there was first enough to match on (parts.substantial). Set once and never moved, so editing a profile does
+    # not make someone "new" again (newfit.py).
+    ready_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
 
 
 class CoauthorKey(Base, IdMixin):
@@ -69,7 +72,9 @@ class ExposureCounted(Base, IdMixin):
 
 
 class Answers(Base, IdMixin, TimestampMixin):
-    """A member's answers to the two matching questions (answers.py). `levels`: offers/wants -> shown | matching | off."""
+    """A member's answers to the matching questions (answers.py). `levels`: offers/wants/importance/distance ->
+    shown | matching | off. `importance`: wish in lower case -> low | high (normal is not stored). `distance`: 1 (my own
+    field) to 5 (as far as possible); None or 3: no preference."""
 
     __tablename__ = "matching_answers"
 
@@ -77,6 +82,31 @@ class Answers(Base, IdMixin, TimestampMixin):
     offers: Mapped[list] = mapped_column(JSONType, default=list)
     wants: Mapped[list] = mapped_column(JSONType, default=list)
     levels: Mapped[dict] = mapped_column(JSONType, default=dict)
+    importance: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    distance: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class Recognition(Base, IdMixin, TimestampMixin):
+    """May this member's co-authors recognise them? (recognition.py) A row exists only once the member has chosen."""
+
+    __tablename__ = "matching_recognition"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    recognised: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class NewFit(Base, IdMixin, TimestampMixin):
+    """A member's choice about the notice "new people fit your work" (newfit.py). A row exists only once they chose.
+    Times only: never who was found."""
+
+    __tablename__ = "matching_new_fit"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    wanted: Mapped[bool] = mapped_column(Boolean, default=False)
+    # People ready after this moment are new to the member: moved by a notice and by opening their suggestions.
+    since: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    looked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)  # last weekly look
+    notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Outcome(Base, IdMixin):
@@ -132,3 +162,14 @@ class Collision(Base, IdMixin):
     bridge: Mapped[str] = mapped_column(String(500), default="")
     score: Mapped[float] = mapped_column(Float, default=0.0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DevSeedState(Base, IdMixin, TimestampMixin):
+    """TEST-ONLY (matching/devseed.py): what an account looked like before the synthetic community was seeded, kept in
+    the database so `--remove` works from any container. `created_at` is when this account was first seeded."""
+
+    __tablename__ = "matching_devseed_state"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    snapshot: Mapped[dict] = mapped_column(JSONType, default=dict)
+    syncs: Mapped[dict] = mapped_column(JSONType, default=dict)  # {"YYYY-MM-DD": syncs the seed counted that day}

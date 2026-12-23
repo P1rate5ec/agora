@@ -1,6 +1,11 @@
+import 'account_controls.dart';
 import 'agora_models.dart';
-import 'feed_models.dart';
+import 'avatars.dart';
+import 'care.dart';
+import 'feed.dart';
+import 'group_admin.dart';
 import 'json_http.dart';
+import 'matching.dart';
 import 'mvp_models.dart';
 import 'questions.dart';
 
@@ -17,18 +22,49 @@ class AgoraClient {
   /// Questions forum (`/v1/questions`, api/questions.dart).
   late final QuestionsClient questions = QuestionsClient(http);
 
+  /// Search, safety, sessions, support and group discovery (api/care.dart).
+  late final CareClient care = CareClient(http);
+
+  /// Sign-in methods, privacy switches, quiet people, contact and delivery settings (api/account_controls.dart).
+  late final AccountControlsClient controls = AccountControlsClient(http);
+
+  /// Running a group: members, join requests, links, settings (api/group_admin.dart).
+  late final GroupAdminClient groupAdmin = GroupAdminClient(http);
+
+  /// Posts, replies, likes, reposts, saves and photos (api/feed.dart).
+  late final FeedClient feed = FeedClient(http);
+
+  /// Matching questions, co-author recognition and known colleagues (api/matching.dart).
+  late final MatchingClient matching = MatchingClient(http);
+
+  /// Built avatars and profile pictures (api/avatars.dart).
+  late final AvatarsClient avatars = AvatarsClient(http);
+
   // ---- account ----------------------------------------------------------
 
   Future<AgoraAccount> me() async =>
     AgoraAccount.fromJson(obj(await http.get('$_v/account/me')));
 
   /// One-time sign-up age check. The server keeps only the outcome, never the date.
+  /// Screens use `AdmissionClient.join` (admission.dart), which also carries the invite and the terms.
   Future<void> confirmAge(DateTime birthDate) =>
     http.post('$_v/account/confirm-age', body: {'birth_date': birthDateString(birthDate)});
 
+  /// The member's own chat account for the Chats tab (`POST /v1/chat/session`, never cached).
+  Future<ChatSession> chatSession() async =>
+    ChatSession.fromJson(obj(await http.post('$_v/chat/session')));
+
   Future<Json> exportMyData() async => obj(await http.post('$_v/account/export'));
 
-  Future<void> deleteAccount() => http.delete('$_v/account/me');
+  /// Schedules deletion: the account is switched off now and erased after the
+  /// grace period (30 days) unless the member keeps it. Returns the erase date.
+  Future<DateTime?> deleteAccount() async =>
+    date(obj(await http.delete('$_v/account/me'))['deletion_scheduled_at']);
+
+  /// Keeps an account that was switched off or scheduled for deletion.
+  /// `cancel-deletion` when a deletion is scheduled, else `reactivate`.
+  Future<void> keepAccount({required bool deletionScheduled}) =>
+    http.post(deletionScheduled ? '$_v/account/me/cancel-deletion' : '$_v/account/reactivate');
 
   /// Feed link status (`GET /v1/account/feed/link`): `{linked: bool, ...}`.
   Future<bool> feedLinked() async => boolean(obj(await http.get('$_v/account/feed/link'))['linked']);
@@ -39,8 +75,9 @@ class AgoraClient {
 
   // ---- security ---------------------------------------------------------
 
-  /// Ends every session of this member on the server (security/router.py).
-  Future<void> signOutEverywhere() => http.post('$_v/security/sign-out-everywhere');
+  /// Ends what the server can end of this member's sessions everywhere, and says what it could not.
+  Future<SignOutResult> signOutEverywhere() async =>
+    SignOutResult.fromJson(obj(await http.post('$_v/security/sign-out-everywhere')));
 
   // ---- profile ----------------------------------------------------------
 
@@ -70,6 +107,14 @@ class AgoraClient {
     // wrapping it is accepted too in case that changes.
     return OnboardingState.fromJson(j['onboarding'] is Map ? obj(j['onboarding']) : j);
   }
+
+  /// The member is done: they enter the app, whatever they left blank.
+  Future<OnboardingState> finishOnboarding() async =>
+    OnboardingState.fromJson(obj(await http.post('$_v/profile/onboarding/finish')));
+
+  /// "I'll finish this later": what is saved stays, and the app shows a reminder instead of these steps.
+  Future<OnboardingState> finishOnboardingLater() async =>
+    OnboardingState.fromJson(obj(await http.post('$_v/profile/onboarding/later')));
 
   // ---- matching ---------------------------------------------------------
 
@@ -113,7 +158,13 @@ class AgoraClient {
   Future<AcceptResult> acceptRequest(String id) async =>
     AcceptResult.fromJson(obj(await http.post('$_v/requests/$id/accept')));
 
-  Future<void> declineRequest(String id) => http.post('$_v/requests/$id/decline');
+  /// [note] is private unless [shareNote]: then the sender sees it with the decline.
+  Future<void> declineRequest(String id, {String note = '', bool shareNote = false}) =>
+    http.post('$_v/requests/$id/decline', body: {'note': note, 'share_note': shareNote});
+
+  /// Interviews this member takes part in, newest first (works on any of their devices).
+  Future<List<Interview>> interviews() async =>
+    [for (final i in objList(await http.get('$_v/requests/interviews'))) Interview.fromJson(i)];
 
   Future<void> withdrawRequest(String id) => http.post('$_v/requests/$id/withdraw');
 
@@ -134,7 +185,11 @@ class AgoraClient {
   Future<int> unreadCount() async =>
     integer(obj(await http.get('$_v/notifications/unread-count'))['unread_count']);
 
-  Future<void> markRead(String id) => http.post('$_v/notifications/$id/read');
+  /// Marks it read and returns it whole (`data` says what it is about), or null from an older server.
+  Future<AgoraNotification?> markRead(String id) async {
+    final j = await http.post('$_v/notifications/${Uri.encodeComponent(id)}/read');
+    return j is Map && j['id'] != null ? AgoraNotification.fromJson(obj(j)) : null;
+  }
 
   Future<void> markAllRead() => http.post('$_v/notifications/read-all');
 
@@ -151,11 +206,11 @@ class AgoraClient {
   Future<NotificationPrefs> notificationPrefs() async =>
     NotificationPrefs.fromJson(obj(await http.get('$_v/notifications/preferences')));
 
-  /// `kinds` maps a kind or prefix (`chat`, `feed`, `*`) to its channels.
-  Future<NotificationPrefs> updateNotificationPrefs({Map<String, KindPrefs>? kinds,
+  /// `kinds` maps a kind or prefix (`chat`, `feed`, `*`) to the channels to change.
+  Future<NotificationPrefs> updateNotificationPrefs({Map<String, KindFlags>? kinds,
       String? quietStart, String? quietEnd, bool clearQuiet = false, bool? pushIncludeBody}) async =>
     NotificationPrefs.fromJson(obj(await http.put('$_v/notifications/preferences', body: {
-      if (kinds != null) 'kinds': {for (final e in kinds.entries) e.key: e.value.toJson()},
+      'kinds': ?kinds,
       'quiet_start': ?quietStart, 'quiet_end': ?quietEnd,
       'clear_quiet': clearQuiet, 'push_include_body': ?pushIncludeBody,
     })));
@@ -169,16 +224,20 @@ class AgoraClient {
     AgoraGroup.fromJson(obj(await http.get('$_v/groups/$id')));
 
   Future<AgoraGroup> createGroup({required String name, String description = '',
-      String kind = 'study', List<String> memberIds = const []}) async =>
+      String kind = 'study', List<String> memberIds = const [], bool public = false}) async =>
     AgoraGroup.fromJson(obj(await http.post('$_v/groups', body: {
-      'name': name, 'description': description, 'kind': kind, 'member_ids': memberIds})));
+      'name': name, 'description': description, 'kind': kind, 'member_ids': memberIds,
+      // Public = listed in Find groups; joining still needs an admin's yes. Private is the default.
+      'visibility': public ? 'public' : 'private'})));
 
   Future<List<GroupMember>> groupMembers(String id) async =>
     [for (final m in objList(await http.get('$_v/groups/$id/members'))) GroupMember.fromJson(m)];
 
   /// Admins only. `policy` is one of [groupAiPolicies].
   Future<void> setGroupAiPolicy(String id, String policy) =>
-    http.put('$_v/groups/$id/ai-policy', body: {'ai_policy': policy});
+    http.put('$_v/groups/$id/ai-policy', body: {'ai_policy': policy,
+      // The server wants "AI may post" confirmed; the screen asks first (groups/router.py).
+      if (policy == 'post') 'confirm_post': true});
 
   Future<List<GroupBot>> groupBots(String groupId) async =>
     [for (final b in objList(await http.get('$_v/bots/groups/$groupId'))) GroupBot.fromJson(b)];
@@ -247,22 +306,16 @@ class AgoraClient {
   Future<void> setVisibility(Map<String, String> visibility) =>
     http.patch('$_v/profile/me', body: {'visibility': visibility});
 
-  // ---- feed (our API; the phone reads the feed only through it, audit N18) --
-
-  /// Home timeline, filtered by Agora's safety rules for this viewer (feed/router.py).
-  Future<FeedTimeline> homeFeed({int limit = 40, String? maxId}) async =>
-    FeedTimeline.fromJson(await http.get('$_v/feed/home', query: {'limit': limit, 'max_id': maxId}));
-
-  /// New post through Agora's text check (`POST /v1/feed/posts`).
-  Future<void> createFeedPost(String text, {String visibility = 'public'}) =>
-    http.post('$_v/feed/posts', body: {'text': text, 'visibility': visibility});
-
   // ---- feed helpers (our API, beside Mastodon) ----------------------------
 
   /// Follow a matched person on Mastodon in one tap, via our feed module.
-  Future<void> followOnFeed(String userId) => http.post('$_v/feed/follow/$userId');
+  Future<void> followOnFeed(String userId) => http.post('$_v/feed/follow/${Uri.encodeComponent(userId)}');
 
-  /// Opens a Zulip group to discuss a feed post. Returns the server's payload.
-  Future<Json> discussPost(String statusId) async =>
-    obj(await http.post('$_v/feed/posts/$statusId/discuss'));
+  Future<void> unfollowOnFeed(String userId) => http.delete('$_v/feed/follow/${Uri.encodeComponent(userId)}');
+
+  Future<bool> followState(String userId) async {
+    final j = obj(await http.get('$_v/feed/follow/${Uri.encodeComponent(userId)}'));
+    if (j['following'] is! bool) throw const FormatException('no follow state');
+    return j['following'] == true;
+  }
 }

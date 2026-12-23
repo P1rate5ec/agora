@@ -47,11 +47,19 @@ export function securityMock(method: string, path: string): Res {
   if (!path.startsWith("/security/")) return { hit: false };
   if (method === "GET" && path === "/security/overview") return ok(overview());
   if (method === "GET" && path === "/security/sessions") return ok({ items: st.sessions });
+  if (method === "GET" && path === "/security/known-devices") {
+    return ok({ items: [
+      { device: "Firefox on Linux", first_seen: ago(24 * 60), last_seen: ago(1) },
+      { device: "Safari on iPhone", first_seen: ago(24 * 20), last_seen: ago(20) },
+    ] });
+  }
   if (method === "POST" && path === "/security/sign-out-everywhere") {
     const n = st.sessions.length;
     st.sessions = [];
     return ok({ ended: n, sign_in: "queued", revoked: { ai_connections: 0, agent_tokens: 0, push_devices: 0 },
-      chat: "not_supported", feed: "not_supported" });
+      chat: "not_supported", feed: "queued", complete: false,
+      message: "Signed out on this device, and your sign-in, saved agent connections and push notifications were ended everywhere. Not everything could be ended yet:",
+      still_open: ["Chat on a device that is already signed in may keep working for now."] });
   }
   const s = /^\/security\/sessions\/([^/]+)$/.exec(path);
   if (s && method === "DELETE") {

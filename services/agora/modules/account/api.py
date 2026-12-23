@@ -1,12 +1,14 @@
 """Functions other modules may call."""
 from __future__ import annotations
 
-from typing import Annotated
+from collections.abc import Iterable
+from datetime import datetime
+from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_member_human
+from agora.core.auth import Principal, age_passed, get_principal, require_adult_human, require_member_human
 from agora.core.db import get_db
 
 from . import lifecycle, service
@@ -31,8 +33,15 @@ def delete_account(db: Session, user_id: str) -> bool:
 
 
 def privacy_prefs(db: Session, user_id: str) -> dict[str, bool]:
-    """{discoverable_by_email, search_engine_indexing, show_online_status, read_receipts} (defaults when unset)."""
+    """{discoverable_by_email, search_engine_indexing, show_online_status, read_receipts, appear_in_search}
+    (defaults when unset)."""
     return lifecycle.privacy_prefs(db, user_id)
+
+
+def hidden_from_search_ids(db: Session, user_ids: Iterable[str]) -> set[str]:
+    """Those of `user_ids` who turned "appear in search" off (privacy setting, default on). One query. People search
+    and anything else that suggests members to strangers must leave them out."""
+    return lifecycle.hidden_from_search_ids(db, user_ids)
 
 
 def perform_due_deletions(db: Session, now=None) -> dict[str, int]:
@@ -52,6 +61,13 @@ def purge_age_refusals(db: Session, now=None) -> dict[str, int]:
     from . import agegate
 
     return agegate.purge_refusals(db, now)
+
+
+def apply_age_holds(db: Session, now=None) -> dict:
+    """Job: hold 13-17 accounts while the minimum age is 18; release them when it goes back to 13 (agehold.py)."""
+    from . import agehold
+
+    return agehold.apply(db)
 
 
 def erasure_status(db: Session, user_id: str) -> dict | None:
@@ -142,9 +158,44 @@ def retry_chat_provisioning(db: Session, user_id: str) -> dict:
     return {"queued": True, "retry_after": 0}
 
 
+def admission_state(db: Session) -> str:
+    """What someone new meets now: "open" | "invite_only" | "paused" | "full" (admission.py)."""
+    from . import admission
+
+    return admission.state(db)
+
+
+def admission_overview(db: Session) -> dict:
+    """For staff screens of other modules: {mode, state, paused_by_switch, switch, member_limit, members, places_left,
+    problems}. Counts only."""
+    from . import admission
+
+    return admission.staff_state(db)
+
+
+def members_joined(db: Session) -> dict[str, datetime]:
+    """{member id: when they became a member}, for the anonymous launch totals (staffaudit/launch.py). People who can
+    use Agora now or could until they were banned or paused; not deleted accounts, AI agents or staff."""
+    from . import admission
+
+    return admission.joined_times(db)
+
+
+def setup_failures(db: Session) -> dict[str, Any]:
+    """{"count", "oldest_at"} of members whose chat or feed account could not be set up. No ids."""
+    from sqlalchemy import func, or_, select
+
+    from .models import AccountProvisioning as P
+
+    n, oldest = db.execute(select(func.count(), func.min(P.created_at)).where(
+        or_(P.zulip_status == "failed", P.mastodon_status == "failed"))).one()
+    return {"count": int(n), "oldest_at": oldest}
+
+
 PERIODIC_JOBS = [("account.perform_due_deletions", perform_due_deletions, 3600),
                  ("account.retry_erasures", retry_erasures, 900),
                  ("account.purge_age_refusals", purge_age_refusals, 3600),
+                 ("account.apply_age_holds", apply_age_holds, 300),
                  ("account.reconcile_engines", reconcile_engines, 900),
                  ("account.reconcile_member_roles", reconcile_member_roles, 3600),
                  ("account.reconcile_feed_privacy", reconcile_feed_privacy, 86400),
@@ -172,13 +223,27 @@ def _owner(db: Session, user_id: str):
 def is_member(db: Session, user_id: str) -> bool:
     """True when the member passed the age check (13+); for an AI agent, when its owner did."""
     u = _owner(db, user_id)
-    return bool(u is not None and (u.age_checked or u.adult_confirmed))
+    return bool(u is not None and age_passed(u))
 
 
 def is_adult(db: Session, user_id: str) -> bool:
     """True when the member is 18 or older; for an AI agent, when its owner is."""
     u = _owner(db, user_id)
     return bool(u is not None and u.adult_confirmed)
+
+
+def is_younger_member(db: Session, user_id: str) -> bool:
+    """True for a member who passed the age check as 13-17: not `adult_confirmed`, and `age_checked` or currently
+    age-held (agehold.py). Independent of the minimum age, so every protection for younger members keeps applying
+    while Agora is adults-only and such an account is paused or not yet paused. For an AI agent, its owner decides."""
+    u = _owner(db, user_id)
+    if u is None or u.adult_confirmed:
+        return False
+    if u.age_checked:
+        return True
+    from . import agehold
+
+    return agehold.is_held(db, u.id)
 
 
 def require_member(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> Principal:

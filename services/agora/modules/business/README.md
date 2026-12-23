@@ -25,6 +25,7 @@ member-controlled intros, and the business plans. Members are always free; only 
   `POST /briefs/{id}/close`, `GET /orgs/{slug}/hands`, `POST /hands/{id}/answer`, `POST /orgs/{slug}/intros`,
   `GET /orgs/{slug}/usage`, `POST /orgs/{slug}/plan-requests` (admin).
 - Staff: `POST /admin/orgs/{slug}/status {verified?, status?}` (moderator), `POST /admin/orgs/{slug}/plan {plan}` (admin).
+  `GET /admin/orgs?show=unverified|suspended|all` (moderator), `GET /admin/plan-requests` (admin). Decisions take an optional `reason` and are audited.
 
 ## Plans
 `plans.py` (approved for now 2026-12-06, CAD/month): Startup listing free, Startup 49, Business 349, Partner custom from 2,000.

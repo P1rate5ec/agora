@@ -80,7 +80,7 @@ async function walk(browser, vp) {
     await page.waitForURL("**/discover");
 
     // 4. Discovery -> connect request.
-    // Lin Haoran is this week's Collision card (not repeated in the queue), so connect with a queue suggestion.
+    // Lin Haoran (the best match) is also this week's Collision; connect with another suggestion.
     // Phones show the queue as a card stack: switch to the list to reach any card.
     await page.getByRole("heading", { name: "Suggestions" }).waitFor();
     await page.getByRole("article").first().waitFor();

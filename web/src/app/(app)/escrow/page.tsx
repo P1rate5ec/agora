@@ -7,6 +7,7 @@ import { useApi } from "@/lib/useApi";
 import { PageHeader, EmptyState, StatusTag } from "@/components/ui";
 import { Notices, PreviewTag } from "@/components/FeatureScreen";
 import { money } from "@/components/escrow/DealCard";
+import { MediatorCases } from "@/components/escrow/MediatorCases";
 import { featureBySlug } from "@/lib/features";
 import { Skeleton, ErrorState } from "@/components/kit";
 
@@ -41,6 +42,7 @@ export default function EscrowPage() {
     <>
       <PageHeader title="Escrow deals" subtitle={f.description} actions={<><PreviewTag /><button className="btn btn-primary" onClick={() => setOpen((o) => !o)}>{open ? "Cancel" : "New deal"}</button></>} />
       <Notices items={f.notices} />
+      <MediatorCases />
       {open && (
         <form className="card stack" onSubmit={create} aria-label="New deal">
           {err && <p role="alert" className="alert alert-error">{err}</p>}

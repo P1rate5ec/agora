@@ -1,0 +1,10 @@
+# Stands in for Keycloak in edge-test.sh: answers every request with what arrived.
+{
+	admin off
+	auto_https off
+}
+:8080 {
+	header X-Stub yes
+	redir /realms/agora/login-actions/registration-done https://app.agora.localhost/ 302
+	respond "{method} {uri} for=[{header.X-Forwarded-For}] proto=[{header.X-Forwarded-Proto}] host=[{host}] fhost=[{header.X-Forwarded-Host}] port=[{header.X-Forwarded-Port}] real=[{header.X-Real-IP}] fwd=[{header.Forwarded}] prefix=[{header.X-Forwarded-Prefix}]"
+}

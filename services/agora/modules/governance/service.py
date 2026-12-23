@@ -116,7 +116,12 @@ def _h_admit_member(db: Session, p: dict[str, Any]) -> dict[str, Any]:
     uid = p["payload"].get("user_id")
     if not uid:
         raise BadRequest("payload.user_id required")
-    groups.add_member(db, p["group_id"], uid)
+    from agora.modules.groups import api as gapi
+
+    # The same checks as any other way in, at the moment the vote passes. The vote is the group's yes, not the
+    # person's: someone who never asked to join gets an invite to accept instead of being put in.
+    if gapi.admit_or_invite(db, p["group_id"], str(uid), p["proposer_id"]) == "invited":
+        return {"invited": uid}
     return {"admitted": uid}
 
 

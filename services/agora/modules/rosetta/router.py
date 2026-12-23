@@ -4,13 +4,14 @@ from datetime import UTC
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.core.ids import utcnow
+from agora.fieldlimits import HASH
 
 from . import service
 
@@ -21,7 +22,7 @@ Human = Annotated[Principal, Depends(require_human)]
 
 
 class FeedbackIn(BaseModel):
-    item_key: str
+    item_key: str = Field(max_length=HASH)
     verdict: Literal["useful", "not_new", "wrong"]
 
 

@@ -217,12 +217,13 @@ function safeJson(text: string): unknown {
   }
 }
 
-/** Multipart upload with progress (fetch cannot report upload progress). Same token handling as `request`: refresh
+/** Multipart upload (FormData), or a file sent as the raw request body (Blob), with progress (fetch cannot report
+ * upload progress). Same token handling as `request`: refresh
  * before expiry, and one refresh + retry on a 401. */
-export async function upload<T>(path: string, form: FormData, onProgress?: (fraction: number) => void): Promise<T> {
+export async function upload<T>(path: string, form: FormData | Blob, onProgress?: (fraction: number) => void): Promise<T> {
   if (isMock()) {
     onProgress?.(1);
-    return mockHandle<T>("POST", path, Object.fromEntries(form.entries()));
+    return mockHandle<T>("POST", path, form instanceof FormData ? Object.fromEntries(form.entries()) : { size: form.size });
   }
   if (isSessionExpired()) throw new ApiError(401, errorMessage(401, undefined));
   const once = (session: Session | null) => new Promise<{ status: number; text: string }>((resolve, reject) => {

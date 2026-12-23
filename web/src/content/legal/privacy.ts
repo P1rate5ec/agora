@@ -1,10 +1,26 @@
-import { h, p, ul } from "../help/types";
+import { config } from "@/lib/config";
+import { type Block, h, p, ul } from "../help/types";
 import { COMPANY, type LegalDoc } from "./types";
 
-export const PRIVACY: LegalDoc = {
+/** Adults-only (18+) for now (the founder 2026-12-12); NEXT_PUBLIC_AGORA_MIN_AGE below 18 restores the 13-17 wording. */
+function ageSection(adultsOnly: boolean): Block[] {
+  if (adultsOnly) {
+    return [
+      p("Agora is for adults: you must be 18 or older to create an account."),
+      p("Accounts opened by members aged 13 to 17 before Agora became adults-only are paused: the profile is hidden, the account can't be used to post, chat or contact anyone, and its information is kept, not deleted. The member can still ask us for a copy of their data or to delete the account. [TBD by lawyer: how long paused accounts are kept, what happens to what the member already posted, and notice to the member or a parent.]"),
+    ];
+  }
+  return [
+    p("Members aged 13 to 17 get protective defaults: adults who don't share a group with them can't send them connect requests, and their profiles aren't shown to signed-out visitors or search engines. They can't use paid, payment, escrow, deal, contract or payout features. [TBD by lawyer: parental rights and consent for minors.]"),
+  ];
+}
+
+export function privacyFor(minAge: number): LegalDoc {
+  const adultsOnly = minAge >= 18;
+  return {
   slug: "privacy",
   title: "Privacy policy",
-  updated: "2026-12-09",
+  updated: "2026-12-12",
   intro: [
     p(`This policy explains how ${COMPANY} ("Agora", "we") handles your personal information, following the principles of Canada's Personal Information Protection and Electronic Documents Act (PIPEDA). Our short version: we collect the least we can, we never sell it, we don't show you tracking ads, and we don't train AI on your content.`),
   ],
@@ -15,7 +31,9 @@ export const PRIVACY: LegalDoc = {
     { id: "collect", heading: "2. What we collect", body: [
       ul(
         "Account: your email address, the name you choose, and, if you sign in with it, your ORCID iD.",
-        "Age check: when you sign up we check once that you meet the minimum age. We do not store your date of birth, only that the check was passed (and whether you are an adult, so paid features can be limited).",
+        adultsOnly
+          ? "Age check: when you sign up we check once that you are 18 or older. We do not store your date of birth, only that the check was passed."
+          : "Age check: when you sign up we check once that you meet the minimum age. We do not store your date of birth, only that the check was passed (and whether you are an adult, so paid features can be limited).",
         "Profile: the research details you choose to add (fields, methods, topics, bio, questions, availability), each with its own visibility.",
         "Papers and works you choose to import from ORCID, OpenAlex and similar sources.",
         "What you post, send and share: posts, chat messages, group content, support requests.",
@@ -35,7 +53,7 @@ export const PRIVACY: LegalDoc = {
       p("We ask for your consent where it is needed and use information only for the purposes we told you about. You can withdraw consent at any time, subject to legal or contractual limits; we'll tell you what that changes."),
     ] },
     { id: "visibility", heading: "4. Who can see your information", body: [
-      p("You choose who sees each profile field: everyone on Agora, your followers, your connections, or just you. Content in groups is visible to the group's members. Profiles of members under 18 are never shown to signed-out visitors or search engines."),
+      p("You choose who sees each profile field: everyone on Agora, your followers, your connections, or just you. Content in groups is visible to the group's members." + (adultsOnly ? "" : " Profiles of members under 18 are never shown to signed-out visitors or search engines.")),
       p("We do not sell or rent personal information. We don't show tracking ads and don't share your information with advertisers or data brokers."),
     ] },
     { id: "ai", heading: "5. AI and your content", body: [
@@ -75,9 +93,7 @@ export const PRIVACY: LegalDoc = {
     { id: "cross-border", heading: "10. Where your information is processed", body: [
       p("Agora and its service providers may process information outside your province or outside Canada, where it may be subject to local law. Our sub-processors are: [TBD by lawyer: list sub-processors (hosting, email, AI providers, payment partners) and their countries]."),
     ] },
-    { id: "minors", heading: "11. Members under 18", body: [
-      p("Members aged 13 to 17 get protective defaults: adults who don't share a group with them can't send them connect requests, and their profiles aren't shown to signed-out visitors or search engines. They can't use paid, payment, escrow, deal, contract or payout features. [TBD by lawyer: parental rights and consent for minors.]"),
-    ] },
+    { id: "minors", heading: adultsOnly ? "11. Age" : "11. Members under 18", body: ageSection(adultsOnly) },
     { id: "quebec", heading: "12. Quebec residents", body: [
       p("For Quebec residents, we apply Quebec's Act respecting the protection of personal information in the private sector (as amended by Law 25): privacy by default, a person in charge of the protection of personal information, privacy impact assessments before transferring information outside Quebec, and the right to data portability. [TBD by lawyer: Law 25 specifics, French-language version of this policy, identity of the person in charge.]"),
     ] },
@@ -107,4 +123,7 @@ export const PRIVACY: LegalDoc = {
       p("We will give notice in the app before material changes take effect. The date at the top shows the latest version."),
     ] },
   ],
-};
+  };
+}
+
+export const PRIVACY: LegalDoc = privacyFor(config.minAge);

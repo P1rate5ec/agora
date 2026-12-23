@@ -9,15 +9,31 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Any, TypeVar
 
+from fastapi import Depends
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal
+from agora.core.auth import Principal, require_admin, require_moderator
+from agora.core.errors import Forbidden
 
 from . import service
 from .models import StaffAccess
 from .service import Resource, two_person_on  # noqa: F401  (re-exported)
 
 T = TypeVar("T")
+
+
+def staff_human(p: Principal = Depends(require_moderator)) -> Principal:
+    """Route dependency: a moderator (or admin) who is a person. Staff work is never done by an AI agent."""
+    if p.is_agent:
+        raise Forbidden("AI agents cannot do this; a human staff member must")
+    return p
+
+
+def admin_human(p: Principal = Depends(require_admin)) -> Principal:
+    """Route dependency: an admin who is a person."""
+    if p.is_agent:
+        raise Forbidden("AI agents cannot do this; a human admin must")
+    return p
 
 
 def record(db: Session, principal: Principal, action: str, subject_ids: Iterable[str | None] = (),
@@ -63,4 +79,19 @@ def dead_letter_watch(db: Session) -> dict[str, Any]:
     return {"dead": sum(k["dead"] for k in kinds)}
 
 
-PERIODIC_JOBS = [("staffaudit.dead_letter_watch", dead_letter_watch, 900)]
+def staff_alerts(db: Session, now=None) -> dict[str, int]:
+    """Job (every minute): tell staff that reports, appeals, tickets or privacy requests wait (alerts.py)."""
+    from . import alerts
+
+    return alerts.run(db, now=now)
+
+
+def launch_figures(db: Session, now=None) -> dict[str, Any]:
+    """Job (hourly, counts once a day): the anonymous totals of the staff "Launch" page (launch.py)."""
+    from . import launch
+
+    return launch.refresh(db, now=now)
+
+
+PERIODIC_JOBS = [("staffaudit.dead_letter_watch", dead_letter_watch, 900), ("staffaudit.alerts", staff_alerts, 60),
+                 ("staffaudit.launch_figures", launch_figures, 3600)]

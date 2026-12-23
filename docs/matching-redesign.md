@@ -155,8 +155,7 @@ a member's list is counted once per week. Only counts per person are stored, nev
 No accuracy number applies: these are the people the ranker already sets aside (on the test set about four of a
 new member's first ten under the classic ranking). The web Discover page shows the list under the suggestions when it is not empty (it never is unless the
 network ranker is on); the mobile app does not show it yet.
-Open question for the founder, in `colleagues.py`: should a member be able to opt out of being recognised by their
-co-authors (matters for someone using an account name their co-authors would not know)?
+A member can be given an opt-out from being recognised (built 2026-12-23, section 8).
 
 ## Three pieces that need members' answers (added 2026-12-13, all off by default)
 
@@ -183,7 +182,8 @@ owner chose to show.
 Per question the member picks: show on my match cards / use for matching only (the default) / keep but do not use.
 A matching-only answer can put two people on each other's Missing Volume shelf, which tells each that some need
 and offer fit, never which one; the page says so next to the choice. Of the ten questions in the design, these
-two are built; importance per wish, the "how far afield" dial and the example cards are not. They live in the
+two were built first; importance per wish and the "how far from your field" answer followed (section 9); the example
+cards are not built. They live in the
 matching module's own table, so the profile and its four visibility levels are untouched.
 
 ### Specter2, one run (2026-12-13, `lab8.py`)
@@ -209,17 +209,96 @@ the text model, is where the accuracy is. The classic ranking as merged scores 0
 new-server case; that row is not comparable with the 0.236 of the 2026-12-11 run (older code, different handling
 of earlier co-authors), so the table compares text signals with each other only.
 
+## Opt-out, two more questions, and cost at scale (added 2026-12-23, all off by default)
+
+Same test set and caveats as above: 624 queries, about 570 authors in two hard-science areas, not Agora members. All
+rows below are the new-server case through the real code path (`docs/matching-eval-results/2026-12-23-lab/`).
+
+**With every switch off nothing changed.** 5,590 lists (83,850 cards) from the code before and after, both rankers:
+0 differ, card for card (co-author index + both directions: 2020 cut-off only). With the new member settings
+switched on but unused, 0 of 624 lists change in either ranker.
+
+### 8. Opt-out from being recognised by co-authors (`AGORA_MATCHING_RECOGNITION=on`)
+Rules: module README. What it costs, if a random share of members opts out (network ranker, recall@10):
+
+| opted out | everyone | those who opted out | everybody else | cards that link an opted-out member to a co-author |
+|---|---|---|---|---|
+| nobody | 0.291 | | 0.291 | |
+| 10% | 0.238 (-0.052 [-0.082, -0.028]) | 0.112 | 0.254 | 0 |
+| 25% | 0.193 (-0.098 [-0.140, -0.068]) | 0.110 | 0.219 | 0 |
+| 50% | 0.141 (-0.150 [-0.203, -0.106]) | 0.109 | 0.171 | 0 |
+
+Reading: it holds, and it is not free. A member who opts out gets the classic ranking without co-authors, and
+others lose some accuracy too, because opted-out people can only be found by text and earlier co-authors among them
+take places again. So: offer it, keep "recognised" as the default, and say what it costs. Different members opt out
+in each row, so compare the columns with care.
+
+### 9. Importance per wish and "how far from your field" (`AGORA_MATCHING_QUESTIONS=on`)
+Importance cannot be measured here (no wishes in publication records). The distance answer can: every author is
+given the same answer. "Label distance" is 1 - overlap of the two people's field labels, averaged over the top ten.
+
+| answer | classic: recall@10 | label distance | network: recall@10 | label distance |
+|---|---|---|---|---|
+| 1 my own field | 0.159 (+0.016 [-0.007, +0.038]) | 0.45 | 0.296 (+0.005 [-0.015, +0.024]) | 0.43 |
+| 2 | 0.164 (+0.021 [+0.005, +0.033]) | 0.51 | 0.304 (+0.013 [-0.002, +0.030]) | 0.46 |
+| 3 no preference | 0.144 | 0.55 | 0.291 | 0.53 |
+| 4 | 0.146 (+0.002 [-0.009, +0.010]) | 0.57 | 0.282 (-0.009 [-0.026, +0.002]) | 0.59 |
+| 5 as far as possible | 0.133 (-0.011 [-0.028, -0.000]) | 0.58 | 0.278 (-0.012 [-0.030, +0.001]) | 0.63 |
+
+Reading: the answer moves the list the way it says, at a small cost in accuracy at the far end. It is a mild control:
+the number of people with a different MAIN field barely moves (about 3 of 10 at every setting), because publication
+records give each author many field labels. In the classic ranking the far end does almost nothing. Answer 2 in the
+classic ranking is exactly "no cross-field bonus", so it also re-measures that change on today's code.
+
+### 10. Both directions at 20,000 members (`AGORA_MATCHING_VECTOR_INDEX=on`)
+Postgres 16 + pgvector in a container, idle 4-core machine, 20,000 made-up members in 200 uneven topics, 30 people
+per call (`reverse_speed.py`, and the real function on the migrated schema in `mutual_index_speed.py`):
+
+| way to ask | time per call (median) | agrees with the exact answer |
+|---|---|---|
+| one query per person (as built 2026-12-13) | 1,404 ms (real function 1,595 ms) | exact |
+| one counting query, no index | 3,207 ms | exact |
+| HNSW index, `ef_search` 100 (built) | 24 ms (real function 25 ms) | 99.0% in or out of the top 50 |
+
+The unindexed form costs 1.6 s here, not the 0.5 s measured on 2026-12-13; why was not looked into. With
+the index the first ten of the text shelf were identical for 19 of 21 viewers. On 19,248 real paper vectors: 30 ms,
+98.2%. On pure random vectors the index is poor (63%): it relies on members forming topics. Cost: 16 MB, about 1 ms
+per profile update, 2 to 18 s to build. The index is on an expression only this query uses: an ordinary index on the
+column would have made every existing suggestion list approximate, a default change nobody measured.
+
+### 11. "New people fit your work" (`AGORA_MATCHING_NEW_FIT=on`, both rankers)
+A weekly notice with a number and no names, for members who ask for it. Rules: module README and `newfit.py`. "Strong"
+is a place (first 10 and best quarter of everyone ranked for that member), for the reason given above: raw cosines
+cannot be compared between members or models. How often real members would be told, and whether they agree that
+those people fit, is not measured: there is no such data yet.
+
+Cost (`new_fit_speed.py`): 5,000 made-up members, all of them wanting the notice and all due at the same moment, 250 new
+people that week, Postgres + pgvector in a container on a 4-core machine that was busy with other work. Runs of 500
+members, without the time limit:
+
+| case | members | one run of 500 | per member | queries per member |
+|---|---|---|---|---|
+| classic ranker | 5,000 | 29.5 s (longest 32.3 s) | 59 ms | 24 |
+| network ranker, co-author index | 1,000 | 327 s (longest 343 s) | 655 ms | 885 |
+| network ranker, scan | 500 | 350 s | 700 ms | 827 |
+| quiet week (two new people), classic | 5,000 | 1.2 s | 2 ms | 4 |
+
+The network ranker is this slow for Discover too: it asks "may this viewer see them, and do we know who they are" one
+candidate at a time, four queries each. The made-up members share many co-authors, which makes it worse than it may be
+for real ones. So a run also stops after 60 seconds and the next hourly run goes on with whoever waits longest: with
+the network ranker one such run took 61.8 s for 91 members, about 15,000 a week at that rate.
+
 ## Next steps (design doc: project thread "Find a better way to match researchers")
 
 1. Show the "people you already publish with" list in the mobile app (web: done); whole-term need/offer matching in
    the score (today: card text only, network mode only).
 2. Missing Volume: a needs index (reach beyond the candidate pool), a shared vocabulary for offers and needs, the
-   shelf for members without author identity; the remaining questions (importance, "how far afield", example
-   cards); the questions in onboarding and in the mobile app.
-3. Decide which of the four switches above go on (test server first); make both-direction scoring
-   cheaper at scale (a vector index or a stored neighbour list); newcomer slots.
+   shelf for members without author identity (most of a new server); example cards; the questions and the
+   opt-out in the mobile app.
+3. Decide which of the switches above go on (test server first); newcomer slots.
 4. Wider offline test (3 fields incl. one outside the hard sciences, about 2,000 authors each), then a blind
    design-partner rating test before any default changes.
+5. Network ranker: ask the visibility and identity of all candidates at once instead of one by one (section 11).
 
 ## Reproduce
 
@@ -232,3 +311,8 @@ of earlier co-authors), so the table compares text signals with each other only.
 `docs/matching-eval-results/2026-12-13-lab/`: `lab6.py` (both directions and exposure caps, offline model),
 `lab6b.py` (affordable forms of both directions), `lab7.py` (the switches through the production path),
 `index_seed.py` + `index_speed.py` (scan against index on Postgres), result summaries.
+
+`docs/matching-eval-results/2026-12-23-lab/`: `lab9.py` (before/after identity check, opt-out, distance answer),
+`lab9_cross.py` (label distance), `reverse_speed.py` and `mutual_index_speed.py` (both directions at 20,000 members),
+`new_fit_speed.py` (the weekly notice at 5,000 members),
+`r-switches-2026-12-23.json`.

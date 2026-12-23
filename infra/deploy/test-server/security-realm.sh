@@ -46,7 +46,8 @@ if [ -n "$smtp_auth" ]; then
   python3 - "$(ev SMTP_HOST)" "$(ev SMTP_PORT)" "$(ev SMTP_FROM)" "$smtp_auth" "$(ev SMTP_USER)" "$(ev SMTP_PASSWORD)" >/tmp/agora-smtp.json <<'PY'
 import json, sys
 host, port, frm, auth, user, pw = sys.argv[1:7]
-s = {"host": host, "port": port, "from": frm, "auth": auth, "starttls": "false" if auth == "false" else "true"}
+s = {"host": host, "port": port, "from": frm, "auth": auth, "ssl": "true" if port == "465" else "false",
+     "starttls": "false" if auth == "false" or port == "465" else "true"}  # port 465 = implicit TLS
 if auth != "false":
     s.update(user=user, password=pw)
 print(json.dumps({"smtpServer": s}))
@@ -64,6 +65,18 @@ kc update realms/$R -b '{"webAuthnPolicyPasswordlessRpEntityName":"Agora","webAu
   "webAuthnPolicyPasswordlessUserVerificationRequirement":"required","webAuthnPolicyPasswordlessRequireResidentKey":"Yes",
   "webAuthnPolicyPasswordlessAttestationConveyancePreference":"none","webAuthnPolicyPasswordlessAvoidSameAuthenticatorRegister":true,
   "webAuthnPolicyPasswordlessPasskeysEnabled":true}'
+# Members sign in through the browser flow only: no client of this realm takes a password directly, the built-in
+# admin-cli included. The master realm's admin-cli (staff scripts, kcadm) is another client and stays as it is.
+kc get clients -r $R --fields id,clientId,directAccessGrantsEnabled -l 1000 | python3 -c '
+import json, sys
+for c in json.load(sys.stdin):
+    if c.get("directAccessGrantsEnabled"):
+        print(c["id"], c["clientId"])' | while read -r id name; do
+  kc update clients/$id -r $R -s directAccessGrantsEnabled=false </dev/null && echo "$name: browser sign-in only"
+done
+# Agora Dusk sign-in pages (infra/keycloak/themes/agora, mounted by docker-compose.yml). The realm import only runs on a
+# fresh database, so an existing realm is switched here. Keycloak must have been (re)created with the theme mounted.
+kc update realms/$R -s loginTheme=agora
 kc update events/config -r $R -b '{"eventsEnabled":true,"eventsExpiration":604800,"eventsListeners":["jboss-logging"],
   "enabledEventTypes":["REGISTER","LOGIN","LOGIN_ERROR","UPDATE_EMAIL","VERIFY_EMAIL","DELETE_ACCOUNT","UPDATE_PROFILE",
   "IDENTITY_PROVIDER_LINK_ACCOUNT","UPDATE_TOTP","REMOVE_TOTP","UPDATE_CREDENTIAL","REMOVE_CREDENTIAL","UPDATE_PASSWORD"]}'

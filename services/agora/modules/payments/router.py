@@ -9,9 +9,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_admin, require_adult_human
+from agora.core.auth import Principal, get_principal, require_adult_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, Forbidden
+from agora.fieldlimits import CODE, ID, NAME
+from agora.modules.staffaudit import api as staffaudit
 
 from . import checkout as co
 from . import inbox, ledger, splits
@@ -36,18 +38,18 @@ class ContributionCheckoutIn(BaseModel):
 class PlanIn(BaseModel):
     mode: Literal["single", "equal", "custom"]
     monthly_amount_minor: int = Field(gt=0, strict=True)
-    payer_user_id: str | None = None
+    payer_user_id: str | None = Field(None, max_length=ID)
     shares_bps: dict[str, int] | None = None
-    name: str = "Monthly contribution"
-    currency: str = "USD"
+    name: str = Field("Monthly contribution", max_length=NAME)
+    currency: str = Field("USD", max_length=CODE)
 
 
 class PlanPatch(BaseModel):
     mode: Literal["single", "equal", "custom"] | None = None
     monthly_amount_minor: int | None = Field(default=None, gt=0, strict=True)
-    payer_user_id: str | None = None
+    payer_user_id: str | None = Field(None, max_length=ID)
     shares_bps: dict[str, int] | None = None
-    name: str | None = None
+    name: str | None = Field(None, max_length=NAME)
     active: bool | None = None
 
 
@@ -236,7 +238,7 @@ async def webhook(provider: Literal["fake", "stripe", "btcpay"], request: Reques
 
 @router.get("/admin/webhooks")
 def list_webhooks(status: Literal["pending", "processed", "ignored", "held", "dead"] = "dead", limit: int = 100,
-                  db: Session = Depends(get_db), p: Principal = Depends(require_admin)) -> list[dict]:
+                  db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)) -> list[dict]:
     """Staff: the webhook inbox, dead letters by default (unknown checkouts, amount mismatches, failures)."""
     from sqlalchemy import select
 
@@ -244,10 +246,12 @@ def list_webhooks(status: Literal["pending", "processed", "ignored", "held", "de
 
     rows = db.execute(select(WebhookInbox).where(WebhookInbox.status == status)
                       .order_by(WebhookInbox.received_at.desc()).limit(min(max(limit, 1), 500))).scalars().all()
+    staffaudit.record(db, p, "payments.webhooks_view", (), ("payments_webhooks", status))
     return [inbox.inbox_dict(r) for r in rows]
 
 
 @router.post("/admin/webhooks/{row_id}/retry")
-def retry_webhook(row_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_admin)) -> dict:
-    """Staff: retry a dead-lettered or held webhook after fixing its cause."""
+def retry_webhook(row_id: str, db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)) -> dict:
+    """Staff: retry a dead-lettered or held webhook after fixing its cause (its credit is applied at most once)."""
+    staffaudit.record(db, p, "payments.webhook_retry", (), ("payments_webhook", row_id))
     return inbox.inbox_dict(inbox.retry_dead(db, row_id))

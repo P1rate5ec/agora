@@ -2,6 +2,7 @@
   "realm": "agora",
   "enabled": true,
   "displayName": "Agora",
+  "loginTheme": "agora",
   "registrationAllowed": true,
   "registrationEmailAsUsername": false,
   "loginWithEmailAllowed": true,
@@ -51,7 +52,8 @@
     "auth": "${SMTP_AUTH:true}",
     "user": "${SMTP_USER}",
     "password": "${SMTP_PASSWORD}",
-    "starttls": "true"
+    "ssl": "${SMTP_SSL:false}",
+    "starttls": "${SMTP_STARTTLS:true}"
   },
   "roles": {
     "realm": [
@@ -338,6 +340,18 @@
         "roles",
         "kc-admin-api"
       ]
+    },
+    {
+      "clientId": "admin-cli",
+      "name": "Admin CLI",
+      "description": "Built-in client, listed so that the import does not create it with its default settings",
+      "enabled": true,
+      "publicClient": true,
+      "protocol": "openid-connect",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false
     }
   ],
   "identityProviders": [

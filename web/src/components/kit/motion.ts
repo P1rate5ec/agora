@@ -46,3 +46,14 @@ export function fadeIn(el: HTMLElement | null | undefined): boolean {
     { duration: 200, easing: "cubic-bezier(0.2, 0, 0, 1)" });
   return true;
 }
+
+/** True when an exit animation can play: motion is not reduced and the Web Animations API exists (every supported
+ * browser; not jsdom, so unit tests see overlays and toasts leave at once). Sheets and toasts check it before they
+ * keep a closing copy on screen. */
+export function canAnimate(): boolean {
+  return typeof window !== "undefined" && typeof Element !== "undefined" && typeof Element.prototype.animate === "function"
+    && !prefersReducedMotion();
+}
+
+/** Exit length for sheets, dialogs and toasts (enter is 250ms; leaving is quicker, as it should feel). */
+export const EXIT_MS = 180;

@@ -1,9 +1,11 @@
 """Missing Piece: reverse matching. A blocker is posted; only matched people are pinged."""
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -17,6 +19,7 @@ from agora.core.notify import notify
 
 from .models import MPPing, MPRequest, MPSettings
 
+log = logging.getLogger("agora.missingpiece")
 DEFAULT_BATCH = 5
 WEEKLY_PING_CAP = 3  # max Missing Piece pings per person per rolling 7 days
 WIDEN_AFTER_HOURS = 72
@@ -34,10 +37,7 @@ def aware(dt: datetime | None) -> datetime | None:
 # ---- lazy cross-module helpers -------------------------------------------------------------
 
 def check_text(*texts: str) -> None:
-    try:
-        from agora.modules.moderation import api as mod
-    except ImportError:
-        return
+    from agora.modules.moderation import api as mod
     for t in texts:
         if not t:
             continue
@@ -47,19 +47,13 @@ def check_text(*texts: str) -> None:
 
 
 def blocked_ids(db: Session, user_id: str) -> set[str]:
-    try:
-        from agora.modules.moderation import api as mod
-        return set(mod.blocked_ids(db, user_id))
-    except ImportError:
-        return set()
+    from agora.modules.moderation import api as mod
+    return set(mod.blocked_ids(db, user_id))
 
 
 def is_blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod
-        return bool(mod.is_blocked(db, a, b))
-    except ImportError:
-        return False
+    from agora.modules.moderation import api as mod
+    return bool(mod.is_blocked(db, a, b))
 
 
 def search_people(db: Session, text: str, exclude: set[str], limit: int) -> list[dict[str, Any]]:
@@ -74,7 +68,13 @@ def search_people(db: Session, text: str, exclude: set[str], limit: int) -> list
     except ImportError:
         return []
     qv = embed_one(text)
-    users = db.execute(select(User.id).where(User.status == "active", User.is_agent.is_(False))).scalars().all()
+    users = set(db.execute(select(User.id).where(User.status == "active", User.is_agent.is_(False))).scalars())
+    try:  # the member's own "appear in search" setting; unreadable means nobody is found (fail closed)
+        from agora.modules.account import api as account
+        users -= account.hidden_from_search_ids(db, users)
+    except Exception:  # noqa: BLE001
+        log.warning("safety_check_failed check=missingpiece_search_opt_out")
+        return []
     scored = []
     for uid in users:
         if uid in exclude:
@@ -291,16 +291,31 @@ def connect_data(db: Session, request_id: str, author_id: str, helper_id: str) -
             "message": f"Re: {req.title}. You offered to help; I'd like to connect." + (f" Your note: {ping.note}" if ping.note else "")}
 
 
+def groups_api():
+    try:
+        from agora.modules.groups import api
+    except ImportError as exc:  # fail closed: nobody joins a group without its own checks
+        raise HTTPException(status_code=503, detail="groups are unavailable; try again later") from exc
+    return api
+
+
 def invite_to_group(db: Session, request_id: str, author_id: str, helper_id: str, group_id: str) -> dict:
     req = _own(db, request_id, author_id)
     _helper_ping(db, req, helper_id)
     groups.require_group_admin(db, group_id, author_id)
     if is_blocked(db, author_id, helper_id):
         raise Forbidden("blocked")
-    groups.add_member(db, group_id, helper_id)
+    gapi = groups_api()
+    from agora.modules.moderation import api as mod
+
+    if mod.is_minor(db, helper_id):  # younger members are never added by someone else: they accept an invite (N2)
+        gapi.check_newcomer(db, group_id, helper_id, author_id)
+        gapi.offer_invite(db, group_id, helper_id, author_id)
+        return {"group_id": group_id, "user_id": helper_id, "status": "invited"}
+    gapi.admit(db, group_id, helper_id, via="added", by_user_id=author_id)
     notify(db, helper_id, "missingpiece.invited", "You were added to a group", req.title,
            {"request_id": req.id, "group_id": group_id})
-    return {"group_id": group_id, "user_id": helper_id}
+    return {"group_id": group_id, "user_id": helper_id, "status": "member"}
 
 
 def close_request(db: Session, request_id: str, author_id: str, helper_id: str | None = None, note: str = "") -> MPRequest:

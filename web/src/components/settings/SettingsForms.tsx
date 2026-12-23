@@ -6,7 +6,7 @@ import type { AiSettings } from "@/lib/api/agents";
 import type { ChannelFlags, NotificationPrefs } from "@/lib/api/notifications";
 import type { Profile, ProfileField } from "@/lib/api/profile";
 import { useApi } from "@/lib/useApi";
-import { isMessageKey, useT, type MessageKey } from "@/lib/i18n";
+import { currentLang, isMessageKey, useT, type MessageKey } from "@/lib/i18n";
 import { Async } from "../ui";
 import { BottomSheet, toast } from "../kit";
 import { SettingsRow } from "./Rows";
@@ -102,25 +102,34 @@ function AiSection({ initial }: { initial: AiSettings }) {
 /** Kinds most members get (notifications are sent with these kinds; others appear once saved). Labels: settings.notif.kind.<kind>. */
 const COMMON_KINDS = [
   "connect_request", "request_accepted", "chat.message", "feed.mention", "feed.follow", "group_invite",
-  "group_join_request", "escrow_funded", "escrow_delivered",
+  "group_join_request", "group_join_approved", "group_interview", "group_interview_decision", "escrow_funded", "escrow_delivered",
 ];
 /** Kinds that belong to a feature module: listed only while that module is on for the member. */
 const KIND_MODULE: Record<string, string> = { escrow_funded: "escrow", escrow_delivered: "escrow" };
-const CHANNELS = ["in_app", "push", "email_digest"] as const;
+const CHANNELS = ["in_app", "push", "email", "email_digest"] as const;
 
-export function NotifSection({ initial, enabled }: { initial: NotificationPrefs; enabled: (module: string) => boolean }) {
+const NEW_FIT = "matching.new_fit";
+
+/** `newFit`: the server offers the notice about new people who fit (its kind is not listed otherwise). */
+export function NotifSection({ initial, enabled, newFit = false }: {
+  initial: NotificationPrefs; enabled: (module: string) => boolean; newFit?: boolean;
+}) {
   const t = useT();
   const [kinds, setKinds] = useState(initial.kinds);
   const [includeBody, setIncludeBody] = useState(initial.push_include_body);
   const [open, setOpen] = useState<string | null>(null);
-  const flag = (k: string, ch: keyof ChannelFlags) => kinds[k]?.[ch] ?? initial.defaults[ch];
+  const flag = (k: string, ch: keyof ChannelFlags) => kinds[k]?.[ch] ?? initial.defaults[ch] ?? false;
+  // "E-mail at once" exists only for the few kinds the API names; the others have the digest.
+  const channels = (k: string) => CHANNELS.filter((ch) => ch !== "email" || !!initial.email_kinds?.includes(k));
   // M70: every change applies at once (optimistic); a refused save puts the old choice back and says so.
   async function apply(nextKinds: NotificationPrefs["kinds"], nextBody: boolean) {
     const before = { kinds, includeBody };
     setKinds(nextKinds);
     setIncludeBody(nextBody);
     try {
-      await notifications.setPrefs({ kinds: nextKinds, push_include_body: nextBody });
+      await notifications.setPrefs({ kinds: nextKinds, push_include_body: nextBody,
+        // The e-mail speaks the language the member uses here, unless they already chose one.
+        ...(initial.language === null ? { language: currentLang() } : {}) });
     } catch {
       setKinds(before.kinds);
       setIncludeBody(before.includeBody);
@@ -130,10 +139,11 @@ export function NotifSection({ initial, enabled }: { initial: NotificationPrefs;
   const setFlag = (k: string, ch: keyof ChannelFlags, v: boolean) => void apply({ ...kinds, [k]: { ...kinds[k], [ch]: v } }, includeBody);
   const label = (k: string) => t(`settings.notif.kind.${k}` as MessageKey);
   const summary = (k: string) => {
-    const on = CHANNELS.filter((ch) => flag(k, ch)).map((ch) => t(`settings.notif.short.${ch}`));
+    const on = channels(k).filter((ch) => flag(k, ch)).map((ch) => t(`settings.notif.short.${ch}`));
     return on.length ? on.join(" · ") : t("settings.notif.off");
   };
-  const list = [...COMMON_KINDS, ...Object.keys(kinds).filter((k) => !COMMON_KINDS.includes(k))]
+  const common = newFit ? [...COMMON_KINDS, NEW_FIT] : COMMON_KINDS;
+  const list = [...common, ...Object.keys(kinds).filter((k) => !common.includes(k) && k !== NEW_FIT)]
     // B2: only kinds with a member-facing label are listed (saved prefs for others are kept, never dropped).
     .filter((k) => isMessageKey(`settings.notif.kind.${k}`))
     .filter((k) => !KIND_MODULE[k] || enabled(KIND_MODULE[k]));
@@ -156,8 +166,9 @@ export function NotifSection({ initial, enabled }: { initial: NotificationPrefs;
       <BottomSheet open={open !== null} onClose={() => setOpen(null)} title={open ? label(open) : ""} width={440}>
         {open && (
           <div className="st-switches">
-            {CHANNELS.map((ch) => (
+            {channels(open).map((ch) => (
               <SwitchRow key={ch} id={`notif-${open}-${ch}`} label={t(`settings.notif.ch.${ch}.full`)} checked={flag(open, ch)}
+                hint={ch !== "email" ? undefined : t(initial.email_opt_out ? "settings.notif.ch.email.optedOut" : "settings.notif.ch.email.hint")}
                 onChange={(e) => setFlag(open, ch, e.target.checked)} />
             ))}
           </div>

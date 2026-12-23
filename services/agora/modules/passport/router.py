@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import CODE, ITEMS, TEXT, Text
 
 from . import allowance, service, signing
 
@@ -22,18 +23,18 @@ class AllowanceIn(BaseModel):
     per_tx_minor: int = Field(ge=0)
     per_day_minor: int = Field(ge=0)
     per_month_minor: int = Field(ge=0)
-    purposes: list[str] = []
-    counterparties: list[str] | None = None
-    currency: str = "CAD"
+    purposes: list[Text] = Field([], max_length=ITEMS)
+    counterparties: list[Text] | None = Field(None, max_length=ITEMS)
+    currency: str = Field("CAD", max_length=CODE)
     enabled: bool = True
 
 
 class TermsIn(BaseModel):
-    offers: list[dict[str, Any]]
+    offers: list[dict[str, Any]] = Field(max_length=ITEMS)
 
 
 class PrefsIn(BaseModel):
-    owner_display: str
+    owner_display: str = Field(max_length=TEXT)
 
 
 class VerifyIn(BaseModel):

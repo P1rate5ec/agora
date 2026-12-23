@@ -57,7 +57,9 @@ S3_KEY = None  # from SECRETS_s3_key
 EMAIL_HOST = "<SMTP_HOST>"
 EMAIL_HOST_USER = "<SMTP_USER>"
 EMAIL_PORT = 587
-EMAIL_USE_TLS = True
+# Port rule shared with Agora's own mail and Keycloak: 465 = implicit TLS, any other port = STARTTLS.
+EMAIL_USE_SSL = EMAIL_PORT == 465
+EMAIL_USE_TLS = not EMAIL_USE_SSL
 
 # --- Registration policy (no self signup; accounts come via OIDC and the Agora Account module) --------------------
 # https://zulip.readthedocs.io/en/latest/production/settings.html

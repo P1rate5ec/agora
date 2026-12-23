@@ -6,8 +6,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, ID, TEXT
+from agora.modules.staffaudit import api as staffaudit
 
 from . import clubs, extras, meeting, scheduler, service
 
@@ -16,7 +18,7 @@ router = APIRouter(prefix="/paperrooms", tags=["paperrooms"])
 
 class CreateRoom(BaseModel):
     identifier: str = Field(min_length=3, max_length=300)
-    audience: str = "mine"
+    audience: str = Field("mine", max_length=CODE)
 
 
 class TranslateIn(BaseModel):
@@ -25,9 +27,9 @@ class TranslateIn(BaseModel):
 
 
 class ClubIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
     name: str = Field(min_length=1, max_length=200)
-    cadence: str = "weekly"
+    cadence: str = Field("weekly", max_length=TEXT)
     duration_min: int = 60
     window_days: int = 3
     wake_start: float = 8.0
@@ -101,7 +103,8 @@ def schedule_now(club_id: str, p: Principal = Depends(require_human), db: Sessio
 
 
 @router.post("/clubs/run-due")
-def run_due(p: Principal = Depends(require_admin), db: Session = Depends(get_db)):
+def run_due(p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)):
+    staffaudit.record(db, p, "paperrooms.run_due", (), ("paperrooms_clubs", None))
     return scheduler.schedule_due_sessions(db, datetime.now(UTC))
 
 

@@ -4,6 +4,7 @@ from agora import jobs
 from agora.core import groups, sideeffects
 from agora.core.ids import utcnow
 from agora.core.models import GroupMember
+from agora.core.sideeffects import drain as drain_side_effects
 from agora.modules.moderation.models import Block
 from agora.modules.reconcile import service
 from tests.conftest import auth
@@ -12,6 +13,7 @@ from tests.conftest import auth
 def _group(db, make_user):
     a, b, c = make_user("A"), make_user("B"), make_user("C")
     g = groups.create_group(db, "G", a.id, [b.id, c.id])
+    drain_side_effects(db)  # the channel is made after commit (Kimi M5)
     db.commit()
     return g, a, b, c
 

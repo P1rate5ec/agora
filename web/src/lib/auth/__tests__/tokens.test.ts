@@ -89,6 +89,14 @@ describe("token refresh (audit H7)", () => {
     expect(isSessionExpired()).toBe(false);
   });
 
+  it.each([429, 502])("keeps the session when the sign-in server is busy (%i)", async (status) => {
+    setTokenFetch(vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "temporarily_unavailable" }), { status })));
+    setSession(oidc({ expiresAt: Date.now() + 10_000 }));
+    expect((await freshSession())?.accessToken).toBe("at-old");
+    expect(isSessionExpired()).toBe(false);
+    expect(getSession()?.refreshToken).toBeTruthy();
+  });
+
   it("ends the session, saves the return path and keeps the screen mounted when Keycloak refuses", async () => {
     setTokenFetch(vi.fn().mockResolvedValue(new Response(JSON.stringify({ error: "invalid_grant" }), { status: 400 })));
     setSession(oidc({ expiresAt: Date.now() + 10_000 }));

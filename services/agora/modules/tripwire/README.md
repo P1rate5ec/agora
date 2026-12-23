@@ -4,7 +4,7 @@ Deterministic incident controls. No LLM anywhere in this module. Nothing here ba
 changes firewalls. Operator procedure: `docs/security/INCIDENT_PLAYBOOK.md`; deception design: `docs/security/DECEPTION.md`.
 
 ## Kill switches
-Names (exact): `agents`, `execution`, `exports`, `payments`, `agent_grants`. Unknown names raise `ValueError`.
+Names (exact): `agents`, `execution`, `exports`, `payments`, `agent_grants`, `signups` (nobody new is admitted; members are unaffected; `account/admission.py`). Unknown names raise `ValueError`.
 A switch is on if listed in env `AGORA_KILL_SWITCHES` (comma-separated; break-glass, read on every call, works
 when the DB is unreachable) or its `tripwire_switches` row is on. Missing row = off. If the DB query fails and the
 env does not force it, the switch reads as off (logged); use the env var for outage-proof pauses.

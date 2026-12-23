@@ -58,7 +58,9 @@ def test_entry_sealed_and_shared_e2e(client, make_user, connected):
     proof = client.get(f"/v1/vault/entries/{eid}/proof", headers=auth(owner)).json()
     from agora.modules.seal.verify import verify_bundle
 
-    assert verify_bundle(proof, content=b"secret hypothesis")["ok"]
+    salt = protocol.b64d(protocol.decrypt_meta(body["encrypted_meta"], k)["commit_salt"])
+    assert verify_bundle(proof, sha256_hex=protocol.commitment(b"secret hypothesis", salt))["ok"]
+    assert not verify_bundle(proof, content=b"secret hypothesis")["ok"]  # the plain hash proves nothing any more
 
     # key lookup and share require a connection
     assert client.get(f"/v1/vault/keys/{friend.id}", headers=auth(owner)).status_code == 404
@@ -89,7 +91,8 @@ def test_share_expires(db, client, make_user, connected):
     owner, friend, _okey, _fkey, opub, fpub = _setup(client, make_user)
     connected.add(frozenset((owner.id, friend.id)))
     body, k = protocol.encrypt_entry(b"x", opub)
-    e = service.create_entry(db, owner.id, body["ciphertext"], body["nonce"], body["owner_wrapped_key"], body["sha256"])
+    e = service.create_entry(db, owner.id, body["ciphertext"], body["nonce"], body["owner_wrapped_key"], body["sha256"],
+                             encrypted_meta=body["encrypted_meta"])
     s = service.create_share(db, e, friend.id, protocol.wrap_key(k, fpub), None, 1)
     s.expires_at = utcnow() - timedelta(minutes=1)
     db.commit()
@@ -105,7 +108,8 @@ def test_blocked_cannot_share(db, client, make_user, connected, monkeypatch):
 
     monkeypatch.setattr(mod_api, "is_blocked", lambda db, a, b: True)
     body, k = protocol.encrypt_entry(b"x", opub)
-    e = service.create_entry(db, owner.id, body["ciphertext"], body["nonce"], body["owner_wrapped_key"], body["sha256"])
+    e = service.create_entry(db, owner.id, body["ciphertext"], body["nonce"], body["owner_wrapped_key"], body["sha256"],
+                             encrypted_meta=body["encrypted_meta"])
     with pytest.raises(PermissionError):
         service.create_share(db, e, friend.id, protocol.wrap_key(k, fpub), None, 1)
 
@@ -114,7 +118,8 @@ def test_export_and_delete(db, client, make_user, connected):
     owner, friend, _okey, _fkey, opub, fpub = _setup(client, make_user)
     connected.add(frozenset((owner.id, friend.id)))
     body, k = protocol.encrypt_entry(b"x", opub)
-    e = service.create_entry(db, owner.id, body["ciphertext"], body["nonce"], body["owner_wrapped_key"], body["sha256"])
+    e = service.create_entry(db, owner.id, body["ciphertext"], body["nonce"], body["owner_wrapped_key"], body["sha256"],
+                             encrypted_meta=body["encrypted_meta"])
     service.create_share(db, e, friend.id, protocol.wrap_key(k, fpub), None, 1)
     from agora.modules.vault import api
 

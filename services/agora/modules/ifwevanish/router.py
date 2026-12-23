@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_adult_human
 from agora.core.db import get_db
+from agora.fieldlimits import BLOB, CODE, HASH, ID, ITEMS, LINE, Text
 
 from . import service
 
@@ -28,27 +29,27 @@ DB = Annotated[Session, Depends(get_db)]
 
 class DepositIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
-    artifact_sha256: str
-    key_b64: str
+    artifact_sha256: str = Field(max_length=HASH)
+    key_b64: str = Field(max_length=BLOB)
     ciphertext_location: dict = Field(default_factory=dict)
-    release_agents: list[str] = Field(min_length=2)
+    release_agents: list[Text] = Field(min_length=2, max_length=ITEMS)
     k: int = 2
-    arbiter_id: str | None = None
+    arbiter_id: str | None = Field(None, max_length=ID)
     heartbeat_days: int = 30
     challenge_days: int = 14
 
 
 class BeneficiaryIn(BaseModel):
-    user_id: str
-    licence_ref: str = ""
+    user_id: str = Field(max_length=ID)
+    licence_ref: str = Field("", max_length=CODE)
     active_until: datetime | None = None
 
 
 class HeartbeatIn(BaseModel):
-    sha256: str | None = None
-    key_b64: str | None = None
+    sha256: str | None = Field(None, max_length=HASH)
+    key_b64: str | None = Field(None, max_length=BLOB)
     ciphertext_location: dict | None = None
-    note: str = ""
+    note: str = Field("", max_length=LINE)
 
 
 class EvidenceIn(BaseModel):

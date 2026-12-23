@@ -12,11 +12,11 @@ from agora.core.auth import (
     get_principal,
     require_human,
     require_member_human,
-    require_moderator,
     require_recent_auth,
 )
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
+from agora.modules.staffaudit import api as staffaudit
 from agora.modules.tripwire.api import exports_open
 
 from . import awards, rules, service
@@ -120,9 +120,12 @@ def award_visibility(award_id: str, body: VisibleIn, p: Principal = Depends(requ
 
 
 @router.post("/awards/{award_id}/revoke")
-def revoke_award(award_id: str, body: ReasonIn, p: Principal = Depends(require_moderator),
+def revoke_award(award_id: str, body: ReasonIn, p: Principal = Depends(staffaudit.staff_human),
                  db: Session = Depends(get_db)) -> dict:
-    return awards.revoke(db, award_id, body.reason)
+    out = awards.revoke(db, award_id, body.reason)
+    staffaudit.record(db, p, "reputation.award_revoke", [out["receiver_id"], out["giver_id"]],
+                      ("reputation_award", award_id), body.reason)
+    return out
 
 
 @router.post("/groups/{group_id}/recognition")
@@ -141,35 +144,39 @@ def get_group_recognition(group_id: str, p: Principal = Depends(get_principal), 
 # ---- staff ------------------------------------------------------------------------------------------------
 
 @router.get("/admin/users/{user_id}/credits")
-def admin_credits(user_id: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> list[dict]:
+def admin_credits(user_id: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
+    staffaudit.record(db, p, "reputation.credits_view", [user_id], ("user", user_id))
     return service.recent_credits(db, user_id, limit=200)
 
 
 @router.post("/admin/credits/{credit_id}/reverse")
-def admin_reverse(credit_id: str, body: ReasonIn, p: Principal = Depends(require_moderator),
+def admin_reverse(credit_id: str, body: ReasonIn, p: Principal = Depends(staffaudit.staff_human),
                   db: Session = Depends(get_db)) -> dict:
     row = service.reverse(db, credit_id, body.reason or "reversed by a moderator")
     if row is None:
         raise NotFound("no live credit with that id")
     service.reset_peak(db, row.user_id)
+    staffaudit.record(db, p, "reputation.credit_reverse", [row.user_id], ("reputation_credit", credit_id), body.reason)
     return service.credit_view(row)
 
 
 @router.post("/admin/users/{user_id}/review")
-def admin_review(user_id: str, body: FlagIn, p: Principal = Depends(require_moderator),
+def admin_review(user_id: str, body: FlagIn, p: Principal = Depends(staffaudit.staff_human),
                  db: Session = Depends(get_db)) -> dict:
     row = service.settings_row(db, user_id, create=True)
     assert row is not None
     row.under_review = body.value
     db.flush()
+    staffaudit.record(db, p, "reputation.under_review_" + ("on" if body.value else "off"), [user_id], ("user", user_id))
     return service.settings_view(db, user_id)
 
 
 @router.post("/admin/users/{user_id}/bombadil-nod")
-def admin_nod(user_id: str, body: FlagIn, p: Principal = Depends(require_moderator),
+def admin_nod(user_id: str, body: FlagIn, p: Principal = Depends(staffaudit.staff_human),
               db: Session = Depends(get_db)) -> dict:
     row = service.settings_row(db, user_id, create=True)
     assert row is not None
     row.bombadil_nod = body.value
     db.flush()
+    staffaudit.record(db, p, "reputation.nod_" + ("on" if body.value else "off"), [user_id], ("user", user_id))
     return service.rank(db, user_id)

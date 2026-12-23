@@ -155,9 +155,15 @@ def test_allow_action_window(db, monkeypatch):
     assert api.allow_action(db, "u", "x", 2, 60)
 
 
-def test_policy_public_and_api_report_export_and_delete(client, db, make_user):
+def test_policy_public_and_api_report_export_and_delete(client, db, make_user, monkeypatch):
     p = client.get("/v1/moderation/policy").json()
-    assert p["minimum_age"] == 13 and p["contact_email"]
+    assert p["minimum_age"] == 18
+    # No safety address set: clients get none (never a made-up one) and the contact page instead.
+    assert p["contact_email"] == "" and p["contact_page"].endswith("/contact")
+    monkeypatch.setenv("AGORA_SAFETY_CONTACT_EMAIL", "help@example.org")
+    assert client.get("/v1/moderation/policy").json()["contact_email"] == "help@example.org"
+    monkeypatch.setenv("AGORA_SAFETY_CONTACT_EMAIL", "ask the desk")
+    assert client.get("/v1/moderation/policy").json()["contact_email"] == ""
     a, b = make_user(), make_user()
     rid = api.report(db, a.id, "group", "g1", "spam", "bad group")
     api.report(db, b.id, "user", a.id, "spam")

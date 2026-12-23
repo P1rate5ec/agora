@@ -96,11 +96,16 @@ def start_purchase(db: Session, listing_id: str, buyer_id: str) -> LtpPurchase:
         raise BadRequest("you cannot buy your own listing")
     try:
         from agora.modules.moderation import api as moderation
-
-        if moderation.is_blocked(db, buyer_id, listing.seller_id):
-            raise Forbidden("you cannot buy from this seller")
-    except ImportError:
-        pass
+    except ImportError as exc:  # the block check cannot run: refuse rather than ignore blocks
+        raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
+    if moderation.is_blocked(db, buyer_id, listing.seller_id):
+        raise Forbidden("you cannot buy from this seller")
+    # a second tap returns the purchase already waiting for the seller instead of opening (and announcing) another
+    open_one = db.execute(select(LtpPurchase).where(LtpPurchase.listing_id == listing.id,
+                                                    LtpPurchase.buyer_id == buyer_id,
+                                                    LtpPurchase.state == "awaiting_deposit")).scalars().first()
+    if open_one is not None:
+        return open_one
     p = LtpPurchase(listing_id=listing.id, buyer_id=buyer_id, seller_id=listing.seller_id)
     db.add(p)
     db.flush()

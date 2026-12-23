@@ -56,7 +56,8 @@ def test_post_without_explicit_public_visibility_is_hidden(client, db, make_user
     assert sid not in {r["id"] for r in _search(client, me, "kelp", "posts")["results"]}
 
 
-def test_younger_authors_posts_hidden_from_adult_strangers(client, db, make_user, social):
+def test_younger_authors_posts_hidden_from_adult_strangers(client, db, make_user, social, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     adult, teen = make_user("Grown"), make_user("Tess", adult_confirmed=False, age_checked=True)
     peer = make_user("Peer", adult_confirmed=False, age_checked=True)
     sid = social.post_status(teen.mastodon_account_id, "my kelp science fair project")

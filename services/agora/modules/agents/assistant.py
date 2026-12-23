@@ -23,6 +23,14 @@ def get_assistant(db: Session, group_id: str) -> Agent | None:
     return db.execute(select(Agent).where(Agent.group_id == group_id, Agent.kind == "group_assistant")).scalar_one_or_none()
 
 
+def _groups_api():
+    try:
+        from agora.modules.groups import api
+    except ImportError as exc:  # fail closed: nothing joins a group without its own checks
+        raise Forbidden("the group assistant is unavailable right now") from exc
+    return api
+
+
 def set_assistant(db: Session, group_id: str, actor_id: str, enabled: bool) -> dict:
     group = core_groups.get_group(db, group_id)
     core_groups.require_group_admin(db, group_id, actor_id)
@@ -33,7 +41,8 @@ def set_assistant(db: Session, group_id: str, actor_id: str, enabled: bool) -> d
         if agent is None:
             agent = rt.create_agent(db, "group_assistant", "Group Assistant", owner_user_id=None, group_id=group_id)
         agent.enabled = True
-        core_groups.add_member(db, group_id, agent.user_id)
+        db.flush()
+        _groups_api().admit(db, group_id, agent.user_id, via="system", by_user_id=actor_id)
     elif agent is not None:
         agent.enabled = False
         core_groups.remove_member(db, group_id, agent.user_id)
@@ -157,12 +166,9 @@ def run_command(db: Session, group_id: str, text: str, asker_id: str, topic: str
 
 def deliver(db: Session, group: Group, agent: Agent, asker_id: str, topic: str | None, text: str) -> str:
     """Post per policy: "post" -> in the topic; "read" -> DM to the asker only. Returns "posted" | "dm" | "none"."""
-    try:
-        from agora.modules.moderation import api as moderation_api
+    from agora.modules.moderation import api as moderation_api
 
-        allowed, _reasons = moderation_api.check_text(text)
-    except Exception:  # noqa: BLE001 - moderation not built yet
-        allowed = True
+    allowed, _reasons = moderation_api.check_text(text)
     if not allowed:
         rt.audit(db, agent, "assistant.withheld", actor_id=asker_id, group_id=group.id)
         text = "My reply was withheld by the content filter."

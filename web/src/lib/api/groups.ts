@@ -96,6 +96,11 @@ export const groups = {
   update: (groupId: string, body: { name?: string; description?: string; max_members?: number; visibility?: GroupVisibility }) =>
     http.patch<Group>(`/groups/${enc(groupId)}`, body),
   removeMember: (groupId: string, userId: string) => http.del<unknown>(`/groups/${enc(groupId)}/members/${enc(userId)}`),
+  /** Admin: make a member an admin, or an admin a member again. The API keeps at least one admin (409). */
+  setRole: (groupId: string, userId: string, role: "admin" | "member") =>
+    http.put<{ user_id: string; role: "admin" | "member" }>(`/groups/${enc(groupId)}/members/${enc(userId)}/role`, { role }),
+  /** Admin: close the group for good. Members keep what they wrote; nobody can post or join any more. */
+  archive: (groupId: string) => http.post<Group>(`/groups/${enc(groupId)}/archive`),
 
   // Invite links, previews, states, bans and the public directory (Kimi M10, plan Phase 2 items 5 and 6).
   createLink: (groupId: string, body: { max_uses: number; expires_in_hours: number }) =>

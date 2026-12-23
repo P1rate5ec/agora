@@ -10,6 +10,7 @@ from agora.core.auth import Principal, get_principal, require_human, require_mem
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
+from agora.fieldlimits import ID
 from agora.modules.account.api import require_member
 
 from . import ladder, service, views
@@ -22,7 +23,7 @@ class EscalateIn(BaseModel):
     question: str = Field(min_length=1, max_length=8000)
     context_kind: str = Field(default="other", max_length=64)
     context_id: str | None = Field(default=None, max_length=128)
-    group_id: str | None = None
+    group_id: str | None = Field(None, max_length=ID)
     max_price_minor: int = Field(default=0, ge=0)
     deadline_minutes: int | None = Field(default=None, ge=5, le=60 * 24 * 14)
     confidential: bool = True

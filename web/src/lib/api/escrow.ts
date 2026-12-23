@@ -1,5 +1,6 @@
 // Matches services/agora/modules/escrow/router.py (deals, Deal Card, named arbiter). Sandbox: no money moves.
 import { http } from "./http";
+import type { EscrowDisputeDetail } from "./staffEscrow";
 
 export interface Milestone {
   id: string;
@@ -90,6 +91,8 @@ const d = (id: string) => `/escrow/deals/${e(id)}`;
 export const escrow = {
   list: () => http.get<(Pick<Deal, "id" | "title" | "state" | "total_minor" | "currency" | "rail" | "buyer_id" | "seller_id"> & { your_role?: string })[]>("/escrow/deals"),
   get: (id: string) => http.get<Deal>(d(id)),
+  /** Open disputes staff named you to decide. */
+  mediatorCases: () => http.get<EscrowDisputeDetail[]>("/escrow/disputes/mine"),
   create: (body: DealIn) => http.post<Deal>("/escrow/deals", body),
   audit: (id: string) => http.get<{ action: string; from: string; to: string; actor_id: string; at?: string }[]>(`${d(id)}/audit`),
   propose: (id: string) => http.post<Deal>(`${d(id)}/propose`),

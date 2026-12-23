@@ -112,6 +112,15 @@ def apply_event(db: Session, ev: WebhookInbox) -> str | None:
     return c.status
 
 
+def _provider_hold(db: Session, c: Checkout) -> str | None:
+    """Reconciliation asked the provider and found the payment disputed or returned (staff decide): a paid webhook that
+    turns up later was sent before that and must not credit it."""
+    return db.execute(select(WebhookInbox.result).where(
+        WebhookInbox.provider == c.provider, WebhookInbox.checkout_id == c.id, WebhookInbox.raw_type == "reconcile",
+        WebhookInbox.kind == "paid", WebhookInbox.status == "held",
+        WebhookInbox.result.in_(("disputed", "refunded_at_provider"))).limit(1)).scalar_one_or_none()
+
+
 def _mark_paid(db: Session, c: Checkout, ev: WebhookInbox) -> str:
     # Trust only our stored amount (SEC-001). A provider-reported amount that differs (underpayment, overpayment) or
     # another currency is not credited: the inbox holds the event for staff review (status "held").
@@ -122,6 +131,9 @@ def _mark_paid(db: Session, c: Checkout, ev: WebhookInbox) -> str:
     if ev.currency and ev.currency.upper() != c.currency.upper():
         log.warning("payments webhook currency mismatch for checkout %s; not credited", c.id)
         return "currency_mismatch"
+    if c.status != "paid" and ev.raw_type != "reconcile" and (hold := _provider_hold(db, c)):
+        log.warning("payments webhook for checkout %s: reconciliation found it %s; not credited", c.id, hold)
+        return hold
     if c.status == "refunded":
         return "refunded"  # a late/duplicate "paid" after the refund: already credited and debited once
     if amount > 0:

@@ -10,6 +10,8 @@ import 'features_client.dart';
 import 'launch_features.dart';
 import 'vault_screen.dart';
 import '../widgets/agora_glyph.dart';
+import '../widgets/errors.dart';
+import '../widgets/parts.dart';
 
 /// Entry list for the phone-first tools. Only tools whose module GET /v1/features lists are shown (third-pass N3:
 /// non-core features are switched off on the server at launch), each with its release-state label
@@ -65,7 +67,7 @@ class CollisionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AgoraScope.of(context).features;
-    return SizedBox(height: 170, child: AgoraLoader<Collision>(
+    return ConstrainedBox(constraints: const BoxConstraints(minHeight: 170), child: AgoraLoader<Collision>(
       load: c.collision,
       builder: (context, col, reload) => Card(margin: const EdgeInsets.all(12), child: Padding(
         padding: const EdgeInsets.all(12),
@@ -116,7 +118,7 @@ class _OverMyShoulderScreenState extends State<OverMyShoulderScreen> {
       // switching cameras is in Jitsi's own UI.
       if (mounted) await openJitsi(context, s.url);
     } catch (e) {
-      if (mounted) showAgoraSnack(context, 'Failed: $e');
+      if (mounted) showAgoraError(context, e);
     }
   }
 
@@ -134,7 +136,7 @@ class _OverMyShoulderScreenState extends State<OverMyShoulderScreen> {
               await c.setOnCall(v ? 120 : 0);
               setState(() => _onCall = v);
             } catch (e) {
-              if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+              if (context.mounted) showAgoraError(context, e);
             }
           }),
         const Divider(),
@@ -151,7 +153,7 @@ class _OverMyShoulderScreenState extends State<OverMyShoulderScreen> {
             }
             setState(() => _reload++);
           } catch (e) {
-            if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+            if (context.mounted) showAgoraError(context, e);
           }
         }, child: const Text('Request help')),
         const SizedBox(height: 16),
@@ -161,24 +163,23 @@ class _OverMyShoulderScreenState extends State<OverMyShoulderScreen> {
           builder: (context, data, reload) {
             final (mine, pings) = data;
             return ListView(children: [
-              for (final r in pings) ListTile(
-                leading: const AgoraGlyph('report'),
+              for (final r in pings) ActionRow(
+                leading: const AgoraGlyph('aid'),
                 title: Text('${r.instrument}: ${r.problem}'),
                 subtitle: Text('Asked for help · ${r.pingStatus ?? r.state}'),
-                trailing: r.pingStatus == 'accepted' || r.youAreHelper
-                  ? TextButton(child: const Text('Join video'), onPressed: () => _join(() => c.helpSession(r.id)))
-                  : Row(mainAxisSize: MainAxisSize.min, children: [
+                actions: r.pingStatus == 'accepted' || r.youAreHelper
+                  ? [TextButton(child: const Text('Join video'), onPressed: () => _join(() => c.helpSession(r.id)))]
+                  : [
                       IconButton(tooltip: 'Decline', icon: const Icon(Icons.close),
                         onPressed: () async { await c.declineHelp(r.id); await reload(); }),
                       IconButton(tooltip: 'Help now', icon: const Icon(Icons.videocam),
                         onPressed: () => _join(() => c.acceptHelp(r.id))),
-                    ])),
-              for (final r in mine) ListTile(
+                    ]),
+              for (final r in mine) ActionRow(
                 title: Text('${r.instrument}: ${r.problem}'),
                 subtitle: Text('Your request · ${r.state}'),
-                trailing: r.state == 'matched'
-                  ? TextButton(child: const Text('Join video'), onPressed: () => _join(() => c.helpSession(r.id)))
-                  : null),
+                actions: [if (r.state == 'matched') TextButton(child: const Text('Join video'),
+                  onPressed: () => _join(() => c.helpSession(r.id)))]),
             ]);
           })),
       ]));
@@ -226,7 +227,7 @@ Future<void> askSecondOpinion(BuildContext context, {String contextKind = 'other
       contextKind: contextKind, contextId: contextId, groupId: groupId);
     if (context.mounted) showAgoraSnack(context, 'Asked. You will be notified when someone answers.');
   } catch (e) {
-    if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+    if (context.mounted) showAgoraError(context, e);
   }
 }
 
@@ -250,7 +251,7 @@ class MissingPieceInboxScreen extends StatelessWidget {
                 if (p.skills.isNotEmpty) Text('Needs: ${p.skills.join(', ')}'),
                 if (p.why.isNotEmpty) Text('Why you: ${p.why}', style: Theme.of(context).textTheme.bodySmall),
                 if (p.myStatus != 'pinged') Text('You answered: ${p.myStatus}')
-                else Row(children: [
+                else Wrap(spacing: 8, children: [
                   TextButton(child: const Text('Not for me'), onPressed: () async {
                     await c.respondMissingPiece(p.requestId, 'decline');
                     await reload();
@@ -319,7 +320,7 @@ class _ColdReadScreenState extends State<ColdReadScreen> {
         if (_left <= 0) t.cancel();
       });
     } catch (e) {
-      if (mounted) showAgoraSnack(context, 'Failed: $e');
+      if (mounted) showAgoraError(context, e);
     }
   }
 
@@ -355,7 +356,7 @@ class _ColdReadScreenState extends State<ColdReadScreen> {
                 matters: _ans['matters']!.text, confused: _ans['confused']!.text);
               if (context.mounted) Navigator.pop(context);
             } catch (e) {
-              if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+              if (context.mounted) showAgoraError(context, e);
             }
           }, child: const Text('Send')),
         ],
@@ -396,7 +397,7 @@ class FrontDeskScreen extends StatelessWidget {
                   try {
                     await c.answerDeskQuestion(d.id, q.id, text);
                   } catch (e) {
-                    if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+                    if (context.mounted) showAgoraError(context, e);
                   }
                   await reload();
                 }),

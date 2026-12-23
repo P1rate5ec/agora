@@ -13,6 +13,7 @@ from agora.core.auth import Principal, get_principal, is_recent_auth, reauth_det
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.core.ids import utcnow
+from agora.fieldlimits import BLOB, ID
 
 from . import keys, service
 from .models import VaultAccess, VaultEntry, VaultKey, VaultShare
@@ -35,18 +36,19 @@ class VerifyIn(BaseModel):
 
 
 class EntryIn(BaseModel):
-    ciphertext: str
+    ciphertext: str = Field(max_length=BLOB)
     nonce: str = Field(max_length=32)
     owner_wrapped_key: dict
     sha256: str = Field(min_length=64, max_length=64)  # the content commitment, per commit_alg
-    # "hmac-sha256-salted/v2" (current clients) or "sha256" (legacy unkeyed hash, still accepted; flagged legacy)
-    commit_alg: str = Field(default="sha256", max_length=40)
+    # "hmac-sha256-salted/v2" (default). "sha256" (legacy unkeyed hash) is refused for NEW entries unless the
+    # operator opened a compatibility window (AGORA_VAULT_ALLOW_LEGACY_COMMITMENT=1); old entries stay readable.
+    commit_alg: str = Field(default=service.COMMIT_V2, max_length=40)
     kind: str = Field(default="idea", max_length=32)
     encrypted_meta: dict | None = None
 
 
 class ShareIn(BaseModel):
-    recipient_id: str
+    recipient_id: str = Field(max_length=ID)
     wrapped_key: dict
     expires_at: datetime | None = None
     expires_in_hours: int | None = Field(default=None, ge=1, le=24 * 90)

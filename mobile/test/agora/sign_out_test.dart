@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/app.dart';
+import 'package:zulip/agora/api/agora_models.dart' show ChatSession;
+import 'package:zulip/agora/api/account_controls.dart';
 import 'package:zulip/agora/auth/device_wipe.dart';
 import 'package:zulip/agora/auth/token_store.dart';
 import 'package:zulip/agora/push/push.dart';
@@ -75,7 +77,7 @@ void main() {
   }
 
   Future<void> tapSignOut(WidgetTester tester, String key, {bool removeKey = false}) async {
-    await tester.ensureVisible(find.byKey(Key(key)));
+    await tester.scrollUntilVisible(find.byKey(Key(key)), 200);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(Key(key)));
     await tester.pumpAndSettle();
@@ -90,6 +92,8 @@ void main() {
 
   testWidgets('sign out asks first; cancel changes nothing', (tester) async {
     await tester.pumpWidget(_settings(s));
+    await tester.scrollUntilVisible(find.byKey(const Key('sign-out')), 200);
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sign-out')));
     await tester.pumpAndSettle();
     expect(find.text(signOutKeepsKeyText), findsOneWidget);
@@ -117,7 +121,7 @@ void main() {
 
   testWidgets('sign out everywhere warns about backups, ends server sessions first, then wipes', (tester) async {
     await tester.pumpWidget(_settings(s));
-    await tester.ensureVisible(find.byKey(const Key('sign-out-everywhere')));
+    await tester.scrollUntilVisible(find.byKey(const Key('sign-out-everywhere')), 200);
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('sign-out-everywhere')));
     await tester.pumpAndSettle();
@@ -138,11 +142,41 @@ void main() {
     checkWiped();
   });
 
+  testWidgets('sign out everywhere shows what the server could not end, in its words', (tester) async {
+    fake.on('POST /v1/security/sign-out-everywhere', {'ended': 3, 'complete': false,
+      'message': 'Signed out on this device. Not everything could be ended yet:',
+      'still_open': ['Chat on a device that is already signed in may keep working for now.']});
+    await tester.pumpWidget(_settings(s));
+    await tapSignOut(tester, 'sign-out-everywhere');
+    checkWiped();
+    expect(find.text('Not everything is signed out yet'), findsOneWidget);
+    expect(find.text('Signed out on this device. Not everything could be ended yet:'), findsOneWidget);
+    expect(find.text('Chat on a device that is already signed in may keep working for now.'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('sign-out-result')), findsNothing);
+  });
+
+  testWidgets('sign out everywhere claims everything only when the server says so', (tester) async {
+    fake.on('POST /v1/security/sign-out-everywhere', {'ended': 3, 'complete': true, 'still_open': <String>[],
+      'message': 'Signed out everywhere. Sign in again to keep using Agora.'});
+    await tester.pumpWidget(_settings(s));
+    await tapSignOut(tester, 'sign-out-everywhere');
+    expect(find.text('Signed out everywhere. Sign in again to keep using Agora.'), findsOneWidget);
+  });
+
+  testWidgets('sign out everywhere claims nothing when the server does not say', (tester) async {
+    await tester.pumpWidget(_settings(s)); // {ended: 3} only
+    await tapSignOut(tester, 'sign-out-everywhere');
+    expect(find.text('Signed out on this phone'), findsOneWidget);
+    expect(find.text(SignOutResult.unknown), findsOneWidget);
+  });
+
   testWidgets('sign out everywhere failing changes nothing, so the member can retry', (tester) async {
     fake.on('POST /v1/security/sign-out-everywhere', http.Response('{"detail":"down"}', 503));
     await tester.pumpWidget(_settings(s));
     await tapSignOut(tester, 'sign-out-everywhere', removeKey: true);
-    expect(find.textContaining('Could not sign out everywhere'), findsOneWidget);
+    expect(find.textContaining("Couldn't sign out everywhere"), findsOneWidget);
     check(store.values.keys).contains(VaultKeys.key);
     check(fake.chat.signOuts).equals(0);
     check(await s.tokens.accessToken()).equals('dev:alice');
@@ -251,4 +285,16 @@ void main() {
 class _FailingChat implements ChatSessions {
   @override
   Future<void> signOutAll() async => throw StateError('chat store unavailable');
+
+  @override
+  Future<bool> hasAccount() async => true;
+
+  @override
+  final ValueNotifier<int> lost = ValueNotifier(0);
+
+  @override
+  Future<void> add(ChatSession session) async {}
+
+  @override
+  Future<bool> openConversation(String conversationId, {String? topic, int? messageId}) async => false;
 }

@@ -13,9 +13,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_admin, require_human
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden
+from agora.fieldlimits import CODE, HASH, ID, ITEMS, LINE, NAME, TEXT
+from agora.modules.staffaudit import api as staffaudit
 
 from . import ownserver, service
 from .installs import InstallsIn
@@ -32,33 +34,33 @@ def _off() -> JSONResponse:
 
 
 class Declaration(BaseModel):
-    administrator: str = Field(description="Who administers the machine (a person, team or IT office)")
-    policy_reference: str = ""
+    administrator: str = Field(description='Who administers the machine (a person, team or IT office)', max_length=TEXT)
+    policy_reference: str = Field("", max_length=TEXT)
     attested_environment: bool = False
-    attestation_note: str = ""
+    attestation_note: str = Field("", max_length=LINE)
 
 
 class AdminKeyIn(BaseModel):
-    user_id: str
-    public_key: str
+    user_id: str = Field(max_length=ID)
+    public_key: str = Field(max_length=HASH)
 
 
 class EnrolIn(InstallsIn):
-    template: str = "mix"
+    template: str = Field("mix", max_length=CODE)
     declaration: Declaration
-    admin_keys: list[AdminKeyIn]
+    admin_keys: list[AdminKeyIn] = Field(max_length=ITEMS)
     encrypted_volume: bool = False
     platform_fee: bool = False
 
 
 class EnrolProof(BaseModel):
-    token: str
-    machine_public_key: str
-    proof: str
+    token: str = Field(max_length=HASH)
+    machine_public_key: str = Field(max_length=HASH)
+    proof: str = Field(max_length=HASH)
 
 
 class DeviceIn(BaseModel):
-    label: str = "device"
+    label: str = Field("device", max_length=NAME)
 
 
 def _base_url(request: Request) -> str:
@@ -147,5 +149,6 @@ def remove_device(workspace_id: str, device_id: str, db: Session = Depends(get_d
 
 
 @router.post("/mesh/policy/sync")
-def sync_policy(db: Session = Depends(get_db), p: Principal = Depends(require_admin)):
+def sync_policy(db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)):
+    staffaudit.record(db, p, "workspaces.mesh_policy_sync", (), ("workspaces_mesh", None))
     return {"policy": ownserver.sync_policy(db)}

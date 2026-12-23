@@ -24,7 +24,7 @@ AgoraTab tabForNotificationKind(String? kind) {
 /// A tapped Agora push, as delivered by our relay
 /// (`services/agora/modules/notifications`: title + `kind` + `item_id`).
 class PushTap {
-  const PushTap({this.kind, this.itemId, this.explicitTab});
+  const PushTap({this.kind, this.itemId, this.explicitTab, this.conversationId, this.topic, this.messageId});
 
   factory PushTap.fromData(Map<String, Object?> data) =>
     PushTap(kind: data['kind'] as String?, itemId: data['item_id'] as String?);
@@ -33,6 +33,11 @@ class PushTap {
   final String? itemId;
   /// Set for in-app navigation; pushes derive the tab from [kind].
   final AgoraTab? explicitTab;
+
+  /// The chat to open once the Chats tab shows (in-app navigation; a push carries only [itemId]).
+  final String? conversationId;
+  final String? topic;
+  final int? messageId;
 
   AgoraTab get tab => explicitTab ?? tabForNotificationKind(kind);
 }
@@ -155,6 +160,11 @@ class PushService {
 
   /// In-app navigation to a tab (e.g. "Open chat" after accepting a request).
   void openTab(AgoraTab tab) => lastTap.value = PushTap(kind: 'app.open', explicitTab: tab);
+
+  /// Opens one chat in the Chats tab; just the tab when [conversationId] is null (the chat is not open yet).
+  void openChat(String? conversationId, {String? topic, int? messageId}) => lastTap.value = PushTap(
+    kind: 'app.open', explicitTab: AgoraTab.chats, conversationId: conversationId, topic: topic,
+    messageId: messageId);
 
   /// Call before signing out (needs the still-valid access token). Unregisters this
   /// device from the server (the token registered this session, else the current

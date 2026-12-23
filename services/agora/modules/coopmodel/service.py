@@ -187,8 +187,10 @@ def h_admit_member(db: Session, p: dict[str, Any]) -> dict[str, Any]:
     m = db.get(CMMember, str(p["payload"].get("member_id")))
     if m is None or m.coop_id != coop.id or m.status != "pending":
         raise BadRequest("no such pending application")
-    m.status = "active"
-    groups.add_member(db, coop.council_group_id, m.rep_user_id)
+    from agora.modules.groups import api as gapi
+
+    m.status = "active"  # undone with the rest when the representative may not join (governance runs a savepoint)
+    gapi.admit(db, coop.council_group_id, m.rep_user_id, via="request", by_user_id=p["proposer_id"])
     events.publish(db, "coopmodel.member_admitted", {"coop_id": coop.id, "group_id": m.group_id})
     return {"admitted_group": m.group_id}
 

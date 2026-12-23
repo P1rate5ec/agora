@@ -21,9 +21,40 @@ def blocked_by(db: Session, user_id: str) -> set[str]:
 
 
 def may_reach(db: Session, a: str, b: str) -> bool:
-    """No block either way and the rule for younger members holds (audit N2). Use on every path that creates contact
-    or a shared space: invites, interviews, AI rooms, paper rooms, secure messages, chat DMs."""
+    """THE contact rule: both accounts may be reached at all (`is_reachable`), no block either way and the rule for
+    younger members holds (audit N2). Use on every path that creates contact or a shared space or shows one member
+    to another: requests, invites, follows, replies, mentions, answers, awards, interviews, DMs, suggestions."""
     return _safety.may_reach(db, a, b)
+
+
+def is_reachable(db: Session, user_id: str) -> bool:
+    """May this account be reached or shown to others at all? Active and past the sign-up age check (an owned agent:
+    while its owner is). False for banned, deactivated, deleted, age-held, new or never-checked accounts."""
+    from . import reach
+
+    return reach.is_reachable(db, user_id)
+
+
+def reachable_ids(db: Session, user_ids: Any) -> set[str]:
+    """The subset of `user_ids` that `is_reachable` (batch, for lists and search results)."""
+    from . import reach
+
+    return reach.reachable_ids(db, user_ids)
+
+
+def requestable_ids(db: Session, sender: str, targets: Any) -> set[str]:
+    """Batch `can_request(...)[0]`: the targets `sender` may send a connect request to (filtered or not), in a fixed
+    number of queries (people search, suggestions)."""
+    from . import batch
+
+    return batch.requestable_ids(db, sender, targets)
+
+
+def minor_ids(db: Session, user_ids: Any) -> set[str]:
+    """Batch `is_minor`: the younger members among `user_ids`."""
+    from . import batch
+
+    return batch.minor_ids(db, user_ids)
 
 
 def blocked_ids(db: Session, user_id: str) -> set[str]:
@@ -52,6 +83,32 @@ def system_report(db: Session, kind: str, target_id: str, reason: str, details: 
     export). `target_user_id` is bound by the calling module on the server. `reason` must be one of service.REASONS."""
     return service.create_report(db, None, kind, target_id, reason, details, target_user_id=target_user_id,
                                  source="system").id
+
+
+def open_work(db: Session, since: Any, now: Any, overdue_hours: int = 48) -> dict[str, int]:
+    """Counts only, for the staff alert: open reports and appeals, how many are newer than `since`, how many reports
+    have waited longer than `overdue_hours`. Urgent reports (service.URGENT_REASONS) are counted apart from the others."""
+    return service.open_work(db, since, now, overdue_hours)
+
+
+def waiting(db: Session) -> dict[str, dict[str, Any]]:
+    """{"reports" | "appeals": {"count", "oldest_at"}} of what waits on staff. Counts and times only."""
+    return service.waiting(db)
+
+
+def upheld_report_count(db: Session, target_kind: str, target_ids: Any) -> int:
+    """How many reports against these targets were resolved against them (any resolution but "dismiss"). Used by the
+    agent passport's track record, so a passport never has to read this module's tables itself."""
+    from sqlalchemy import select
+
+    from .models import Report
+
+    ids = [str(t) for t in target_ids if t]
+    if not ids:
+        return 0
+    rows = db.execute(select(Report.resolution).where(Report.target_kind == target_kind, Report.target_id.in_(ids),
+                                                      Report.status == "resolved")).scalars()
+    return sum(1 for res in rows if res not in (None, "dismiss"))
 
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
@@ -94,7 +151,8 @@ TEEN_MESSAGE = _safety.TEEN_MESSAGE
 
 
 def is_minor(db: Session, user_id: str) -> bool:
-    """Passed the 13+ check but not 18+ (account.api.is_member and not is_adult). The one place this rule lives."""
+    """Passed the age check as 13-17, whatever the current minimum (account.api.is_younger_member: not adult-confirmed,
+    and checked or age-held). The one place this rule lives."""
     return _safety.is_minor(db, user_id)
 
 

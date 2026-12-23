@@ -27,11 +27,15 @@ application-initiated actions (`kc_action`). Realm changes: `infra/keycloak/CHAN
   built from the apps used in the session ("Agora on the web · Chat"); `current` from the caller's token `sid`. No IPs.
 - `DELETE /sessions/{id}` -> `{ended: true}`; 404 when the session is not the caller's.
 - `POST /sign-out-everywhere` -> `{ended: <count|null>, sign_in: "queued"|"no_sign_in_account", revoked: {ai_connections,
-  agent_tokens, push_devices}, chat, feed}` (third-pass N6, `signout.py`): all Keycloak sessions (logout through the side-effect
+  agent_tokens, push_devices}, chat, feed, message, still_open, complete}` (third-pass N6, `signout.py`): all Keycloak sessions (logout through the side-effect
   outbox `security.keycloak_logout_all`, retried while Keycloak is down; `ended` is null then), every Connect-your-AI grant and
-  agt_ token, every push registration. `chat`/`feed`: `queued` when the bridge offers `end_user_sessions` /
-  `revoke_user_tokens` (outbox `security.engine_signout`), else `not_supported` (the engines have no such admin call today),
-  `no_account` when there is none. Never claims more than it did.
+  agt_ token, every push registration. `chat`/`feed`: `queued` when the bridge can really sign the member out
+  (outbox `security.engine_signout`), `not_configured` when it could but this server lacks the setting it needs
+  (chat: `AGORA_CHAT_JWT_KEY`), `not_supported` when the bridge offers nothing, `no_account` when there is none.
+  Chat signs out by rotating the member's own engine API key (no admin call exists; the key is what the clients and a
+  thief hold); feed by revoking at the engine the token Agora itself holds and forgetting it. `message` and
+  `still_open` are plain words for the member (`complete` false while anything is still open) and never name the chat
+  or feed engine: clients must show them instead of claiming everything ended.
 - `GET /setup/{totp|passkey|recovery-codes|password}` -> `{method, action, url}`; action is `CONFIGURE_TOTP`,
   `webauthn-register-passwordless`, `CONFIGURE_RECOVERY_AUTHN_CODES` or `UPDATE_PASSWORD`. The URL has no PKCE values:
   the web app adds `kc_action` to its own PKCE sign-in request (see `web/src/components/security/`).

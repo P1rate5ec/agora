@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, ID
 
 from . import service as svc
 from .models import NMCircle
@@ -18,18 +19,18 @@ router = APIRouter(prefix="/nearmiss", tags=["nearmiss"])
 
 
 class CircleIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
     name: str = Field(max_length=120)
     group_ids: list[str] = Field(default_factory=list, max_length=100)
 
 
 class ReportIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
     title: str = Field(max_length=300)
     asked: str = Field(max_length=4000)
     did_wrong: str = Field(max_length=4000)
     why_mattered: str = Field(default="", max_length=4000)
-    severity: str
+    severity: str = Field(max_length=CODE)
     environment: str = Field(default="", max_length=300)
     checklist: dict[str, bool]
     test: dict[str, Any]
@@ -37,7 +38,7 @@ class ReportIn(BaseModel):
 
 
 class ResultIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
     passed: bool
 
 

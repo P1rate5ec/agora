@@ -66,7 +66,7 @@ export function YourGroupRows({ state, conversations, query, agentsOn, onNew }: 
                 </div>
                 <div className="inbox-bottom">
                   <p className="inbox-preview">
-                    {last?.preview && last.hidden !== "blocked" ? <><span className="inbox-who">{last.sender_is_me ? "You" : last.sender_name}: </span>{last.preview}</>
+                    {last?.preview && !last.hidden ? <><span className="inbox-who">{last.sender_is_me ? "You" : last.sender_name}: </span>{last.preview}</>
                       : g.description || "No messages yet"}
                   </p>
                   {c && c.unread > 0 && <span className="inbox-badge">{unreadLabel(c)}<span className="sr-only"> unread</span></span>}

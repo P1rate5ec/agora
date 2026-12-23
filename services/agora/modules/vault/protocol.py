@@ -88,13 +88,19 @@ def unwrap_key(envelope: dict, priv: X25519PrivateKey) -> bytes:
     return AESGCM(kek).decrypt(b64d(envelope["nonce"]), b64d(envelope["ct"]), epk + rpk)
 
 
-def encrypt_entry(plaintext: bytes, owner_pub_b64: str) -> tuple[dict, bytes]:
-    """Client-side: returns (request body for POST /v1/vault/entries, entry key K)."""
+def encrypt_entry(plaintext: bytes, owner_pub_b64: str, title: str | None = None) -> tuple[dict, bytes]:
+    """Client-side, current protocol (v2 salted commitment): (request body for POST /v1/vault/entries, key K)."""
+    return encrypt_entry_v2(plaintext, owner_pub_b64, title)
+
+
+def encrypt_entry_legacy(plaintext: bytes, owner_pub_b64: str) -> tuple[dict, bytes]:
+    """Client-side, LEGACY body (unkeyed SHA-256 commitment). Kept to test old entries and the compatibility
+    window; the server refuses it for new entries by default."""
     k = AESGCM.generate_key(bit_length=256)
     nonce = os.urandom(12)
     ct = AESGCM(k).encrypt(nonce, plaintext, CONTENT_AAD)
     body = {"ciphertext": b64e(ct), "nonce": b64e(nonce), "sha256": hashlib.sha256(plaintext).hexdigest(),
-            "owner_wrapped_key": wrap_key(k, owner_pub_b64)}
+            "commit_alg": "sha256", "owner_wrapped_key": wrap_key(k, owner_pub_b64)}
     return body, k
 
 
@@ -131,7 +137,7 @@ def decrypt_meta(meta: dict, entry_key: bytes) -> dict:
 
 def encrypt_entry_v2(plaintext: bytes, owner_pub_b64: str, title: str | None = None) -> tuple[dict, bytes]:
     """Client-side, current protocol: like encrypt_entry but with the salted commitment (salt inside encrypted_meta)."""
-    body, k = encrypt_entry(plaintext, owner_pub_b64)
+    body, k = encrypt_entry_legacy(plaintext, owner_pub_b64)
     salt = os.urandom(SALT_LEN)
     meta: dict = {"commit_salt": b64e(salt)} | ({"title": title} if title else {})
     body.update(sha256=commitment(plaintext, salt), commit_alg=COMMIT_V2, encrypted_meta=encrypt_meta(meta, k))

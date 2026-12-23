@@ -7,6 +7,7 @@
 //   AGORA_SMOKE_CHROMIUM (optional: an installed Chrome/Chromium instead of Playwright's own download)
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
+import { STAFF_ROUTES, staffOn } from "./staff-mock.mjs";
 
 const require = createRequire(import.meta.url);
 const { chromium } = require("playwright");
@@ -17,7 +18,9 @@ const ROUTES = [
   "/home", "/discover", "/requests", "/chats", "/profile", "/notifications", "/settings", "/search",
   "/questions", "/questions/q_bloom", "/questions/ask", "/questions?c=replication", "/questions/q_anon",
   "/questions/communities/new", "/questions/communities/replication", "/questions/review",
+  "/chats/g_bayes", "/chats/g_bayes/manage", "/account-status", "/moderation", "/support-queue", "/waitlist-staff", "/operations", "/escrow-staff", "/feature-queues", "/invite", "/no-such-page",
   "/surveys", "/secure", "/reputation", "/profile/avatar", "/profile/u_lin", "/tools", "/connect-ai", "/idea-market", "/escrow", "/business",
+  ...STAFF_ROUTES, // last: they switch features and the admin role on (see staff-mock.mjs)
 ];
 const BROKEN = /Application error|Unhandled Runtime Error|Internal Server Error/;
 
@@ -31,6 +34,7 @@ for (const route of ROUTES) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message || e).slice(0, 200)));
   try {
+    if (STAFF_ROUTES.includes(route)) await staffOn(page);
     const res = await page.goto(`${WEB}${route}`, { waitUntil: "networkidle", timeout: 45000 });
     const status = res ? res.status() : 0;
     const text = (await page.locator("body").innerText({ timeout: 10000 })).trim();

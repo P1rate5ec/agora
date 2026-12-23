@@ -147,12 +147,9 @@ def recruit(db: Session, s: MHStudy, query: str | None, limit: int) -> list[dict
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        return bool(mod.is_blocked(db, a, b))
-    except Exception:  # noqa: BLE001
-        return False
+    return bool(mod.is_blocked(db, a, b))
 
 
 def labs_of(db: Session, study_id: str) -> list[MHLab]:

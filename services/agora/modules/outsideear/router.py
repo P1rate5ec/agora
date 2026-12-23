@@ -50,7 +50,7 @@ class ThanksIn(BaseModel):
 
 @router.get("/resources")
 def resources():
-    return {"framing": service.FRAMING, "crisis": service.CRISIS}
+    return {"framing": service.FRAMING, "crisis": service.crisis_text()}
 
 
 @router.put("/adviser")

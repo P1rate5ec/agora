@@ -34,15 +34,9 @@ def _aware(dt: datetime) -> datetime:
 
 
 def _check_text(*texts: str) -> None:
-    try:
-        from agora.modules.moderation import api as mod
-    except Exception:  # noqa: BLE001 - moderation module missing: degrade to no filter
-        return
+    from agora.modules.moderation import api as mod
     for text in texts:
-        try:
-            allowed, reasons = mod.check_text(text)
-        except Exception:  # noqa: BLE001 - a broken filter must not take the feature down
-            allowed, reasons = True, []
+        allowed, reasons = mod.check_text(text)  # a broken filter is an error, never "allowed"
         if not allowed:
             raise BadRequest("text not allowed: " + ", ".join(reasons))
 
@@ -50,10 +44,7 @@ def _check_text(*texts: str) -> None:
 def _blocked(db: Session, a: str, b: str) -> bool:
     if a == b:
         return False
-    try:
-        from agora.modules.moderation import api as mod
-    except Exception:  # noqa: BLE001 - moderation module missing: degrade to no block list
-        return False
+    from agora.modules.moderation import api as mod
     try:
         return bool(mod.is_blocked(db, a, b))
     except Exception:  # noqa: BLE001 - a broken block check fails closed

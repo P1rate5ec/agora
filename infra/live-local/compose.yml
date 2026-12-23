@@ -102,6 +102,7 @@ services:
       SMTP_FROM: noreply@localhost
     volumes:
       - ../keycloak/agora-realm.json:/opt/keycloak/data/import/agora-realm.json:ro
+      - ../keycloak/themes/agora:/opt/keycloak/themes/agora:ro
     ports: ["127.0.0.1:${LIVE_LOCAL_KC_PORT:-58080}:8080"]
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]

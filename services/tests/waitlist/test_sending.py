@@ -162,7 +162,8 @@ def test_a_worker_that_wakes_after_its_claim_was_recovered_sends_nothing(db, sen
 
     mailer.set_sender(Paused())
     out = _run(db)
-    assert out["sent"] == 0 and out["deferred"] == 1 and mailer.get_sender().sent == []  # type: ignore[attr-defined]
+    assert out["sent"] == 0 and out["skipped"] == 1 and mailer.get_sender().sent == []  # type: ignore[attr-defined]
+    assert out["deferred"] == 0 and jobs.next_attempt_at(db) is None  # the relay did nothing wrong: no back-off
     mailer.set_sender(sender)
     assert _run(db, utcnow() + timedelta(minutes=5))["sent"] == 1 and len(sender.sent) == 1
 

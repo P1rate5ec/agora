@@ -75,30 +75,21 @@ def _require_persona(db: Session, user_id: str) -> dict[str, Any]:
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        return mod_api.is_blocked(db, a, b)
-    except Exception:  # noqa: BLE001
-        return False
+    return mod_api.is_blocked(db, a, b)
 
 
 def _rate_ok(db: Session, user_id: str, action: str, limit: int, per: int) -> bool:
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        return mod_api.allow_action(db, user_id, f"labrefs.{action}", limit, per)
-    except Exception:  # noqa: BLE001
-        return True
+    return mod_api.allow_action(db, user_id, f"labrefs.{action}", limit, per)
 
 
 def _check_text(text: str) -> None:
-    try:
-        from agora.modules.moderation import api as mod_api
+    from agora.modules.moderation import api as mod_api
 
-        ok, _reasons = mod_api.check_text(text)
-    except Exception:  # noqa: BLE001
-        ok = True
+    ok, _reasons = mod_api.check_text(text)
     if not ok:
         raise BadRequest("message was not accepted by the content filter; please rephrase")
 

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, ID, ITEMS, LINE, NAME, ROWS, TEXT, Text
 
 from . import agreements as ag
 from . import contributions as co
@@ -20,20 +21,20 @@ router = APIRouter(prefix="/ledger", tags=["ledger"])
 
 
 class AgreementIn(BaseModel):
-    group_id: str
-    title: str = "Collaboration agreement"
+    group_id: str = Field(max_length=ID)
+    title: str = Field("Collaboration agreement", max_length=NAME)
     sections: dict[str, str] | None = None
-    authorship_order: list[str] | None = None
+    authorship_order: list[Text] | None = Field(None, max_length=ROWS)
 
 
 class DraftIn(BaseModel):
     sections: dict[str, str] | None = None
-    authorship_order: list[str] | None = None
-    change_note: str | None = None
+    authorship_order: list[Text] | None = Field(None, max_length=ROWS)
+    change_note: str | None = Field(None, max_length=LINE)
 
 
 class AmendIn(BaseModel):
-    change_note: str = ""
+    change_note: str = Field("", max_length=LINE)
 
 
 class SignIn(BaseModel):
@@ -41,24 +42,24 @@ class SignIn(BaseModel):
 
 
 class ContributionIn(BaseModel):
-    group_id: str
-    subject_id: str
-    kind: str
+    group_id: str = Field(max_length=ID)
+    subject_id: str = Field(max_length=ID)
+    kind: str = Field(max_length=CODE)
     description: str = Field(default="", max_length=4000)
-    links: list[str] = []
-    hashes: list[str] = []
+    links: list[Text] = Field([], max_length=ROWS)
+    hashes: list[Text] = Field([], max_length=ROWS)
     date: dt.date | None = None
-    corrects_id: str | None = None
-    credit_roles: list[str] = []
+    corrects_id: str | None = Field(None, max_length=ID)
+    credit_roles: list[Text] = Field([], max_length=ITEMS)
 
 
 class ReviewIn(BaseModel):
-    verdict: str
-    note: str = ""
+    verdict: str = Field(max_length=TEXT)
+    note: str = Field("", max_length=LINE)
 
 
 class MappingIn(BaseModel):
-    roles: list[str]
+    roles: list[Text] = Field(max_length=ITEMS)
 
 
 @router.get("/agreements/template")

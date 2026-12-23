@@ -105,11 +105,20 @@ void main() {
     check(raw.contains('graphene')).isFalse();
     check(raw.contains('Plan B')).isFalse();
     final body = (jsonDecode(raw) as Map).cast<String, Object?>();
-    check(body['sha256']).equals(await sha256Hex(utf8.encode('graphene ink')));
+    final graphene = await sha256Hex(utf8.encode('graphene ink'));
+    // The sealed value is the salted commitment, never the plain hash (a
+    // plain hash of a short idea could be guessed offline).
+    check(body['commit_alg']).equals(commitV2);
+    check(body['sha256']).not((it) => it.equals(graphene));
+    check(raw.contains('commit_salt')).isFalse();
     // The owner can decrypt it with the key kept on the device.
     final me = await VaultIdentity.fromSeed(unb64(s.store is MemoryTokenStore
       ? (s.store as MemoryTokenStore).values[VaultKeys.key]! : ''));
     final k = await unwrapKey((body['owner_wrapped_key'] as Map).cast(), me);
+    final meta = await decryptMeta(body['encrypted_meta'], k);
+    check(meta!['title']).equals('Plan B');
+    check(await verifyCommitment(body['sha256'] as String, utf8.encode('graphene ink'), commitSaltOf(meta)))
+      .isTrue();
     check(utf8.decode(await decryptEntry(body['ciphertext'] as String, body['nonce'] as String, k)))
       .equals('graphene ink');
   });

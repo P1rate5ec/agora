@@ -32,13 +32,29 @@ def resolve(db: Session, agent_id: str) -> dict[str, Any] | None:
     return None
 
 
-def is_blocked(db: Session, a: str, b: str) -> bool:
+def agent_id_for_user(db: Session, user_id: str) -> str | None:
+    """The agent id (either kind) whose own User row is `user_id`, or None. None too when the id is ambiguous:
+    a caller that cannot tell which agent is acting must not get anybody's allowance."""
+    found: list[str] = []
     try:
-        from agora.modules.moderation import api as mod
+        from agora.modules.byoagent.models import ByoAgent
 
-        return mod.is_blocked(db, a, b)
+        found += list(db.execute(select(ByoAgent.id).where(ByoAgent.user_id == user_id)).scalars())
     except ImportError:
-        return False
+        pass
+    try:
+        from agora.modules.agents.models import Agent
+
+        found += list(db.execute(select(Agent.id).where(Agent.user_id == user_id)).scalars())
+    except ImportError:
+        pass
+    return found[0] if len(found) == 1 else None
+
+
+def is_blocked(db: Session, a: str, b: str) -> bool:
+    from agora.modules.moderation import api as mod
+
+    return mod.is_blocked(db, a, b)
 
 
 def pending_spend_approval(db: Session, info: dict, amount: int, purpose: str, cp: str, why: str) -> str | None:
@@ -156,13 +172,9 @@ def track_record(db: Session, info: dict) -> dict[str, int]:
             pending += status == "pending"
     except ImportError:
         pass
-    try:
-        from agora.modules.moderation.models import Report
+    # A passport that cannot read its upheld reports is an error, never a clean record.
+    from agora.modules.moderation import api as moderation
 
-        for res in db.execute(select(Report.resolution).where(Report.target_kind == "agent", Report.target_id.in_([aid, info["user_id"]]),
-                                                              Report.status == "resolved")).scalars():
-            upheld += res not in (None, "dismiss")
-    except ImportError:
-        pass
+    upheld += moderation.upheld_report_count(db, "agent", [aid, info["user_id"]])
     return {"actions": actions, "approvals_granted": granted, "approvals_refused": refused, "approvals_pending": pending,
             "reports_upheld": upheld}

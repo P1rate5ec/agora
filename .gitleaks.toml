@@ -14,6 +14,8 @@ paths = [
   '''web/src/lib/vault/__tests__/vectors\.json''',
   '''mobile/test/agora/fixtures/vault_v1\.json''',
   # Reviewed 2026-12-10 (public-copy CI): fixed test vectors and dummy tokens used only by tests
+  # Reviewed 2026-12-23: a made-up invite token (decodes to "fakesignature") in a widget test
+  '''mobile/test/agora/group_manage_test\.dart''',
   '''mobile/test/agora/vault_keys_test\.dart''',
   '''web/src/lib/crypto/__tests__/recovery-vectors\.json''',
   '''web/src/components/groups/__tests__/groupjoin\.test\.tsx''',
@@ -39,4 +41,6 @@ regexes = [
   '''^[0-9A-F]{40}"$''',
   # Reviewed 2026-12-12: a variable assignment, not a key
   '''token, claimed_until=now''',
+  # Reviewed 2026-12-23: the made-up group link token of the phone app's tests (its signature decodes to "fakesignature")
+  '''abc123\.ZmFrZXNpZ25hdHVyZTEyMzQ1Ng''',
 ]

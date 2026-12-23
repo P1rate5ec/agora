@@ -60,6 +60,7 @@ import math
 import os
 from collections import deque
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
@@ -68,7 +69,7 @@ from sqlalchemy.orm import Session
 from agora.core.db import cosine, nearest
 from agora.core.embeddings import tokenize
 
-from . import answers, coauthor_index, exposure, missing, mutual, ranking
+from . import answers, coauthor_index, exposure, missing, mutual, ranking, recognition
 from .models import Fingerprint
 
 if TYPE_CHECKING:
@@ -81,6 +82,7 @@ FALLBACKS = {"no_identity": 0}  # process-wide count of viewers sent to the clas
 NETWORK_SHARE = 0.6  # share of the list taken from the network shelf when it has enough people
 W_NETWORK = 1.0  # weights on standardised signals inside the network shelf
 W_TEXT = 0.25
+W_DISTANCE = 1.0  # weight of the "how far from your field" answer next to similarity (no answer: no effect)
 PEER_GOALS = ranking.PEER_GOALS
 
 
@@ -131,13 +133,10 @@ def viewer_identity(db: Session, user_id: str, orcid: str | None) -> set[str]:
     return identity_keys(db, user_id, orcid)
 
 
-def _fallback(db: Session, user_id: str, limit: int) -> list[dict]:
-    from . import service
-
+def _count_fallback() -> None:
     FALLBACKS["no_identity"] += 1
     log.info("matching: network ranker fell back to classic (viewer without known author identity; total %d)",
              FALLBACKS["no_identity"])
-    return service.classic_suggestions(db, user_id, limit)
 
 
 def network_candidates(db: Session, viewer: Fingerprint, excluded: set[str],
@@ -234,20 +233,47 @@ def _is_shown(visible: dict | None) -> bool:
     return ranking.is_shown(visible)
 
 
+@dataclass
+class Shelves:
+    """The people for one list and what the cards need. `pool`: how many people were ranked for the viewer."""
+
+    viewer: Fingerprint
+    picks: list[tuple[str, str]]  # (user_id, shelf) in display order
+    ranked: dict[str, tuple[Fingerprint, User, float]]
+    pool: int
+    networkable: Callable[[str], bool]
+    is_shown: Callable[[str], bool]
+
+
 def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
+    from . import service  # lazy: service imports this module
+
+    got = shelves(db, user_id, limit)
+    return service.classic_suggestions(db, user_id, limit) if got is None else _cards(db, user_id, got)
+
+
+def shelves(db: Session, user_id: str, limit: int, count: bool = True) -> Shelves | None:
+    """Who goes in the list, in order; None: this viewer gets the classic ranking (which also answers "nobody" for a
+    viewer with nothing to match on). `count`: add a missing identity to FALLBACKS (a list is being shown)."""
     from . import deps, service  # lazy: service imports this module
     from .fingerprint import _key, get_fingerprint, refresh
 
     viewer = get_fingerprint(db, user_id) or refresh(db, user_id)
     if viewer is None or not (viewer.vector or viewer.coauthors):
-        return []
+        return None
+    hidden = recognition.opted_out_ids(db)  # recognition.py: no co-author signal or label, in either direction
+    if user_id in hidden:
+        return None
     me = service._active_humans(db, [user_id]).get(user_id)
     own = viewer_identity(db, user_id, me.orcid if me is not None else None)
     if not own:
-        return _fallback(db, user_id, limit)  # fail safe (module docstring, audit P2-4)
+        if count:
+            _count_fallback()
+        return None  # fail safe (module docstring, audit P2-4)
     excluded = service.excluded_ids(db, user_id)
     find = coauthor_index.candidates if coauthor_index.enabled() else network_candidates
     aa, _, colleagues = find(db, viewer, excluded, own)
+    aa, colleagues = {u: v for u, v in aa.items() if u not in hidden}, colleagues - hidden
     wrote_with = {_key(k) for k in viewer.coauthors or []}  # the other direction: their keys in my record
     users: dict[str, User] = {}
     verdict: dict[str, bool] = {}
@@ -260,6 +286,8 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
 
     def networkable(uid: str) -> bool:
         """May this person's co-author signal count and put them on the network shelf? (module docstring)"""
+        if uid in hidden:
+            return False
         if uid not in verdict:
             u = users.get(uid) or service._active_humans(db, [uid]).get(uid)
             keys = identity_keys(db, uid, u.orcid) if u is not None else set()
@@ -291,16 +319,23 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
 
     # Cheap rules first (active human, goals, languages): they define the pool the signals are standardised over.
     users.update(service._active_humans(db, [u for u in pool if u not in users]))
-    colleagues |= {uid for uid, u in users.items() if u.orcid and _key(u.orcid) in wrote_with}
+    colleagues |= {uid for uid, u in users.items() if u.orcid and uid not in hidden and _key(u.orcid) in wrote_with}
     net = {uid: aa[uid] for uid in pool if aa.get(uid, 0.0) > 0.0 and uid in users and networkable(uid)}
     ranked: dict[str, tuple[Fingerprint, User, float]] = {
         uid: (other, users[uid], sim) for uid, (other, sim) in pool.items()
         if uid in users and uid not in colleagues and pair_allowed(viewer, other)}
+    n_ranked = len(ranked)
     z_sim = _standardise({uid: sim for uid, (_, _, sim) in ranked.items()})
     z_net = _standardise({uid: net.get(uid, 0.0) for uid in ranked})
-    fused = {uid: W_NETWORK * z_net[uid] + W_TEXT * z_sim[uid] for uid in ranked}
+    pull = ranking.DISTANCE_PULL.get(answers.distance_of(db, user_id), 0.0)
+    if pull:  # the viewer said how far from their field they want to look (answers.py)
+        far = _standardise({uid: ranking.cross_field(viewer, other) for uid, (other, _, _) in ranked.items()})
+        z_text = {uid: z_sim[uid] + W_DISTANCE * pull * far[uid] for uid in ranked}
+    else:
+        z_text = z_sim
+    fused = {uid: W_NETWORK * z_net[uid] + W_TEXT * z_text[uid] for uid in ranked}
     network_shelf = sorted((u for u in ranked if u in net), key=lambda u: (-fused[u], u))
-    text_shelf = sorted(ranked, key=lambda u: (-z_sim[u], u))
+    text_shelf = sorted(ranked, key=lambda u: (-z_text[u], u))
 
     if mutual.enabled():  # the other person's view re-orders the head of each shelf (mutual.py)
         network_shelf, text_shelf = mutual.rerank(db, user_id, network_shelf, text_shelf, net,
@@ -339,20 +374,26 @@ def suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict]:
                     and reachable(uid)):
                 ranked[uid] = (pool[uid][0], users[uid], pool[uid][1])
                 picks.append((uid, "known_colleague"))
+    return Shelves(viewer, picks, ranked, n_ranked, networkable, is_shown)
 
+
+def _cards(db: Session, user_id: str, got: Shelves) -> list[dict]:
+    from . import service
+
+    viewer = got.viewer
     w = ranking.get_weights(db)
     cards = []
-    for uid, shelf in picks:
-        other, user, sim = ranked[uid]
+    for uid, shelf in got.picks:
+        other, user, sim = got.ranked[uid]
         feats = ranking.features(viewer, other, sim)
         feats["_complement"] = complement_items(viewer, other)  # whole method names only (module docstring)
-        if shelf != "known_colleague" and not networkable(uid):
+        if shelf != "known_colleague" and not got.networkable(uid):
             # The ranker did not count this person's co-authors (no known author identity, or nothing shown): the
             # card must not claim "you share N co-authors" either (they could be one of those co-authors).
             feats["_n_coauthors"] = 0
         card = service.card(db, viewer, other, user, feats, ranking.score(feats, w))  # score: text only (P2-5)
         # The shelf says something about the person's publication record: name it only to a viewer who may see them.
-        card["shelf"] = shelf if is_shown(uid) else "same_shelf"
+        card["shelf"] = shelf if got.is_shown(uid) else "same_shelf"
         cards.append(card)
-    exposure.record(db, user_id, [uid for uid, shelf in picks if shelf != "known_colleague"])
+    exposure.record(db, user_id, [uid for uid, shelf in got.picks if shelf != "known_colleague"])
     return cards

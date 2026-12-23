@@ -78,7 +78,7 @@ def test_arbiter_conflicts(db, make_user, monkeypatch):
     monkeypatch.setitem(sys.modules, "agora.modules.integrations.api", mod)
     import agora.modules.integrations as pkg
     monkeypatch.setattr(pkg, "api", mod, raising=False)
-    assert "shares co-authors with a party" in api.arbiter_conflicts(db, did, other.id)
+    assert "could not be confirmed as independent of a party" in api.arbiter_conflicts(db, did, other.id)
 
 
 def test_arbiter_must_accept_before_funding(db, make_user):
@@ -233,6 +233,7 @@ def test_arbiter_draw_and_evidence_pack(db, make_user, monkeypatch):
     mod.search_people = lambda db, text, exclude_user_ids=(), limit=20: [{"user_id": e.id, "score": 1.0}
                                                                          for e in experts]
     mod.fields_of = lambda db, uid: set()
+    mod.coauthor_conflict = lambda db, cand, others, label: None
     monkeypatch.setitem(sys.modules, "agora.modules.matching.api", mod)
     import agora.modules.matching as pkg
     monkeypatch.setattr(pkg, "api", mod, raising=False)

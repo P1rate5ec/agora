@@ -63,8 +63,7 @@ def create_room(db: Session, creator_id: str, name: str, question: str, agent_id
     gapi = _groups_api()
     gapi.record_origin(db, group.id, creator_id, "created", creator_id, True)
     for ag in agents:
-        core_groups.add_member(db, group.id, ag.user_id)
-        gapi.record_origin(db, group.id, ag.user_id, "system", creator_id, ag.owner_user_id == creator_id)
+        gapi.admit(db, group.id, ag.user_id, via="system", by_user_id=creator_id, chosen=ag.owner_user_id == creator_id)
     for o in owners:
         if o != creator_id:
             gapi.offer_invite(db, group.id, o, creator_id)

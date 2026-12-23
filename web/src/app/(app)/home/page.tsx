@@ -102,7 +102,8 @@ export default function HomePage() {
             items={[{ id: "following", label: t("home.following") }, { id: "foryou", label: t("home.forYou") }, { id: "saved", label: t("post.savedTab") }]} />
           <TabPanel base="feed" id={tab} className="home-panel">
             {/* The note's line is always there (empty when there is no note), so the list never jumps when the
-                first-visit note appears after load or is gone on the next visit (D5). */}
+                first-visit note appears after load or is gone on the next visit (D5). The Following note is kept short
+                enough for one line at 320px (en and fr), so it never takes a second line on phones. */}
             <p className={`feed-note${note ? "" : " is-empty"}`} aria-hidden={note ? undefined : true}>{note}</p>
             <PullToRefresh onRefresh={refresh} refreshingLabel={t("feed.refreshing")}>
               {current.data?.feed_linked === false

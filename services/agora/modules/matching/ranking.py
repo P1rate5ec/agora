@@ -234,6 +234,18 @@ def pair_allowed(viewer: Fingerprint, other: Fingerprint) -> bool:
     )
 
 
+# ---------------------------------------------------------------- "how far from your field" (answers.py)
+
+# The member's answer, 1 (my own field) to 5 (as far as possible) -> pull towards (+) or away from (-) other fields.
+DISTANCE_PULL = {1: -1.0, 2: -0.5, 4: 0.5, 5: 1.0}
+# Classic ranking: what the cross-field weight is multiplied by. 3 or no answer: unchanged.
+DISTANCE_CROSS = {1: -1.0, 2: 0.0, 4: 1.5, 5: 2.0}
+
+
+def dialled(w: dict[str, float], distance: int | None) -> dict[str, float]:
+    return w if distance not in DISTANCE_CROSS else {**w, "cross": w["cross"] * DISTANCE_CROSS[distance]}
+
+
 # ---------------------------------------------------------------- learner
 
 

@@ -131,7 +131,7 @@ def answer_invite(db: Session, invite_id: str, user_id: str, accept: bool) -> di
         raise NotFound("invite not found")
     inv.status = "accepted" if accept else "declined"
     if accept:
-        groups.add_member(db, inv.group_id, user_id)
+        mp.groups_api().admit(db, inv.group_id, user_id, via="invite", by_user_id=inv.inviter_id)
     return {"status": inv.status, "group_id": inv.group_id if accept else None}
 
 

@@ -1,15 +1,38 @@
 """Functions other modules may call."""
 from __future__ import annotations
 
+from collections.abc import Iterable
+from datetime import datetime
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import mail, service
+from agora.core.ids import utcnow
+
+from . import emailer, hidden, mail, notices, service
 from .models import NotificationItem, NotificationPreference, PushDevice
 
 
 def unread_count(db: Session, user_id: str) -> int:
     return service.unread_count(db, user_id)
+
+
+def listening(db: Session, user_ids: Iterable[str], kind: str, now: datetime | None = None) -> set[str]:
+    """Those of `user_ids` who would get a notification of `kind` now: they did not pause everything and at least one
+    channel is on for it. For jobs that make up news themselves: whoever is left out can be asked again later."""
+    ids, now = set(user_ids), now or utcnow()
+    if not ids or hidden.kind_hidden(kind):
+        return set()
+    rows = db.scalars(select(NotificationPreference).where(NotificationPreference.user_id.in_(ids)))
+    prefs = {p.user_id: p for p in rows}
+    return {uid for uid in ids if service.paused_until(prefs.get(uid), now) is None
+            and ((f := service.flags_for(prefs.get(uid), kind))["in_app"] or f["push"]
+                 or notices.wants_email(prefs.get(uid), kind))}
+
+
+def language_of(db: Session, user_id: str) -> str | None:
+    """en | fr when the member chose the language Agora writes to them in, else None."""
+    return db.scalar(select(NotificationPreference.language).where(NotificationPreference.user_id == user_id))
 
 
 def export_user_data(db: Session, user_id: str) -> dict:
@@ -26,14 +49,15 @@ def export_user_data(db: Session, user_id: str) -> dict:
             "kinds": prefs.kinds, "quiet_start": prefs.quiet_start, "quiet_end": prefs.quiet_end,
             "timezone": prefs.timezone, "push_include_body": prefs.push_include_body,
             "paused_until": prefs.paused_until.isoformat() if prefs.paused_until else None,
-            "email_include_body": prefs.email_include_body, "email_opt_out": prefs.email_opt_out},
+            "email_include_body": prefs.email_include_body, "email_opt_out": prefs.email_opt_out,
+            "language": prefs.language, "list_seen_at": prefs.list_seen_at.isoformat() if prefs.list_seen_at else None},
         "devices": [{"platform": d.platform, "app_version": d.app_version, "token_suffix": d.token[-6:],
                      "registered_at": d.created_at.isoformat()} for d in devices],
     }
 
 
 def process_outbox(db: Session) -> dict[str, int]:
-    """Job function (every minute): send due pushes and due e-mails (security notices, digests, retries)."""
+    """Job function (every minute): send due pushes and due e-mails (security notices, notices, digests, retries)."""
     stats = service.process_outbox(db, durable=True)  # commits per row inside the worker (claims, then results)
     stats.update({f"email_{k}": v for k, v in mail.process_email_outbox(db, durable=True).items()})
     return stats
@@ -44,12 +68,31 @@ def send_digests(db: Session, now=None) -> dict[str, int]:
     return mail.send_digests(db, now=now)
 
 
+def send_operator_mail(to: str, subject: str, text: str, key: str = "") -> None:
+    """Send one message to a configured staff address (staff alerts), now. Raises when it was not sent: the caller's
+    side effect retries. `key` makes the Message-ID stable, so a retry is the same message."""
+    emailer.get_email_sender().send(emailer.Email(to, subject, text, {"Auto-Submitted": "auto-generated"},
+                                                  idempotency_key=key))
+
+
 def prune_items(db: Session, now=None) -> dict[str, int]:
     """Job (daily): notification retention and clearing of legacy stored chat text (audit N12)."""
     return service.prune_items(db, now=now)
 
 
 PERIODIC_JOBS = [("notifications.email_digest", send_digests, 3600), ("notifications.prune_items", prune_items, 86400)]
+
+
+def reading_times(db: Session) -> list[tuple[str, datetime]]:
+    """(member id, when) for each in-app notification a member opened or marked read, for the anonymous launch totals (staffaudit/launch.py).
+    Never which notification. Items are deleted after pushprivacy.RETENTION_DAYS, so this reaches back that far."""
+    return [(u, at) for u, at in db.execute(select(NotificationItem.user_id, NotificationItem.read_at)
+                                            .where(NotificationItem.read_at.is_not(None)).distinct())]
+
+
+def mail_health(db: Session) -> dict:
+    """Is member e-mail leaving Agora? Counts, times and an error class only (mail.health)."""
+    return mail.health(db)
 
 
 def recent(db: Session, user_id: str, limit: int = 20, unread_only: bool = False) -> list[dict]:
@@ -81,3 +124,20 @@ def forget_push_devices(db: Session, user_id: str) -> int:
                    .execution_options(synchronize_session=False)).rowcount or 0
     db.flush()
     return int(n)
+
+
+def delete_items(db: Session, user_id: str, kind: str, data_match: dict | None = None) -> int:
+    """Delete the member's stored items of `kind` whose data holds every key/value of `data_match` (used to undo
+    test-only seeding). Returns how many were deleted."""
+    rows = db.execute(select(NotificationItem).where(NotificationItem.user_id == user_id,
+                                                     NotificationItem.kind == kind)).scalars().all()
+    gone = [r for r in rows if all((r.data or {}).get(k) == v for k, v in (data_match or {}).items())]
+    from .models import PushOutbox
+
+    if gone:  # and their queued pushes
+        for p in db.execute(select(PushOutbox).where(PushOutbox.item_id.in_([r.id for r in gone]))).scalars():
+            db.delete(p)
+    for r in gone:
+        db.delete(r)
+    db.flush()
+    return len(gone)

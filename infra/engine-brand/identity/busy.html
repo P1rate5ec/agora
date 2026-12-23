@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Too many sign-in attempts | Agora</title>
+<style>
+  /* Agora Dusk, same colours as the sign-in pages (infra/keycloak/themes/agora). Self-contained: no script, no fetch. */
+  :root { --bg: #15111e; --surface: #1d1729; --text: #ebe4f7; --muted: #a99cc6; --border: #8a7aab; --primary: #bb9af7;
+          --on-primary: #1a1326; --pink: #f479b8; --focus: #9ece6a; color-scheme: dark; }
+  @media (prefers-color-scheme: light) {
+    :root { --bg: #faf7fd; --surface: #f2ecfa; --text: #1f1730; --muted: #5f5475; --border: #8c7fa6; --primary: #6b3fc6;
+            --on-primary: #ffffff; --pink: #b02a73; --focus: #3b7a1e; color-scheme: light; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 1.5rem; background: var(--bg);
+         color: var(--text); font: 16px/1.6 "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  main { width: 100%; max-width: 32rem; padding: 2rem 1.5rem; background: var(--surface); border: 1px solid var(--border);
+         border-radius: 6px; overflow-wrap: break-word; }
+  .brand { display: flex; align-items: center; gap: .75rem; margin: 0 0 1.5rem; letter-spacing: .35em; text-transform: uppercase; }
+  .brand svg { width: 28px; height: 32px; }
+  h1 { margin: 0 0 .75rem; font-size: 1.4rem; font-weight: 500; line-height: 1.3; }
+  p { margin: 0 0 1rem; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  a { display: inline-block; min-height: 44px; padding: .6rem 1.1rem; border-radius: 4px; background: var(--primary);
+      color: var(--on-primary); font-weight: 700; text-decoration: none; }
+  a:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="brand"><svg viewBox="0 0 80 92" aria-hidden="true"><g fill="none" stroke="var(--primary)" stroke-width="8"
+    stroke-linecap="round" stroke-linejoin="round"><path d="M24.5 28 L45.5 85 L53 6"/><path d="M6 51.5 L32 53"/></g><g
+    fill="var(--pink)"><circle cx="69" cy="34.5" r="5.2"/><circle cx="67" cy="54.5" r="5.2"/></g></svg>Agora</p>
+  <h1>Too many sign-in attempts</h1>
+  <p>There were a lot of attempts from your network in a short time. Please wait a minute, then try again.</p>
+  <p>What you just sent was not processed.</p>
+  <p><a href="/">Back to Agora</a></p>
+  <p class="muted">Everyone on the same network, such as a university or an office, shares this limit, so it may not have
+    been you.</p>
+</main>
+</body>
+</html>

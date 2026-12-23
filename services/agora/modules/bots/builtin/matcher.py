@@ -20,13 +20,10 @@ class MatcherBot(BuiltinBot):
         query = ctx.args.strip() or f"{group.name}. {group.description}"
         members = set(core.member_ids(db, ctx.group_id))
         exclude = set(members)
-        try:
-            from agora.modules.moderation.api import blocked_ids
+        from agora.modules.moderation.api import blocked_ids
 
-            for uid in members:
-                exclude |= set(blocked_ids(db, uid))
-        except ImportError:
-            pass
+        for uid in members:
+            exclude |= set(blocked_ids(db, uid))
         try:
             hits = search_people(db, query[:500], exclude_user_ids=tuple(exclude), limit=5)
         except Exception:  # noqa: BLE001

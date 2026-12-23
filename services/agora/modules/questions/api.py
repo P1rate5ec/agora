@@ -1,6 +1,7 @@
 """Functions other modules may call (Questions is a core module, so these are always available)."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import select
@@ -125,3 +126,12 @@ def _leave_communities(db: Session, user_id: str) -> None:
         b.banned_by = None
     for r in db.scalars(select(QuestionCommunityRole).where(QuestionCommunityRole.added_by == user_id)):
         r.added_by = None
+
+
+def writing_times(db: Session) -> list[tuple[str, datetime]]:
+    """(member id, when) for each question, answer or reply, for the anonymous launch totals (staffaudit/launch.py). No text, title or
+    question id; the caller may only publish totals of five people or more, because anonymous posts are included."""
+    out: list[tuple[str, datetime]] = []
+    for model in (Question, QuestionPost):
+        out += [(u, at) for u, at in db.execute(select(model.author_id, model.created_at).where(model.author_id.is_not(None)))]
+    return out

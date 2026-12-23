@@ -5,10 +5,12 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api/agora_models.dart';
 import '../api/mvp_models.dart';
-import '../push/push.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
+import '../widgets/parts.dart';
+import 'connections.dart';
 import 'profile.dart';
+import '../widgets/errors.dart';
 
 /// Requests: incoming (accept / decline), outgoing (withdraw), and
 /// interviews opened by accepting (open the Zulip DM, join the Jitsi call,
@@ -17,19 +19,35 @@ import 'profile.dart';
 /// The server keeps no "list my interviews" route (requests/router.py), so
 /// interviews returned by accept are remembered on this device.
 class RequestsScreen extends StatelessWidget {
-  const RequestsScreen({super.key});
+  const RequestsScreen({super.key, this.initialTab = 0});
+
+  /// 0 incoming, 1 sent, 2 interviews, 3 connections.
+  final int initialTab;
 
   @override
-  Widget build(BuildContext context) => const DefaultTabController(
-    length: 3,
-    child: Column(children: [
-      TabBar(tabs: [Tab(text: 'Incoming'), Tab(text: 'Sent'), Tab(text: 'Interviews')]),
+  Widget build(BuildContext context) => DefaultTabController(
+    length: 4, initialIndex: initialTab,
+    child: const Column(children: [
+      TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
+        Tab(text: 'Incoming'), Tab(text: 'Sent'), Tab(text: 'Interviews'), Tab(text: 'Connections')]),
       Expanded(child: TabBarView(children: [
         _RequestList(incoming: true),
         _RequestList(incoming: false),
         InterviewList(),
+        ConnectionList(),
       ])),
     ]));
+}
+
+/// [RequestsScreen] as its own page (from an alert or a profile).
+class RequestsPage extends StatelessWidget {
+  const RequestsPage({super.key, this.initialTab = 0});
+
+  final int initialTab;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(appBar: AppBar(title: const Text('Requests')),
+    body: RequestsScreen(initialTab: initialTab));
 }
 
 /// Interviews remembered on this device (key `agora.interviews` in the store).
@@ -64,7 +82,7 @@ class InterviewMemory {
 
 Future<void> openJitsi(BuildContext context, String url) async {
   final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
-  if (!ok && context.mounted) showAgoraSnack(context, 'Could not open $url');
+  if (!ok && context.mounted) showAgoraSnack(context, 'Could not open the call. Try again.');
 }
 
 class _RequestList extends StatelessWidget {
@@ -88,7 +106,7 @@ class _RequestList extends StatelessWidget {
             await call();
             if (context.mounted) showAgoraSnack(context, done);
           } catch (e) {
-            if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+            if (context.mounted) showAgoraError(context, e);
           }
           await reload();
         }
@@ -101,7 +119,7 @@ class _RequestList extends StatelessWidget {
                 builder: (_) => InterviewSheet(interview: res.interview, otherUserId: r.fromUserId));
             }
           } catch (e) {
-            if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+            if (context.mounted) showAgoraError(context, e);
           }
           await reload();
         }
@@ -119,7 +137,12 @@ class _RequestList extends StatelessWidget {
               trailing: incoming
                 ? Row(mainAxisSize: MainAxisSize.min, children: [
                     IconButton(tooltip: 'Decline', icon: const Icon(Icons.close),
-                      onPressed: () => run(() => api.declineRequest(r.id), 'Declined')),
+                      onPressed: () async {
+                        final d = await showDialog<(String, bool)>(context: context,
+                          builder: (_) => const DeclineDialog());
+                        if (d == null) return;
+                        await run(() => api.declineRequest(r.id, note: d.$1, shareNote: d.$2), 'Declined');
+                      }),
                     IconButton(tooltip: 'Accept', icon: const Icon(Icons.check),
                       onPressed: () => accept(r)),
                   ])
@@ -152,7 +175,7 @@ class InterviewSheet extends StatelessWidget {
           label: const Text('Open the chat'),
           onPressed: () {
             Navigator.of(context).popUntil((r) => r.isFirst);
-            services.push.openTab(AgoraTab.chats);
+            services.push.openChat(interview.conversationId);
           }),
         if (jitsi != null) OutlinedButton.icon(icon: const Icon(Icons.videocam_outlined),
           label: const Text('Join the video call'), onPressed: () => openJitsi(context, jitsi)),
@@ -172,14 +195,26 @@ class _InterviewListState extends State<InterviewList> {
   Widget build(BuildContext context) {
     final services = AgoraScope.of(context);
     return AgoraLoader<List<(Interview, String)>>(
-      load: () => InterviewMemory.load(services),
+      load: () async {
+        // The server's list works on every device. Interviews remembered on this phone are the
+        // fallback when it cannot be read.
+        try {
+          return [for (final iv in await services.agora.interviews())
+            if (!iv.myRatingDone) (iv, iv.otherUserId ?? '')];
+        } on Exception {
+          return InterviewMemory.load(services);
+        }
+      },
       builder: (context, items, reload) {
         if (items.isEmpty) return emptyList('Interviews you accept appear here.');
-        return ListView(children: [for (final (iv, other) in items) ListTile(
-          title: UserName(userId: other),
+        return ListView(children: [for (final (iv, other) in items) ActionRow(below: true,
+          title: iv.otherDisplayName != null ? Text(iv.otherDisplayName!)
+            : other.isEmpty ? const Text('Group interview') : UserName(userId: other),
           subtitle: Text(iv.rateDueAt == null ? 'Interview'
             : 'Rate the fit by ${iv.rateDueAt!.toLocal().toString().substring(0, 16)}'),
-          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          actions: [
+            if (iv.conversationId != null) OutlinedButton(key: Key('interview-open-${iv.id}'),
+              onPressed: () => services.push.openChat(iv.conversationId), child: const Text('Open the chat')),
             if (iv.jitsiUrl != null) IconButton(tooltip: 'Join call',
               icon: const Icon(Icons.videocam_outlined),
               onPressed: () => openJitsi(context, iv.jitsiUrl!)),
@@ -191,9 +226,47 @@ class _InterviewListState extends State<InterviewList> {
                 await reload();
               }
             }),
-          ]))]);
+          ])]);
       });
   }
+}
+
+/// Decline with an optional note. The note stays private unless the member
+/// chooses to share it (`POST /requests/{id}/decline` note, share_note).
+class DeclineDialog extends StatefulWidget {
+  const DeclineDialog({super.key});
+
+  @override
+  State<DeclineDialog> createState() => _DeclineDialogState();
+}
+
+class _DeclineDialogState extends State<DeclineDialog> {
+  final _note = TextEditingController();
+  bool _share = false;
+
+  @override
+  void dispose() {
+    _note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Decline this request?'),
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      TextField(key: const Key('decline-note'), controller: _note, maxLength: 300, maxLines: 3,
+        decoration: const InputDecoration(labelText: 'Note (optional)')),
+      CheckboxListTile(key: const Key('decline-share'), contentPadding: EdgeInsets.zero, value: _share,
+        onChanged: (v) => setState(() => _share = v ?? false),
+        title: const Text('Show them this note'),
+        subtitle: const Text('Off: the note is only for you.')),
+    ])),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+      FilledButton(key: const Key('decline-confirm'),
+        onPressed: () => Navigator.pop(context, (_note.text.trim(), _share && _note.text.trim().isNotEmpty)),
+        child: const Text('Decline')),
+    ]);
 }
 
 /// Private good-fit rating (`POST /requests/interviews/{id}/rate`).
@@ -240,32 +313,33 @@ class _FitRatingDialogState extends State<FitRatingDialog> {
             goodFit: _fit!, note: _note.text.trim());
           if (context.mounted) Navigator.pop(context, true);
         } catch (e) {
-          if (context.mounted) showAgoraSnack(context, 'Failed: $e');
+          if (context.mounted) showAgoraError(context, e);
         }
       }, child: const Text('Save')),
     ]);
 }
 
 /// Request rows carry user ids only; resolve the display name through
-/// `GET /v1/profile/{id}` (cached per session). Falls back to the id.
+/// `GET /v1/profile/{id}` (cached per session). Falls back to [unknown]: an id means nothing to people.
 /// TODO(reconcile): ask the requests module to embed display names instead.
 class UserName extends StatelessWidget {
   const UserName({super.key, required this.userId});
 
   final String userId;
 
+  static const unknown = 'A member';
   static final Map<String, Future<String>> _cache = {};
 
   @override
   Widget build(BuildContext context) {
     final api = AgoraScope.of(context).agora;
     final future = _cache.putIfAbsent(userId, () => api.profileOf(userId)
-      .then((p) => p.displayName.isEmpty ? userId : p.displayName)
+      .then((p) => p.displayName.isEmpty ? unknown : p.displayName)
       .catchError((Object _) {
         _cache.remove(userId);
-        return userId;
+        return unknown;
       }));
     return FutureBuilder<String>(future: future,
-      builder: (context, snap) => Text(snap.data ?? userId));
+      builder: (context, snap) => Text(snap.data ?? unknown));
   }
 }

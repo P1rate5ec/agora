@@ -1,9 +1,16 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
+import 'package:drift/drift.dart' show Value;
+
 import '../../model/actions.dart' show logOutAccount;
 import '../../model/binding.dart';
+import '../../model/database.dart' show AccountsCompanion, AccountAlreadyExistsException;
+import '../api/account_controls.dart' show SignOutResult;
+import '../api/agora_models.dart' show ChatSession;
+import '../../model/store.dart' show GlobalStore;
 import '../../model/settings.dart' show IntGlobalSetting;
+import '../chat/open_chat.dart' show openEngineConversation;
 import '../services.dart';
 import '../vault/vault_keys.dart';
 
@@ -12,12 +19,93 @@ abstract class ChatSessions {
   /// Logs out every chat account here: unregisters its push device on the chat server,
   /// removes its notifications, deletes its stored API key and cached data.
   Future<void> signOutAll();
+
+  /// Whether this phone already holds a chat account (the member's, after [claimDeviceFor]); makes it
+  /// the one the Chats tab opens.
+  Future<bool> hasAccount();
+
+  /// Told when the chat account on this phone went away by itself: its key stopped working (the member signed out
+  /// everywhere on another device). Not told by [signOutAll].
+  Listenable get lost;
+
+  /// Stores the member's chat account from `POST /v1/chat/session` and makes it the one Chats opens.
+  Future<void> add(ChatSession session);
+
+  /// Opens one conversation (a `conversation_id` from Agora's API) in Chats, at [messageId] when given.
+  /// False when it could not be opened; the Chats tab is then as far as we get.
+  Future<bool> openConversation(String conversationId, {String? topic, int? messageId});
 }
 
 /// Zulip's own global store (drift database with the accounts and their API keys).
 class ZulipChatSessions implements ChatSessions {
+  final _lost = ValueNotifier(0);
+  GlobalStore? _watched;
+
+  /// Whether an account is expected on this phone: its disappearance is then news.
+  bool _expected = false;
+
+  @override
+  Listenable get lost => _lost;
+
+  void _expect(GlobalStore store) {
+    _expected = true;
+    // The Chats tab gets a new key by itself (chats_tab.dart); the member is not asked to do anything.
+    store.reportsInvalidApiKey = false;
+    if (identical(_watched, store)) return;
+    _watched = store..addListener(_onStore);
+  }
+
+  void _onStore() {
+    if (!_expected || _watched!.accounts.isNotEmpty) return;
+    _expected = false;
+    _lost.value++;
+  }
+
+  @override
+  Future<bool> openConversation(String conversationId, {String? topic, int? messageId}) =>
+    openEngineConversation(conversationId, topic: topic, messageId: messageId);
+
+  @override
+  Future<bool> hasAccount() async {
+    final store = await ZulipBinding.instance.getGlobalStore();
+    if (store.accounts.isEmpty) return false;
+    if (store.lastVisitedAccount == null) await store.setLastVisitedAccount(store.accounts.first.id);
+    _expect(store);
+    return true;
+  }
+
+  @override
+  Future<void> add(ChatSession session) async {
+    final store = await ZulipBinding.instance.getGlobalStore();
+    final settings = await store.fetchServerSettings(session.realmUrl);
+    int id;
+    try {
+      id = await store.insertAccount(AccountsCompanion.insert(
+        realmUrl: settings.realmUrl,
+        realmName: Value(settings.realmName),
+        realmIcon: Value(settings.realmIcon),
+        email: session.email,
+        apiKey: session.apiKey,
+        userId: session.userId,
+        zulipFeatureLevel: settings.zulipFeatureLevel,
+        zulipVersion: settings.zulipVersion,
+        zulipMergeBase: Value(settings.zulipMergeBase),
+        possibleLegacyPushToken: const Value(false)));
+    } on AccountAlreadyExistsException {
+      // Same account stored before (e.g. its key was replaced on the server): refresh its key.
+      final existing = store.accounts.firstWhere((a) =>
+        a.realmUrl.origin == settings.realmUrl.origin && a.userId == session.userId);
+      await store.updateAccount(existing.id,
+        AccountsCompanion(email: Value(session.email), apiKey: Value(session.apiKey)));
+      id = existing.id;
+    }
+    await store.setLastVisitedAccount(id);
+    _expect(store);
+  }
+
   @override
   Future<void> signOutAll() async {
+    _expected = false;
     final store = await ZulipBinding.instance.getGlobalStore();
     for (final id in store.accountIds.toList()) {
       await logOutAccount(store, id);
@@ -30,7 +118,7 @@ class ZulipChatSessions implements ChatSessions {
 const deviceOwnerKey = 'agora.device.owner';
 
 /// Signs the member out and removes what they left on this phone (audit N6), in this order:
-/// 1. with [everywhere], ends every session on the server first (`POST /v1/security/sign-out-everywhere`);
+/// 1. with [everywhere], asks the server to end every session first (`POST /v1/security/sign-out-everywhere`);
 ///    if that fails it throws and nothing is wiped, so the member is still signed in and can retry;
 /// 2. push: unregisters the device and deletes the platform token;
 /// 3. chat: logs out every chat account (API keys, cached data, chat push registration);
@@ -38,12 +126,14 @@ const deviceOwnerKey = 'agora.device.owner';
 /// 5. secure storage: every key (remembered calls, app registrations, ...) except, unless [removeVaultKey],
 ///    the owner marker and that owner's vault seed: the vault private key is never backed up by the phone, so a
 ///    normal sign-out keeps it for the same member's next sign-in. It is deleted when a different member signs in
-///    here ([claimDeviceFor]), on delete account, or when the member ticks "remove my vault key" ([removeVaultKey]);
+///    here ([claimDeviceFor]) or when the member ticks "remove my vault key" ([removeVaultKey]);
 /// 6. in-memory caches (images, enabled features);
 /// 7. Agora sign-in tokens, last, which returns the app to the sign-in screen.
 /// Steps 2-6 are best effort each: one failing never stops the others.
-Future<void> signOutAndWipe(AgoraServices s, {bool everywhere = false, bool removeVaultKey = false}) async {
-  if (everywhere) await s.agora.signOutEverywhere();
+/// Returns what the server says it could and could not end (only with [everywhere]).
+Future<SignOutResult?> signOutAndWipe(AgoraServices s, {bool everywhere = false, bool removeVaultKey = false}) async {
+  final result = everywhere ? await s.agora.signOutEverywhere() : null;
+  await _step('links', s.links.clear);
   await _step('push', s.push.stop);
   await _step('chat', s.chat.signOutAll);
   await _step('feed', () async => s.mastodonTokens?.signOut());
@@ -55,6 +145,7 @@ Future<void> signOutAndWipe(AgoraServices s, {bool everywhere = false, bool remo
   });
   _clearMemory(s);
   await s.tokens.signOut();
+  return result;
 }
 
 /// Called at every sign-in with the member's Agora user id, before anything is shown:
@@ -107,6 +198,7 @@ Future<void> wipeStore(AgoraServices s, {Set<String> keep = const {}}) async {
 
 void _clearMemory(AgoraServices s) {
   s.launchFeatures.reset();
+  s.avatars.clear();
   final images = PaintingBinding.instance.imageCache;
   images.clear();
   images.clearLiveImages();

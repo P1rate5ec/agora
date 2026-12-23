@@ -4,7 +4,7 @@ type Res = { hit: false } | { hit: true; out: unknown; status?: number; error?: 
 const ok = (out: unknown): Res => ({ hit: true, out });
 const err = (status: number, error: string): Res => ({ hit: true, out: null, status, error });
 
-interface Msg { id: string; from_staff: boolean; body: string; created_at: string; author_id: string | null }
+interface Msg { id: string; from_staff: boolean; body: string; created_at: string; author_id: string | null; email_delivery?: string | null }
 interface T { id: string; user_id: string | null; category: string; privacy_kind: string | null; subject: string; status: string;
   created_at: string; last_activity_at: string; due_by: string | null; source: string; contact_email: string | null; messages: Msg[] }
 
@@ -21,7 +21,15 @@ const fresh = (): T[] => [
   { id: "st_2", user_id: "u_lin", category: "privacy", privacy_kind: "access", subject: "Copy of my data", status: "open",
     created_at: ago(5), last_activity_at: ago(5), due_by: new Date(Date.now() + 29 * 86_400_000).toISOString(), source: "member",
     contact_email: null, messages: [{ id: "sm_3", from_staff: false, body: "Please send me everything you hold about me.", created_at: ago(5), author_id: "u_lin" }] },
+  { id: "st_3", user_id: null, category: "account", privacy_kind: null, subject: "Cannot sign in", status: "waiting",
+    created_at: ago(30), last_activity_at: ago(26), due_by: null, source: "signed_out", contact_email: "reader@example.org",
+    messages: [
+      { id: "sm_4", from_staff: false, body: "The sign-in page says my link has expired.", created_at: ago(30), author_id: null },
+      { id: "sm_5", from_staff: true, body: "We sent you a new link.", created_at: ago(26), author_id: "u_staff", email_delivery: "failed" },
+    ] },
 ];
+/** The worst state among a ticket's replies, as the API reports it. */
+const delivery = (t: T): string | null => ["failed", "retrying", "sending", "sent"].find((s) => t.messages.some((m) => m.email_delivery === s)) ?? null;
 let tickets = fresh();
 let health = { live: true, database: "ok", modules: "ok" };
 export function resetSupport(): void {
@@ -36,7 +44,7 @@ export function setMockHealth(h: Partial<typeof health>): void {
 const view = (t: T, staff: boolean, withMessages: boolean): Obj => {
   const out: Obj = { id: t.id, category: t.category, privacy_kind: t.privacy_kind, subject: t.subject, status: t.status,
     created_at: t.created_at, last_activity_at: t.last_activity_at, due_by: t.due_by };
-  if (staff) Object.assign(out, { user_id: t.user_id, source: t.source, contact_email: t.contact_email });
+  if (staff) Object.assign(out, { user_id: t.user_id, source: t.source, contact_email: t.contact_email, email_delivery: delivery(t) });
   if (withMessages) out.messages = t.messages.map((m) => (staff ? m : { id: m.id, from_staff: m.from_staff, body: m.body, created_at: m.created_at }));
   return out;
 };
@@ -54,9 +62,26 @@ export function supportMock(method: string, path: string, body: unknown, me: str
   const b = (body ?? {}) as Obj;
   const now = new Date().toISOString();
   const find = (id: string | undefined, staff: boolean) => tickets.find((t) => t.id === id && (staff || t.user_id === me));
+  if (method === "POST" && path === "/support/crash") return ok({ counted: true });
+  if (method === "GET" && path === "/support/crashes") {
+    const items = [{ route: "/chats/[groupId]", digest: "2338459871", count: 3, last_day: now.slice(0, 10) }, { route: "/home", digest: "", count: 1, last_day: now.slice(0, 10) }];
+    return ok({ since: now.slice(0, 10), days: Number(query.days ?? 7), total: 4, different: 2, items });
+  }
   if (method === "GET" && path === "/support/categories") {
     return ok({ categories: ["account", "security", "safety", "billing", "bug", "feature", "privacy", "other"],
       privacy_kinds: ["access", "correct", "delete", "withdraw_consent"], signed_out_categories: ["account"] });
+  }
+  if (method === "POST" && path === "/support/feedback") {
+    const rating = Number(b.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) return err(422, "Rating: choose 1 to 5");
+    if (tickets.filter((t) => t.user_id === me && t.category === "feedback").length >= 2) {
+      return err(429, "Thanks, we already have your feedback for today. You can add to it below, under Support requests.");
+    }
+    const t: T = { id: nid("st"), user_id: me, category: "feedback", subject: `How Agora is working: ${["Very badly", "Badly", "Okay", "Well", "Very well"][rating - 1]} (${rating} of 5)`,
+      privacy_kind: null, status: "open", created_at: now, last_activity_at: now, due_by: null, source: "member", contact_email: null,
+      messages: [{ id: nid("sm"), from_staff: false, body: String(b.text ?? "").trim() || "(no comment)", created_at: now, author_id: me }] };
+    tickets.unshift(t);
+    return ok(view(t, false, true));
   }
   if (method === "POST" && (path === "/support/tickets" || path === "/support/contact")) {
     if (!len(b.subject, 3, 200)) return err(422, "Subject: enter 3 to 200 characters");
@@ -65,7 +90,7 @@ export function supportMock(method: string, path: string, body: unknown, me: str
     if (signedOut && b.category !== "account") return err(401, "Sign in to contact us about this.");
     if (signedOut && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(String(b.email ?? ""))) return err(422, "Email: enter an email address we can reply to");
     if (b.category === "privacy" && !b.privacy_kind) return err(422, "privacy_kind is required for privacy requests");
-    const mine = tickets.filter((t) => t.user_id === me && Date.now() - Date.parse(t.created_at) < 86_400_000);
+    const mine = tickets.filter((t) => t.user_id === me && t.category !== "feedback" && Date.now() - Date.parse(t.created_at) < 86_400_000);
     if (!signedOut && mine.length >= 5) return err(429, "You've opened several requests today. Add to an open one, or try again tomorrow.");
     const t: T = { id: nid("st"), user_id: signedOut ? null : me, category: String(b.category), subject: String(b.subject).trim(),
       privacy_kind: b.category === "privacy" ? String(b.privacy_kind) : null, status: "open", created_at: now, last_activity_at: now,
@@ -79,9 +104,18 @@ export function supportMock(method: string, path: string, body: unknown, me: str
   if (method === "GET" && path === "/support/queue") {
     const st = query.status as string | undefined;
     const cat = query.category as string | undefined;
-    return ok({ items: tickets.filter((t) => (!st || t.status === st) && (!cat || t.category === cat))
+    return ok({ items: tickets.filter((t) => (!st || t.status === st || (st === "open" && delivery(t) === "failed")) && (!cat || t.category === cat))
       .sort((a, z) => (a.due_by ? 0 : 1) - (z.due_by ? 0 : 1) || a.last_activity_at.localeCompare(z.last_activity_at))
       .map((t) => view(t, true, false)) });
+  }
+  const again = method === "POST" ? /^\/support\/queue\/([^/]+)\/messages\/([^/]+)\/resend$/.exec(path) : null;
+  if (again) {
+    const t = find(again[1], true);
+    const msg = t?.messages.find((x) => x.id === again[2]);
+    if (!t || !msg) return err(404, "Not found");
+    if (msg.email_delivery !== "failed") return err(409, "This reply has not failed, so there is nothing to send again.");
+    msg.email_delivery = "sending";
+    return ok(view(t, true, true));
   }
   const m = /^\/support\/(tickets|queue)\/([^/]+)(?:\/(reply|close|status))?$/.exec(path);
   if (!m) return err(404, "Not found");
@@ -91,7 +125,8 @@ export function supportMock(method: string, path: string, body: unknown, me: str
   if (method === "GET" && !m[3]) return ok(view(t, staff, true));
   if (method === "POST" && m[3] === "reply") {
     if (!len(b.body, 1, 5000)) return err(422, "Write a reply first");
-    t.messages.push({ id: nid("sm"), from_staff: staff, body: String(b.body).trim(), created_at: now, author_id: me });
+    t.messages.push({ id: nid("sm"), from_staff: staff, body: String(b.body).trim(), created_at: now, author_id: me,
+      ...(staff && t.contact_email ? { email_delivery: "sending" } : {}) });
     t.status = staff ? String(b.status ?? "waiting") : "open";
     t.last_activity_at = now;
     return ok(view(t, staff, true));

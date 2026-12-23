@@ -159,6 +159,9 @@ def stats(db: Session, desk: Desk) -> dict[str, Any]:
 
 
 # ------------------------------------------------------------------ abuse controls
+REPORT_REASONS = ("spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other")
+
+
 def report(db: Session, reporter_id: str, desk: Desk, reason: str, details: str, question_id: str | None) -> str:
     target = f"frontdesk:desk:{desk.id}"
     if question_id:
@@ -167,11 +170,11 @@ def report(db: Session, reporter_id: str, desk: Desk, reason: str, details: str,
         target = f"frontdesk:question:{q.id}"
     else:
         desk.report_count += 1
-    try:
-        from agora.modules.moderation import api as mod
-        rid = mod.report(db, reporter_id, "other", target, reason[:100], details[:2000])
-    except ImportError:
-        rid = ""
+    from agora.modules.moderation import api as mod
+
+    code = reason.strip().lower() if reason.strip().lower() in REPORT_REASONS else "other"
+    text = details if code == reason.strip().lower() else f"{reason[:100]}: {details}"
+    rid = mod.report(db, reporter_id, "other", target, code, text[:2000])
     db.flush()
     return rid
 
@@ -187,6 +190,27 @@ def moderate_desk(db: Session, desk: Desk, action: str, reason: str = "") -> Des
         raise Forbidden("unknown action")
     db.flush()
     return desk
+
+
+def staff_desks(db: Session, show: str, limit: int = 100) -> list[dict[str, Any]]:
+    q = select(Desk).order_by(Desk.report_count.desc(), Desk.created_at).limit(limit)
+    if show == "unverified":
+        q = q.where(Desk.verified.is_(False), Desk.status != "taken_down")
+    elif show == "reported":
+        q = q.where(Desk.report_count > 0, Desk.status != "taken_down")
+    else:
+        q = q.where(Desk.status == "taken_down")
+    return [{"id": d.id, "slug": d.slug, "title": d.title, "authors": d.authors, "doi": d.doi, "arxiv_id": d.arxiv_id,
+             "owner_id": d.owner_id, "status": d.status, "verified": d.verified, "report_count": d.report_count,
+             "takedown_reason": d.takedown_reason} for d in db.scalars(q)]
+
+
+def staff_questions(db: Session, limit: int = 100) -> list[dict[str, Any]]:
+    rows = db.execute(select(DeskQuestion, Desk).join(Desk, Desk.id == DeskQuestion.desk_id)
+                      .where(DeskQuestion.report_count > 0, DeskQuestion.published.is_(True))
+                      .order_by(DeskQuestion.report_count.desc(), DeskQuestion.created_at).limit(limit)).all()
+    return [{"id": q.id, "desk_id": d.id, "desk_title": d.title, "text": q.text, "answer": q.answer,
+             "report_count": q.report_count} for q, d in rows]
 
 
 def hide_question(db: Session, q: DeskQuestion) -> None:

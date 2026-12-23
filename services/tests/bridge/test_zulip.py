@@ -209,3 +209,29 @@ def test_private_channel_uses_engine_name_and_refuses_existing():
     assert sub["description"].startswith(title) and sub["description"].endswith(": about")
     with pytest.raises(BridgeError):
         b.create_private_channel(title, ["2"])
+
+
+def test_ensure_private_channel_is_idempotent_by_key():
+    """Kimi M5: a retried channel create with the same key reuses the channel an earlier attempt made."""
+    subs = []
+
+    def h(req):
+        p = req.url.path
+        if p.endswith("/users/me"):
+            return httpx.Response(200, json={"result": "success", "user_id": 1})
+        if p.endswith("/subscriptions"):
+            subs.append(form(req))
+            existed = len(subs) > 1
+            return httpx.Response(200, json={"result": "success", "subscribed": {},
+                                             "already_subscribed": {"1": ["x"]} if existed else {}})
+        if p.endswith("/get_stream_id"):
+            return httpx.Response(200, json={"result": "success", "stream_id": 9})
+        return httpx.Response(200, json={"result": "success"})
+
+    b = make(h)
+    assert b.ensure_private_channel("Study", ["2"], "d", idem_key="abcd1234") == "9"
+    assert b.ensure_private_channel("Study", ["2", "3"], "d", idem_key="abcd1234") == "9"  # retry: no 409
+    names = [json.loads(s["subscriptions"])[0]["name"] for s in subs]
+    assert names == ["study-abcd1234", "study-abcd1234"]
+    with pytest.raises(BridgeError):  # without a key it is a plain create, which refuses an existing channel
+        b.ensure_private_channel("Study", ["2"], "d")

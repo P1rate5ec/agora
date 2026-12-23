@@ -24,7 +24,7 @@ export async function shareLink(path: string, title: string): Promise<void> {
 }
 
 
-/** More actions for the question (post = null) or one post: a kit ActionSheet (52px rows, kanji, destructive rows
+/** More actions for the question (post = null) or one post: a kit ActionSheet (52px rows, icons, destructive rows
  * last). Delete asks once more in the same sheet; Report opens its form in the same sheet. Community admin tools sit
  * below, set apart. Nothing here shows who wrote an anonymous post. */
 export function MoreSheet({ q, post, open, onClose, onEdit, onDeleted, onChanged }: {

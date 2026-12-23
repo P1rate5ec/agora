@@ -63,19 +63,46 @@ def test_deleting_a_v2_entry_leaves_only_the_keyed_commitment(client, db, make_u
     assert seal is not None and seal.sha256 == out["sha256"] != hashlib.sha256(GUESS).hexdigest()
 
 
-def test_legacy_clients_still_work_and_are_flagged(client, db, make_user):
+def test_new_legacy_seals_are_refused_by_default(client, db, make_user):
     u, _priv, pub = _owner(client, make_user)
-    body, _k = protocol.encrypt_entry(GUESS, pub)  # older client (e.g. current mobile): no commit_alg
+    body, _k = protocol.encrypt_entry_legacy(GUESS, pub)  # an app version from before v2
+    r = client.post("/v1/vault/entries", json=body, headers=auth(u))
+    assert r.status_code == 422 and "update the app" in r.json()["detail"]
+    assert hashlib.sha256(GUESS).hexdigest() not in set(db.scalars(select(Seal.sha256)))  # nothing was sealed
+    assert db.scalars(select(VaultEntry)).all() == []
+
+
+def test_default_is_the_salted_commitment(client, make_user):
+    u, _priv, pub = _owner(client, make_user)
+    body, _k = protocol.encrypt_entry(GUESS, pub)  # the reference client is v2 now
+    assert body["commit_alg"] == protocol.COMMIT_V2
+    sent = {k: v for k, v in body.items() if k != "commit_alg"}  # a client that sends no commit_alg gets v2 rules
+    out = client.post("/v1/vault/entries", json=sent, headers=auth(u)).json()
+    assert out["commit_alg"] == protocol.COMMIT_V2 and out["commitment_legacy"] is False
+    sent.pop("encrypted_meta")
+    assert client.post("/v1/vault/entries", json=sent, headers=auth(u)).status_code == 422  # no salt, no entry
+
+
+def test_compatibility_window_accepts_and_flags_legacy(client, db, make_user, monkeypatch):
+    monkeypatch.setenv(service.LEGACY_ENV, "1")
+    u, _priv, pub = _owner(client, make_user)
+    body, _k = protocol.encrypt_entry_legacy(GUESS, pub)
     out = client.post("/v1/vault/entries", json=body, headers=auth(u)).json()
     assert out["commit_alg"] == "sha256" and out["commitment_legacy"] is True
     assert protocol.verify_commitment(out["sha256"], GUESS, b"", "sha256")
     listed = client.get("/v1/vault/entries", headers=auth(u)).json()
     assert listed[0]["commitment_legacy"] is True
+    # closing the window keeps the old entry readable, sealed and flagged; it only stops new ones
+    monkeypatch.delenv(service.LEGACY_ENV)
+    got = client.get(f"/v1/vault/entries/{out['id']}", headers=auth(u))
+    assert got.status_code == 200 and got.json()["commitment_legacy"] is True and got.json()["seal_id"]
+    assert client.post("/v1/vault/entries", json=body, headers=auth(u)).status_code == 422
 
 
 def test_pre_migration_rows_read_as_legacy(db, make_user):
     u = make_user()
-    e = service.create_entry(db, u.id, "AA==", "AA==", {"v": 1, "epk": "", "nonce": "", "ct": ""}, "a" * 64)
+    e = service.create_entry(db, u.id, "AA==", "AA==", {"v": 1, "epk": "", "nonce": "", "ct": ""}, "a" * 64,
+                             encrypted_meta={"nonce": "AA==", "ct": "AA=="})
     db.execute(text("UPDATE vault_entries SET commit_alg = 'sha256' WHERE id = :i"), {"i": e.id})
     db.refresh(e)
     assert service.commit_info(e) == {"commit_alg": "sha256", "commitment_legacy": True}

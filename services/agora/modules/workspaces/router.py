@@ -10,10 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.auth import Principal, get_principal, require_admin, require_human
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.config import get_settings
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
+from agora.fieldlimits import CODE, HASH, ID, ITEMS, TEXT, Text
 from agora.modules.staffaudit import api as staffaudit
 from agora.modules.tripwire.api import exports_open
 
@@ -35,32 +36,32 @@ def default_provider() -> str:
 
 
 class AdminKey(BaseModel):
-    user_id: str
-    public_key: str = Field(description="X25519 public key: base64 of 32 bytes, or an age1... recipient")
+    user_id: str = Field(max_length=ID)
+    public_key: str = Field(description='X25519 public key: base64 of 32 bytes, or an age1... recipient', max_length=HASH)
 
 
 class CreateIn(InstallsIn):
-    region: str
-    plan: str
-    template: str
-    admin_keys: list[AdminKey]
-    upload_rules: list[str] = Field(default=[])
-    provider: str | None = None  # None: the server's default (default_provider())
+    region: str = Field(max_length=CODE)
+    plan: str = Field(max_length=CODE)
+    template: str = Field(max_length=CODE)
+    admin_keys: list[AdminKey] = Field(max_length=ITEMS)
+    upload_rules: list[Text] = Field(default=[], max_length=ITEMS)
+    provider: str | None = Field(None, max_length=CODE)  # None: the server's default (default_provider())
     grace_days: int = 14
     billing_split: dict | None = None
 
 
 class KeyIn(BaseModel):
-    public_key: str
+    public_key: str = Field(max_length=HASH)
 
 
 class RulesIn(BaseModel):
-    rules: list[str]
+    rules: list[Text] = Field(max_length=ITEMS)
 
 
 class SplitIn(BaseModel):
-    mode: str
-    payer_id: str | None = None
+    mode: str = Field(max_length=CODE)
+    payer_id: str | None = Field(None, max_length=ID)
     shares: dict[str, int] | None = None
 
 
@@ -70,13 +71,13 @@ class ShamirIn(BaseModel):
 
 
 class ConfirmIn(BaseModel):
-    confirm: str
+    confirm: str = Field(max_length=TEXT)
 
 
 class TaskDoneIn(BaseModel):
-    status: str = "running"
-    main_ip: str | None = None
-    instance_ref: str | None = None
+    status: str = Field("running", max_length=CODE)
+    main_ip: str | None = Field(None, max_length=TEXT)
+    instance_ref: str | None = Field(None, max_length=TEXT)
 
 
 def _member_ws(db: Session, workspace_id: str, p: Principal):
@@ -222,21 +223,22 @@ def end_confirm(workspace_id: str, body: ConfirmIn, db: Session = Depends(get_db
 # ---- staff ---------------------------------------------------------------------------------------------
 
 @router.get("/admin/operator-tasks")
-def operator_tasks(db: Session = Depends(get_db), p: Principal = Depends(require_admin)):
+def operator_tasks(db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)):
     rows = db.execute(select(OperatorTask).where(OperatorTask.status == "pending")).scalars().all()
     return staffaudit.audited(db, p, "workspaces.operator_tasks_view", {"tasks": [
         {"id": t.id, "workspace_id": t.workspace_id, "action": t.action, "details": t.details} for t in rows]}, ("operator_tasks", None))
 
 
 @router.post("/admin/operator-tasks/{task_id}/complete")
-def complete_task(task_id: str, body: TaskDoneIn, db: Session = Depends(get_db), p: Principal = Depends(require_admin)):
+def complete_task(task_id: str, body: TaskDoneIn, db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)):
     t = service.complete_task(db, task_id, p.user_id, body.model_dump(exclude_none=True))
     staffaudit.record(db, p, "workspaces.operator_task_complete", [], ("operator_task", task_id))
     return {"id": t.id, "status": t.status}
 
 
 @router.post("/admin/tick")
-def run_tick(db: Session = Depends(get_db), p: Principal = Depends(require_admin)):
+def run_tick(db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)):
+    staffaudit.record(db, p, "workspaces.tick", (), ("workspaces", None))
     return {"processed": lifecycle.tick(db)}
 
 

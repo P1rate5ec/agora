@@ -1,0 +1,65 @@
+"""How big a request body the API really accepts. This is the only bound on free-form `dict` fields: 1 MiB on every
+route, whether the length is declared or the body is chunked; 12 MiB only on the paper-figure upload."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from agora.core.config import get_settings
+from agora.core.http import UPLOAD_PATH_PATTERNS
+from tests.conftest import auth
+
+MIB = 1024 * 1024
+FREE_FORM = "/v1/avatars/me/builder"  # {"spec": {...}}: a dict field
+FIGURE = "/v1/publishing/manuscripts/nope/figures"
+
+
+def _chunks(body: bytes, size: int = 64 * 1024):
+    for i in range(0, len(body), size):
+        yield body[i:i + size]
+
+
+def _spec(total: int) -> bytes:
+    pad = total - len(json.dumps({"spec": {"x": ""}}))
+    return json.dumps({"spec": {"x": "a" * pad}}).encode()
+
+
+def test_defaults():
+    s = get_settings()
+    assert (s.max_body_bytes, s.upload_max_body_bytes) == (MIB, 12 * MIB)
+    assert [p.pattern for p in UPLOAD_PATH_PATTERNS] == [r"^/v1/publishing/manuscripts/[^/]+/figures$"]
+
+
+@pytest.mark.parametrize("chunked", [False, True])
+@pytest.mark.parametrize("size,refused", [(MIB, False), (MIB + 1, True), (5 * MIB, True)])
+def test_free_form_body_stops_at_one_mib(client, make_user, chunked, size, refused):
+    body = _spec(size)
+    assert len(body) == size
+    r = client.put(FREE_FORM, content=_chunks(body) if chunked else body,
+                   headers={**auth(make_user()), "Content-Type": "application/json"})
+    assert ("content-length" in r.request.headers) is not chunked
+    assert (r.status_code == 413) is refused, r.text[:200]
+
+
+@pytest.mark.parametrize("chunked", [False, True])
+def test_the_figure_upload_alone_takes_twelve_mib(client, make_user, chunked):
+    h = {**auth(make_user()), "Content-Type": "multipart/form-data; boundary=b"}
+    head = b'--b\r\nContent-Disposition: form-data; name="file"; filename="f.png"\r\nContent-Type: image/png\r\n\r\n'
+
+    def send(method: str, path: str, size: int) -> int:
+        body = head + b"x" * (size - len(head) - 9) + b"\r\n--b--\r\n"
+        assert len(body) == size
+        return client.request(method, path, content=_chunks(body) if chunked else body, headers=h).status_code
+
+    assert send("POST", FIGURE, 12 * MIB) != 413
+    assert send("POST", FIGURE, 12 * MIB + 1) == 413
+    for method, path in (("POST", FIGURE + "/x"), ("PATCH", FIGURE), ("POST", "/v1/publishing/manuscripts"),
+                         ("POST", "/v1/payments/webhooks/fake"), ("POST", "/v1/nowhere")):
+        assert send(method, path, 2 * MIB) in ((404, 405, 413) if chunked else (413,)), (method, path)
+
+
+def test_deeply_nested_json_is_a_plain_refusal(client, make_user):
+    body = b'{"spec":' * 100_000 + b"1" + b"}" * 100_000
+    r = client.put(FREE_FORM, content=body, headers={**auth(make_user()), "Content-Type": "application/json"})
+    assert r.status_code in (400, 422)

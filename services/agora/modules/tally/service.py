@@ -79,10 +79,7 @@ def route_groups(db: Session, text: str, tags: list[str], exclude_group_ids: set
 
 
 def _check_text(text: str) -> None:
-    try:
-        from agora.modules.moderation import api as moderation
-    except ImportError:
-        return
+    from agora.modules.moderation import api as moderation
     allowed, reasons = moderation.check_text(text)
     if not allowed:
         raise BadRequest("question not allowed: " + ", ".join(reasons))

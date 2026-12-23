@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, require_member_human, require_moderator
+from agora.core.auth import Principal, require_member_human
 from agora.core.db import get_db
+from agora.modules.staffaudit import api as staffaudit
 
 from . import communities as com
 from . import community_bans as bans_mod
@@ -17,7 +18,7 @@ from . import listing
 
 router = APIRouter()
 Member = Annotated[Principal, Depends(require_member_human)]
-Staff = Annotated[Principal, Depends(require_moderator)]
+Staff = Annotated[Principal, Depends(staffaudit.staff_human)]
 DB = Annotated[Session, Depends(get_db)]
 
 
@@ -163,7 +164,5 @@ def staff_suspend(slug: str, body: SuspendIn, p: Staff, db: DB) -> dict:
 
 
 def _audit(db: Session, p: Principal, action: str, c, note: str) -> None:  # type: ignore[no-untyped-def]
-    from agora.modules.staffaudit import api as staffaudit
-
     staffaudit.record(db, p, action, [c.created_by] if c.created_by else [], ("questions_community", c.id),
                       note or "community review")

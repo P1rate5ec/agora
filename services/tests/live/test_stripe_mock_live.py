@@ -143,6 +143,13 @@ def test_payments_stripe_provider_shapes_on_stripe_mock():
                                 success_url="https://agora.example/ok", cancel_url="https://agora.example/no",
                                 metadata={"agora_checkout_id": "chk_1"})
         assert res.provider_ref.startswith("cs_") and res.url.startswith("https://")
+        # reconciliation reads refunds from the expanded payment intent and charge, and looks up disputes
+        obj = p._get(f"/v1/checkout/sessions/{res.provider_ref}", {"expand[]": "payment_intent.latest_charge"})
+        assert obj and obj["object"] == "checkout.session" and "payment_intent" in obj
+        charge = p._get("/v1/charges/ch_123")
+        assert charge and {"amount_refunded", "refunded", "disputed", "currency", "status"} <= charge.keys()
+        disputes = p._get("/v1/disputes", {"charge": "ch_123", "limit": "100"})
+        assert disputes and "has_more" in disputes and disputes["data"][0]["status"]
         assert p.refund(provider_ref="pi_123", amount_minor=500).startswith("re_")
         assert p.payout(amount_minor=700, currency="CAD", destination="acct_123", memo="vps bill",
                         idempotency_key="po-1").startswith("tr_")

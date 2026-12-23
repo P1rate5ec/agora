@@ -3,8 +3,9 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
-import { security } from "@/lib/api/security";
+import { security, type SignOutEverywhere } from "@/lib/api/security";
 import { setupDestination, SecuritySection } from "../SecuritySection";
+import { SignoutResult } from "../SignoutResult";
 import { devSession, getSession, setSession } from "@/lib/auth/session";
 
 const replace = vi.hoisted(() => vi.fn());
@@ -71,5 +72,65 @@ describe("SecuritySection", () => {
     await userEvent.click(within(ask).getByRole("button", { name: "Sign out everywhere" }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/signin"));
     expect(getSession()).toBeNull();
+  });
+
+  async function signOutEverywhere(answer: Partial<SignOutEverywhere>) {
+    vi.spyOn(security, "signOutEverywhere").mockResolvedValue({
+      ended: 1, sign_in: "queued", revoked: { ai_connections: 0, agent_tokens: 0, push_devices: 0 }, chat: "queued",
+      feed: "queued", message: "Signed out everywhere. Sign in again to keep using Agora.", still_open: [], complete: true, ...answer });
+    setSession(devSession("u_ada"));
+    const view = render(<SecuritySection />);
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out everywhere" }));
+    await userEvent.click(within(screen.getByRole("group", { name: /every device/ })).getByRole("button", { name: "Sign out everywhere" }));
+    await waitFor(() => expect(getSession()).toBeNull());
+    expect(document.body.textContent).not.toContain("Signed out everywhere."); // no claim before the real answer is shown
+    view.unmount();
+    vi.restoreAllMocks();
+    return render(<SignoutResult />);
+  }
+
+  it("tells the member what is still open after signing out everywhere, once", async () => {
+    const view = await signOutEverywhere({ chat: "not_configured", complete: false, message: "Not everything could be ended yet:",
+      still_open: ["Chat on a device that is already signed in may keep working."] });
+    const box = await screen.findByRole("status");
+    expect(box).toHaveTextContent("Not everything could be ended yet:");
+    expect(within(box).getByRole("list", { name: "Not signed out yet" })).toHaveTextContent("Chat on a device that is already signed in may keep working.");
+    expect(box).not.toHaveTextContent("Signed out everywhere.");
+    await waitFor(() => expect(box).toHaveFocus());
+    view.unmount();
+    render(<SignoutResult />);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("says everything ended only when the answer says so", async () => {
+    await signOutEverywhere({});
+    expect(await screen.findByRole("status")).toHaveTextContent("Signed out everywhere. Sign in again to keep using Agora.");
+    expect(screen.queryByRole("list")).toBeNull();
+  });
+
+  it("keeps the member signed in and says so when signing out everywhere fails", async () => {
+    vi.spyOn(security, "signOutEverywhere").mockRejectedValue(new Error("Try again in a minute."));
+    setSession(devSession("u_ada"));
+    replace.mockReset();
+    render(<SecuritySection />);
+    await userEvent.click(await screen.findByRole("button", { name: "Sign out everywhere" }));
+    await userEvent.click(within(screen.getByRole("group", { name: /every device/ })).getByRole("button", { name: "Sign out everywhere" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Try again in a minute.");
+    expect(getSession()).not.toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it("lists recent sign-ins by device kind only, and offers a retry when they cannot be loaded", async () => {
+    const view = render(<SecuritySection />);
+    const list = await screen.findByRole("list", { name: "Recent sign-ins" });
+    expect(within(list).getByText("Firefox on Linux")).toBeInTheDocument();
+    expect(list.textContent).not.toMatch(/\d+\.\d+\.\d+\.\d+/);
+    view.unmount();
+    vi.spyOn(security, "knownDevices").mockRejectedValue(new Error("down"));
+    render(<SecuritySection />);
+    expect(await screen.findByText(/Could not load your recent sign-ins/)).toBeInTheDocument();
+    expect(await screen.findByRole("list", { name: "Sign-in methods" })).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 });

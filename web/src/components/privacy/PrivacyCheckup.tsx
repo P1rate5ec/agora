@@ -50,7 +50,8 @@ function Steps({ initial, onLeave }: { initial: PrivacyPrefs; onLeave: () => voi
     try {
       const out = await privacy.set(patch);
       setPrefs({ discoverable_by_email: out.discoverable_by_email, search_engine_indexing: out.search_engine_indexing,
-        show_online_status: out.show_online_status, read_receipts: out.read_receipts });
+        show_online_status: out.show_online_status, read_receipts: out.read_receipts,
+        ...(typeof out.appear_in_search === "boolean" ? { appear_in_search: out.appear_in_search } : {}) });
       setMsg("Saved.");
     } catch (e) {
       setPrefs(prefs);
@@ -78,6 +79,11 @@ function Steps({ initial, onLeave }: { initial: PrivacyPrefs; onLeave: () => voi
         {step === 1 && (
           <>
             <h3 className="pc-h">How people can find you</h3>
+            {typeof prefs.appear_in_search === "boolean" && (
+              <Toggle id="pc-search" checked={prefs.appear_in_search} onChange={(v) => save({ appear_in_search: v })}
+                hint="Off: other members do not find you when they search for people. Your connections and groups still see you.">
+                Show me in people search</Toggle>
+            )}
             <Toggle id="pc-email" checked={prefs.discoverable_by_email} onChange={(v) => save({ discoverable_by_email: v })}
               hint="Off: someone who knows your e-mail address cannot use it to find your profile.">
               Let people who know my e-mail address find me</Toggle>

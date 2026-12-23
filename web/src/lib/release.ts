@@ -18,6 +18,7 @@ export const PAGE_MODULES: Record<string, string> = {
   "/profile/avatar": "avatars",
   "/connect-ai": "byoagent",
   "/escrow": "escrow",
+  "/escrow-staff": "escrow",
   "/vault": "vault",
   "/idea-market": "ideamarket",
   "/tickles": "tickles",

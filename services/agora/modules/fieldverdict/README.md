@@ -29,7 +29,7 @@ leak into training data. Cheap first version: one field, monthly, at least 30 ve
 ## Routes (`/v1/fieldverdict`)
 `GET /me`, `POST /conflicts`, `POST /questions`, `GET /questions/mine`, `POST /questions/{id}/retire`,
 `GET /fields/{field}/matchup`, `POST /matchups/{id}/vote`, `GET /leaderboard/{field}`,
-admin: `POST /admin/models`, `POST /admin/fields/{field}/collect`, `POST /admin/rotate`.
+admin: `GET /admin/models`, `POST /admin/models`, `POST /admin/fields/{field}/collect`, `POST /admin/rotate`.
 
 ## api.py
 `leaderboard(db, field) -> dict`, `retire_due(db) -> int`, `fit_bradley_terry(votes) -> dict`,

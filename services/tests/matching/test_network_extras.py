@@ -117,6 +117,35 @@ def test_text_view_asks_where_the_viewer_stands_for_the_other_person(db, make_us
     assert mutual.text_view(db, ana.id, fps) == {twin.id: 1.0}  # not among Far's nearest: no credit
 
 
+def test_vector_index_switch_gives_the_same_view(db, make_user, world, on, monkeypatch):
+    """AGORA_MATCHING_VECTOR_INDEX=on: one query for everybody, through the index of migration c4e8a2d7f9b1 (created
+    here, as the test schema is built without migrations). Without Postgres + pgvector the switch does nothing."""
+    from sqlalchemy import text
+
+    from agora.core import db as coredb
+
+    people = [_member(db, make_user, world, f"P{i}", p) for i in range(3) for p in (PHYSICIST, BIOLOGIST, STRING_THEORIST)]
+    _refresh(db, *people)
+    fps = {u.id: get_fingerprint(db, u.id) for u in people[1:]}
+    assert not mutual.vector_index_enabled()
+    before = mutual.text_view(db, people[0].id, fps)
+    lists = service.suggestions(db, people[0].id)
+    postgres = db.get_bind().dialect.name == "postgresql" and coredb.PGVECTOR
+    if postgres:
+        db.execute(text("CREATE INDEX vidx ON matching_fingerprints USING hnsw ((vector::halfvec(256)) halfvec_cosine_ops)"))
+        db.execute(text("SET LOCAL enable_seqscan = off"))
+        dist = "SELECT user_id FROM matching_fingerprints ORDER BY vector{} <=> (SELECT vector{} FROM matching_fingerprints LIMIT 1) LIMIT 9"
+        plans = ["\n".join(db.execute(text("EXPLAIN " + dist.format(c, c))).scalars()) for c in ("", "::halfvec(256)")]
+        assert ["vidx" in p for p in plans] == [False, True]  # the ordinary queries cannot use it, so they stay exact
+    monkeypatch.setenv(mutual.VECTOR_INDEX_ENV, "on")
+    after = mutual.text_view(db, people[0].id, fps)
+    # Members with the same text tie; a tie may be broken either way.
+    assert after.keys() == before.keys() and all(abs(after[u] - before[u]) <= 2 / mutual.K_NEAREST + 1e-9 for u in before)
+    assert service.suggestions(db, people[0].id) == lists  # and nothing else reads the switch
+    if postgres:
+        db.rollback()
+
+
 def test_network_view_ranks_a_hub_below_a_person_with_few_links(db, make_user, world, on, monkeypatch):
     ana = _member(db, make_user, world, "Ana", PHYSICIST, [_work("p1", "ana", "x1")])
     hub = _member(db, make_user, world, "Hub", ECONOMIST, [_work("h", "hub", "x1", *[f"k{i}" for i in range(5)])])

@@ -1,5 +1,5 @@
 // Agora UI kit: shared primitives for every screen. See README.md in this folder. Styles: src/styles/kit.css.
-export { Skeleton, SkeletonGroup, SkeletonShape, type SkeletonVariant } from "./Skeleton";
+export { Skeleton, SkeletonGroup, SkeletonShape, reveal, type SkeletonVariant } from "./Skeleton";
 export { BottomSheet, Dialog, type BottomSheetProps } from "./BottomSheet";
 export { ActionSheet, ActionList, ActionItem, ActionNote } from "./ActionSheet";
 export { Toaster, toast, useToast, dismissToast, clearToasts, type ToastOptions, type ToastTone } from "./Toast";
@@ -10,7 +10,7 @@ export { Avatar, initialsOf, type AvatarSize } from "./Avatar";
 export { EmptyState, ErrorState, type StateAction } from "./States";
 export { Tabs, TabPanel, type TabItem } from "./Tabs";
 export { PageFade } from "./PageFade";
-export { pop, fadeIn, prefersReducedMotion, useReducedMotion } from "./motion";
+export { pop, fadeIn, canAnimate, EXIT_MS, prefersReducedMotion, useReducedMotion } from "./motion";
 export { useFocusTrap, useScrollLock, focusables } from "./useFocusTrap";
 export { useDragDismiss, type DragDirection } from "./useDragDismiss";
 export { useTopBarTitle, useTopBarBack, useTopBarBackValue, useTopBarAction, useTopBarActionValue, TopBarTitleProvider, useTopBarTitleValue,

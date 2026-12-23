@@ -32,6 +32,7 @@ listed in `docs/NEEDS_HUMAN.md`. When off, every route returns 404 `{"detail": "
 `POST /statements` · `GET /statements/mine` · `POST /statements/{id}/withdraw` · `GET /reviews` ·
 `POST /reviews/{id}` `{vote}` · `GET /entries?scope_kind=&scope_name=` · `POST /entries/{id}/report` ·
 moderators: `POST /admin/statements/{id}` `{action: takedown|restore}` · `POST /admin/maintenance`
+· `GET /admin/statements?status=hidden|taken_down` (no submitter, no reporter)
 
 ## api.py
 - `flag_enabled() -> bool`

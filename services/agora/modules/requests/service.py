@@ -55,9 +55,12 @@ def connections_of(db: Session, user_id: str) -> list[str]:
 
 def connection_details(db: Session, user_id: str) -> list[dict]:
     rows = db.execute(select(Connection).where(or_(Connection.user_a == user_id, Connection.user_b == user_id))).scalars().all()
+    shown = shown_others(db, user_id, {c.user_b if c.user_a == user_id else c.user_a for c in rows})
     out = []
     for c in rows:
         other = c.user_b if c.user_a == user_id else c.user_a
+        if other not in shown:
+            continue
         conv = None
         if c.request_id:
             conv = db.execute(select(Interview.conversation_id).where(
@@ -65,6 +68,13 @@ def connection_details(db: Session, user_id: str) -> list[dict]:
         out.append({"user_id": other, "display_name": _name(db, other), "conversation_id": conv,
                     "headline": _headline(db, other, user_id), "connected_at": c.created_at})
     return out
+
+
+def shown_others(db: Session, viewer_id: str, others: set[str]) -> set[str]:
+    """The people in `others` the viewer may see listed, as the profile page would (moderation.api): reachable
+    accounts with no block either way. One batch each, so a list never tells "blocked me" from "gone"."""
+    mod = _moderation()
+    return set(mod.reachable_ids(db, others)) - set(mod.blocked_ids(db, viewer_id))
 
 
 def _headline(db: Session, other_id: str, viewer_id: str) -> str | None:
@@ -116,6 +126,13 @@ def has_pending(db: Session, a: str, b: str) -> bool:
         ),
     )
     return db.execute(stmt).first() is not None
+
+
+def pending_with(db: Session, user_id: str) -> set[str]:
+    rows = db.execute(select(ConnectRequest.from_user_id, ConnectRequest.to_user_id).where(
+        ConnectRequest.status == "pending",
+        or_(ConnectRequest.from_user_id == user_id, ConnectRequest.to_user_id == user_id))).all()
+    return {b if a == user_id else a for a, b in rows}
 
 
 def _moderation() -> ModuleType:
@@ -206,7 +223,13 @@ def list_requests(db: Session, user_id: str, incoming: bool, folder: str | None 
     stmt = select(ConnectRequest).where(col == user_id, ConnectRequest.status == "pending")
     if incoming:  # the recipient sees inbox and filtered separately; the sender's outgoing list never shows the folder
         stmt = stmt.where(ConnectRequest.folder == (folder or gate.INBOX))
-    return list(db.execute(stmt.order_by(ConnectRequest.created_at.desc())).scalars().all())
+    rows = list(db.execute(stmt.order_by(ConnectRequest.created_at.desc())).scalars().all())
+    if not incoming:
+        return rows
+    # A sender banned, closed or paused since stays out of the inbox (moderation.api.is_reachable); the row is kept.
+    batch = getattr(_moderation(), "reachable_ids", None)
+    live = set(batch(db, {r.from_user_id for r in rows})) if batch else {r.from_user_id for r in rows}
+    return [r for r in rows if r.from_user_id in live]
 
 
 def withdraw(db: Session, request_id: str, user_id: str) -> ConnectRequest:
@@ -275,8 +298,9 @@ def accept(db: Session, request_id: str, user_id: str) -> tuple[ConnectRequest, 
         return _already_accepted(db, req)
     if req.status != "pending":
         raise Conflict("request is not pending")
-    if _blocked(db, req.from_user_id, req.to_user_id):
-        raise Forbidden("you cannot accept this request")
+    reachable = getattr(_moderation(), "is_reachable", lambda _db, _uid: True)
+    if _blocked(db, req.from_user_id, req.to_user_id) or not reachable(db, req.from_user_id):
+        raise Forbidden("you cannot accept this request")  # blocked, or the sender was banned, closed or paused since
     now = utcnow()
     won = db.execute(update(ConnectRequest).where(ConnectRequest.id == req.id, ConnectRequest.status == "pending")
                      .values(status="accepted", responded_at=now).execution_options(synchronize_session=False)).rowcount

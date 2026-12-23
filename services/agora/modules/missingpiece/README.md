@@ -13,7 +13,7 @@ excluding author, blocked users, opted-out users, already-pinged users. Top N (d
 Routes (`/v1/missingpiece`): `POST /requests`, `GET /requests/mine`, `GET /requests/{id}`, `GET /board`, `GET /inbox`,
 `POST /requests/{id}/respond` {response: help|decline, note}, `POST /requests/{id}/refer` {user_id},
 `GET /requests/{id}/helpers`, `GET /requests/{id}/helpers/{uid}/connect` (returns data for the client to call the
-requests API; nothing is sent), `POST /requests/{id}/helpers/{uid}/invite` {group_id} (group admin), `POST /requests/{id}/close`
+requests API; nothing is sent), `POST /requests/{id}/helpers/{uid}/invite` {group_id} (group admin; all of the group's own checks apply; answers `status` member or invited), `POST /requests/{id}/close`
 {helper_id?, note}, `GET|PUT /settings` {pings_enabled}.
 Opportunities: `POST|GET /opportunities`, `GET /opportunities/{id}/matches`, `POST /opportunities/{id}/team`
 {user_ids, name} (creates a group with the creator; invitees are added only when they accept),

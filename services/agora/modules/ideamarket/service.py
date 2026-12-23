@@ -23,12 +23,17 @@ log = logging.getLogger("agora.ideamarket")
 OVERLAP_QUESTION = "Does the second party's material already describe the same core idea as the first party's?"
 
 
-def _moderation() -> Any | None:
+def _moderation() -> Any:
+    """The moderation api. It is a core module: if it cannot be loaded, block and content checks cannot run, so
+    the request is refused (503) rather than let through unchecked."""
     try:
         from agora.modules.moderation import api
         return api
-    except ImportError:
-        return None
+    except ImportError as exc:
+        from fastapi import HTTPException
+
+        log.error("moderation module unavailable: refusing the Idea Market request")
+        raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
 
 
 def _escrow() -> Any | None:
@@ -50,7 +55,7 @@ def _referee() -> Any | None:
 def _blocked(db: Session, a: str, b: str) -> bool:
     mod = _moderation()
     try:
-        return bool(mod and mod.is_blocked(db, a, b))
+        return bool(mod.is_blocked(db, a, b))
     except Exception:  # moderation failure must not open a path: treat as blocked
         log.exception("moderation.is_blocked failed")
         return True
@@ -66,11 +71,9 @@ def _seal(db: Session, owner_id: str, sha: str) -> str:
 
 def create_idea(db: Session, owner_id: str, title: str, teaser: str, full_text: str, fields: list[str],
                 raw_terms: dict | None) -> Idea:
-    mod = _moderation()
-    if mod is not None:
-        ok, reasons = mod.check_text(f"{title}\n{teaser}")
-        if not ok:
-            raise BadRequest("teaser rejected by the content filter: " + ", ".join(reasons))
+    ok, reasons = _moderation().check_text(f"{title}\n{teaser}")
+    if not ok:
+        raise BadRequest("teaser rejected by the content filter: " + ", ".join(reasons))
     clean_terms = terms.normalize(raw_terms)
     sha = hashlib.sha256(full_text.encode()).hexdigest()
     idea = Idea(owner_id=owner_id, title=title.strip(), teaser=teaser.strip(),
@@ -99,7 +102,7 @@ def list_ideas(db: Session, viewer_id: str, field: str | None = None, mine: bool
         rows = [r for r in rows if field.strip().lower() in {f.lower() for f in r.fields or []}]
     if not mine:
         mod = _moderation()
-        hidden = mod.blocked_ids(db, viewer_id) if mod is not None else set()
+        hidden = mod.blocked_ids(db, viewer_id)
         rows = [r for r in rows if r.owner_id not in hidden]
     return rows[:100]
 

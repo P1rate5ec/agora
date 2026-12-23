@@ -94,7 +94,8 @@ def test_agents_cannot_change_preferences_or_give_feedback(client, social, make_
     assert client.delete("/v1/feed/signals", headers=auth(bot)).status_code == 403
 
 
-def test_younger_members_posts_are_never_suggestable(client, make_user):
+def test_younger_members_posts_are_never_suggestable(client, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     kid = make_user("Kid", age_checked=True, adult_confirmed=False)
     r = client.put("/v1/feed/preferences", json={"recommendable": True}, headers=auth(kid)).json()
     assert r["recommendable"] is False and r["recommendable_locked"] is True

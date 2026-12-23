@@ -12,6 +12,7 @@ from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.core.groups import is_member
+from agora.fieldlimits import CODE, HASH, ID, ITEMS, TEXT
 from agora.modules.tripwire.api import exports_open
 
 from . import terms as T
@@ -32,37 +33,37 @@ Human = Annotated[Principal, Depends(require_human)]
 
 
 class OwnerIn(BaseModel):
-    user_id: str | None = None
+    user_id: str | None = Field(None, max_length=ID)
     name: str = Field(default="", max_length=200)
     share_bps: int
     basis: str = Field(default="", max_length=300)
 
 
 class TitleIn(BaseModel):
-    item_kind: str
+    item_kind: str = Field(max_length=CODE)
     title: str = Field(min_length=1, max_length=300)
     sha256: str = Field(min_length=64, max_length=64)
-    owners: list[OwnerIn] | None = None
-    group_id: str | None = None
+    owners: list[OwnerIn] | None = Field(None, max_length=ITEMS)
+    group_id: str | None = Field(None, max_length=ID)
     contributor_ids: list[str] = Field(default_factory=list, max_length=200)
     ownership_basis: str = Field(default="", max_length=2000)
-    ledger_subject_id: str | None = None
+    ledger_subject_id: str | None = Field(None, max_length=ID)
     vault_entry_ids: list[str] = Field(default_factory=list, max_length=200)
-    visibility: str = "private"
+    visibility: str = Field("private", max_length=CODE)
 
 
 class EdgeIn(BaseModel):
-    parent_title_id: str | None = None
+    parent_title_id: str | None = Field(None, max_length=ID)
     external: dict | None = None
-    licence: str | None = None
+    licence: str | None = Field(None, max_length=CODE)
     evidence: list[str] = Field(default_factory=list, max_length=50)
     consent_ref: str | None = Field(default=None, max_length=300)
 
 
 class TermsIn(BaseModel):
-    licence_key: str
+    licence_key: str = Field(max_length=HASH)
     field_of_use: str | None = Field(default=None, max_length=300)
-    expires_on: str | None = None
+    expires_on: str | None = Field(None, max_length=TEXT)
     custom_text: str | None = Field(default=None, max_length=50000)
     declared: dict | None = None
 
@@ -164,13 +165,13 @@ def history(title_id: str, p: Me, db: DB) -> dict:
 @router.get("/items/{item_id}/trail")
 def trail(item_id: str, p: Me, db: DB) -> dict:
     _viewable_any(db, item_id, p)
-    return {"trail": TR.trail_for(db, item_id), "statement": TR.TRAIL_STATEMENT}
+    return {"trail": TR.trail_for(db, item_id, p.user_id), "statement": TR.TRAIL_STATEMENT}
 
 
 @router.get("/items/{item_id}/trail/export", dependencies=[Depends(exports_open)])
 def trail_export(item_id: str, p: Me, db: DB) -> dict:
     _viewable_any(db, item_id, p)
-    return TR.export_trail(db, item_id)
+    return TR.export_trail(db, item_id, p.user_id)
 
 
 def _viewable_any(db: Session, item_id: str, p: Principal) -> None:

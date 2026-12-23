@@ -61,7 +61,8 @@ def delete_session(session_id: str, p: MemberHuman, db: Session = DB) -> dict[st
 @router.post("/sign-out-everywhere")
 def sign_out_everywhere(p: MemberHuman, db: Session = DB) -> dict[str, Any]:
     """Ends every sign-in session and revokes AI connections, agent tokens and push registrations (audit N6).
-    Works while Keycloak is down too: its logout is queued and retried ("sign_in": "queued", "ended": null)."""
+    Works while Keycloak is down too: its logout is queued and retried ("sign_in": "queued", "ended": null).
+    `message` / `still_open` / `complete` say honestly what could and could not be ended (show them to the member)."""
     return service.sign_out_everywhere(db, p.user_id)
 
 

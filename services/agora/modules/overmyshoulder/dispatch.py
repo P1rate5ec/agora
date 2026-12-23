@@ -81,12 +81,9 @@ def is_available(h: Helper, now: datetime) -> tuple[bool, str]:
 
 
 def _blocked(db: Session, user_id: str) -> set[str]:
-    try:
-        from agora.modules.moderation import api as mod
+    from agora.modules.moderation import api as mod
 
-        return set(mod.blocked_ids(db, user_id))
-    except Exception:  # noqa: BLE001
-        return set()
+    return set(mod.blocked_ids(db, user_id))
 
 
 def rank_helpers(db: Session, req: HelpRequest, now: datetime, limit: int = 3) -> list[dict[str, Any]]:

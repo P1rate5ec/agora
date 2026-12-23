@@ -30,6 +30,11 @@ function read(now: number): string | null {
   }
 }
 
+/** Where the person is going, without using it up (the sign-in page explains a group link to someone without an account). */
+export function peekReturnTo(now = Date.now()): string | null {
+  return typeof window === "undefined" ? null : read(now);
+}
+
 /** The saved path (once), or the fallback. */
 export function takeReturnTo(fallback: string, now = Date.now()): string {
   if (typeof window === "undefined") return fallback;

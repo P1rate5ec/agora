@@ -15,12 +15,21 @@ import { ChipsInput } from "./profile/ChipsInput";
 import { AutoTextarea } from "./profile/AutoTextarea";
 import { ErrorState, SkeletonGroup, SkeletonShape } from "./kit";
 import { invalidate } from "@/lib/queryCache";
+import { matching } from "@/lib/api/matching";
+import { useQuery } from "@/lib/useApi";
+import { MatchAnswersFields, answersPayload, useAnswersDraft } from "./MatchAnswersFields";
+import { RecognitionCard } from "./privacy/RecognitionCard";
 import { useT, type MessageKey } from "@/lib/i18n";
 import "@/styles/profile.css";
 
 const CAREER = ["undergrad", "masters", "phd", "postdoc", "faculty", "industry", "independent", "other"];
 const GOALS = ["collaborator", "co-author", "mentor", "mentee", "study group"];
 const VIS_FIELDS: ProfileField[] = ["bio", "fields", "methods", "topics", "career_stage", "goals", "open_questions", "availability"];
+
+/** The parts on screen: the three the server tracks, plus the optional matching questions when the server offers them
+ * (saved through the matching module; skipping them saves nothing and nothing is asked again). */
+type Step = Chapter | "match";
+const WITH_MATCH: readonly Step[] = ["you", "intent", "match", "connect"];
 
 interface Draft {
   display_name: string; bio: string; fields: string[]; methods: string[]; topics: string[]; career_stage: string;
@@ -61,8 +70,8 @@ function Loading() {
 export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: () => void }) {
   const t = useT();
   const [draft, setDraft] = useState<Draft | null>(null);
-  const [chapter, setChapter] = useState<Chapter>("you");
-  const [saved, setSaved] = useState<Set<Chapter>>(new Set());
+  const [chapter, setChapter] = useState<Step>("you");
+  const [saved, setSaved] = useState<Set<Step>>(new Set());
   const [resumed, setResumed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,8 +79,12 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
   // visibility included) until a retry reads it.
   const [loadError, setLoadError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const i = CHAPTERS.indexOf(chapter);
-  const last = i === CHAPTERS.length - 1;
+  // Optional: while it loads, when it fails and when it is switched off (the default) there is no such part.
+  const answers = useQuery(["matching", "answers"], () => matching.answers());
+  const mq = useAnswersDraft(answers.data);
+  const steps: readonly Step[] = answers.data?.enabled ? WITH_MATCH : CHAPTERS;
+  const i = steps.indexOf(chapter);
+  const last = i === steps.length - 1;
   const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
 
   useEffect(() => {  // start from what the server has: the sign-in name, and any part saved before a reload
@@ -97,9 +110,17 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
 
   async function save(): Promise<boolean> {
     if (!draft) return false;
+    if (chapter === "match" && !mq.dirty) return true;  // nothing answered: nothing to save
     setBusy(true);
     setError(null);
     try {
+      if (chapter === "match") {
+        await matching.saveAnswers(answersPayload(mq.draft));
+        mq.saved();
+        setSaved((s) => new Set([...s, chapter]));
+        invalidate(["matching"]);
+        return true;
+      }
       await profile.saveChapter(chapter, payload(chapter, draft));
       setSaved((s) => new Set([...s, chapter]));
       invalidate(["profile"], ["account"]);
@@ -113,14 +134,14 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
   }
 
   /** Moving to another part saves this one first, so the preview and a resume never miss what was typed. */
-  async function go(to: Chapter) {
+  async function go(to: Step) {
     if (to !== chapter && (await save())) setChapter(to);
   }
 
   async function next() {
     if (!(await save())) return;
     if (!last) {
-      setChapter(CHAPTERS[i + 1]!);
+      setChapter(steps[i + 1]!);
       return;
     }
     try {
@@ -141,12 +162,12 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
     }
   }
 
-  const progress = Math.round(((i + (saved.has(chapter) ? 1 : 0.5)) / CHAPTERS.length) * 100);
+  const progress = Math.round(((i + (saved.has(chapter) ? 1 : 0.5)) / steps.length) * 100);
   return (
     <form className="ob" onSubmit={(e) => { e.preventDefault(); void next(); }} aria-labelledby="ob-title" aria-busy={busy}>
       <nav aria-label={t("ob.chapters")} className="ob-nav">
-        <ol className="ob-steps">
-          {CHAPTERS.map((c, k) => (
+        <ol className={steps.length > 3 ? "ob-steps has-4" : "ob-steps"}>
+          {steps.map((c, k) => (
             <li key={c} className={c === chapter ? "is-current" : saved.has(c) ? "is-done" : undefined}>
               <button type="button" aria-current={c === chapter ? "step" : undefined} disabled={busy || !draft} onClick={() => void go(c)}>
                 <span className="ob-dot" aria-hidden="true">{saved.has(c) && c !== chapter ? "✓" : k + 1}</span>
@@ -157,14 +178,14 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
           ))}
         </ol>
         <div className="progress ob-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}
-          aria-label={t("ob.chapterOf", { i: i + 1, n: CHAPTERS.length })}>
+          aria-label={t("ob.chapterOf", { i: i + 1, n: steps.length })}>
           <div style={{ width: `${progress}%` }} />
         </div>
       </nav>
 
       <div className="ob-body" key={chapter}>
         {resumed && <p role="status" className="alert ob-resumed">{t("ob.resumed")}</p>}
-        <p className="lbl">{t("ob.chapterOf", { i: i + 1, n: CHAPTERS.length })}</p>
+        <p className="lbl">{t("ob.chapterOf", { i: i + 1, n: steps.length })}</p>
         <h1 id="ob-title">{t(`ob.ch.${chapter}` as MessageKey)}</h1>
         {!draft ? (loadError ? <ErrorState message={loadError} retryLabel={t("common.retry")}
           onRetry={() => { setLoadError(null); setAttempt((n) => n + 1); }} /> : <Loading />) : (
@@ -222,6 +243,14 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
                 </Q>
               </>
             )}
+            {chapter === "match" && (
+              <>
+                <p className="ob-lead">{t("mq.intro")}</p>
+                <div><button type="button" className="btn btn-sm" disabled={busy}
+                  onClick={() => { setError(null); setChapter(steps[i + 1]!); }}>{t("ob.skipPart")}</button></div>
+                <Q><MatchAnswersFields draft={mq.draft} change={mq.change} limits={answers.data?.limits} /></Q>
+              </>
+            )}
             {chapter === "connect" && (
               <>
                 <Q>
@@ -238,6 +267,7 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
                   </fieldset>
                 </Q>
                 <VisibilityPreview visibility={draft.visibility} />
+                <RecognitionCard />
                 <VerifiedImportCard />
                 <UnverifiedImportCard />
                 <FeedLinkCard />
@@ -250,7 +280,7 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
 
       <div className="ob-bar">
         {i > 0 && (
-          <button type="button" className="btn btn-ghost ob-back" disabled={busy} onClick={() => void go(CHAPTERS[i - 1]!)}>
+          <button type="button" className="btn btn-ghost ob-back" disabled={busy} onClick={() => void go(steps[i - 1]!)}>
             <span aria-hidden="true">←</span> {t("ob.back")}
           </button>
         )}

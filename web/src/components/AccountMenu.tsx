@@ -7,12 +7,15 @@
 import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import { useT } from "@/lib/i18n";
+import { navLabel } from "./ShellSidebar";
+import { visibleStaffNav } from "@/lib/nav";
+import type { FeatureSet } from "@/lib/release";
 import { Avatar } from "./kit/Avatar";
 import { ThemeToggle } from "./ThemeToggle";
 import { OPEN_SHORTCUTS_EVENT } from "./a11y/Shortcuts";
 
-export function AccountMenu({ name, userId, pathname, onSignOut, isStaff = false }: {
-  name: string; userId: string; pathname: string; onSignOut: () => void; isStaff?: boolean;
+export function AccountMenu({ name, userId, pathname, onSignOut, isStaff = false, features }: {
+  name: string; userId: string; pathname: string; onSignOut: () => void; isStaff?: boolean; features?: FeatureSet;
 }) {
   const t = useT();
   const id = useId();
@@ -50,10 +53,7 @@ export function AccountMenu({ name, userId, pathname, onSignOut, isStaff = false
             <li><Link href="/settings">{t("nav./settings")}</Link></li>
             <li><Link href="/account-status">{t("nav./account-status")}</Link></li>
             <li><Link href="/help">{t("nav./help")}</Link></li>
-            {isStaff && <>
-              <li><Link href="/moderation">{t("nav./moderation")}</Link></li>
-              <li><Link href="/support-queue">{t("nav./support-queue")}</Link></li>
-            </>}
+            {isStaff && visibleStaffNav(features).map((n) => <li key={n.href}><Link href={n.href}>{navLabel(t, n.href, n.label)}</Link></li>)}
             <li>
               <button type="button" onClick={() => { setOpenOn(null); window.dispatchEvent(new Event(OPEN_SHORTCUTS_EVENT)); }}>
                 {t("shell.shortcuts")}

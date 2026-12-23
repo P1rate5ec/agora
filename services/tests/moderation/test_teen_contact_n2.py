@@ -1,3 +1,5 @@
+import pytest
+
 """Third-pass audit N2 (Critical): the "share a group" safeguard for 13-17 year olds could be manufactured four ways.
 
 Each PoC from /mnt/project-files/agora-audit/third-pass/poc/ (C/test_poc_c.py, C/test_poc_c3.py, C/test_poc_c4.py,
@@ -15,6 +17,12 @@ from tests.conftest import auth
 from tests.moderation.teen_helpers import chosen_group
 
 KEY = "-----BEGIN PGP PUBLIC KEY BLOCK-----\nabc\n-----END PGP PUBLIC KEY BLOCK-----"
+
+
+@pytest.fixture(autouse=True)
+def _open_from_13(monkeypatch):
+    """This file is about younger (13-17) members, who are members only while the minimum age is 13 (default 18)."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
 
 
 def teen(make_user, name="Teen"):

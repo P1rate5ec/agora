@@ -27,3 +27,16 @@ def on_blocked(db: Session, payload: dict[str, Any]) -> None:
 @sideeffects.handler(service.INTRO_DM)
 def _open_intro_dm(db: Session, payload: dict[str, Any]) -> None:
     intro.open_intro_dm(db, payload["interview_id"])
+
+
+@subscribe("group.channel_ready")
+def on_group_channel_ready(db: Session, payload: dict[str, Any]) -> None:
+    """A group interview's channel is made after commit (Kimi M5): fill the interview's conversation id then."""
+    from sqlalchemy import update
+
+    from .models import Interview
+
+    gid, cid = payload.get("group_id"), payload.get("channel_id")
+    if gid and cid:
+        db.execute(update(Interview).where(Interview.interview_group_id == gid, Interview.conversation_id.is_(None))
+                   .values(conversation_id=str(cid)).execution_options(synchronize_session="fetch"))

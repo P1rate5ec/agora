@@ -15,15 +15,17 @@ Connect requests, connections, intro interviews (pair and group) and private fit
 - Accept is idempotent: a conditional `UPDATE ... WHERE status='pending'` decides the winner; a second accept (double click, parallel) returns the same request and interview (200), never a second DM. A unique partial index (`uq_requests_pending_pair` on `pair_key` where pending) allows one pending request per pair in either direction; the daily cap is checked under a per-sender advisory lock on Postgres (migration b7c3e1d2a9f4).
 - Fails closed: if the moderation module (or `can_request`) cannot be imported, sending, accepting and notes answer 503 rather than skipping block and contact-preference checks.
 - `POST /interviews/{id}/rate` {good_fit, note?}: private upsert; response never reveals the other side. Participants only (404 otherwise).
-- Group interviews: `POST /group-interviews` {group_id, newcomer_id} (group admin; creates a `kind="interview"` group), `GET /group-interviews/{id}/ratings` (admin; counts only), `POST /group-interviews/{id}/decide` {admit} (admin; admit adds newcomer to the real group). Members rate; newcomer does not.
+- Group interviews: `POST /group-interviews` {group_id, newcomer_id} (group admin; creates a `kind="interview"` group), `GET /group-interviews/{id}/ratings` (admin; counts only), `POST /group-interviews/{id}/decide` {admit} (admin; the same decision as on the join request screen, `groups.api.decide_newcomer`: same checks and lock, and the open join request is approved or declined with it). One open interview per newcomer and group: starting again returns it (409 for an admin who is not in it). The answer to start carries `conversation_id` (null only while the chat engine is down). Members rate; newcomer does not.
 - `GET /interviews`: my interviews (pair and group): id, kind, conversation_id, jitsi_url, created_at, rate_due_at, other_user_id/other_display_name (pair), my_rating_done, my_rating_due. Never the other side's rating; non-participants see nothing.
 - `POST /{id}/decline` takes an optional body {note (max 300, moderated lazily via `check_text`), share_note=false}. `GET /{id}` (participants only, else 404) shows `decline_note` to the requester only if share_note was true; the decliner always sees their own. New columns `decline_note`, `decline_note_shared` on `requests_requests` (no migration exists yet; tables come from metadata create_all).
 - `GET /connections` returns user ids as before; `?detail=true` returns [{user_id, display_name, conversation_id, headline, connected_at}] (conversation_id: the DM of the accepting request, null if none; headline: career stage and up to two fields as the viewer may see them via `profile.api.visible_profile`, null when empty or hidden; connected_at: when the connection was made, ISO 8601). The plain id list is unchanged.
 - `GET /connections`, `DELETE /connections/{user_id}`, `POST /connections/{user_id}/follow` (social bridge follow, connections only).
 
 ## api.py
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `request_times(db)`: member ids, counts and times, never content.
+
 - `reconcile_intro_dms(db) -> int`: re-queue intro DMs of open pair interviews that have none (nightly reconcile job).
-`are_connected(db, a, b) -> bool`, `connections_of(db, user_id) -> list[str]`, `has_pending(db, a, b) -> bool`, `export_user_data(db, user_id) -> dict`.
+`are_connected(db, a, b) -> bool`, `connections_of(db, user_id) -> list[str]`, `has_pending(db, a, b) -> bool`, `pending_with(db, user_id) -> set[str]` (everyone with an open request to or from the member, one query), `export_user_data(db, user_id) -> dict`.
 Job: `service.due_ratings(db, now) -> int` reminds participants who have not rated once the interview is past due (call from a scheduler).
 
 ## Events

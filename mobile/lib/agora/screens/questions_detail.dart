@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/questions.dart';
 import '../services.dart';
+import '../widgets/parts.dart';
 import 'questions_ask.dart';
 import 'questions_community.dart';
 import 'questions_thread.dart';
@@ -135,7 +136,7 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
       if (note != null) Padding(padding: const EdgeInsets.only(top: 6),
         child: Text(note, style: muted.copyWith(fontStyle: FontStyle.italic))),
       if (q.body.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12),
-        child: SelectableText(q.body)),
+        child: ReadText(q.body)),
       if (b.tags.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
         child: Wrap(spacing: 8, children: [for (final t in b.tags) Text('#$t', style: muted)])),
       const SizedBox(height: 8),
@@ -147,6 +148,7 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
         if (q.can.follow) OutlinedButton(key: const Key('follow-question'),
           onPressed: () => _follow(!b.following),
           child: Text(b.following ? 'Following' : 'Follow')),
+        if (b.status == 'open' || b.status == 'closed' || b.saved) SaveQuestionButton(question: b),
       ]),
     ];
   }
@@ -154,13 +156,11 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
   Widget _answerBox() => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     TextField(key: const Key('answer-field'), controller: _answer, maxLength: 10000,
       minLines: 3, maxLines: 10, decoration: const InputDecoration(hintText: 'Write an answer')),
-    Row(children: [
-      Checkbox(key: const Key('answer-anonymous'), value: _anonymous,
-        onChanged: (v) => setState(() => _anonymous = v ?? false)),
-      const Expanded(child: Text('Answer anonymously')),
-      FilledButton(key: const Key('post-answer'), onPressed: _sending ? null : _postAnswer,
-        child: const Text('Post answer')),
-    ]),
+    AnonymousChoice(key: const Key('answer-anonymous'), label: 'Answer anonymously', value: _anonymous,
+      onChanged: (v) => setState(() => _anonymous = v), actions: [
+        FilledButton(key: const Key('post-answer'), onPressed: _sending ? null : _postAnswer,
+          child: const Text('Post answer')),
+      ]),
     if (_answerError != null) Text(_answerError!, key: const Key('answer-error'),
       style: TextStyle(color: Theme.of(context).colorScheme.error)),
   ]);
@@ -205,11 +205,13 @@ class _QuestionDetailScreenState extends State<QuestionDetailScreen> {
               PostList(questionId: q.id, posts: q.replies, onChanged: _changed, onReload: _load,
                 community: q.brief.community?.slug),
             ],
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
-              Expanded(child: Text('${q.answers.length} ${q.answers.length == 1 ? 'answer' : 'answers'}',
-                style: const TextStyle(fontWeight: FontWeight.w600))),
-              const Text('Sort: '),
+            Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center, spacing: 16, children: [
+              Text('${q.answers.length} ${q.answers.length == 1 ? 'answer' : 'answers'}',
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+              const Text('Sort:'),
               DropdownButton<String>(key: const Key('comment-sort'), value: _sort,
+                isExpanded: MediaQuery.textScalerOf(context).scale(10) > 13,
                 items: [for (final s in commentSorts)
                   DropdownMenuItem(value: s, child: Text(s[0].toUpperCase() + s.substring(1)))],
                 onChanged: (v) {

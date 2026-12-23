@@ -1,0 +1,97 @@
+"""Staff routes of the escrow flow (mounted by router.py): the queue, mediators, splits and held fundings.
+
+Every route needs a person with a staff role, refuses staff who are part of the deal, and writes the staff audit log."""
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
+
+from agora.core.auth import Principal
+from agora.core.db import get_db
+from agora.modules.staffaudit import api as staffaudit
+
+from . import service, settlement, staffqueue, webhooks
+
+router = APIRouter()
+Moderator = Annotated[Principal, Depends(staffaudit.staff_human)]
+DB = Annotated[Session, Depends(get_db)]
+
+
+class StaffReasonIn(BaseModel):
+    reason: str = Field(default="", max_length=500)  # kept in the staff audit log
+
+
+class MediatorIn(StaffReasonIn):
+    mediator_id: str = Field(min_length=1, max_length=64)
+
+
+class ResolutionIn(StaffReasonIn):
+    buyer_bps: int = Field(ge=0, le=10_000)
+    seller_bps: int = Field(ge=0, le=10_000)
+
+
+def commit_payouts(db: Session) -> None:
+    """Commit the claimed payouts now so the provider calls (outbox, after commit) run before the response is
+    built; the reply then shows 'released' when the partner answered, or 'releasing' while it retries (audit C2)."""
+    db.commit()
+
+
+def settled(db: Session, out: dict) -> dict:
+    """A resolution result re-read after the payouts ran (state/outcome may have moved to closed)."""
+    if isinstance(out, dict) and out.get("deal_id"):
+        deal = service.get_deal(db, out["deal_id"])
+        out = {**out, "state": deal.state, "outcome": deal.outcome}
+    return out
+
+
+@router.post("/disputes/{dispute_id}/mediator")
+def mediator(dispute_id: str, body: MediatorIn, p: Moderator,
+             db: DB) -> dict:
+    staffqueue.refuse_party(db, staffqueue.deal_of_dispute(db, dispute_id), p.user_id)
+    d = settlement.assign_mediator(db, dispute_id, body.mediator_id, p.user_id)
+    staffaudit.record(db, p, "escrow.assign_mediator", [body.mediator_id], ("escrow_dispute", dispute_id), body.reason)
+    return {"dispute_id": d.id, "mediator_id": d.mediator_id}
+
+
+@router.post("/disputes/{dispute_id}/apply-split")
+def apply_split(dispute_id: str, body: ResolutionIn, p: Moderator,
+                db: DB) -> dict:
+    """Staff apply the money split decided through the governance ladder (mediation/arbitration outcome)."""
+    staffqueue.refuse_party(db, staffqueue.deal_of_dispute(db, dispute_id), p.user_id)
+    split = {"buyer_bps": body.buyer_bps, "seller_bps": body.seller_bps}
+    out = staffaudit.audited(db, p, "escrow.apply_split", settlement.apply_resolution(db, dispute_id, split,
+                             actor=p.user_id), ("escrow_dispute", dispute_id), body.reason)
+    commit_payouts(db)
+    return settled(db, out)
+
+
+class FundingReviewIn(BaseModel):
+    accept: bool
+    note: str = Field(default="", max_length=500)
+
+
+@router.post("/deals/{deal_id}/funding-review")
+def funding_review(deal_id: str, body: FundingReviewIn, p: Moderator, db: DB) -> dict:
+    """Staff decide a funding the partner reported with a different amount/currency/account (held, not funded)."""
+    staffqueue.refuse_party(db, service.get_deal(db, deal_id), p.user_id)
+    out = staffaudit.audited(db, p, "escrow.funding_review",
+                             webhooks.review_funding(db, deal_id, p.user_id, body.accept, body.note),
+                             ("escrow_deal", deal_id), body.note)
+    commit_payouts(db)
+    return out
+
+
+@router.get("/staff/queue")
+def staff_queue(p: Moderator, db: DB) -> dict:
+    """Staff: held fundings, open disputes and stopped payouts (ids, states and amounts; no member text)."""
+    return staffaudit.audited(db, p, "escrow.queue_view", staffqueue.queue(db, p.user_id), ("escrow_queue", None))
+
+
+@router.get("/staff/disputes/{dispute_id}")
+def staff_dispute(dispute_id: str, p: Moderator, db: DB) -> dict:
+    """Staff: one dispute with the statement its opener wrote for whoever decides it. Logged each time."""
+    return staffaudit.audited(db, p, "escrow.dispute_view", staffqueue.dispute_detail(db, dispute_id, p.user_id),
+                              ("escrow_dispute", dispute_id))

@@ -7,14 +7,16 @@ import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const src = JSON.parse(readFileSync(join(root, "infra/branding/glyphs.json"), "utf8"));
+const { icons } = JSON.parse(readFileSync(join(root, "infra/branding/icons/material.json"), "utf8"));
 const { glyphs, routes, groups, status, actions } = src;
 
-// Sanity: one kanji per name, every pointer resolves.
+// Sanity: one icon per name, every icon vendored, every pointer resolves.
 const seen = new Map();
 for (const [name, g] of Object.entries(glyphs)) {
-  if ([...g.kanji].length !== 1) throw new Error(`${name}: kanji must be one character`);
-  if (seen.has(g.kanji)) throw new Error(`${g.kanji} used by both ${seen.get(g.kanji)} and ${name}`);
-  seen.set(g.kanji, name);
+  if (!/^[a-z0-9_]+$/.test(g.icon ?? "")) throw new Error(`${name}: icon must be a Material icon name`);
+  if (!icons[g.icon]) throw new Error(`${name}: icon ${g.icon} is not vendored (run vendor-icons.mjs)`);
+  if (seen.has(g.icon)) throw new Error(`${g.icon} used by both ${seen.get(g.icon)} and ${name}`);
+  seen.set(g.icon, name);
 }
 for (const [table, map] of Object.entries({ routes, groups, status, actions })) {
   for (const [k, v] of Object.entries(map)) if (!glyphs[v]) throw new Error(`${table}.${k} -> unknown glyph ${v}`);
@@ -23,12 +25,20 @@ for (const [table, map] of Object.entries({ routes, groups, status, actions })) 
 const HEAD = "GENERATED from infra/branding/glyphs.json by infra/branding/scripts/gen-glyphs.mjs. Do not edit by hand.";
 const q = (s) => JSON.stringify(s);
 const ts = `// ${HEAD}
-/** Agora typographic icons: a kanji per meaning, set in the text colour (see components/Glyph.tsx). */
+/** Agora icons: one Material icon (rounded) per meaning, drawn in the text colour (see components/Glyph.tsx). */
 export const GLYPHS = {
-${Object.entries(glyphs).map(([n, g]) => `  ${n}: { kanji: ${q(g.kanji)}, en: ${q(g.en)} },`).join("\n")}
+${Object.entries(glyphs).map(([n, g]) => `  ${n}: { icon: ${q(g.icon)}, en: ${q(g.en)} },`).join("\n")}
 } as const;
 
 export type GlyphName = keyof typeof GLYPHS;
+
+/** One shape of an icon on a 24x24 viewBox. */
+export type IconShape = { d: string; evenOdd?: boolean };
+
+/** Path data per glyph (Material Icons, rounded style, Apache-2.0: infra/branding/icons/LICENSE.md). */
+export const GLYPH_PATHS: Record<GlyphName, readonly IconShape[]> = {
+${Object.entries(glyphs).map(([n, g]) => `  ${n}: ${JSON.stringify(icons[g.icon].round)},`).join("\n")}
+};
 
 /** Route (nav item / tool page) to glyph. */
 export const ROUTE_GLYPHS: Record<string, GlyphName> = {
@@ -69,15 +79,19 @@ const dq = (s) => `'${s.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}'`;
 const dart = `// ${HEAD}
 // ignore_for_file: lines_longer_than_80_chars
 
-/// One Agora typographic icon: a kanji and its English meaning.
+import 'package:material_ui/material_ui.dart';
+
+/// One Agora icon: a Material icon (filled rounded, plus its outlined form for
+/// unselected navigation) and its English meaning.
 class AgoraGlyphData {
-  const AgoraGlyphData(this.kanji, this.en);
-  final String kanji;
+  const AgoraGlyphData(this.icon, this.outlined, this.en);
+  final IconData icon;
+  final IconData outlined;
   final String en;
 }
 
 const Map<String, AgoraGlyphData> agoraGlyphs = {
-${Object.entries(glyphs).map(([n, g]) => `  ${dq(n)}: AgoraGlyphData(${dq(g.kanji)}, ${dq(g.en)}),`).join("\n")}
+${Object.entries(glyphs).map(([n, g]) => `  ${dq(n)}: AgoraGlyphData(Icons.${g.icon}_rounded, Icons.${g.icon}_outlined, ${dq(g.en)}),`).join("\n")}
 };
 
 const Map<String, String> agoraRouteGlyphs = {

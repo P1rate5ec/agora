@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import os
+import re
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, get_principal_allow_banned, require_moderator
+from agora.core.auth import Principal, get_principal, get_principal_allow_banned
 from agora.core.db import get_db
+from agora.core.meetings import web_url
 from agora.modules.staffaudit import api as staffaudit
 
 from . import safety_routes, service, staff_actions
@@ -15,8 +18,17 @@ from .models import Appeal, AuditLog, Report
 
 router = APIRouter(prefix="/moderation", tags=["moderation"])
 
+def minimum_age() -> int:
+    """The minimum age to join, stated only in the policy, Terms and Privacy, never advertised. Adults only for now
+    (the founder 2026-12-12): the account module's setting (AGORA_MIN_AGE) when it has one, else 18."""
+    try:
+        from agora.modules.account.agegate import min_age  # type: ignore[attr-defined]
+    except ImportError:
+        return 18
+    return int(min_age())
+
+
 POLICY = {
-    "minimum_age": 13,  # stated only in the policy, Terms and Privacy, never advertised (the founder 2026-12-06)
     "summary": [
         "Agora is for people doing research and study together.",
         "Be respectful: no harassment, hate, threats, sexual content involving minors, or impersonation.",
@@ -25,7 +37,6 @@ POLICY = {
         "You can block anyone and report any user, message, post, profile, group or agent from its menu.",
         "Moderators review reports; actions can be appealed once per action.",
     ],
-    "contact_email": "safety@agora.example",  # placeholder: replace before launch (see docs/NEEDS_HUMAN.md)
     "report_response": "Reports are reviewed by people; urgent threats to safety should go to local emergency services.",
 }
 
@@ -71,9 +82,17 @@ def _appeal(a: Appeal) -> dict:
     return {"id": a.id, "action_id": a.action_id, "user_id": a.user_id, "text": a.text, "status": a.status, "decision_note": a.decision_note}
 
 
+def safety_contact() -> str:
+    """AGORA_SAFETY_CONTACT_EMAIL: an address people outside the app can write to about safety. Empty when it is not set
+    (or not one plain address): clients then point to the in-app contact page, never to an address nobody reads."""
+    value = os.environ.get("AGORA_SAFETY_CONTACT_EMAIL", "").strip()
+    return value if re.fullmatch(r"[^@\s<>,;]+@[^@\s<>,;]+\.[^@\s<>,;]+", value) else ""
+
+
 @router.get("/policy")
 def policy() -> dict:
-    return POLICY
+    """`contact_email` is "" when no safety address is set; `contact_page` always works (a page of the web app)."""
+    return {"minimum_age": minimum_age(), **POLICY, "contact_email": safety_contact(), "contact_page": f"{web_url()}/contact"}
 
 
 @router.post("/blocks/{user_id}", status_code=201)
@@ -106,25 +125,25 @@ def create_report(body: ReportIn, p: Principal = Depends(get_principal), db: Ses
 
 @router.get("/queue")
 def get_queue(status: str | None = "open", limit: int = 50, offset: int = 0,
-              p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> list[dict]:
+              p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
     return staffaudit.audited(db, p, "moderation.queue_view", [_rep(r) for r in service.queue(db, status, limit, offset)],
                               ("moderation_queue", status or "all"))
 
 
 @router.post("/queue/{report_id}/assign")
-def assign(report_id: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def assign(report_id: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "moderation.assign", _rep(service.assign(db, report_id, p.user_id)), ("report", report_id))
 
 
 @router.post("/queue/{report_id}/resolve")
-def resolve(report_id: str, body: ResolveIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def resolve(report_id: str, body: ResolveIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "moderation.resolve", _rep(service.resolve(db, report_id, p.user_id, body.action, body.note, p.is_admin,
                                                                        body.target_user_id)),
                               ("report", report_id))
 
 
 @router.get("/audit")
-def audit(limit: int = 100, offset: int = 0, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> list[dict]:
+def audit(limit: int = 100, offset: int = 0, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
     def row(a: AuditLog) -> dict:
         return {"id": a.id, "actor_id": a.actor_id, "action": a.action, "subject_type": a.subject_type,
                 "subject_id": a.subject_id, "detail": a.detail, "created_at": a.created_at}
@@ -133,7 +152,7 @@ def audit(limit: int = 100, offset: int = 0, p: Principal = Depends(require_mode
 
 
 @router.post("/users/{user_id}/unban")
-def unban(user_id: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def unban(user_id: str, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     """Two staff members (staff_actions.py): the first call proposes, a different staff member's call lifts it."""
     out = staff_actions.act(db, p.user_id, p.is_admin, user_id, "unban")
     if out["state"] == "proposed":
@@ -155,12 +174,12 @@ def appeal(action_id: str, body: AppealIn, p: Principal = Depends(get_principal_
 
 
 @router.get("/appeals")
-def appeals(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> list[dict]:
+def appeals(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict]:
     return staffaudit.audited(db, p, "moderation.appeals_view", [_appeal(a) for a in service.open_appeals(db)], ("appeals", None))
 
 
 @router.post("/appeals/{appeal_id}/decide")
-def decide(appeal_id: str, body: DecideIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def decide(appeal_id: str, body: DecideIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     return staffaudit.audited(db, p, "moderation.appeal_decide",
                               _appeal(service.decide_appeal(db, appeal_id, p.user_id, body.overturn, body.note)), ("appeal", appeal_id))
 

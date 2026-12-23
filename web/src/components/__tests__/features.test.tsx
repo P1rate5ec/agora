@@ -70,7 +70,8 @@ describe("group-scoped lists", () => {
     await userEvent.click(picker);
     await vi.waitFor(() => expect(screen.getAllByRole("option").length).toBeGreaterThan(1));
     await userEvent.click(screen.getAllByRole("option")[1]!);
-    expect((await screen.findAllByText("Nothing here yet.")).length).toBe(2);
+    // The two base lists, plus the lists and records the item flows add to this feature.
+    expect((await screen.findAllByText("Nothing here yet.")).length).toBeGreaterThanOrEqual(2);
   });
   it("probes flagged features with a list that needs no group", async () => {
     const { FEATURES, probePath } = await import("@/lib/features");

@@ -10,7 +10,11 @@ const nextConfig: NextConfig = {
     return [{ source: "/licences/feed/:path*", destination: "/licences#feed", permanent: false }];
   },
   async headers() {
-    return [{ source: "/:path*", headers: staticSecurityHeaders(process.env.NODE_ENV === "production") }];
+    return [
+      { source: "/:path*", headers: staticSecurityHeaders(process.env.NODE_ENV === "production") },
+      // The share image is made to be shown by other sites (link previews), so it alone may be loaded cross-origin.
+      { source: "/share/:path*", headers: [{ key: "Cross-Origin-Resource-Policy", value: "cross-origin" }] },
+    ];
   },
 };
 

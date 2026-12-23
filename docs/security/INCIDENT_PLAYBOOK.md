@@ -23,11 +23,12 @@ Pausing is cheap and reversible; do it before investigating. Each change is writ
 | `exports` | data exports and downloads of group content | export lanes |
 | `payments` | money movement: checkouts, wallet charges/transfers, pool cover, escrow fund/approve/cosign/resolution/auto-release and time-outs | tripwire (this lane) |
 | `agent_grants` | new agent tokens / OAuth grants / scope increases | byoagent lane |
+| `signups` | new members, and invite e-mails waiting to go out (members are not affected) | account, waitlist |
 
-Guarded actions answer **HTTP 503 `{"detail": "paused by operator"}`**.
+Guarded actions answer **HTTP 503 `{"detail": "paused by operator"}`**; `signups` answers 403 with code `paused`.
 
 ```sh
-# all at once (repeat per name: agents execution exports payments agent_grants)
+# all at once (repeat per name: agents execution exports payments agent_grants signups)
 curl -X PUT "$API/v1/tripwire/switches/payments" -H "Authorization: Bearer $ADMIN" \
      -H 'Content-Type: application/json' -d '{"on": true, "reason": "INC-2026-xx: suspected token theft"}'
 curl "$API/v1/tripwire/switches" -H "Authorization: Bearer $ADMIN"      # verify: "on": true for each

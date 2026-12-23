@@ -7,9 +7,11 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_admin, require_human
+from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import HASH, ID, ROWS
+from agora.modules.staffaudit import api as staffaudit
 
 from . import service
 from .models import AnomalyEntry, AnomalyMatch
@@ -29,11 +31,11 @@ class EntryIn(BaseModel):
     magnitude: str = Field(default="", max_length=200)
     direction: str = Field(default="", max_length=100)
     free_text: str = Field(default="", max_length=10000)
-    group_id: str | None = None
+    group_id: str | None = Field(None, max_length=ID)
     mode: Literal["server", "hash_only"] = "server"
-    vector: list[float] | None = None  # hash_only: client-side embedding of the normalised descriptor
+    vector: list[float] | None = Field(None, max_length=ROWS)
     tags: list[str] = Field(default_factory=list, max_length=20)
-    sha256: str | None = None  # hash_only: client's hash of the entry
+    sha256: str | None = Field(None, max_length=HASH)
 
 
 class ConsentIn(BaseModel):
@@ -114,5 +116,6 @@ def connect_data(match_id: str, p: Human, db: DB) -> dict:
 
 
 @router.post("/jobs/find-matches")
-def run_job(_: Annotated[Principal, Depends(require_admin)], db: DB) -> dict:
+def run_job(p: Annotated[Principal, Depends(staffaudit.admin_human)], db: DB) -> dict:
+    staffaudit.record(db, p, "anomaly.find_matches", (), ("anomaly", None))
     return {"new_matches": service.find_matches(db)}

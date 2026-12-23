@@ -38,6 +38,47 @@ def offer_invite(db: Session, group_id: str, user_id: str, invited_by: str) -> s
     return membership.offer_invite(db, core.get_group(db, group_id), user_id, invited_by).id
 
 
+def admit(db: Session, group_id: str, user_id: str, *, via: str, by_user_id: str | None = None,
+          chosen: bool | None = None, self_join: bool = False) -> None:
+    """THE way for another module to add someone to an existing group (never core.groups.add_member): archived, ban,
+    removal, reachability, blocks and capacity are checked under the group lock (admission.py), the membership's
+    beginning is recorded, and the person's open join request or invite is closed. Raises when they may not join.
+    `by_user_id` = who let them in; `self_join` = they walked in on their own (stricter about blocks)."""
+    from . import admission
+
+    admission.admit(db, group_id, user_id, via=via, by_user_id=by_user_id, chosen=chosen, self_join=self_join)
+
+
+def admit_or_invite(db: Session, group_id: str, user_id: str, by_user_id: str) -> str:
+    """As `admit`, for a decision made without the person: they join if they had asked to, else they are invited.
+    Returns "member" or "invited"."""
+    from . import admission
+
+    return admission.admit_or_invite(db, group_id, user_id, by_user_id)
+
+
+def check_newcomer(db: Session, group_id: str, user_id: str, admin_id: str) -> None:
+    """Lock the group and raise unless `admin_id` could admit this person now (used before opening an interview)."""
+    from . import admission
+
+    admission.check(db, admission.lock(db, group_id), user_id, admin_id)
+
+
+def decide_newcomer(db: Session, group_id: str, user_id: str, admin_id: str, approve: bool) -> None:
+    """An admin's decision about a newcomer, exactly as on the join request screen: same checks, same lock, and the
+    open join request is approved or declined (with the usual cool-down). The caller sends the notice."""
+    from . import admission
+
+    admission.decide(db, group_id, user_id, admin_id, approve)
+
+
+def lock_group(db: Session, group_id: str) -> None:
+    """Hold the group row until commit, so two decisions about the same group run one after the other."""
+    from . import admission
+
+    admission.lock(db, group_id)
+
+
 def record_origin(db: Session, group_id: str, user_id: str, via: str, by_user_id: str | None, chosen: bool) -> None:
     """Record how a membership began (see membership_origin) when another module adds a member. Call right after
     adding them. `via` also accepts the older names direct (= added) and join_request (= request)."""
@@ -56,6 +97,14 @@ def is_removed(db: Session, group_id: str, user_id: str) -> bool:
 def blocked_by_a_member(db: Session, group_id: str, user_id: str) -> bool:
     """True if a current member of the group blocked the user (N14)."""
     return membership.blocked_by_a_member(db, group_id, user_id)
+
+
+def is_invite_pending(db: Session, invite_id: str) -> bool:
+    """Is this invitation still waiting for an answer? (No e-mail about one that was answered, revoked or removed.)"""
+    from .models import GroupInvite
+
+    inv = db.get(GroupInvite, invite_id)
+    return inv is not None and inv.status == "pending"
 
 
 def has_pending_join_request(db: Session, group_id: str, user_id: str) -> bool:
@@ -97,6 +146,20 @@ def is_listed(group: Group, hidden_creators: set[str]) -> bool:
     from . import discovery
 
     return discovery.listable(group, hidden_creators)
+
+
+def off_kinds() -> set[str]:
+    """Group kinds whose owning module is switched off now (origin.py): such groups are not listed or opened."""
+    from . import origin
+
+    return origin.off_kinds()
+
+
+def is_shown(group: Group | None, hidden_kinds: set[str] | None = None) -> bool:
+    """False for a missing group or one whose owning module is off (`hidden_kinds` = a precomputed `off_kinds()`)."""
+    from . import origin
+
+    return origin.shown(group, hidden_kinds)
 
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:

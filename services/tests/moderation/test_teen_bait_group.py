@@ -5,11 +5,19 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
+
 from agora.core import groups as core
 from agora.modules.groups import api as gapi
 from agora.modules.moderation import api as mod
 from agora.modules.moderation import teen as teen_rule
 from tests.moderation.teen_helpers import bait_group, chosen_group
+
+
+@pytest.fixture(autouse=True)
+def _open_from_13(monkeypatch):
+    """This file is about younger (13-17) members, who are members only while the minimum age is 13 (default 18)."""
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")
 
 
 def _teen(make_user):

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:checks/checks.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/api/agora_client.dart';
 import 'package:zulip/agora/api/json_http.dart';
@@ -19,6 +20,10 @@ import 'fake_http.dart';
 class FakeBrowser implements OidcBrowser {
   int authorizeCalls = 0;
   bool? lastFreshLogin;
+  String? lastKcAction;
+
+  /// The member closes the browser.
+  bool cancel = false;
   int endCalls = 0;
   String? endedIdToken;
   List<String>? scopes;
@@ -27,8 +32,11 @@ class FakeBrowser implements OidcBrowser {
 
   @override
   Future<OidcTokens> authorize({required String issuer, required String clientId,
-      required String redirectUri, required List<String> scopes, bool freshLogin = false}) async {
+      required String redirectUri, required List<String> scopes, bool freshLogin = false,
+      String? kcAction}) async {
     authorizeCalls++;
+    lastKcAction = kcAction;
+    if (cancel) throw const SignInCancelled();
     lastFreshLogin = freshLogin;
     this.scopes = scopes;
     return result;
@@ -69,6 +77,31 @@ void main() {
     store = MemoryTokenStore();
     browser = FakeBrowser();
     now = DateTime(2026, 12, 5, 10);
+  });
+
+  test('a set-up step runs in the browser with its action, keeps the new tokens and says how it ended', () async {
+    final kc = provider();
+    await kc.signIn();
+    check(browser.lastKcAction).isNull();
+    browser.result = OidcTokens(accessToken: 'a2', refreshToken: 'r2', idToken: 'id2',
+      expiresAt: DateTime(2026, 12, 5, 12), actionStatus: 'success');
+    check(kc.canRunSetUp).isTrue();
+    check(await kc.runSetUp('CONFIGURE_TOTP')).isTrue();
+    check(browser.lastKcAction).equals('CONFIGURE_TOTP');
+    check(await kc.accessToken()).equals('a2');
+    check(store.values[KeycloakTokenProvider.storeKey]!).not((s) => s.contains('success'));
+    browser.result = OidcTokens(accessToken: 'a3', expiresAt: DateTime(2026, 12, 5, 12), actionStatus: 'cancelled');
+    check(await kc.runSetUp('CONFIGURE_TOTP')).isFalse();
+    browser.cancel = true;
+    await check(kc.runSetUp('CONFIGURE_TOTP')).throws<SignInCancelled>();
+    check(await kc.accessToken()).equals('a3'); // closing the browser keeps the member signed in
+  });
+
+  test('the sign-in request carries only what was asked for', () {
+    check(AppAuthBrowser.authorizeParameters()).isNull();
+    check(AppAuthBrowser.authorizeParameters(kcAction: 'UPDATE_PASSWORD')).isNotNull()
+      .deepEquals({'kc_action': 'UPDATE_PASSWORD'});
+    check(AppAuthBrowser.authorizeParameters(freshLogin: true)).isNotNull().deepEquals({'max_age': '0'});
   });
 
   test('signIn uses the browser, persists tokens, restore reads them back', () async {
@@ -117,6 +150,26 @@ void main() {
     now = DateTime(2026, 12, 5, 12);
     check(await kc.accessToken()).isNull();
     check(store.values).isEmpty();
+  });
+
+  test('a busy or unreachable sign-in server does not sign out', () async {
+    var calls = 0;
+    fake.routes['POST /realms/agora/protocol/openid-connect/token'] = (_) {
+      calls++;
+      if (calls == 1) return http.Response('{"error":"temporarily_unavailable"}', 429);
+      if (calls == 2) return http.Response('<html>', 502);
+      if (calls == 3) throw http.ClientException('no network');
+      return http.Response('{"access_token":"a2","refresh_token":"r2","expires_in":300}', 200);
+    };
+    final kc = provider();
+    await kc.signIn();
+    now = DateTime(2026, 12, 5, 12);
+    for (var i = 0; i < 3; i++) {
+      check(await kc.accessToken()).equals('a1');
+      check(jsonDecode(store.values['agora.oidc.tokens']!) as Map)['refresh_token'].equals('r1');
+    }
+    check(await kc.accessToken()).equals('a2');
+    check(calls).equals(4);
   });
 
   test('signOut clears storage and ends the Keycloak session', () async {
@@ -186,13 +239,12 @@ void main() {
     expect(find.text('Sign in or create an account'), findsOneWidget);
   });
 
-  testWidgets('Home reads through Agora; a like asks for the feed token first', (tester) async {
+  testWidgets('blocking an account from outside Agora asks for the feed token first', (tester) async {
     fake
       ..on('POST /api/v1/apps', {'client_id': 'cid', 'client_secret': 'sec'})
       ..on('GET /v1/feed/home', {'feed_linked': true, 'items': [
-        {'id': 's1', 'account_id': 'a1', 'text': 'Hello', 'favourites': 0,
-         'author': {'user_id': 'u2', 'display_name': 'Bob'}}]})
-      ..on('POST /api/v1/statuses/s1/favourite', statusJson('s1', favourited: true));
+        {'id': 's1', 'account_id': 'a1', 'text': 'Hello', 'favourites': 0, 'author': null}]})
+      ..on('POST /api/v1/accounts/a1/block', <String, Object?>{});
     final base = fake.services();
     final mt = MastodonTokenProvider(baseUrl: Uri.parse('http://social.test'),
       store: store, browser: browser, httpClient: fake.client);
@@ -204,10 +256,12 @@ void main() {
     // The list comes from Agora's API with the Agora token, never from the feed engine.
     check(fake.last('GET /v1/feed/home').headers['Authorization']).equals('Bearer dev:alice');
     check(fake.requests.where((r) => r.url.path == '/api/v1/timelines/home')).isEmpty();
-    expect(find.text('Bob'), findsOneWidget);
-    await tester.tap(find.byTooltip('Like'));
+    await tester.tap(find.byTooltip('More'));
     await tester.pumpAndSettle();
-    check(fake.last('POST /api/v1/statuses/s1/favourite').headers['Authorization']).equals('Bearer masto-token');
-    expect(find.byTooltip('Unlike'), findsOneWidget);
+    await tester.tap(find.text('Block Feed member'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Block'));
+    await tester.pumpAndSettle();
+    check(fake.last('POST /api/v1/accounts/a1/block').headers['Authorization']).equals('Bearer masto-token');
   });
 }

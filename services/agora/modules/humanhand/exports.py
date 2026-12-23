@@ -49,7 +49,7 @@ def journal_statement(db: Session, r: HHRecord) -> dict[str, Any]:
             "statement_text": " ".join(parts), "note": JOURNAL_NOTE, "statement": S.STATEMENT}
 
 
-def inventorship_bundle(db: Session, r: HHRecord) -> dict[str, Any]:
+def inventorship_bundle(db: Session, r: HHRecord, viewer_id: str | None = None) -> dict[str, Any]:
     d = S.record_dict(db, r)
     people: dict[str, dict] = {}
     for e in d["human_contributions"]:
@@ -71,7 +71,8 @@ def inventorship_bundle(db: Session, r: HHRecord) -> dict[str, Any]:
     try:
         from agora.modules.ipregistry import api as ip
 
-        trail = ip.trail_for(db, r.item_id)
+        # ledger lines only for a viewer who is in the ledger's group (ipregistry W3-DEF-2)
+        trail = ip.trail_for(db, r.item_id, viewer_id)
     except ImportError:
         trail = []
     return {"format": "agora-inventorship-evidence/v1", "exported_at": utcnow().isoformat(), "note": PATENT_NOTE,

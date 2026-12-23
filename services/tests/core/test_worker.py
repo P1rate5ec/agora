@@ -122,7 +122,8 @@ def test_run_pass_honours_selection_and_env(db, monkeypatch):
 
 def test_payments_worker_runs_only_payment_jobs(db):
     out = worker.run_pass(T0, "pay", selection=worker.Selection(only=jobs_mod.JOB_GROUPS["payments"]))
-    assert set(out) == {"payments.run_daily", "payments.process_webhook_inbox", "escrow.tick", "fieldverdict.retire_due"}
+    assert set(out) == {"payments.run_daily", "payments.process_webhook_inbox", "payments.reconcile_checkouts",
+                        "escrow.tick", "fieldverdict.retire_due"}
 
 
 def test_main_refuses_empty_selection_and_lists(monkeypatch, capsys):

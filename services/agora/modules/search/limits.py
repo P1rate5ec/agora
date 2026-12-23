@@ -3,8 +3,8 @@
 - Every search: RATE_LIMIT a minute per member (moderation's DB-backed `allow_action` when present, else the core
   in-process limiter).
 - People searches (type people, or the people part of type all), on top: PEOPLE_PER_MINUTE a minute per member on the
-  app's shared core limiter (core.ratelimit: Redis-backed and shared by every API process when the app's anonymous
-  limiter uses Redis, else in process; same pattern as integrations/limits.py), and PEOPLE_PER_DAY a day per member
+  app's shared core limiter (core.ratelimit.shared_limiter, cost class "search": Redis-backed and shared by every API
+  process when the app has Redis, denying while that Redis is unreachable; else in process), and PEOPLE_PER_DAY a day per member
   (moderation's DB window, so it holds across processes and restarts). Keys are HMACs of the member id, so no member
   id is written into Redis.
 """
@@ -17,7 +17,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from agora.core.config import get_settings
-from agora.core.ratelimit import AnonRateLimiter, RedisRateLimiter
+from agora.core.ratelimit import AnonRateLimiter, shared_limiter
 
 from .deps import lazy, log
 
@@ -66,15 +66,8 @@ def allow(db: Session, user_id: str, limit: int = RATE_LIMIT, window_s: int = RA
 
 
 def _people_limiter(app_state: Any) -> Any:
-    shared = getattr(getattr(app_state, "rate_limits", None), "anon", None)
-    if not isinstance(shared, RedisRateLimiter):
-        return local_people
-    cached = getattr(app_state, "search_people_limiter", None)
-    if not isinstance(cached, RedisRateLimiter) or cached.client is not shared.client \
-            or cached.per_minute != PEOPLE_PER_MINUTE:
-        cached = RedisRateLimiter(shared.client, SCOPE, PEOPLE_PER_MINUTE, local_people)
-        app_state.search_people_limiter = cached
-    return cached
+    """The core shared limiter (cost class "search": denies while a configured Redis is unreachable)."""
+    return shared_limiter(app_state, SCOPE, PEOPLE_PER_MINUTE, "search", local_people)
 
 
 def take_people(db: Session, app_state: Any, user_id: str) -> None:
@@ -82,5 +75,10 @@ def take_people(db: Session, app_state: Any, user_id: str) -> None:
     local_people.per_minute = PEOPLE_PER_MINUTE
     if not _people_limiter(app_state).allow(keyed(user_id)):
         raise RateLimited("You are searching for people very fast. Wait a minute and try again.")
-    if _allow_db(db, user_id, "search.people", PEOPLE_PER_DAY, 86_400) is False:
+    ok = _allow_db(db, user_id, "search.people", PEOPLE_PER_DAY, 86_400)
+    if ok is False:
         raise RateLimited("You have searched for people many times today. Try again tomorrow.")
+    if ok is None and get_settings().is_production:
+        # The daily cap cannot be counted (its store is failing): no people search rather than an uncapped one.
+        log.error("safety_check_failed check=search_daily_cap")
+        raise RateLimited("People search is not available right now. Try again in a few minutes.")

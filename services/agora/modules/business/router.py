@@ -1,12 +1,16 @@
 """Routes for business and startup accounts (/v1/business). No route lists or searches members."""
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_admin, require_adult_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_adult_human
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, ID, TEXT
+from agora.modules.staffaudit import api as staffaudit
 
 from . import outreach as O
 from . import plans as P
@@ -17,13 +21,13 @@ router = APIRouter(prefix="/business", tags=["business"])
 
 class OrgIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
-    kind: str = "startup"
+    kind: str = Field("startup", max_length=CODE)
     tagline: str = Field(default="", max_length=200)
     about: str = Field(default="", max_length=5000)
     website: str = Field(default="", max_length=300)
     location: str = Field(default="", max_length=120)
     fields: list[str] = Field(default_factory=list, max_length=12)
-    stage: str = "idea"
+    stage: str = Field("idea", max_length=TEXT)
     team_size: int = Field(default=1, ge=1, le=1_000_000)
     founded_year: int | None = Field(default=None, ge=1800, le=2100)
     looking_for: list[str] = Field(default_factory=list, max_length=6)
@@ -36,19 +40,19 @@ class OrgPatch(BaseModel):
     website: str | None = Field(default=None, max_length=300)
     location: str | None = Field(default=None, max_length=120)
     fields: list[str] | None = Field(default=None, max_length=12)
-    stage: str | None = None
+    stage: str | None = Field(None, max_length=TEXT)
     team_size: int | None = Field(default=None, ge=1, le=1_000_000)
     founded_year: int | None = Field(default=None, ge=1800, le=2100)
     looking_for: list[str] | None = Field(default=None, max_length=6)
 
 
 class SeatIn(BaseModel):
-    user_id: str
-    role: str = "member"
+    user_id: str = Field(max_length=ID)
+    role: str = Field("member", max_length=CODE)
 
 
 class BriefIn(BaseModel):
-    category: str
+    category: str = Field(max_length=CODE)
     title: str = Field(min_length=4, max_length=160)
     body: str = Field(min_length=20, max_length=6000)
     fields: list[str] = Field(default_factory=list, max_length=12)
@@ -70,23 +74,25 @@ class OptInIn(BaseModel):
 
 
 class IntroIn(BaseModel):
-    user_id: str
-    category: str
+    user_id: str = Field(max_length=ID)
+    category: str = Field(max_length=CODE)
     message: str = Field(min_length=20, max_length=2000)
 
 
 class PlanReqIn(BaseModel):
-    plan: str
-    cycle: str = "monthly"
+    plan: str = Field(max_length=CODE)
+    cycle: str = Field("monthly", max_length=TEXT)
 
 
 class StaffIn(BaseModel):
     verified: bool | None = None
-    status: str | None = None
+    status: str | None = Field(None, max_length=CODE)
+    reason: str = Field(default="", max_length=500)  # kept in the staff audit log
 
 
 class PlanSetIn(BaseModel):
-    plan: str
+    plan: str = Field(max_length=CODE)
+    reason: str = Field(default="", max_length=500)
 
 
 # ----- public to signed-in members -----
@@ -224,13 +230,28 @@ def request_plan(slug: str, body: PlanReqIn, p: Principal = Depends(require_adul
 
 # ----- staff -----
 
+@router.get("/admin/orgs")
+def staff_orgs(show: Literal["unverified", "suspended", "all"] = "unverified", p: Principal = Depends(staffaudit.staff_human),
+               db: Session = Depends(get_db)) -> list[dict]:
+    """Organisations for staff (their public page details), newest first."""
+    return staffaudit.audited(db, p, "business.orgs_view", S.staff_orgs(db, show), ("business_orgs", show))
+
+
+@router.get("/admin/plan-requests")
+def staff_plan_requests(p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)) -> list[dict]:
+    """Plan changes waiting for an admin (setting the plan answers them)."""
+    return staffaudit.audited(db, p, "business.plan_requests_view", S.staff_plan_requests(db), ("business_plan_requests", None))
+
+
 @router.post("/admin/orgs/{slug}/status")
-def staff_status(slug: str, body: StaffIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def staff_status(slug: str, body: StaffIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> dict:
     org = S.set_status(db, slug, verified=body.verified, status=body.status)
+    staffaudit.record(db, p, "business.set_status", [org.created_by], ("business_org", org.slug), body.reason)
     return {"slug": org.slug, "verified": org.verified, "status": org.status}
 
 
 @router.post("/admin/orgs/{slug}/plan")
-def staff_plan(slug: str, body: PlanSetIn, p: Principal = Depends(require_admin), db: Session = Depends(get_db)) -> dict:
+def staff_plan(slug: str, body: PlanSetIn, p: Principal = Depends(staffaudit.admin_human), db: Session = Depends(get_db)) -> dict:
     org = S.set_plan(db, slug, body.plan)
+    staffaudit.record(db, p, "business.set_plan", [org.created_by], ("business_org", org.slug), body.reason or body.plan)
     return {"slug": org.slug, "plan": org.plan}

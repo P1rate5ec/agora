@@ -76,11 +76,21 @@ void main() {
     return s;
   }
 
+  testWidgets('opening the app does not load the alerts list, which would tell the server it was seen', (tester) async {
+    final fake = FakeBackend();
+    await shellWith(tester, fake);
+    bool asked() => fake.requests.any((r) => r.url.path == '/v1/notifications');
+    expect(asked(), isFalse);
+    await tester.tap(find.text('Alerts'));
+    await tester.pumpAndSettle();
+    expect(asked(), isTrue);
+  });
+
   testWidgets('no features endpoint: Tools is hidden, core tabs stay', (tester) async {
     await shellWith(tester, FakeBackend());
     expect(find.byTooltip('Tools'), findsNothing);
     expect(find.byTooltip('Groups'), findsOneWidget);
-    for (final t in ['Home', 'Discover', 'Chats', 'Notifications', 'Profile']) {
+    for (final t in ['Home', 'Discover', 'Questions', 'Chats', 'Alerts', 'Profile']) {
       expect(find.text(t), findsWidgets);
     }
   });

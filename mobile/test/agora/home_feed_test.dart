@@ -56,8 +56,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('New post'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Hello all');
-    await tester.tap(find.text('Post'));
+    await tester.enterText(find.byKey(const Key('compose-text')), 'Hello all');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('compose-send')));
     await tester.pumpAndSettle();
     check(fake.lastBody('POST /v1/feed/posts')).deepEquals({'text': 'Hello all', 'visibility': 'public'});
     check(fake.requests.where((r) => r.url.path == '/api/v1/statuses')).isEmpty();

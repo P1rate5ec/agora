@@ -18,10 +18,14 @@ export interface Notification {
   actor?: NotificationActor | null;
 }
 export interface NotificationActor { user_id: string; display_name: string }
-export type ChannelFlags = { in_app: boolean; push: boolean; email_digest: boolean };
+export type ChannelFlags = { in_app: boolean; push: boolean; email_digest: boolean; /** At once, only for `email_kinds`. */ email?: boolean };
 export interface NotificationPrefs {
   kinds: Record<string, Partial<ChannelFlags>>;
   defaults: ChannelFlags;
+  /** Kinds Agora can e-mail at once (all others: digest only). Absent on an older API. */
+  email_kinds?: string[];
+  /** Language of the e-mail Agora sends; null: never chosen (both languages). */
+  language?: "en" | "fr" | null;
   quiet_start: string | null;
   quiet_end: string | null;
   timezone: string | null;
@@ -85,6 +89,6 @@ export const notifications = {
   markRead: (id: string) => http.post<unknown>(`/notifications/${encodeURIComponent(id)}/read`),
   markAllRead: () => http.post<unknown>("/notifications/read-all"),
   prefs: () => http.get<NotificationPrefs>("/notifications/preferences"),
-  setPrefs: (p: Partial<Pick<NotificationPrefs, "kinds" | "quiet_start" | "quiet_end" | "timezone" | "push_include_body">>) =>
+  setPrefs: (p: Partial<Pick<NotificationPrefs, "kinds" | "quiet_start" | "quiet_end" | "timezone" | "push_include_body" | "language">>) =>
     http.put<NotificationPrefs>("/notifications/preferences", p),
 };

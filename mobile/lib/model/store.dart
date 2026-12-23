@@ -279,10 +279,12 @@ abstract class GlobalStore extends ChangeNotifier {
         case HttpException(httpStatus: 401):
           // The API key is invalid and the store can never be loaded
           // unless the user retries manually.
-          reportErrorToUserModally(
-            zulipLocalizations.errorCouldNotConnectTitle,
-            message: zulipLocalizations.errorInvalidApiKeyMessage(
-              account!.realmUrl.toString()));
+          if (reportsInvalidApiKey) {
+            reportErrorToUserModally(
+              zulipLocalizations.errorCouldNotConnectTitle,
+              message: zulipLocalizations.errorInvalidApiKeyMessage(
+                account!.realmUrl.toString()));
+          }
           await logOutAccount(this, accountId);
           throw AccountNotFoundException();
         default:
@@ -398,6 +400,11 @@ abstract class GlobalStore extends ChangeNotifier {
         : const Value.absent(),
     ));
   }
+
+  /// Whether an account whose API key stopped working is reported to the user when it is logged out.
+  ///
+  /// Agora turns this off: it fetches a new key itself (`lib/agora/chat/chats_tab.dart`).
+  bool reportsInvalidApiKey = true;
 
   /// Fetches the server settings for the given [realmUrl].
   ///

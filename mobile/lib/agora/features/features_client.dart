@@ -156,18 +156,22 @@ class SecondOpinionItem {
 
 /// Vault entry without content (`vault/service.py entry_dict`).
 class VaultEntry {
-  const VaultEntry({required this.id, this.kind = 'idea', this.sha256 = '', this.timestamp,
+  const VaultEntry({required this.id, this.kind = 'idea', this.sha256 = '', this.commitAlg = 'sha256', this.timestamp,
     this.encryptedMeta, this.ciphertext, this.nonce, this.ownerWrappedKey});
 
   factory VaultEntry.fromJson(Json j) => VaultEntry(id: str(j['id']), kind: str(j['kind'], 'idea'),
-    sha256: str(j['sha256']), timestamp: strOrNull(j['timestamp']),
+    sha256: str(j['sha256']), commitAlg: str(j['commit_alg'], 'sha256'), timestamp: strOrNull(j['timestamp']),
     encryptedMeta: j['encrypted_meta'] is Map ? obj(j['encrypted_meta']) : null,
     ciphertext: strOrNull(j['ciphertext']), nonce: strOrNull(j['nonce']),
     ownerWrappedKey: j['owner_wrapped_key'] is Map ? obj(j['owner_wrapped_key']) : null);
 
   final String id;
   final String kind;
+  /// The content commitment (field name kept from the API); see [commitAlg].
   final String sha256;
+
+  /// `hmac-sha256-salted/v2`, or `sha256` for entries from older app versions.
+  final String commitAlg;
   final String? timestamp;
   final Json? encryptedMeta;
   final String? ciphertext;

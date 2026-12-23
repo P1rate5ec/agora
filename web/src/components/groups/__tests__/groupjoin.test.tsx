@@ -156,7 +156,7 @@ describe("admin: invite links, visibility, bans", () => {
     const members = [{ user_id: "u_lin", display_name: "Xan", role: "member" as const, is_agent: false },
       { user_id: "u_ada", display_name: "Ada", role: "admin" as const, is_agent: false }];
     render(<MembersSheet open onClose={() => {}} members={members} groupId="g_bayes" canManage onChange={changed} />);
-    expect(screen.queryByRole("button", { name: "Actions for Ada" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Actions for Ada" })).toBeInTheDocument(); // admins: "Remove as admin" only (groupadmin.test)
     await userEvent.click(screen.getByRole("button", { name: "Actions for Xan" }));
     await userEvent.click(screen.getByRole("button", { name: "Ban from group" }));
     expect(ban).not.toHaveBeenCalled();

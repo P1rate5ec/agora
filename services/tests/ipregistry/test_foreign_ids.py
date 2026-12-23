@@ -19,7 +19,8 @@ def _entry(client, owner) -> dict:
     assert client.put("/v1/vault/keys/me", json={"public_key": PK}, headers=auth(owner)).status_code == 200
     r = client.post("/v1/vault/entries", headers=auth(owner),
                     json={"ciphertext": base64.b64encode(b"x").decode(), "nonce": "bm9uY2U=",
-                          "owner_wrapped_key": ENV, "sha256": hashlib.sha256(b"idea").hexdigest()})
+                          "owner_wrapped_key": ENV, "sha256": hashlib.sha256(b"idea").hexdigest(),
+                              "encrypted_meta": {"nonce": "bm9uY2U=", "ct": "Y3Q="}})
     assert r.status_code in (200, 201), r.text
     return r.json()
 
@@ -81,3 +82,36 @@ def test_ledger_subject_of_a_group_you_are_not_in_is_not_shown(client, db, make_
                       [e["id"] for e in rec["ledger_contributions"]])
     assert seen[member.id] == ([c["id"]], [c["id"]])
     assert seen[outsider.id] == ([], [])
+
+
+def test_public_item_does_not_publish_the_group_ledger_to_non_members(client, db, make_user, monkeypatch):
+    """W3-DEF-2, open part: the creator is in the group, the item is public, the VIEWER is not in the group."""
+    monkeypatch.setenv("AGORA_FLAG_IP_TITLES", "1")
+    owner, member, outsider = make_user(), make_user(), make_user()
+    g = create_group(db, "Lab", owner.id, [member.id])
+    db.commit()
+    from agora.modules.ledger import api as ledger_api
+
+    c = ledger_api.log_contribution(db, g.id, "proj1", owner.id, "code", "secret method", hashes=["f" * 64])
+    db.commit()
+    rec = client.post("/v1/ipregistry/records", headers=auth(owner),
+                      json={"kind": "code", "title": "S", "sha256": H, "license": "MIT", "visibility": "public",
+                            "ledger_subject_id": "proj1"}).json()
+    assert [e["id"] for e in rec["ledger_contributions"]] == [c["id"]]  # the creator sees their group's lines
+    title = client.post("/v1/ipregistry/titles", headers=auth(owner),
+                        json={"item_kind": "code", "title": "T", "sha256": H, "ledger_subject_id": "proj1",
+                              "visibility": "public"}).json()
+
+    def view(u):
+        r = client.get(f"/v1/ipregistry/records/{rec['id']}", headers=auth(u))
+        assert r.status_code == 200, r.text
+        tr = client.get(f"/v1/ipregistry/items/{rec['id']}/trail", headers=auth(u)).json()["trail"]
+        t2 = client.get(f"/v1/ipregistry/items/{title['id']}/trail", headers=auth(u))
+        tl = [e for e in t2.json()["trail"] if e["source"] == "ledger"] if t2.status_code == 200 else None
+        return r.json()["ledger_contributions"], [e for e in tr if e["source"] == "ledger"], tl, r.text + t2.text
+
+    led, tr, tl, _ = view(member)
+    assert [e["id"] for e in led] == [c["id"]] and len(tr) == 1 and (tl is None or len(tl) == 1)
+    led, tr, tl, text = view(outsider)
+    assert led == [] and tr == [] and not tl
+    assert c["id"] not in text and "f" * 64 not in text and "secret method" not in text

@@ -2,7 +2,8 @@
  * Generic mock for registry-driven features (src/lib/features.ts): list paths return seeded fixtures, creates
  * append to the matching list, item actions record a status. Used when no explicit route in router.ts matches.
  */
-import { FEATURES } from "@/lib/features";
+import { FEATURES, type Section } from "@/lib/features";
+import { ITEM_PAGES } from "@/lib/features-more";
 
 type Obj = Record<string, unknown>;
 const now = () => new Date().toISOString();
@@ -54,7 +55,9 @@ function patternOf(p: string): RegExp {
 }
 
 export function genericMock(method: string, path: string, body: unknown, me: string): { hit: boolean; out?: unknown } {
-  const sections = FEATURES.flatMap((f) => f.sections);
+  // Every section at any depth (the per-item flows of src/lib/features-more) and the hand-built item pages.
+  const deep = (list: Section[]): Section[] => list.flatMap((x) => [x, ...deep(x.detail ?? [])]);
+  const sections = [...deep(FEATURES.flatMap((f) => f.sections)), ...deep(Object.values(ITEM_PAGES).flat())];
   const cr = /^\/coldread\/reads\/([^/]+)\/(open|answer)$/.exec(path);
   if (method === "POST" && cr) {
     store["/coldread/invitations"] = ((store["/coldread/invitations"] as Obj[]) ?? []).map((a) => (a.assignment_id === cr[1] ? { ...a, status: cr[2] === "open" ? "opened" : "answered" } : a));
@@ -66,6 +69,9 @@ export function genericMock(method: string, path: string, body: unknown, me: str
     if (path in store) return { hit: true, out: store[path] };
     const s = sections.find((x) => x.list && patternOf(x.list).test(path));
     if (s) return { hit: true, out: s.single ? {} : [] };
+    const read = sections.find((x) => x.create?.method === "GET" && patternOf(x.create.path).test(path.split("?")[0]!))
+      ?? sections.flatMap((x) => x.actions ?? []).find((a) => a.method === "GET" && !a.openUrl && patternOf(a.path).test(path.split("?")[0]!));
+    if (read) return { hit: true, out: {} };
     const link = sections.flatMap((x) => x.actions ?? []).find((a) => a.method === "GET" && a.openUrl && patternOf(a.path).test(path));
     if (link) return { hit: true, out: { [link.openUrl!]: "https://meet.jit.si/agora-mock-session" } };
     return { hit: false };

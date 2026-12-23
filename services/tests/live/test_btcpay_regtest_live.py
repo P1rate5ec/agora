@@ -149,7 +149,10 @@ def test_invoice_paid_on_regtest_webhook_verified_and_credited(db, make_user, cl
         assert c.get(f"/api/v1/stores/{sid}/invoices/{invoice_id}", headers=h).json()["status"] == "Settled"
         # refund and payout endpoints/field names accepted by the real server. Both only create claims (a pull
         # payment / a payout awaiting approval): this store is watch-only, so nothing can be sent from it.
+        assert provider.retrieve_checkout(invoice_id).hold == ""
         assert provider.refund(provider_ref=invoice_id)
+        after = provider.retrieve_checkout(invoice_id)  # still Settled, but its refund is found
+        assert after.kind == "paid" and after.hold == "refunded_at_provider"
         po = provider.payout(amount_minor=1_000, currency="BTC", destination=_rpc("getnewaddress", wallet="miner"),
                              memo="vps bill", idempotency_key="po-1")
         assert c.get(f"/api/v1/stores/{sid}/payouts/{po}", headers=h).json()["state"] == "AwaitingApproval"

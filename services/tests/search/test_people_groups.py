@@ -76,6 +76,7 @@ def test_email_lookup_needs_opt_in(client, db, make_user, monkeypatch):
 
 
 def test_adult_finds_younger_member_only_in_a_shared_group(client, db, make_user, monkeypatch):
+    monkeypatch.setenv("AGORA_MIN_AGE", "13")  # a younger member (13-17) is a member only while the minimum is 13
     _no_safety_helpers(monkeypatch)
     adult, teen = make_user("Grown Up"), make_user("Tess Young", adult_confirmed=False, age_checked=True)
     q = {"q": "tess", "type": "people"}

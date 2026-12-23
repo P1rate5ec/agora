@@ -181,11 +181,15 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     user = db.get(User, user_id)
     if user is None:
         return {}
+    from .admission import joined
+    from .terms import history
+
     prov = get_provisioning(db, user_id)
     memberships = db.execute(select(GroupMember).where(GroupMember.user_id == user_id)).scalars().all()
     return {"user": user_summary(user),
             "group_memberships": [{"group_id": m.group_id, "role": m.role, "joined_at": m.joined_at, "left_at": m.left_at} for m in memberships],
-            "provisioning": {"zulip": prov.zulip_status, "mastodon": prov.mastodon_status}}
+            "provisioning": {"zulip": prov.zulip_status, "mastodon": prov.mastodon_status},
+            "joined": joined(db, user_id), "terms_accepted": history(db, user_id)}
 
 
 def collect_export(db: Session, user_id: str) -> dict[str, Any]:

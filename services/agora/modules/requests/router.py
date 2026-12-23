@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import ID
 
 from . import service
 from .models import ConnectRequest, Interview
@@ -18,7 +19,7 @@ router = APIRouter(prefix="/requests", tags=["requests"])
 
 
 class RequestIn(BaseModel):
-    to_user_id: str
+    to_user_id: str = Field(max_length=ID)
     note: str = Field(default="", max_length=600)
     proposed_time: datetime | None = None
 
@@ -29,8 +30,8 @@ class RateIn(BaseModel):
 
 
 class GroupInterviewIn(BaseModel):
-    group_id: str
-    newcomer_id: str
+    group_id: str = Field(max_length=ID)
+    newcomer_id: str = Field(max_length=ID)
 
 
 class DeclineIn(BaseModel):
@@ -79,7 +80,9 @@ def connections(detail: bool = False, p: Principal = Depends(require_human), db:
     # default stays a list of user ids (existing clients); ?detail=true gives {user_id, display_name, conversation_id}
     if detail:
         return service.connection_details(db, p.user_id)
-    return service.connections_of(db, p.user_id)
+    ids = service.connections_of(db, p.user_id)
+    shown = service.shown_others(db, p.user_id, set(ids))
+    return [i for i in ids if i in shown]
 
 
 @router.get("/interviews")
@@ -106,7 +109,12 @@ def rate(interview_id: str, body: RateIn, p: Principal = Depends(require_human),
 
 @router.post("/group-interviews", status_code=201)
 def start_group(body: GroupInterviewIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
-    return _iv(service.start_group_interview(db, body.group_id, body.newcomer_id, p.user_id))
+    iv = service.start_group_interview(db, body.group_id, body.newcomer_id, p.user_id)
+    # As accept(): commit here so the outbox makes the chat channel now and the answer can carry its link. If the
+    # chat engine is down conversation_id is null; the worker retries and GET /requests/interviews shows it later.
+    db.commit()
+    db.refresh(iv)
+    return _iv(iv)
 
 
 @router.get("/group-interviews/{interview_id}/ratings")
@@ -148,4 +156,6 @@ def get_one(request_id: str, p: Principal = Depends(require_human), db: Session 
     req = service.get_request(db, request_id)
     if p.user_id not in (req.from_user_id, req.to_user_id):
         raise NotFound("request not found")
+    if p.user_id == req.to_user_id and not service.shown_others(db, p.user_id, {req.from_user_id}):
+        raise NotFound("request not found")  # as the inbox: a sender who may not be reached or shown is not there
     return _req(req, p.user_id)

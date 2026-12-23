@@ -14,6 +14,10 @@ export interface PublicConfig {
   socialUrl: string;
   /** Show "Sign in with ORCID" only once the ORCID sign-in is registered (NEXT_PUBLIC_ORCID_SIGNIN=1). */
   orcidSignin: boolean;
+  /** Minimum age to join (NEXT_PUBLIC_AGORA_MIN_AGE, 13 or 18, default 18 = adults-only, the founder 2026-12-12). Keep it
+   * equal to the API's AGORA_MIN_AGE. Only the Terms and Privacy pages state it; elsewhere it only hides wording
+   * about younger members. */
+  minAge: number;
 }
 
 declare global {
@@ -27,6 +31,11 @@ function flag(v: string | undefined): boolean {
 }
 const trim = (u: string) => u.replace(/\/$/, "");
 
+/** 13 or 18; anything else (unset, another number, not a number) is 18, so a typo can only make Agora stricter. */
+export function parseMinAge(v: string | undefined): number {
+  return (v ?? "").trim() === "13" ? 13 : 18;
+}
+
 /** Build-time values (Next inlines these literal references). Also used on the server for injection. */
 export function envConfig(env: Record<string, string | undefined> = {
   NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL,
@@ -39,6 +48,7 @@ export function envConfig(env: Record<string, string | undefined> = {
   NEXT_PUBLIC_SOCIAL_URL: process.env.NEXT_PUBLIC_SOCIAL_URL,
   NEXT_PUBLIC_MASTODON_URL: process.env.NEXT_PUBLIC_MASTODON_URL,
   NEXT_PUBLIC_ORCID_SIGNIN: process.env.NEXT_PUBLIC_ORCID_SIGNIN,
+  NEXT_PUBLIC_AGORA_MIN_AGE: process.env.NEXT_PUBLIC_AGORA_MIN_AGE,
 }): PublicConfig {
   return {
     apiUrl: trim(env.NEXT_PUBLIC_API_URL || "http://localhost:8000"),
@@ -50,6 +60,7 @@ export function envConfig(env: Record<string, string | undefined> = {
     chatUrl: trim(env.NEXT_PUBLIC_CHAT_URL || env.NEXT_PUBLIC_ZULIP_URL || "http://localhost:9991"),
     socialUrl: trim(env.NEXT_PUBLIC_SOCIAL_URL || env.NEXT_PUBLIC_MASTODON_URL || "http://localhost:3001"),
     orcidSignin: flag(env.NEXT_PUBLIC_ORCID_SIGNIN),
+    minAge: parseMinAge(env.NEXT_PUBLIC_AGORA_MIN_AGE),
   };
 }
 
@@ -68,4 +79,10 @@ export const config: PublicConfig = {
   get chatUrl() { return current().chatUrl; },
   get socialUrl() { return current().socialUrl; },
   get orcidSignin() { return current().orcidSignin; },
+  get minAge() { return current().minAge; },
 };
+
+/** Does Agora currently admit members under 18? (Drives wording about younger members, never shows an age.) */
+export function youngerMembersOpen(): boolean {
+  return config.minAge < 18;
+}

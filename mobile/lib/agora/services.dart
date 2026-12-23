@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
+import 'app_links.dart' show PendingLinks;
 import 'api/agora_client.dart';
 import 'api/json_http.dart';
 import 'api/mastodon.dart';
@@ -15,6 +16,7 @@ import 'features/features_client.dart';
 import 'features/launch_features.dart';
 import '../notifications/receive.dart';
 import 'push/push.dart';
+import 'widgets/member_avatar.dart' show MemberAvatars;
 
 /// The Agora-side clients, made available to Agora screens.
 class AgoraServices {
@@ -25,7 +27,9 @@ class AgoraServices {
       features = features ?? FeaturesClient(agora.http),
       chat = chat ?? ZulipChatSessions(),
       launchFeatures = launchFeatures ?? LaunchFeatures(agora.http),
-      push = push ?? PushService(agora: agora, source: NoPushTokenSource());
+      push = push ?? PushService(agora: agora, source: NoPushTokenSource()) {
+    agora.http.onAgeCheckRequired = () => ageCheckRequired.value++;
+  }
 
   factory AgoraServices.fromConfig(AgoraConfig config, {http.Client? client}) {
     final store = SecureTokenStore();
@@ -67,11 +71,24 @@ class AgoraServices {
   /// The chat accounts on this phone (logged out on sign-out, auth/device_wipe.dart).
   final ChatSessions chat;
 
+  /// The sign-in ([TokenProvider.signIns]) the chat account on this phone was last fetched for.
+  int chatFetchedFor = 0;
+
   /// Features enabled for this member (`GET /v1/features`); core only until known.
   final LaunchFeatures launchFeatures;
 
+  /// Members' avatars as this member may see them, in memory only.
+  late final MemberAvatars avatars = MemberAvatars(agora.avatars);
+
+  /// Links to Agora's website that opened the app and are not dealt with yet.
+  late final PendingLinks links = PendingLinks(store);
+
   /// Mastodon OAuth token (Keycloak mode); null when Mastodon shares [tokens] (dev mode, tests).
   final TokenProvider? mastodonTokens;
+
+  /// Bumped whenever an Agora call is refused because the age check is not done; the app gate
+  /// (app.dart) then shows the age step instead of screens that cannot load.
+  final ValueNotifier<int> ageCheckRequired = ValueNotifier(0);
 }
 
 class AgoraScope extends InheritedWidget {

@@ -1,7 +1,6 @@
 import 'package:checks/checks.dart';
 import 'package:test/test.dart';
 import 'package:zulip/agora/api/agora_client.dart';
-import 'package:zulip/agora/api/mvp_models.dart';
 
 import 'fake_http.dart';
 
@@ -76,10 +75,10 @@ void main() {
     await api.setVisibility({'bio': 'matches'});
     check(fake.lastBody('PATCH /v1/profile/me')).deepEquals({'visibility': {'bio': 'matches'}});
     final prefs = await api.notificationPrefs();
-    check(prefs.kind('chat').push).isFalse(); // falls back to '*'
-    await api.updateNotificationPrefs(kinds: {'chat': const KindPrefs(push: true)});
+    check(prefs.isOn('chat.message', 'push')).isFalse(); // falls back to '*'
+    await api.updateNotificationPrefs(kinds: {'chat': {'push': true}});
     check(fake.lastBody('PUT /v1/notifications/preferences')).deepEquals({
-      'kinds': {'chat': {'in_app': true, 'push': true, 'email_digest': false}}, 'clear_quiet': false});
+      'kinds': {'chat': {'push': true}}, 'clear_quiet': false});
     await api.unregisterDevice('tok');
     check(fake.last('DELETE /v1/notifications/devices').url.queryParameters).deepEquals({'token': 'tok'});
   });

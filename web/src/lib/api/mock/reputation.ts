@@ -61,9 +61,17 @@ const breakdown = () => {
 const splitOf = (n: number) => ({ post: Math.round(n * 0.3), comment: n - Math.round(n * 0.3), total: n });
 const settings = () => ({ rank_visibility: st.visibility, under_review: false, visibility_levels: ["public", "connections", "private"] });
 
+const recognitionOff: Record<string, boolean> = {};
+
 export function reputationMock(method: string, path: string, body: unknown, me: string, query?: Record<string, unknown>): Res {
   if (!path.startsWith("/reputation/")) return { hit: false };
   const b = (body ?? {}) as Obj;
+  const rec = /^\/reputation\/groups\/([^/]+)\/recognition$/.exec(path);
+  if (rec) {
+    const gid = decodeURIComponent(rec[1]!);
+    if (method === "POST") recognitionOff[gid] = b["enabled"] === false;
+    return ok({ group_id: gid, recognition_enabled: !recognitionOff[gid] });
+  }
   if (method === "GET" && path === "/reputation/ladder") {
     return ok({
       points: "Radiants", radiants_per_parsec: 1000, mascot: "Finn", tiers: TIERS, levels: LEVELS,

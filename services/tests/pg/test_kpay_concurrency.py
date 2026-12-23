@@ -219,3 +219,66 @@ def test_crash_after_store_is_recovered_by_parallel_workers_exactly_once(db, mak
     assert _bal(w) == 650 and _count(LedgerTransaction, LedgerTransaction.kind == "credit") == 1
     assert _count(WebhookInbox, WebhookInbox.status == "processed") == 1
     assert _count(EventLog, EventLog.type == "payments.topup_paid") == 1
+
+
+def test_parallel_reconcile_and_late_webhook_credit_once(db):
+    """Audit C5 reconciliation on real Postgres: several workers ask the provider about the same lost checkout while
+    the real webhook finally arrives. Exactly one credit is posted; one reconciliation row exists."""
+    from datetime import timedelta
+
+    from agora.core.ids import utcnow
+    from agora.modules.payments import reconcile
+
+    (w,) = _wallets(db, 1)
+    c = co.create_checkout(db, w, "payer", 700, "card")
+    row = db.get(Checkout, c["checkout_id"])
+    row.created_at = utcnow() - timedelta(minutes=30)
+    db.commit()
+    fake = get_provider("fake")
+    ref = c["url"].rsplit("/", 1)[-1]
+    fake.set_state(ref, "paid")
+    body, headers = fake.make_webhook(ref)
+
+    def work(s, i):
+        if i == 0:
+            r = inbox.store(s, "fake", body, headers)
+            s.commit()
+            return inbox.process(s, r.id).status
+        return reconcile.reconcile_one(s, c["checkout_id"])
+
+    out = _race(6, work)
+    assert not [o for o in out if isinstance(o, Exception)], out
+    assert _bal(w) == 700
+    assert _count(LedgerTransaction, LedgerTransaction.kind == "credit") == 1
+    assert _count(WebhookInbox, WebhookInbox.raw_type == "reconcile") <= 1
+    with session_factory()() as s:
+        assert s.get(Checkout, c["checkout_id"]).status == "paid"
+        assert reconcile.reconcile_pending(s)["checked"] == 0
+
+
+def test_two_reconcile_workers_share_the_queue_and_settle_each_checkout_once(db, monkeypatch):
+    from datetime import timedelta
+
+    from agora.core.ids import utcnow
+    from agora.jobs import JOB_SESSION_KEY, JobContext
+    from agora.modules.payments import reconcile
+
+    (w,) = _wallets(db, 1)
+    fake = get_provider("fake")
+    for _ in range(12):
+        c = db.get(Checkout, co.create_checkout(db, w, "u0", 100, "card")["checkout_id"])
+        c.created_at = utcnow() - timedelta(hours=1)
+        fake.checkouts[c.provider_ref].update(state="paid", refunded_minor=40)
+    db.commit()
+    asked: list[str] = []
+    real = fake.retrieve_checkout
+    monkeypatch.setattr(fake, "retrieve_checkout", lambda ref: asked.append(ref) or real(ref))
+
+    def work(s, i):
+        s.info[JOB_SESSION_KEY] = JobContext("payments.reconcile_checkouts")  # commits per item, like the worker
+        return reconcile.reconcile_pending(s)
+
+    out = _race(2, work)
+    assert all(isinstance(o, dict) and "error" not in o for o in out), out
+    assert sum(o["checked"] for o in out) == 12 and len(asked) == len(set(asked)) == 12  # nobody asked twice
+    assert _bal(w) == 12 * 60 and _count(LedgerTransaction, LedgerTransaction.kind == "credit") == 12
