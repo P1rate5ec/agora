@@ -254,10 +254,9 @@ const routes: [string, RegExp, Handler][] = [
       other_display_name: "Ada Lovelace" }] : []), ...groupInterviews]],
   ["POST", /^\/requests\/group-interviews$/, (_m, body) => {
     const b = body as { group_id: string; newcomer_id: string };
-    if (groupInterviews.some((x) => x.group_id === b.group_id && x.newcomer_id === b.newcomer_id && x.status === "open")) {
-      throw new MockError(409, "an interview is already open");
-    }
-    const iv = { id: `giv${groupInterviews.length + 1}`, kind: "group", conversation_id: null, jitsi_url: `/meet/interview/giv${groupInterviews.length + 1}`,
+    const open = groupInterviews.find((x) => x.group_id === b.group_id && x.newcomer_id === b.newcomer_id && x.status === "open");
+    if (open) return open; // like the API: one open interview per person and group
+    const iv = { id: `giv${groupInterviews.length + 1}`, kind: "group", conversation_id: `${900 + groupInterviews.length}`, jitsi_url: `/meet/interview/giv${groupInterviews.length + 1}`,
       status: "open", group_id: b.group_id, newcomer_id: b.newcomer_id, decision: null as string | null, other_display_name: null };
     groupInterviews.push(iv);
     return iv;

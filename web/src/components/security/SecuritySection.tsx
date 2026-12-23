@@ -4,6 +4,7 @@ import { security, type SecurityOverview, type SetupMethod, type SignedInSession
 import { isMock } from "@/lib/api/http";
 import { buildAuthorizeUrl } from "@/lib/auth/oidc";
 import { clearSession, getSession } from "@/lib/auth/session";
+import { saveSignoutNotice } from "@/lib/auth/signoutNotice";
 import { useRouter } from "next/navigation";
 import { useApi } from "@/lib/useApi";
 import { ConfirmButton } from "@/components/Confirm";
@@ -48,6 +49,20 @@ function Devices({ sessions, onChange }: { sessions: SignedInSession[]; onChange
       setErr(e instanceof Error ? e.message : "That didn't work. Please try again.");
     }
   }
+  async function everywhere() {
+    setErr(null);
+    setMsg(null);
+    try {
+      // What really ended is shown on the sign-in page (SignoutResult): this screen is gone by then.
+      saveSignoutNotice(await security.signOutEverywhere());
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "That didn't work. You are still signed in. Please try again.");
+      return;
+    }
+    // "Including this one": the tokens this tab holds are dropped too, not left working until they expire.
+    clearSession();
+    router.replace("/signin");
+  }
   return (
     <div className="st-block">
       <h3 className="st-sub">Signed-in devices</h3>
@@ -76,12 +91,7 @@ function Devices({ sessions, onChange }: { sessions: SignedInSession[]; onChange
         <div className="row">
           <ConfirmButton label="Sign out everywhere" yesLabel="Sign out everywhere"
             question="Sign out on every device, including this one? You'll need to sign in again."
-            onConfirm={() => run(async () => {
-              await security.signOutEverywhere();
-              // "Including this one": the tokens this tab holds are dropped too, not left working until they expire.
-              clearSession();
-              router.replace("/signin");
-            }, "Signed out everywhere. Sign in again to keep using Agora.")} />
+            onConfirm={everywhere} />
         </div>
       )}
       <p className="small muted">See a device you don&apos;t recognise? Sign it out, then change your password.</p>

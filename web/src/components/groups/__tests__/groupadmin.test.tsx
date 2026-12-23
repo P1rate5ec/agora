@@ -1,7 +1,7 @@
 // Group admin tools that had a route but no screen: make/remove an admin, archive the group, and the group's
 // reputation switch (services/agora/modules/groups/router.py, reputation/router.py).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MembersSheet } from "../GroupMembers";
 import { ArchiveGroupSheet } from "../GroupActions";
@@ -138,10 +138,70 @@ describe("interview before admitting", () => {
     vi.spyOn(requests, "decideGroupInterview").mockRejectedValue(new ApiError(409, "the newcomer has not accepted the interview invitation yet"));
     const state = { data: [{ id: "giv1", kind: "group", conversation_id: null, jitsi_url: null, status: "open", group_id: "g1", newcomer_id: "u_x" }],
       loading: false, error: null, reload: () => {}, setData: () => {} };
-    render(<GroupInterviews state={state as never} names={{}} onAdmitted={() => {}} />);
+    render(<GroupInterviews state={state as never} names={{}} onDecided={() => {}} />);
     expect(await screen.findByText("No fit ratings from members yet.")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Admit The newcomer" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("haven't accepted the interview invitation yet");
+  });
+
+  const IV = { id: "giv9", kind: "group", conversation_id: null as string | null, jitsi_url: "/meet/interview/giv9", status: "open", group_id: "g1", newcomer_id: "u_new" };
+  const REQ = { id: "jr1", user_id: "u_new", display_name: "Noor New", note: "", created_at: "2026-12-01T00:00:00Z" };
+
+  it("shows the chat link from the answer at once", async () => {
+    const { JoinRequests } = await import("../../GroupMembership");
+    const { requests } = await import("@/lib/api");
+    vi.spyOn(groups, "joinRequests").mockResolvedValue([REQ]);
+    const list = vi.spyOn(requests, "interviews").mockResolvedValue([]);
+    vi.spyOn(requests, "startGroupInterview").mockResolvedValue({ ...IV, conversation_id: "77" });
+    render(<JoinRequests groupId="g1" onChange={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Interview Noor New first" }));
+    expect(await screen.findByRole("link", { name: "Open the interview chat" })).toHaveAttribute("href", expect.stringContaining("77"));
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the chat is being opened, then shows its link without a page reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { JoinRequests } = await import("../../GroupMembership");
+      const { CHAT_POLL_MS } = await import("../GroupInterviews");
+      const { requests } = await import("@/lib/api");
+      vi.spyOn(groups, "joinRequests").mockResolvedValue([REQ]);
+      const list = vi.spyOn(requests, "interviews").mockResolvedValue([IV]);
+      render(<JoinRequests groupId="g1" onChange={() => {}} />);
+      expect(await screen.findByText("The interview chat is being opened…")).toBeInTheDocument();
+      list.mockRejectedValueOnce(new Error("down")); // one failed look does not stop it, nor hide the row
+      await act(() => vi.advanceTimersByTimeAsync(CHAT_POLL_MS));
+      expect(screen.getByText("The interview chat is being opened…")).toBeInTheDocument();
+      list.mockResolvedValue([{ ...IV, conversation_id: "77" }]);
+      await act(() => vi.advanceTimersByTimeAsync(CHAT_POLL_MS * 2));
+      expect(await screen.findByRole("link", { name: "Open the interview chat" })).toBeInTheDocument();
+      const calls = list.mock.calls.length;
+      await act(() => vi.advanceTimersByTimeAsync(120_000));
+      expect(list).toHaveBeenCalledTimes(calls); // and then it stops asking
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refreshes the join requests after a no as well: the decision answered the request", async () => {
+    const { JoinRequests } = await import("../../GroupMembership");
+    const { requests } = await import("@/lib/api");
+    const reqs = vi.spyOn(groups, "joinRequests").mockResolvedValueOnce([REQ]).mockResolvedValue([]);
+    vi.spyOn(requests, "interviews").mockResolvedValue([{ ...IV, conversation_id: "77" }]);
+    vi.spyOn(requests, "decideGroupInterview").mockResolvedValue({ ...IV, status: "closed", decision: "declined" });
+    render(<JoinRequests groupId="g1" onChange={() => {}} />);
+    await userEvent.click(await screen.findByRole("button", { name: "Do not admit Noor New" }));
+    expect(await screen.findByText("No requests right now")).toBeInTheDocument();
+    expect(reqs).toHaveBeenCalledTimes(2);
+  });
+
+  it("says plainly why an admission was refused", async () => {
+    const { interviewError } = await import("../GroupInterviews");
+    const said = (m: string) => interviewError(new ApiError(409, m), "fallback");
+    expect(said("group is full (limit 12)")).toMatch(/group is full/);
+    expect(said("group is archived")).toMatch(/archived/);
+    expect(said("this person can't be added to this group")).toBe("This person can't be added to this group.");
+    expect(said("an interview with this person is already open")).toMatch(/already opened/);
   });
 });
 

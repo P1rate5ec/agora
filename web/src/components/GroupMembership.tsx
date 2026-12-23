@@ -210,9 +210,9 @@ export function JoinRequests({ groupId, onChange, state }: {
   const names = Object.fromEntries((reqs.data ?? []).map((r) => [r.user_id, r.display_name]));
   async function interview(r: { user_id: string; display_name: string }) {
     try {
-      await requests.startGroupInterview(groupId, r.user_id);
-      setMsg({ ok: true, text: `Interview opened with ${r.display_name}. The interview chat is in your Chats; decide here when you are ready.` });
-      interviews.reload();
+      const iv = await requests.startGroupInterview(groupId, r.user_id);
+      setMsg({ ok: true, text: `Interview opened with ${r.display_name}. ${iv.conversation_id ? "The interview chat is in your Chats" : "The interview chat is being opened"}; decide here when you are ready.` });
+      interviews.setData((cur) => [iv, ...(cur ?? []).filter((x) => x.id !== iv.id)]); // its links show at once
     } catch (err) {
       setMsg({ ok: false, text: interviewError(err, "Could not open the interview. Try again.") });
     }
@@ -258,7 +258,7 @@ export function JoinRequests({ groupId, onChange, state }: {
             </ul>
           )}
       {msg && <p role={msg.ok ? "status" : "alert"} className={msg.ok ? "small" : "small alert-error"}>{msg.text}</p>}
-      <GroupInterviews state={interviews} names={names} onAdmitted={() => { reqs.reload(); onChange(); }} />
+      <GroupInterviews state={interviews} names={names} onDecided={(admitted) => { reqs.reload(); if (admitted) onChange(); }} />
     </div>
   );
 }

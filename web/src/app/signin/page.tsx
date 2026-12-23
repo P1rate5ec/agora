@@ -7,6 +7,7 @@ import { useAuth } from "@/lib/auth/AuthProvider";
 import { buildAuthorizeUrl } from "@/lib/auth/oidc";
 import { account } from "@/lib/api";
 import { AgoraMark } from "@/components/AgoraMark";
+import { SignoutResult } from "@/components/security/SignoutResult";
 import { MOTTO, MOTTO_EN } from "@/components/ui";
 import Link from "next/link";
 import { Skeleton } from "@/components/kit";
@@ -95,6 +96,7 @@ function SignIn() {
         </div>
         <p className="entry-lead">{t("signin.lead")}</p>
         <div className="entry-panel">
+          <SignoutResult />
           {session && needsCheck !== true ? (
             <div className="entry-loading"><Skeleton variant="field" count={1} label={t("signin.loading")} /></div>
           ) : !ageStep ? (

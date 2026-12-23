@@ -57,7 +57,9 @@ export function securityMock(method: string, path: string): Res {
     const n = st.sessions.length;
     st.sessions = [];
     return ok({ ended: n, sign_in: "queued", revoked: { ai_connections: 0, agent_tokens: 0, push_devices: 0 },
-      chat: "not_supported", feed: "not_supported" });
+      chat: "not_supported", feed: "queued", complete: false,
+      message: "Signed out on this device, and your sign-in, saved agent connections and push notifications were ended everywhere. Not everything could be ended yet:",
+      still_open: ["Chat on a device that is already signed in may keep working for now."] });
   }
   const s = /^\/security\/sessions\/([^/]+)$/.exec(path);
   if (s && method === "DELETE") {

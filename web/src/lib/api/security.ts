@@ -54,6 +54,11 @@ export interface SignOutEverywhere {
   ended: number | null;
   sign_in: "queued" | "no_sign_in_account";
   revoked: { ai_connections: number; agent_tokens: number; push_devices: number };
-  chat: "queued" | "not_supported" | "no_account";
-  feed: "queued" | "not_supported" | "no_account";
+  chat: "queued" | "not_configured" | "not_supported" | "no_account";
+  feed: "queued" | "not_configured" | "not_supported" | "no_account";
+  /** One line to show the member, true to what really ended. */
+  message: string;
+  /** Every part that is not over yet, in plain words. */
+  still_open: string[];
+  complete: boolean;
 }
