@@ -1,4 +1,4 @@
-import 'agora_models.dart' show birthDateString;
+import 'agora_models.dart' show TermsState, birthDateString;
 import 'json_http.dart';
 
 /// What someone new meets now (services/agora/modules/account/admission.py).
@@ -13,26 +13,19 @@ DoorState doorState(Object? v) => switch (v) {
 
 /// The `admission` and `terms` parts of `GET /v1/account/me`.
 class DoorStatus {
-  const DoorStatus({this.admitted = false, this.state = DoorState.open, this.termsVersion,
-    this.termsNeeded = false, this.termsRequired = false});
+  const DoorStatus({this.admitted = false, this.state = DoorState.open, this.terms = const TermsState()});
 
   factory DoorStatus.fromJson(Json me) {
     final a = obj(me['admission']);
-    final t = obj(me['terms']);
     return DoorStatus(admitted: boolean(a['admitted']), state: doorState(a['state']),
-      termsVersion: strOrNull(t['version']), termsNeeded: boolean(t['needs_acceptance']),
-      termsRequired: boolean(t['required']));
+      terms: TermsState.fromJson(obj(me['terms'])));
   }
 
   final bool admitted;
   final DoorState state;
+  final TermsState terms;
 
-  /// The version of the Terms and Privacy policy in force; null from a server that does not record it.
-  final String? termsVersion;
-  final bool termsNeeded;
-  final bool termsRequired;
-
-  bool get asksTerms => termsVersion != null && termsNeeded;
+  bool get asksTerms => terms.asks;
 }
 
 /// Why `POST /v1/account/confirm-age` did not let someone in; null: another kind of error (the age check itself,

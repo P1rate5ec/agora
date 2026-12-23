@@ -6,6 +6,25 @@ library;
 
 import 'json_http.dart';
 
+/// The `terms` part of `GET /v1/account/me` (account/terms.py `status`).
+class TermsState {
+  const TermsState({this.version, this.needed = false, this.required = false, this.acceptedBefore = false});
+
+  factory TermsState.fromJson(Json j) => TermsState(version: strOrNull(j['version']),
+    needed: boolean(j['needs_acceptance']), required: boolean(j['required']),
+    acceptedBefore: boolean(j['accepted_before']));
+
+  /// The version of the Terms and Privacy policy in force; null from a server that does not record it.
+  final String? version;
+  final bool needed;
+  final bool required;
+
+  /// An earlier version was accepted, so this one is a change.
+  final bool acceptedBefore;
+
+  bool get asks => version != null && needed;
+}
+
 /// `GET /v1/account/me`
 class AgoraAccount {
   const AgoraAccount({
@@ -23,6 +42,7 @@ class AgoraAccount {
     this.deactivatedAt,
     this.deletionScheduledAt,
     this.ageHold = false,
+    this.terms = const TermsState(),
   });
 
   factory AgoraAccount.fromJson(Json j) => AgoraAccount(
@@ -41,8 +61,10 @@ class AgoraAccount {
     deactivatedAt: date(j['deactivated_at']),
     deletionScheduledAt: date(j['deletion_scheduled_at']),
     ageHold: boolean(j['age_hold']),
+    terms: TermsState.fromJson(obj(j['terms'])),
   );
 
+  final TermsState terms;
   final String userId;
   final String displayName;
   final String? email;

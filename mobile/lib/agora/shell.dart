@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'chat/chats_tab.dart';
 import 'chat/open_chat.dart' show ChatOpenedObserver;
 import 'links.dart';
+import 'api/agora_models.dart' show TermsState;
 import 'push/push.dart';
 import 'screens/discover.dart';
 import 'screens/home_feed.dart';
@@ -13,11 +14,13 @@ import 'screens/groups.dart';
 import 'screens/requests.dart';
 import 'screens/search.dart';
 import 'screens/settings.dart';
+import 'screens/support.dart' show agoraWebUrl;
 import 'services.dart';
 import 'features/features_hub.dart';
 import 'features/launch_features.dart';
 import 'widgets/agora_glyph.dart';
 import 'widgets/parts.dart';
+import 'widgets/terms_notice.dart';
 
 export 'push/push.dart' show AgoraTab;
 
@@ -29,13 +32,18 @@ export 'push/push.dart' show AgoraTab;
 /// the engine's own log-in); tests pass a placeholder. Tabs are kept alive in
 /// an IndexedStack so the Zulip event queue and navigation state survive tab switches.
 class AgoraShell extends StatefulWidget {
-  const AgoraShell({super.key, required this.chats, this.initialTab = AgoraTab.home, this.onFinishProfile});
+  const AgoraShell({super.key, required this.chats, this.initialTab = AgoraTab.home, this.onFinishProfile,
+    this.terms = const TermsState(), this.webBase = agoraWebUrl});
 
   final Widget chats;
   final AgoraTab initialTab;
 
   /// Set when the member put off their profile steps: a reminder shows above Agora's tabs, and this opens them.
   final VoidCallback? onFinishProfile;
+
+  /// What the member has accepted; a new version is asked about above Agora's tabs (widgets/terms_notice.dart).
+  final TermsState terms;
+  final String webBase;
 
   @override
   State<AgoraShell> createState() => _AgoraShellState();
@@ -48,6 +56,9 @@ class _AgoraShellState extends State<AgoraShell> {
 
   /// The profile reminder was dismissed; it comes back with the next start of the app.
   bool _reminderHidden = false;
+
+  /// The Terms notice was answered ("I accept" or "Not now").
+  bool _termsHidden = false;
 
   @override
   void didChangeDependencies() {
@@ -147,8 +158,11 @@ class _AgoraShellState extends State<AgoraShell> {
           onPressed: () => _push(const SettingsScreen())),
       ]),
       body: SafeArea(top: title == null, bottom: false, child: Column(children: [
-        // Not in Chats: that is a whole app with its own bar.
-        if (widget.onFinishProfile case final go? when title != null && !_reminderHidden)
+        // One note at a time, and none in Chats: that is a whole app with its own bar.
+        if (title != null && !_termsHidden && TermsNotice.canShow(widget.terms, webBase: widget.webBase))
+          TermsNotice(terms: widget.terms, webBase: widget.webBase,
+            onAccepted: () => setState(() => _termsHidden = true), onLater: () => setState(() => _termsHidden = true))
+        else if (widget.onFinishProfile case final go? when title != null && !_reminderHidden)
           _ProfileReminder(onContinue: go, onDismiss: () => setState(() => _reminderHidden = true)),
         Expanded(key: const ValueKey('tabs'), child: IndexedStack(
           index: _tab.index,

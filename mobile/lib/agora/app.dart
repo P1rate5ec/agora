@@ -6,7 +6,8 @@ import '../widgets/app.dart' show ZulipApp;
 import 'auth/device_wipe.dart';
 import 'auth/sign_in_screen.dart';
 import 'auth/token_provider.dart' show KeycloakTokenProvider;
-import 'api/agora_models.dart' show AgoraAccount;
+import 'api/agora_models.dart' show AgoraAccount, TermsState;
+import 'screens/support.dart' show agoraWebUrl;
 import 'chat/open_chat.dart' show ChatOpenedObserver;
 import 'config.dart';
 import 'screens/account_paused.dart';
@@ -19,13 +20,16 @@ import 'widgets/errors.dart';
 /// Root widget of the Agora app. Wraps Zulip's unmodified [ZulipApp] in the
 /// Chats tab of [AgoraShell]. Wired in from `lib/main.dart` (one-line edit).
 class AgoraApp extends StatefulWidget {
-  const AgoraApp({super.key, this.services, this.chats});
+  const AgoraApp({super.key, this.services, this.chats, this.webBase = agoraWebUrl});
 
   /// Injected in tests; built from `--dart-define`s otherwise.
   final AgoraServices? services;
 
   /// Chats tab content; defaults to Zulip's app.
   final Widget? chats;
+
+  /// Agora's website (`AGORA_WEB_URL`); given in tests.
+  final String webBase;
 
   @override
   State<AgoraApp> createState() => _AgoraAppState();
@@ -46,15 +50,16 @@ class _AgoraAppState extends State<AgoraApp> {
       debugShowCheckedModeBanner: false,
       theme: AgoraBrand.theme(Brightness.light),
       darkTheme: AgoraBrand.theme(Brightness.dark),
-      home: AgoraGate(chats: widget.chats ?? _chats)));
+      home: AgoraGate(chats: widget.chats ?? _chats, webBase: widget.webBase)));
 }
 
 /// Shows onboarding until the account has passed the age check and the member has finished the profile
 /// steps or put them off (the server's `needs_onboarding`), then the shell.
 class AgoraGate extends StatefulWidget {
-  const AgoraGate({super.key, required this.chats});
+  const AgoraGate({super.key, required this.chats, this.webBase = agoraWebUrl});
 
   final Widget chats;
+  final String webBase;
 
   @override
   State<AgoraGate> createState() => _AgoraGateState();
@@ -72,6 +77,7 @@ class _AgoraGateState extends State<AgoraGate> {
 
   /// "I'll finish this later" was chosen: the shell shows a reminder.
   bool _remind = false;
+  TermsState _terms = const TermsState();
   Object? _error;
   AgoraAccount? _paused;
 
@@ -145,6 +151,7 @@ class _AgoraGateState extends State<AgoraGate> {
       if (!mounted) return;
       setState(() {
         _needsAdult = false;
+        _terms = me.terms;
         _remind = ob.deferred;
         _state = ob.needsOnboarding && !_leftSteps ? _GateState.onboarding : _GateState.ready;
       });
@@ -207,7 +214,8 @@ class _AgoraGateState extends State<AgoraGate> {
         await signOutAndWipe(_services!);
         if (mounted) setState(() => _state = _GateState.signIn);
       }),
-    _GateState.ready => AgoraShell(chats: widget.chats, onFinishProfile: _remind ? _continueSteps : null),
+    _GateState.ready => AgoraShell(chats: widget.chats, onFinishProfile: _remind ? _continueSteps : null,
+      terms: _terms, webBase: widget.webBase),
     // No way past this screen without a working account: every tab needs it.
     _GateState.error => Scaffold(body: SafeArea(child: Column(children: [
       Expanded(child: AgoraErrorState(error: _error ?? '', title: "Couldn't open Agora",

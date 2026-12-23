@@ -39,7 +39,7 @@ class DoorController extends ChangeNotifier {
   String? get notice => _notice;
   bool get hasInvite => _code != null;
   bool get asksTerms => _status?.asksTerms ?? false;
-  bool get termsRequired => _status?.termsRequired ?? false;
+  bool get termsRequired => _status?.terms.required ?? false;
 
   /// What the person meets now.
   DoorState get state => _closed ?? ((_status?.admitted ?? false) ? DoorState.open : _status?.state ?? DoorState.open);
@@ -108,7 +108,7 @@ class DoorController extends ChangeNotifier {
     _notice = null;
     try {
       await api.join(birthDate, inviteCode: state == DoorState.inviteOnly ? _code : null,
-        termsVersion: asksTerms && _agreed ? _status!.termsVersion : null);
+        termsVersion: asksTerms && _agreed ? _status!.terms.version : null);
       return true;
     } catch (e) {
       switch (doorRefusal(e)) {
