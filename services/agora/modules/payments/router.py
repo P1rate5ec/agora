@@ -12,6 +12,7 @@ from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_admin, require_adult_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, Forbidden
+from agora.fieldlimits import CODE, ID, NAME
 
 from . import checkout as co
 from . import inbox, ledger, splits
@@ -36,18 +37,18 @@ class ContributionCheckoutIn(BaseModel):
 class PlanIn(BaseModel):
     mode: Literal["single", "equal", "custom"]
     monthly_amount_minor: int = Field(gt=0, strict=True)
-    payer_user_id: str | None = None
+    payer_user_id: str | None = Field(None, max_length=ID)
     shares_bps: dict[str, int] | None = None
-    name: str = "Monthly contribution"
-    currency: str = "USD"
+    name: str = Field("Monthly contribution", max_length=NAME)
+    currency: str = Field("USD", max_length=CODE)
 
 
 class PlanPatch(BaseModel):
     mode: Literal["single", "equal", "custom"] | None = None
     monthly_amount_minor: int | None = Field(default=None, gt=0, strict=True)
-    payer_user_id: str | None = None
+    payer_user_id: str | None = Field(None, max_length=ID)
     shares_bps: dict[str, int] | None = None
-    name: str | None = None
+    name: str | None = Field(None, max_length=NAME)
     active: bool | None = None
 
 

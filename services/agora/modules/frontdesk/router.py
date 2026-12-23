@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human, require_moderator
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, HASH, ID
 from agora.modules.staffaudit import api as staffaudit
 
 from . import asking, queue
@@ -34,24 +35,24 @@ class CreateIn(BaseModel):
 class SettingsIn(BaseModel):
     away: bool | None = None
     away_message: str | None = Field(default=None, max_length=500)
-    digest: str | None = None
+    digest: str | None = Field(None, max_length=HASH)
 
 
 class StaffIn(BaseModel):
-    user_id: str
+    user_id: str = Field(max_length=ID)
 
 
 class NoteIn(BaseModel):
     title: str = Field(max_length=200)
     body: str = Field(max_length=8000)
-    kind: str = "other"
+    kind: str = Field("other", max_length=CODE)
     quotable: bool = False
 
 
 class NotePatch(BaseModel):
     title: str | None = Field(default=None, max_length=200)
     body: str | None = Field(default=None, max_length=8000)
-    kind: str | None = None
+    kind: str | None = Field(None, max_length=CODE)
     quotable: bool | None = None
 
 
@@ -74,7 +75,7 @@ class PublishIn(BaseModel):
 class ReportIn(BaseModel):
     reason: str = Field(max_length=100)
     details: str = Field(default="", max_length=2000)
-    question_id: str | None = None
+    question_id: str | None = Field(None, max_length=ID)
 
 
 class ModIn(BaseModel):

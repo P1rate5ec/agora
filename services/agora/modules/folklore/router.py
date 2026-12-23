@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human, require_moderator
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, TEXT
 from agora.modules.staffaudit import api as staffaudit
 
 from . import service
@@ -21,13 +22,13 @@ router = APIRouter(prefix="/folklore", tags=["folklore"], dependencies=[Depends(
 
 
 class StatementIn(BaseModel):
-    scope_kind: str
+    scope_kind: str = Field(max_length=CODE)
     scope_name: str = Field(min_length=1, max_length=200)
     text: str = Field(min_length=1, max_length=1000)
 
 
 class VoteIn(BaseModel):
-    vote: str
+    vote: str = Field(max_length=TEXT)
 
 
 class ReportIn(BaseModel):
@@ -35,7 +36,7 @@ class ReportIn(BaseModel):
 
 
 class ModerateIn(BaseModel):
-    action: str
+    action: str = Field(max_length=CODE)
 
 
 @router.post("/statements", status_code=201)

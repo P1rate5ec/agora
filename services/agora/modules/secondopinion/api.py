@@ -19,7 +19,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import service, views
+from . import payment, service, views
 from .models import Answer, AuditEvent, Candidate, Escalation, Expert
 
 
@@ -105,6 +105,7 @@ def delete_user_data(db: Session, user_id: str) -> None:
         e.question, e.teaser, e.decision_reason = "[deleted]", "[deleted]", ""
         if e.state in ("team", "experts", "claimed"):
             e.state, e.step_deadline = "cancelled", None
+            payment.release_reservation(db, e, "requester deleted")
     for a in db.execute(select(Answer).where(Answer.responder_id == user_id)).scalars():
         a.text, a.references = "[deleted]", []
     for row in db.execute(select(Expert).where(Expert.user_id == user_id)).scalars():

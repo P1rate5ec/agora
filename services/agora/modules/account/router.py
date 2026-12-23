@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse, RedirectResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -26,6 +26,7 @@ from agora.core.config import get_settings
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
+from agora.fieldlimits import LINE
 from agora.modules.staffaudit import api as staffaudit
 from agora.modules.tripwire.api import exports_open
 
@@ -47,7 +48,7 @@ class ConfirmAdult(BaseModel):
 
 
 class BanBody(BaseModel):
-    reason: str = ""
+    reason: str = Field("", max_length=LINE)
 
 
 async def _raw_body(request: Request) -> bytes:

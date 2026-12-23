@@ -1,6 +1,7 @@
 """Missing Piece: reverse matching. A blocker is posted; only matched people are pinged."""
 from __future__ import annotations
 
+import logging
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -17,6 +18,7 @@ from agora.core.notify import notify
 
 from .models import MPPing, MPRequest, MPSettings
 
+log = logging.getLogger("agora.missingpiece")
 DEFAULT_BATCH = 5
 WEEKLY_PING_CAP = 3  # max Missing Piece pings per person per rolling 7 days
 WIDEN_AFTER_HOURS = 72
@@ -65,7 +67,13 @@ def search_people(db: Session, text: str, exclude: set[str], limit: int) -> list
     except ImportError:
         return []
     qv = embed_one(text)
-    users = db.execute(select(User.id).where(User.status == "active", User.is_agent.is_(False))).scalars().all()
+    users = set(db.execute(select(User.id).where(User.status == "active", User.is_agent.is_(False))).scalars())
+    try:  # the member's own "appear in search" setting; unreadable means nobody is found (fail closed)
+        from agora.modules.account import api as account
+        users -= account.hidden_from_search_ids(db, users)
+    except Exception:  # noqa: BLE001
+        log.warning("safety_check_failed check=missingpiece_search_opt_out")
+        return []
     scored = []
     for uid in users:
         if uid in exclude:

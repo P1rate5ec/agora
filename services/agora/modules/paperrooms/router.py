@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, ID, TEXT
 
 from . import clubs, extras, meeting, scheduler, service
 
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/paperrooms", tags=["paperrooms"])
 
 class CreateRoom(BaseModel):
     identifier: str = Field(min_length=3, max_length=300)
-    audience: str = "mine"
+    audience: str = Field("mine", max_length=CODE)
 
 
 class TranslateIn(BaseModel):
@@ -25,9 +26,9 @@ class TranslateIn(BaseModel):
 
 
 class ClubIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
     name: str = Field(min_length=1, max_length=200)
-    cadence: str = "weekly"
+    cadence: str = Field("weekly", max_length=TEXT)
     duration_min: int = 60
     window_days: int = 3
     wake_start: float = 8.0

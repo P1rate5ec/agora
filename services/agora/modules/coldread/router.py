@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
 from agora.core.db import get_db
+from agora.fieldlimits import TEXT
 
 from . import ai
 from . import service as svc
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/coldread", tags=["coldread"])
 class SubmitIn(BaseModel):
     title: str = Field(default="", max_length=300)
     abstract: str = Field(max_length=5000)
-    target: str = "anyone"
+    target: str = Field("anyone", max_length=TEXT)
     target_field: str = Field(default="", max_length=200)
 
 

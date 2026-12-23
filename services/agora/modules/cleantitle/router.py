@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
+from agora.fieldlimits import ID, TEXT
 
 from . import service
 from .models import CleanReport
@@ -28,10 +29,10 @@ Human = Annotated[Principal, Depends(require_human)]
 
 
 class CheckIn(BaseModel):
-    item_id: str
-    purpose: str = "commercial"
+    item_id: str = Field(max_length=ID)
+    purpose: str = Field("commercial", max_length=TEXT)
     field: str | None = Field(default=None, max_length=300)
-    on: str | None = None
+    on: str | None = Field(None, max_length=TEXT)
     derivative: bool = True
 
 

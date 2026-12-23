@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human, require_member_human, require_moderator
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import CODE, ID
 from agora.modules.staffaudit import api as staffaudit
 
 from . import service as svc
@@ -20,7 +21,7 @@ router = APIRouter(prefix="/proam", tags=["proam"])
 
 
 class EquipIn(BaseModel):
-    kind: str
+    kind: str = Field(max_length=CODE)
     detail: str = Field(default="", max_length=200)
 
 
@@ -34,15 +35,15 @@ class ProfileIn(BaseModel):
 
 class RequestIn(BaseModel):
     title: str = Field(min_length=3, max_length=300)
-    kind: str
+    kind: str = Field(max_length=CODE)
     specs: str = Field(min_length=10, max_length=10000)
     data_format: dict[str, Any]
     deadline: datetime | None = None
     region: str = Field(default="", max_length=40)
     required_equipment: list[str] = Field(default_factory=list, max_length=10)
     required_skills: list[str] = Field(default_factory=list, max_length=10)
-    credit_type: str = "acknowledgement"
-    credit_group_id: str | None = None
+    credit_type: str = Field("acknowledgement", max_length=CODE)
+    credit_group_id: str | None = Field(None, max_length=ID)
     pay_amount_minor: int | None = Field(default=None, ge=1)
     currency: str = Field(default="USD", max_length=3)
     safety_notes: str = Field(default="", max_length=3000)

@@ -11,6 +11,7 @@ from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.core.groups import groups_of
+from agora.fieldlimits import ID
 
 from . import service
 from .models import AnalysisAudit, AnalysisPackage, AnalysisResult
@@ -22,7 +23,7 @@ Human = Annotated[Principal, Depends(require_human)]
 
 
 class SubmitIn(BaseModel):
-    owner_group_id: str
+    owner_group_id: str = Field(max_length=ID)
     title: str = Field(max_length=200)
     description: str = Field(default="", max_length=4000)
     data_ref: str = Field(default="", max_length=200)

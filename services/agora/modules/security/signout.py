@@ -9,9 +9,15 @@ What one call does, in the caller's transaction (database only, so it is all-or-
   Keycloak outage never leaves the local revocations undone and the logout still happens once Keycloak is back.
 - publishes security.session_ended {scope: "all"} for any other subscriber.
 
-What it cannot do (reported as "not_supported" in the answer, never claimed): the chat engine's REST API has no
-admin call to rotate another member's API key or end their sessions, and the feed engine none to revoke a member's
-own app tokens (see docs/NEEDS_HUMAN.md). Those close only with the forward-auth front door (audit recommendation 1).
+What the engines allow, with no change to them (each reported as it really is, never claimed):
+- chat: the engine has no admin call to end another account's sessions, but it answers a member's own API key to
+  Agora and accepts a key rotation authenticated as that member, so `end_user_sessions` rotates the key every Agora
+  client and any thief holds. It needs the shared JWT key (`AGORA_CHAT_JWT_KEY`): without it the answer says
+  "not_configured" instead of pretending. A browser session already open against the engine keeps its cookie until
+  it expires; members reach chat only through Agora's clients, and new sign-ins stop at the single sign-on logout.
+- feed: every feed token in this setup was minted for Agora's own OAuth client, so `revoke_user_tokens` revokes the
+  stored token at the engine and forgets it. A session the member opened in the engine's own web UI is not covered.
+`result()["message"]` and `result()["still_open"]` say exactly this in plain words, for the member to be shown.
 """
 from __future__ import annotations
 
@@ -33,9 +39,27 @@ ENGINE_KIND = "security.engine_signout"
 CHAT_METHOD, FEED_METHOD = "end_user_sessions", "revoke_user_tokens"  # optional bridge capabilities
 
 
-def _engine_supported(target: str) -> bool:
+# What the member is told for each outcome. Never names the chat or feed engine.
+ENGINE_WORDS = {
+    ("chat", "queued"): "Chat is being signed out on your other devices.",
+    ("chat", "not_configured"): "Chat on a device that is already signed in may keep working until this server is "
+                               "set up to end it; sign out on that device too if you can.",
+    ("chat", "not_supported"): "Chat on a device that is already signed in may keep working for now.",
+    ("feed", "queued"): "Your feed is being signed out on your other devices.",
+    ("feed", "not_supported"): "Your feed on a device that is already signed in may keep working for now.",
+}
+
+
+def _engine_state(target: str) -> str:
+    """"queued" when the engine can really be signed out, else why not."""
     bridge = get_chat_bridge() if target == "chat" else get_social_bridge()
-    return callable(getattr(bridge, CHAT_METHOD if target == "chat" else FEED_METHOD, None))
+    fn = getattr(bridge, CHAT_METHOD if target == "chat" else FEED_METHOD, None)
+    if not callable(fn):
+        return "not_supported"
+    ready = getattr(bridge, "member_signout_supported", None)
+    if callable(ready) and not ready():
+        return "not_configured"
+    return "queued"
 
 
 def _local(db: Session, user_id: str) -> dict[str, int]:
@@ -61,16 +85,26 @@ def sign_out_everywhere(db: Session, user_id: str, sub: str | None) -> dict[str,
     engines: dict[str, str] = {}
     for target, engine_id in (("chat", user.zulip_user_id if user else None),
                               ("feed", user.mastodon_account_id if user else None)):
-        if not engine_id:
-            engines[target] = "no_account"
-        elif not _engine_supported(target):
-            engines[target] = "not_supported"
-        else:
+        state = "no_account" if not engine_id else _engine_state(target)
+        if state == "queued":
             sideeffects.enqueue(db, ENGINE_KIND, {"user_id": user_id, "target": target},
                                 key=f"{ENGINE_KIND}:{user_id}:{target}:{new_id()}")
-            engines[target] = "queued"
+        engines[target] = state
     events.publish(db, "security.session_ended", {"user_id": user_id, "scope": "all"})
-    return {"ended": ended, "sign_in": "queued" if sub else "no_sign_in_account", "revoked": revoked, **engines}
+    out = {"ended": ended, "sign_in": "queued" if sub else "no_sign_in_account", "revoked": revoked, **engines}
+    return {**out, **member_words(engines)}
+
+
+def member_words(engines: dict[str, str]) -> dict[str, Any]:
+    """What to show the member: one summary line, plus every part that is NOT over yet, in plain words. An honest
+    answer even when an engine cannot be signed out, so nobody is told "everything ended" when it did not."""
+    open_parts = [ENGINE_WORDS[(t, st)] for t, st in engines.items() if (t, st) in ENGINE_WORDS and st != "queued"]
+    if open_parts:
+        message = ("Signed out on this device, and your sign-in, saved agent connections and push notifications were "
+                   "ended everywhere. Not everything could be ended yet:")
+    else:
+        message = "Signed out everywhere. Sign in again to keep using Agora."
+    return {"message": message, "still_open": open_parts, "complete": not open_parts}
 
 
 @sideeffects.handler(LOGOUT_KIND)

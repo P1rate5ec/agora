@@ -11,6 +11,7 @@ from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.core.groups import is_member
+from agora.fieldlimits import CODE, ID, ITEMS, Id, Text
 from agora.modules.tripwire.api import exports_open
 
 from . import service
@@ -23,29 +24,29 @@ Human = Annotated[Principal, Depends(require_human)]
 
 
 class ContributorIn(BaseModel):
-    user_id: str | None = None
+    user_id: str | None = Field(None, max_length=ID)
     name: str = Field(default="", max_length=200)
-    roles: list[str] = Field(default_factory=list)
-    ledger_contribution_ids: list[str] = Field(default_factory=list)
+    roles: list[Text] = Field(default_factory=list, max_length=ITEMS)
+    ledger_contribution_ids: list[Id] = Field(default_factory=list, max_length=ITEMS)
 
 
 class RecordIn(BaseModel):
-    kind: str
+    kind: str = Field(max_length=CODE)
     title: str = Field(min_length=1, max_length=300)
     description: str = Field(default="", max_length=20000)
     sha256: str = Field(min_length=64, max_length=64)
-    license: str
+    license: str = Field(max_length=CODE)
     license_text: str | None = Field(default=None, max_length=50000)
-    contributors: list[ContributorIn] = Field(default_factory=list)
-    visibility: str = "private"
-    group_id: str | None = None
-    ledger_subject_kind: str | None = None
-    ledger_subject_id: str | None = None
+    contributors: list[ContributorIn] = Field(default_factory=list, max_length=ITEMS)
+    visibility: str = Field("private", max_length=CODE)
+    group_id: str | None = Field(None, max_length=ID)
+    ledger_subject_kind: str | None = Field(None, max_length=CODE)
+    ledger_subject_id: str | None = Field(None, max_length=ID)
 
 
 class VisibilityIn(BaseModel):
-    visibility: str
-    group_id: str | None = None
+    visibility: str = Field(max_length=CODE)
+    group_id: str | None = Field(None, max_length=ID)
 
 
 def _viewable(db: Session, record_id: str, p: Principal) -> IPRecord:

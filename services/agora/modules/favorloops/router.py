@@ -13,6 +13,7 @@ from agora.core.auth import (
     require_moderator,
 )
 from agora.core.db import get_db
+from agora.fieldlimits import CODE
 from agora.modules.account.api import require_member
 from agora.modules.staffaudit import api as staffaudit
 
@@ -22,8 +23,8 @@ router = APIRouter(prefix="/favorloops", tags=["favorloops"])
 
 
 class ItemIn(BaseModel):
-    kind: str
-    category: str = "skill"
+    kind: str = Field(max_length=CODE)
+    category: str = Field("skill", max_length=CODE)
     title: str = Field(max_length=300)
     description: str = Field(default="", max_length=3000)
     tags: list[str] = Field(default_factory=list, max_length=12)
@@ -38,7 +39,7 @@ class AnswerIn(BaseModel):
 
 
 class LegIn(BaseModel):
-    status: str
+    status: str = Field(max_length=CODE)
     note: str = Field(default="", max_length=2000)
 
 

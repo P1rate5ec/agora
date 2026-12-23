@@ -13,6 +13,7 @@ from agora.core.auth import Principal, get_principal, require_admin, require_hum
 from agora.core.db import get_db
 from agora.core.errors import Forbidden
 from agora.core.ids import utcnow
+from agora.fieldlimits import CODE, ID, ITEMS, LINE, TEXT, Text
 
 from . import disputes as dp
 from . import service as sv
@@ -22,31 +23,31 @@ router = APIRouter(prefix="/governance", tags=["governance"])
 
 
 class CharterIn(BaseModel):
-    template: str = "standard"
+    template: str = Field("standard", max_length=TEXT)
     rules: dict[str, Any] | None = None
 
 
 class ProposeIn(BaseModel):
-    action: str
+    action: str = Field(max_length=CODE)
     payload: dict[str, Any] = {}
     title: str = Field(max_length=300)
 
 
 class VoteIn(BaseModel):
-    choice: str
+    choice: str = Field(max_length=TEXT)
 
 
 class DisputeIn(BaseModel):
-    subject_kind: str
-    subject_id: str
-    parties: list[str]
+    subject_kind: str = Field(max_length=CODE)
+    subject_id: str = Field(max_length=ID)
+    parties: list[Text] = Field(max_length=ITEMS)
     statement: str = Field(max_length=5000)
-    group_id: str | None = None
+    group_id: str | None = Field(None, max_length=ID)
     money: bool = False
 
 
 class VolunteerIn(BaseModel):
-    note: str = ""
+    note: str = Field("", max_length=LINE)
     active: bool = True
 
 

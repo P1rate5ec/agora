@@ -16,6 +16,7 @@ from agora.core.auth import Principal, get_principal
 from agora.core.db import get_db
 from agora.core.ids import utcnow
 from agora.core.models import User
+from agora.fieldlimits import CODE, TEXT
 
 from . import actors, mail, providers, service, webpush
 from .models import NotificationItem
@@ -71,10 +72,10 @@ def read_all(p: Principal = CURRENT, db: Session = DB):
 
 class PrefsIn(BaseModel):
     kinds: dict[str, dict[str, bool]] | None = None
-    quiet_start: str | None = None
-    quiet_end: str | None = None
+    quiet_start: str | None = Field(None, max_length=TEXT)
+    quiet_end: str | None = Field(None, max_length=TEXT)
     clear_quiet: bool = False
-    timezone: str | None = None
+    timezone: str | None = Field(None, max_length=CODE)
     push_include_body: bool | None = None
     email_include_body: bool | None = None
     email_opt_out: bool | None = None
@@ -94,7 +95,7 @@ def put_preferences(body: PrefsIn, p: Principal = CURRENT, db: Session = DB):
 
 
 class PauseIn(BaseModel):
-    duration: str = Field(description="1h | 8h | 24h | forever | off")
+    duration: str = Field(description='1h | 8h | 24h | forever | off', max_length=TEXT)
 
 
 @router.post("/pause")
@@ -142,7 +143,7 @@ class WebPushKeys(BaseModel):
 class WebPushIn(BaseModel):
     endpoint: str = Field(min_length=8, max_length=2048)
     keys: WebPushKeys
-    app_version: str = ""
+    app_version: str = Field("", max_length=TEXT)
 
 
 @router.post("/webpush/subscriptions", status_code=201)
@@ -181,9 +182,9 @@ def unsubscribe_post(token: str = UNSUB_Q, db: Session = DB):
 
 
 class DeviceIn(BaseModel):
-    platform: str
+    platform: str = Field(max_length=TEXT)
     token: str = Field(min_length=1, max_length=4096)
-    app_version: str = ""
+    app_version: str = Field("", max_length=TEXT)
 
 
 @router.post("/devices", status_code=201)

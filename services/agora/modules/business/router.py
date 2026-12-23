@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_admin, require_adult_human, require_moderator
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, ID, TEXT
 
 from . import outreach as O
 from . import plans as P
@@ -17,13 +18,13 @@ router = APIRouter(prefix="/business", tags=["business"])
 
 class OrgIn(BaseModel):
     name: str = Field(min_length=2, max_length=120)
-    kind: str = "startup"
+    kind: str = Field("startup", max_length=CODE)
     tagline: str = Field(default="", max_length=200)
     about: str = Field(default="", max_length=5000)
     website: str = Field(default="", max_length=300)
     location: str = Field(default="", max_length=120)
     fields: list[str] = Field(default_factory=list, max_length=12)
-    stage: str = "idea"
+    stage: str = Field("idea", max_length=TEXT)
     team_size: int = Field(default=1, ge=1, le=1_000_000)
     founded_year: int | None = Field(default=None, ge=1800, le=2100)
     looking_for: list[str] = Field(default_factory=list, max_length=6)
@@ -36,19 +37,19 @@ class OrgPatch(BaseModel):
     website: str | None = Field(default=None, max_length=300)
     location: str | None = Field(default=None, max_length=120)
     fields: list[str] | None = Field(default=None, max_length=12)
-    stage: str | None = None
+    stage: str | None = Field(None, max_length=TEXT)
     team_size: int | None = Field(default=None, ge=1, le=1_000_000)
     founded_year: int | None = Field(default=None, ge=1800, le=2100)
     looking_for: list[str] | None = Field(default=None, max_length=6)
 
 
 class SeatIn(BaseModel):
-    user_id: str
-    role: str = "member"
+    user_id: str = Field(max_length=ID)
+    role: str = Field("member", max_length=CODE)
 
 
 class BriefIn(BaseModel):
-    category: str
+    category: str = Field(max_length=CODE)
     title: str = Field(min_length=4, max_length=160)
     body: str = Field(min_length=20, max_length=6000)
     fields: list[str] = Field(default_factory=list, max_length=12)
@@ -70,23 +71,23 @@ class OptInIn(BaseModel):
 
 
 class IntroIn(BaseModel):
-    user_id: str
-    category: str
+    user_id: str = Field(max_length=ID)
+    category: str = Field(max_length=CODE)
     message: str = Field(min_length=20, max_length=2000)
 
 
 class PlanReqIn(BaseModel):
-    plan: str
-    cycle: str = "monthly"
+    plan: str = Field(max_length=CODE)
+    cycle: str = Field("monthly", max_length=TEXT)
 
 
 class StaffIn(BaseModel):
     verified: bool | None = None
-    status: str | None = None
+    status: str | None = Field(None, max_length=CODE)
 
 
 class PlanSetIn(BaseModel):
-    plan: str
+    plan: str = Field(max_length=CODE)
 
 
 # ----- public to signed-in members -----

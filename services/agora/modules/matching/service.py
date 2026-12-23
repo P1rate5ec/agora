@@ -309,6 +309,8 @@ def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, 
       typed, so a query can never confirm a hidden attribute.
     - "matching" (default without a viewer): the fingerprint built from every field the member lets matching use;
       for queries the system builds from the asker's own profile (suggestions), like /matching/suggestions.
+    Members who turned "appear in search" off are never returned, whoever asks and whatever the basis: this is the one
+    text lookup every caller (search, bots, agents, other modules) goes through. /matching/suggestions is separate.
     The `why` line names only what `viewer_id` may see (no viewer: the public view)."""
     text = (text or "").strip()
     if not text:
@@ -322,9 +324,10 @@ def search_people(db: Session, text: str, exclude_user_ids=(), limit: int = 20, 
         where=[Fingerprint.user_id.not_in(excluded)] if excluded else [],
     )
     users = _active_humans(db, [fp.user_id for fp, _ in pool])
+    findable = deps.searchable_ids(db, set(users))
     out = []
     for fp, sim in pool:
-        if fp.user_id not in users or sim <= 0 or not _search_allowed(db, viewer_id, fp.user_id):
+        if fp.user_id not in findable or sim <= 0 or not _search_allowed(db, viewer_id, fp.user_id):
             continue
         t = ranking.visible_terms(deps.visible_profile(db, fp.user_id, viewer_id))
         hits = [m for m in sorted(t["methods"] | t["topics"]) if qtoks & set(tokenize(m))]

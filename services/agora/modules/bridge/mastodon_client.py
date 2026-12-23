@@ -161,6 +161,26 @@ class MastodonBridge:
                                                      "client_secret": self.oauth_client_secret})
         return {"account_id": account_id, "username": me.get("username", ""), "email": email, "email_matches": matches}
 
+    def revoke_user_tokens(self, account_id: str) -> dict[str, Any]:
+        """Revoke the feed token Agora holds for this member and forget it ("sign out everywhere").
+
+        The engine has no admin call to end another account's sessions; what it does offer is `POST /oauth/revoke`
+        for a token the holder of the OAuth client owns, and Agora is that holder: every feed token in this setup was
+        minted for Agora, so revoking the stored one ends feed access from every Agora client. A session the member
+        opened in the engine's own web UI (they never do: they only ever see Agora) is not covered.
+        Returns {"revoked": bool, "forgotten": bool}; a stored token that the engine no longer knows counts as
+        revoked (the point is that it stops working), so this is idempotent.
+        """
+        token = self.tokens.get(account_id)
+        if not token:
+            return {"revoked": False, "forgotten": False}
+        resp = self._client.post("/oauth/revoke", data={"token": token, "client_id": self.oauth_client_id,
+                                                        "client_secret": self.oauth_client_secret})
+        if resp.status_code >= 400 and resp.status_code not in (401, 403, 404):
+            raise BridgeError("mastodon POST /oauth/revoke", resp.status_code, error_detail(resp))
+        self.tokens.delete(account_id)  # the next action asks the member to connect their feed again
+        return {"revoked": True, "forgotten": True}
+
     # ---- accounts
     def create_account(self, username: str, email: str, display_name: str) -> str:
         """Deprecated: API sign-up is closed on the real stack (OMNIAUTH_ONLY=true, LIVE-002). Not used to provision."""

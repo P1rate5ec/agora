@@ -85,6 +85,21 @@ def system_report(db: Session, kind: str, target_id: str, reason: str, details: 
                                  source="system").id
 
 
+def upheld_report_count(db: Session, target_kind: str, target_ids: Any) -> int:
+    """How many reports against these targets were resolved against them (any resolution but "dismiss"). Used by the
+    agent passport's track record, so a passport never has to read this module's tables itself."""
+    from sqlalchemy import select
+
+    from .models import Report
+
+    ids = [str(t) for t in target_ids if t]
+    if not ids:
+        return 0
+    rows = db.execute(select(Report.resolution).where(Report.target_kind == target_kind, Report.target_id.in_(ids),
+                                                      Report.status == "resolved")).scalars()
+    return sum(1 for res in rows if res not in (None, "dismiss"))
+
+
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     """This module's data about the user (GDPR export)."""
     return service.export_user_data(db, user_id)

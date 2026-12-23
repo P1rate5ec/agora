@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, ID, TEXT
 
 from . import conversations as conv
 from . import service
@@ -27,8 +28,8 @@ class LabIn(BaseModel):
 
 
 class ClaimIn(BaseModel):
-    status: str = "former"
-    evidence: str
+    status: str = Field("former", max_length=CODE)
+    evidence: str = Field(max_length=TEXT)
 
 
 class OpenIn(BaseModel):
@@ -36,7 +37,7 @@ class OpenIn(BaseModel):
 
 
 class InquiryIn(BaseModel):
-    lab_id: str
+    lab_id: str = Field(max_length=ID)
 
 
 class RespondIn(BaseModel):
@@ -48,7 +49,7 @@ class AnswersIn(BaseModel):
     hours: int
     authorship_fairness: int
     funding_stability: int
-    would_join_again: str
+    would_join_again: str = Field(max_length=TEXT)
 
 
 class MessageIn(BaseModel):

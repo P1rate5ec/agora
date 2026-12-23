@@ -11,6 +11,7 @@ from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.core.groups import require_group_admin
+from agora.fieldlimits import CODE, ID, ITEMS, NAME, TEXT, URL, Text
 
 from . import service
 from .models import ExamItem, ExamRun
@@ -22,21 +23,21 @@ Human = Annotated[Principal, Depends(require_human)]
 
 
 class ExamIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
     title: str = Field(min_length=1, max_length=200)
-    approved_providers: list[str] = Field(default_factory=lambda: ["fake"])
+    approved_providers: list[Text] = Field(default_factory=lambda: ['fake'], max_length=ITEMS)
     store: Literal["local", "group_server"] = "local"
 
 
 class ProvidersIn(BaseModel):
-    approved_providers: list[str]
+    approved_providers: list[Text] = Field(max_length=ITEMS)
 
 
 class ItemIn(BaseModel):
     question: str = Field(min_length=1, max_length=8000)
     reference: str = Field(min_length=1, max_length=4000)
-    rubric: str = ""
-    kind: str = "rubric"
+    rubric: str = Field("", max_length=TEXT)
+    kind: str = Field("rubric", max_length=CODE)
     tolerance: float = 0.0
     relative: bool = False
 
@@ -58,17 +59,17 @@ class ReviewIn(BaseModel):
 
 
 class EndpointIn(BaseModel):
-    label: str
-    api_style: str
-    base_url: str
-    model: str
-    secret_env: str = ""
+    label: str = Field(max_length=NAME)
+    api_style: str = Field(max_length=TEXT)
+    base_url: str = Field(max_length=URL)
+    model: str = Field(max_length=TEXT)
+    secret_env: str = Field("", max_length=TEXT)
 
 
 class RunIn(BaseModel):
-    provider: str
-    consent_providers: list[str]
-    model_label: str = ""
+    provider: str = Field(max_length=CODE)
+    consent_providers: list[Text] = Field(max_length=ITEMS)
+    model_label: str = Field("", max_length=NAME)
 
 
 @router.post("/exams")
@@ -145,7 +146,7 @@ def run(exam_id: str, body: RunIn, db: DB, me: Human) -> dict:
 
 class IngestIn(BaseModel):
     model_label: str = Field(min_length=1, max_length=200)
-    endpoint_note: str = ""
+    endpoint_note: str = Field("", max_length=URL)
     canary_leak: bool = False
     results: list[dict] = Field(min_length=1, max_length=5000)
 

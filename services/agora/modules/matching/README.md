@@ -183,7 +183,8 @@ Scheduling is not wired here: a worker/cron should call it weekly (e.g. Monday 0
 - `refresh_fingerprint(db, user_id) -> None`
 - `fingerprint_vector(db, user_id) -> list[float] | None`
 - `similarity(db, a, b) -> float` (cosine, 0.0 if either missing)
-- `search_people(db, text, exclude_user_ids=(), limit=20, viewer_id=None) -> list[{user_id, score, why}]` (active humans only;
+- `search_people(db, text, exclude_user_ids=(), limit=20, viewer_id=None) -> list[{user_id, score, why}]` (active humans only, never
+  members who turned "appear in search" off, and nobody when that setting cannot be read;
   callers must still apply their own block checks for the asker)
 - `fields_of(db, user_id) -> set[str]` (lower-cased labels)
 - `export_user_data(db, user_id) -> dict`, `delete_user_data(db, user_id)`

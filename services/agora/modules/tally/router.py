@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, ITEMS, TEXT, Text
 
 from . import service as svc
 
@@ -20,15 +21,15 @@ class AskIn(BaseModel):
 
 
 class RespondIn(BaseModel):
-    choice: str  # answer | count | silent
+    choice: str = Field(max_length=TEXT)
     tried: bool | None = None
-    outcome: str | None = None  # worked | could_not_reproduce | mixed
+    outcome: str | None = Field(None, max_length=CODE)
     note: str | None = Field(default=None, max_length=1000)
 
 
 class SettingsIn(BaseModel):
     opted_out: bool | None = None
-    topics: list[str] | None = None
+    topics: list[Text] | None = Field(None, max_length=ITEMS)
 
 
 class NoteIn(BaseModel):

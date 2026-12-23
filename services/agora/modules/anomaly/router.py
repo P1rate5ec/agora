@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_admin, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import HASH, ID, ITEMS
 
 from . import service
 from .models import AnomalyEntry, AnomalyMatch
@@ -29,11 +30,11 @@ class EntryIn(BaseModel):
     magnitude: str = Field(default="", max_length=200)
     direction: str = Field(default="", max_length=100)
     free_text: str = Field(default="", max_length=10000)
-    group_id: str | None = None
+    group_id: str | None = Field(None, max_length=ID)
     mode: Literal["server", "hash_only"] = "server"
-    vector: list[float] | None = None  # hash_only: client-side embedding of the normalised descriptor
+    vector: list[float] | None = Field(None, max_length=ITEMS)
     tags: list[str] = Field(default_factory=list, max_length=20)
-    sha256: str | None = None  # hash_only: client's hash of the entry
+    sha256: str | None = Field(None, max_length=HASH)
 
 
 class ConsentIn(BaseModel):

@@ -14,6 +14,7 @@ from agora.core.db import get_db
 from agora.core.errors import Conflict, NotFound
 from agora.core.groups import is_member
 from agora.core.ids import utcnow
+from agora.fieldlimits import TEXT
 
 from . import service
 from .models import Objection, Rulebook
@@ -31,7 +32,7 @@ Human = Annotated[Principal, Depends(require_human)]
 
 
 class ProposeIn(BaseModel):
-    template: str
+    template: str = Field(max_length=TEXT)
     params: dict = Field(default_factory=dict)
 
 

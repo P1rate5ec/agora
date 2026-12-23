@@ -51,3 +51,26 @@ class MemberKeys:
         if got != uid:  # the engine resolved the address to someone else: never hand that key out
             raise BridgeError("zulip member_api_key", 409, "engine answered for a different account")
         return {"email": str(body["email"]), "api_key": str(body["api_key"]), "user_id": uid}
+
+    def member_signout_supported(self) -> bool:
+        """Whether `end_user_sessions` can work at all here (it needs the shared JWT key)."""
+        return len(jwt_key()) >= 32
+
+    def end_user_sessions(self, zulip_user_id: str) -> dict[str, Any]:
+        """End the member's chat sessions as far as the engine allows, unmodified: rotate THEIR OWN API key.
+
+        The engine has no admin call to end another account's sessions or rotate its key, but it does answer a
+        member's own key to Agora (`member_api_key`, JWT fetch) and accepts `POST /users/me/api_key/regenerate`
+        authenticated as that member. Rotating the key makes every copy of it useless, which is what the phone app
+        and any thief hold. A browser session already open on the engine keeps its cookie until it expires: members
+        reach chat only through Agora's clients, and new sign-ins are stopped by the single sign-on logout.
+        Returns {"rotated": True}; raises BridgeError (503 when the shared key is not configured).
+        """
+        got = self.member_api_key(zulip_user_id)
+        with httpx.Client(base_url=f"{self.base_url}/api/v1", transport=self._transport, timeout=15.0,  # type: ignore[attr-defined]
+                          auth=(got["email"], got["api_key"])) as as_member:
+            resp = as_member.post("/users/me/api_key/regenerate")
+        body: dict[str, Any] = resp.json() if resp.content else {}
+        if resp.status_code >= 400 or body.get("result") != "success":
+            raise BridgeError("zulip POST /users/me/api_key/regenerate", resp.status_code, str(body.get("msg", ""))[:200])
+        return {"rotated": True}
