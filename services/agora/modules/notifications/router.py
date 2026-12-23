@@ -5,7 +5,7 @@ import base64
 import hmac
 import json
 import os
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.responses import PlainTextResponse
@@ -17,13 +17,15 @@ from agora.core.db import get_db
 from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.fieldlimits import CODE, TEXT
+from agora.modules.staffaudit.api import admin_human
 
-from . import actors, mail, providers, service, webpush
+from . import actors, mail, notices, providers, service, webpush
 from .models import NotificationItem
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 CURRENT = Depends(get_principal)
 DB = Depends(get_db)
+STAFF_ADMIN = Depends(admin_human)
 LIMIT = Query(30, ge=1, le=100)
 TOKEN_Q = Query(min_length=1)
 ENDPOINT_Q = Query(min_length=8, max_length=2048)
@@ -42,7 +44,8 @@ def _item(i: NotificationItem, names: dict[str, str] | None = None) -> dict:
 def _prefs(p) -> dict:
     until = service.paused_until(p, utcnow())
     forever = bool(until and until >= service.PAUSED_FOREVER)
-    return {"kinds": p.kinds or {}, "defaults": service.DEFAULT_FLAGS, "quiet_start": p.quiet_start,
+    return {"kinds": p.kinds or {}, "defaults": service.default_flags(),
+            "email_kinds": list(notices.EMAIL_KINDS), "language": p.language, "quiet_start": p.quiet_start,
             "quiet_end": p.quiet_end, "timezone": p.timezone, "push_include_body": p.push_include_body,
             "paused_until": None if until is None or forever else until.isoformat(), "paused_indefinitely": forever,
             "email_include_body": bool(p.email_include_body), "email_opt_out": bool(p.email_opt_out)}
@@ -56,6 +59,8 @@ def list_notifications(unread_only: bool = False, limit: int = LIMIT, before: st
     items = service.list_items(db, p.user_id, unread_only=unread_only, limit=limit, cursor=cursor or before)
     nxt = service.encode_cursor(items[-1]) if len(items) == limit else None
     names = actors.names_for(db, p.user_id, items)  # one batch for the page (no query per item)
+    if not (cursor or before):
+        service.list_opened(db, p.user_id)
     return {"items": [_item(i, names) for i in items], "unread_count": service.unread_count(db, p.user_id),
             "next_cursor": nxt, "next_before": nxt}
 
@@ -79,6 +84,7 @@ class PrefsIn(BaseModel):
     push_include_body: bool | None = None
     email_include_body: bool | None = None
     email_opt_out: bool | None = None
+    language: Literal["en", "fr"] | None = Field(None, description="for the e-mail Agora sends the member")
 
 
 @router.get("/preferences")
@@ -91,7 +97,8 @@ def put_preferences(body: PrefsIn, p: Principal = CURRENT, db: Session = DB):
     return _prefs(service.update_prefs(db, p.user_id, kinds=body.kinds, quiet_start=body.quiet_start,
                                        quiet_end=body.quiet_end, timezone_name=body.timezone,
                                        push_include_body=body.push_include_body, clear_quiet=body.clear_quiet,
-                                       email_include_body=body.email_include_body, email_opt_out=body.email_opt_out))
+                                       email_include_body=body.email_include_body, email_opt_out=body.email_opt_out,
+                                       language=body.language))
 
 
 class PauseIn(BaseModel):
@@ -100,7 +107,7 @@ class PauseIn(BaseModel):
 
 @router.post("/pause")
 def pause(body: PauseIn, p: Principal = CURRENT, db: Session = DB):
-    """Pause all notifications (push and e-mail digest; in-app items still collect). Security notices still arrive."""
+    """Pause all notifications (push, e-mail notices and digest; in-app items still collect). Security notices still arrive."""
     return _prefs(service.set_pause(db, p.user_id, body.duration))
 
 
@@ -118,8 +125,15 @@ def controls(p: Principal = CURRENT, db: Session = DB):
     web = [d for d in service.devices_of(db, p.user_id) if d.platform == "web"]
     return {**_prefs(prefs),
             "email": {"address": user.email if user else None, "digest_kinds": digest_kinds,
-                      "digest_on": bool(digest_kinds) and not prefs.email_opt_out, "opted_out": bool(prefs.email_opt_out)},
+                      "digest_on": bool(digest_kinds) and not prefs.email_opt_out, "opted_out": bool(prefs.email_opt_out),
+                      "notice_kinds": [k for k in notices.EMAIL_KINDS if notices.wants_email(prefs, k)]},
             "webpush": {"configured": bool(webpush.configured_public_key()), "subscriptions": len(web)}}
+
+
+@router.get("/mail-health")
+def mail_health(p: Principal = STAFF_ADMIN, db: Session = DB):
+    """Is member e-mail leaving Agora: relay state, how many messages wait after a failure, how many were given up."""
+    return mail.health(db)
 
 
 @router.post("/test")
@@ -165,9 +179,13 @@ def _unsubscribe(token: str, db: Session) -> PlainTextResponse:
     if user_id is None or db.get(User, user_id) is None:
         return PlainTextResponse("This unsubscribe link is not valid. You can change e-mail settings in Agora under "
                                  "Settings > Notifications.", status_code=400)
-    service.unsubscribe(db, user_id)
-    return PlainTextResponse("You are unsubscribed from Agora e-mail digests. Security notices about your own account "
-                             "are still sent. You can turn digests back on in Settings > Notifications.")
+    prefs = service.unsubscribe(db, user_id)
+    if prefs.language == "fr":
+        return PlainTextResponse("Vous êtes désabonné des courriels d’Agora (avis et résumés). Les avis de sécurité sur "
+                                 "votre compte sont toujours envoyés. Vous pouvez réactiver les courriels dans "
+                                 "Réglages > Notifications.")
+    return PlainTextResponse("You are unsubscribed from Agora e-mail (notices and digests). Security notices about your "
+                             "own account are still sent. You can turn e-mail back on in Settings > Notifications.")
 
 
 @router.get("/unsubscribe", response_class=PlainTextResponse)

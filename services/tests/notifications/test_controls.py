@@ -1,5 +1,6 @@
 """Pause all, security bypass, controls card, test notification, e-mail (security now, daily digest), unsubscribe."""
 from datetime import UTC, datetime, timedelta
+from email import message_from_bytes
 
 import pytest
 from sqlalchemy import select
@@ -70,7 +71,7 @@ def test_controls_card_and_test_notification(client, db, make_user, fake):
     u = make_user()
     client.put("/v1/notifications/preferences", headers=auth(u), json={"kinds": {"feed": {"email_digest": True}}})
     c = client.get("/v1/notifications/controls", headers=auth(u)).json()
-    assert c["email"] == {"address": u.email, "digest_kinds": ["feed"], "digest_on": True, "opted_out": False}
+    assert c["email"] == {"address": u.email, "digest_kinds": ["feed"], "digest_on": True, "opted_out": False, "notice_kinds": []}
     assert c["webpush"]["subscriptions"] == 0
     client.post("/v1/notifications/pause", json={"duration": "forever"}, headers=auth(u))
     client.post("/v1/notifications/devices", headers=auth(u), json={"platform": "ios", "token": "t1"})
@@ -135,12 +136,6 @@ def test_smtp_sender_uses_starttls_and_login():
         def __init__(self, host, port, timeout):
             calls.append(("connect", host, port))
 
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
         def ehlo(self):
             calls.append(("ehlo",))
 
@@ -150,13 +145,24 @@ def test_smtp_sender_uses_starttls_and_login():
         def login(self, user, pw):
             calls.append(("login", user))
 
-        def send_message(self, msg):
+        def mail(self, addr):
+            return 250, b"ok"
+
+        def rcpt(self, addr):
+            return 250, b"ok"
+
+        def data(self, raw):
+            msg = message_from_bytes(raw)
             calls.append(("send", msg["To"], msg["Subject"], msg["List-Unsubscribe"]))
+            return 250, b"queued"
+
+        def quit(self):
+            calls.append(("quit",))
 
     s = emailer.SmtpEmailSender("smtp.example", 587, "agora", "pw", "Agora <no-reply@agora.example>", smtp_factory=FakeSMTP)
     s.send(emailer.Email("a@b.org", "Hi", "text", {"List-Unsubscribe": "<https://x/u>"}))
     assert ("starttls",) in calls and ("login", "agora") in calls
-    assert calls[-1] == ("send", "a@b.org", "Hi", "<https://x/u>")
+    assert calls[-2] == ("send", "a@b.org", "Hi", "<https://x/u>")
     assert calls.index(("starttls",)) < calls.index(("login", "agora"))
 
 

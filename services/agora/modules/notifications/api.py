@@ -26,14 +26,15 @@ def export_user_data(db: Session, user_id: str) -> dict:
             "kinds": prefs.kinds, "quiet_start": prefs.quiet_start, "quiet_end": prefs.quiet_end,
             "timezone": prefs.timezone, "push_include_body": prefs.push_include_body,
             "paused_until": prefs.paused_until.isoformat() if prefs.paused_until else None,
-            "email_include_body": prefs.email_include_body, "email_opt_out": prefs.email_opt_out},
+            "email_include_body": prefs.email_include_body, "email_opt_out": prefs.email_opt_out,
+            "language": prefs.language, "list_seen_at": prefs.list_seen_at.isoformat() if prefs.list_seen_at else None},
         "devices": [{"platform": d.platform, "app_version": d.app_version, "token_suffix": d.token[-6:],
                      "registered_at": d.created_at.isoformat()} for d in devices],
     }
 
 
 def process_outbox(db: Session) -> dict[str, int]:
-    """Job function (every minute): send due pushes and due e-mails (security notices, digests, retries)."""
+    """Job function (every minute): send due pushes and due e-mails (security notices, notices, digests, retries)."""
     stats = service.process_outbox(db, durable=True)  # commits per row inside the worker (claims, then results)
     stats.update({f"email_{k}": v for k, v in mail.process_email_outbox(db, durable=True).items()})
     return stats

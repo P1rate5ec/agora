@@ -58,6 +58,14 @@ def blocked_by_a_member(db: Session, group_id: str, user_id: str) -> bool:
     return membership.blocked_by_a_member(db, group_id, user_id)
 
 
+def is_invite_pending(db: Session, invite_id: str) -> bool:
+    """Is this invitation still waiting for an answer? (No e-mail about one that was answered, revoked or removed.)"""
+    from .models import GroupInvite
+
+    inv = db.get(GroupInvite, invite_id)
+    return inv is not None and inv.status == "pending"
+
+
 def has_pending_join_request(db: Session, group_id: str, user_id: str) -> bool:
     """True if the user asked to join the group and no admin has decided yet."""
     from sqlalchemy import select
