@@ -10,6 +10,10 @@ re-ordered with the other person's view mixed in (their weight is `W_THEIRS`; th
   shares a co-author with nearly every member (a hub) is not specially close to this viewer. Needs the co-author
   index (`AGORA_MATCHING_COAUTHOR_INDEX=on`); without it the network shelf keeps its order.
 
+Cost: the text view is one scan of all members per person looked at. `AGORA_MATCHING_VECTOR_INDEX=on` asks for all of
+them in one query through a vector index (migration c4e8a2d7f9b1, Postgres only): roughly 30 times faster at 20,000
+members, with answers that are approximate (docs/matching-redesign.md). Without the index the same query is exact.
+
 Nobody is removed and nobody new is added: only the order of people already near the top changes. Nothing is
 stored. Privacy: the other person's view is used for order only and is never shown or returned; the people
 re-ordered through co-authors are the ones the ranker already allowed on the network shelf (known author identity,
@@ -23,7 +27,7 @@ from __future__ import annotations
 
 import os
 
-from sqlalchemy import Float, select
+from sqlalchemy import Float, select, text
 from sqlalchemy.orm import Session
 
 from agora.core import db as coredb
@@ -32,6 +36,8 @@ from . import coauthor_index
 from .models import Fingerprint
 
 MUTUAL_ENV = "AGORA_MATCHING_MUTUAL"
+VECTOR_INDEX_ENV = "AGORA_MATCHING_VECTOR_INDEX"
+EF_SEARCH = 100  # how widely the vector index looks (pgvector's default, 40, is less than K_NEAREST)
 HEAD = 30  # people per shelf whose order may change
 K_NEAREST = 50  # how far down the other person's own nearest list the viewer still counts
 W_THEIRS = 0.5  # weight of the other person's view next to the viewer's own order
@@ -39,6 +45,10 @@ W_THEIRS = 0.5  # weight of the other person's view next to the viewer's own ord
 
 def enabled() -> bool:
     return os.environ.get(MUTUAL_ENV, "off").strip().lower() in {"on", "1", "true", "yes"}
+
+
+def vector_index_enabled() -> bool:
+    return os.environ.get(VECTOR_INDEX_ENV, "off").strip().lower() in {"on", "1", "true", "yes"}
 
 
 def _reorder(shelf: list[str], theirs: dict[str, float]) -> list[str]:
@@ -68,14 +78,30 @@ def _nearest_ids(db: Session, vector: list[float], not_id: str) -> list[str]:
     return [row.user_id for row, _ in near]
 
 
+def _nearest_ids_by_index(db: Session, user_ids: list[str]) -> dict[str, list[str]]:
+    """`_nearest_ids` for many people in one query that can use the vector index. The index is on the expression
+    `vector::halfvec(dim)`, so the query must spell it the same way; no other query does, so no other list changes."""
+    dim = int(Fingerprint.vector.type.dim)
+    db.execute(text(f"SET LOCAL hnsw.ef_search = {EF_SEARCH}"))
+    rows = db.execute(text(
+        f"SELECT h.user_id, near.ids FROM matching_fingerprints h, LATERAL (SELECT array_agg(x.user_id) AS ids FROM ("
+        f"SELECT f.user_id FROM matching_fingerprints f WHERE f.vector IS NOT NULL "
+        f"ORDER BY f.vector::halfvec({dim}) <=> h.vector::halfvec({dim}) LIMIT {K_NEAREST + 1}) x) near "
+        f"WHERE h.user_id = ANY(:ids) AND h.vector IS NOT NULL"), {"ids": user_ids})
+    return {uid: [i for i in ids or [] if i != uid][:K_NEAREST] for uid, ids in rows}
+
+
 def text_view(db: Session, viewer_id: str, others: dict[str, Fingerprint]) -> dict[str, float]:
     """For each person: where the viewer stands among that person's K_NEAREST nearest members (1 = nearest, 0 =
     not among them)."""
     out: dict[str, float] = {}
+    batch: dict[str, list[str]] | None = None
+    if vector_index_enabled() and coredb.PGVECTOR and db.get_bind().dialect.name == "postgresql":
+        batch = _nearest_ids_by_index(db, sorted(others))
     for uid, fp in others.items():
         if not fp.vector:
             continue
-        ids = _nearest_ids(db, fp.vector, uid)
+        ids = _nearest_ids(db, fp.vector, uid) if batch is None else batch.get(uid, [])
         if viewer_id in ids:
             out[uid] = 1.0 - ids.index(viewer_id) / K_NEAREST
     return out

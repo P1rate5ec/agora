@@ -13,7 +13,7 @@ from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from . import answers, deps, evidence, network, ranking
+from . import answers, deps, evidence, network, ranking, recognition
 from .fingerprint import get_fingerprint, refresh
 from .models import Fingerprint, Outcome, Saved
 
@@ -135,7 +135,7 @@ def classic_suggestions(db: Session, user_id: str, limit: int = 10) -> list[dict
     # queries per call in the 2026-12-16 load test).
     me = db.get(User, user_id)
     excluded = excluded_ids(db, user_id)
-    w = ranking.get_weights(db)
+    w = ranking.dialled(ranking.get_weights(db), answers.distance_of(db, user_id))
     scored: list[tuple[float, Fingerprint, User, dict]] = []
     seen: set[str] = set()
     batch = limit * POOL_FACTOR + 10
@@ -190,6 +190,7 @@ def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, fl
     rules = PairRules(db, user_id, set(users))  # one batch for the pool, no query per candidate
     co = {o.user_id for o, _ in pool if o.user_id in users and (o.coauthors or [])}
     seen_as = deps.visible_profiles(db, co, user_id) if co else {}
+    hidden = recognition.opted_out_ids(db) if co and viewer.coauthors else set()
     out = []
     for other, sim in pool:
         user = users.get(other.user_id)
@@ -198,9 +199,10 @@ def _eligible(db: Session, viewer: Fingerprint, pool: list[tuple[Fingerprint, fl
         if not rules.ok(other.user_id):  # blocks, open requests; adults and younger members meet through groups
             continue
         feats = ranking.features(viewer, other, sim)
-        if feats["coauthors"] and not ranking.is_shown(seen_as.get(other.user_id)):
-            # Audit P2-5: the place in the list must not reveal co-authors of someone the viewer may see nothing of.
-            feats = {**feats, "coauthors": 0.0, "_n_coauthors": 0}
+        if feats["coauthors"] and (not ranking.is_shown(seen_as.get(other.user_id)) or hidden & {user_id, other.user_id}):
+            # Audit P2-5: the place in the list must not reveal co-authors of someone the viewer may see nothing of,
+            # nor of someone who opted out of being recognised by co-authors.
+            feats = recognition.without_coauthors(feats)
         out.append((ranking.score(feats, w), other, user, feats))
     return out
 
@@ -209,7 +211,10 @@ def pair_features(db: Session, user_id: str, other_id: str) -> dict:
     a, b = get_fingerprint(db, user_id), get_fingerprint(db, other_id)
     if a is None or b is None:
         return {}
-    return ranking.public_features(ranking.features(a, b))
+    feats = ranking.features(a, b)
+    if feats["coauthors"] and recognition.opted_out(db, user_id, other_id):
+        feats = recognition.without_coauthors(feats)
+    return ranking.public_features(feats)
 
 
 def record_outcome(db: Session, user_id: str, other_id: str, kind: str) -> Outcome:
@@ -287,6 +292,8 @@ def saved_list(db: Session, user_id: str) -> list[dict]:
         other = get_fingerprint(db, r.other_id)
         if viewer is not None and other is not None:
             feats = ranking.features(viewer, other)
+            if feats["coauthors"] and recognition.opted_out(db, user_id, r.other_id):
+                feats = recognition.without_coauthors(feats)
             item["why"] = ranking.why_line(viewer, other, feats, visible)
         out.append(item)
     return out

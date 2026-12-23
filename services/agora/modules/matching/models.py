@@ -69,7 +69,9 @@ class ExposureCounted(Base, IdMixin):
 
 
 class Answers(Base, IdMixin, TimestampMixin):
-    """A member's answers to the two matching questions (answers.py). `levels`: offers/wants -> shown | matching | off."""
+    """A member's answers to the matching questions (answers.py). `levels`: offers/wants/importance/distance ->
+    shown | matching | off. `importance`: wish in lower case -> low | high (normal is not stored). `distance`: 1 (my own
+    field) to 5 (as far as possible); None or 3: no preference."""
 
     __tablename__ = "matching_answers"
 
@@ -77,6 +79,17 @@ class Answers(Base, IdMixin, TimestampMixin):
     offers: Mapped[list] = mapped_column(JSONType, default=list)
     wants: Mapped[list] = mapped_column(JSONType, default=list)
     levels: Mapped[dict] = mapped_column(JSONType, default=dict)
+    importance: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
+    distance: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class Recognition(Base, IdMixin, TimestampMixin):
+    """May this member's co-authors recognise them? (recognition.py) A row exists only once the member has chosen."""
+
+    __tablename__ = "matching_recognition"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    recognised: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
 class Outcome(Base, IdMixin):

@@ -9,6 +9,7 @@ from agora.core.db import cosine
 from . import answers as _answers
 from . import exposure as _exposure
 from . import fingerprint as _fp
+from . import recognition as _recognition
 from . import service as _service
 from .models import Collision, CollisionOptIn, Exposure, Fingerprint, Outcome, Saved
 
@@ -56,6 +57,12 @@ def fields_of(db: Session, user_id: str) -> set[str]:
     return set(fp.fields or []) if fp is not None else set()
 
 
+def recognised_by_coauthors(db: Session, user_id: str) -> bool:
+    """False when the member opted out of being recognised by co-authors: another module must then not tell anyone
+    that they share a co-author or a paper with this member (recognition.py)."""
+    return not _recognition.opted_out(db, user_id)
+
+
 def export_user_data(db: Session, user_id: str) -> dict:
     """Everything matching stores about a person (GDPR export). The raw vector is omitted (derived data)."""
     fp = _fp.get_fingerprint(db, user_id)
@@ -70,6 +77,7 @@ def export_user_data(db: Session, user_id: str) -> dict:
         # Only when the exposure cap is on: in how many members' lists the person appeared, per week (never whose).
         "shown_in_lists": {e.week: e.shown for e in shown},
         "answers": _answers.export_for(db, user_id),
+        "recognised_by_coauthors": recognised_by_coauthors(db, user_id),
         "fingerprint": None if fp is None else {
             k: getattr(fp, k) for k in
             ("fields", "methods", "topics", "keywords", "goals", "languages", "career_stage", "n_works")
@@ -92,4 +100,5 @@ def delete_user_data(db: Session, user_id: str) -> None:
     db.execute(delete(Collision).where(or_(Collision.user_a == user_id, Collision.user_b == user_id)))
     _exposure.delete_for(db, user_id)
     _answers.delete_for(db, user_id)
+    _recognition.delete_for(db, user_id)
     db.flush()
