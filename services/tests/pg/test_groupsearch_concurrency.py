@@ -47,8 +47,8 @@ def _run(n: int, fn) -> list:
 def _setup(n_users: int, max_uses: int, cap: int = 50) -> tuple[str, str, list[str]]:
     s = session_factory()()
     try:
-        admin = User(display_name="admin", age_checked=True, zulip_user_id="za")
-        users = [User(display_name=f"u{i}", age_checked=True, zulip_user_id=f"zu{i}") for i in range(n_users)]
+        admin = User(display_name="admin", age_checked=True, adult_confirmed=True, zulip_user_id="za")
+        users = [User(display_name=f"u{i}", age_checked=True, adult_confirmed=True, zulip_user_id=f"zu{i}") for i in range(n_users)]
         s.add_all([admin, *users])
         s.flush()
         g = core.create_group(s, "race", admin.id, meta={"max_members": cap})
