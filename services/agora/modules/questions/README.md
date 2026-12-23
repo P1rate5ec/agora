@@ -144,6 +144,8 @@ can {reply, edit, delete, vote, accept, moderate}, replies [post]`. `flair` come
 (`reputation.api.flair_for(db, user_ids, viewer_id)`, lazily; none when that is missing) and never on anonymous posts.
 
 ## api.py
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `writing_times(db)`: member ids, counts and times, never content.
+
 `search_questions(db, viewer_id, text, limit)` (search module's `questions` type), `author_of(db, kind, id)`
 (moderation report binding), `communities_of(db, user_id)` -> [{slug, name, fields}] (approved communities a member
 joined; a discovery signal for matching, never a public member list), `export_user_data`, `delete_user_data`

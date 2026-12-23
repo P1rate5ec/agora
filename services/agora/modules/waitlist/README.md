@@ -187,6 +187,8 @@ the query string (or not log) for `/v1/waitlist/unsubscribe/one-click`.
   `/admin/invites/link {reason}` (the only answer that ever contains a code), `/admin/invites/{id}/resend`, `/admin/invites/{id}/revoke`.
 
 ## api.py
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `confirmed_times(db)`, `invites_sent(db)` and `undelivered_invites(db)`: member ids, counts and times, never content.
+
 - `summary(db) -> dict` (the staff counts; no address).
 - `invite_usable(db, code) -> bool`, `use_invite(db, code, user_id) -> bool` (atomic, once), `allow_invite_try(app_state, ip, user_id) -> bool`.
 - `mark_joined(db, email) -> bool`: this person has an account now; deletes their entry (count `joined`). For app

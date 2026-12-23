@@ -1,6 +1,7 @@
 """Functions other modules may call. See README.md."""
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -83,6 +84,14 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     except Exception:  # noqa: BLE001 - no pen name
         out["persona"] = None
     return out
+
+
+def onboarding_finished(db: Session) -> dict[str, datetime]:
+    """{member id: when they finished onboarding}, for the anonymous launch totals (staffaudit/launch.py). A profile
+    completed step by step, without the final "finish", counts from its last change."""
+    from . import onboarding
+
+    return onboarding.finished_times(db)
 
 
 def reconcile_mirrors(db: Session) -> dict[str, int]:

@@ -7,12 +7,13 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, require_human
 from agora.core.db import get_db
 
-from . import outbox_admin, safety_metrics, service
+from . import launch_routes, outbox_admin, safety_metrics, service
 from .api import admin_human, staff_human
 
 safety_metrics.install()
 
 router = APIRouter(prefix="/staffaudit", tags=["staffaudit"])
+router.include_router(launch_routes.router)
 
 
 class GrantIn(BaseModel):

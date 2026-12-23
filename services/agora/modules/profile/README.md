@@ -22,6 +22,8 @@ Younger members (`moderation.api.is_minor`): every field defaults to `matches` (
 Defaults (adults; see `DEFAULT_VISIBILITY`, older line kept): everything public except `open_questions` and `availability` (matches). Agent may share a field if `agent_shareable[field]` is true; default = the field is public.
 
 ## api.py
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `onboarding_finished(db)`: member ids, counts and times, never content.
+
 - `get_profile(db, user_id) -> dict | None` raw profile, internal use
 - `profile_text(db, user_id) -> str` embedding text; private fields excluded
 - `visible_profile(db, user_id, viewer_id) -> dict | None`

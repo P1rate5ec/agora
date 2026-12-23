@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, String
+from sqlalchemy import Boolean, DateTime, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -65,3 +65,16 @@ class AlertState(Base, IdMixin):
 
     name: Mapped[str] = mapped_column(String(16), unique=True)  # batch | urgent | reminder
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class LaunchCount(Base, IdMixin, TimestampMixin):
+    """One anonymous figure of the staff "Launch" page (launch.py). Holds no member id, and never an exact count of
+    people: `low` is the count rounded down to a step of five, so 0 means "fewer than 5" and 20 means "20 to 24"."""
+
+    __tablename__ = "staffaudit_launch_counts"
+    __table_args__ = (UniqueConstraint("scope", "bucket", "metric", name="uq_staffaudit_launch_counts"),)
+
+    scope: Mapped[str] = mapped_column(String(8))  # total | day | cohort | run (the last day that was counted)
+    bucket: Mapped[str] = mapped_column(String(10), default="")  # YYYY-MM-DD; cohort: the Monday of the invite week
+    metric: Mapped[str] = mapped_column(String(24))
+    low: Mapped[int] = mapped_column(Integer, default=0)  # metric median_hours: hours, not people

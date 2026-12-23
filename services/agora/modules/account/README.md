@@ -51,6 +51,8 @@ Settings: `AGORA_MASTODON_OAUTH_CLIENT_ID/SECRET` (required in production when `
 - `POST /admin/users/{id}/ban` `{reason}` / `POST /admin/users/{id}/unban` (moderator; only admins ban admins).
 
 ## api.py
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `members_joined(db)` and `setup_failures(db)`: member ids, counts and times, never content.
+
 `provision_user(db, user_id)`, `ban_user(db, user_id, reason="", by=None) -> bool`, `unban_user(db, user_id, by=None) -> bool`, `delete_account(db, user_id) -> bool` (immediate; starts the erasure), `erasure_status(db, user_id) -> dict | None`, `export_user_data(db, user_id) -> dict`, `privacy_prefs(db, user_id) -> dict`, `perform_due_deletions(db, now=None) -> dict`. Jobs (`PERIODIC_JOBS`): `account.perform_due_deletions` (hourly), `account.retry_erasures` (15 min), `account.purge_age_refusals` (hourly), `account.apply_age_holds` (5 min), `account.reconcile_engines` (15 min); `engine_status(db, user_id) -> dict`; `account.retry_provisioning` (agora/jobs.py, 15 min).
 
 ## Events

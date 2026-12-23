@@ -37,6 +37,8 @@ only to the devices that still failed); `unregistered` responses delete the devi
 - `POST /relay/zulip` Zulip push bouncer shape (see below)
 
 ## api.py
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `reading_times(db)` and `mail_health(db)`: member ids, counts and times, never content.
+
 `unread_count(db, user_id) -> int`, `export_user_data(db, user_id) -> dict`, `process_outbox(db) -> dict` (stats; push + e-mail),
 `send_digests(db, now=None) -> dict`, `delete_items(db, user_id, kind, data_match=None) -> int` (undo of test-only seeding;
 also drops their queued pushes). Jobs: `notifications.process_outbox` (registry, every minute) and

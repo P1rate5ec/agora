@@ -91,6 +91,11 @@ def open_work(db: Session, since: Any, now: Any, overdue_hours: int = 48) -> dic
     return service.open_work(db, since, now, overdue_hours)
 
 
+def waiting(db: Session) -> dict[str, dict[str, Any]]:
+    """{"reports" | "appeals": {"count", "oldest_at"}} of what waits on staff. Counts and times only."""
+    return service.waiting(db)
+
+
 def upheld_report_count(db: Session, target_kind: str, target_ids: Any) -> int:
     """How many reports against these targets were resolved against them (any resolution but "dismiss"). Used by the
     agent passport's track record, so a passport never has to read this module's tables itself."""

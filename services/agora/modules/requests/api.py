@@ -1,6 +1,8 @@
 """Functions other modules may call."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy.orm import Session
 
 from . import service
@@ -44,3 +46,18 @@ def reconcile_intro_dms(db: Session) -> int:
     from . import intro
 
     return intro.reconcile_intro_dms(db)
+
+
+def request_times(db: Session) -> dict[str, list[tuple[str, datetime]]]:
+    """(member id, when) lists, for the anonymous launch totals (staffaudit/launch.py): `sent` (a connect request
+    sent), `accepted` (a request they sent was accepted) and `answered` (they accepted or declined one). Never the
+    other person or the note."""
+    from sqlalchemy import select
+
+    from .models import ConnectRequest as R
+
+    rows = db.execute(select(R.from_user_id, R.to_user_id, R.status, R.created_at, R.responded_at)).all()
+    done = [r for r in rows if r.responded_at is not None and r.status in ("accepted", "declined")]
+    return {"sent": [(r.from_user_id, r.created_at) for r in rows],
+            "accepted": [(r.from_user_id, r.responded_at) for r in done if r.status == "accepted"],
+            "answered": [(r.to_user_id, r.responded_at) for r in done]}

@@ -25,3 +25,20 @@
 .iv-row:first-child { border-top: 0; }
 .iv-who { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .iv-row [role="status"]:empty { display: none; }
+
+/* Launch figures (components/staff/ops/LaunchOps.tsx): plain tables; a bar repeats the number beside it. */
+.lp-table { width: 100%; border-collapse: collapse; }
+.lp-table th, .lp-table td { padding: var(--space-2) var(--space-3) var(--space-2) 0; border-top: 1px solid var(--line-1); text-align: start; vertical-align: top; font-weight: 400; }
+.lp-table thead th, .lp-table thead td { border-top: 0; color: var(--muted); font-size: 12px; }
+.lp-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.lp-of { display: block; }
+.lp-table .lp-barcell { width: 36%; padding-inline-end: 0; vertical-align: middle; }
+.lp-bar { display: block; height: 8px; }
+.lp-bar > span { display: block; height: 100%; background: var(--primary); border-radius: 0 4px 4px 0; forced-color-adjust: none; }
+.lp-scroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.lp-scroll:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.lp-wide th, .lp-wide td { min-width: 92px; }
+.lp-wide tbody th { white-space: nowrap; }
+.lp-wide .lp-bar { height: 4px; margin-top: 4px; }
+@media (max-width: 480px) { .lp-table .lp-barcell { width: 24%; } }
+@media (forced-colors: active) { .lp-bar > span { background: CanvasText; } }

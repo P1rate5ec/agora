@@ -161,6 +161,14 @@ def open_work(db: Session, since: datetime | None, now: datetime, overdue_hours:
             "appeals": count(Appeal, appeal), "appeals_new": count(Appeal, appeal, *fresh(Appeal))}
 
 
+def waiting(db: Session) -> dict[str, dict[str, Any]]:
+    def one(model: Any, where: Any) -> dict[str, Any]:
+        n, oldest = db.execute(select(func.count(), func.min(model.created_at)).where(where)).one()
+        return {"count": int(n), "oldest_at": oldest}
+
+    return {"reports": one(Report, Report.status != "resolved"), "appeals": one(Appeal, Appeal.status == "open")}
+
+
 def _report(db: Session, report_id: str) -> Report:
     rep = db.get(Report, report_id)
     if rep is None:

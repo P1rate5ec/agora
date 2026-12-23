@@ -301,3 +301,28 @@ def forget(db: Session, user_id: str) -> None:
     if inv is not None:
         inv.used_by = None
     db.flush()
+
+
+# ---- anonymous launch totals (staffaudit/launch.py) --------------------------------------------------------------------
+
+def confirmed_times(db: Session) -> list[datetime]:
+    return list(db.scalars(select(WaitlistEntry.confirmed_at).where(WaitlistEntry.status == "confirmed",
+                                                                    WaitlistEntry.confirmed_at.is_not(None))))
+
+
+def sent_out(db: Session) -> list[tuple[datetime, str | None, bool]]:
+    """Not counted: still waiting to be sent, refused, withdrawn before use, and used by someone who has since deleted
+    their account (`forget` cleared the name)."""
+    i = WaitlistInvite
+    gone = i.entry_id.is_not(None) & WaitlistEntry.id.is_(None)
+    rows = db.execute(select(i.created_at, i.used_by, gone).outerjoin(WaitlistEntry, WaitlistEntry.id == i.entry_id).where(or_(
+        i.used_by.is_not(None),
+        i.used_at.is_(None) & i.revoked_at.is_(None) & i.delivery.in_(("link", "sent", "unsure")))))
+    return [(made, used_by, bool(left)) for made, used_by, left in rows]
+
+
+def undelivered(db: Session) -> dict[str, Any]:
+    i = WaitlistInvite
+    n, oldest = db.execute(select(func.count(), func.min(i.created_at)).where(
+        i.used_at.is_(None), i.revoked_at.is_(None), i.delivery.in_(("refused", "unsure")))).one()
+    return {"count": int(n), "oldest_at": oldest}

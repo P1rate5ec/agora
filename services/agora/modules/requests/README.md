@@ -22,6 +22,8 @@ Connect requests, connections, intro interviews (pair and group) and private fit
 - `GET /connections`, `DELETE /connections/{user_id}`, `POST /connections/{user_id}/follow` (social bridge follow, connections only).
 
 ## api.py
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `request_times(db)`: member ids, counts and times, never content.
+
 - `reconcile_intro_dms(db) -> int`: re-queue intro DMs of open pair interviews that have none (nightly reconcile job).
 `are_connected(db, a, b) -> bool`, `connections_of(db, user_id) -> list[str]`, `has_pending(db, a, b) -> bool`, `pending_with(db, user_id) -> set[str]` (everyone with an open request to or from the member, one query), `export_user_data(db, user_id) -> dict`.
 Job: `service.due_ratings(db, now) -> int` reminds participants who have not rated once the interview is past due (call from a scheduler).

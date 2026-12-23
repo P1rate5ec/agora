@@ -72,6 +72,8 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
 - Dead Ends board: `POST /dead-ends`, `GET /dead-ends?q=&method=`, `GET|PATCH|DELETE /dead-ends/{id}`. Visibility `private` (author + connections via `requests.api.connections_of`) or `public`; search is by text embedding and method tag; blocked authors hidden.
 
 ## api.py
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `posting_times(db)`: member ids, counts and times, never content.
+
 `index_status(db, status) -> FeedPost | None` (only public and quiet-public text gets an embedding), `rank_for_you(db, user_id, limit=40, weights=None) -> list[dict]` (the classic ranker), `export_user_data(db, user_id) -> dict` (includes `for_you`: preferences and feedback rows), `delete_user_data(db, user_id)`.
 
 ## Tables added

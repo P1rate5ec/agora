@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from typing import Annotated
+from datetime import datetime
+from typing import Annotated, Any
 
 from fastapi import Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -170,6 +171,25 @@ def admission_overview(db: Session) -> dict:
     from . import admission
 
     return admission.staff_state(db)
+
+
+def members_joined(db: Session) -> dict[str, datetime]:
+    """{member id: when they became a member}, for the anonymous launch totals (staffaudit/launch.py). People who can
+    use Agora now or could until they were banned or paused; not deleted accounts, AI agents or staff."""
+    from . import admission
+
+    return admission.joined_times(db)
+
+
+def setup_failures(db: Session) -> dict[str, Any]:
+    """{"count", "oldest_at"} of members whose chat or feed account could not be set up. No ids."""
+    from sqlalchemy import func, or_, select
+
+    from .models import AccountProvisioning as P
+
+    n, oldest = db.execute(select(func.count(), func.min(P.created_at)).where(
+        or_(P.zulip_status == "failed", P.mastodon_status == "failed"))).one()
+    return {"count": int(n), "oldest_at": oldest}
 
 
 PERIODIC_JOBS = [("account.perform_due_deletions", perform_due_deletions, 3600),

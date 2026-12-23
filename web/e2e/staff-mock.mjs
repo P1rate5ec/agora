@@ -3,7 +3,7 @@
 export const QUEUES = ["business", "surveys", "frontdesk", "folklore", "favorloops", "proam", "payments", "workspaces", "agents",
   "signedskills", "publishing", "ftlabs", "fieldverdict", "raceradar", "escrow"];
 export const STAFF_ROUTES = [
-  "/moderation?tab=member", ...["accounts", "delivery", "safety", "alarms", "access"].map((t) => `/operations?tab=${t}`), "/escrow-staff",
+  "/moderation?tab=member", ...["accounts", "delivery", "safety", "alarms", "access", "launch"].map((t) => `/operations?tab=${t}`), "/escrow-staff",
   ...QUEUES.slice(0, 13).map((t) => `/feature-queues?tab=${t}`), "/feature-queues?tab=jobs",
 ];
 /** The ones the responsive and accessibility gate walks at every width (one of each kind of staff screen; all of

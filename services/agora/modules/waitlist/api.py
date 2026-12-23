@@ -46,6 +46,22 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     return {**membership.export(db, user_id), **invites.export_for(db, user_id)}
 
 
+def confirmed_times(db: Session) -> list[datetime]:
+    """When each address still on the waitlist was confirmed. Times only: no address, no id."""
+    return invites.confirmed_times(db)
+
+
+def invites_sent(db: Session) -> list[tuple[datetime, str | None, bool]]:
+    """Every invite that reached or may still reach someone: (when staff made it, the member who used it or None,
+    whether it replaced a waitlist entry that is gone). Never an address."""
+    return invites.sent_out(db)
+
+
+def undelivered_invites(db: Session) -> dict[str, Any]:
+    """{"count", "oldest_at"} of invite e-mails that were refused or may not have arrived."""
+    return invites.undelivered(db)
+
+
 PERIODIC_JOBS = [("waitlist.send_confirmations", jobs.send_due_confirmations, 60),
                  ("waitlist.purge_expired", jobs.purge_expired, 3600),
                  ("waitlist.send_invites", invite_jobs.send_invites, 60),

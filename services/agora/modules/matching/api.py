@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable
+from datetime import datetime
 
 from sqlalchemy import delete, or_, select
 from sqlalchemy.orm import Session
@@ -91,6 +92,13 @@ def coauthor_conflict(db: Session, candidate_id: str, other_ids: Iterable[str], 
         log.warning("co-author conflict check failed: %s", type(exc).__name__)
         return neutral
     return neutral if hidden else None
+
+
+def suggestion_times(db: Session) -> list[tuple[str, datetime]]:
+    """(member id, when) for each time a member acted on a suggestion (saved, skipped, asked to connect), for the anonymous launch totals (staffaudit/launch.py).
+    Never whom it was about. That a member only looked at suggestions is not recorded anywhere, on purpose."""
+    kinds = ("save", "skip", "request_sent")
+    return [(u, at) for u, at in db.execute(select(Outcome.user_id, Outcome.created_at).where(Outcome.kind.in_(kinds)))]
 
 
 def export_user_data(db: Session, user_id: str) -> dict:

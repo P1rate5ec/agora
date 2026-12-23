@@ -195,6 +195,8 @@ ISO week; a pair never repeats (`pair_key` unique). Stores rows in `matching_col
 Scheduling is not wired here: a worker/cron should call it weekly (e.g. Monday 09:00 UTC).
 
 ## `api.py`
+For the anonymous staff Launch figures only (`staffaudit/README.md`): `suggestion_times(db)`: member ids, counts and times, never content.
+
 - `refresh_fingerprint(db, user_id) -> None`
 - `fingerprint_vector(db, user_id) -> list[float] | None`
 - `similarity(db, a, b) -> float` (cosine, 0.0 if either missing)

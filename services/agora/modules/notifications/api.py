@@ -1,6 +1,8 @@
 """Functions other modules may call."""
 from __future__ import annotations
 
+from datetime import datetime
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -58,6 +60,18 @@ def prune_items(db: Session, now=None) -> dict[str, int]:
 
 
 PERIODIC_JOBS = [("notifications.email_digest", send_digests, 3600), ("notifications.prune_items", prune_items, 86400)]
+
+
+def reading_times(db: Session) -> list[tuple[str, datetime]]:
+    """(member id, when) for each in-app notification a member opened or marked read, for the anonymous launch totals (staffaudit/launch.py).
+    Never which notification. Items are deleted after pushprivacy.RETENTION_DAYS, so this reaches back that far."""
+    return [(u, at) for u, at in db.execute(select(NotificationItem.user_id, NotificationItem.read_at)
+                                            .where(NotificationItem.read_at.is_not(None)).distinct())]
+
+
+def mail_health(db: Session) -> dict:
+    """Is member e-mail leaving Agora? Counts, times and an error class only (mail.health)."""
+    return mail.health(db)
 
 
 def recent(db: Session, user_id: str, limit: int = 20, unread_only: bool = False) -> list[dict]:

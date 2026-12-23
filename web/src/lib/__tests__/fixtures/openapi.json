@@ -187,6 +187,27 @@
     "title": "AgentIn",
     "type": "object"
    },
+   "AgoraFeedbackIn": {
+    "properties": {
+     "rating": {
+      "maximum": 5.0,
+      "minimum": 1.0,
+      "title": "Rating",
+      "type": "integer"
+     },
+     "text": {
+      "default": "",
+      "maxLength": 5000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "rating"
+    ],
+    "title": "AgoraFeedbackIn",
+    "type": "object"
+   },
    "AgreementIn": {
     "properties": {
      "authorship_order": {
@@ -77741,6 +77762,158 @@
     ]
    }
   },
+  "/v1/staffaudit/launch": {
+   "get": {
+    "description": "The funnel, day by day and by invite week, as ranges of five people. Counted once a day.",
+    "operationId": "launch_figures_v1_staffaudit_launch_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Launch Figures V1 Staffaudit Launch Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Launch Figures",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
+  "/v1/staffaudit/launch/export": {
+   "post": {
+    "description": "The figures as CSV. Written to the staff log.",
+    "operationId": "launch_export_v1_staffaudit_launch_export_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Launch Export",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
+  "/v1/staffaudit/launch/health": {
+   "get": {
+    "description": "What members may be feeling right now: failed set-ups, mail, deliveries, page errors, open reports and tickets.",
+    "operationId": "launch_health_v1_staffaudit_launch_health_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Launch Health V1 Staffaudit Launch Health Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Launch Health",
+    "tags": [
+     "staffaudit"
+    ]
+   }
+  },
   "/v1/staffaudit/log": {
    "get": {
     "operationId": "staff_log_v1_staffaudit_log_get",
@@ -78300,6 +78473,68 @@
     ]
    }
   },
+  "/v1/support/feedback": {
+   "post": {
+    "description": "\"How is Agora working for you?\": a ticket of its own topic in the staff queue (service.create_feedback).",
+    "operationId": "feedback_v1_support_feedback_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AgoraFeedbackIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Feedback V1 Support Feedback Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Feedback",
+    "tags": [
+     "support"
+    ]
+   }
+  },
   "/v1/support/queue": {
    "get": {
     "operationId": "staff_queue_v1_support_queue_get",
@@ -78341,7 +78576,8 @@
           "bug",
           "feature",
           "privacy",
-          "other"
+          "other",
+          "feedback"
          ],
          "type": "string"
         },

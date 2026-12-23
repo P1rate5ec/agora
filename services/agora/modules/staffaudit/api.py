@@ -86,4 +86,12 @@ def staff_alerts(db: Session, now=None) -> dict[str, int]:
     return alerts.run(db, now=now)
 
 
-PERIODIC_JOBS = [("staffaudit.dead_letter_watch", dead_letter_watch, 900), ("staffaudit.alerts", staff_alerts, 60)]
+def launch_figures(db: Session, now=None) -> dict[str, Any]:
+    """Job (hourly, counts once a day): the anonymous totals of the staff "Launch" page (launch.py)."""
+    from . import launch
+
+    return launch.refresh(db, now=now)
+
+
+PERIODIC_JOBS = [("staffaudit.dead_letter_watch", dead_letter_watch, 900), ("staffaudit.alerts", staff_alerts, 60),
+                 ("staffaudit.launch_figures", launch_figures, 3600)]

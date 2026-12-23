@@ -155,6 +155,16 @@ def joined(db: Session, user_id: str) -> dict[str, Any] | None:
     return {"via": row.via, "recorded_at": row.created_at} if row is not None else None
 
 
+def joined_times(db: Session) -> dict[str, datetime]:
+    """{member id: when they were let in}. An account admitted before this record began counts from its creation.
+    Deleted accounts, AI agents and staff are left out."""
+    has_place = or_(User.age_checked.is_(True), User.adult_confirmed.is_(True), AccountAdmission.id.is_not(None))
+    rows = db.execute(select(User.id, User.created_at, AccountAdmission.via, AccountAdmission.created_at)
+                      .outerjoin(AccountAdmission, AccountAdmission.user_id == User.id)
+                      .where(User.is_agent.is_(False), User.is_admin.is_(False), User.status != "deleted", has_place))
+    return {uid: admitted if via in ("invite", "open") else created for uid, created, via, admitted in rows if via != "staff"}
+
+
 def forget(db: Session, user_id: str) -> None:
     """The account is deleted: signing up again later needs a place again."""
     db.execute(delete(AccountAdmission).where(AccountAdmission.user_id == user_id))
