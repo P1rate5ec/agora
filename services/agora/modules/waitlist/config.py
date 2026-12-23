@@ -30,6 +30,12 @@ class WaitlistSettings(BaseSettings):
     pending_days: int = 14  # an unconfirmed address and its link are deleted after this many days
     join_per_minute: int = 5  # joins per minute per network prefix (shared limiter; 0 disables)
     join_per_minute_per_address: int = 2  # joins per minute for one address (0 disables)
+    # Overall budgets for confirmation e-mails, whoever asks (sending.py). Start low on a new sending domain.
+    confirmations_per_day: int = 300
+    confirmations_per_hour: int = 50
+    refusals_per_day: int = 20  # permanently refused addresses in one UTC day that stop sending until the next (0 = off)
+    # Confirmed addresses are deleted this many days after they were confirmed. 0 = keep: the lawyer sets the period.
+    confirmed_days: int = 0
     # AGORA_WAITLIST_PRIVACY_REVIEWED=1: a lawyer reviewed the waitlist section of the Privacy policy (production gate)
     privacy_reviewed: bool = False
     # A claim older than this with no recorded outcome belongs to a worker that stopped (jobs.recover_stale_claims).
