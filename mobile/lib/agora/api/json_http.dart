@@ -12,7 +12,7 @@ class AgoraApiException implements Exception {
   final String message;
 
   /// The server's `detail` when it is structured (a JSON object), e.g.
-  /// `{"code": "reauth_required", ...}`; null otherwise.
+  /// `{"code": "reauth_required", ...}`, or a `code` sent beside a plain `detail`; null otherwise.
   final Json? detail;
 
   /// `detail.code` when the server sent one.
@@ -111,7 +111,10 @@ class JsonHttp {
     try {
       final decoded = jsonDecode(resp.body);
       final d = decoded is Map ? decoded['detail'] : null;
-      return d is Map ? d.cast<String, Object?>() : null;
+      if (d is Map) return d.cast<String, Object?>();
+      // Some answers send the sentence and the machine-readable reason side by side: {"detail": "...", "code": "..."}.
+      if (d is String && decoded is Map && decoded['code'] is String) return {'code': decoded['code'], 'message': d};
+      return null;
     } on FormatException {
       return null;
     }
