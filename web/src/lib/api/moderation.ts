@@ -46,7 +46,8 @@ export const moderation = {
   audit: (limit = 50, offset = 0) => http.get<ModAuditRow[]>("/moderation/audit", { limit, offset }),
   /** Two staff members: the first call proposes ("awaiting_second"), a different one lifts the ban ("active"). */
   unban: (userId: string) => http.post<UnbanResult>(`/moderation/users/${encodeURIComponent(userId)}/unban`),
-  policy: () => http.get<{ minimum_age: number; summary: string[]; contact_email: string }>("/moderation/policy"),
+  /** `contact_email` is "" when the operator set none: send people to the contact page then. */
+  policy: () => http.get<{ minimum_age: number; summary: string[]; contact_email: string; contact_page?: string }>("/moderation/policy"),
   queue: (status = "open") => http.get<Report[]>("/moderation/queue", { status }),
   // targetUserId: only for reports the server could not bind (chat message, group, other); the moderator names the author.
   // suspend/ban return status "awaiting_second" until a second moderator (or an admin) confirms.

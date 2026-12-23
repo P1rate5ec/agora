@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { en } from "../en";
@@ -7,6 +7,9 @@ import { I18nProvider, useT, pickLang, setLang, translate, currentLang, LANG_KEY
 import { LANG_BOOT_SCRIPT } from "../lang";
 import { LanguageSection } from "@/components/a11y/LanguageSection";
 import { LanguageSwitch } from "@/components/a11y/LanguageSwitch";
+import { Toaster } from "@/components/kit";
+import { notifications } from "@/lib/api/notifications";
+import { devSession, resetSessionStoreForTests, setSession } from "@/lib/auth/session";
 import { chooseOption } from "@/test/select";
 
 afterEach(() => { document.documentElement.lang = "en"; });
@@ -91,5 +94,22 @@ describe("I18nProvider and useT", () => {
     await userEvent.setup().click(btn);
     expect(screen.getByRole("button", { name: "English" })).toBeInTheDocument();
     expect(screen.getByText("Se déconnecter")).toBeInTheDocument();
+  });
+});
+
+describe("the language of the e-mail Agora sends", () => {
+  afterEach(() => { resetSessionStoreForTests(); vi.restoreAllMocks(); localStorage.clear(); });
+
+  it("follows the choice of a signed-in member only, and says when that could not be saved", async () => {
+    const set = vi.spyOn(notifications, "setPrefs").mockRejectedValue(new Error("offline"));
+    render(<I18nProvider><Toaster /><LanguageSection /></I18nProvider>);
+    resetSessionStoreForTests();
+    await chooseOption(screen.getByRole("combobox"), "fr", userEvent);
+    expect(set).not.toHaveBeenCalled();
+    act(() => setSession(devSession("u_ada")));
+    await chooseOption(screen.getByRole("combobox"), "en", userEvent);
+    expect(set).toHaveBeenCalledWith({ language: "en" });
+    expect(await screen.findByText(/not for the e-mail Agora sends you/)).toBeInTheDocument();
+    expect(currentLang()).toBe("en");
   });
 });

@@ -10264,6 +10264,22 @@
       ],
       "title": "Kinds"
      },
+     "language": {
+      "anyOf": [
+       {
+        "enum": [
+         "en",
+         "fr"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "for the e-mail Agora sends the member",
+      "title": "Language"
+     },
      "push_include_body": {
       "anyOf": [
        {
@@ -54747,6 +54763,54 @@
     ]
    }
   },
+  "/v1/notifications/mail-health": {
+   "get": {
+    "description": "Is member e-mail leaving Agora: relay state, how many messages wait after a failure, how many were given up.",
+    "operationId": "mail_health_v1_notifications_mail_health_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Mail Health",
+    "tags": [
+     "notifications"
+    ]
+   }
+  },
   "/v1/notifications/pause": {
    "delete": {
     "operationId": "resume_v1_notifications_pause_delete",
@@ -77495,6 +77559,76 @@
      }
     },
     "summary": "Staff View",
+    "tags": [
+     "support"
+    ]
+   }
+  },
+  "/v1/support/queue/{ticket_id}/messages/{message_id}/resend": {
+   "post": {
+    "description": "Send an e-mailed reply again after it failed (409 when it did not). Same message, same Message-ID.",
+    "operationId": "staff_resend_v1_support_queue__ticket_id__messages__message_id__resend_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "ticket_id",
+      "required": true,
+      "schema": {
+       "title": "Ticket Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "message_id",
+      "required": true,
+      "schema": {
+       "title": "Message Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Resend V1 Support Queue  Ticket Id  Messages  Message Id  Resend Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Resend",
     "tags": [
      "support"
     ]

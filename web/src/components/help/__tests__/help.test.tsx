@@ -17,6 +17,9 @@ import { finalText } from "../legalText";
 import { FEED_ENGINE } from "@/content/legal/licences";
 import { LegalFooter } from "../LegalFooter";
 import { LegalDocument } from "../LegalDocument";
+import { SafetyContact } from "../SafetyContact";
+import { moderation } from "@/lib/api/moderation";
+import { support } from "@/lib/api/support";
 import { HelpSearch } from "../HelpSearch";
 import { StatusBoard } from "../StatusBoard";
 import { ContactForm } from "../ContactForm";
@@ -250,5 +253,39 @@ describe("components", () => {
     await userEvent.type(await screen.findByLabelText("Reply to member"), "Your export is attached.");
     await userEvent.click(screen.getByRole("button", { name: "Send reply" }));
     expect(await screen.findByText("Your export is attached.")).toBeInTheDocument();
+  });
+
+  it("SupportQueue shows a reply e-mail that failed and sends it again", async () => {
+    render(<SupportQueue />);
+    const card = await screen.findByRole("article", { name: "Ticket Cannot sign in" });
+    expect(within(card).getByText("E-mail not delivered")).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole("button", { name: "Cannot sign in" }));
+    const again = vi.spyOn(support, "resend").mockRejectedValueOnce(new Error("Mail is not set up on this server."));
+    await userEvent.click(await within(card).findByRole("button", { name: "Send again" }));
+    expect(await within(card).findByRole("alert")).toHaveTextContent("Mail is not set up");
+    expect(within(card).getAllByText("E-mail not delivered")).toHaveLength(2);
+    await userEvent.click(within(card).getByRole("button", { name: "Send again" }));
+    expect(again).toHaveBeenLastCalledWith("st_3", "sm_5");
+    expect(await within(card).findByText("E-mail on its way")).toBeInTheDocument();
+    expect(within(card).queryByText("E-mail not delivered")).toBeNull();
+    expect(within(card).queryByRole("button", { name: "Send again" })).toBeNull();
+  });
+
+  it("SafetyContact always offers the contact page, and an address only when one is set", async () => {
+    const policy = vi.spyOn(moderation, "policy");
+    const base = { minimum_age: 18, summary: [], contact_page: "/contact" };
+    for (const answer of [async () => ({ ...base, contact_email: "" }), async () => { throw new Error("down"); }]) {
+      policy.mockImplementationOnce(answer);
+      const { unmount, container } = render(<SafetyContact />);
+      await waitFor(() => expect(policy).toHaveBeenCalled());
+      expect(screen.getByRole("link", { name: "contact page" })).toHaveAttribute("href", "/contact");
+      expect(container.querySelector("a[href^='mailto:']")).toBeNull();
+      unmount();
+      policy.mockClear();
+    }
+    policy.mockResolvedValueOnce({ ...base, contact_email: "help@example.org" });
+    render(<SafetyContact />);
+    expect(await screen.findByRole("link", { name: "help@example.org" })).toHaveAttribute("href", "mailto:help@example.org");
+    expect(screen.getByRole("link", { name: "contact page" })).toBeInTheDocument();
   });
 });

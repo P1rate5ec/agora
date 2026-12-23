@@ -202,7 +202,7 @@ const routes: [string, RegExp, Handler][] = [
     return { removed: true };
   }],
   ["GET", /^\/moderation\/blocks$/, () => db.blocks.map((b) => ({ blocked_id: b, created_at: new Date().toISOString() }))],
-  ["GET", /^\/moderation\/policy$/, () => ({ minimum_age: 18, summary: ["Agora is for people doing research and study together."], contact_email: "safety@agora.example" })],
+  ["GET", /^\/moderation\/policy$/, () => ({ minimum_age: 18, summary: ["Agora is for people doing research and study together."], contact_email: "", contact_page: "/contact" })],
   ["POST", /^\/moderation\/reports$/, (_m, body) => ({ id: "rep_new", status: "open", created_at: new Date().toISOString(), resolution: null, ...(body as object) })],
   ["GET", /^\/moderation\/queue$/, () => db.reports.filter((r) => r.status === "open")],
   ["POST", /^\/moderation\/queue\/([^/]+)\/assign$/, ([id]) => {

@@ -20,6 +20,11 @@ export interface AgeStatus { user_id: string }
 export interface DeadItem { id: string; created_at: string | null; attempts: number; error: string }
 export interface DeadItems { kind: string; replayable: boolean; items: DeadItem[] }
 export interface SafetyChecks { since: string; scope: string; total: number; checks: { check: string; count: number; first_at: string; last_at: string }[] }
+/** Is Agora's e-mail to members leaving the server? Counts, times and an error class; never an address or a text. */
+export interface MailHealth {
+  relay: "smtp" | "none" | "fake"; ok: boolean; retrying: number; oldest_retrying_at: string | null; failed_7d: number;
+  last_error: string; last_error_at: string | null;
+}
 export interface ChatSafety { status: "ok" | "open" | "unreachable" | "not_applicable"; ok: boolean; problems: string[]; warnings: string[]; applied: string[]; last_worker_state?: string | null }
 export type SwitchName = "agents" | "execution" | "exports" | "payments" | "agent_grants";
 export interface KillSwitch { name: SwitchName; on: boolean; db_on: boolean; env_forced: boolean; reason: string; set_by: string; set_at: string | null }
@@ -58,6 +63,7 @@ export const staffOps = {
   reconcile: () => http.post<Record<string, unknown>>("/reconcile/run"),
   closeDueVotes: () => http.post<{ closed: unknown }>("/governance/admin/close-due"),
   // safety
+  mailHealth: () => http.get<MailHealth>("/notifications/mail-health"),
   safetyChecks: () => http.get<SafetyChecks>("/staffaudit/safety-checks"),
   chatSafety: () => http.get<ChatSafety>("/bridge/chat-safety"),
   applyChatSafety: () => http.post<ChatSafety>("/bridge/chat-safety/apply"),

@@ -160,14 +160,19 @@ function EmailBlock({ c, merge }: BlockProps) {
       {e.address ? <p className="small">We send e-mail to <strong>{e.address}</strong>.</p>
         : <p className="small">Your account has no e-mail address, so Agora cannot e-mail you.</p>}
       <p className="small muted">
-        {e.opted_out ? "You unsubscribed from e-mail digests."
+        {e.opted_out ? "You stopped all e-mail from Agora, except security notices about your account."
           : e.digest_on ? `Daily digest is on for ${e.digest_kinds.length} kind${e.digest_kinds.length === 1 ? "" : "s"} of notification. Choose them in the list above.`
             : "Daily digest is off. Turn on \u201cDaily e-mail digest\u201d for any kind in the list above to get one."}
       </p>
+      {!e.opted_out && e.notice_kinds && (
+        <p className="small muted">{e.notice_kinds.length
+          ? `E-mail at once is on for ${e.notice_kinds.length} kind${e.notice_kinds.length === 1 ? "" : "s"} of notification.`
+          : "E-mail at once is off. You can turn it on for requests, invitations and interviews in the list above."}</p>
+      )}
       <div className="row">
         {e.opted_out
-          ? <button type="button" className="btn btn-sm" onClick={() => toggle({ email_opt_out: false }, "E-mail digests can be sent again.")}>Turn e-mail digests back on</button>
-          : <button type="button" className="btn btn-sm" onClick={() => toggle({ email_opt_out: true }, "You will get no more e-mail digests.")}>Stop all e-mail digests</button>}
+          ? <button type="button" className="btn btn-sm" onClick={() => toggle({ email_opt_out: false }, "Agora can e-mail you again.")}>Turn e-mail back on</button>
+          : <button type="button" className="btn btn-sm" onClick={() => toggle({ email_opt_out: true }, "You will get no more e-mail, except security notices.")}>Stop all e-mail</button>}
       </div>
       <SwitchRow label="Include message text in e-mail digests" hint="Off: titles only." checked={!!c.email_include_body}
         onChange={(ev) => toggle({ email_include_body: ev.target.checked }, ev.target.checked ? "Digests will include message text." : "Digests will show titles only.")} />

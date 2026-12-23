@@ -118,7 +118,8 @@ export function makeFixtures() {
   ];
   const prefs: NotificationPrefs = {
     kinds: { "connect_request": { push: true }, "matching.collision": { push: true, email_digest: true }, "feed.favourite": { push: false } },
-    defaults: { in_app: true, push: true, email_digest: false }, quiet_start: null, quiet_end: null, timezone: "Europe/Zurich", push_include_body: false,
+    defaults: { in_app: true, push: true, email_digest: false, email: false }, quiet_start: null, quiet_end: null, timezone: "Europe/Zurich", push_include_body: false,
+    email_kinds: ["connect_request", "request_accepted", "group_invite", "group_join_approved", "group_interview", "group_interview_decision"], language: null,
   };
   const groups: Group[] = [
     { id: "g_bayes", name: "Bayesian Methods Reading Group", description: "Weekly paper discussion on Bayesian methods across fields.",
