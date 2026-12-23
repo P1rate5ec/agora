@@ -18,11 +18,11 @@ export function DeliveryOps() {
       <StaffPanel title="Repair jobs" role="admin" note="Both run on their own every day. Run one by hand after an outage.">
         <StaffRows label="Repair jobs">
           <StaffRow title="Compare with chat and feed" meta="Puts group membership, blocks and first messages back in line with Agora's own records."
-            actions={<StaffAction label="Run now" name="Run the comparison now" title="Compare with chat and feed now?" confirm="Run now"
+            actions={<StaffAction label="Run now" name="Run now: compare with chat and feed" title="Compare with chat and feed now?" confirm="Run now"
               effect={<p>Agora checks every group, block and first message against the chat and feed servers and repairs what differs: members get their group channels back, and people who left a group in Agora are taken out of its channel. This can take a minute.</p>}
               run={async () => { await staffOps.reconcile(); return "The comparison ran. Repairs are being delivered."; }} />} />
           <StaffRow title="Close votes that ended" meta="Counts group votes whose time is up and applies their result."
-            actions={<StaffAction label="Run now" name="Close ended votes now" title="Close the votes that ended?" confirm="Close votes"
+            actions={<StaffAction label="Run now" name="Run now: close ended votes" title="Close the votes that ended?" confirm="Close votes"
               effect={<p>Every group vote past its end time is counted and closed, and its result takes effect in the group. Votes still running are not touched.</p>}
               run={async () => { await staffOps.closeDueVotes(); return "Votes that had ended are closed."; }} />} />
         </StaffRows>

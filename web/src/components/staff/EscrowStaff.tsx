@@ -61,9 +61,9 @@ function Dispute({ x, onDone }: { x: EscrowDisputeRow; onDone: () => void }) {
       tags={<>{x.needs_split && <span className="tag tag-accent">needs a split</span>}{x.you_are_part && PART}</>}
       meta={<>deal <Id>{x.deal_id}</Id> · <People x={x} />{x.opened_at && <> · opened {timeAgo(x.opened_at)}</>}</>}
       actions={!x.you_are_part && <>
-        <button type="button" className="btn btn-sm btn-ghost" aria-expanded={open} aria-label={`${open ? "Hide" : "Show"} the case of deal ${x.deal_id}`} onClick={() => setOpen(!open)}>{open ? "Hide case" : "Show case"}</button>
+        <button type="button" className="btn btn-sm btn-ghost" aria-expanded={open} aria-label={`${open ? "Hide case" : "Show case"} of deal ${x.deal_id}`} onClick={() => setOpen(!open)}>{open ? "Hide case" : "Show case"}</button>
         {x.local && x.via !== "arbiter" && (
-          <StaffAction label={x.mediator_id ? "Change mediator" : "Name mediator"} name={`${x.mediator_id ? "Change" : "Name"} the mediator of deal ${x.deal_id}`}
+          <StaffAction label={x.mediator_id ? "Change mediator" : "Name mediator"} name={`${x.mediator_id ? "Change mediator" : "Name mediator"} of deal ${x.deal_id}`}
             title={x.mediator_id ? "Change the mediator?" : "Name a mediator?"} confirm="Name them" reason
             effect={<p>This member is told, reads the case, and decides how the money is divided, once and finally.{x.mediator_id && <> They replace <Id>{x.mediator_id}</Id>.</>} Pick someone with no tie to either side.</p>}
             fields={[{ name: "mediator", label: "Member id of the mediator", required: true, maxLength: 64 }]}
@@ -135,7 +135,7 @@ function Payout({ x, onDone }: { x: StoppedPayout; onDone: () => void }) {
       tags={<>{x.escalated && <span className="tag tag-accent">failed too often</span>}{x.you_are_part && PART}</>}
       meta={<>deal <Id>{x.deal_id}</Id> · <People x={x} />{x.since && <> · stopped {timeAgo(x.since)}</>}</>}
       actions={!x.you_are_part && (
-        <StaffAction label="Send again" name={`Send the payout of deal ${x.deal_id} again`} title="Send this payout again?" confirm="Send again" danger reason
+        <StaffAction label="Send again" name={`Send again: payout of deal ${x.deal_id}`} title="Send this payout again?" confirm="Send again" danger reason
           effect={<><p>The partner is asked again to make {x.moves.length === 1 ? "this payment" : "these payments"}:</p>
             <ul>{x.moves.map((m, i) => <li key={i}><strong>{money(m.amount_minor, x.currency)}</strong> {m.op === "refund" ? "back to the buyer" : "to the seller"} ({words(m.status)})</li>)}</ul>
             <p>It goes only where it was going before; nobody can change the destination here. If it did arrive after all, check with the partner first.</p></>}

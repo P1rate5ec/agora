@@ -16,3 +16,6 @@
   .staff-row-main { flex-basis: auto; width: 100%; }
   .staff-row-acts { justify-content: flex-start; }
 }
+.staff-panel > .spread { flex-wrap: nowrap; align-items: center; }
+.staff-panel > .spread > .gh { margin: 0; min-width: 0; }
+.staff-panel > .spread > .row { flex-wrap: nowrap; flex: none; }

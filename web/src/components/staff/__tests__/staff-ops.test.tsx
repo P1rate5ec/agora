@@ -53,7 +53,7 @@ describe("Operations", () => {
 
   it("retries a deletion and offers no way to stop one", async () => {
     render(<Operations />);
-    await press("Retry the deletion of member u_gone1");
+    await press("Retry steps of the deletion of member u_gone1");
     expect(sheet()).toHaveTextContent("deletes the rest of the member's data for good");
     await user.click(within(sheet()).getByRole("button", { name: "Retry steps" }));
     expect(await screen.findByText("No deletion is unfinished.")).toBeInTheDocument();

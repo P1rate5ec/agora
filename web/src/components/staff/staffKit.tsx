@@ -57,9 +57,10 @@ export function useStaffList<T>(fn: () => Promise<T>, deps: unknown[] = []): Sta
 }
 
 /** One staff task as a card: heading, one line on what it is for, a refresh button and every state of its list. */
-export function StaffPanel<T>({ title, note, role = "moderator", state, empty, isEmpty, actions, children }: {
+export function StaffPanel<T>({ title, note, role = "moderator", state, empty, isEmpty, filter, actions, children }: {
   title: string; note?: ReactNode; role?: "moderator" | "admin"; state?: StaffList<T>; empty?: string;
-  isEmpty?: (d: T) => boolean; actions?: ReactNode; children?: ReactNode | ((d: T) => ReactNode);
+  isEmpty?: (d: T) => boolean; /** Which part of the list to show; stays above it. */
+  filter?: ReactNode; actions?: ReactNode; children?: ReactNode | ((d: T) => ReactNode);
 }) {
   const id = useId();
   return (
@@ -72,6 +73,7 @@ export function StaffPanel<T>({ title, note, role = "moderator", state, empty, i
         </span>
       </div>
       {note && <p className="small muted flush">{note}</p>}
+      {filter && !state?.refusal && !state?.off && <div className="row">{filter}</div>}
       {!state ? (children as ReactNode)
         : state.refusal === "step_up" ? <StaffStepUp />
         : state.refusal === "denied" ? <EmptyState compact glyph="private" title={role === "admin" ? "Admins only" : "Staff only"} text="Your staff role does not cover this." />

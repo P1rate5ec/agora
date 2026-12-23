@@ -15,14 +15,14 @@ export function PaymentQueue() {
   return (
     <StaffPanel title="Payment messages" role="admin" state={q} isEmpty={(d) => d.length === 0} empty={show === "dead" ? "No payment message failed." : "No payment message is held."}
       note="Messages from the payment partner that Agora could not book. Fix the cause first, then try again."
-      actions={<SegmentedControl label="Show" value={show} onChange={(x) => setShow(x as typeof show)} options={[{ value: "dead", label: "Failed" }, { value: "held", label: "Held" }]} />}>
+      filter={<SegmentedControl label="Show" value={show} onChange={(x) => setShow(x as typeof show)} options={[{ value: "dead", label: "Failed" }, { value: "held", label: "Held" }]} />}>
       {(d) => (
         <StaffRows label="Payment messages">
           {d.map((w) => {
             const amount = w.amount_minor !== null && w.currency ? money(w.amount_minor, w.currency.toUpperCase()) : "no amount";
             return (
               <StaffRow key={w.id} label={`Message ${w.id}`} title={<><strong>{amount}</strong> · {words(w.raw_type || w.kind)}</>} meta={<>{w.provider} · checkout <Id>{w.checkout_id}</Id> · {timeAgo(w.received_at)} · {w.attempts} {w.attempts === 1 ? "try" : "tries"}</>}
-                actions={<StaffAction label="Try again" name={`Try message ${w.id} again`} title="Book this payment message again?" confirm="Try again" danger
+                actions={<StaffAction label="Try again" name={`Try again: message ${w.id}`} title="Book this payment message again?" confirm="Try again" danger
                   effect={<p>Agora reads this message again. If it now matches a payment, <strong>{amount}</strong> is booked to the wallet it belongs to. The same payment is never booked twice.</p>}
                   run={async () => { const r = await staffQueues.retryWebhook(w.id); return r.status === "processed" ? "Booked." : `Tried again: it is now ${words(r.status)}.`; }} onDone={q.reload} />}>
                 {w.last_error && <p className="small staff-row-text">{w.last_error}</p>}
@@ -49,7 +49,7 @@ export function JournalQueue() {
           {d.map((j) => (
             <StaffRow key={j.id} label={j.name} title={<strong>{j.name}</strong>} tags={<span className="tag">{j.status}</span>} meta={<>{j.field} · ISSN {j.issn} · {j.board.length} on the board</>}
               actions={<>
-                <StaffAction label="Add to board" name={`Add to the board of ${j.name}`} title={`Add someone to the board of ${j.name}?`} confirm="Add" effect={<p>Their membership shows on the journal&apos;s page. Ask them first.</p>}
+                <StaffAction label="Add to board" name={`Add to board of ${j.name}`} title={`Add someone to the board of ${j.name}?`} confirm="Add" effect={<p>Their membership shows on the journal&apos;s page. Ask them first.</p>}
                   fields={[{ name: "user", label: "Member id", required: true, maxLength: 64 }, { name: "role", label: "Role", options: BOARD, required: true }]}
                   run={async (v) => { await staffQueues.addBoard(j.id, v.user!, v.role!); return "Added to the board."; }} onDone={q.reload} />
                 {j.status !== "active" && <StaffAction label="Activate" name={`Activate ${j.name}`} title={`Activate ${j.name}?`} confirm="Activate" primary disabled={j.activation_problems.length > 0} effect={<p>The journal opens to submissions. This cannot be undone here.</p>}
@@ -75,7 +75,7 @@ export function LabQueue() {
         <StaffRows label="Fine-tuning labs">
           {d.map((l) => (
             <StaffRow key={l.id} label={l.name} title={<strong>{l.name}</strong>} meta={<>{l.field} · {l.staff.length} {l.staff.length === 1 ? "expert" : "experts"} · up to {l.capacity} projects</>}
-              actions={<StaffAction label="Add expert" name={`Add an expert to ${l.name}`} title={`Add an expert to ${l.name}?`} confirm="Add" effect={<p>With the lab role on their account they can see and run the projects groups bring to this lab.</p>}
+              actions={<StaffAction label="Add expert" name={`Add expert to ${l.name}`} title={`Add an expert to ${l.name}?`} confirm="Add" effect={<p>With the lab role on their account they can see and run the projects groups bring to this lab.</p>}
                 fields={[{ name: "user", label: "Member id", required: true, maxLength: 64 }, { name: "title", label: "Title", initial: "expert", required: true, maxLength: 80 }]}
                 run={async (v) => { await staffQueues.addLabStaff(l.id, v.user!, v.title!); return "Added."; }} onDone={q.reload} />} />
           ))}
@@ -175,7 +175,7 @@ export function WorkspaceQueue() {
           <StaffRows label="Server tasks to do by hand">
             {d.map((t) => (
               <StaffRow key={t.id} label={`Task ${t.id}`} title={<strong>{words(t.action)}</strong>} meta={<>workspace <Id>{t.workspace_id}</Id></>}
-                actions={<StaffAction label="Report done" name={`Report task ${t.id} done`} title="Report this task as done?" confirm="It is done" effect={<p>The workspace moves on as if the provider had finished: <strong>{words(t.action)}</strong>. Only report what you really did.</p>}
+                actions={<StaffAction label="Report done" name={`Report done: task ${t.id}`} title="Report this task as done?" confirm="It is done" effect={<p>The workspace moves on as if the provider had finished: <strong>{words(t.action)}</strong>. Only report what you really did.</p>}
                   fields={[{ name: "status", label: "The server is now", required: true, options: [{ value: "running", label: "Running" }, { value: "stopped", label: "Stopped" }, { value: "destroyed", label: "Deleted" }] },
                     { name: "ip", label: "Its address", maxLength: 45 }, { name: "ref", label: "The provider's reference", maxLength: 120 }]}
                   run={async (v) => { await staffQueues.completeTask(t.id, { status: v.status!, ...(v.ip ? { main_ip: v.ip } : {}), ...(v.ref ? { instance_ref: v.ref } : {}) }); return "Reported."; }} onDone={q.reload} />}>

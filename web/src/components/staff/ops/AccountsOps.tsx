@@ -61,7 +61,7 @@ function Erasures({ admin }: { admin: boolean }) {
     <StaffPanel title="Account deletions" state={q} isEmpty={(d) => d.length === 0}
       empty={show === "complete" ? "No finished deletions." : "No deletion is unfinished."}
       note="A deletion counts as done only when every step is. Unfinished steps are also retried every 15 minutes."
-      actions={<SegmentedControl label="Show" value={show} onChange={(x) => setShow(x as typeof show)}
+      filter={<SegmentedControl label="Show" value={show} onChange={(x) => setShow(x as typeof show)}
         options={[{ value: "in_progress", label: "Unfinished" }, { value: "complete", label: "Finished" }]} />}>
       {(d) => <StaffRows label="Account deletions">{d.map((x) => <Erasure key={x.erasure_id} x={x} admin={admin} onDone={q.reload} />)}</StaffRows>}
     </StaffPanel>
@@ -75,7 +75,7 @@ function Erasure({ x, admin, onDone }: { x: StaffErasure; admin: boolean; onDone
       tags={<span className={x.phase === "deleting_with_errors" ? "tag tag-accent" : "tag"}>{x.phase === "complete" ? "finished" : x.phase === "deleting" ? "running" : "has errors"}</span>}
       meta={<>{x.steps_done} of {x.steps_total} steps done · asked for {timeAgo(x.requested_at)}{x.completed_at && <> · finished {timeAgo(x.completed_at)}</>} · started by {words(x.source)}</>}
       actions={admin && x.status !== "complete" && (
-        <StaffAction label="Retry steps" name={`Retry the deletion of member ${x.user_id}`} title="Retry the unfinished steps?" confirm="Retry steps"
+        <StaffAction label="Retry steps" name={`Retry steps of the deletion of member ${x.user_id}`} title="Retry the unfinished steps?" confirm="Retry steps"
           effect={<><p>Agora runs the {left.length} unfinished {left.length === 1 ? "step" : "steps"} of this deletion again. Steps that are done are not repeated.</p>
             <p>This deletes the rest of the member&apos;s data for good. The member asked for it (or their account was removed), and it cannot be stopped here.</p></>}
           run={async () => {

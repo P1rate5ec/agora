@@ -17,7 +17,7 @@ export function BusinessQueue({ admin }: { admin: boolean }) {
       {admin && <PlanRequests />}
       <StaffPanel title="Organisations" state={q} isEmpty={(d) => d.length === 0} empty="No organisation here."
         note="Verify an organisation only after checking that the people behind the page speak for it."
-        actions={<SegmentedControl label="Show" value={show} onChange={(x) => setShow(x as typeof show)}
+        filter={<SegmentedControl label="Show" value={show} onChange={(x) => setShow(x as typeof show)}
           options={[{ value: "unverified", label: "Not verified" }, { value: "suspended", label: "Suspended" }, { value: "all", label: "All" }]} />}>
         {(d) => (
           <StaffRows label="Organisations">
@@ -26,11 +26,11 @@ export function BusinessQueue({ admin }: { admin: boolean }) {
                 meta={<>{o.website || "no website"} · plan {words(o.plan)}{o.created_at && <> · {timeAgo(o.created_at)}</>}</>}
                 actions={<>
                   {o.status === "suspended"
-                    ? <StaffAction label="Lift suspension" name={`Lift the suspension of ${o.name}`} title={`Lift the suspension of ${o.name}?`} confirm="Lift it" reason
+                    ? <StaffAction label="Lift suspension" name={`Lift suspension of ${o.name}`} title={`Lift the suspension of ${o.name}?`} confirm="Lift it" reason
                         effect={<p>The page shows again and its people can post briefs and send introductions.</p>} run={async (v) => { await staffQueues.setOrg(o.slug, { status: "active" }, v.reason!); return "The page is back."; }} onDone={q.reload} />
                     : <StaffAction label="Suspend" name={`Suspend ${o.name}`} title={`Suspend ${o.name}?`} confirm="Suspend" danger reason
                         effect={<p>The page and its open briefs stop showing, and its people cannot contact members. Nothing is deleted and it can be lifted.</p>} run={async (v) => { await staffQueues.setOrg(o.slug, { status: "suspended" }, v.reason!); return "Suspended."; }} onDone={q.reload} />}
-                  <StaffAction label={o.verified ? "Remove verified" : "Verify"} name={`${o.verified ? "Remove the verified mark of" : "Verify"} ${o.name}`} title={o.verified ? `Remove the verified mark of ${o.name}?` : `Verify ${o.name}?`}
+                  <StaffAction label={o.verified ? "Remove verified" : "Verify"} name={`${o.verified ? "Remove verified from" : "Verify"} ${o.name}`} title={o.verified ? `Remove the verified mark of ${o.name}?` : `Verify ${o.name}?`}
                     confirm={o.verified ? "Remove mark" : "Verify"} primary={!o.verified} reason reasonLabel={o.verified ? undefined : "How you checked (kept in the staff log)"}
                     effect={<p>{o.verified ? "Members no longer see the verified mark on this page." : "Members see a verified mark: Agora vouches that this organisation is who it says it is."}</p>}
                     run={async (v) => { await staffQueues.setOrg(o.slug, { verified: !o.verified }, v.reason!); return o.verified ? "The mark is gone." : "Verified."; }} onDone={q.reload} />
@@ -57,9 +57,9 @@ function PlanRequests() {
           {d.map((r) => (
             <StaffRow key={r.id} label={r.name} title={<><strong>{r.name}</strong>: {planName(r.current_plan)} to {planName(r.plan)}</>} meta={<>{r.cycle} billing · asked by <Id>{r.requested_by}</Id>{r.created_at && <> · {timeAgo(r.created_at)}</>}</>}
               actions={<>
-                <StaffAction label="Keep current" name={`Turn down the plan of ${r.name}`} title="Turn down this plan change?" confirm="Keep current plan" reason
+                <StaffAction label="Keep current" name={`Keep current plan of ${r.name}`} title="Turn down this plan change?" confirm="Keep current plan" reason
                   effect={<p>{r.name} stays on {planName(r.current_plan)} and every waiting request of theirs is closed.</p>} run={async (v) => { await staffQueues.setPlan(r.slug, r.current_plan, v.reason!); return "Turned down."; }} onDone={q.reload} />
-                <StaffAction label="Set plan" name={`Set the plan of ${r.name}`} title={`Set ${r.name} to ${planName(r.plan)}?`} confirm="Set plan" primary reason reasonLabel="How it was paid (kept in the staff log)"
+                <StaffAction label="Set plan" name={`Set plan of ${r.name}`} title={`Set ${r.name} to ${planName(r.plan)}?`} confirm="Set plan" primary reason reasonLabel="How it was paid (kept in the staff log)"
                   effect={<p>The limits of {planName(r.plan)} apply at once. This does not charge anyone.</p>} run={async (v) => { await staffQueues.setPlan(r.slug, r.plan, v.reason!); return "The plan is set."; }} onDone={q.reload} />
               </>} />
           ))}
@@ -99,7 +99,7 @@ export function FolkloreQueue() {
   return (
     <StaffPanel title="Folklore entries" state={q} isEmpty={(d) => d.length === 0} empty={show === "hidden" ? "No entry was hidden by reports." : "No entry was taken down."}
       note="Entries hidden by reports. Writers and reporters are anonymous, to staff as well."
-      actions={<SegmentedControl label="Show" value={show} onChange={(x) => setShow(x as typeof show)} options={[{ value: "hidden", label: "Hidden" }, { value: "taken_down", label: "Taken down" }]} />}>
+      filter={<SegmentedControl label="Show" value={show} onChange={(x) => setShow(x as typeof show)} options={[{ value: "hidden", label: "Hidden" }, { value: "taken_down", label: "Taken down" }]} />}>
       {(d) => (
         <StaffRows label="Folklore entries">
           {d.map((s) => (
@@ -126,7 +126,7 @@ export function DeskQueue() {
   return (
     <>
       <StaffPanel title="Front desks" state={q} isEmpty={(d) => d.length === 0} empty="No desk here." note="A desk speaks for a paper. Verify it only when its owner is an author."
-        actions={<SegmentedControl label="Show" value={show} onChange={(x) => setShow(x as typeof show)}
+        filter={<SegmentedControl label="Show" value={show} onChange={(x) => setShow(x as typeof show)}
           options={[{ value: "unverified", label: "Not verified" }, { value: "reported", label: "Reported" }, { value: "taken_down", label: "Taken down" }]} />}>
         {(d) => <StaffRows label="Front desks">{d.map((x) => <Desk key={x.id} x={x} onDone={q.reload} />)}</StaffRows>}
       </StaffPanel>
