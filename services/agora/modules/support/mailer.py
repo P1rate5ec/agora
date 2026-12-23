@@ -2,8 +2,8 @@
 
 - Tests and development: `FakeMailer` records messages and sends nothing.
 - With the operator's SMTP server configured (`AGORA_SMTP_HOST`, `_PORT`, `_USER`, `_PASSWORD`, `_FROM`: the same
-  settings as Agora's other mail), `SmtpMailer` submits over TLS (STARTTLS on 587, implicit TLS on 465; a server
-  that offers neither is refused, the reply is never sent in clear text).
+  settings as Agora's other mail), `SmtpMailer` submits over the shared TLS-only connection (`agora/smtp.py`: implicit
+  TLS on 465, STARTTLS elsewhere; a server that offers neither is refused, never sent in clear text).
 - Production without SMTP: `get_mailer()` raises `MailNotConfigured`, so a reply is never silently "sent" to the fake.
 
 The reply is delivered by a side effect after the staff reply is committed (`delivery.py`), retried on failure. The
@@ -13,22 +13,17 @@ subject or body is ever logged.
 from __future__ import annotations
 
 import logging
-import os
 import smtplib
-import ssl
 from dataclasses import dataclass, field
 from email.message import EmailMessage
 from email.utils import formatdate, make_msgid, parseaddr
 from typing import Any, Protocol
 
 from agora.core.config import get_settings
+from agora.smtp import MailNotConfigured, Relay, relay_settings
 
 log = logging.getLogger("agora.support")
 DEFAULT_FROM = "Agora support <no-reply@localhost>"
-
-
-class MailNotConfigured(RuntimeError):
-    """Production has no SMTP server configured: support e-mail cannot be sent."""
 
 
 class Mailer(Protocol):
@@ -79,36 +74,20 @@ class SmtpMailer:
 
     def send(self, to: str, subject: str, body: str, key: str = "") -> None:
         msg = self.build(to, subject, body, key)
-        ctx = ssl.create_default_context()
-        if self.port == 465:
-            conn = self.smtp_ssl_factory(self.host, self.port, timeout=self.timeout, context=ctx)
-        else:
-            conn = self.smtp_factory(self.host, self.port, timeout=self.timeout)
-        with conn as s:
-            s.ehlo()
-            if self.port != 465:
-                s.starttls(context=ctx)  # raises when the server does not offer it: never in clear text
-                s.ehlo()
-            if self.user:
-                s.login(self.user, self.password)
-            s.send_message(msg)
+        Relay(self.host, self.port, self.user, self.password, self.timeout, self.smtp_factory,
+              self.smtp_ssl_factory).send(msg, str(msg["To"]))
 
 
 _mailer: Mailer | None = None
 
 
 def _from_env() -> Mailer:
-    host = os.environ.get("AGORA_SMTP_HOST", "").strip()
-    if not host:
+    r = relay_settings()
+    if not r.host:
         if get_settings().is_production:
             raise MailNotConfigured("AGORA_SMTP_HOST is not set: replies to signed-out support tickets cannot be sent")
         return FakeMailer()
-    try:
-        port = int(os.environ.get("AGORA_SMTP_PORT", "") or 587)
-    except ValueError:
-        port = 587
-    return SmtpMailer(host, port, os.environ.get("AGORA_SMTP_USER", ""), os.environ.get("AGORA_SMTP_PASSWORD", ""),
-                      os.environ.get("AGORA_SMTP_FROM", "").strip() or DEFAULT_FROM)
+    return SmtpMailer(r.host, r.port, r.user, r.password, r.sender or DEFAULT_FROM)
 
 
 def can_send() -> bool:

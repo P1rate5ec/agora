@@ -93,3 +93,10 @@ each identity provider's "Post login flow"); add `web-origins` to `agora-mobile`
 job once so existing members get the role BEFORE the browser binding changes, or members are locked out of chat/feed.
 The `agora-security` service account needs `manage-users` + `view-users` (already) to map realm roles
 [UNVERIFIED: if Keycloak answers 403, add `view-realm`].
+
+## Mail port
+Port 465 = implicit TLS, any other port = STARTTLS (the rule of `services/agora/smtp.py`, also applied to the chat engine).
+The container's entrypoint sets `SMTP_SSL` / `SMTP_STARTTLS` from `SMTP_PORT` and the realm import fills them in. The import
+runs once: after changing the port of a **running** server, set the whole map (Realm settings > Email: host, port, SSL or
+STARTTLS, sender, login), or send it with `kcadm.sh update realms/agora -f <file with {"smtpServer": {...}}>`. Setting one key
+alone drops the others.

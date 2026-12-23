@@ -52,7 +52,8 @@
     "auth": "${SMTP_AUTH:true}",
     "user": "${SMTP_USER}",
     "password": "${SMTP_PASSWORD}",
-    "starttls": "true"
+    "ssl": "${SMTP_SSL:false}",
+    "starttls": "${SMTP_STARTTLS:true}"
   },
   "roles": {
     "realm": [
