@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
-from agora.fieldlimits import CODE, HASH, ID, ITEMS, LINE, TEXT, Text
+from agora.fieldlimits import CODE, HASH, ID, ITEMS, LINE, ROWS, TEXT, Text
 from agora.modules.account.api import Adult, AdultHuman
 from agora.modules.staffaudit import api as staffaudit
 
@@ -101,7 +101,7 @@ class FundIn(BaseModel):
 
 
 class DeliverIn(BaseModel):
-    file_hashes: list[Text] = Field(default_factory=list, max_length=ITEMS)
+    file_hashes: list[Text] = Field(default_factory=list, max_length=ROWS)
     seal_id: str | None = Field(None, max_length=ID)
     note: str = Field("", max_length=LINE)
 

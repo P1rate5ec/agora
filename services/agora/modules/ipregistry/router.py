@@ -11,7 +11,7 @@ from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
 from agora.core.groups import is_member
-from agora.fieldlimits import CODE, ID, ITEMS, Id, Text
+from agora.fieldlimits import CODE, ID, ITEMS, ROWS, Id, Text
 from agora.modules.tripwire.api import exports_open
 
 from . import service
@@ -27,7 +27,7 @@ class ContributorIn(BaseModel):
     user_id: str | None = Field(None, max_length=ID)
     name: str = Field(default="", max_length=200)
     roles: list[Text] = Field(default_factory=list, max_length=ITEMS)
-    ledger_contribution_ids: list[Id] = Field(default_factory=list, max_length=ITEMS)
+    ledger_contribution_ids: list[Id] = Field(default_factory=list, max_length=ROWS)
 
 
 class RecordIn(BaseModel):
@@ -37,7 +37,7 @@ class RecordIn(BaseModel):
     sha256: str = Field(min_length=64, max_length=64)
     license: str = Field(max_length=CODE)
     license_text: str | None = Field(default=None, max_length=50000)
-    contributors: list[ContributorIn] = Field(default_factory=list, max_length=ITEMS)
+    contributors: list[ContributorIn] = Field(default_factory=list, max_length=ROWS)
     visibility: str = Field("private", max_length=CODE)
     group_id: str | None = Field(None, max_length=ID)
     ledger_subject_kind: str | None = Field(None, max_length=CODE)

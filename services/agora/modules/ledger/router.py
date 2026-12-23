@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
-from agora.fieldlimits import CODE, ID, ITEMS, LINE, NAME, TEXT, Text
+from agora.fieldlimits import CODE, ID, ITEMS, LINE, NAME, ROWS, TEXT, Text
 
 from . import agreements as ag
 from . import contributions as co
@@ -24,12 +24,12 @@ class AgreementIn(BaseModel):
     group_id: str = Field(max_length=ID)
     title: str = Field("Collaboration agreement", max_length=NAME)
     sections: dict[str, str] | None = None
-    authorship_order: list[Text] | None = Field(None, max_length=ITEMS)
+    authorship_order: list[Text] | None = Field(None, max_length=ROWS)
 
 
 class DraftIn(BaseModel):
     sections: dict[str, str] | None = None
-    authorship_order: list[Text] | None = Field(None, max_length=ITEMS)
+    authorship_order: list[Text] | None = Field(None, max_length=ROWS)
     change_note: str | None = Field(None, max_length=LINE)
 
 
@@ -46,8 +46,8 @@ class ContributionIn(BaseModel):
     subject_id: str = Field(max_length=ID)
     kind: str = Field(max_length=CODE)
     description: str = Field(default="", max_length=4000)
-    links: list[Text] = Field([], max_length=ITEMS)
-    hashes: list[Text] = Field([], max_length=ITEMS)
+    links: list[Text] = Field([], max_length=ROWS)
+    hashes: list[Text] = Field([], max_length=ROWS)
     date: dt.date | None = None
     corrects_id: str | None = Field(None, max_length=ID)
     credit_roles: list[Text] = Field([], max_length=ITEMS)

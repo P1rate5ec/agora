@@ -31,6 +31,7 @@ LINE = 4_000
 TEXT = 20_000
 BLOB = 5_000_000
 ITEMS = 200
+ROWS = 10_000  # lists that are long in real research: data rows, reference and author lists, file hashes, vectors
 
 # Bounded item types for lists (`list[Text]`), and for fields that want the ceiling without their own Field(...).
 Id = Annotated[str, Field(max_length=ID)]

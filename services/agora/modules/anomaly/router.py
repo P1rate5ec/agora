@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
-from agora.fieldlimits import HASH, ID, ITEMS
+from agora.fieldlimits import HASH, ID, ROWS
 from agora.modules.staffaudit import api as staffaudit
 
 from . import service
@@ -33,7 +33,7 @@ class EntryIn(BaseModel):
     free_text: str = Field(default="", max_length=10000)
     group_id: str | None = Field(None, max_length=ID)
     mode: Literal["server", "hash_only"] = "server"
-    vector: list[float] | None = Field(None, max_length=ITEMS)
+    vector: list[float] | None = Field(None, max_length=ROWS)
     tags: list[str] = Field(default_factory=list, max_length=20)
     sha256: str | None = Field(None, max_length=HASH)
 

@@ -100,3 +100,13 @@ def test_the_shared_bounds_are_generous_enough_for_real_use():
 
     assert fl.ID >= 64 and fl.CODE >= 32 and fl.NAME >= 200 and fl.URL >= 1000
     assert fl.LINE >= 2_000 and fl.TEXT >= 10_000 and fl.BLOB >= 1_000_000 and fl.ITEMS >= 100
+
+
+def test_lists_that_are_long_in_real_research_are_not_cut_short():
+    """Data rows, references, author lists and embedding vectors run past the everyday list limit."""
+    from agora.modules.anomaly import router as anomaly
+    from agora.modules.manyhands import router as manyhands
+
+    assert len(manyhands.SubmitIn(data=[{"x": i} for i in range(5_000)]).data) == 5_000
+    bound = [m.max_length for m in anomaly.EntryIn.model_fields["vector"].metadata if hasattr(m, "max_length")]
+    assert bound and bound[0] >= 4_096

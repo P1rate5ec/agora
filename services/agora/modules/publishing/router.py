@@ -13,7 +13,7 @@ from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
-from agora.fieldlimits import CODE, HASH, ID, ITEMS, LINE, NAME, TEXT, URL, Text
+from agora.fieldlimits import CODE, HASH, ID, ITEMS, LINE, NAME, ROWS, TEXT, URL, Text
 from agora.modules.staffaudit import api as staffaudit
 
 from . import badges, integrity, journals, manuscripts, review
@@ -36,7 +36,7 @@ class ManuscriptIn(BaseModel):
     keywords: list[Text] = Field([], max_length=ITEMS)
     license: str = Field("CC-BY-4.0", max_length=CODE)
     funding: list[Text] = Field([], max_length=ITEMS)
-    references: list[Text] = Field([], max_length=ITEMS)
+    references: list[Text] = Field([], max_length=ROWS)
     content: str = Field("", max_length=TEXT)
     ledger_subject_id: str | None = Field(None, max_length=ID)
 
@@ -47,7 +47,7 @@ class MetaIn(BaseModel):
     keywords: list[Text] | None = Field(None, max_length=ITEMS)
     license: str | None = Field(None, max_length=CODE)
     funding: list[Text] | None = Field(None, max_length=ITEMS)
-    references: list[Text] | None = Field(None, max_length=ITEMS)
+    references: list[Text] | None = Field(None, max_length=ROWS)
 
 
 class VersionIn(BaseModel):
@@ -56,7 +56,7 @@ class VersionIn(BaseModel):
 
 
 class AuthorsIn(BaseModel):
-    manual: list[dict[str, Any]] | None = Field(None, max_length=ITEMS)
+    manual: list[dict[str, Any]] | None = Field(None, max_length=ROWS)
 
 
 class ConfirmIn(BaseModel):

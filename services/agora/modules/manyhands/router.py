@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
-from agora.fieldlimits import HASH, ID, ITEMS, TEXT, Text
+from agora.fieldlimits import HASH, ID, ITEMS, ROWS, TEXT, Text
 
 from . import service as svc
 from .models import MHInvite, MHLab, MHStudy, MHSubmission
@@ -58,7 +58,7 @@ class JoinIn(BaseModel):
 
 
 class SubmitIn(BaseModel):
-    data: list[dict[str, Any]] = Field(max_length=ITEMS)
+    data: list[dict[str, Any]] = Field(max_length=ROWS)
     protocol_version: int
     deviations: list[str] = Field(max_length=50)  # required; use [] to declare "no deviations"
 
