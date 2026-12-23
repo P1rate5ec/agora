@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
+from agora.fieldlimits import BLOB, CODE, HASH, ID, ITEMS, TEXT
 from agora.modules.account.api import AdultHuman
 
 from . import service
@@ -32,16 +33,16 @@ NOTICE = ("Agora never holds the money (card: payment on acceptance at the proce
 class ListingIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     descriptor: dict = Field(default_factory=dict)
-    assertions: list[dict] = Field(min_length=1)
-    artifact_sha256: str
+    assertions: list[dict] = Field(min_length=1, max_length=ITEMS)
+    artifact_sha256: str = Field(max_length=HASH)
     price_minor: int = Field(gt=0)
-    currency: str = "USD"
+    currency: str = Field("USD", max_length=CODE)
 
 
 class DepositIn(BaseModel):
-    key_b64: str
-    ciphertext_location: str = ""
-    arbiter_id: str | None = None
+    key_b64: str = Field(max_length=BLOB)
+    ciphertext_location: str = Field("", max_length=TEXT)
+    arbiter_id: str | None = Field(None, max_length=ID)
 
 
 @router.post("/listings")

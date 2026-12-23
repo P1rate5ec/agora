@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.groups import groups_of
+from agora.fieldlimits import ID
 from agora.modules.tripwire.api import exports_open
 
 from . import runs, service
@@ -23,8 +24,8 @@ Human = Annotated[Principal, Depends(require_human)]
 
 
 class OpenIn(BaseModel):
-    group_a_id: str
-    group_b_id: str
+    group_a_id: str = Field(max_length=ID)
+    group_b_id: str = Field(max_length=ID)
     purpose: str = Field(default="", max_length=2000)
     meta: dict = Field(default_factory=dict)
     ttl_days: int = Field(default=30, ge=1, le=30)
@@ -36,7 +37,7 @@ class Item(BaseModel):
 
 
 class ManifestIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
     items: list[Item] = Field(min_length=1, max_length=200)
 
 

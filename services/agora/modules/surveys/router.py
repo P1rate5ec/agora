@@ -17,6 +17,7 @@ from agora.core.auth import (
     require_moderator,
 )
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, ID, ITEMS, LINE, TEXT
 from agora.modules.tripwire.api import exports_open
 
 from . import ads, social, taking
@@ -28,12 +29,12 @@ router = APIRouter(prefix="/surveys", tags=["surveys"])
 
 
 class SurveyIn(BaseModel):
-    audience: str = "agora"
-    group_id: str | None = None
+    audience: str = Field("agora", max_length=CODE)
+    group_id: str | None = Field(None, max_length=ID)
     title: str | None = Field(default=None, max_length=200)
     description: str | None = Field(default=None, max_length=5000)
     questions: list[dict[str, Any]] | None = Field(default=None, max_length=svc.MAX_QUESTIONS)
-    targeting: dict[str, list[str]] | None = None
+    targeting: dict[str, list[str]] | None = Field(None, max_length=ITEMS)
     consent_text: str | None = Field(default=None, max_length=10000)
     ethics: dict[str, Any] | None = None
     raw_export: bool | None = None
@@ -55,7 +56,7 @@ class PrefsIn(BaseModel):
 
 
 class ReactIn(BaseModel):
-    value: str  # like | dislike | none
+    value: str = Field(max_length=TEXT)
 
 
 class CommentIn(BaseModel):
@@ -63,8 +64,8 @@ class CommentIn(BaseModel):
 
 
 class ReviewIn(BaseModel):
-    decision: str  # approve | reject
-    reason: str = ""  # incites_violence | illegal (reject only)
+    decision: str = Field(max_length=CODE)
+    reason: str = Field("", max_length=LINE)
     note: str = Field(default="", max_length=2000)
 
 
@@ -73,7 +74,7 @@ class ReportIn(BaseModel):
 
 
 class ModerateIn(BaseModel):
-    action: str
+    action: str = Field(max_length=CODE)
 
 
 def owner_view(s: Survey) -> dict:

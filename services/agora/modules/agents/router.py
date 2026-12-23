@@ -13,6 +13,7 @@ from agora.core import groups as core_groups
 from agora.core.auth import Principal, get_principal, require_admin, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import ID, ITEMS, TEXT, Text
 from agora.modules.staffaudit import api as staffaudit
 
 from . import assistant, personal, rooms
@@ -26,7 +27,7 @@ class SettingsIn(BaseModel):
     ai_opt_in: bool | None = None
     allow_prescreen: bool | None = None
     allow_rooms: bool | None = None
-    shareable_fields: list[str] | None = None
+    shareable_fields: list[Text] | None = Field(None, max_length=ITEMS)
     tiers: dict[str, Literal["fast", "standard", "deep"]] | None = None
 
 
@@ -90,7 +91,7 @@ def set_assistant(group_id: str, body: AssistantIn, p: Principal = Depends(requi
 
 class AskIn(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
-    topic: str | None = None
+    topic: str | None = Field(None, max_length=TEXT)
     post: bool = False
 
 
@@ -142,9 +143,9 @@ def brief(body: BriefIn, p: Principal = Depends(require_human), db: Session = De
 class DraftIn(BaseModel):
     kind: Literal["post", "intro_note"]
     instructions: str = Field(default="", max_length=4000)
-    group_id: str | None = None
-    topic: str | None = None
-    target_user_id: str | None = None
+    group_id: str | None = Field(None, max_length=ID)
+    topic: str | None = Field(None, max_length=TEXT)
+    target_user_id: str | None = Field(None, max_length=ID)
 
 
 def _approval_out(a: Approval) -> dict:
@@ -184,7 +185,7 @@ def reject(approval_id: str, p: Principal = Depends(require_human), db: Session 
 # ---------- pre-screening ----------
 
 class PrescreenIn(BaseModel):
-    other_user_id: str
+    other_user_id: str = Field(max_length=ID)
     turns: int = Field(default=personal.MAX_PRESCREEN_TURNS, ge=2, le=personal.MAX_PRESCREEN_TURNS)
 
 

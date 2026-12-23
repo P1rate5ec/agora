@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human, require_moderator
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
+from agora.fieldlimits import CODE, HASH, ID, ITEMS, LINE, TEXT, Text
 from agora.modules.account.api import Adult, AdultHuman
 from agora.modules.staffaudit import api as staffaudit
 
@@ -30,45 +31,45 @@ DISCLAIMER = ("Agora never holds or moves funds. Cards: payment on acceptance (t
 
 class MilestoneIn(BaseModel):
     amount_minor: int = Field(gt=0)
-    description: str = ""
-    condition: str = "both_sign_off"
+    description: str = Field("", max_length=TEXT)
+    condition: str = Field("both_sign_off", max_length=TEXT)
     params: dict = Field(default_factory=dict)
     deadline: datetime | None = None
 
 
 class DealIn(BaseModel):
-    seller_id: str
+    seller_id: str = Field(max_length=ID)
     title: str = Field(min_length=1, max_length=200)
-    description: str = ""
-    purpose: str = "other"
-    currency: str = "USD"
-    rail: str = "card"
-    buyer_id: str | None = None
-    buyer_group_id: str | None = None
+    description: str = Field("", max_length=TEXT)
+    purpose: str = Field("other", max_length=TEXT)
+    currency: str = Field("USD", max_length=CODE)
+    rail: str = Field("card", max_length=CODE)
+    buyer_id: str | None = Field(None, max_length=ID)
+    buyer_group_id: str | None = Field(None, max_length=ID)
     fee_bps: int | None = None
-    network: str | None = None
-    milestones: list[MilestoneIn] = Field(min_length=1)
+    network: str | None = Field(None, max_length=TEXT)
+    milestones: list[MilestoneIn] = Field(min_length=1, max_length=ITEMS)
     card: dict | None = None
-    arbiter_id: str | None = None
+    arbiter_id: str | None = Field(None, max_length=ID)
 
 
 class CardIn(BaseModel):
-    deliverable: str | None = None
+    deliverable: str | None = Field(None, max_length=TEXT)
     check: dict | None = None
     licence: dict | None = None
     review_window_hours: int | None = None
     delivery_deadline: datetime | None = None
     grace_hours: int | None = None
-    expertise: list[str] | None = None
+    expertise: list[Text] | None = Field(None, max_length=ITEMS)
 
 
 class ArbiterIn(BaseModel):
-    arbiter_id: str
+    arbiter_id: str = Field(max_length=ID)
 
 
 class ArbiterRespondIn(BaseModel):
     accept: bool
-    pubkey: str | None = None
+    pubkey: str | None = Field(None, max_length=HASH)
 
 
 class ArbiterDecisionIn(BaseModel):
@@ -80,7 +81,7 @@ class ArbiterDecisionIn(BaseModel):
 
 
 class PubkeyIn(BaseModel):
-    pubkey: str
+    pubkey: str = Field(max_length=HASH)
     payout_address: str | None = Field(default=None, max_length=100)
 
 
@@ -95,14 +96,14 @@ class CosignIn(BaseModel):
 
 
 class FundIn(BaseModel):
-    vote_id: str | None = None
-    client: str | None = None
+    vote_id: str | None = Field(None, max_length=ID)
+    client: str | None = Field(None, max_length=TEXT)
 
 
 class DeliverIn(BaseModel):
-    file_hashes: list[str] = Field(default_factory=list)
-    seal_id: str | None = None
-    note: str = ""
+    file_hashes: list[Text] = Field(default_factory=list, max_length=ITEMS)
+    seal_id: str | None = Field(None, max_length=ID)
+    note: str = Field("", max_length=LINE)
 
 
 class DisputeIn(BaseModel):
@@ -110,7 +111,7 @@ class DisputeIn(BaseModel):
 
 
 class MediatorIn(BaseModel):
-    mediator_id: str
+    mediator_id: str = Field(max_length=ID)
 
 
 class ResolutionIn(BaseModel):
@@ -356,7 +357,7 @@ def release_on_check(deal_id: str, milestone_id: str, p: AdultHuman, db: DB) -> 
 
 
 class StrikeIn(BaseModel):
-    candidate_id: str
+    candidate_id: str = Field(max_length=ID)
 
 
 @router.post("/deals/{deal_id}/arbiter/draw")

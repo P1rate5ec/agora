@@ -5,6 +5,8 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, field_validator
 
+from agora.fieldlimits import CODE, ITEMS, Text
+
 Level = Literal["public", "followers", "matches", "private"]
 SHORT = Field(default=None, max_length=80)
 
@@ -25,14 +27,14 @@ class ProfileIn(BaseModel):
 
     display_name: str | None = Field(default=None, max_length=200)
     bio: str | None = Field(default=None, max_length=3000)
-    fields: list[str] | None = None
-    methods: list[str] | None = None
-    topics: list[str] | None = None
+    fields: list[Text] | None = Field(None, max_length=ITEMS)
+    methods: list[Text] | None = Field(None, max_length=ITEMS)
+    topics: list[Text] | None = Field(None, max_length=ITEMS)
     career_stage: str | None = Field(default=None, max_length=32)
-    goals: list[str] | None = None
-    languages: list[str] | None = None
+    goals: list[Text] | None = Field(None, max_length=ITEMS)
+    languages: list[Text] | None = Field(None, max_length=ITEMS)
     timezone: str | None = Field(default=None, max_length=64)
-    open_questions: list[str] | None = None
+    open_questions: list[Text] | None = Field(None, max_length=ITEMS)
     availability: str | None = Field(default=None, max_length=500)
     links: dict[str, str] | None = None
     visibility: dict[str, Level] | None = None
@@ -74,7 +76,7 @@ class ProfileIn(BaseModel):
 
 
 class OnboardingIn(BaseModel):
-    step: str
+    step: str = Field(max_length=CODE)
     data: ProfileIn = Field(default_factory=ProfileIn)
     skip: bool = False
 
@@ -82,7 +84,7 @@ class OnboardingIn(BaseModel):
 class PersonaIn(BaseModel):
     pen_name: str = Field(min_length=3, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{2,59}$")
     enabled: bool = True
-    show_badges: list[Literal["orcid", "career", "industry"]] = Field(default_factory=list)
+    show_badges: list[Literal['orcid', 'career', 'industry']] = Field(default_factory=list, max_length=ITEMS)
 
 
 class ChapterIn(BaseModel):

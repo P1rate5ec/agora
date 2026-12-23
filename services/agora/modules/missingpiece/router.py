@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, ID, ITEMS, TEXT, Id, Text
 
 from . import opportunity as opp
 from . import replicate as rep
@@ -21,27 +22,27 @@ class CreateIn(BaseModel):
     description: str = Field(default="", max_length=5000)
     skills: list[str] = Field(default_factory=list, max_length=20)
     field: str = Field(default="", max_length=200)
-    offers: list[str] = Field(default_factory=list)
-    visibility: str = "targeted"
-    group_id: str | None = None
+    offers: list[Text] = Field(default_factory=list, max_length=ITEMS)
+    visibility: str = Field("targeted", max_length=CODE)
+    group_id: str | None = Field(None, max_length=ID)
 
 
 class RespondIn(BaseModel):
-    response: str  # help | decline
+    response: str = Field(max_length=TEXT)
     note: str = Field(default="", max_length=2000)
 
 
 class ReferIn(BaseModel):
-    user_id: str
+    user_id: str = Field(max_length=ID)
 
 
 class CloseIn(BaseModel):
-    helper_id: str | None = None
+    helper_id: str | None = Field(None, max_length=ID)
     note: str = Field(default="", max_length=2000)
 
 
 class InviteIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
 
 
 class SettingsIn(BaseModel):
@@ -120,7 +121,7 @@ def close(request_id: str, body: CloseIn, p: Principal = Depends(require_human),
 # ---- opportunities -------------------------------------------------------------------------
 
 class OppIn(BaseModel):
-    kind: str
+    kind: str = Field(max_length=CODE)
     title: str = Field(max_length=300)
     description: str = Field(default="", max_length=5000)
     fields: list[str] = Field(default_factory=list, max_length=20)
@@ -129,7 +130,7 @@ class OppIn(BaseModel):
 
 
 class TeamIn(BaseModel):
-    user_ids: list[str]
+    user_ids: list[Id] = Field(max_length=ITEMS)
     name: str = Field(default="", max_length=200)
 
 
@@ -170,7 +171,7 @@ def opp_team(opp_id: str, body: TeamIn, p: Principal = Depends(require_member_hu
 # ---- replication ---------------------------------------------------------------------------
 
 class ChallengeIn(BaseModel):
-    subject_kind: str
+    subject_kind: str = Field(max_length=CODE)
     subject_id: str = Field(max_length=128)
     title: str = Field(max_length=300)
     description: str = Field(default="", max_length=5000)
@@ -180,7 +181,7 @@ class ChallengeIn(BaseModel):
 
 
 class ResultIn(BaseModel):
-    outcome: str
+    outcome: str = Field(max_length=CODE)
     report: str = Field(default="", max_length=10000)
     artifact_hashes: list[str] = Field(default_factory=list, max_length=50)
 

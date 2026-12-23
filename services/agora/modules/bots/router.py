@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from agora.core import groups as core
 from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
+from agora.fieldlimits import CODE, HASH, ID
 
 from . import dm
 from . import service as svc
@@ -28,12 +29,12 @@ class BotPatch(BaseModel):
     webhook_url: str | None = Field(default=None, max_length=500)
     description: str | None = Field(default=None, max_length=500)
     is_public: bool | None = None
-    status: str | None = None
+    status: str | None = Field(None, max_length=CODE)
 
 
 class InstallIn(BaseModel):
-    bot_id: str | None = None
-    builtin_key: str | None = None
+    bot_id: str | None = Field(None, max_length=ID)
+    builtin_key: str | None = Field(None, max_length=HASH)
     config: dict = Field(default_factory=dict)
 
 

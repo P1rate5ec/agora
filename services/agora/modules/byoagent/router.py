@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, require_member_human
 from agora.core.db import get_db, session_factory
 from agora.core.errors import NotFound
+from agora.fieldlimits import ITEMS, NAME, Text
 
 from . import a2a, grants, mcp, oauth, service
 from .models import A2ATask, ByoAgent, ByoAudit, ByoToken
@@ -70,9 +71,9 @@ class AgentIn(BaseModel):
 
 
 class TokenIn(BaseModel):
-    scopes: list[str]
+    scopes: list[Text] = Field(max_length=ITEMS)
     expires_in_days: int = 90
-    label: str = ""
+    label: str = Field("", max_length=NAME)
 
 
 def _agent_out(a: ByoAgent) -> dict[str, Any]:
@@ -184,7 +185,7 @@ def handshakes(p: Principal = Depends(require_member_human), db: Session = Depen
 
 class GroupGrantIn(BaseModel):
     group_id: str = Field(min_length=1, max_length=64)
-    scopes: list[str] = Field(default_factory=lambda: ["read"])
+    scopes: list[Text] = Field(default_factory=lambda: ['read'], max_length=ITEMS)
 
 
 @router.post("/agents/{agent_id}/group-grants", status_code=201)

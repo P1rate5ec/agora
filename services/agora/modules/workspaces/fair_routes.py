@@ -3,12 +3,13 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_admin, require_human
 from agora.core.db import get_db
+from agora.fieldlimits import ID, LINE
 from agora.modules.staffaudit import api as staffaudit
 
 from . import fairshare, service
@@ -22,7 +23,7 @@ class UsageIn(BaseModel):
 
 
 class SponsorIn(BaseModel):
-    beneficiary_user_id: str
+    beneficiary_user_id: str = Field(max_length=ID)
     max_monthly_minor: int
 
 
@@ -31,9 +32,9 @@ class AmountIn(BaseModel):
 
 
 class GrantIn(BaseModel):
-    workspace_id: str
+    workspace_id: str = Field(max_length=ID)
     amount_minor: int
-    reason: str = ""
+    reason: str = Field("", max_length=LINE)
 
 
 def _off() -> JSONResponse:

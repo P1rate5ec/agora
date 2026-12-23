@@ -10,6 +10,7 @@ from agora.core.auth import Principal, get_principal, require_human, require_mem
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.core.models import User
+from agora.fieldlimits import CODE, ITEMS, Text
 
 from . import deadends, interactions, paging, reconnect, service, userposts
 from . import media as media_mod
@@ -141,7 +142,7 @@ def unlike(status_id: str, db: Session = Depends(get_db), p: Principal = Depends
 
 
 class RepostIn(BaseModel):
-    visibility: Literal["public", "unlisted", "private"] = "public"
+    visibility: Literal['public', 'unlisted', 'private'] = Field("public", max_length=CODE)
 
 
 @router.post("/posts/{status_id}/repost")
@@ -202,7 +203,7 @@ async def upload_media(file: UploadFile = File(...), alt: str = Form(""), db: Se
 
 class SummaryIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
-    visibility: Literal["public", "unlisted"] = "public"
+    visibility: Literal['public', 'unlisted'] = Field("public", max_length=CODE)
 
 
 @router.post("/groups/{group_id}/share-summary")
@@ -214,14 +215,14 @@ def share_summary(group_id: str, body: SummaryIn, db: Session = Depends(get_db),
 class DeadEndIn(BaseModel):
     title: str = Field(min_length=1, max_length=300)
     body: str = Field(default="", max_length=10000)
-    methods: list[str] = []
+    methods: list[Text] = Field([], max_length=ITEMS)
     visibility: Literal["private", "public"] = "private"
 
 
 class DeadEndPatch(BaseModel):
     title: str | None = Field(default=None, min_length=1, max_length=300)
     body: str | None = Field(default=None, max_length=10000)
-    methods: list[str] | None = None
+    methods: list[Text] | None = Field(None, max_length=ITEMS)
     visibility: Literal["private", "public"] | None = None
 
 

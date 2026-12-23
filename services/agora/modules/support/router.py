@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, require_moderator
 from agora.core.db import get_db
+from agora.fieldlimits import CODE
 from agora.modules.account.api import MemberHuman
 from agora.modules.staffaudit import api as staffaudit
 
@@ -36,7 +37,7 @@ class SignedOutIn(BaseModel):
     email: str = Field(max_length=254)
     subject: str = Field(min_length=3, max_length=200)
     body: str = Field(min_length=10, max_length=5000)
-    category: str = "account"
+    category: str = Field("account", max_length=CODE)
 
     @field_validator("email")
     @classmethod

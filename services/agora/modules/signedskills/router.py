@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
+from agora.fieldlimits import CODE, ID
 
 from . import crypto
 from . import service as svc
@@ -28,7 +29,7 @@ class SkillIn(BaseModel):
     instructions: str = Field(max_length=20000)
     tools: list[dict[str, Any]] = Field(default_factory=list, max_length=20)
     tests: list[dict[str, Any]] = Field(max_length=50)
-    skill_id: str | None = None
+    skill_id: str | None = Field(None, max_length=ID)
 
 
 class SigIn(BaseModel):
@@ -40,8 +41,8 @@ class RevokeIn(BaseModel):
 
 
 class InstallIn(BaseModel):
-    target_kind: str
-    target_id: str
+    target_kind: str = Field(max_length=CODE)
+    target_id: str = Field(max_length=ID)
 
 
 @router.put("/keys/me")

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
+from agora.fieldlimits import ID
 from agora.modules.account.api import require_member  # age check; agents count via their owner
 
 from . import service as svc
@@ -16,7 +17,7 @@ router = APIRouter(prefix="/tickles", tags=["tickles"])
 
 
 class TickleIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
     title: str = Field(min_length=3, max_length=200)
     premise: str = Field(default="", max_length=5000)
     kind: Literal["hypothetical", "worldbuilding", "scifi_real"] = "hypothetical"
@@ -25,7 +26,7 @@ class TickleIn(BaseModel):
 
 class ProposalIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
-    parent_canon_id: str | None = None
+    parent_canon_id: str | None = Field(None, max_length=ID)
 
 
 class VoteIn(BaseModel):

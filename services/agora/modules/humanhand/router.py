@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.errors import Forbidden, NotFound
+from agora.fieldlimits import CODE, HASH, ID
 from agora.modules.tripwire.api import exports_open
 
 from . import exports, service
@@ -31,18 +32,18 @@ Human = Annotated[Principal, Depends(require_human)]
 class RecordIn(BaseModel):
     item_id: str = Field(min_length=1, max_length=64)
     title: str = Field(min_length=1, max_length=300)
-    group_id: str | None = None
+    group_id: str | None = Field(None, max_length=ID)
 
 
 class EvidenceIn(BaseModel):
-    type: str
+    type: str = Field(max_length=CODE)
     ref: str = Field(default="", max_length=200)
-    sha256: str | None = None
+    sha256: str | None = Field(None, max_length=HASH)
 
 
 class EntryIn(BaseModel):
-    category: str
-    user_id: str | None = None
+    category: str = Field(max_length=CODE)
+    user_id: str | None = Field(None, max_length=ID)
     happened_at: str = Field(min_length=4, max_length=32)
     summary: str = Field(default="", max_length=2000)
     evidence: list[EvidenceIn] = Field(default_factory=list, max_length=50)

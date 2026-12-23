@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human
 from agora.core.db import get_db
 from agora.core.groups import groups_of
+from agora.fieldlimits import CODE, ID, ITEMS, LINE, NAME, TEXT
 
 from . import service
 from .models import Engagement, Lab, LabStaff
@@ -24,38 +25,38 @@ class LabIn(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     field: str = Field(min_length=1, max_length=80)
     capacity: int = 3
-    description: str = ""
+    description: str = Field("", max_length=TEXT)
 
 
 class StaffIn(BaseModel):
-    user_id: str
-    title: str = "expert"
+    user_id: str = Field(max_length=ID)
+    title: str = Field("expert", max_length=NAME)
 
 
 class RequestIn(BaseModel):
-    group_id: str
+    group_id: str = Field(max_length=ID)
     goal: str = Field(min_length=1, max_length=4000)
     base_model: str = Field(min_length=1, max_length=200)
-    training_location: str = "group_workspace"
+    training_location: str = Field("group_workspace", max_length=TEXT)
 
 
 class ScopeIn(BaseModel):
-    milestones: list[dict] = Field(default_factory=list)
-    acceptance_exam_id: str
+    milestones: list[dict] = Field(default_factory=list, max_length=ITEMS)
+    acceptance_exam_id: str = Field(max_length=ID)
     acceptance_threshold: float
     price_minor: int = 0
-    currency: str = "USD"
+    currency: str = Field("USD", max_length=CODE)
 
 
 class SourceIn(BaseModel):
     descriptor: dict
-    licence: str
-    consent_basis: str
+    licence: str = Field(max_length=CODE)
+    consent_basis: str = Field(max_length=TEXT)
     sha256: str | None = Field(default=None, min_length=64, max_length=64)
 
 
 class CardIn(BaseModel):
-    kind: str
+    kind: str = Field(max_length=CODE)
     content: dict
 
 
@@ -64,12 +65,12 @@ class JobIn(BaseModel):
 
 
 class EvalIn(BaseModel):
-    run_id: str
+    run_id: str = Field(max_length=ID)
 
 
 class HandoverIn(BaseModel):
     weights_sha256: str = Field(min_length=64, max_length=64)
-    note: str = ""
+    note: str = Field("", max_length=LINE)
 
 
 def _lab(lab: Lab, db: Session) -> dict:

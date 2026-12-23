@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import ID
 
 from . import service
 from .models import ConnectRequest, Interview
@@ -18,7 +19,7 @@ router = APIRouter(prefix="/requests", tags=["requests"])
 
 
 class RequestIn(BaseModel):
-    to_user_id: str
+    to_user_id: str = Field(max_length=ID)
     note: str = Field(default="", max_length=600)
     proposed_time: datetime | None = None
 
@@ -29,8 +30,8 @@ class RateIn(BaseModel):
 
 
 class GroupInterviewIn(BaseModel):
-    group_id: str
-    newcomer_id: str
+    group_id: str = Field(max_length=ID)
+    newcomer_id: str = Field(max_length=ID)
 
 
 class DeclineIn(BaseModel):

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_admin, require_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
+from agora.fieldlimits import CODE, ITEMS, NAME, TEXT, Text
 
 from . import service
 from .models import FVModel, Question
@@ -22,10 +23,10 @@ Admin = Annotated[Principal, Depends(require_admin)]
 
 
 class ModelIn(BaseModel):
-    label: str
-    vendor: str
-    vendor_domains: list[str] = Field(default_factory=list)
-    provider: str = "fake"
+    label: str = Field(max_length=NAME)
+    vendor: str = Field(max_length=TEXT)
+    vendor_domains: list[Text] = Field(default_factory=list, max_length=ITEMS)
+    provider: str = Field("fake", max_length=CODE)
     zero_retention: bool = False
 
 
@@ -33,7 +34,7 @@ class QuestionIn(BaseModel):
     field: str = Field(min_length=1, max_length=80)
     text: str = Field(min_length=1, max_length=8000)
     is_gold: bool = False
-    decoy: str = ""
+    decoy: str = Field("", max_length=TEXT)
 
 
 class ConflictIn(BaseModel):
@@ -41,7 +42,7 @@ class ConflictIn(BaseModel):
 
 
 class VoteIn(BaseModel):
-    choice: str
+    choice: str = Field(max_length=TEXT)
 
 
 @router.get("/me")

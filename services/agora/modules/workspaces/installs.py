@@ -19,6 +19,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field
 
+from agora.fieldlimits import ITEMS, Text
+
 INSTALL_SCRIPTS = (("agora-install", "/usr/local/sbin/agora-install", "0755"),
                    ("lib/methods.sh", "/usr/local/lib/agora-install/methods.sh", "0644"),
                    ("lib/licence.sh", "/usr/local/lib/agora-install/licence.sh", "0644"))
@@ -30,11 +32,11 @@ MAX_BUNDLES, MAX_TOOLS, MAX_FIELDS = 30, 200, 20
 
 class InstallsIn(BaseModel):
     """Tool bundles to install at first boot (from GET /workspaces/catalog `installs`). All optional."""
-    fields: list[str] = Field(default=[], description="The group's fields; agora-install shows their bundles")
-    bundles: list[str] = Field(default=[], description="Bundle ids (or 'recommended'); installs their listed tools")
-    tools: list[str] = Field(default=[], description="Optional tools of the chosen bundles, ticked explicitly")
+    fields: list[Text] = Field(default=[], description="The group's fields; agora-install shows their bundles", max_length=ITEMS)
+    bundles: list[Text] = Field(default=[], description="Bundle ids (or 'recommended'); installs their listed tools", max_length=ITEMS)
+    tools: list[Text] = Field(default=[], description='Optional tools of the chosen bundles, ticked explicitly', max_length=ITEMS)
     with_optional: bool = Field(default=False, description="Install every optional tool of the chosen bundles")
-    tiers: list[str] = Field(default=["open"], description="Licence tiers allowed (default open source only)")
+    tiers: list[Text] = Field(default=['open'], description='Licence tiers allowed (default open source only)', max_length=ITEMS)
 
     def selection(self) -> dict:
         return self.model_dump(include=set(InstallsIn.model_fields))

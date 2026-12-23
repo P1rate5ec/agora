@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
+from agora.fieldlimits import CODE, ID
 from agora.modules.tripwire.api import exports_open
 
 from . import service as svc
@@ -17,9 +18,9 @@ router = APIRouter(prefix="/assists", tags=["assists"])
 
 
 class GiveIn(BaseModel):
-    receiver_id: str
+    receiver_id: str = Field(max_length=ID)
     text: str = Field(max_length=2000)
-    context_kind: str | None = None
+    context_kind: str | None = Field(None, max_length=CODE)
     context_id: str | None = Field(default=None, max_length=200)
     link: str | None = Field(default=None, max_length=500)
 

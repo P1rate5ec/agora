@@ -12,6 +12,7 @@ from agora.core.auth import Principal, get_principal, require_human, require_mem
 from agora.core.db import get_db
 from agora.core.errors import NotFound
 from agora.core.models import Group
+from agora.fieldlimits import CODE, ID, TEXT
 
 from . import discovery, origin
 from . import service as svc
@@ -25,7 +26,7 @@ class GroupIn(BaseModel):
     name: str = Field(min_length=1, max_length=200)
     description: str = Field(default="", max_length=2000)
     kind: str = Field(default="study", max_length=32)
-    ai_policy: str = "humans_only"
+    ai_policy: str = Field("humans_only", max_length=TEXT)
     confirm_post: bool = False  # same separate opt-in as PUT /{id}/ai-policy
     member_ids: list[str] = Field(default_factory=list, max_length=49)
     max_members: int | None = None
@@ -40,7 +41,7 @@ class GroupPatch(BaseModel):
 
 
 class UserRef(BaseModel):
-    user_id: str
+    user_id: str = Field(max_length=ID)
 
 
 class NoteIn(BaseModel):
@@ -48,11 +49,11 @@ class NoteIn(BaseModel):
 
 
 class RoleIn(BaseModel):
-    role: str
+    role: str = Field(max_length=CODE)
 
 
 class PolicyIn(BaseModel):
-    ai_policy: str
+    ai_policy: str = Field(max_length=TEXT)
     # AI posting is a separate, explicit opt-in on top of AI reading.
     confirm_post: bool = False
 
