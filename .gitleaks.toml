@@ -41,4 +41,6 @@ regexes = [
   '''^[0-9A-F]{40}"$''',
   # Reviewed 2026-12-12: a variable assignment, not a key
   '''token, claimed_until=now''',
+  # Reviewed 2026-12-23: the made-up group link token of the phone app's tests (its signature decodes to "fakesignature")
+  '''abc123\.ZmFrZXNpZ25hdHVyZTEyMzQ1Ng''',
 ]
