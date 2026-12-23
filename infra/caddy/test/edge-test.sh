@@ -69,13 +69,15 @@ denied() {
 }
 for _ in $(seq 1 60); do [ "$(from "$V" -o /dev/null -w '%{http_code}' "https://$H/ready")" = 200 ] && break; sleep 1; done
 
-# The visit answers 502 (nothing runs behind it); ask again until this Caddy is up and has logged one.
+# The visit answers 502 (nothing runs behind it); ask again until this Caddy is up and has logged one. The log is read
+# inside the container: Caddy keeps it readable by its own user only.
+visited() { docker exec "$roller" grep -q '"status":502' /data/logs/access.log 2>/dev/null; }
 for _ in $(seq 1 30); do
   docker exec "$roller" wget -q --no-check-certificate -O /dev/null https://app.agora.localhost/ 2>/dev/null
-  grep -q '"status":502' "$work/logs/access.log" 2>/dev/null && break
+  visited && break
   sleep 1
 done
-is "the retention check's Caddy logged a visit" "$(grep -c '"status":502' "$work/logs/access.log")" 1
+is "the retention check's Caddy logged a visit" "$(visited && echo yes)" yes
 
 echo "== sign-in works, and Keycloak sees the right visitor"
 for step in "GET $R/protocol/openid-connect/auth?client_id=agora-web" "GET $FORM?execution=1" "POST $FORM?execution=1" \
@@ -168,8 +170,13 @@ done
 
 echo "== access log retention"
 until [ "$(date -u +%H:%M)" = "$midnight" ] || [ "$(date -u -d '-1 minute' +%H:%M)" = "$midnight" ]; do sleep 1; done
-for _ in $(seq 1 15); do [ -e "$work/logs/access-2026-01-01T00-00-00.000-time.log.gz" ] || break; sleep 1; done
-is "Caddy rolls at midnight without a visitor" "$(find "$work/logs" -name 'access-*-time.log*' ! -name '*2026-01-01*' | wc -l)/$(stat -c %s "$work/logs/access.log")" 1/0
+# How many rolled files, and the size of the current one. While Caddy compresses the rolled file there are two of it.
+rolled() { echo "$(find "$work/logs" -name 'access-*-time.log*' ! -name '*2026-01-01*' | wc -l)/$(stat -c %s "$work/logs/access.log")"; }
+for _ in $(seq 1 20); do
+  [ "$(rolled)" = 1/0 ] && [ ! -e "$work/logs/access-2026-01-01T00-00-00.000-time.log.gz" ] && break
+  sleep 1
+done
+is "Caddy rolls at midnight without a visitor" "$(rolled)" 1/0
 is "and deletes what is too old" "$(find "$work/logs" -name '*2026-01-01*' | wc -l)" 0
 
 echo
