@@ -1,4 +1,4 @@
-"""The network ranker (AGORA_MATCHING_RANKER=network): off by default; shared co-authors bring their own
+"""The network ranker (the default; AGORA_MATCHING_RANKER=classic turns it off): shared co-authors bring their own
 candidates and are weighted by rarity; overlapping peer goals fit; every hard rule of the classic path still holds."""
 from __future__ import annotations
 
@@ -44,8 +44,10 @@ def _ids(db, user, limit: int = 10) -> list[str]:
     return [c["user_id"] for c in service.suggestions(db, user.id, limit=limit)]
 
 
-def test_off_by_default_and_classic_cards_have_no_shelf(db, make_user, world, monkeypatch):
+def test_on_by_default_and_classic_cards_have_no_shelf(db, make_user, world, monkeypatch):
     monkeypatch.delenv(network.MODE_ENV, raising=False)
+    assert network.enabled()
+    monkeypatch.setenv(network.MODE_ENV, "classic")
     a = _member(db, make_user, world, "Ana", PHYSICIST)
     b = _member(db, make_user, world, "Ben", BIOLOGIST)
     _refresh(db, a, b)
@@ -63,7 +65,7 @@ def test_shared_co_author_brings_in_someone_the_vector_pool_never_reaches(db, ma
     _refresh(db, a, twin, eco)
     cards = service.suggestions(db, a.id, limit=2)
     assert [(c["user_id"], c["shelf"]) for c in cards] == [(eco.id, "periphery_contact"), (twin.id, "same_shelf")]
-    monkeypatch.delenv(network.MODE_ENV)
+    monkeypatch.setenv(network.MODE_ENV, "classic")
     monkeypatch.setattr(service, "POOL_FACTOR", 0)
     monkeypatch.setattr(service, "MAX_POOL", 1)
     assert _ids(db, a, limit=1) == [twin.id]  # classic: the economist never enters the scored pool
@@ -94,7 +96,7 @@ def test_co_authors_come_from_every_verified_work_not_only_the_newest_thirty(db,
     a = _member(db, make_user, world, "Ana", PHYSICIST, works)
     _refresh(db, a)
     assert "old-friend" in get_fingerprint(db, a.id).coauthors
-    monkeypatch.delenv(network.MODE_ENV)
+    monkeypatch.setenv(network.MODE_ENV, "classic")
     _refresh(db, a)
     assert "old-friend" not in get_fingerprint(db, a.id).coauthors  # classic mode is unchanged
 

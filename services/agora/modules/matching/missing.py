@@ -1,5 +1,5 @@
 """The Missing Volume shelf: people who have what the viewer is looking for, or who are looking for what the viewer
-has. OFF unless `AGORA_MATCHING_MISSING_VOLUME=on` (network mode only).
+has. On by default, network ranker only; `AGORA_MATCHING_MISSING_VOLUME=off` turns it off.
 
 The two shelves of the network ranker find people who are close (same words, shared co-authors). A good
 collaborator is often not close: the experimentalist who needs a statistician. This shelf pairs an offer with a
@@ -30,11 +30,11 @@ ranking (network.py), so this shelf does not reach them yet.
 """
 from __future__ import annotations
 
-import os
 from collections.abc import Callable
 
 from agora.core.embeddings import tokenize
 
+from . import switches
 from .answers import IMPORTANCE_WEIGHT, NOTHING, Given
 from .models import Fingerprint
 
@@ -44,7 +44,7 @@ SHELF = "missing_volume"
 
 
 def enabled() -> bool:
-    return os.environ.get(MV_ENV, "off").strip().lower() in {"on", "1", "true", "yes"}
+    return switches.on(MV_ENV, default=True)
 
 
 def offers_of(fp: Fingerprint, ans: Given = NOTHING) -> list[str]:

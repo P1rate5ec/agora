@@ -49,6 +49,7 @@ let staffAppeals = freshAppeals();
 let groupInterviews: { id: string; kind: string; conversation_id: string | null; jitsi_url: string; status: string; group_id: string;
   newcomer_id: string; decision: string | null; other_display_name: null }[] = [];
 let savedMock: Fixtures["suggestions"] = [];
+let matchChoice = { recognised: true, shown: true };
 let handledMock: Record<string, { s: Fixtures["suggestions"][number]; kind: "save" | "skip" }> = {};
 export function resetMock(): void {
   db = initDb();
@@ -56,6 +57,7 @@ export function resetMock(): void {
   groupInterviews = [];
   savedMock = [];
   handledMock = {};
+  matchChoice = { recognised: true, shown: true };
   resetGeneric();
   resetFeedSocial();
   resetNotifyprefs();
@@ -151,7 +153,16 @@ const routes: [string, RegExp, Handler][] = [
   ["GET", /^\/matching\/saved$/, () => ({ items: savedMock })],
   ["GET", /^\/matching\/colleagues$/, () => ({ items: [] })],  // network ranker only: empty in the mock, as by default
   ["GET", /^\/matching\/answers$/, () => ({ enabled: false })],  // the matching questions are off by default
-  ["GET", /^\/matching\/recognition$/, () => ({ enabled: false })],  // the opt-out is not offered by default
+  ["GET", /^\/matching\/recognition$/, () => ({ enabled: true, recognised: matchChoice.recognised })],
+  ["PUT", /^\/matching\/recognition$/, (_m, b) => {
+    matchChoice.recognised = (b as { recognised: boolean }).recognised;
+    return { enabled: true, recognised: matchChoice.recognised };
+  }],
+  ["GET", /^\/matching\/overlap$/, () => ({ enabled: true, shown: matchChoice.shown })],
+  ["PUT", /^\/matching\/overlap$/, (_m, b) => {
+    matchChoice.shown = (b as { shown: boolean }).shown;
+    return { enabled: true, shown: matchChoice.shown };
+  }],
   ["GET", /^\/matching\/new-fit$/, () => ({ enabled: false })],  // the notice is not offered by default
   ["GET", /^\/matching\/empty-state$/, (_m, _b, q) => mockEmptyState(q.lang === "fr" ? "fr" : "en", db.suggestions.length > 0,
     Object.values(handledMock).filter((h) => h.kind === "skip").length)],

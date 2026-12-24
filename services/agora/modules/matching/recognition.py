@@ -17,12 +17,10 @@ They are not hidden from their co-authors' suggestions: on a small server a gap 
 surely than an ordinary text match does. What this cannot hide: their works still shape the text similarity (as for
 everybody), so someone who wrote the same papers will tend to see them as similar.
 
-Switch: `AGORA_MATCHING_RECOGNITION=on` offers the setting to members (OFF by default). A stored opt-out is honoured
+The setting is offered to members unless `AGORA_MATCHING_RECOGNITION=off`. A stored opt-out is honoured
 whatever the switch says, and the member can always undo it.
 """
 from __future__ import annotations
-
-import os
 
 from pydantic import BaseModel
 from sqlalchemy import delete, or_, select, update
@@ -30,6 +28,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.errors import NotFound
 
+from . import switches
 from .models import CoauthorKey, Fingerprint, Outcome, Recognition
 
 RECOGNITION_ENV = "AGORA_MATCHING_RECOGNITION"
@@ -40,7 +39,7 @@ class CoauthorRecognitionIn(BaseModel):
 
 
 def enabled() -> bool:
-    return os.environ.get(RECOGNITION_ENV, "off").strip().lower() in {"on", "1", "true", "yes"}
+    return switches.on(RECOGNITION_ENV, default=True)
 
 
 def opted_out_ids(db: Session) -> set[str]:

@@ -1,5 +1,4 @@
-"""Pieces around the network ranker, each behind its own switch (all off by default): the co-author index table,
-both-direction scoring, the exposure cap, and the "people you already publish with" list."""
+"""Pieces around the network ranker, each behind its own switch: the co-author index table, both-direction scoring, the exposure cap, and the "people you already publish with" list."""
 from __future__ import annotations
 
 import pytest
@@ -42,8 +41,9 @@ def test_index_gives_the_same_answers_as_the_scan(db, make_user, world, on, monk
         own = network.identity_keys(db, viewer.id, viewer.orcid)
         for excluded in ({viewer.id}, {viewer.id, people[2].id}):
             assert coauthor_index.candidates(db, fp, excluded, own) == network.network_candidates(db, fp, excluded, own)
+    monkeypatch.setenv(coauthor_index.READ_ENV, "off")
     scan = [service.suggestions(db, p.id) for p in people]
-    monkeypatch.setenv(coauthor_index.READ_ENV, "on")
+    monkeypatch.delenv(coauthor_index.READ_ENV)
     assert coauthor_index.enabled()
     assert [service.suggestions(db, p.id) for p in people] == scan
 
@@ -70,10 +70,11 @@ def test_index_follows_the_fingerprint_and_can_be_rebuilt(db, make_user, world, 
     assert rows(col.id) == []
 
 
-def test_index_is_not_read_unless_switched_on(db, make_user, world, on, monkeypatch):
+def test_index_is_not_read_when_switched_off(db, make_user, world, on, monkeypatch):
     people = _village(db, make_user, world)
     db.query(CoauthorKey).delete()  # as on a server whose fingerprints are older than the table
     db.commit()
+    monkeypatch.setenv(coauthor_index.READ_ENV, "off")
     assert not coauthor_index.enabled()
     assert people[2].id in _ids(db, people[0])  # the scan still finds the shared co-authors
 
@@ -154,6 +155,7 @@ def test_network_view_ranks_a_hub_below_a_person_with_few_links(db, make_user, w
     _refresh(db, ana, hub, quiet, *crowd)
     aa, _, _ = network.network_candidates(db, get_fingerprint(db, ana.id), {ana.id})
     assert aa[hub.id] == aa[quiet.id]  # the same shared co-author: equal for the viewer
+    monkeypatch.setenv(coauthor_index.READ_ENV, "off")
     assert mutual.network_view(db, aa, [hub.id, quiet.id]) == {}  # needs the index
     monkeypatch.setenv(coauthor_index.READ_ENV, "on")
     mass = coauthor_index.hub_mass(db, [hub.id, quiet.id])
@@ -240,7 +242,7 @@ def test_colleagues_list_is_empty_in_classic_mode_and_without_identity(client, d
     monkeypatch.setattr("agora.modules.matching.deps.own_author_keys", lambda db, uid: None)
     assert colleagues.cards(db, ana.id) == []  # integrations not answering: identity unknown, fail safe
     monkeypatch.undo()
-    monkeypatch.delenv(network.MODE_ENV, raising=False)
+    monkeypatch.setenv(network.MODE_ENV, "classic")
     assert client.get("/v1/matching/colleagues", headers=auth(ana)).json() == {"items": []}
     assert client.get("/v1/matching/colleagues").status_code == 401
 
@@ -286,15 +288,16 @@ def _lab(db, make_user, world, n_fill: int = 6):
     return ana, sta, mo, fill
 
 
-def test_missing_volume_is_off_by_default_and_then_takes_the_third_place(db, make_user, world, on, monkeypatch):
+def test_missing_volume_takes_the_third_place_unless_switched_off(db, make_user, world, on, monkeypatch):
     from agora.modules.matching import missing
 
     ana, sta, mo, _ = _lab(db, make_user, world)
     assert get_fingerprint(db, ana.id).needs  # open questions reach the fingerprint
+    monkeypatch.setenv(missing.MV_ENV, "off")
     before = service.suggestions(db, ana.id, limit=5)
     assert not missing.enabled() and all(c["shelf"] != "missing_volume" for c in before)
     assert sta.id not in [c["user_id"] for c in before[:3]]  # far in wording: not near the top by text
-    monkeypatch.setenv(missing.MV_ENV, "on")
+    monkeypatch.delenv(missing.MV_ENV)
     after = service.suggestions(db, ana.id, limit=5)
     assert (after[2]["user_id"], after[2]["shelf"]) == (sta.id, "missing_volume")
     assert "bayesian hierarchical model, which you asked about" in after[2]["why"]
@@ -338,10 +341,10 @@ def test_place_gives_every_fifth_place_and_never_repeats():
     assert [u for u, _ in missing.place([], ["m1"], 3, lambda u: True)] == ["m1"]
 
 
-def test_evidence_is_off_by_default_and_lists_only_what_the_viewer_may_see(db, make_user, world, monkeypatch):
+def test_evidence_can_be_switched_off_and_lists_only_what_the_viewer_may_see(db, make_user, world, monkeypatch):
     from agora.modules.matching import evidence
 
-    monkeypatch.delenv(network.MODE_ENV, raising=False)
+    monkeypatch.setenv(network.MODE_ENV, "classic")
     ana = _member(db, make_user, world, "Ana", PHYSICIST | {"methods": [*PHYSICIST["methods"], "optical tweezers"],
                                                           "open_questions": ["Who can fit a bayesian hierarchical model?"]},
                   [_work("p1", "ana", "x1", "x2")])
@@ -349,8 +352,9 @@ def test_evidence_is_off_by_default_and_lists_only_what_the_viewer_may_see(db, m
                                                            "open_questions": ["Looking for optical tweezers time"]},
                   [_work("p2", "bio", "x1", "x2")])
     _refresh(db, ana, bio)
+    monkeypatch.setenv(evidence.EVIDENCE_ENV, "off")
     assert "evidence" not in service.suggestions(db, ana.id)[0]
-    monkeypatch.setenv(evidence.EVIDENCE_ENV, "on")
+    monkeypatch.delenv(evidence.EVIDENCE_ENV)
     items = service.suggestions(db, ana.id)[0]["evidence"]
     kinds = [i["kind"] for i in items]
     assert kinds == ["coauthors", "methods", "offers", "wants"] and len(items) <= evidence.MAX_ITEMS

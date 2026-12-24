@@ -13,7 +13,8 @@ afterEach(() => { vi.restoreAllMocks(); clearToasts(); });
 const card = () => render(<><Toaster /><RecognitionCard /></>);
 const NAME = "Let my co-authors recognise me";
 
-it("is not there while the server does not offer the setting (the default)", async () => {
+it("is not there when the server does not offer the setting", async () => {
+  vi.spyOn(matching, "recognition").mockResolvedValue({ enabled: false });
   card();
   await act(async () => {});
   expect(screen.queryByRole("heading", { name: "Recognised by co-authors" })).toBeNull();

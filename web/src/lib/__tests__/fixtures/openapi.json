@@ -4555,21 +4555,6 @@
     "title": "OrgPatch",
     "type": "object"
    },
-   "OverlapIn": {
-    "properties": {
-     "existing_work": {
-      "maxLength": 20000,
-      "minLength": 1,
-      "title": "Existing Work",
-      "type": "string"
-     }
-    },
-    "required": [
-     "existing_work"
-    ],
-    "title": "OverlapIn",
-    "type": "object"
-   },
    "OwnerIn": {
     "properties": {
      "basis": {
@@ -9679,6 +9664,21 @@
     "title": "InterestIn",
     "type": "object"
    },
+   "agora__modules__ideamarket__router__OverlapIn": {
+    "properties": {
+     "existing_work": {
+      "maxLength": 20000,
+      "minLength": 1,
+      "title": "Existing Work",
+      "type": "string"
+     }
+    },
+    "required": [
+     "existing_work"
+    ],
+    "title": "OverlapIn",
+    "type": "object"
+   },
    "agora__modules__ifwevanish__router__DepositIn": {
     "properties": {
      "arbiter_id": {
@@ -10364,6 +10364,19 @@
      "deviations"
     ],
     "title": "SubmitIn",
+    "type": "object"
+   },
+   "agora__modules__matching__overlap__OverlapIn": {
+    "properties": {
+     "shown": {
+      "title": "Shown",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "shown"
+    ],
+    "title": "OverlapIn",
     "type": "object"
    },
    "agora__modules__missingpiece__router__AnswerIn": {
@@ -42992,7 +43005,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/OverlapIn"
+        "$ref": "#/components/schemas/agora__modules__ideamarket__router__OverlapIn"
        }
       }
      },
@@ -50311,6 +50324,117 @@
      }
     },
     "summary": "Put New Fit",
+    "tags": [
+     "matching"
+    ]
+   }
+  },
+  "/v1/matching/overlap": {
+   "get": {
+    "description": "The member's own choice: may match cards name what they and the reader both list (overlap.py).",
+    "operationId": "get_overlap_v1_matching_overlap_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Overlap V1 Matching Overlap Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Overlap",
+    "tags": [
+     "matching"
+    ]
+   },
+   "put": {
+    "operationId": "put_overlap_v1_matching_overlap_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__matching__overlap__OverlapIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Put Overlap V1 Matching Overlap Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Overlap",
     "tags": [
      "matching"
     ]

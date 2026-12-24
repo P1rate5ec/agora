@@ -16,8 +16,9 @@ from .models import Fingerprint
 
 MAX_WORKS = 30
 MAX_KEYWORDS = 20
-INDEX_VERSION = 4  # 2: audit N4 (no private fields, public_vector); 3: own author key left out of coauthors;
+INDEX_VERSION = 5  # 2: audit N4 (no private fields, public_vector); 3: own author key left out of coauthors;
 # 4: unverified works feed the vector only (no co-authors, topics, fields or keywords from them).
+# 5: the network ranker is the default, so co-authors come from every verified work.
 # Older rows are rebuilt by api.reindex_stale.
 
 

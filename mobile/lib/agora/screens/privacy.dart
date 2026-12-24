@@ -84,6 +84,7 @@ class _SwitchesState extends State<_Switches> {
       ...some(const ['appear_in_search', 'discoverable_by_email', 'search_engine_indexing']),
       const SectionTitle('Your activity'),
       ...some(const ['show_online_status', 'read_receipts']),
+      const OverlapSection(),
       const RecognitionSection(),
       const SectionTitle('Your profile'),
       ListTile(key: const Key('privacy-fields'), title: const Text('Who sees each field'),

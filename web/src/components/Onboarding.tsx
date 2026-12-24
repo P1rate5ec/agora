@@ -18,6 +18,7 @@ import { invalidate } from "@/lib/queryCache";
 import { matching } from "@/lib/api/matching";
 import { useQuery } from "@/lib/useApi";
 import { MatchAnswersFields, answersPayload, useAnswersDraft } from "./MatchAnswersFields";
+import { OverlapCard } from "./privacy/OverlapCard";
 import { RecognitionCard } from "./privacy/RecognitionCard";
 import { useT, type MessageKey } from "@/lib/i18n";
 import "@/styles/profile.css";
@@ -267,6 +268,7 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
                   </fieldset>
                 </Q>
                 <VisibilityPreview visibility={draft.visibility} />
+                <OverlapCard />
                 <RecognitionCard />
                 <VerifiedImportCard />
                 <UnverifiedImportCard />

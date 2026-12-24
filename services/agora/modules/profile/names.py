@@ -17,14 +17,18 @@ from sqlalchemy.orm import Session
 from agora.core.models import User
 
 from .models import Profile
-from .service import CONTENT_FIELDS, DEFAULT_VISIBILITY, LEVELS, MINOR_DEFAULT_VISIBILITY
+from .service import CONTENT_FIELDS, DEFAULT_VISIBILITY, LEVELS, MINOR_DEFAULT_VISIBILITY, taxonomy
 
 log = logging.getLogger("agora.profile")
 
 
-def _level(row: Profile, owner: User, field: str) -> str:
+def _minor(owner: User) -> bool:
     # Shown accounts passed the age check for the current minimum; a 13-17 one is checked but not adult-confirmed.
-    minor = (not owner.is_agent) and not owner.adult_confirmed and owner.age_checked
+    return (not owner.is_agent) and not owner.adult_confirmed and owner.age_checked
+
+
+def _level(row: Profile, owner: User, field: str) -> str:
+    minor = _minor(owner)
     lvl = (row.visibility or {}).get(field) or (MINOR_DEFAULT_VISIBILITY if minor else DEFAULT_VISIBILITY).get(field, "private")
     return lvl if lvl in LEVELS else "private"
 
@@ -99,3 +103,12 @@ def visible_names(db: Session, user_ids: Iterable[str], viewer_id: str) -> dict[
     """{user_id: name} for the ids (other than the viewer) the viewer may see; the others are left out."""
     ids = {u for u in user_ids if u and u != viewer_id}
     return {uid: c["display_name"] for uid, c in visible_cards(db, ids, viewer_id).items()}
+
+
+def listed_for_matches(db: Session, user_ids: Iterable[str], fields: tuple[str, ...]) -> dict[str, dict[str, Any]]:
+    """profile.api.listed_for_matches."""
+    standard = {f: {str(x).lower() for x in taxonomy().get(f, [])} for f in fields}
+    rows = db.execute(select(Profile, User).join(User, User.id == Profile.user_id).where(Profile.user_id.in_(set(user_ids))))
+    return {row.user_id: {f: [x for x in (getattr(row, f) or []) if " ".join(str(x).lower().split()) in standard[f]]
+                          for f in fields if _level(row, owner, f) in ("public", "matches")}
+            for row, owner in rows if owner.status == "active" and owner.adult_confirmed}

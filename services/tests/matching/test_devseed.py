@@ -138,7 +138,7 @@ def test_classic_ranker_still_works_on_the_seeded_community(db, client, make_use
     users, names = _accounts(make_user)
     devseed.apply(db, names, allowed)
     db.commit()
-    monkeypatch.delenv(network.MODE_ENV, raising=False)
+    monkeypatch.setenv(network.MODE_ENV, "classic")
     items = _suggest(client, users[0])
     assert items and all("shelf" not in i for i in items)
     assert {i["user_id"] for i in items} <= {u.id for u in users[1:]}

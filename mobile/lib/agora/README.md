@@ -59,7 +59,7 @@ Tests: `flutter test test/agora` (from `mobile/`). Analyzer: `flutter analyze li
 
 - account: `GET /account/me`, `POST /account/confirm-age`, `POST /account/export`, `DELETE /account/me`
 - profile: `GET /profile/taxonomy`, `GET|PATCH /profile/me`, `GET|PUT /profile/onboarding`, `POST /profile/onboarding/finish|later`, `GET /profile/{user_id}`
-- matching: `GET /matching/suggestions?limit=`, `POST /matching/suggestions/{id}/save|skip`, `GET /matching/saved`; optional, shown only when the server offers them (`api/matching.dart`): `GET /matching/colleagues`, `GET|PUT /matching/answers`, `GET|PUT /matching/recognition`
+- matching: `GET /matching/suggestions?limit=`, `POST /matching/suggestions/{id}/save|skip`, `GET /matching/saved`; optional, shown only when the server offers them (`api/matching.dart`): `GET /matching/colleagues`, `GET|PUT /matching/answers`, `GET|PUT /matching/overlap`, `GET|PUT /matching/recognition`
 - feed extras: `POST|DELETE /feed/posts/{id}/feedback`, `GET /feed/suggestions`, `GET /feed/following`
 - requests: `POST /requests`, `GET /requests/incoming|outgoing|connections`, `POST /requests/{id}/accept|decline|withdraw`,
   `POST /requests/interviews/{id}/rate`

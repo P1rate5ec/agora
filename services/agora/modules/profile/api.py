@@ -59,6 +59,16 @@ def visible_cards(db: Session, user_ids: list[str] | set[str], viewer_id: str,
     return names.visible_cards(db, user_ids, viewer_id, fields)
 
 
+def listed_for_matches(db: Session, user_ids: list[str] | set[str], fields: tuple[str, ...]) -> dict[str, dict[str, Any]]:
+    """{user_id: {field: items}}: of `fields`, those each adult keeps at the level "public" or "matches", and of those
+    only items from Agora's own list (`GET /profile/taxonomy`), never words a member typed themselves. For the match
+    card's "you both list" (matching/overlap.py), which names only items the reader lists too. Younger members and
+    people without a profile are left out. The caller checks blocks and who may be shown at all."""
+    from . import names
+
+    return names.listed_for_matches(db, user_ids, fields)
+
+
 def viewer_follows(db: Session, viewer_id: str, user_ids: list[str]) -> dict[str, bool]:
     """{user_id: bool} "does the viewer follow them on the feed", one engine read for the whole batch (<= 100 ids)."""
     from . import follows

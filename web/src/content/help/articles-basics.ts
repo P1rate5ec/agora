@@ -36,6 +36,7 @@ export const BASICS: HelpArticle[] = [
         "Just me: only you.",
       ),
       p("By default, at most your name, career stage, languages and time zone are public. Everything else (bio, fields, methods, topics, goals, open questions, availability and links) is shown to your connections only. Change any of them from [your profile](/profile) or in [Settings](/settings)."),
+      p("There is one exception. When Agora suggests you to someone, the card may name the fields, methods and topics that you both list. Only items from Agora's own list are named, never words you typed yourself. You can turn this off in [Privacy settings](/settings/privacy), where you can also stop your co-authors from recognising you."),
       ...only("agents",
         h("AI and your profile"),
         p("AI features are off until you switch them on. Even then, an AI agent only sees the fields you mark as shareable with AI.")),
@@ -50,6 +51,7 @@ export const BASICS: HelpArticle[] = [
     keywords: ["discover", "suggestions", "why you match", "collision of the week", "request", "accept", "decline", "interview"],
     body: [
       p("Agora compares research profiles and papers to suggest people whose work fits yours. Each suggestion comes with a short \"why you match\" note, so you can judge for yourself."),
+      p("If your papers are connected, people who share co-authors with you count most. A few places in each list are kept for people from other fields."),
       h("Sending a connect request"),
       ul(
         "Open someone's profile from [Discover](/discover) and send a request with a short note saying why you'd like to talk.",

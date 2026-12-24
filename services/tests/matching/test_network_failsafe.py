@@ -103,7 +103,7 @@ def test_hidden_profile_score_and_slot_do_not_reveal_shared_co_authors(db, make_
 
 
 def test_classic_ranking_also_ignores_co_authors_of_a_hidden_profile(db, make_user, world, monkeypatch):
-    monkeypatch.delenv(network.MODE_ENV, raising=False)
+    monkeypatch.setenv(network.MODE_ENV, "classic")
     a, eco = _scoreleak_world(db, make_user, world, ("x1", "x2"))
     shared = [(c["user_id"] == eco.id, c["score"]) for c in service.suggestions(db, a.id, limit=4)]
     world.works[eco.id] = [_work("p2", "eco", "y1", "y2")]

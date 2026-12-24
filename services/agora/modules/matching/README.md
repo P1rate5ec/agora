@@ -3,6 +3,21 @@
 Research matching for Agora: a fingerprint per person, ranked suggestion cards with a data-only "why you match"
 line, a cross-field boost, outcome logging with a small deterministic learner, and Collision of the Week.
 
+## Defaults (the founder's choice, 2026-12-23)
+Every piece keeps its own switch; unset means the default. Each is read from the environment on every call (restart api
+and worker after a change).
+
+| Choice | On by default | Back to the older behaviour |
+|---|---|---|
+| Shared co-authors are the main signal | network ranker (`network.py`), read through the co-author index | `AGORA_MATCHING_RANKER=classic`, `AGORA_MATCHING_COAUTHOR_INDEX=off` |
+| Other fields have places in the list, not a score bonus | `crossfield.py` (one place in five, both rankers), `missing.py` (one in five for a need and offer fit) | `AGORA_MATCHING_CROSS_FIELD=bonus`, `AGORA_MATCHING_MISSING_VOLUME=off` |
+| Cards say what two people have in common | `overlap.py` (members can opt out), `evidence.py` | `AGORA_MATCHING_OVERLAP=off`, `AGORA_MATCHING_EVIDENCE=off` |
+| Word matching stays the text signal | the offline word embedder unless `AGORA_EMBEDDING_MODEL` is set | |
+| Members can opt out of being recognised by co-authors | `recognition.py` | `AGORA_MATCHING_RECOGNITION=off` |
+
+Off by default: `_MUTUAL`, `_VECTOR_INDEX`, `_EXPOSURE_CAP`, `_QUESTIONS`, `_NEW_FIT`. INDEX_VERSION 5 rebuilds every fingerprint
+after the upgrade (`matching.reindex_stale`, 200 every 10 minutes), because co-authors now come from every verified work.
+
 ## Fingerprint (`fingerprint.py`, table `matching_fingerprints`)
 Built from `profile.api.profile_text` (private fields already left out by profile) plus title/abstract of up to
 30 works from `integrations.api.works_for`, embedded with `agora.core.embeddings.embed_one` (`EmbeddingType` column).
@@ -17,7 +32,7 @@ banned/deleted and unknown users get no fingerprint. Rebuilt on `profile.updated
 other than ORCID/OpenAlex with the signed-in iD; `deps.works_for` fails closed on a missing flag) feeds the member's
 VECTOR only, so a newcomer with a claim still gets suggestions. It never contributes `coauthors` (no "you share N
 co-authors", no co-author score feature), `topics`, `fields` or `keywords`, which reach other members as statements of fact
-(why lines, cards, Collision bridges). INDEX_VERSION 4 rebuilds older fingerprints (`reindex_stale`).
+(why lines, cards, Collision bridges). INDEX_VERSION 4 rebuilt older fingerprints (`reindex_stale`).
 
 ## Ranking (`ranking.py`)
 Candidates: `agora.core.db.nearest` over fingerprints, then hard rules: not self, not blocked either way
@@ -29,9 +44,9 @@ everyone already looked at) up to `service.MAX_POOL` (500) candidates, so filter
 
     score = w.sim*sim + w.cross*sim*cross + w.methods*m + w.topics*t + w.coauthors*c + w.complement*k
 
-`cross` = 1 - Jaccard(field labels) when both have fields. It is multiplied by `sim`, so it only rewards pairs whose
-work is actually similar. Shared counts are capped (methods/topics/coauthors at 3, complement at 2).
-Defaults in `ranking.DEFAULT_WEIGHTS` (cross = 0.6).
+`cross` = 1 - Jaccard(field labels) when both have fields. Its weight is 0 unless the viewer asked for nearer or farther
+people (`ranking.dialled`): other fields get places in the list (`crossfield.py`) instead of a bonus in every score. Shared counts are capped (methods/topics/coauthors at 3, complement at 2).
+Defaults in `ranking.DEFAULT_WEIGHTS` (its `cross` = 0.6 sets the size of the dial, and is the old bonus).
 
 "Why you match": built only from stored data, in this order: shared methods, shared co-author count, shared topics,
 complementary skills (their method appears in your open questions), the field bridge; fallback is shared keywords or
@@ -50,21 +65,15 @@ Younger members (`moderation.api.teen_pair_allowed`): suggestions and Collision 
 that share no group. `search_people(..., viewer_id=)` hides younger members from adults without a shared group; with no
 `viewer_id` younger members are left out (protective default for older callers).
 
-## Network ranker (`network.py`, OFF by default; ON on the private test server only)
-Test server: `infra/deploy/test-server/setup.sh` writes `AGORA_MATCHING_RANKER=network` into
-`env/api-transitional.env` and `env/worker-transitional.env` (reversible default approved by the project coordinator,
-2026-12-12). Production defaults and `infra/env/*.example` stay `classic`. To turn it off there: set
-`AGORA_MATCHING_RANKER=classic` (or delete the line) in both files and restart api and worker; nothing else changes
-(fingerprints made in network mode only hold more co-authors, which classic reads the same way). After turning it on,
-existing fingerprints keep the classic 30-work co-author list until each member's profile or works change.
-
-`AGORA_MATCHING_RANKER=network` swaps `service.suggestions` for `network.suggestions` (anything else, or unset: the
-classic path above, unchanged). Design and measurements: `docs/matching-redesign.md`.
+## Network ranker (`network.py`, the default)
+`AGORA_MATCHING_RANKER=classic` swaps `network.suggestions` for the classic path above. Design and measurements:
+`docs/matching-redesign.md`.
 - Two shelves bring their own candidates: `periphery_contact` (everyone who shares a verified co-author with the
   viewer, Adamic/Adar weighted: `1 / log(1 + members who list that co-author)`) and `same_shelf` (nearest vectors,
   up to `service.MAX_POOL` people in total).
 - Signals are standardised over the viewer's eligible pool (no raw cosines, no per-model floor); network shelf order
-  = `1.0 * z(network) + 0.25 * z(similarity)`; text shelf order = similarity. No cross-field bonus.
+  = `1.0 * z(network) + 0.25 * z(similarity)`; text shelf order = similarity. No cross-field bonus: `crossfield.place`
+  makes sure each five places hold someone from another field, when somebody there has similar work.
 - List = `NETWORK_SHARE` (0.6) of the places from the network shelf, spread through the list, the rest from the text
   shelf; a short shelf gives its places to the other. Cards carry `shelf`; a viewer who may see nothing of a person
   always gets `same_shelf` (the label is a fact about the person's publication record: fails closed, audit N4).
@@ -89,17 +98,15 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
 - Goals: collaborator / co-author / study group fit each other (`network.goals_compatible`); mentor <-> mentee as before.
 - Every hard rule of the classic path applies unchanged (blocks both ways, connected, pending, skipped/saved,
   languages, younger-member rule, active humans), and cards go through the same `service.card` (audit N4).
-- In this mode `fingerprint.refresh` reads co-authors from every verified work (classic: the newest 30). After
-  switching modes, rebuild fingerprints (`api.reindex_stale` only rebuilds on an `INDEX_VERSION` change, so bump it
-  when this becomes the default).
+- In this mode `fingerprint.refresh` reads co-authors from every verified work (classic: the newest 30).
 - Not yet: the "people you already publish with" row in the mobile app (web Discover shows it), example
   cards, a needs index, the matching questions in the mobile app (see the design doc).
 
-### Further switches (all OFF by default, network mode only unless noted; measurements in `docs/matching-redesign.md`)
+### The pieces and their switches (network mode only unless noted; measurements in `docs/matching-redesign.md`)
 - **Co-author index** (`coauthor_index.py`, table `matching_coauthor_keys`: one row per member and co-author key,
   with the key as written and its normalised form, both indexed). Written with every fingerprint whatever the
   switch says, deleted with it; the migration fills it from the existing fingerprints and
-  `coauthor_index.rebuild(db)` rewrites it. `AGORA_MATCHING_COAUTHOR_INDEX=on` makes the ranker read candidates from
+  `coauthor_index.rebuild(db)` rewrites it. The ranker reads candidates from
   it instead of scanning every fingerprint: same answers (tested), about 9 times faster at 20,000 members.
 - **Both-direction scoring** (`mutual.py`, `AGORA_MATCHING_MUTUAL=on`). The first 30 people of each shelf are
   re-ordered with the other person's view mixed in at half weight: on the text shelf, where the viewer stands
@@ -120,7 +127,7 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
   goals and languages, never a person the viewer may see nothing of, empty for a viewer without a known identity
   and in classic mode. A member whose account name their co-authors would not
   recognise is linked to their record by this list (and by the `known_colleague` label) unless they opt out (next).
-- **Opt-out from being recognised by co-authors** (`recognition.py`, `AGORA_MATCHING_RECOGNITION=on`, table
+- **Opt-out from being recognised by co-authors** (`recognition.py`, on by default, table
   `matching_recognition`, both rankers). A member who opts out is, for everybody else, a stranger with the same text:
   no "you share N co-authors", no `periphery_contact` / `known_colleague` label, no evidence line, not in anybody's
   colleagues list, and no co-author signal in any order or stored outcome. Their co-author keys are erased from the
@@ -128,14 +135,19 @@ classic path above, unchanged). Design and measurements: `docs/matching-redesign
   rankers also ignore any that were left. It works both ways: they get the classic ranking without co-authors and an
   empty colleagues list. A stored opt-out holds whatever the switch says. Not covered: text similarity still
   includes their works, and conflict-of-interest checks in other modules read `integrations.api.coauthor_keys`.
-- **Missing Volume shelf** (`missing.py`, `AGORA_MATCHING_MISSING_VOLUME=on`). One place in five (3rd, 8th, ...)
+- **Missing Volume shelf** (`missing.py`, on by default). One place in five (3rd, 8th, ...)
   goes to a person with a need and offer fit in either direction: every word of an offer (a method, or an `offers`
   answer) is among the other person's need words (their open questions, or a `wants` answer), and the seeker does
   not list it already. Card `shelf: "missing_volume"`. Only people already in the ranker's candidate pool, same
   hard rules, label fails closed. Not measurable on the publication test set (no needs there: lists identical).
-- **Card evidence** (`evidence.py`, `AGORA_MATCHING_EVIDENCE=on`, both rankers). Each card gets `evidence`: up to 4
+- **Card evidence** (`evidence.py`, on by default, both rankers). Each card gets `evidence`: up to 4
   `{kind, text}` reasons (`coauthors`, `methods`, `offers`, `wants`, `topics`, `fields`). Same fail-closed rules as
   the `why` line; an answer to the matching questions is named only at level `shown`.
+- **What two people both list** (`overlap.py`, on by default, table `matching_overlap`, both rankers). The reasons on a card
+  may name the fields, methods and topics that both people list, although the profile level "matches" shows them to
+  connections only. Only items of the profile taxonomy, never a member's own words (somebody could guess those by adding
+  them to their own profile); never a field kept for followers or private; never for younger members. It changes neither
+  the card's headline and `fields` nor what counts as "may see something of the person". Collision of the Week does not use it.
 - **Matching questions** (`answers.py`, `AGORA_MATCHING_QUESTIONS=on`, table `matching_answers`, both rankers).
   Optional questions: `offers` ("What could you help someone with?") and `wants` ("What are you looking for?"), up to 8
   answers of 80 characters each, moderated; `importance` per wish (`low` / `normal` / `high`: orders the Missing Volume
@@ -195,6 +207,8 @@ directly. The remaining gap is in `profile.service.filtered` (a hidden name fall
   only, otherwise always empty (`colleagues.py`)
 - `GET /recognition` -> the member's own `{enabled, recognised}` (`{enabled: false}` when not offered);
   `PUT /recognition` `{recognised}` (humans only; 404 when not offered and nothing to undo)
+- `GET /overlap` -> the member's own `{enabled, shown}` (`{enabled: false}` when not offered, or for a younger member);
+  `PUT /overlap` `{shown}` (humans only; 404 when not offered)
 - `GET /answers` -> the member's own `{enabled, offers, wants, importance, distance, levels, limits}` (`{enabled: false}`
   when `AGORA_MATCHING_QUESTIONS` is off); `PUT /answers` `{offers?, wants?, importance?, distance?, levels?}` (humans only; 404 when off,
   400 when moderation refuses the text). Nobody can read another member's answers through any route.
@@ -272,4 +286,4 @@ The held-out co-author evaluation harness lives in `evaluation/` (never mounted 
 Suggestions load the per-pair rules once per request (`service.PairRules`: blocks either way, open requests via
 `requests.api.pending_with`, age class via `moderation.api.minor_ids`) and the cards' visible profiles in one batch
 (`deps.visible_profiles` -> `profile.api.visible_cards`). A helper replaced in `deps` (tests) is asked per member instead.
-The network ranker (`AGORA_MATCHING_RANKER=network`, off by default) still checks per pair.
+The network ranker still checks per pair.

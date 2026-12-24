@@ -54,6 +54,19 @@ def matchable_profile(db: Session, user_id: str) -> dict | None:
         return None
 
 
+def overlap_profiles(db: Session, user_ids: set[str]) -> dict[str, dict]:
+    """profile.api.listed_for_matches: the fields, methods and topics each adult lists for their matches or for everyone.
+    Fails closed: nobody."""
+    fn = getattr(_api("profile"), "listed_for_matches", None)
+    if fn is None or not user_ids:
+        return {}
+    try:
+        return fn(db, user_ids, ("fields", "methods", "topics"))
+    except Exception:
+        log.exception("profile.listed_for_matches failed")
+        return {}
+
+
 def hidden_from_matching(db: Session, user_id: str) -> bool:
     """Member marked every research field private. Fails closed: an error means hidden."""
     api = _api("profile")
