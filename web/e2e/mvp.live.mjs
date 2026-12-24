@@ -2,7 +2,7 @@
 // chat engine and feed engine of the live-local harness. Run by scripts/live_web.sh (which starts everything and sets
 // the env vars below); skipped (exit 0) without them. Not part of `npm test`.
 //   AGORA_LIVE_WEB_URL, AGORA_LIVE_API_URL, AGORA_LIVE_KEYCLOAK_URL, AGORA_LIVE_ZULIP_EDGE, AGORA_LIVE_MASTODON_EDGE,
-//   AGORA_LIVE_WEB_PASSWORD, AGORA_LIVE_WEB_SHOTS (screenshot folder)
+//   AGORA_LIVE_WEB_PASSWORD, AGORA_LIVE_WEB_SHOTS (screenshot folder), AGORA_SMOKE_CHROMIUM (optional browser)
 // Against a real deployment (infra/deploy/test-server) leave both *_EDGE unset and set AGORA_LIVE_CHAT_HOST /
 // AGORA_LIVE_SOCIAL_HOST to the engines' public names (chat.<domain>, social.<domain>): no request rewriting then.
 // Two Keycloak members (weblive-ada, weblive-bea) sign in, onboard, see each other in matching, connect (Bea sends,
@@ -214,7 +214,7 @@ const BEA = { name: `Bea Okafor ${RUN}`, bio: "Applied mathematician working on 
   fields: ["Applied mathematics"], methods: ["Network analysis", "Bayesian inference"], topics: ["mycorrhizal networks", "graph theory"],
   career: "faculty", questions: ["Which network measures predict resilience?"] };
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: env.AGORA_SMOKE_CHROMIUM || undefined });
 // Usernames are overridable so a deployment can use fresh members per run (infra/deploy/test-server/e2e.sh).
 const ada = await member(browser, env.AGORA_LIVE_ADA || "weblive-ada");
 const bea = await member(browser, env.AGORA_LIVE_BEA || "weblive-bea");

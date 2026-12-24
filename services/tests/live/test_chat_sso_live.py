@@ -1,5 +1,5 @@
 """Chat engine single sign-on against the real harness: ONE Agora account (Keycloak) signs in to the chat engine
-(docker-zulip 11.6) through its "Agora" OIDC button, the way the feed engine does (test_feed_sso_live.py).
+(zulip-server 12.6) through its "Agora" OIDC button, the way the feed engine does (test_feed_sso_live.py).
 
 Agora pre-creates every member's chat user with the same e-mail (account provisioning), and the engine's IdP setting
 has auto_signup off, so the SSO sign-in only ever lands on an existing chat user. A Keycloak user with no chat user
@@ -39,10 +39,10 @@ PASSWORD = "pw-test-only-1"
 @pytest.fixture(scope="module")
 def oidc_on() -> dict:
     settings = httpx.get(f"{EDGE}/api/v1/server_settings", timeout=15).json()
-    methods = {m["name"]: m for m in settings.get("external_authentication_methods", [])}
-    if "oidc:oidc" not in methods:
+    methods = [m for m in settings.get("external_authentication_methods", []) if m["name"].startswith("oidc:")]
+    if not methods:  # the name is "oidc:oidc" on 11.x and "oidc:<idp>" on 12.x
         pytest.skip("harness chat engine runs without OIDC")
-    return methods["oidc:oidc"]
+    return methods[0]
 
 
 @pytest.fixture

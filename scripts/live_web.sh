@@ -51,8 +51,15 @@ kc_admin() {
 }
 
 keycloak() {  # web client accepts this origin; two members (idempotent)
-  local tok cid
+  local tok cid uid
   tok="$(kc_admin)"
+  # The API's own Keycloak client: it grants members the agora-member role that chat and feed sign-in require. A fresh
+  # random secret on every start, kept only in this process and the API container.
+  KC_ADMIN_CLIENT_SECRET="$(python3 -c 'import secrets; print(secrets.token_hex(24))')"
+  cid="$(curl -sf -H "Authorization: Bearer $tok" "$KC/admin/realms/agora/clients?clientId=agora-security" \
+    | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')"
+  printf '{"clientId":"agora-security","secret":"%s"}' "$KC_ADMIN_CLIENT_SECRET" | curl -sf -o /dev/null -X PUT \
+    -H "Authorization: Bearer $tok" -H "Content-Type: application/json" "$KC/admin/realms/agora/clients/$cid" --data @-
   cid="$(curl -sf -H "Authorization: Bearer $tok" "$KC/admin/realms/agora/clients?clientId=agora-web" \
     | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')"
   curl -sf -H "Authorization: Bearer $tok" "$KC/admin/realms/agora/clients/$cid" | WEB="$WEB" python3 -c '
@@ -72,6 +79,12 @@ print(json.dumps(c))' >"$STATE/client.json"
       "$KC/admin/realms/agora/users" --data "{\"username\":\"weblive-$u\",\"email\":\"weblive-$u@agora-test.example\",
       \"emailVerified\":true,\"enabled\":true,\"firstName\":\"$first\",\"lastName\":\"$last\",
       \"credentials\":[{\"type\":\"password\",\"value\":\"$PASSWORD\",\"temporary\":false}]}"
+    # Two-step sign-in is required for every member; these two throwaway accounts skip setting it up, like the walk
+    # accounts of the test server (infra/deploy/test-server/e2e.sh). The realm's own rule stays on.
+    uid="$(curl -sf -H "Authorization: Bearer $tok" "$KC/admin/realms/agora/users?username=weblive-$u&exact=true" \
+      | python3 -c 'import json,sys; print(json.load(sys.stdin)[0]["id"])')"
+    curl -sf -o /dev/null -X PUT -H "Authorization: Bearer $tok" -H "Content-Type: application/json" \
+      "$KC/admin/realms/agora/users/$uid" --data '{"requiredActions":[]}'
   done
 }
 
@@ -104,6 +117,8 @@ up() {
     -e AGORA_PUBLIC_BASE_URL="$API" -e AGORA_CORS_ORIGINS="$WEB" \
     -e AGORA_OIDC_ISSUER="$KC/realms/agora" \
     -e AGORA_OIDC_JWKS_URL=http://keycloak:8080/realms/agora/protocol/openid-connect/certs \
+    -e AGORA_KEYCLOAK_ADMIN_URL=http://keycloak:8080 \
+    -e AGORA_KEYCLOAK_ADMIN_CLIENT_SECRET="$KC_ADMIN_CLIENT_SECRET" \
     -e AGORA_ZULIP_URL=http://zulip-edge \
     -e AGORA_ZULIP_BOT_EMAIL="$(sed -n 's/^BOT_EMAIL=//p' <<<"$boot")" \
     -e AGORA_ZULIP_BOT_API_KEY="$(sed -n 's/^BOT_KEY=//p' <<<"$boot")" \

@@ -218,12 +218,13 @@ playwright_path() {  # Playwright $PW_VERSION + Chromium in a cache folder outsi
     mkdir -p "$dir" && (cd "$dir" && npm init -y >/dev/null && npm i --no-audit --no-fund -s "playwright@$PW_VERSION" \
       >/dev/null) || return 1
   fi
-  if ! (cd "$dir" && { npx playwright install --with-deps chromium >/dev/null 2>&1 \
-        || npx playwright install chromium >/dev/null 2>&1; }); then
+  if ! (cd "$dir" && { npx playwright install --with-deps chromium || npx playwright install chromium; }) \
+        >"$LOGS/playwright-install.log" 2>&1; then
     # Playwright's browser CDN can be unreachable (sandboxed networks): fall back to an installed Chrome/Chromium.
     local exe; exe="$(command -v google-chrome chromium chromium-browser 2>/dev/null | head -n 1)"
     [ -n "$exe" ] || { echo "no Chromium: Playwright download failed and none installed" >&2; return 1; }
-    echo "Playwright's Chromium download failed; using $exe" >&2
+    echo "Playwright's Chromium download failed; using $exe. Last lines of $LOGS/playwright-install.log:" >&2
+    tail -n 5 "$LOGS/playwright-install.log" >&2
     echo "$exe" >"$LOGS/chromium-path"
   fi
   echo "$dir/node_modules"
@@ -265,12 +266,15 @@ e2e_live_logs() {  # on failure: container states and the last engine log lines,
 }
 
 job_e2e_live() {  # one live walk (web/e2e/mvp.live.mjs) against real Keycloak, chat and feed engines in containers
-  local nm rc; nm="$(playwright_path)" || return 1
+  local nm rc
+  rm -f "$LOGS/chromium-path"
+  nm="$(playwright_path)" || return 1
+  [ -f "$LOGS/chromium-path" ] && export AGORA_SMOKE_CHROMIUM="$(cat "$LOGS/chromium-path")"
   export NODE_PATH="$nm"
   docker image inspect agora-api:dev >/dev/null 2>&1 || docker build -t agora-api:dev "$SVC" || return 1
   "$ROOT/scripts/live_local.sh" up || { e2e_live_logs; "$ROOT/scripts/live_local.sh" down; return 1; }
-  # Zulip has no healthcheck, so `up --wait` returns while it is still booting (minutes); live_web.sh's bootstrap
-  # would then fail on a half-started server.
+  # The chat engine takes minutes to boot; `up --wait` follows its image's healthcheck, this also asks its API, because
+  # live_web.sh's bootstrap fails on a half-started server.
   "$ROOT/scripts/live_local.sh" wait-zulip
   "$ROOT/scripts/live_web.sh" all; rc=$?
   [ "$rc" -eq 0 ] || e2e_live_logs

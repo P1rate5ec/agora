@@ -3,7 +3,7 @@
 #   scripts/live_local.sh up      start the stack and wait until healthy
 #   scripts/live_local.sh test    migrations check + full backend suite on Postgres/pgvector (incl. tests/live
 #                                 against Keycloak, Mastodon and Zulip) + one worker pass
-#   scripts/live_local.sh wait-zulip  wait until the chat engine answers (it has no healthcheck; up does not wait for it)
+#   scripts/live_local.sh wait-zulip  wait until the chat engine answers (it takes minutes to boot)
 #   scripts/live_local.sh brand   apply the engines' Agora admin settings (also run by `test` after bootstrap)
 #   scripts/live_local.sh down    stop and delete everything (containers and data)
 #   scripts/live_local.sh all     up, test, down (down runs even if tests fail)
@@ -32,7 +32,7 @@ brand() {  # engine admin settings for "members only ever see Agora" (idempotent
 
 down() { "${COMPOSE[@]}" down -v --remove-orphans; }
 
-wait_zulip() {  # docker-zulip has no healthcheck and takes minutes to boot (puppet, migrations, supervisord)
+wait_zulip() {  # the engine takes minutes to boot (puppet, migrations, supervisord)
   local url="http://localhost:${LIVE_LOCAL_ZULIP_PORT:-58100}/api/v1/server_settings"
   for _ in $(seq 1 120); do
     curl -sf -m 5 "$url" | grep -q '"zulip_version"' && return 0

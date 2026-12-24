@@ -16,7 +16,7 @@ if bot is None:
     bot = do_create_user(email, None, realm, "Agora Bridge", bot_type=UserProfile.DEFAULT_BOT,
                          bot_owner=owner, acting_user=owner)
 if bot.role != UserProfile.ROLE_REALM_ADMINISTRATOR:
-    do_change_user_role(bot, UserProfile.ROLE_REALM_ADMINISTRATOR, acting_user=owner)
+    do_change_user_role(bot, UserProfile.ROLE_REALM_ADMINISTRATOR, acting_user=owner, notify=False)
 if not bot.can_create_users:
     do_change_can_create_users(bot, True)
 print(f"BOT_EMAIL={bot.delivery_email}")
@@ -28,6 +28,6 @@ if admin is None:
     admin = do_create_user(admin_email, None, realm, "Agora Provisioner",
                            role=UserProfile.ROLE_REALM_OWNER, acting_user=owner)
 if admin.role != UserProfile.ROLE_REALM_OWNER:
-    do_change_user_role(admin, UserProfile.ROLE_REALM_OWNER, acting_user=owner)
+    do_change_user_role(admin, UserProfile.ROLE_REALM_OWNER, acting_user=owner, notify=False)
 print(f"ADMIN_EMAIL={admin.delivery_email}")
 print(f"ADMIN_KEY={admin.api_key}")
