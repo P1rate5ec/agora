@@ -40,5 +40,5 @@ date_at() { date -d "@$1" "$2" 2>/dev/null || date -r "$1" "$2"; }
 # count_lines: `wc -l` without the leading blanks BSD prints.
 count_lines() { wc -l | tr -d ' '; }
 
-# file_size <file>: bytes (GNU `stat -c %s`, BSD `stat -f %z`).
-file_size() { wc -c <"$1" | tr -d ' '; }
+# file_size <file>: bytes, also of a file this user may not read (GNU `stat -c %s`, BSD `stat -f %z`).
+file_size() { [ -e "$1" ] && { stat -c %s "$1" 2>/dev/null || stat -f %z "$1"; }; }

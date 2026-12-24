@@ -42,7 +42,8 @@ for where in here stock; do
 done
 is "date_at" "$(TZ=UTC0 date_at 1700000000 +%Y%m%d%H%M.%S)" 202311142213.20
 is "count_lines" "$(printf 'a\nb\n' | count_lines)" 2
-printf 12345 >"$work/five"; is "file_size" "$(file_size "$work/five")" 5
+printf 12345 >"$work/five"; chmod 000 "$work/five"  # as Caddy keeps its log: size yes, content no
+is "file_size" "$(file_size "$work/five")" 5
 if command -v python3 >/dev/null 2>&1; then
   port="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
   python3 -m http.server "$port" --bind 127.0.0.1 >/dev/null 2>&1 & pid=$!
