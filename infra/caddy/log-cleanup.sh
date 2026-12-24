@@ -27,8 +27,8 @@ fi
 case "$dir" in /*) ;; *) stop "not an absolute path: $dir" ;; esac
 [ ! -L "$dir" ] || stop "a link, not a folder: $dir"
 [ -d "$dir" ] || stop "not a folder: $dir"
-[ "$(basename "$(realpath -e -- "$dir")")" = logs ] || stop "not a folder called logs: $dir"
 cd -P -- "$dir"
+[ "$(basename "$(pwd -P)")" = logs ] || stop "not a folder called logs: $dir"
 
 # The live file, untouched for two days: set aside under its own date, so new lines start a new file and this one ages
 # out below. mv keeps the date of its last line, and nothing is lost if Caddy still has it open.
@@ -37,5 +37,5 @@ if [ ! -L access.log ] && [ -n "$(find . -maxdepth 1 -name access.log -type f -s
   mv -n -- access.log "$aside"
 fi
 deleted="$(find . -maxdepth 1 -xdev -type f \( -name 'access*.log' -o -name 'access*.log.gz' \) ! -name access.log \
-  -mmin +$KEEP_MINUTES -print -delete | wc -l)"
+  -mmin +$KEEP_MINUTES -print -delete | wc -l | tr -d ' ')"
 echo "log-cleanup: deleted $deleted file(s)"

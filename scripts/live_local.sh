@@ -13,6 +13,8 @@ COMPOSE=(docker compose -f "$ROOT/infra/live-local/compose.yml")
 PG_PORT="${LIVE_LOCAL_PG_PORT:-55433}"
 PG_BASE="postgresql+psycopg://agora:agora-test-only@127.0.0.1:${PG_PORT}"
 PY="$ROOT/services/.venv/bin"
+# shellcheck source=lib/portable.sh
+. "$ROOT/scripts/lib/portable.sh"
 
 psql_admin() { "${COMPOSE[@]}" exec -T db psql -v ON_ERROR_STOP=1 -U agora -d agora -c "$1" >/dev/null; }
 
@@ -76,7 +78,7 @@ run_tests() {
     [ "$name" = "__pycache__" ] && continue
     fresh_db agora_suite
     # timeout: a test that leaves a transaction open blocks the next TRUNCATE on Postgres forever.
-    if ! AGORA_TEST_DATABASE_URL="$PG_BASE/agora_suite" timeout 900 "$PY/pytest" "$dir" -q -p no:warnings >"/tmp/live-local-$name.log" 2>&1; then
+    if ! AGORA_TEST_DATABASE_URL="$PG_BASE/agora_suite" run_timeout 900 "$PY/pytest" "$dir" -q -p no:warnings >"/tmp/live-local-$name.log" 2>&1; then
       failed+=("$name")
       tail -n 15 "/tmp/live-local-$name.log"
     fi

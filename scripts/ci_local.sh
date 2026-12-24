@@ -3,12 +3,12 @@
 # .github/workflows/ci.yml calls this same script, so a job means the same thing in both places). docs/TESTING.md.
 #
 #   scripts/ci_local.sh                 the default set: lock-check lint services-sqlite services-postgres concurrency
-#                                       migrations web flutter e2e-mock compose edge docs
+#                                       migrations web flutter e2e-mock compose edge docs portable
 #   scripts/ci_local.sh <job> [job...]  only those jobs
 #   scripts/ci_local.sh lock            regenerate services/requirements*.lock after a pyproject change (needs uv)
 #
 # Jobs: lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock e2e-live compose
-#       edge docs docker-build container-smoke web-contract (part of web) pg-down. e2e-live (live-local harness: Keycloak, Zulip, Mastodon in containers,
+#       edge docs portable docker-build container-smoke web-contract (part of web) pg-down. e2e-live (live-local harness: Keycloak, Zulip, Mastodon in containers,
 #       ~10 GB of images, ~20 min), docker-build and container-smoke (builds the API and web images and starts them in
 #       production mode: scripts/container_smoke.sh) are not in the default set.
 # Settings (environment):
@@ -20,7 +20,7 @@
 #   CI_FOLDER_TIMEOUT seconds per test folder before it counts as failed (default 3600; exit code 124 in the log)
 #   CI_PARALLEL       pytest processes for the per-folder jobs (default 4; each Postgres shard gets its own database)
 #   CI_LOGS           folder for per-folder logs (default /tmp/agora-ci)
-#   FLUTTER           flutter binary (default: flutter on PATH, else /home/user/flutter/bin/flutter); job skipped if none
+#   FLUTTER           flutter binary (default: flutter on PATH, else ~/flutter/bin/flutter); job skipped if none
 set -uo pipefail
 ROOT="${CI_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 SVC="$ROOT/services"
@@ -34,7 +34,10 @@ PW_VERSION="1.57.0"
 # Always test THIS checkout's code, whichever venv runs it.
 export PYTHONPATH="$SVC${PYTHONPATH:+:$PYTHONPATH}"
 mkdir -p "$LOGS"
-declare -A RESULT=()
+# shellcheck source=lib/portable.sh
+. "$(cd "$(dirname "$0")" && pwd)/lib/portable.sh"
+RESULTS=()   # one summary line per job, in order
+SKIPPED=0    # a job sets it to 1 when it had nothing to run with
 
 log() { printf '\n== %s\n' "$*"; }
 
@@ -49,8 +52,8 @@ compile_locks() {  # $1 = output folder; existing pins in it are kept (uv prefer
   command -v uv >/dev/null || { echo "uv not found (pip install uv)"; return 1; }
   for spec in "${LOCKS[@]}"; do
     extras="${spec%%:*}"; file="${spec#*:}"; args=()
-    IFS=, read -ra xs <<<"$extras"; for x in "${xs[@]}"; do args+=(--extra "$x"); done
-    (cd "$SVC" && uv pip compile -q pyproject.toml "${args[@]}" --universal --python-version 3.12 --generate-hashes \
+    for x in ${extras//,/ }; do args+=(--extra "$x"); done
+    (cd "$SVC" && uv pip compile -q pyproject.toml ${args[@]+"${args[@]}"} --universal --python-version 3.12 --generate-hashes \
       --custom-compile-command "scripts/ci_local.sh lock" -o "$out/$file") || return 1
   done
   (cd "$SVC" && echo "setuptools" | uv pip compile -q - --universal --python-version 3.12 --generate-hashes \
@@ -125,7 +128,7 @@ run_shard() {  # $1 shard number, $2 backend (sqlite|postgres), rest: folders. W
   [ "$backend" = postgres ] && url="${PG_URL}/${PREFIX}_s${shard}"
   for d in "$@"; do
     # timeout: a test that leaves a transaction open blocks the next TRUNCATE on Postgres forever.
-    (cd "$SVC" && AGORA_TEST_DATABASE_URL="$url" timeout "${CI_FOLDER_TIMEOUT:-3600}" "$PY/pytest" -o addopts= -p no:cacheprovider -q \
+    (cd "$SVC" && AGORA_TEST_DATABASE_URL="$url" run_timeout "${CI_FOLDER_TIMEOUT:-3600}" "$PY/pytest" -o addopts= -p no:cacheprovider -q \
       -p no:warnings "tests/$d" >"$LOGS/$backend/$d.log" 2>&1)
     echo $? >"$LOGS/$backend/$d.rc"
   done
@@ -134,7 +137,7 @@ run_shard() {  # $1 shard number, $2 backend (sqlite|postgres), rest: folders. W
 run_suite() {  # $1 backend
   local backend="$1" i n=0 rc=0 d line
   local -a folders shards
-  mapfile -t folders < <(test_folders)
+  folders=(); while IFS= read -r d; do folders+=("$d"); done < <(test_folders)
   rm -rf "${LOGS:?}/$backend"; mkdir -p "$LOGS/$backend"
   for ((i = 1; i <= PAR; i++)); do shards[i]=""; done
   for d in "${folders[@]}"; do shards[$((n % PAR + 1))]+="$d "; n=$((n + 1)); done
@@ -168,7 +171,7 @@ job_concurrency() {  # tests/pg: real threads, separate sessions, row locks (ski
   ensure_pg || return 1
   [ -n "$(ls "$SVC"/tests/pg/test_*.py 2>/dev/null)" ] || { echo "no tests in services/tests/pg yet"; return 0; }
   fresh_db "${PREFIX}_conc" || return 1
-  (cd "$SVC" && AGORA_TEST_DATABASE_URL="${PG_URL}/${PREFIX}_conc" timeout 900 "$PY/pytest" -o addopts= \
+  (cd "$SVC" && AGORA_TEST_DATABASE_URL="${PG_URL}/${PREFIX}_conc" run_timeout 900 "$PY/pytest" -o addopts= \
     -p no:cacheprovider -q -p no:warnings -rs tests/pg)
 }
 
@@ -203,12 +206,12 @@ job_web_contract() { "$PY/python" "$ROOT/scripts/web_contract.py"; }
 find_flutter() {
   if [ -n "${FLUTTER:-}" ]; then echo "$FLUTTER"; return; fi
   command -v flutter 2>/dev/null && return
-  [ -x /home/user/flutter/bin/flutter ] && echo /home/user/flutter/bin/flutter
+  local d; for d in "$HOME/flutter" /home/user/flutter; do [ -x "$d/bin/flutter" ] && { echo "$d/bin/flutter"; return; }; done
 }
 
 job_flutter() {  # mobile/ needs Flutter from the main channel (mobile/pubspec.yaml names the commit)
   local fl; fl="$(find_flutter)"
-  [ -n "$fl" ] || { echo "SKIP: flutter not installed (set FLUTTER=...)"; RESULT[flutter]=skipped; return 0; }
+  [ -n "$fl" ] || { echo "SKIP: flutter not installed (set FLUTTER=...)"; SKIPPED=1; return 0; }
   (cd "$ROOT/mobile" && "$fl" --version 2>&1 | sed -n 1p && "$fl" pub get && "$fl" analyze && "$fl" test)
 }
 
@@ -221,7 +224,9 @@ playwright_path() {  # Playwright $PW_VERSION + Chromium in a cache folder outsi
   if ! (cd "$dir" && { npx playwright install --with-deps chromium || npx playwright install chromium; }) \
         >"$LOGS/playwright-install.log" 2>&1; then
     # Playwright's browser CDN can be unreachable (sandboxed networks): fall back to an installed Chrome/Chromium.
-    local exe; exe="$(command -v google-chrome chromium chromium-browser 2>/dev/null | head -n 1)"
+    local exe mac="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+    exe="$(command -v google-chrome chromium chromium-browser 2>/dev/null | head -n 1)"
+    [ -n "$exe" ] || [ ! -x "$mac" ] || exe="$mac"
     [ -n "$exe" ] || { echo "no Chromium: Playwright download failed and none installed" >&2; return 1; }
     echo "Playwright's Chromium download failed; using $exe. Last lines of $LOGS/playwright-install.log:" >&2
     tail -n 5 "$LOGS/playwright-install.log" >&2
@@ -252,7 +257,7 @@ job_e2e_mock() {  # build the web app in mock mode, serve it, walk the main scre
   # per person, content high enough on desktop (390 and 1280).
   NODE_PATH="$nm" AGORA_SMOKE_WEB_URL="http://localhost:$port" \
     node "$ROOT/web/e2e/consistency.mock.mjs" || rc=$((rc + 1))
-  kill "$pid" 2>/dev/null; pkill -f "next start -p $port" 2>/dev/null; fuser -k "$port/tcp" >/dev/null 2>&1
+  kill "$pid" 2>/dev/null; pkill -f "next start -p $port" 2>/dev/null; kill_port "$port"
   return $rc
 }
 
@@ -287,7 +292,7 @@ job_compose() {
   (cd "$ROOT/infra" && docker compose --env-file .env.example --profile all config -q) || return 1
   python3 -c "import json;json.load(open('$ROOT/infra/keycloak/agora-realm.json'))" || return 1
   # Every image is pinned by digest, except the ones listed here with the reason in the compose file.
-  local unpinned; unpinned="$(grep -nE '^\s+image:' "$ROOT/infra/docker-compose.yml" | grep -v '@sha256:' \
+  local unpinned; unpinned="$(grep -nE '^[[:space:]]+image:' "$ROOT/infra/docker-compose.yml" | grep -v '@sha256:' \
     | grep -v 'quay.io/minio/minio:')"
   [ -z "$unpinned" ] || { echo "images without a digest in infra/docker-compose.yml:"; echo "$unpinned"; return 1; }
   grep -qE '^FROM \$\{PYTHON_IMAGE\}' "$SVC/Dockerfile" && grep -qE '^ARG PYTHON_IMAGE=.*@sha256:' "$SVC/Dockerfile" \
@@ -323,6 +328,9 @@ job_edge() {
   "$ROOT/infra/caddy/test/edge-test.sh"
 }
 
+# Developer scripts stay runnable on a stock Mac (bash 3.2, BSD tools) as well as on Linux.
+job_portable() { "$ROOT/scripts/portable_check.sh"; }
+
 # Docs say what the code says (audit Kimi M11): core list and module count against the release manifest.
 job_docs() { python3 "$ROOT/scripts/check_docs.py"; }
 
@@ -335,7 +343,7 @@ job_docker_build() {
 }
 
 # ------------------------------------------------------------------ main
-DEFAULT=(lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs)
+DEFAULT=(lock-check lint services-sqlite services-postgres concurrency migrations web flutter e2e-mock compose edge docs portable)
 JOBS=("$@"); [ ${#JOBS[@]} -gt 0 ] || JOBS=("${DEFAULT[@]}")
 overall=0
 for j in "${JOBS[@]}"; do
@@ -343,9 +351,10 @@ for j in "${JOBS[@]}"; do
   declare -F "$fn" >/dev/null || { echo "unknown job: $j"; exit 2; }
   log "$j"
   start=$SECONDS
-  if "$fn"; then RESULT[$j]="${RESULT[$j]:-ok}"; else RESULT[$j]=FAIL; overall=1; fi
-  RESULT[$j]="${RESULT[$j]} ($((SECONDS - start))s)"
+  SKIPPED=0
+  if "$fn"; then result=ok; [ "$SKIPPED" = 0 ] || result=skipped; else result=FAIL; overall=1; fi
+  RESULTS+=("$(printf '%-18s %s (%ss)' "$j" "$result" "$((SECONDS - start))")")
 done
 log "summary"
-for j in "${JOBS[@]}"; do printf '  %-18s %s\n' "$j" "${RESULT[$j]}"; done
+printf '  %s\n' "${RESULTS[@]}"
 exit $overall

@@ -22,6 +22,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 COMPOSE=(docker compose -f "$ROOT/infra/live-local/compose.yml")
 PY="$ROOT/services/.venv/bin"
+# shellcheck source=lib/portable.sh
+. "$ROOT/scripts/lib/portable.sh"
 NET="${LIVE_LOCAL_NETWORK:-agora-live-local_default}"
 KC="http://localhost:${LIVE_LOCAL_KC_PORT:-58080}"
 Z="http://localhost:${LIVE_LOCAL_ZULIP_PORT:-58100}"
@@ -36,12 +38,12 @@ E2E="${LIVE_WEB_E2E:-$ROOT/web/e2e/mvp.live.mjs}"
 # Extra API settings, space separated KEY=VALUE (e.g. feature flags: "AGORA_FLAG_FOLKLORE=1 AGORA_FLAG_LABREFS=1").
 read -r -a EXTRA_ENV <<<"${LIVE_WEB_API_ENV:-}"
 EXTRA=()
-for kv in "${EXTRA_ENV[@]}"; do EXTRA+=(-e "$kv"); done
+for kv in ${EXTRA_ENV[@]+"${EXTRA_ENV[@]}"}; do EXTRA+=(-e "$kv"); done
 # Optional extra read-only mount for the API container, "host:container[:ro]" (e.g. a library missing from the image).
 [ -n "${LIVE_WEB_EXTRA_MOUNT:-}" ] && EXTRA+=(-v "$LIVE_WEB_EXTRA_MOUNT")
 DB_HOST_URL="postgresql+psycopg://agora:agora-test-only@127.0.0.1:${LIVE_LOCAL_PG_PORT:-55433}/${DB}"
 STATE="${LIVE_WEB_STATE:-/tmp/agora-weblive}"
-SHOTS="${LIVE_WEB_SHOTS:-/mnt/project-files/agora-web-live}"
+SHOTS="${LIVE_WEB_SHOTS:-$STATE/shots}"
 PASSWORD="weblive-test-only-1"
 mkdir -p "$STATE"
 
@@ -129,7 +131,7 @@ up() {
     -e AGORA_MASTODON_OAUTH_CLIENT_ID="$(sed -n 's/^OAUTH_CLIENT_ID=//p' <<<"$app")" \
     -e AGORA_MASTODON_OAUTH_CLIENT_SECRET="$(sed -n 's/^OAUTH_CLIENT_SECRET=//p' <<<"$app")" \
     -e AGORA_FEED_LINK_DONE_URL="$WEB/" \
-    "${EXTRA[@]}" --entrypoint python agora-api:dev -m uvicorn agora.main:app --host 0.0.0.0 --port 8000 >/dev/null
+    ${EXTRA[@]+"${EXTRA[@]}"} --entrypoint python agora-api:dev -m uvicorn agora.main:app --host 0.0.0.0 --port 8000 >/dev/null
   for _ in $(seq 1 60); do curl -sf "$API/healthz" >/dev/null 2>&1 && break; sleep 1; done
   curl -sf "$API/healthz" >/dev/null || { docker logs "$NAME" | tail -30; exit 1; }
 
@@ -161,7 +163,7 @@ e2e() {
 web_down() {
   if [ -f "$STATE/web.pid" ]; then kill "$(cat "$STATE/web.pid")" 2>/dev/null || true; rm -f "$STATE/web.pid"; fi
   pkill -f "next (start|dev) -p $WEB_PORT" 2>/dev/null || true
-  fuser -k "${WEB_PORT}/tcp" >/dev/null 2>&1 || true  # the next-server child outlives npx
+  kill_port "$WEB_PORT"  # the next-server child outlives npx
 }
 
 down() { web_down; docker rm -f "$NAME" >/dev/null 2>&1 || true; }

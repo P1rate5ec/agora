@@ -14,7 +14,7 @@ done
 
 HOSTPORT="${ENDPOINT#*://}"; HOSTPORT="${HOSTPORT%%/*}"
 HOST="${HOSTPORT%%:*}"; PORT="${HOSTPORT##*:}"; [[ "$PORT" == "$HOST" ]] && PORT=80
-IP="$(getent ahostsv4 "$HOST" | awk 'NR==1{print $1}')"; IP="${IP:-$HOST}"
+IP="$(python3 -c 'import socket, sys; print(socket.gethostbyname(sys.argv[1]))' "$HOST" 2>/dev/null || echo "$HOST")"
 
 RULES="table inet agora_exam {
   chain out { type filter hook output priority 0; policy drop;
@@ -27,6 +27,7 @@ RULES="table inet agora_exam {
 cleanup() { [[ $LOCK -eq 1 && $DRY -eq 0 ]] && nft delete table inet agora_exam 2>/dev/null || true; }
 if [[ $LOCK -eq 1 ]]; then
   if [[ $DRY -eq 1 ]]; then echo "$RULES"; exit 0; fi
+  command -v nft >/dev/null || { echo "locking egress needs nftables (Linux). On another system limit it yourself and pass --no-lock-egress" >&2; exit 2; }
   trap cleanup EXIT
   echo "$RULES" | nft -f -
 fi

@@ -7,6 +7,8 @@
 set -uo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; infra="$(cd "$here/../.." && pwd)"
 work="$(mktemp -d)"
+# shellcheck source=../../../scripts/lib/portable.sh
+. "$infra/../scripts/lib/portable.sh"
 export AGORA_EDGE_SUBNET=172.31.253.0/24 AGORA_EDGE_IP_RANGE=172.31.253.0/25 AGORA_CADDY_IP=172.31.253.200 TEST_NET4=198.51.100 TEST_ENGINE_IP=172.31.253.201
 export COMPOSE_ENV_FILES="$infra/.env.example"
 dc() { docker compose -p "agora-edgetest-$$" --project-directory "$infra" -f "$infra/docker-compose.yml" \
@@ -33,7 +35,8 @@ dc up -d --quiet-pull caddy engine-edge keycloak visitor engine edge6 >"$work/up
 
 # Log retention: a second Caddy with the real Caddyfile whose midnight is a minute or two from now, an old rolled file in
 # its folder and one visit. Checked at the end.
-midnight="$(date -u -d '+2 minutes' +%H:%M)"
+utc() { TZ=UTC0 date_at "$(($(date +%s) + $1))" +%H:%M; }  # the time of day that many seconds from now
+midnight="$(utc 120)"
 sed "s/roll_at 00:00/roll_at $midnight/" "$infra/caddy/Caddyfile" >"$work/Caddyfile"
 mkdir "$work/logs"; echo old | gzip >"$work/logs/access-2026-01-01T00-00-00.000-time.log.gz"
 docker run -d --name "$roller" --add-host app.agora.localhost:127.0.0.1 -e DOMAIN=agora.localhost -e ACME_EMAIL=ops@example.test \
@@ -84,7 +87,7 @@ for step in "GET $R/protocol/openid-connect/auth?client_id=agora-web" "GET $FORM
             "POST $TOKEN" "GET $R/protocol/openid-connect/certs" "POST $R/login-actions/registration" \
             "POST $R/login-actions/reset-credentials" "POST $R/protocol/openid-connect/logout"; do
   m="${step%% *}"; p="${step#* }"; d=(); [ "$m" = POST ] && d=(--data "username=a&password=b")
-  has "$m ${p%%\?*}" "$(from "$V" "${d[@]}" "https://$H$p")" \
+  has "$m ${p%%\?*}" "$(from "$V" ${d[@]+"${d[@]}"} "https://$H$p")" \
     "$m $p for=[$V] proto=[https] host=[$H] fhost=[$H] port=[] real=[] fwd=[] prefix=[]"
 done
 has "forwarding headers sent by the visitor never reach Keycloak" "$(from "$V" -H "X-Forwarded-For: 203.0.113.9" \
@@ -147,7 +150,8 @@ eng() { dc exec -T engine curl -sk --max-time 60 --resolve "$H:443:$AGORA_CADDY_
 is "300 token calls by an engine pass" "$(eng --data x=1 "https://$H$TOKEN?n=[1-300]" | grep -c 200)" 300
 between "its form posts are limited like anyone's" "$(eng --data x=1 "https://$H$FORM?n=[1-160]" | grep -c 200)" 120 135
 gw() { curl -sk --noproxy '*' --max-time 60 --resolve "$H:443:$AGORA_CADDY_IP" -o /dev/null -w '%{http_code}\n' "$@"; }
-between "the network's gateway address is a visitor, not an engine" "$(gw --data x=1 "https://$H$TOKEN?n=[1-200]" | grep -c 200)" 120 160
+if [ "$(uname -s)" = Darwin ]; then echo "SKIP  the network's gateway address (Docker on a Mac runs in a virtual machine: no route from here)"
+else between "the network's gateway address is a visitor, not an engine" "$(gw --data x=1 "https://$H$TOKEN?n=[1-200]" | grep -c 200)" 120 160; fi
 is "nobody but Caddy may talk to the sign-in edge" "$(dc exec -T engine curl -s -o /dev/null -w '%{http_code}' \
   -H "X-Forwarded-For: $B" http://engine-edge:8083/x)" 403
 
@@ -169,15 +173,15 @@ for f in access edge caddy; do
 done
 
 echo "== access log retention"
-until [ "$(date -u +%H:%M)" = "$midnight" ] || [ "$(date -u -d '-1 minute' +%H:%M)" = "$midnight" ]; do sleep 1; done
+until [ "$(utc 0)" = "$midnight" ] || [ "$(utc -60)" = "$midnight" ]; do sleep 1; done
 # How many rolled files, and the size of the current one. While Caddy compresses the rolled file there are two of it.
-rolled() { echo "$(find "$work/logs" -name 'access-*-time.log*' ! -name '*2026-01-01*' | wc -l)/$(stat -c %s "$work/logs/access.log")"; }
+rolled() { echo "$(find "$work/logs" -name 'access-*-time.log*' ! -name '*2026-01-01*' | count_lines)/$(file_size "$work/logs/access.log")"; }
 for _ in $(seq 1 20); do
   [ "$(rolled)" = 1/0 ] && [ ! -e "$work/logs/access-2026-01-01T00-00-00.000-time.log.gz" ] && break
   sleep 1
 done
 is "Caddy rolls at midnight without a visitor" "$(rolled)" 1/0
-is "and deletes what is too old" "$(find "$work/logs" -name '*2026-01-01*' | wc -l)" 0
+is "and deletes what is too old" "$(find "$work/logs" -name '*2026-01-01*' | count_lines)" 0
 
 echo
 [ "$fails" = 0 ] && echo "EDGE TEST PASSED" || { echo "EDGE TEST: $fails failed"; exit 1; }

@@ -12,7 +12,7 @@ for f in .github/workflows/*.yml; do
     sha="$(echo "$refs" | awk '/\^\{\}$/ {print $1}')"
     [[ -z "$sha" ]] && sha="$(echo "$refs" | awk 'NR==1 {print $1}')"
     [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { echo "cannot resolve $repo@$tag" >&2; exit 1; }
-    sed -i -E "s#(uses: ${ref%@*})@${tag}\$#\\1@${sha} \# ${tag}#" "$f"
+    REF="${ref%@*}" TAG="$tag" SHA="$sha" perl -pi -e 's/(uses: \Q$ENV{REF}\E)\@\Q$ENV{TAG}\E$/$1\@$ENV{SHA} # $ENV{TAG}/' "$f"
     echo "$f: ${ref%@*}@$tag -> $sha"
   done
 done

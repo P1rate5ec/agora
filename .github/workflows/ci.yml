@@ -135,6 +135,33 @@ jobs:
       - run: npm test --if-present
       - run: npm run build
 
+  # Agora is developed on Linux and on Macs: the backend suite, the web checks and the helper scripts on macOS, with
+  # the bash 3.2 and BSD tools every Mac has (no Docker on these runners, so the container jobs stay on Linux).
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: services/requirements-dev.lock
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: helper scripts on this Mac's own bash and tools
+        run: /bin/bash scripts/ci_local.sh portable && /bin/bash infra/caddy/test/log-cleanup-test.sh
+      - name: install (hashed lock, then the package without resolving)
+        working-directory: services
+        run: pip install --require-hashes -r requirements-dev.lock && pip install --no-deps -e .
+      - name: ruff + pytest per folder (SQLite)
+        run: CI_PY="$(dirname "$(command -v python)")" CI_PARALLEL=3 /bin/bash scripts/ci_local.sh lint services-sqlite
+      - name: web contract, install, lint, types, tests, build
+        run: CI_PY="$(dirname "$(command -v python)")" /bin/bash scripts/ci_local.sh web
+
   compose:
     runs-on: ubuntu-latest
     steps:
@@ -146,8 +173,8 @@ jobs:
       - name: secret generator works
         run: |
           cd infra && ./scripts/gen-secrets.sh && ! grep -q '=CHANGE_ME' .env && rm .env env/*.env
-      - name: docs match the code (core list, module count)
-        run: scripts/ci_local.sh docs
+      - name: docs match the code (core list, module count); developer scripts stay Mac-friendly
+        run: scripts/ci_local.sh docs portable
       - name: Dockerfile builds (hashed lock; default and embeddings images)
         run: scripts/ci_local.sh docker-build
 

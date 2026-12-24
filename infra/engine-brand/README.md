@@ -64,7 +64,7 @@ Colours, fonts, favicons, the organization icon and the feed engine's custom CSS
   in), 404, home, OAuth consent, profile, preferences, profile settings, notification settings, explore, notifications.
   Fails on any visible text, title, image alt/src, aria-label, title, placeholder, svg `<use>` or CSS background that
   names an engine or points at engine artwork; an artwork URL passes only if the edge answers it with one of Agora's own
-  neutral files (byte-compared). Screenshots at deviceScaleFactor 2 in `/mnt/project-files/agora-engine-brand/`.
+  neutral files (byte-compared). Screenshots at deviceScaleFactor 2 in `/tmp/agora-engine-brand/`.
 - `infra/engine-brand/mail-check.sh`: empties mailpit, makes each engine send its member e-mails through its own code
   paths (chat: new-account details via the real provisioning API, password reset, new-login notice, missed-message
   notification, admin deactivation notice; feed: welcome, confirmation, password reset/changed, e-mail changed,
