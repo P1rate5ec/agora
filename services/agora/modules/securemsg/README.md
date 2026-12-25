@@ -21,7 +21,7 @@ references for members' devices; the server never opens a message.
 ## Two modes
 | Mode | Who it is for | Crypto | Quantum-safe |
 |---|---|---|---|
-| `openpgp` (live) | every member, with a key made in the app or brought from GnuPG, Sequoia, Proton or Thunderbird | v4 or v6 keys (rules below); the web client makes RFC 9580 v6 Curve25519 keys, AEAD, sign-then-encrypt | No |
+| `openpgp` (live) | every member, with a key made in the app or brought from GnuPG, Sequoia, Proton or Thunderbird | v4 or v6 keys (rules below); the web and phone clients make RFC 9580 v6 Curve25519 keys, AEAD, sign-then-encrypt | No |
 | `agora-e2e/v1` ("PQ hybrid", refused unless `AGORA_SECUREMSG_PQ=1`) | nobody yet: kept and tested | X-Wing KEM (ML-KEM-768 + X25519), Ed25519 AND ML-DSA-65 signatures, HKDF-SHA256, AES-256-GCM | Confidentiality and signatures hybrid |
 
 Everything below (proof, approval, history, groups, limits) is the same for both.
@@ -126,7 +126,8 @@ It does not see content, group titles, the sender's signature, read status or th
   key-transparency log, so two people who never compare could be shown different histories.
 - Sender identity is visible to the server (no sealed sender yet).
 - Packet checks prove the layout of an encrypted message, not that the content is encrypted well: that is up to the sending app.
-- Client storage, backup and lock are described in `docs/security/WEB_CLIENT.md`. JavaScript cryptography cannot promise constant-time behaviour.
+- Client storage, backup and lock are described in `docs/security/WEB_CLIENT.md` (web) and `mobile/lib/agora/README.md` (phone). Cryptography in JavaScript and Dart cannot
+  promise constant-time behaviour.
 - `@noble/post-quantum` (web) is self-audited only; pyca/cryptography (OpenSSL 3.5+) is used on Python.
 
 ## api.py

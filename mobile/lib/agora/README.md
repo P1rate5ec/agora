@@ -27,6 +27,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | `api/mvp_models.dart` | Interview, GroupMember, GroupBot, AssistantAnswer, ModerationPolicy, AgentSettings, NotificationPrefs |
 | `features/` | `features_client.dart` (typed client for overmyshoulder, secondopinion, missingpiece, matching/collision, assists, frontdesk, coldread, vault), `oms_screen.dart`/`oms_card.dart`/`oms_helper_screen.dart` (Over My Shoulder: pings, requests, session actions, rating, helper hours, history), `features_hub.dart` (Tools screen: Collision card, Second Opinion, Missing Piece, Cold Read with 60 s timer, Front Desk answers, AssistsBadge), `vault_screen.dart` |
 | `vault/` | `vault_crypto.dart` (`agora-vault/v1`: X25519 + HKDF-SHA256 + AES-256-GCM with the `cryptography` package, byte-exact against `test/agora/fixtures/vault_v1.json` from the Python reference), `vault_keys.dart` (identity seed in secure storage) |
+| `securemsg/` | Secure messages (module `securemsg`, behind its launch switch): `openpgp/` (keys, messages and signatures), the client logic, and `ui/` (screens). See "Secure messages" below |
 | `widgets/safety_menu.dart` | `SafetyMenu`, `reportContent`, `confirmBlock` |
 | `widgets/loader.dart` | Future loader with retry and pull-to-refresh |
 
@@ -179,6 +180,37 @@ before anything is shown (including the previous owner's vault seed); with no ma
 from a version before the marker) the member is recorded as owner and nothing is wiped. A seed under the old
 unscoped key is moved under the owner's key. After "Sign in again" (vault key replacement) the app checks that the
 same member came back; a different member is signed out at once and the pending replacement is dropped.
+
+Secure messages, when set up here: the sign-out question also offers "Also delete my secure messages from this phone",
+ticked. Then the device is taken off the account (best effort) and its key and file are deleted, also without a
+connection. Unticked, the sealed file and its key stay for the same member. Deleting the account and another member
+signing in always delete them.
+
+## Secure messages
+
+`securemsg/` is the phone's client for `services/agora/modules/securemsg` (format `agora-pgp/v2`), with the same rules as
+the web client (`web/src/lib/securemsg`): keys pinned on this phone, sending stopped until the member decides about a
+changed key or a new group member, mail from unknown keys kept aside unopened, devices approved from another device,
+replay protection, strict format, padding, and mail confirmed to the server only after it is stored.
+**Not reviewed by outside cryptographers.** The app says so before setting up.
+
+- `openpgp/`: Agora's own strict reader and writer of the OpenPGP packets it needs (RFC 9580). X25519, Ed25519, HKDF and
+  AES-GCM come from `cryptography`; AES, RSA and the NIST curves from `pointycastle`. Neither has AES-OCB or AES key wrap,
+  so `ocb.dart` (based on Dart PG, licence shown in the app) and `key_wrap.dart` compose them from Pointy Castle's AES;
+  both are checked against the vectors of RFC 7253 and RFC 3394. The phone always makes v6 Curve25519 keys. It can write
+  to v4 and v6 keys with RSA (3072 bits or more), NIST curves or Curve25519; not Curve448.
+- `vault.dart`: one database file per member in the app's private folder. Every record is sealed on its own with a random
+  key from the keychain (this device only, not in phone backups). No passphrase to type: the phone's own lock guards it.
+- `backup.dart`: the web client's backup file, both ways. Backups with a key brought from another OpenPGP program, or of
+  the post-quantum preview, open on the web only.
+- `ui/`: covered in the app switcher; the keyboard is asked not to learn from what is typed.
+- Not on the phone: bringing your own PGP key, exporting the key alone, the post-quantum preview, an unlock with face,
+  fingerprint or passcode of its own, and blocking screenshots.
+
+Interoperability is recorded: `test/agora/fixtures/securemsg_web.json` is written by the web client and opened by
+`interop_test.dart`; `securemsg_phone.json` is written by the phone's code and opened by the web client's
+`phone.test.ts`. Both files' headers say how to write them again. `live_test.dart` runs the whole flow against a
+development server (`AGORA_SECUREMSG_LIVE=http://localhost:<port>`; skipped otherwise).
 
 ## Launch features
 `features/launch_features.dart` reads `GET /v1/features`; non-core tools (Tools screen, group assistant, Second
