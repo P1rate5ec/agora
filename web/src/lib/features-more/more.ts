@@ -168,7 +168,7 @@ export const MORE: Record<string, Extension> = {
       "My escalations": {
         detail: [
           view("Escalation", SO), view("History", `${SO}/audit`),
-          act("Was it helpful?", "Save", `${SO}/helpful`, [check("helpful", "The answer helped"), text("note", "Note")]),
+          act("Was it helpful?", "Save", `${SO}/helpful`, [check("helpful", "The answer helped"), check("show_name", "Thank them with my name"), text("note", "Note, sent only with your name")]),
           act("Accept or refuse the answer", "Save", `${SO}/accept`, [check("accepted", "I accept this answer"), text("reason", "Reason, if you refuse")]),
           act("Report", "Report", `${SO}/report`, [choice("reason", "Reason", ["spam", "harassment", "hate", "scam", "impersonation", "other"], { required: true }), area("details", "Details")]),
           act("Cancel", "Cancel escalation", `${SO}/cancel`),

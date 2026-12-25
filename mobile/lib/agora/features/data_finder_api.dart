@@ -74,6 +74,7 @@ class DataFinderApi {
   Future<void> withdraw(String id) => http.post('$_v/requests/${Uri.encodeComponent(id)}/withdraw');
 
   /// [reveal]: both sides see who the other is and a private conversation opens.
-  Future<void> decide(String id, {required bool reveal}) =>
-    http.post('$_v/requests/${Uri.encodeComponent(id)}/decide', body: {'reveal': reveal});
+  /// The request's state afterwards: `closed` when it could no longer be answered, so nobody was named.
+  Future<String> decide(String id, {required bool reveal}) async =>
+    str(obj(await http.post('$_v/requests/${Uri.encodeComponent(id)}/decide', body: {'reveal': reveal}))['status']);
 }

@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/features/second_opinion.dart';
 import 'package:zulip/agora/features/second_opinion_detail.dart';
+import 'package:zulip/agora/features/second_opinion_api.dart';
 
 import 'everything.dart';
 import 'everything_tools.dart';
@@ -63,7 +64,17 @@ void main() {
     await tapShown(tester, find.byKey(const Key('form-send')));
     check(fake.lastBody('POST $_v/escalations/o1/accept')).deepEquals({'accepted': false, 'reason': 'Wrong test'});
     await tapShown(tester, find.text('Yes, it helped'));
-    check(fake.lastBody('POST $_v/escalations/o1/helpful')).deepEquals({'helpful': true});
+    check(fake.lastBody('POST $_v/escalations/o1/helpful')).deepEquals({'helpful': true, 'show_name': false});
+    await tapShown(tester, find.text('Thank them with my name'));
+    await tapShown(tester, find.text('Yes, it helped'));
+    check(fake.lastBody('POST $_v/escalations/o1/helpful')).deepEquals({'helpful': true, 'show_name': true});
+  });
+
+  test('a cancelled question still has words', () {
+    final o = Opinion.fromJson({'id': 'x', 'role': 'helper', 'state': 'cancelled', 'question': null,
+      'closed_note': 'The person who asked cancelled this question.'});
+    check(o.question).equals('A question that was cancelled');
+    check(o.closedNote).equals('The person who asked cancelled this question.');
   });
 
   testWidgets('a confidential question is taken only after a promise; a lost race is said and reloaded', (tester) async {

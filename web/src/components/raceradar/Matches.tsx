@@ -34,7 +34,7 @@ export function Matches({ groupId, admin }: { groupId: string; admin: boolean })
               <p className="mp-meta">Found {formatDay(m.detected_at)}</p>
               {m.status === "pending" && (
                 <>
-                  <p>Another group is working on something close to it. Neither of you can see who unless both groups agree
+                  <p>Another group is working on something close to your draft. Neither of you can see who unless both groups agree
                     by {formatDay(m.window_ends_at)}.</p>
                   {m.your_consent === true && <p className="small" role="status">You agreed. Nothing is shown unless they agree too.</p>}
                   {admin ? (

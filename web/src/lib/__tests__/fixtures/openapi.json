@@ -11736,20 +11736,20 @@
       "title": "Must Not Contain",
       "type": "array"
      },
-     "prompt": {
-      "default": "",
-      "maxLength": 4000,
-      "title": "Prompt",
-      "type": "string"
-     },
-     "regex_absent": {
+     "pattern_absent": {
       "items": {
        "maxLength": 200,
        "type": "string"
       },
       "maxItems": 20,
-      "title": "Regex Absent",
+      "title": "Pattern Absent",
       "type": "array"
+     },
+     "prompt": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Prompt",
+      "type": "string"
      }
     },
     "title": "TestIn",
@@ -13650,6 +13650,11 @@
       "maxLength": 1000,
       "title": "Note",
       "type": "string"
+     },
+     "show_name": {
+      "default": false,
+      "title": "Show Name",
+      "type": "boolean"
      }
     },
     "required": [
@@ -80825,9 +80830,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Answer V1 Secondopinion Escalations  Escalation Id  Answer Post",
-         "type": "object"
+         "title": "Response Answer V1 Secondopinion Escalations  Escalation Id  Answer Post"
         }
        }
       },
@@ -81079,9 +81082,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Claim V1 Secondopinion Escalations  Escalation Id  Claim Post",
-         "type": "object"
+         "title": "Response Claim V1 Secondopinion Escalations  Escalation Id  Claim Post"
         }
        }
       },

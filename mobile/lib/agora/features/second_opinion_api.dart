@@ -28,10 +28,12 @@ class Opinion {
   const Opinion({required this.id, required this.role, required this.state, required this.question,
     required this.confidential, required this.mustAgree, required this.step, required this.claimedStep,
     required this.stepDeadline, required this.reviewUntil, required this.autoAccepted, required this.endedWhy,
-    required this.createdAt, required this.actions, required this.answer});
+    required this.createdAt, required this.actions, required this.answer, this.closedNote});
 
   factory Opinion.fromJson(Json j) => Opinion(id: str(j['id']), role: str(j['role']), state: str(j['state']),
-    question: strOrNull(j['question']) ?? str(j['teaser']), confidential: boolean(j['confidential']),
+    question: strOrNull(j['question']) ?? strOrNull(j['teaser'])
+      ?? (str(j['state']) == 'cancelled' ? 'A question that was cancelled' : 'A question you were asked'),
+    closedNote: strOrNull(j['closed_note']), confidential: boolean(j['confidential']),
     mustAgree: boolean(j['requires_confidentiality']), step: str(j['step']), claimedStep: strOrNull(j['claimed_step']),
     stepDeadline: date(j['step_deadline']), reviewUntil: date(j['review_until']),
     autoAccepted: j['accepted_by'] == 'auto', endedWhy: strOrNull(j['ended_why']), createdAt: date(j['created_at']),
@@ -39,7 +41,7 @@ class Opinion {
 
   final String id, role, state, question, step;
   final bool confidential, mustAgree, autoAccepted;
-  final String? claimedStep, endedWhy;
+  final String? claimedStep, endedWhy, closedNote;
   final DateTime? stepDeadline, reviewUntil, createdAt;
 
   /// What the server accepts from this member now; nothing else is offered.
@@ -114,7 +116,9 @@ class SecondOpinionApi {
   Future<void> decide(String id, {required bool accepted, String reason = ''}) =>
     http.post('${_e(id)}/accept', body: {'accepted': accepted, 'reason': reason});
 
-  Future<void> helpful(String id, bool yes) => http.post('${_e(id)}/helpful', body: {'helpful': yes});
+  /// The rating alone names nobody; `showName` also sends a signed thank-you.
+  Future<void> helpful(String id, bool yes, {bool showName = false}) =>
+    http.post('${_e(id)}/helpful', body: {'helpful': yes, 'show_name': showName});
 
   Future<void> cancel(String id) => http.post('${_e(id)}/cancel');
 

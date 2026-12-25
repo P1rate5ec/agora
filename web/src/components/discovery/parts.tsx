@@ -9,7 +9,7 @@ export { errText, PersonLine, PersonLink, PlainText, useAct } from "@/components
 export function Expander({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <details className="fy-why">
-      <summary><span>{label}</span><span className="small muted">{hint}</span></summary>
+      <summary><span>{label}{hint && <span className="small muted"> · {hint}</span>}</span></summary>
       <div className="fy-why-body stack">{children}</div>
     </details>
   );
