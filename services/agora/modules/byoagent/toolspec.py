@@ -9,6 +9,7 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from agora.core import release
+from agora.core.auth import Principal
 
 from .service import AgentPrincipal
 
@@ -50,11 +51,13 @@ class Tool:
     output: dict[str, Any] = field(default_factory=lambda: obj({}, extra=True))
     read_only: bool = True
     open_world: bool = False  # reaches people outside the member's own data (posts, tells another member's AI)
-    needs: tuple[str, ...] = ()  # modules that must be switched on
+    needs: tuple[str, ...] = ()  # modules that must be switched on for the owner
     ready: Callable[[], bool] | None = None  # the owning module offers what this tool needs
 
-    def available(self) -> bool:
-        return all(release.is_running(m) for m in self.needs) and (self.ready is None or self.ready())
+    def available(self, p: AgentPrincipal) -> bool:
+        """An AI gets what its owner may use themselves: a module still in testing works only for owners in the test."""
+        owner = Principal(user_id=p.owner_id, roles=set(), is_agent=False)
+        return all(release.is_running(m) and release.may_use(m, owner) for m in self.needs) and (self.ready is None or self.ready())
 
     def annotations(self) -> dict[str, Any]:
         """Nothing here deletes or overwrites, so destructive is always False; writes are not idempotent."""

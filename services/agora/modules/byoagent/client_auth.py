@@ -120,7 +120,10 @@ def _verify(assertion: str, keys: list[dict[str, Any]], alg: str, client_id: str
 
 
 def _once(db: Session, client_id: str, claims: dict[str, Any]) -> None:
-    exp = datetime.fromtimestamp(float(claims["exp"]), UTC)
+    try:
+        exp = datetime.fromtimestamp(float(claims["exp"]), UTC)
+    except (OverflowError, ValueError, OSError):
+        raise _refuse("the client assertion lives too long") from None
     if exp > utcnow() + MAX_LIFETIME:
         raise _refuse("the client assertion lives too long")
     digest = hashlib.sha256(f"{client_id}\n{claims['jti']}".encode()).hexdigest()

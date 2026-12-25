@@ -16,7 +16,7 @@ from agora.core.ids import utcnow
 from agora.core.notify import notify
 
 from . import forum
-from .group_tools import GROUP_ID, TOPIC, granted_group, moderate
+from .group_tools import GROUP_ID, TOPIC, granted_group, moderate, topic_of
 from .people import NOT_AVAILABLE, USER_ID, person
 from .service import AgentPrincipal
 from .toolspec import STR, Tool, ToolError, obj, offers, text
@@ -83,7 +83,7 @@ def draft_group_post(db: Session, p: AgentPrincipal, a: dict) -> dict:
     """A post your owner sends as themselves after approving it (marked as drafted with AI). Nothing goes out now."""
     group, message = granted_group(db, p, a["group_id"], "draft"), quiet(a["text"].strip())
     moderate(message)
-    return _draft(db, p, "post", {"group_id": group.id, "text": message, "topic": (a.get("topic") or "").strip() or "general"},
+    return _draft(db, p, "post", {"group_id": group.id, "text": message, "topic": topic_of(a)},
                   ("group_id", "topic", "text"))
 
 
@@ -138,9 +138,10 @@ def execute(db: Session, owner_id: str, action: str, payload: dict[str, Any]) ->
 _DRAFTED = obj({"approval_id": STR, "status": STR, "sent": {"type": "boolean"}, "note": STR}, ["approval_id", "status", "sent"])
 
 
-def _tool(name: str, title: str, scope: str, description: str, fn: Any, schema: dict, ready: Any = None) -> Tool:
+def _tool(name: str, title: str, scope: str, description: str, fn: Any, schema: dict, ready: Any = None,
+          also: tuple[str, ...] = ()) -> Tool:
     return Tool(name, title, scope, description + " Your owner reviews, can edit, and approves it; nothing is sent before that.",
-                fn, schema, _DRAFTED, read_only=False, needs=("agents",), ready=ready)
+                fn, schema, _DRAFTED, read_only=False, needs=("agents", *also), ready=ready)
 
 
 TOOLS = [
@@ -151,12 +152,12 @@ TOOLS = [
     _tool("draft_question", "Draft a question", "drafts.write", "Write a question for the forum, open to all members under your owner's name.",
           draft_question, obj({"title": text("The question in one line", 200, 10), "body": {"type": "string", "description": "Details", "maxLength": 9000},
                                "community": {"type": "string", "description": "A community slug from list_communities", "maxLength": 40}}, ["title"]),
-          offers("questions", "ask")),
+          offers("questions", "ask"), ("questions",)),
     _tool("draft_answer", "Draft an answer", "drafts.write", "Write an answer to a forum question.", draft_answer,
           obj({"question_id": text("A question id from search_questions", 64), "text": text("The answer", 9000)}, ["question_id", "text"]),
-          offers("questions", "answer", "read_question")),
+          offers("questions", "answer", "read_question"), ("questions",)),
     _tool("draft_home_post", "Draft a Home post", "drafts.write", "Write a public post for your owner's followers.", draft_home_post,
-          obj({"text": text("The post, short", 450)}, ["text"]), offers("feed", "post_as_member")),
+          obj({"text": text("The post, short", 450)}, ["text"]), offers("feed", "post_as_member"), ("feed",)),
     Tool("list_pending_approvals", "List waiting drafts", "approvals.read", "Drafts and actions waiting for your owner's approval.",
          list_pending_approvals, output=obj({"pending": {"type": "array", "items": obj({"approval_id": STR, "action": STR,
                                             "drafted_by_this_agent": {"type": "boolean"}, "created_at": STR}, ["approval_id", "action"])},

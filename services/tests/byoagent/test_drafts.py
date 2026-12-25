@@ -76,12 +76,12 @@ def test_a_draft_that_cannot_be_sent_stays_waiting_and_says_why(client, make_use
     monkeypatch.setattr(questions_api, "answer", crash)
     r = client.post(f"/v1/byoagent/approvals/{aid}/approve", headers=auth(o))
     assert r.status_code == 400 and "secret" not in r.text and len(waiting(client, o)) == 1
-    # through the general approvals screen the owner is told instead
-    from agora.modules.notifications.models import NotificationItem
-
-    client.post(f"/v1/agents/approvals/{aid}/approve", headers=auth(o))
-    db.expire_all()
-    assert db.query(NotificationItem).filter_by(user_id=o.id, kind="byoagent.draft_failed").count() == 1
+    # the general approvals screen answers the same way, and the draft is not used up there either
+    r = client.post(f"/v1/agents/approvals/{aid}/approve", headers=auth(o))
+    assert r.status_code == 400 and "secret" not in r.text
+    assert [x["id"] for x in waiting(client, o)] == [aid]
+    monkeypatch.setattr(questions_api, "answer", lambda *a, **k: None)
+    assert client.post(f"/v1/agents/approvals/{aid}/approve", headers=auth(o)).json()["status"] == "approved"
 
 
 def test_empty_edit_and_refused_words(client, make_user, db, forum):  # noqa: F811

@@ -35,6 +35,14 @@ def moderate(message: str) -> None:
         raise ToolError(f"message blocked by moderation: {', '.join(reasons)}")
 
 
+def topic_of(a: dict) -> str:
+    """The topic the AI named: one line, under the same rules as the message, since members read it too."""
+    topic = quiet(" ".join((a.get("topic") or "").split()))[:60]
+    if topic:
+        moderate(topic)
+    return topic or "general"
+
+
 def list_my_groups(db: Session, p: AgentPrincipal, a: dict) -> dict:
     """Only groups granted to this agent (never all of the owner's groups)."""
     out = [{"group_id": g.id, "name": untrusted("group-name", g.name), "ai_policy": g.ai_policy, "granted": eff,
@@ -61,7 +69,7 @@ def post_group_message(db: Session, p: AgentPrincipal, a: dict) -> dict:
     moderate(message)
     agent = db.get(ByoAgent, p.agent_id)
     label = f"[AI] **{chat_name(agent.name if agent else '')}** (AI agent, owner: {chat_name(owner_label(db, p.owner_id))})"
-    mid = core_groups.post_to_group(db, group.id, f"{label}: {quiet(message)}", (a.get("topic") or "").strip() or "general")
+    mid = core_groups.post_to_group(db, group.id, f"{label}: {quiet(message)}", topic_of(a))
     return {"posted": True, "message_id": None if mid is None else str(mid), "labelled_as_ai": True}
 
 

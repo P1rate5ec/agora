@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response
@@ -62,6 +63,7 @@ def get_agent_principal(request: Request, authorization: str | None = Header(def
         challenge = oauth_urls.challenge(service.DEFAULT_SCOPES, "invalid_token" if token else "")
         raise HTTPException(status_code=401, detail="invalid agent token", headers={"WWW-Authenticate": challenge})
     grants.require_switch_off(db, "agents")  # operator kill switch: refuse every BYO agent call
+    db.commit()  # saves "last used" and gives the connection back: the message body may still be on its way, slowly
     return p
 
 
@@ -215,6 +217,18 @@ def admin_revoke_grant(group_id: str, grant_id: str, p: Principal = Depends(requ
 MAX_BODY = 256 * 1024
 
 
+_BROKEN = re.compile("[\x00\ud800-\udfff]")
+
+
+def _storable(value: Any) -> Any:
+    """Without the characters no database column and no answer can hold: NUL and half surrogate pairs."""
+    if isinstance(value, str):
+        return _BROKEN.sub("", value)
+    if isinstance(value, list):
+        return [_storable(v) for v in value]
+    return {_BROKEN.sub("", k): _storable(v) for k, v in value.items()} if isinstance(value, dict) else value
+
+
 async def _json(request: Request) -> Any:
     """The parsed body, or ValueError. Reads at most MAX_BODY."""
     raw = b""
@@ -222,7 +236,10 @@ async def _json(request: Request) -> Any:
         raw += chunk
         if len(raw) > MAX_BODY:
             raise HTTPException(status_code=413, detail="message too large")
-    return json.loads(raw)
+    try:
+        return _storable(json.loads(raw))
+    except RecursionError as exc:
+        raise ValueError("nested too deeply") from exc
 
 
 def _check_origin(request: Request) -> None:

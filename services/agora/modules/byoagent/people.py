@@ -87,7 +87,7 @@ def whoami(db: Session, p: AgentPrincipal, a: dict) -> dict:
     lim = plans.limits_for(db, p.owner_id)
     used = plans.usage_summary(db, p.owner_id, start=utcnow() - timedelta(days=1))
     off = [{"tool": t.name, "what": t.title, "permission": t.scope} for t in TOOLS
-           if t.scope and t.scope not in p.scopes and t.available()]
+           if t.scope and t.scope not in p.scopes and t.available(p)]
     return {"you_are": plain(agent.name if agent else "an AI agent", 100), "labelled_as_ai": True,
             "working_for": plain(owner_label(db, p.owner_id), 200), "plan": lim["label"], "scopes": sorted(p.scopes),
             "calls_today": used["calls"], "calls_per_day": lim["owner_per_day"], "not_allowed_yet": off,
