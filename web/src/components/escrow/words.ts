@@ -115,7 +115,12 @@ export function nextStep(deal: Deal): Next {
     case "accepted": {
       if (asked) return { mine: false, title: "Waiting for the arbiter", text: "The named arbiter has to accept the role before money goes in." };
       if (crypto && !deal.address) return { mine: !arbiter, title: "The Bitcoin address is not ready", text: "Buyer, seller and arbiter each add the public key of their own wallet. The address is made from all three." };
-      if (buyer && deal.buyer_group_id) return { mine: true, title: "Your group decides about the payment", text: "Open a vote on this deal. When it passes, an admin can pay from the group's wallet." };
+      if (buyer && deal.buyer_group_id) {
+        const v = deal.funding_vote?.fits ? deal.funding_vote.status : undefined;
+        return v === "passed" ? { mine: true, title: "The group agreed: pay to start the work", text: "Any admin of the group can now pay from its wallet." }
+          : v === "open" ? { mine: true, title: "Your group is voting on the payment", text: "When the vote passes, an admin can pay from the group's wallet." }
+          : { mine: true, title: "Your group decides about the payment", text: "Open a vote on this deal. When it passes, an admin can pay from the group's wallet." };
+      }
       if (buyer) return { mine: true, title: "Pay to start the work", text: crypto ? "Send the exact amount to the deal's address. You keep one of the three keys to it." : "The money is held in the seller's own account at the payment partner until you accept the work." };
       return { mine: seller && !crypto && deal.payout_ready === false && !deal.buyer_group_id, title: "Waiting for the buyer to pay", text: "Do not start before this page says the deal is paid." };
     }
