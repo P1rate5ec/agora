@@ -108,6 +108,14 @@ AGORA_EMBEDDING_MODEL=nomic-ai/nomic-embed-text-v1.5 \
 python -m agora.modules.matching.evaluation evaluate --dataset <dataset.json> --check-truncation --out ./eval-trunc
 ```
 
+```bash
+# 5. Do the word rules tell related from unrelated short profiles in nine languages? (offline, invented profiles)
+python -m agora.modules.matching.evaluation multilingual
+```
+
+`multilingual` compares the active text signal with the older ASCII-only word rules. The profiles are invented and
+written so that related people share words, so it checks the word rules and says nothing about match quality.
+
 `--check-truncation` is a diagnostic only (nothing is scored). For a sample of fingerprint texts (the exact strings
 production embeds, `--truncation-sample`, default 100) it prints token counts (median, p95, max) against the
 tokenizer's maximum length, the share over that maximum, and the cosine between the embedding of the full text and

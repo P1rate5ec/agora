@@ -7,11 +7,11 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from agora.core import events
-from agora.core.db import nearest
 from agora.core.ids import utcnow
 from agora.core.notify import notify
 
-from . import deps, ranking
+from . import deps, ranking, textsim
+from .fingerprint import current as current_fingerprint
 from .fingerprint import get_fingerprint
 from .models import Collision, CollisionOptIn, Fingerprint
 from .service import _active_humans, shown_name, skipped_ids
@@ -99,7 +99,7 @@ def bridge_line(a: Fingerprint, b: Fingerprint, feats: dict, visible: dict | Non
     elif topics:
         what = f"you both work on {ranking._list(topics)}"
     else:
-        kw = [k for k in (a.keywords or []) if k in set(b.keywords or []) and k in t["tokens"]]
+        kw = ranking.shared_words(a, b, t)
         what = f"your work shares the ideas {ranking._list(kw, 3)}" if kw else "your research descriptions overlap"
     return f"{fa.capitalize()} meets {fb}: {what}."
 
@@ -119,15 +119,15 @@ def run_weekly_collisions(db: Session, now: datetime) -> list[Collision]:
 
     candidates: list[tuple[float, str, str, dict]] = []
     skipped: dict[str, set[str]] = {}
-    for uid in sorted(eligible):
-        fp = get_fingerprint(db, uid)
+    prints = {uid: current_fingerprint(db, uid) for uid in sorted(eligible)}  # all rebuilt before any is compared
+    for uid, fp in prints.items():
         if fp is None or not fp.vector:
             continue
         others = eligible - {uid}
         if not others:
             continue
-        for other, sim in nearest(
-            db, Fingerprint, Fingerprint.vector, fp.vector, k=NEIGHBOURS,
+        for other, sim in textsim.nearest(
+            db, fp.vector, k=NEIGHBOURS, version=fp.index_version,
             where=[Fingerprint.user_id.in_(sorted(others))],
         ):
             if uid > other.user_id or ranking.calibrate(sim, ranking.sim_floor()) < MIN_SIMILARITY:
