@@ -18,8 +18,10 @@ from __future__ import annotations
 
 import hashlib
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 import httpx
 from fastapi import HTTPException
@@ -31,6 +33,16 @@ from agora.core.errors import BadRequest
 from . import settings
 
 log = logging.getLogger("agora.moderation.imagescan")
+
+
+@asynccontextmanager
+async def at_start(_app: Any) -> AsyncIterator[None]:
+    """Lifespan of the moderation router: say once, when the API starts, what the check does not see."""
+    if settings.image_scan() != "off":
+        log.warning("AGORA_IMAGE_SCAN is on: profile pictures and feed pictures are checked. NOT checked: figures in publishing, "
+                    "files attached in chat, and pictures uploaded in the feed engine's own screens")
+    yield
+
 
 REFUSED = "this picture can't be used on Agora"
 TRY_LATER = "pictures can't be checked right now; try again in a few minutes"

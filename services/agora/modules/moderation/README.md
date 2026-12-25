@@ -22,7 +22,7 @@ For the anonymous staff Launch figures only (`staffaudit/README.md`): `waiting(d
 `export_user_data(db, user_id) -> dict` (now includes `safety`),
 `muted_ids(db, uid) -> set`, `restricted_ids(db, uid) -> set`, `muted_words(db, uid) -> list[str]`, `text_is_muted(words, text) -> bool`,
 `contact_prefs(db, uid) -> {allow, outside, limited}`, `can_request(db, sender, target) -> (bool, code)` (False: blocked | teen_protection | not_accepting; True: filtered | ok),
-`check_image(user_id, data, surface)` (every picture upload, before it is stored; raises 400/503), `before_delete(db, kind, target_id)` (before a member's own content is deleted for good),
+`check_image(user_id, data, surface)` (every picture upload, before it is stored; raises 400/503), `before_delete(db, kind, target_id, trigger="member_deleted", item=None)` (before a member's own content is deleted for good; never raises), `evidence_held_back(db, user_id) -> set[str]` (staffaudit),
 `is_minor(db, uid) -> bool` (the one place this rule lives), `share_group(db, a, b)`, `teen_pair_allowed(db, a, b)`, `TEEN_MESSAGE`.
 
 ## Events
@@ -54,20 +54,29 @@ Not possible: freezing an admin, oneself, an AI agent, or (for a moderator) anyo
 | `AGORA_STAFF_FREEZE_ALL_PER_DAY` | 20 | all moderators together; admins are not held up by it |
 | `AGORA_STAFF_FREEZE_REPEAT_DAYS` | 7 | before the same person may freeze the same account again |
 
+A confirmed suspension or ban replaces the freeze, and an open appeal against the freeze becomes the appeal against it. A freeze set
+by an admin is lifted by an admin only, through `/unban` and appeals too.
 Confirming an action in the queue means the same action: choosing "ban" on a proposed suspension is a new proposal.
 
-## Kept evidence (`evidence.py`)
-While a serious report (`AGORA_EVIDENCE_REASONS`, default `minor,violence`) is open, a small encrypted copy is made before a moderator removes the
-content, before the account is erased, or when a moderator asks for it: the item, its time, and the account's name, e-mail and ids. Never the
-reporter. `AGORA_EVIDENCE_HOLD=off` turns it off. It is deleted after `AGORA_EVIDENCE_DAYS` (30) by the job `moderation.purge_evidence`; an admin can
+## Kept evidence (`evidence.py`), off by default
+`AGORA_EVIDENCE_HOLD=on` turns it on: only once the privacy page says that such a copy may be kept. While a serious report (`AGORA_EVIDENCE_REASONS`, default `minor,violence`) is open, a small encrypted copy is made before a moderator removes the
+content, before the member deletes it (feed post, question, answer), before the chat filter hides a message, before the account is erased,
+or when a moderator asks for it: the item, its time, and the account's name, e-mail and ids. Never the
+reporter. It is deleted after `AGORA_EVIDENCE_DAYS` (30) by the job `moderation.purge_evidence`; an admin can
 only move the end later, to a year at most. Reading takes an admin and a reason, goes through break-glass and is logged each time.
+A member's own deletion always goes through: when the copy fails, it is logged and there is none.
+**What the member is told:** keeping, approving and opening a copy are in their "who looked at my data" list (`GET /v1/staffaudit/me`), but for a
+serious reason only once the copy has expired (`api.evidence_held_back`), so that somebody under investigation is not warned. Copies a
+moderator keeps for another reason show at once. The staff log and the public counts are never held back.
 Chat messages need a bridge with `get_message` or `messages_after`; otherwise the report and account are kept without the text.
 
 ## Known-image check (`imagescan.py`), off by default
 `AGORA_IMAGE_SCAN=arachnid` with `AGORA_ARACHNID_USERNAME` / `AGORA_ARACHNID_PASSWORD` sends each uploaded picture to Arachnid Shield, which
 compares it with known child sexual abuse material. A match is refused, kept encrypted as evidence and reported to staff as urgent; nobody is
 suspended automatically and no screen shows the picture; until staff resolve the report that member cannot add other pictures. If the service does not answer: `AGORA_IMAGE_SCAN_ON_ERROR=hold` (default: refuse for now) or
-`allow`. Tests use `FakeImageScanner`. Upload routes call `api.check_image` with the original bytes.
+`allow`. Tests use `FakeImageScanner`. Upload routes call `api.check_image` with the original bytes. A match is kept also while
+`AGORA_EVIDENCE_HOLD` is off. Checked: profile pictures (avatars) and feed pictures. Not checked: figures in publishing, files attached in chat
+and pictures uploaded in the feed engine's own screens; the API logs that once when it starts with the check on.
 
 ## Notes
 - Suspend, ban and freeze all set `User.status="banned"` (core auth rejects it everywhere except `GET /me/actions` and `POST /actions/{id}/appeal`, which use `get_principal_allow_banned`); `ModAction.kind` keeps the difference and `prior_status` the status to go back to. Chat and feed follow through the account module.

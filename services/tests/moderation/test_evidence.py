@@ -9,13 +9,18 @@ from sqlalchemy import select, text
 from agora.core.crypto import is_sealed
 from agora.core.ids import utcnow
 from agora.modules.account import api as account
-from agora.modules.moderation import api, evidence, service
+from agora.modules.moderation import api, evidence, service, settings
 from agora.modules.moderation.models import AuditLog, Evidence, Report
 from agora.modules.staffaudit.models import StaffAccess
 from tests.conftest import auth
 
 SECRET = "I will hurt you tomorrow at the lab"
 WHY = {"reason": "Police request, file 12"}
+
+
+@pytest.fixture(autouse=True)
+def switched_on(monkeypatch):
+    monkeypatch.setenv("AGORA_EVIDENCE_HOLD", "on")
 
 
 @pytest.fixture
@@ -72,6 +77,14 @@ def test_other_outcomes_and_the_off_switch_keep_nothing(client, db, world, monke
     account.delete_account(db, world.author.id)
     db.commit()
     assert rows(db) == []
+
+
+@pytest.mark.parametrize(("value", "on"), [(None, False), ("", False), ("off", False), ("onn", False), ("on", True), ("1", True)])
+def test_keeping_evidence_is_off_unless_switched_on(monkeypatch, value, on):
+    monkeypatch.delenv("AGORA_EVIDENCE_HOLD")
+    if value is not None:
+        monkeypatch.setenv("AGORA_EVIDENCE_HOLD", value)
+    assert settings.evidence_on() is on
 
 
 def test_removing_through_another_report_keeps_it_too(client, db, world):

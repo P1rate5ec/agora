@@ -193,6 +193,9 @@ def resolve(db: Session, report_id: str, moderator_id: str, action: str, note: s
         raise BadRequest(f"action must be one of {', '.join(RESOLUTIONS)}")
     serialize(db, f"moderation.resolve:{report_id}")
     rep = _report(db, report_id)
+    if action in reports.TWO_PERSON and (rep.target_user_id or target_user_id):
+        # Before anything is written: a freeze that ends holds this lock while it updates its own report.
+        lock_account(db, str(rep.target_user_id or target_user_id))
     db.refresh(rep)
     return reports.resolve(db, rep, moderator_id, action, note, actor_is_admin, target_user_id, without_copy)
 
@@ -221,11 +224,17 @@ def apply_resolution(db: Session, rep: Report, moderator_id: str, action: str, n
     return rep
 
 
+def lock_account(db: Session, user_id: str) -> None:
+    """One at a time: everything that closes or opens this account (freeze, its end, suspension, ban, unban, appeal)."""
+    serialize(db, f"moderation.staff_action:{user_id}")
+
+
 def _enforce(db: Session, user_id: str, kind: str, act: ModAction, actor_id: str) -> None:
-    user = db.get(User, user_id)
+    lock_account(db, user_id)
+    user = db.get(User, user_id, populate_existing=True)  # as it is now, after waiting for the lock
     if user is None:
         raise NotFound("user not found")
-    before = freeze.supersede(db, user_id)  # a freeze ends here: this action no longer ends by itself
+    before = freeze.supersede(db, user_id, act)  # a freeze ends here: this action no longer ends by itself
     act.prior_status = before or (user.status if user.status != "banned" else None)
     user.status = "banned"  # suspend and ban both stop sign-in (auth rejects banned); the action row keeps the difference
     # Engine side after commit, retried (outbox). The handlers re-check that the account is still banned.
@@ -262,18 +271,21 @@ def ban_user(db: Session, user_id: str, actor_id: str, kind: str = "ban", reason
     return act
 
 
-def unban_user(db: Session, user_id: str, actor_id: str) -> None:
-    user = db.get(User, user_id)
+def unban_user(db: Session, user_id: str, actor_id: str, actor_is_admin: bool = False) -> None:
+    lock_account(db, user_id)
+    user = db.get(User, user_id, populate_existing=True)
     if user is None:
         raise NotFound("user not found")
     if user.status != "banned":
         raise Conflict("user is not suspended or banned")
+    if (frozen := freeze.active_for(db, user_id)) is not None:
+        freeze.may_lift(frozen, actor_is_admin)
     now, prior = utcnow(), None
     for act in db.execute(select(ModAction).where(ModAction.user_id == user_id, ModAction.active.is_(True),
                                                   ModAction.kind.in_(freeze.CLOSING)).order_by(ModAction.created_at.desc())).scalars():
         act.active, act.lifted_at, prior = False, now, act.prior_status or prior
     db.flush()
-    if (frozen := freeze.active_for(db, user_id)) is not None:
+    if frozen is not None:
         return freeze.lift_after_appeal(db, frozen, actor_id, "")
     user.status = freeze.restored_status(user, prior)
     audit(db, actor_id, "user.unban", "user", user_id)
@@ -290,6 +302,10 @@ def file_appeal(db: Session, user_id: str, action_id: str, text: str) -> Appeal:
     act = db.get(ModAction, action_id)
     if act is None or act.user_id != user_id:
         raise NotFound("action not found")
+    lock_account(db, user_id)
+    db.refresh(act)
+    if act.kind == freeze.KIND and not act.active and (now := freeze.closing_action(db, user_id)) is not None:
+        action_id = now.id  # the freeze was replaced: what the member asks for is the account back
     if db.execute(select(Appeal.id).where(Appeal.action_id == action_id)).first():
         raise Conflict("this action was already appealed")
     ap = Appeal(action_id=action_id, user_id=user_id, text=text[:4000])
@@ -304,9 +320,11 @@ def decide_appeal(db: Session, appeal_id: str, moderator_id: str, overturn: bool
     ap = db.get(Appeal, appeal_id)
     if ap is None:
         raise NotFound("appeal not found")
+    lock_account(db, ap.user_id)
+    db.refresh(ap)  # it may have been answered, or moved to another action, meanwhile
     if ap.status != "open":
         raise Conflict("appeal already decided")
-    act = db.get(ModAction, ap.action_id)
+    act = db.get(ModAction, ap.action_id, populate_existing=True)
     if act and act.user_id == moderator_id:
         raise Forbidden("you cannot decide your own appeal")
     proposer = db.get(Report, act.report_id).proposed_by if act and act.report_id and db.get(Report, act.report_id) else None
@@ -322,7 +340,7 @@ def decide_appeal(db: Session, appeal_id: str, moderator_id: str, overturn: bool
         if frozen:
             freeze.lift_after_appeal(db, frozen, moderator_id, note)
         elif act.kind in ("suspend", "ban") and act.active and user and user.status == "banned":
-            unban_user(db, act.user_id, moderator_id)
+            unban_user(db, act.user_id, moderator_id, actor_is_admin)
         act.active = False
     notify(db, ap.user_id, "moderation.appeal", f"Your appeal was {ap.status}", note[:500], {"appeal_id": ap.id})
     return ap

@@ -2,6 +2,7 @@
 JSON shapes in views.py, notifications in notices.py."""
 from __future__ import annotations
 
+import logging
 import re
 from typing import Any
 
@@ -17,6 +18,8 @@ from .models import Question, QuestionFollow, QuestionPost, QuestionVote
 from .rules import Viewer, anonymous_standing, shadow_for
 from .scripts import clean_tag
 from .staffops import set_removed, staff_set_removed, staff_view  # noqa: F401 - re-exported (routes, communities)
+
+log = logging.getLogger("agora.questions")
 
 AUDIENCES = ("members", "connections", "group")
 MAX_DEPTH = 8  # Reddit-style deep threads; a reply to a depth-8 post attaches next to it (the app shows "continue thread")
@@ -178,17 +181,32 @@ def set_closed(db: Session, user_id: str, question_id: str, closed: bool) -> Que
     return q
 
 
+def _keep_evidence(db: Session, kind: str, ids: list[str]) -> None:
+    """Copies for staff where a serious report is open. Whatever goes wrong, the member's deletion goes on."""
+    try:
+        from agora.modules.moderation.api import before_delete
+
+        for i in ids:
+            before_delete(db, kind, i)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("no evidence check before a %s was deleted (%s)", kind, type(exc).__name__)
+
+
 def delete_question(db: Session, user_id: str | None, question_id: str) -> None:
     """Author deletes (user_id given) or erasure (user_id None, called per question). Without answers the row and
     everything about it goes; with answers a "[deleted]" tombstone keeps other people's answers reachable to them."""
     q = db.get(Question, question_id) if user_id is None else _own_question(db, user_id, question_id)
     if q is None:
         return
+    if user_id is not None:  # an erasure keeps its copies before it gets here (moderation, user.deleted)
+        _keep_evidence(db, "question", [q.id])
     others = db.scalar(select(func.count()).select_from(QuestionPost).where(
         QuestionPost.question_id == q.id, QuestionPost.status == "visible",
         QuestionPost.author_id.is_not(None), QuestionPost.author_id != q.author_id)) or 0
     if others == 0:
         post_ids = list(db.scalars(select(QuestionPost.id).where(QuestionPost.question_id == q.id)))
+        if user_id is not None:
+            _keep_evidence(db, "question_post", post_ids)
         db.execute(delete(QuestionVote).where(QuestionVote.target_id.in_([q.id, *post_ids])))
         db.execute(delete(QuestionFollow).where(QuestionFollow.question_id == q.id))
         db.execute(delete(QuestionPost).where(QuestionPost.question_id == q.id))
@@ -272,6 +290,8 @@ def delete_post(db: Session, user_id: str | None, post_id: str) -> None:
     p = db.get(QuestionPost, post_id) if user_id is None else _own_post(db, user_id, post_id)
     if p is None:
         return
+    if user_id is not None:
+        _keep_evidence(db, "question_post", [p.id])
     q = db.get(Question, p.question_id)
     if p.status == "visible" and p.kind == "answer" and q is not None:
         q.answer_count = max(0, (q.answer_count or 0) - 1)

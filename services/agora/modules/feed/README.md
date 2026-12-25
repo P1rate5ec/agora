@@ -57,13 +57,14 @@ Agora's layer on top of Mastodon (clients call Mastodon directly for posting and
   - `POST /posts/{id}/replies` same body; `visibility` defaults to the parent's and is clamped so a reply never reaches
     further than the post it answers. 60 replies/hour. Publishes `feed.status` and `feed.replied`.
   - `GET /posts/{id}` `{status, ancestors, descendants}` (the conversation), blocked/muted authors removed.
-  - `DELETE /posts/{id}` own posts only (403 otherwise); removes the index row; publishes `feed.deleted`.
+  - `DELETE /posts/{id}` own posts only (403 otherwise); removes the index row; publishes `feed.deleted`. `moderation.api.before_delete` runs first.
   - `POST|DELETE /posts/{id}/like`, `/repost` (body `{visibility}`; only public/unlisted posts), `/bookmark`: return
     `{status_id, favourited, reblogged, bookmarked, favourites, reblogs, replies}`. 600 likes+reposts/hour.
   - `GET /bookmarks` the member's saved posts (private: the author is not told).
   - `POST /media` multipart `file` + `alt` (required): JPEG/PNG/WebP/GIF <= 8 MB, <= 40 MP. `media.py` rebuilds the
     image from its pixels (no EXIF/GPS/XMP/ICC/comments/PNG text), keeps it upright, and sends it as `photo.<ext>`
-    (the member's file name never leaves Agora). 60/hour.
+    (the member's file name never leaves Agora). 60/hour. `moderation.api.check_image` sees the original bytes first.
+    Known pictures get 400; 503 while the check is on and cannot answer (moderation README, off by default).
   - `/home` and `/for-you` items carry the viewer's own `favourited/reblogged/bookmarked` (filled through
     `statuses_as` when the list was read without their token), `mine`, `visibility`, `spoiler_text`, `media`
     (`{id, type, url, preview_url, description}`), `in_reply_to_id`, and for reposts `boosted_by` + `timeline_id`.
