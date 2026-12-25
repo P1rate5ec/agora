@@ -1,65 +1,23 @@
-import base64
-
-import pytest
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-
 from agora.core import groups
-from agora.modules.signedskills import crypto, runner, service
+from agora.modules.signedskills import runner, service
 from tests.conftest import auth
-
-
-class Signer:
-    def __init__(self):
-        self.k = Ed25519PrivateKey.generate()
-        self.pub = base64.b64encode(self.k.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)).decode()
-
-    def sign(self, sha: str) -> str:
-        return base64.b64encode(self.k.sign(crypto.sign_message(sha))).decode()
-
-
-PKG = {"name": "Lit review", "description": "summarise carefully", "instructions": "Always cite sources.",
-       "tools": [], "tests": [{"name": "t1", "input": "summarise X", "expect": {"contains": ["cite"]}}]}
-
-
-@pytest.fixture
-def world(make_user, monkeypatch, client):
-    experts = {"a", "b"}
-    monkeypatch.setattr(service, "expert_evidence",
-                        lambda db, uid: {"papers": 1, "badges": [], "verified": uid in experts or uid in world_ids})
-    world_ids: set[str] = set()
-    author, endorser, rando = make_user("A"), make_user("B"), make_user("R")
-    world_ids.update({author.id, endorser.id})
-    runner.set_runner(runner.FakeSkillRunner())
-    yield author, endorser, rando, client
-    runner.set_runner(None)
-
-
-def publish(client, author, pkg=PKG):
-    s = Signer()
-    assert client.put("/v1/signedskills/keys/me", json={"public_key": s.pub}, headers=auth(author)).status_code == 200
-    v = client.post("/v1/signedskills/skills", json=pkg, headers=auth(author)).json()
-    assert client.post(f"/v1/signedskills/versions/{v['version_id']}/sign", json={"signature": s.sign(v["sha256"])},
-                       headers=auth(author)).status_code == 200
-    r = client.post(f"/v1/signedskills/versions/{v['version_id']}/test", headers=auth(author)).json()
-    return s, r
+from tests.signedskills.helpers import PKG, Signer, publish, register
 
 
 def test_full_flow_and_install(world, db):
     author, endorser, rando, client = world
     s, v = publish(client, author)
-    assert v["status"] == "published" and v["tests"] == {"passed": 1, "total": 1}
+    assert v["status"] == "published" and v["tests"] == {"passed": 1, "total": 1, "complete": True, "runs": 1}
     assert {x["kind"] for x in v["signers"]} == {"author", "agora"}
     # endorse
-    e = Signer()
-    client.put("/v1/signedskills/keys/me", json={"public_key": e.pub}, headers=auth(endorser))
-    r = client.post(f"/v1/signedskills/versions/{v['version_id']}/endorse", json={"signature": e.sign(v["sha256"])},
+    e = register(client, endorser)
+    r = client.post(f"/v1/signedskills/versions/{v['version_id']}/endorse", json={"signature": e.sign(v, "endorse", endorser.id)},
                     headers=auth(endorser))
     assert r.status_code == 200 and len(r.json()["signers"]) == 3
     # author cannot endorse; bad signature rejected
-    assert client.post(f"/v1/signedskills/versions/{v['version_id']}/endorse", json={"signature": s.sign(v["sha256"])},
+    assert client.post(f"/v1/signedskills/versions/{v['version_id']}/endorse", json={"signature": s.sign(v)},
                        headers=auth(author)).status_code == 403
-    assert client.post(f"/v1/signedskills/versions/{v['version_id']}/endorse", json={"signature": s.sign("x" * 64)},
+    assert client.post(f"/v1/signedskills/versions/{v['version_id']}/endorse", json={"signature": s.sign({**v, "sha256": "x" * 64})},
                        headers=auth(rando)).status_code in (400, 403)
     # directory
     assert [d["version_id"] for d in client.get("/v1/signedskills/skills?q=lit", headers=auth(rando)).json()] == [v["version_id"]]
@@ -95,8 +53,7 @@ def test_failed_tests_and_unsigned_not_published(world):
 
 def test_unsigned_cannot_install(world, db):
     author, _, _, client = world
-    s = Signer()
-    client.put("/v1/signedskills/keys/me", json={"public_key": s.pub}, headers=auth(author))
+    register(client, author)
     v = client.post("/v1/signedskills/skills", json=PKG, headers=auth(author)).json()
     client.post(f"/v1/signedskills/versions/{v['version_id']}/test", headers=auth(author))  # tests pass, no sig
     assert client.get(f"/v1/signedskills/versions/{v['version_id']}", headers=auth(author)).json()["status"] == "draft"
@@ -111,7 +68,7 @@ def test_changed_content_needs_new_signatures(world, db):
                                                       "skill_id": v["skill_id"]}, headers=auth(author)).json()
     assert v2["version"] == 2 and v2["sha256"] != v["sha256"] and v2["status"] == "draft" and v2["signers"] == []
     # old signature does not verify on the new hash
-    assert client.post(f"/v1/signedskills/versions/{v2['version_id']}/sign", json={"signature": s.sign(v["sha256"])},
+    assert client.post(f"/v1/signedskills/versions/{v2['version_id']}/sign", json={"signature": s.sign(v)},
                        headers=auth(author)).status_code == 400
     # tampered stored content fails verification
     from agora.modules.signedskills.models import SSVersion
@@ -124,12 +81,12 @@ def test_changed_content_needs_new_signatures(world, db):
 def test_signature_wrong_key_and_nonexpert(world, make_user, monkeypatch):
     author, _, rando, client = world
     assert client.post("/v1/signedskills/skills", json=PKG, headers=auth(rando)).status_code == 403
-    client.put("/v1/signedskills/keys/me", json={"public_key": Signer().pub}, headers=auth(author))
+    register(client, author)
     v = client.post("/v1/signedskills/skills", json=PKG, headers=auth(author)).json()
-    r = client.post(f"/v1/signedskills/versions/{v['version_id']}/sign", json={"signature": Signer().sign(v["sha256"])},
+    r = client.post(f"/v1/signedskills/versions/{v['version_id']}/sign", json={"signature": Signer().sign(v)},
                     headers=auth(author))
     assert r.status_code == 400
-    assert client.put("/v1/signedskills/keys/me", json={"public_key": "nope"}, headers=auth(author)).status_code == 400
+    assert client.put("/v1/signedskills/keys/me", json={"public_key": "nope", "proof": "nope"}, headers=auth(author)).status_code == 400
 
 
 def test_injection_scan_blocks_and_scopes_never_widen(world, db):
@@ -160,7 +117,7 @@ def test_agent_cannot_sign_or_install(world, make_user, db):
     bot.is_agent = True
     bot.owner_user_id = author.id
     db.commit()
-    assert client.put("/v1/signedskills/keys/me", json={"public_key": Signer().pub}, headers=auth(bot)).status_code == 403
+    assert client.put("/v1/signedskills/keys/me", json=Signer().key_body(bot.id), headers=auth(bot)).status_code == 403
 
 
 def test_export_and_delete(world, db):
