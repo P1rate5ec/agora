@@ -400,37 +400,6 @@
   }
  },
  {
-  "section": "assists / Received",
-  "list": "/assists/received",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "status",
-   "giver_id",
-   "visible"
-  ]
- },
- {
-  "section": "assists / Given",
-  "list": "/assists/given",
-  "titleKeys": [
-   "text"
-  ],
-  "metaKeys": [
-   "status",
-   "receiver_id"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/assists",
-   "body": {
-    "receiver_id": "$user",
-    "text": "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission."
-   }
-  }
- },
- {
   "section": "neutral-ground / Sessions",
   "list": "/neutralground/sessions",
   "titleKeys": [
