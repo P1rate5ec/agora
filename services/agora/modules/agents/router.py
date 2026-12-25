@@ -16,6 +16,7 @@ from agora.core.errors import NotFound
 from agora.fieldlimits import ID, ITEMS, TEXT, Text
 from agora.modules.staffaudit import api as staffaudit
 
+from . import approvals as approval_rules
 from . import assistant, personal, rooms
 from . import runtime as rt
 from .models import Approval, AuditLog, Prescreen, Room
@@ -156,14 +157,14 @@ class DraftIn(BaseModel):
     target_user_id: str | None = Field(None, max_length=ID)
 
 
-def _approval_out(a: Approval) -> dict:
-    return {"id": a.id, "action": a.action, "status": a.status, "payload": a.payload, "agent_id": a.agent_id,
-            "created_at": a.created_at.isoformat() if a.created_at else None}
+def _approval_out(db: Session, a: Approval) -> dict:
+    """The shared approval view, plus the raw payload for the one draft just made or decided."""
+    return {**approval_rules.public_view(db, a), "payload": a.payload}
 
 
 @router.post("/personal/drafts")
 def draft(body: DraftIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)):
-    return _approval_out(personal.draft(db, p.user_id, body.kind, body.instructions, body.group_id, body.target_user_id, body.topic))
+    return _approval_out(db, personal.draft(db, p.user_id, body.kind, body.instructions, body.group_id, body.target_user_id, body.topic))
 
 
 @router.get("/personal/suggestions")
@@ -172,8 +173,9 @@ def suggestions(p: Principal = Depends(require_human), db: Session = Depends(get
 
 
 @router.get("/approvals")
-def approvals(status: str | None = "pending", p: Principal = Depends(require_human), db: Session = Depends(get_db)):
-    return [_approval_out(a) for a in personal.list_approvals(db, p.user_id, status or None)]
+def approvals(status: Literal["pending", "approved", "rejected", "expired", "all"] = "pending", p: Principal = Depends(require_human), db: Session = Depends(get_db)):
+    """What my AI agents want to do in my name, newest first."""
+    return approval_rules.listing(db, p.user_id, None if status == "all" else status)
 
 
 class DecideIn(BaseModel):
@@ -182,12 +184,12 @@ class DecideIn(BaseModel):
 
 @router.post("/approvals/{approval_id}/approve")
 def approve(approval_id: str, body: DecideIn | None = None, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
-    return _approval_out(personal.decide(db, p.user_id, approval_id, True, body.text if body else None))
+    return _approval_out(db, personal.decide(db, p.user_id, approval_id, True, body.text if body else None))
 
 
 @router.post("/approvals/{approval_id}/reject")
 def reject(approval_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)):
-    return _approval_out(personal.decide(db, p.user_id, approval_id, False))
+    return _approval_out(db, personal.decide(db, p.user_id, approval_id, False))
 
 
 # ---------- pre-screening ----------
