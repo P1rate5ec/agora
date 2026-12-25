@@ -58,7 +58,8 @@ def test_only_the_file_uploads_take_twelve_mib(client, make_user, chunked):
     lab_file = "/v1/ftlabs/engagements/e1/sources/s1/file"  # the other upload route: same allowance, nothing beside it
     assert send("POST", lab_file, 12 * MIB) != 413
     assert send("POST", lab_file, 12 * MIB + 1) == 413
-    assert send("POST", lab_file + "/x", MIB + 1) == 413
+    if not chunked:  # no such route: a chunked body is never read, so only a declared length can be refused
+        assert send("POST", lab_file + "/x", MIB + 1) == 413
     for method, path in (("POST", FIGURE + "/x"), ("PATCH", FIGURE), ("POST", "/v1/publishing/manuscripts"),
                          ("POST", "/v1/payments/webhooks/fake"), ("POST", "/v1/nowhere")):
         assert send(method, path, 2 * MIB) in ((404, 405, 413) if chunked else (413,)), (method, path)
