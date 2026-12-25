@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from . import handles as _handles
 from . import mirror as _mirror
 from . import persona as _persona
 from . import service, stages
@@ -84,6 +85,20 @@ def viewer_follows(db: Session, viewer_id: str, user_ids: list[str]) -> dict[str
 def agent_profile(db: Session, user_id: str) -> dict[str, Any] | None:
     """Only the fields the person allowed their AI agent to share (agent_shareable)."""
     return service.agent_view(db, user_id)
+
+
+def name_skeleton(text: str) -> str:
+    """The form chosen names and addresses are compared in (handles.skeleton)."""
+    return _handles.skeleton(text)
+
+
+def mixes_scripts(text: str) -> bool:
+    """A word of `text` uses letters of two alphabets (handles.mixes_scripts)."""
+    return _handles.mixes_scripts(text)
+
+
+def has_invisible(text: str) -> bool:
+    return any(_handles.is_blank(c) for c in text)
 
 
 def persona_for(db: Session, user_id: str) -> dict[str, Any] | None:

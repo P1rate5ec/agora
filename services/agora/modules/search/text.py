@@ -16,6 +16,19 @@ _EDGE = ".:!?\"'()[]{}…«»“”‘’"
 _LETTERS = str.maketrans({"ø": "o", "ł": "l", "đ": "d", "ħ": "h", "æ": "ae", "œ": "oe", "ß": "ss", "ı": "i"})
 
 
+_CJK = re.compile("[々぀-ヿ㐀-䶿一-鿿豈-\ufaff가-힣\U00020000-\U000323af]+")
+
+
+def cjk_word(value: str) -> bool:
+    """Two or more Chinese, Japanese or Korean characters: most words there are two, so that is enough to search."""
+    return len(value) >= 2 and _CJK.fullmatch(value) is not None
+
+
+def word_list(value: str) -> list[str]:
+    """The words of a text. Vowel and tone signs belong to their letter, so Hindi and Thai words stay whole."""
+    return "".join(c if c.isalnum() or c == "_" or unicodedata.category(c)[0] == "M" else " " for c in value).split()
+
+
 def fold(value: str) -> str:
     """Lower case with Latin and Greek accents removed; other scripts keep their marks (they change the letter)."""
     out: list[str] = []
@@ -31,10 +44,11 @@ def fold(value: str) -> str:
 
 
 def query_words(q: str) -> list[str]:
-    """The words of a query (at most MAX_WORDS). When none is MIN_WORD long the query is kept whole, so punctuation
-    cannot turn it into a shorter, broader search than the minimum query length allows."""
+    """The words of a query (at most MAX_WORDS). When none is MIN_WORD long (or a two-character Chinese, Japanese or
+    Korean word) the query is kept whole, so punctuation cannot turn it into a broader search than the minimum query
+    length allows."""
     words = [w for w in (part.strip(_EDGE) for part in _SPLIT.split(q)) if w]
-    return words[:MAX_WORDS] if any(len(w) >= MIN_WORD for w in words) else [q]
+    return words[:MAX_WORDS] if any(len(w) >= MIN_WORD or cjk_word(w) for w in words) else [q]
 
 
 def _one_typo(a: str, b: str, allowed: int) -> bool:
@@ -61,7 +75,7 @@ def word_in(word: str, haystack: str, typos: bool = False) -> bool:
     if not typos or len(word) < FUZZY_MIN_LEN or not word.isalpha():
         return False
     allowed = 2 if len(word) >= 8 else 1
-    return any(_one_typo(word, token, allowed) for token in re.findall(r"\w+", haystack))
+    return any(_one_typo(word, token, allowed) for token in word_list(haystack))
 
 
 def doc_score(title: str, body: str, q: str) -> float:

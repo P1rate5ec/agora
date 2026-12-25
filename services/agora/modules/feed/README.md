@@ -80,6 +80,9 @@ For the anonymous staff Launch figures only (`staffaudit/README.md`): `posting_t
 ## Tables added
 `feed_foryou_snapshots` (see Paging).
 
+## Vectors (`vectors.py`)
+A text without words (emoji only) stores no vector, and a dead-end search without a word returns an empty list. `embed_sig` says how each stored vector was made (word rules or model); job `feed.reembed_stale` (every minute, 100 rows) rebuilds the others once. Older plain-ASCII vectors are only marked. api.py also offers `reembed_stale(db, limit)`.
+
 ## Events
 Consumes `feed.status {status_id, account_id, text, created_at, visibility}` (indexes with an embedding) and `user.deleted {user_id}` (erases posts and dead ends). Publishes `feed.followed`, `feed.summary_shared`, `feed.posted`, `feed.replied`, `feed.deleted`.
 

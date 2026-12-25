@@ -12,10 +12,12 @@ import math
 import re
 from datetime import UTC, datetime
 
+from .scripts import joined
+
 EPOCH = datetime(2026, 1, 1, tzinfo=UTC)
 SECONDS_PER_DECADE = 45000.0
 Z = 1.281551565545
-_SLUG = re.compile(r"[^a-z0-9]+")
+_LEGACY = re.compile(r"[^a-z0-9]+")
 
 
 def _aware(dt: datetime | None) -> datetime:
@@ -47,5 +49,11 @@ def controversial(ups: int, downs: int) -> float:
 
 
 def slug(field: str) -> str:
-    """Community slug for a field: "Marine Biology" -> "marine-biology" (shown as a/marine-biology)."""
-    return _SLUG.sub("-", (field or "").lower()).strip("-")[:64]
+    """Community slug for a field: "Marine Biology" -> "marine-biology" (shown as a/marine-biology), accents folded,
+    other scripts kept."""
+    return joined(field or "", "", 64)
+
+
+def legacy_slug(field: str) -> str:
+    """The slug older links carry for a field with accents ("Génétique" -> "g-n-tique")."""
+    return _LEGACY.sub("-", (field or "").lower()).strip("-")[:64]

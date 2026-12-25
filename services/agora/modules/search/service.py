@@ -11,12 +11,14 @@ from agora.core.models import User
 
 from . import content, limits, people
 from .deps import log
+from .text import cjk_word
 
 TYPES = ("people", "groups", "posts", "questions", "papers", "messages")
 # Pen test #3: three characters at least (two let a script walk every name pair "aa".."zz" in 676 calls).
 MIN_QUERY, MAX_QUERY = 3, 200
 # Review L2: a two-letter surname ("Li", "Wu", "Ng") is searchable, but only as an exact whole word of a member's name
-# (people only; no prefix, profile-text or meaning-based matching), so it can't be used to walk names.
+# (people only; no prefix, profile-text or meaning-based matching), so it can't be used to walk names. Two Chinese,
+# Japanese or Korean characters are a whole word, not a fragment: they search everything (text.cjk_word).
 _SHORT_NAME = re.compile(r"\w{2}", re.UNICODE)
 PER_TYPE_IN_ALL = 5
 RATE_LIMIT, RATE_WINDOW_S = 60, 60
@@ -70,8 +72,9 @@ def search(db: Session, viewer_id: str, q: str | None, kind: str = "all", limit:
     kinds = TYPES if kind == "all" else (kind,)
     out: dict[str, Any] = {"query": query, "type": kind, "results": [], "counts": {k: 0 for k in kinds},
                            "totals": {k: {"count": 0, "more": False} for k in kinds}, "unavailable": {}}
-    short = len(query) < MIN_QUERY and bool(_SHORT_NAME.fullmatch(query))
-    if len(query) < MIN_QUERY and not (short and "people" in kinds):
+    too_short = len(query) < MIN_QUERY and not cjk_word(query)
+    short = too_short and bool(_SHORT_NAME.fullmatch(query))
+    if too_short and not (short and "people" in kinds):
         return out
     per_type = min(limit, PER_TYPE_IN_ALL) if kind == "all" else limit
     results: list[dict[str, Any]] = []

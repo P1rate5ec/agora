@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from agora.core import events
 from agora.core.bridge import get_social_bridge
 from agora.core.config import get_settings
-from agora.core.embeddings import embed_one
+from agora.core.embeddings import signature
 from agora.core.errors import BadRequest, Forbidden, NotFound
 from agora.core.groups import create_group, is_member, post_to_group
 from agora.core.ids import utcnow
@@ -20,6 +20,7 @@ from agora.core.models import Group, User
 
 from . import ranking
 from .models import FeedDiscussion, FeedPost
+from .vectors import CONTENT_AUDIENCES, vector_of
 
 log = logging.getLogger(__name__)
 
@@ -218,7 +219,8 @@ def index_status(db: Session, status: dict[str, Any]) -> FeedPost | None:
     row.visibility = status.get("visibility") or "public"
     row.posted_at = ranking.parse_time(status.get("created_at")) or utcnow()
     # Only public and quiet-public text is ever turned into a vector; followers-only and direct posts are not.
-    row.embedding = embed_one(text) if text.strip() and row.visibility in ("public", "unlisted") else None
+    row.embedding = vector_of(text) if row.visibility in CONTENT_AUDIENCES else None
+    row.embed_sig = signature()
     db.flush()
     return row
 

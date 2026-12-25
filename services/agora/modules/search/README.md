@@ -35,6 +35,9 @@ skipped with a warning where the database role may not create them), the `agora_
 searched table; `keyword.py` checks what exists. The indexed expressions and `keyword.joined` must stay identical
 (tested with EXPLAIN). Questions and chat messages are searched by their own modules.
 
+## Short queries and every script
+Queries need 3 characters, except two Chinese, Japanese or Korean characters, which search everything, and a two-letter word, which matches whole words of names only. Accents fold on Latin and Greek letters; vowel signs stay with their letter, so Hindi and Thai words are whole.
+
 ## Privacy rules
 - **Name walk (pen test #3)**: members can find each other by name, but a name matches only on whole words (every
   query word is a word of the name: "ada", "lovelace", "ada lovelace"; never "lov") unless the viewer may see at

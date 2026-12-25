@@ -3,7 +3,6 @@ viewer, so nothing a viewer may not see is ever counted, ranked or returned. Pla
 is never sent to an AI model or embedded (no content is used for AI unless the member opts in)."""
 from __future__ import annotations
 
-import re
 from collections import Counter
 from collections.abc import Iterator
 from datetime import timedelta
@@ -19,6 +18,7 @@ from . import communities as communities_mod
 from . import ranking, shadow, views
 from .models import Question, QuestionFollow, QuestionSave
 from .rules import Viewer
+from .scripts import clean_tag, keys, stem, words
 
 # home = questions in communities the member joined, plus questions tagged with their profile fields (Reddit's Home);
 # my_fields = old name of home
@@ -28,27 +28,6 @@ WINDOWS = {"day": timedelta(days=1), "week": timedelta(days=7), "month": timedel
            "year": timedelta(days=365), "all": None}
 BATCH = 200
 SCAN_CAP = 3000  # rows read per request at most (launch scale); a later index can replace this
-_WORD = re.compile(r"[\w+#.-]{2,}", re.UNICODE)
-STOP = frozenset(["the", "and", "for", "with", "that", "this", "what", "how", "why", "who", "when", "where", "which", "does", "are", "can", "any", "is", "it", "of", "to", "in", "on", "a", "an", "do", "i", "we", "you", "be", "or", "there", "has", "have", "from", "about", "into", "your", "my", "our", "their"])
-
-
-def words(text: str, limit: int = 8) -> list[str]:
-    out: list[str] = []
-    for w in _WORD.findall((text or "").lower()):
-        w = w.strip(".-")
-        if len(w) >= 2 and w not in STOP and w not in out:
-            out.append(w)
-    return out[:limit]
-
-
-def stem(word: str) -> str:
-    """A word without its common English ending, so "replicated" finds "replicating" and "studies" finds "study"."""
-    for end, put in (("ies", "y"), ("ing", ""), ("ed", ""), ("es", ""), ("s", ""), ("e", "")):
-        if word.endswith(end) and len(word) - len(end) >= 4 and not word.endswith("ss"):
-            return word[: -len(end)] + put
-    return word
-
-
 def _like(term: str) -> str:
     return "%" + term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
@@ -133,6 +112,7 @@ def list_questions(db: Session, user_id: str, scope: str = "all", sort: str = "h
     if home and not (joined or want_fields):
         return {"items": [], "next_cursor": None, "needs_fields": True}
     field_l, tag_l = ranking.slug(field), tag.strip().lower()
+    tags_wanted = {tag_l, clean_tag(tag)} - {""}
 
     def matches() -> Iterator[Question]:
         for q in _scan(db, stmt, v):
@@ -141,9 +121,9 @@ def list_questions(db: Session, user_id: str, scope: str = "all", sort: str = "h
             qf = slugs_of(q)
             if home and not (q.community in joined or qf & want_fields):
                 continue
-            if field_l and field_l not in qf:
+            if field_l and field_l not in qf | {ranking.legacy_slug(str(f)) for f in q.fields or []}:
                 continue
-            if tag_l and tag_l not in (q.tags or []):
+            if tag_l and not tags_wanted & set(q.tags or []):
                 continue
             if sort == "unanswered" and shadow.answer_count(v, q) != 0:
                 continue
@@ -179,20 +159,24 @@ def list_questions(db: Session, user_id: str, scope: str = "all", sort: str = "h
 
 def similar(db: Session, user_id: str, title: str, limit: int = 5) -> list[dict[str, Any]]:
     """Questions that share words with a draft title, so people find an existing thread before asking again."""
-    terms = list(dict.fromkeys(stem(w) for w in words(title)))
+    terms = keys(title)
     if not terms:
         return []
     v = Viewer.load(db, user_id)
-    stmt = select(Question).where(Question.status.in_(("open", "closed")), or_(
-        *[func.lower(Question.title).like(_like(w.rstrip("y")), escape="\\") for w in terms])).order_by(
-        Question.last_activity_at.desc()).limit(400)
-    scored: list[tuple[int, Question]] = []
-    for q in db.scalars(stmt):
-        if v.sees_question(q, for_list=True):
-            overlap = len({stem(w) for w in words(q.title, 30)} & set(terms))
-            if overlap >= min(2, len(terms)):
-                scored.append((overlap, q))
-    scored.sort(key=lambda s: (-s[0], -(s[1].score or 0)))
+    live = select(Question.id, Question.title).where(Question.status.in_(("open", "closed"))).order_by(
+        Question.last_activity_at.desc())
+    # The recently active ones are compared here (the database cannot fold accents); older ones by the words as typed.
+    titles: dict[str, str] = dict(db.execute(live.limit(SCAN_CAP)).all())
+    typed = [stem(w).rstrip("y") for w in words(title)]
+    if len(titles) == SCAN_CAP and typed:
+        titles.update(db.execute(live.where(or_(
+            *[func.lower(Question.title).like(_like(w), escape="\\") for w in typed])).limit(400)).all())
+    need = min(2, len(terms))
+    overlaps = {qid: n for qid, t in titles.items() if (n := len(keys(t) & terms)) >= need}
+    best = sorted(overlaps, key=lambda qid: -overlaps[qid])[:400]
+    rows = db.scalars(select(Question).where(Question.id.in_(best))) if best else []
+    scored = [(overlaps[q.id], q) for q in rows if v.sees_question(q, for_list=True)]
+    scored.sort(key=lambda s: (-s[0], -(s[1].score or 0), s[1].id))
     return [{"id": q.id, "title": q.title, "answer_count": shadow.answer_count(v, q), "answered": bool(q.accepted_post_id)}
             for _, q in scored[:limit]]
 
@@ -237,13 +221,13 @@ def topics(db: Session, user_id: str) -> dict[str, Any]:
 
 def search(db: Session, user_id: str, text: str, limit: int = 5) -> list[dict[str, Any]]:
     """For the global search box (search module)."""
-    terms = words(text)
-    if not terms:
+    if not words(text):
         return []
+    terms = keys(text)
     page = list_questions(db, user_id, scope="all", sort="top", text=text, limit=limit)  # all-time top
 
     def score(title: str) -> float:  # 0.5 to 0.85: share of the query's words found in the title (body hits count less)
-        return round(0.5 + 0.35 * len(set(words(title, 30)) & set(terms)) / len(terms), 3)
+        return round(0.5 + 0.35 * len(keys(title) & terms) / max(len(terms), 1), 3)
 
     return [{"type": "questions", "id": q["id"], "title": q["title"], "snippet": q["excerpt"],
              "url": f"/questions/{q['id']}", "score": score(q["title"]), "answer_count": q["answer_count"],
