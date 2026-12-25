@@ -88,7 +88,7 @@ describe("Posting", () => {
     await user.click(screen.getByRole("button", { name: "Post and find people" }));
     expect(screen.getByRole("alert")).toHaveTextContent(/at least one skill/);
     await user.type(screen.getByLabelText("Skills that would help"), "Julia{Enter}");
-    expect(screen.getByRole("checkbox", { name: /Payment \(not available yet\)/ })).toBeDisabled();
+    expect(screen.queryByRole("checkbox", { name: /Payment/ })).toBeNull();
     expect(screen.getByRole("radio", { name: /Only the people we ask/ })).toBeChecked();
     await user.click(screen.getByRole("radio", { name: /open board/ }));
     await user.click(screen.getByRole("checkbox", { name: /Help in return/ }));
@@ -121,7 +121,8 @@ describe("Request detail", () => {
     await waitFor(() => expect(within(sheet).getByLabelText("Note")).toHaveValue("Thank you for offering to help with “Our bloom model diverges when the time step changes”. Can we talk?"));
     await user.click(within(sheet).getByRole("button", { name: "Send request" }));
     expect(connect).toHaveBeenCalledWith("mp_mine", "u_lin", expect.stringContaining("Can we talk?"));
-    expect(await screen.findByRole("link", { name: "Connect request waiting" })).toHaveAttribute("href", "/requests");
+    expect(await screen.findByText(/Connect request sent/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "See it" })).toHaveAttribute("href", "/requests");
     const kwame = screen.getByRole("link", { name: "Kwame Mensah" }).closest("li")!;
     await user.click(within(kwame).getByRole("button", { name: "Invite to a group" }));
     const g = await screen.findByRole("dialog", { name: "Invite Kwame Mensah to a group" });

@@ -23,10 +23,6 @@ export function Alerts({ groupId }: { groupId: string }) {
 
   return (
     <>
-      <label className="check">
-        <input type="checkbox" checked={dismissed} onChange={(e) => { setDismissed(e.target.checked); setOffset(0); }} />
-        Show the ones marked “not relevant”
-      </label>
       <Async state={state} empty={(d) => d.total === 0} emptyState={
         <EmptyState k="compete" title={dismissed ? "Nothing set aside" : "No alerts"}
           text={dismissed ? "Alerts you mark as not relevant appear here." : "When a new preprint looks close to one of your drafts, it shows up here. No alert does not mean nobody is working on it."} />}>
@@ -39,7 +35,7 @@ export function Alerts({ groupId }: { groupId: string }) {
                   <p className="mp-meta">
                     {[a.paper.authors?.slice(0, 4).join(", "), a.paper.year, `found ${formatDay(a.created_at)}`].filter(Boolean).join(" · ")}
                   </p>
-                  {a.unreadable ? <p className="small">This server’s secret key was changed after it was found, so its details are gone. Set it aside, then add your draft again.</p>
+                  {a.unreadable ? <p className="small">Agora changed how it protects drafts after this was found, so its details are gone. Set it aside, then add your draft again.</p>
                     : <p className="mp-why">Close to your draft <strong>{a.draft_label || "without a name"}</strong></p>}
                   {a.why.length > 0 && <><p className="small muted">Words the preprint shares with it:</p><Tags items={a.why} label="Shared words" /></>}
                   <div className="mp-acts">
@@ -60,6 +56,10 @@ export function Alerts({ groupId }: { groupId: string }) {
           </>
         )}
       </Async>
+      <label className="check small">
+        <input type="checkbox" checked={dismissed} onChange={(e) => { setDismissed(e.target.checked); setOffset(0); }} />
+        Show the ones marked “not relevant”
+      </label>
     </>
   );
 }

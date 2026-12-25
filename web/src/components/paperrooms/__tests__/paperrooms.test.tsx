@@ -158,7 +158,7 @@ describe("journal clubs", () => {
     await user.click(vote);
     await waitFor(() => expect(screen.getByRole("button", { name: /Vote for When hierarchical/ })).toHaveAttribute("aria-pressed", "true"));
     expect(screen.getByRole("link", { name: "Join the video call" })).toHaveAttribute("href", "/meet/journalclub/cs_1");
-    await user.click(screen.getByRole("button", { name: "Set a meeting" }));
+    await user.click(screen.getByRole("button", { name: "Set another meeting" }));
     const form = await screen.findByRole("form", { name: "Pick a time" });
     const times = await within(form).findByRole("group", { name: /Times that suit/ });
     await user.click(within(times).getAllByRole("button")[0]!);
@@ -174,7 +174,7 @@ describe("journal clubs", () => {
   it("a member sees no organiser buttons", async () => {
     render(<ClubPage id="jc_2" />);
     expect(await screen.findByText("Agora will plan the next meeting soon.")).toBeInTheDocument();
-    for (const name of ["Set a meeting", "Settings", "Let Agora pick"]) expect(screen.queryByRole("button", { name })).toBeNull();
+    for (const name of ["Set a meeting", "Set another meeting", "Settings", "Let Agora pick"]) expect(screen.queryByRole("button", { name })).toBeNull();
   });
 
   it("a missing club says so", async () => {

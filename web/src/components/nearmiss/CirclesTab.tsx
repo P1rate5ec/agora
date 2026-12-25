@@ -82,7 +82,7 @@ function CircleCard({ c, groupId, admin, act }: {
               <li key={g.group_id} className="mp-row">
                 <GroupLine name={g.name}>{g.status === "invited" ? "Invited, no answer yet" : g.status === "declined" ? "Said no or left" : null}</GroupLine>
                 {c.owner && admin && g.group_id !== groupId && g.status !== "declined" && (
-                  <ConfirmButton label="Remove" question={`Remove ${g.name}? What it shared here and is not out yet is deleted. The circle gets a new code.`} yesLabel="Remove it"
+                  <ConfirmButton label="Remove" danger={false} className="btn-sm btn-ghost" question={`Remove ${g.name}? What it shared here and is not out yet is deleted. The circle gets a new code.`} yesLabel="Remove it"
                     onConfirm={() => act(() => nearmiss.removeGroup(c.id, g.group_id), "Removed. The circle has a new code.")} />
                 )}
               </li>
@@ -102,7 +102,7 @@ function CircleCard({ c, groupId, admin, act }: {
           )}
           {!c.owner && admin && (
             <div className="row">
-              <ConfirmButton label="Leave circle" question="Leave? Tests of yours that are out already stay, without your name. The rest is deleted." yesLabel="Leave"
+              <ConfirmButton label="Leave circle" danger={false} className="btn-sm btn-ghost" question="Leave? Tests of yours that are out already stay, without your name. The rest is deleted." yesLabel="Leave"
                 onConfirm={() => act(() => nearmiss.leave(c.id, groupId))} />
             </div>
           )}

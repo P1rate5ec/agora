@@ -24,7 +24,7 @@ export function AnswerActions({ r, onChange, compact = false }: { r: PieceReques
           {me === "declined" || me === "referred" ? "I can help after all" : "I can help"}
         </button>
       )}
-      {me === "helping" && !compact && <button type="button" className="btn" onClick={() => setSheet("help")}>Change my note</button>}
+      {me === "helping" && <button type="button" className={`btn ${size}`} onClick={() => setSheet("help")}>Change my note</button>}
       {me === "pinged" && (
         <button type="button" className={`btn ${size}`} disabled={busy}
           onClick={() => done(() => missingpiece.respond(r.id, "decline"), "Thanks. They see how many said no, not who.")}>Not for me</button>

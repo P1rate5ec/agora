@@ -6,7 +6,7 @@ import { formatAbsolute } from "@/lib/format";
 import { Async, EmptyState, StatusTag } from "@/components/ui";
 import { CardHead, Expander } from "@/components/discovery/parts";
 import { When } from "@/lib/format/When";
-import { STATE_LABELS, questionText } from "./labels";
+import { HELPER_LABELS, STATE_LABELS, questionText } from "./labels";
 
 function Rows({ rows, label }: { rows: Escalation[]; label: string }) {
   return (
@@ -14,7 +14,7 @@ function Rows({ rows, label }: { rows: Escalation[]; label: string }) {
       {rows.map((r) => (
         <li key={r.id} className="card mp-card">
           <CardHead title={<Link href={`/second-opinion/${encodeURIComponent(r.id)}`} className="so-title">{questionText(r)}</Link>}
-            status={<StatusTag status={r.state} label={r.role === "candidate" && r.state !== "closed" ? "Waiting for you" : r.role === "helper" && r.state === "claimed" ? "You are answering" : STATE_LABELS[r.state]} />} />
+            status={<StatusTag status={r.state} label={r.role === "candidate" && r.state !== "closed" ? "Waiting for you" : r.role === "helper" ? HELPER_LABELS[r.state] ?? STATE_LABELS[r.state] : STATE_LABELS[r.state]} />} />
           <p className="mp-meta">
             {r.role === "candidate" && r.state !== "closed" && <>{r.step === "team" ? "A teammate is asking" : "Asked as a verified expert"} · </>}
             {r.created_at && <When at={r.created_at} />}

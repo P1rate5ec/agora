@@ -7,6 +7,7 @@ import { groups } from "@/lib/api";
 import { missingpiece, type Helper, type Outcome, type PieceRequest } from "@/lib/api/missingpiece";
 import { invalidate } from "@/lib/queryCache";
 import { useApi, type ApiState } from "@/lib/useApi";
+import { ownGroups } from "@/components/datafinder/ownGroups";
 import { errText, PersonLine, PlainText, useAct } from "./common";
 import { OUTCOME_LABELS } from "./RequestCard";
 
@@ -29,8 +30,8 @@ export function Helpers({ r, state }: { r: PieceRequest; state: ApiState<Helper[
                 <PlainText text={h.note} />
                 <div className="mp-acts">
                   {h.connection === "none" && <button type="button" className="btn btn-primary btn-sm" onClick={() => setOpen({ kind: "connect", h })}>Connect</button>}
-                  {h.connection === "pending" && <Link className="btn btn-sm" href="/requests">Connect request waiting</Link>}
-                  {h.connection === "connected" && <Link className="btn btn-primary btn-sm" href="/chats">You are connected: open chats</Link>}
+                  {h.connection === "pending" && <span className="small muted">Connect request sent. <Link href="/requests">See it</Link></span>}
+                  {h.connection === "connected" && <Link className="btn btn-primary btn-sm" href="/chats" aria-label={`You are connected with ${h.display_name}: open chats`}>Open chats</Link>}
                   <button type="button" className="btn btn-sm" onClick={() => setOpen({ kind: "group", h })}>Invite to a group</button>
                 </div>
               </li>))}</ul>}
@@ -59,7 +60,7 @@ function ConnectHelper({ r, h, onClose, onDone }: { r: PieceRequest; h: Helper; 
 
 function InviteHelper({ r, h, onClose }: { r: PieceRequest; h: Helper; onClose: () => void }) {
   const mine = useApi(() => groups.mine(), []);
-  const run = (mine.data ?? []).filter((g) => g.my_role === "admin");
+  const run = ownGroups(mine.data ?? []).filter((g) => g.my_role === "admin");
   const [picked, setPicked] = useState("");
   const group = picked || (run.some((g) => g.id === r.group_id) ? r.group_id! : run.length === 1 ? run[0]!.id : "");
   const [busy, act] = useAct();

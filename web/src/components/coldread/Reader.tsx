@@ -46,7 +46,7 @@ export function Reader({ read, onDone, now = Date.now }: { read: Read; onDone: (
         <section className="card stack" aria-label="The abstract" onCopy={(e) => e.preventDefault()} onContextMenu={(e) => e.preventDefault()}>
           <div className="spread">
             <h2 ref={head} tabIndex={-1}>{read.title || "Untitled"}</h2>
-            <span className="cr-clock" role="timer" aria-label={`${left} seconds left`}>{left}</span>
+            <span className="cr-clock" role="timer" aria-label={`${left} seconds left`}>{left}<small> s</small></span>
           </div>
           <div className="progress" aria-hidden="true"><div style={{ width: `${(left / read.window_seconds) * 100}%` }} /></div>
           <p className="cr-paper fd-text">{read.text}</p>

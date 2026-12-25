@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { CardTitle, EmptyState, ErrorState, SectionHeading, Skeleton, toast } from "@/components/kit";
 import { errText, Facts, PlainText, useAct } from "@/components/missingpiece/common";
@@ -52,12 +52,19 @@ export function MakerPilotDetail({ id }: { id: string }) {
     state.setData(next);
     toast({ message: added > 0 ? `We asked ${plural(added, "lab", "labs")}.` : "No new lab fits right now. We keep your pilot open; try again in a few days.", tone: added > 0 ? "success" : undefined });
   });
+  const labs = p.status !== "draft" && (
+    <section className="mp-section" aria-labelledby="pm-labs">
+      <SectionHeading id="pm-labs" glyph="group">Labs</SectionHeading>
+      {!p.labs.length ? <EmptyState compact glyph="seek" title="No lab asked yet" text="No group that wants pilots fits right now. Try again in a few days." />
+        : <ul className="mp-list">{p.labs.map((l, i) => <li key={l.invite_id}><LabCard l={l} n={i + 1} /></li>)}</ul>}
+    </section>);
   return (
     <div className="mp">
       <PageHeader title={p.title} topBarTitle="Your pilot" showTitleOnPhone back={BACK} />
+      {labs}
       <section className="card mp-card" aria-label="The pilot">
         <div className="mp-card-head"><p className="mp-meta">Created <When at={p.created_at} /></p><StatusTag status={p.status} label={PILOT_STATUS[p.status]} /></div>
-        <PilotTermsView p={p} />
+        <Fold when={p.status !== "draft"} label="What labs were shown"><PilotTermsView p={p} /></Fold>
         <div className="mp-acts">
           {p.status === "draft" && <><button type="button" className="btn btn-primary" disabled={busy || over} onClick={look}>{busy ? "Looking…" : "Look for labs"}</button>
             <button type="button" className="btn" onClick={() => setEditing(true)}>Change the draft</button></>}
@@ -68,14 +75,13 @@ export function MakerPilotDetail({ id }: { id: string }) {
         {over && p.status !== "closed" && <p className="notice" role="note">The end date has passed, so no lab can join any more.{p.status === "draft" && " Change the draft first."}</p>}
         {p.status === "draft" && !over && <p className="small muted">We ask groups that said they want pilots and work on something close to this. After that, the terms are fixed.</p>}
       </section>
-      {p.status !== "draft" && (
-        <section className="mp-section" aria-labelledby="pm-labs">
-          <SectionHeading id="pm-labs" glyph="group">Labs</SectionHeading>
-          {!p.labs.length ? <EmptyState compact glyph="seek" title="No lab asked yet" text="No group that wants pilots fits right now. Try again in a few days." />
-            : <ul className="mp-list">{p.labs.map((l, i) => <li key={l.invite_id}><LabCard l={l} n={i + 1} /></li>)}</ul>}
-        </section>)}
     </div>
   );
+}
+
+/** The terms matter most while they can still change; once labs were asked, the labs come first and these fold away. */
+function Fold({ when, label, children }: { when: boolean; label: string; children: ReactNode }) {
+  return when ? <details className="mp-details"><summary>{label}</summary><div className="mp-section">{children}</div></details> : <>{children}</>;
 }
 
 function LabCard({ l, n }: { l: LabProgress; n: number }) {

@@ -68,11 +68,11 @@ export function PilotForm({ editing, onDone, onCancel }: { editing?: MakerPilot;
       <fieldset className="field"><legend>What does the lab get?</legend>
         <label className="check"><input type="checkbox" checked={f.free} onChange={(e) => setF({ ...f, free: e.target.checked })} /> Free access to the tool</label>
         <label className="check"><input type="checkbox" checked={f.coauthor} onChange={(e) => setF({ ...f, coauthor: e.target.checked })} /> Co-authorship, if there is a paper</label>
-        <div className="mp-two">
-          <div className="field"><label htmlFor="pm-support">Support</label><input id="pm-support" value={f.support} maxLength={500} onChange={set("support")} placeholder="A weekly call" /></div>
-          <div className="field"><label htmlFor="pm-pay">Payment per lab (US dollars)</label>
-            <input id="pm-pay" type="number" min={0} max={MAX_PAY} step="0.01" value={canPay ? f.pay : ""} disabled={!canPay} onChange={set("pay")} aria-describedby="pm-pay-h" />
-            <span className="hint" id="pm-pay-h">{canPay ? "Set up as a deal both sides sign. For members 18 or older." : "Payment is not available yet."}</span></div>
+        <div className="mp-two pm-more">
+          <div className="field"><label htmlFor="pm-support">Support (optional)</label><input id="pm-support" value={f.support} maxLength={500} onChange={set("support")} placeholder="A weekly call" /></div>
+          {canPay && <div className="field"><label htmlFor="pm-pay">Payment per lab (US dollars)</label>
+            <input id="pm-pay" type="number" min={0} max={MAX_PAY} step="0.01" value={f.pay} onChange={set("pay")} aria-describedby="pm-pay-h" />
+            <span className="hint" id="pm-pay-h">Set up as a deal both sides sign. For members 18 or older.</span></div>}
         </div>
       </fieldset>
       <div className="field"><label htmlFor="pm-data">Where does the lab&apos;s data stay?</label>

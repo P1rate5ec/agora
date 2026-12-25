@@ -95,63 +95,70 @@ export function VaultEntries({ identity }: { identity: Identity }) {
   }
   const toggle = (id: string, what: Panel) => setPanel((p) => (p?.id === id && p.what === what ? null : { id, what }));
 
+  const form = (
+    <NewEntry key="new" identity={identity} onSaved={(stamped) => {
+      setErr(null);
+      setNote(stamped ? "Encrypted, saved and time-stamped." : "Encrypted and saved. The time stamp follows in a few minutes.");
+      list.reload();
+    }} />
+  );
+  const mine = (
+    <section key="mine" className="card stack" aria-labelledby="ve-h">
+      <h2 id="ve-h">My entries</h2>
+      <Async state={list} skeleton="row" skeletonCount={3} empty={(d) => d.length === 0}
+        emptyState={<EmptyState k="storehouse" title="Your vault is empty" text="Save an idea, a method or a file. It is encrypted here and gets a time stamp." />}>
+        {() => (
+          <ul className="vault-rows">
+            {rows.map((r) => {
+              const name = r.title || r.file?.name || "Untitled entry";
+              const on = (w: Panel) => panel?.id === r.id && panel.what === w;
+              const tab = (w: Panel, label: string) => (
+                <button type="button" className="btn btn-sm" aria-expanded={on(w)} aria-label={`${label}: ${name}`} onClick={() => toggle(r.id, w)}>{label}</button>
+              );
+              return (
+                <li key={r.id} className="stack">
+                  <div>
+                    <div className="vault-row-title">{r.key ? name : "Locked with an earlier key"}</div>
+                    <div className="row small muted">
+                      <span>{KIND_LABELS[r.kind] ?? "Entry"}</span>
+                      <span>{isStamped(r) ? `Stamped ${formatAbsolute(r.timestamp!.at)}` : "Waiting for its time stamp"}</span>
+                      {!!r.active_shares && <span>{r.active_shares === 1 ? "Shared with one person" : `Shared with ${r.active_shares} people`}</span>}
+                    </div>
+                  </div>
+                  <div className="row">
+                    {r.key && <button type="button" className="btn btn-sm" aria-label={`Open: ${name}`} onClick={() => void open(r)}>Open</button>}
+                    {r.key && tab("share", "Share")}
+                    {tab("history", "History")}
+                    {r.key && tab("proof", "Proof")}
+                    <ConfirmButton label="Delete" yesLabel="Delete" onConfirm={() => remove(r)}
+                      question={`Delete ${r.key ? `"${name}"` : "this entry"}? It cannot be brought back, and everyone you shared it with loses it. Only the time stamp stays, which reveals nothing by itself.`} />
+                  </div>
+                  {panel?.id === r.id && (
+                    <div className="vault-panel">
+                      {on("share") && r.key && <ShareForm entryId={r.id} entryKey={r.key} myPublicKey={identity.publicKeyB64}
+                        savesCopy={!!r.file && previewKind({ file: r.file, bytes: new Uint8Array() }) === "none"} onChanged={list.reload} />}
+                      {on("history") && <EntryHistory entryId={r.id} />}
+                      {on("proof") && <EntryProof entry={r} identity={identity} />}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Async>
+      {!end && rows.length > 0 && <div><button type="button" className="btn btn-sm" disabled={more} onClick={() => void loadMore()}>{more ? "Loading…" : "Show older entries"}</button></div>}
+    </section>
+  );
+
   return (
     <div className="stack">
-      <NewEntry identity={identity} onSaved={(stamped) => {
-        setErr(null);
-        setNote(stamped ? "Encrypted, saved and time-stamped." : "Encrypted and saved. The time stamp follows in a few minutes.");
-        list.reload();
-      }} />
       {note && <p role="status" className="alert">{note}</p>}
       {err && <p role="alert" className="alert alert-error">{err}</p>}
       {locked.length > 0 && <EarlierKey count={locked.length} onKey={moveToCurrentKey} />}
       {opened && <ContentView content={opened.content} heading="Untitled entry" onClose={() => setOpened(null)} />}
-      <section className="card stack" aria-labelledby="ve-h">
-        <h2 id="ve-h">My entries</h2>
-        <Async state={list} skeleton="row" skeletonCount={3} empty={(d) => d.length === 0}
-          emptyState={<EmptyState k="storehouse" title="Your vault is empty" text="Save an idea, a method or a file above. It is encrypted here and gets a time stamp." />}>
-          {() => (
-            <ul className="vault-rows">
-              {rows.map((r) => {
-                const name = r.title || r.file?.name || "Untitled entry";
-                const on = (w: Panel) => panel?.id === r.id && panel.what === w;
-                const tab = (w: Panel, label: string) => (
-                  <button type="button" className="btn btn-sm" aria-expanded={on(w)} aria-label={`${label}: ${name}`} onClick={() => toggle(r.id, w)}>{label}</button>
-                );
-                return (
-                  <li key={r.id} className="stack">
-                    <div>
-                      <div className="vault-row-title">{r.key ? name : "Locked with an earlier key"}</div>
-                      <div className="row small muted">
-                        <span>{KIND_LABELS[r.kind] ?? "Entry"}</span>
-                        <span>{isStamped(r) ? `Stamped ${formatAbsolute(r.timestamp!.at)}` : "Waiting for its time stamp"}</span>
-                        {!!r.active_shares && <span>{r.active_shares === 1 ? "Shared with one person" : `Shared with ${r.active_shares} people`}</span>}
-                      </div>
-                    </div>
-                    <div className="row">
-                      {r.key && <button type="button" className="btn btn-sm" aria-label={`Open: ${name}`} onClick={() => void open(r)}>Open</button>}
-                      {r.key && tab("share", "Share")}
-                      {tab("history", "History")}
-                      {r.key && tab("proof", "Proof")}
-                      <ConfirmButton label="Delete" yesLabel="Delete" onConfirm={() => remove(r)}
-                        question={`Delete ${r.key ? `"${name}"` : "this entry"}? It cannot be brought back, and everyone you shared it with loses it. Only the time stamp stays, which reveals nothing by itself.`} />
-                    </div>
-                    {panel?.id === r.id && (
-                      <div className="vault-panel">
-                        {on("share") && r.key && <ShareForm entryId={r.id} entryKey={r.key} myPublicKey={identity.publicKeyB64}
-                          savesCopy={!!r.file && previewKind({ file: r.file, bytes: new Uint8Array() }) === "none"} onChanged={list.reload} />}
-                        {on("history") && <EntryHistory entryId={r.id} />}
-                        {on("proof") && <EntryProof entry={r} identity={identity} />}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Async>
-        {!end && rows.length > 0 && <div><button type="button" className="btn btn-sm" disabled={more} onClick={() => void loadMore()}>{more ? "Loading…" : "Show older entries"}</button></div>}
-      </section>
+      {/* keyed, so what is being typed survives when the first entry moves the list to the top */}
+      {rows.length ? [mine, form] : [form, mine]}
       <ProofCheck />
     </div>
   );
