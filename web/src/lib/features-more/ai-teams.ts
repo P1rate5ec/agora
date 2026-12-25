@@ -1,7 +1,7 @@
 // AI-team features: House Exam, Outside Testers, Co-op Model, Field Verdict, Fine-tuning labs, Score, Agent Passport,
 // Signed Skills. These modules list nothing by themselves for most items, so items are opened by id.
 import type { Extension } from "./index";
-import { act, area, button, choice, idInPath, list, myGroup, num, req, tags, text, view } from "./dsl";
+import { act, button, idInPath, list, myGroup, num, req, tags, text } from "./dsl";
 
 const A = "/byoagent/agents/{pid}";
 

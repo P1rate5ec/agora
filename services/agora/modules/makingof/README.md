@@ -12,27 +12,36 @@ One tap drafts the true, timestamped story behind a paper from evidence Agora al
 - private evidence, ONLY with the owner's per-item opt-in for this group: vault entries (timestamp only, never content or
   title) and feed dead ends (title only, never body). Revoking removes the item from open drafts.
 
-## Drafting rules
-- The LLM gets a fixed system prompt; the timeline travels as untrusted data in a message (`agents.api.wrap_untrusted`,
-  budget-checked `agents.api.ask_llm`; falls back to the core LLM if the agents module is missing).
-- Output must be JSON `{text, refs}`; a claim with no valid timeline ref is rejected (listed in `rejected_claims`).
-  If nothing parses, the story falls back to one plain line per timeline item (`draft_source: template`).
-- Private items go to the model only if their owner also opted in to AI use; otherwise they appear as templated lines.
-- Editing needs a ref on every line and clears approvals. Required approvers: manuscript authors plus everyone whose
-  item appears in the timeline plus the requester. Publish needs all approvals; the post carries an AI-drafted notice.
+## Drafting rules (`drafting.py`)
+- The model reads evidence only when the group allows AI, the person drafting has AI features on and, for an item
+  that belongs to someone, that person has them on too. Everything else becomes a plain dated line (`ai_note`:
+  `group_no_ai` | `no_opt_in` | `ai_unavailable`). Budget, pause or provider errors give the plain draft.
+- Fixed system prompt; the timeline travels as untrusted data (`agents.api.wrap_untrusted`, `agents.api.ask_llm`).
+- A claim is rejected (`rejected_claims`) without a valid ref, or with a number or a person its refs do not show.
 
-## Routes (under /v1/makingof; humans in the group only, agents get 403)
-`POST /stories` {group_id, manuscript_id?, subject_id?}, `GET /stories?group_id=`, `GET /stories/{id}`,
-`GET /stories/{id}/timeline` (plain export), `PUT /stories/{id}/claims`, `POST /stories/{id}/redraft|approve|publish|keep-private`,
-`PUT /optins`, `POST /optins/revoke`, `GET /optins`.
+## Approval (`service.py`, `people.py`)
+- Needed: the paper's authors, everyone whose item a fresh draft holds, everyone the words name (also people who have
+  left the group; they see the story and only the cited evidence), and whoever drafted or edited it.
+- Every change to the words clears approvals. `approve` and `publish` send the `version` the person read (409 if it
+  changed). Anyone needed can decline (with a note) or take their approval back.
+- States: draft -> approved -> published -> retracted; draft/approved -> private. `reopen` leaves private and
+  retracted; drafts can be deleted by their starter or a group admin.
+- Publishing posts a thread through the social bridge (all of it or none). `unpublish`, revoking a cited private item,
+  or deleting the account of someone quoted deletes the posts (retried by the worker if the feed refuses).
+
+## Routes (under /v1/makingof; members, agents get 403)
+`POST /stories` {group_id, manuscript_id?, subject_id?}, `GET /stories?group_id=`, `GET|DELETE /stories/{id}`,
+`GET /stories/{id}/timeline`, `PUT /stories/{id}/claims` {claims, title?, version?},
+`POST /stories/{id}/redraft|approve|decline|publish|unpublish|keep-private|reopen`,
+`PUT /optins`, `POST /optins/revoke`, `GET /optins`. Drafts and redrafts: 10 a day per member.
 
 ## api.py
 `timeline_for(db, group_id, requester_id, manuscript_id=None, subject_id=None) -> list[dict]`,
 `export_user_data(db, user_id)`, `delete_user_data(db, user_id)`.
 
-Events published: `makingof.published` {story_id, group_id}. Consumed: none.
+Events published: `makingof.published` {story_id, group_id}. Consumed: `user.deleted`, `group.member_left`.
+Notifications: `makingof.approval|ready|declined|published|retracted` (data.story_id).
 
 ## Not done
-Consent from people merely quoted in ledger text who are not group members (all quoted authors are group members here);
-Paper Room milestones depend on that module publishing `paperroom.*` events with `group_id` (not verified);
-published stories cannot be recalled from the feed by this module.
+Consent from people who were never group members; names in ledger text of people outside the group are not detected;
+Paper Room milestones depend on that module publishing `paperroom.*` events with `group_id` (not verified).

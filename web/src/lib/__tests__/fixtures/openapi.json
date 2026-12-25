@@ -1271,6 +1271,30 @@
       "maxItems": 200,
       "title": "Claims",
       "type": "array"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 300,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
      }
     },
     "required": [
@@ -2069,23 +2093,6 @@
     "title": "Declaration",
     "type": "object"
    },
-   "DeclineIn": {
-    "properties": {
-     "note": {
-      "default": "",
-      "maxLength": 300,
-      "title": "Note",
-      "type": "string"
-     },
-     "share_note": {
-      "default": false,
-      "title": "Share Note",
-      "type": "boolean"
-     }
-    },
-    "title": "DeclineIn",
-    "type": "object"
-   },
    "DecoyIn": {
     "properties": {
      "label": {
@@ -2438,38 +2445,128 @@
     "title": "EditQuestionIn",
     "type": "object"
    },
+   "EditsIn": {
+    "properties": {
+     "kind": {
+      "anyOf": [
+       {
+        "enum": [
+         "exact",
+         "numeric",
+         "rubric"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Kind"
+     },
+     "question": {
+      "anyOf": [
+       {
+        "maxLength": 8000,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Question"
+     },
+     "reference": {
+      "anyOf": [
+       {
+        "maxLength": 4000,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reference"
+     },
+     "relative": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Relative"
+     },
+     "rubric": {
+      "anyOf": [
+       {
+        "maxLength": 4000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rubric"
+     },
+     "tolerance": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Tolerance"
+     }
+    },
+    "title": "EditsIn",
+    "type": "object"
+   },
    "EndpointIn": {
     "properties": {
+     "api_key": {
+      "default": "",
+      "maxLength": 512,
+      "title": "Api Key",
+      "type": "string",
+      "writeOnly": true
+     },
      "api_style": {
-      "maxLength": 20000,
+      "default": "openai",
+      "enum": [
+       "openai",
+       "anthropic"
+      ],
       "title": "Api Style",
       "type": "string"
      },
      "base_url": {
-      "maxLength": 2000,
+      "maxLength": 300,
+      "minLength": 1,
       "title": "Base Url",
       "type": "string"
      },
      "label": {
-      "maxLength": 300,
+      "maxLength": 120,
+      "minLength": 1,
       "title": "Label",
       "type": "string"
      },
      "model": {
-      "maxLength": 20000,
+      "maxLength": 120,
+      "minLength": 1,
       "title": "Model",
-      "type": "string"
-     },
-     "secret_env": {
-      "default": "",
-      "maxLength": 20000,
-      "title": "Secret Env",
       "type": "string"
      }
     },
     "required": [
      "label",
-     "api_style",
      "base_url",
      "model"
     ],
@@ -2745,13 +2842,21 @@
    "ExamIn": {
     "properties": {
      "approved_providers": {
-      "items": {
-       "maxLength": 20000,
-       "type": "string"
-      },
-      "maxItems": 200,
-      "title": "Approved Providers",
-      "type": "array"
+      "anyOf": [
+       {
+        "items": {
+         "maxLength": 64,
+         "minLength": 1,
+         "type": "string"
+        },
+        "maxItems": 200,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approved Providers"
      },
      "group_id": {
       "maxLength": 128,
@@ -2779,6 +2884,37 @@
      "title"
     ],
     "title": "ExamIn",
+    "type": "object"
+   },
+   "ExamPatch": {
+    "properties": {
+     "current_run_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Current Run Id"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     }
+    },
+    "title": "ExamPatch",
     "type": "object"
    },
    "ExpertIn": {
@@ -3168,6 +3304,21 @@
     "title": "GiveIn",
     "type": "object"
    },
+   "GradeIn": {
+    "properties": {
+     "score": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Score",
+      "type": "number"
+     }
+    },
+    "required": [
+     "score"
+    ],
+    "title": "GradeIn",
+    "type": "object"
+   },
    "GroupGrantIn": {
     "properties": {
      "group_id": {
@@ -3487,10 +3638,20 @@
    },
    "IngestIn": {
     "properties": {
+     "bundle_id": {
+      "maxLength": 128,
+      "title": "Bundle Id",
+      "type": "string"
+     },
      "canary_leak": {
       "default": false,
       "title": "Canary Leak",
       "type": "boolean"
+     },
+     "digest": {
+      "maxLength": 512,
+      "title": "Digest",
+      "type": "string"
      },
      "endpoint_note": {
       "default": "",
@@ -3499,23 +3660,24 @@
       "type": "string"
      },
      "model_label": {
-      "maxLength": 200,
+      "maxLength": 300,
       "minLength": 1,
       "title": "Model Label",
       "type": "string"
      },
      "results": {
       "items": {
-       "additionalProperties": true,
-       "type": "object"
+       "$ref": "#/components/schemas/RunnerResult"
       },
-      "maxItems": 5000,
+      "maxItems": 500,
       "minItems": 1,
       "title": "Results",
       "type": "array"
      }
     },
     "required": [
+     "bundle_id",
+     "digest",
      "model_label",
      "results"
     ],
@@ -3808,7 +3970,7 @@
     "properties": {
      "answer": {
       "default": "",
-      "maxLength": 8000,
+      "maxLength": 4000,
       "title": "Answer",
       "type": "string"
      },
@@ -3818,7 +3980,7 @@
      },
      "correction": {
       "default": "",
-      "maxLength": 8000,
+      "maxLength": 4000,
       "title": "Correction",
       "type": "string"
      },
@@ -4129,6 +4291,26 @@
     "title": "MatchAnswersIn",
     "type": "object"
    },
+   "MaterialIn": {
+    "properties": {
+     "kind": {
+      "default": "material",
+      "maxLength": 40,
+      "title": "Kind",
+      "type": "string"
+     },
+     "text": {
+      "maxLength": 20000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "MaterialIn",
+    "type": "object"
+   },
    "MediatorIn": {
     "properties": {
      "mediator_id": {
@@ -4353,25 +4535,55 @@
    },
    "ModelIn": {
     "properties": {
-     "label": {
+     "api_key": {
+      "default": "",
+      "maxLength": 512,
+      "title": "Api Key",
+      "type": "string",
+      "writeOnly": true
+     },
+     "api_style": {
+      "default": "openai",
+      "enum": [
+       "openai",
+       "anthropic"
+      ],
+      "title": "Api Style",
+      "type": "string"
+     },
+     "base_url": {
+      "default": "",
       "maxLength": 300,
+      "title": "Base Url",
+      "type": "string"
+     },
+     "label": {
+      "maxLength": 120,
+      "minLength": 1,
       "title": "Label",
       "type": "string"
      },
+     "model_name": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Model Name",
+      "type": "string"
+     },
      "provider": {
-      "default": "fake",
+      "default": "builtin:standard",
       "maxLength": 64,
       "title": "Provider",
       "type": "string"
      },
      "vendor": {
-      "maxLength": 20000,
+      "maxLength": 120,
+      "minLength": 1,
       "title": "Vendor",
       "type": "string"
      },
      "vendor_domains": {
       "items": {
-       "maxLength": 20000,
+       "maxLength": 253,
        "type": "string"
       },
       "maxItems": 200,
@@ -4389,6 +4601,34 @@
      "vendor"
     ],
     "title": "ModelIn",
+    "type": "object"
+   },
+   "ModelPatch": {
+    "properties": {
+     "active": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Active"
+     },
+     "zero_retention": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Zero Retention"
+     }
+    },
+    "title": "ModelPatch",
     "type": "object"
    },
    "MutedWordIn": {
@@ -5725,7 +5965,8 @@
     "properties": {
      "approved_providers": {
       "items": {
-       "maxLength": 20000,
+       "maxLength": 64,
+       "minLength": 1,
        "type": "string"
       },
       "maxItems": 200,
@@ -5780,7 +6021,7 @@
     "properties": {
      "decoy": {
       "default": "",
-      "maxLength": 20000,
+      "maxLength": 8000,
       "title": "Decoy",
       "type": "string"
      },
@@ -6123,6 +6364,51 @@
      "rules"
     ],
     "title": "RulesIn",
+    "type": "object"
+   },
+   "RunnerResult": {
+    "properties": {
+     "answer": {
+      "anyOf": [
+       {
+        "maxLength": 20000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Answer"
+     },
+     "graded_by": {
+      "default": "runner",
+      "maxLength": 20,
+      "title": "Graded By",
+      "type": "string"
+     },
+     "item_id": {
+      "maxLength": 128,
+      "title": "Item Id",
+      "type": "string"
+     },
+     "score": {
+      "anyOf": [
+       {
+        "maximum": 1.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Score"
+     }
+    },
+    "required": [
+     "item_id"
+    ],
+    "title": "RunnerResult",
     "type": "object"
    },
    "SchemaIn": {
@@ -6473,6 +6759,24 @@
      "tests"
     ],
     "title": "SkillIn",
+    "type": "object"
+   },
+   "SkipIn": {
+    "properties": {
+     "reason": {
+      "enum": [
+       "cannot_judge",
+       "unclear",
+       "identifies_someone"
+      ],
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "SkipIn",
     "type": "object"
    },
    "SourceIn": {
@@ -7605,26 +7909,6 @@
      }
     },
     "title": "VerifiedImportIn",
-    "type": "object"
-   },
-   "VersionIn": {
-    "properties": {
-     "content": {
-      "maxLength": 5000000,
-      "title": "Content",
-      "type": "string"
-     },
-     "note": {
-      "default": "",
-      "maxLength": 4000,
-      "title": "Note",
-      "type": "string"
-     }
-    },
-    "required": [
-     "content"
-    ],
-    "title": "VersionIn",
     "type": "object"
    },
    "VetIn": {
@@ -9238,7 +9522,11 @@
    "agora__modules__fieldverdict__router__VoteIn": {
     "properties": {
      "choice": {
-      "maxLength": 20000,
+      "enum": [
+       "A",
+       "B",
+       "tie"
+      ],
       "title": "Choice",
       "type": "string"
      }
@@ -9278,7 +9566,7 @@
    "agora__modules__folklore__router__VoteIn": {
     "properties": {
      "vote": {
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Vote",
       "type": "string"
      }
@@ -9974,8 +10262,7 @@
     "properties": {
      "material": {
       "items": {
-       "additionalProperties": true,
-       "type": "object"
+       "$ref": "#/components/schemas/MaterialIn"
       },
       "maxItems": 20,
       "minItems": 1,
@@ -9993,7 +10280,11 @@
     "properties": {
      "kind": {
       "default": "rubric",
-      "maxLength": 64,
+      "enum": [
+       "exact",
+       "numeric",
+       "rubric"
+      ],
       "title": "Kind",
       "type": "string"
      },
@@ -10016,12 +10307,13 @@
      },
      "rubric": {
       "default": "",
-      "maxLength": 20000,
+      "maxLength": 4000,
       "title": "Rubric",
       "type": "string"
      },
      "tolerance": {
       "default": 0.0,
+      "minimum": 0.0,
       "title": "Tolerance",
       "type": "number"
      }
@@ -10042,14 +10334,12 @@
      "edits": {
       "anyOf": [
        {
-        "additionalProperties": true,
-        "type": "object"
+        "$ref": "#/components/schemas/EditsIn"
        },
        {
         "type": "null"
        }
-      ],
-      "title": "Edits"
+      ]
      }
     },
     "required": [
@@ -10060,9 +10350,15 @@
    },
    "agora__modules__houseexam__router__RunIn": {
     "properties": {
+     "ai_grading": {
+      "default": false,
+      "title": "Ai Grading",
+      "type": "boolean"
+     },
      "consent_providers": {
       "items": {
-       "maxLength": 20000,
+       "maxLength": 64,
+       "minLength": 1,
        "type": "string"
       },
       "maxItems": 200,
@@ -10071,12 +10367,13 @@
      },
      "model_label": {
       "default": "",
-      "maxLength": 300,
+      "maxLength": 200,
       "title": "Model Label",
       "type": "string"
      },
      "provider": {
       "maxLength": 64,
+      "minLength": 1,
       "title": "Provider",
       "type": "string"
      }
@@ -10793,6 +11090,32 @@
      "key_b64"
     ],
     "title": "DepositIn",
+    "type": "object"
+   },
+   "agora__modules__makingof__router__DeclineIn": {
+    "properties": {
+     "note": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "title": "DeclineIn",
+    "type": "object"
+   },
+   "agora__modules__makingof__router__VersionIn": {
+    "properties": {
+     "version": {
+      "maxLength": 64,
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version"
+    ],
+    "title": "VersionIn",
     "type": "object"
    },
    "agora__modules__manyhands__router__JoinIn": {
@@ -12429,6 +12752,26 @@
     "title": "ReasonIn",
     "type": "object"
    },
+   "agora__modules__publishing__router__VersionIn": {
+    "properties": {
+     "content": {
+      "maxLength": 5000000,
+      "title": "Content",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "content"
+    ],
+    "title": "VersionIn",
+    "type": "object"
+   },
    "agora__modules__publishing__router_journals__AnswerIn": {
     "properties": {
      "accept": {
@@ -12995,6 +13338,23 @@
     "title": "DecideIn",
     "type": "object"
    },
+   "agora__modules__requests__router__DeclineIn": {
+    "properties": {
+     "note": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Note",
+      "type": "string"
+     },
+     "share_note": {
+      "default": false,
+      "title": "Share Note",
+      "type": "boolean"
+     }
+    },
+    "title": "DeclineIn",
+    "type": "object"
+   },
    "agora__modules__requests__router__RateIn": {
     "properties": {
      "good_fit": {
@@ -13044,6 +13404,19 @@
      "to_user_id"
     ],
     "title": "RequestIn",
+    "type": "object"
+   },
+   "agora__modules__rosetta__router__ConsentIn": {
+    "properties": {
+     "search": {
+      "title": "Search",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "search"
+    ],
+    "title": "ConsentIn",
     "type": "object"
    },
    "agora__modules__rosetta__router__FeedbackIn": {
@@ -33282,6 +33655,77 @@
     ]
    }
   },
+  "/v1/fieldverdict/admin/models/{model_id}": {
+   "patch": {
+    "description": "Pause a model (it leaves the ranking and new match-ups) or correct what its maker's terms say.",
+    "operationId": "change_model_v1_fieldverdict_admin_models__model_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "model_id",
+      "required": true,
+      "schema": {
+       "title": "Model Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ModelPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Change Model V1 Fieldverdict Admin Models  Model Id  Patch",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Change Model",
+    "tags": [
+     "fieldverdict"
+    ]
+   }
+  },
   "/v1/fieldverdict/admin/rotate": {
    "post": {
     "operationId": "rotate_v1_fieldverdict_admin_rotate_post",
@@ -33394,8 +33838,71 @@
     ]
    }
   },
+  "/v1/fieldverdict/conflicts/withdraw": {
+   "post": {
+    "description": "The conflict still binds for 90 days.",
+    "operationId": "withdraw_v1_fieldverdict_conflicts_withdraw_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ConflictIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw V1 Fieldverdict Conflicts Withdraw Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw",
+    "tags": [
+     "fieldverdict"
+    ]
+   }
+  },
   "/v1/fieldverdict/fields/{field}/matchup": {
    "get": {
+    "description": "`include_own` also offers your own questions; votes on those never count.",
     "operationId": "matchup_v1_fieldverdict_fields__field__matchup_get",
     "parameters": [
      {
@@ -33464,6 +33971,32 @@
     ]
    }
   },
+  "/v1/fieldverdict/leaderboard": {
+   "get": {
+    "operationId": "leaderboards_v1_fieldverdict_leaderboard_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Leaderboards V1 Fieldverdict Leaderboard Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Leaderboards",
+    "tags": [
+     "fieldverdict"
+    ]
+   }
+  },
   "/v1/fieldverdict/leaderboard/{field}": {
    "get": {
     "operationId": "leaderboard_v1_fieldverdict_leaderboard__field__get",
@@ -33503,6 +34036,76 @@
      }
     },
     "summary": "Leaderboard",
+    "tags": [
+     "fieldverdict"
+    ]
+   }
+  },
+  "/v1/fieldverdict/matchups/{mid}/skip": {
+   "post": {
+    "operationId": "skip_v1_fieldverdict_matchups__mid__skip_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "mid",
+      "required": true,
+      "schema": {
+       "title": "Mid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SkipIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Skip V1 Fieldverdict Matchups  Mid  Skip Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Skip",
     "tags": [
      "fieldverdict"
     ]
@@ -33744,6 +34347,67 @@
     ]
    }
   },
+  "/v1/fieldverdict/questions/{qid}": {
+   "delete": {
+    "description": "Retire the question and erase its text and the models' answers.",
+    "operationId": "erase_v1_fieldverdict_questions__qid__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "qid",
+      "required": true,
+      "schema": {
+       "title": "Qid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Erase V1 Fieldverdict Questions  Qid  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Erase",
+    "tags": [
+     "fieldverdict"
+    ]
+   }
+  },
   "/v1/fieldverdict/questions/{qid}/retire": {
    "post": {
     "operationId": "retire_v1_fieldverdict_questions__qid__retire_post",
@@ -33799,6 +34463,60 @@
      }
     },
     "summary": "Retire",
+    "tags": [
+     "fieldverdict"
+    ]
+   }
+  },
+  "/v1/fieldverdict/vendors": {
+   "get": {
+    "description": "Makers whose models take part (to declare a conflict of interest).",
+    "operationId": "list_vendors_v1_fieldverdict_vendors_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "type": "string"
+         },
+         "title": "Response List Vendors V1 Fieldverdict Vendors Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Vendors",
     "tags": [
      "fieldverdict"
     ]
@@ -33989,6 +34707,7 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 64,
        "title": "Scope Kind",
        "type": "string"
       }
@@ -33999,8 +34718,32 @@
       "required": false,
       "schema": {
        "default": "",
+       "maxLength": 200,
        "title": "Scope Name",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "q",
+      "required": false,
+      "schema": {
+       "default": "",
+       "maxLength": 200,
+       "title": "Q",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -34220,6 +34963,58 @@
      }
     },
     "summary": "Vote",
+    "tags": [
+     "folklore"
+    ]
+   }
+  },
+  "/v1/folklore/scopes": {
+   "get": {
+    "description": "What the member can write about (their verified topics, fields and badges), and the rules of the bar.",
+    "operationId": "scopes_v1_folklore_scopes_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Scopes V1 Folklore Scopes Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Scopes",
     "tags": [
      "folklore"
     ]
@@ -42071,6 +42866,75 @@
    }
   },
   "/v1/houseexam/exams": {
+   "get": {
+    "operationId": "list_exams_v1_houseexam_exams_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "group_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 128,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Group Id"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response List Exams V1 Houseexam Exams Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Exams",
+    "tags": [
+     "houseexam"
+    ]
+   },
    "post": {
     "operationId": "create_exam_v1_houseexam_exams_post",
     "parameters": [
@@ -42132,6 +42996,65 @@
    }
   },
   "/v1/houseexam/exams/{exam_id}": {
+   "delete": {
+    "description": "Group admins only. Erases the questions, the models' answers and every run.",
+    "operationId": "delete_exam_v1_houseexam_exams__exam_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Exam V1 Houseexam Exams  Exam Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Exam",
+    "tags": [
+     "houseexam"
+    ]
+   },
    "get": {
     "operationId": "get_exam_v1_houseexam_exams__exam_id__get",
     "parameters": [
@@ -42189,6 +43112,74 @@
     "tags": [
      "houseexam"
     ]
+   },
+   "patch": {
+    "operationId": "update_exam_v1_houseexam_exams__exam_id__patch",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExamPatch"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Update Exam V1 Houseexam Exams  Exam Id  Patch",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Exam",
+    "tags": [
+     "houseexam"
+    ]
    }
   },
   "/v1/houseexam/exams/{exam_id}/compare": {
@@ -42209,6 +43200,7 @@
       "name": "current",
       "required": true,
       "schema": {
+       "maxLength": 128,
        "title": "Current",
        "type": "string"
       }
@@ -42218,6 +43210,7 @@
       "name": "candidate",
       "required": true,
       "schema": {
+       "maxLength": 128,
        "title": "Candidate",
        "type": "string"
       }
@@ -42343,6 +43336,67 @@
    }
   },
   "/v1/houseexam/exams/{exam_id}/endpoints": {
+   "get": {
+    "operationId": "list_endpoints_v1_houseexam_exams__exam_id__endpoints_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response List Endpoints V1 Houseexam Exams  Exam Id  Endpoints Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Endpoints",
+    "tags": [
+     "houseexam"
+    ]
+   },
    "post": {
     "operationId": "add_endpoint_v1_houseexam_exams__exam_id__endpoints_post",
     "parameters": [
@@ -42412,6 +43466,145 @@
     ]
    }
   },
+  "/v1/houseexam/exams/{exam_id}/endpoints/{endpoint_id}": {
+   "delete": {
+    "operationId": "remove_endpoint_v1_houseexam_exams__exam_id__endpoints__endpoint_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "endpoint_id",
+      "required": true,
+      "schema": {
+       "title": "Endpoint Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Remove Endpoint V1 Houseexam Exams  Exam Id  Endpoints  Endpoint Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Endpoint",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/endpoints/{endpoint_id}/check": {
+   "post": {
+    "description": "Ask the endpoint one harmless question (never an exam question).",
+    "operationId": "check_endpoint_v1_houseexam_exams__exam_id__endpoints__endpoint_id__check_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "endpoint_id",
+      "required": true,
+      "schema": {
+       "title": "Endpoint Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Check Endpoint V1 Houseexam Exams  Exam Id  Endpoints  Endpoint Id  Check Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Check Endpoint",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
   "/v1/houseexam/exams/{exam_id}/items": {
    "get": {
     "operationId": "list_items_v1_houseexam_exams__exam_id__items_get",
@@ -42423,6 +43616,50 @@
       "schema": {
        "title": "Exam Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "draft",
+          "approved",
+          "retired"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 300,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
       }
      },
      {
@@ -42832,9 +44069,9 @@
    }
   },
   "/v1/houseexam/exams/{exam_id}/runner-bundle": {
-   "get": {
-    "description": "For infra/exam-runner: approved items and canary. Download only onto the group's own server.",
-    "operationId": "runner_bundle_v1_houseexam_exams__exam_id__runner_bundle_get",
+   "post": {
+    "description": "The approved questions with a one-time bundle id. Save it only on the group's own server.",
+    "operationId": "runner_bundle_v1_houseexam_exams__exam_id__runner_bundle_post",
     "parameters": [
      {
       "in": "path",
@@ -42868,7 +44105,7 @@
        "application/json": {
         "schema": {
          "additionalProperties": true,
-         "title": "Response Runner Bundle V1 Houseexam Exams  Exam Id  Runner Bundle Get",
+         "title": "Response Runner Bundle V1 Houseexam Exams  Exam Id  Runner Bundle Post",
          "type": "object"
         }
        }
@@ -42964,7 +44201,8 @@
   },
   "/v1/houseexam/exams/{exam_id}/runs": {
    "get": {
-    "operationId": "runs_v1_houseexam_exams__exam_id__runs_get",
+    "description": "The latest runs, oldest first.",
+    "operationId": "list_runs_v1_houseexam_exams__exam_id__runs_get",
     "parameters": [
      {
       "in": "path",
@@ -42973,6 +44211,18 @@
       "schema": {
        "title": "Exam Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
       }
      },
      {
@@ -43001,7 +44251,7 @@
           "additionalProperties": true,
           "type": "object"
          },
-         "title": "Response Runs V1 Houseexam Exams  Exam Id  Runs Get",
+         "title": "Response List Runs V1 Houseexam Exams  Exam Id  Runs Get",
          "type": "array"
         }
        }
@@ -43019,12 +44269,13 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Runs",
+    "summary": "List Runs",
     "tags": [
      "houseexam"
     ]
    },
    "post": {
+    "description": "Start a run. It answers at once with status `queued`; the worker asks the questions.",
     "operationId": "run_v1_houseexam_exams__exam_id__runs_post",
     "parameters": [
      {
@@ -43088,6 +44339,535 @@
      }
     },
     "summary": "Run",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/runs/{run_id}": {
+   "get": {
+    "operationId": "get_run_v1_houseexam_exams__exam_id__runs__run_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Run V1 Houseexam Exams  Exam Id  Runs  Run Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Run",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/runs/{run_id}/answers": {
+   "get": {
+    "description": "Question, reference answer and the model's answer, to grade or check. `waiting` = only those without a mark.",
+    "operationId": "run_answers_v1_houseexam_exams__exam_id__runs__run_id__answers_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "waiting",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Waiting",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 50,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Run Answers V1 Houseexam Exams  Exam Id  Runs  Run Id  Answers Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Run Answers",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/runs/{run_id}/cancel": {
+   "post": {
+    "operationId": "cancel_v1_houseexam_exams__exam_id__runs__run_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Cancel V1 Houseexam Exams  Exam Id  Runs  Run Id  Cancel Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/runs/{run_id}/confirm": {
+   "post": {
+    "description": "Another member vouches for results uploaded from the group's own server.",
+    "operationId": "confirm_v1_houseexam_exams__exam_id__runs__run_id__confirm_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Confirm V1 Houseexam Exams  Exam Id  Runs  Run Id  Confirm Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Confirm",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/runs/{run_id}/items/{item_id}/grade": {
+   "post": {
+    "operationId": "grade_v1_houseexam_exams__exam_id__runs__run_id__items__item_id__grade_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "title": "Item Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/GradeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Grade V1 Houseexam Exams  Exam Id  Runs  Run Id  Items  Item Id  Grade Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Grade",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/exams/{exam_id}/runs/{run_id}/retry": {
+   "post": {
+    "operationId": "retry_v1_houseexam_exams__exam_id__runs__run_id__retry_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "exam_id",
+      "required": true,
+      "schema": {
+       "title": "Exam Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Retry V1 Houseexam Exams  Exam Id  Runs  Run Id  Retry Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Retry",
+    "tags": [
+     "houseexam"
+    ]
+   }
+  },
+  "/v1/houseexam/storage/{group_id}": {
+   "get": {
+    "description": "Where a new exam of this group can keep its questions.",
+    "operationId": "storage_v1_houseexam_storage__group_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Storage V1 Houseexam Storage  Group Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Storage",
     "tags": [
      "houseexam"
     ]
@@ -49858,10 +51638,18 @@
      {
       "in": "query",
       "name": "group_id",
-      "required": true,
+      "required": false,
       "schema": {
-       "title": "Group Id",
-       "type": "string"
+       "anyOf": [
+        {
+         "maxLength": 128,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Group Id"
       }
      },
      {
@@ -49963,6 +51751,60 @@
    }
   },
   "/v1/makingof/stories/{story_id}": {
+   "delete": {
+    "operationId": "delete_story_v1_makingof_stories__story_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "story_id",
+      "required": true,
+      "schema": {
+       "title": "Story Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Story",
+    "tags": [
+     "makingof"
+    ]
+   },
    "get": {
     "operationId": "get_story_v1_makingof_stories__story_id__get",
     "parameters": [
@@ -50048,6 +51890,16 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__makingof__router__VersionIn"
+       }
+      }
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "content": {
@@ -50140,6 +51992,72 @@
     ]
    }
   },
+  "/v1/makingof/stories/{story_id}/decline": {
+   "post": {
+    "operationId": "decline_v1_makingof_stories__story_id__decline_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "story_id",
+      "required": true,
+      "schema": {
+       "title": "Story Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__makingof__router__DeclineIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decline",
+    "tags": [
+     "makingof"
+    ]
+   }
+  },
   "/v1/makingof/stories/{story_id}/keep-private": {
    "post": {
     "operationId": "keep_private_v1_makingof_stories__story_id__keep_private_post",
@@ -50226,6 +52144,16 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__makingof__router__VersionIn"
+       }
+      }
+     },
+     "required": true
+    },
     "responses": {
      "200": {
       "content": {
@@ -50308,6 +52236,62 @@
     ]
    }
   },
+  "/v1/makingof/stories/{story_id}/reopen": {
+   "post": {
+    "operationId": "reopen_v1_makingof_stories__story_id__reopen_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "story_id",
+      "required": true,
+      "schema": {
+       "title": "Story Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reopen",
+    "tags": [
+     "makingof"
+    ]
+   }
+  },
   "/v1/makingof/stories/{story_id}/timeline": {
    "get": {
     "description": "Plain timeline export (the cheap first version): evidence only, no narrative.",
@@ -50360,6 +52344,62 @@
      }
     },
     "summary": "Export Timeline",
+    "tags": [
+     "makingof"
+    ]
+   }
+  },
+  "/v1/makingof/stories/{story_id}/unpublish": {
+   "post": {
+    "operationId": "unpublish_v1_makingof_stories__story_id__unpublish_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "story_id",
+      "required": true,
+      "schema": {
+       "title": "Story Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unpublish",
     "tags": [
      "makingof"
     ]
@@ -70418,7 +72458,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/VersionIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router__VersionIn"
        }
       }
      },
@@ -70540,7 +72580,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/VersionIn"
+        "$ref": "#/components/schemas/agora__modules__publishing__router__VersionIn"
        }
       }
      },
@@ -76226,7 +78266,7 @@
        "schema": {
         "anyOf": [
          {
-          "$ref": "#/components/schemas/DeclineIn"
+          "$ref": "#/components/schemas/agora__modules__requests__router__DeclineIn"
          },
          {
           "type": "null"
@@ -76327,6 +78367,68 @@
     ]
    }
   },
+  "/v1/rosetta/consent": {
+   "put": {
+    "description": "Agree (or withdraw agreement) to send research queries to the outside literature search.",
+    "operationId": "consent_v1_rosetta_consent_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__rosetta__router__ConsentIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Consent V1 Rosetta Consent Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Consent",
+    "tags": [
+     "rosetta"
+    ]
+   }
+  },
   "/v1/rosetta/feedback": {
    "post": {
     "operationId": "feedback_v1_rosetta_feedback_post",
@@ -76389,8 +78491,57 @@
    }
   },
   "/v1/rosetta/report": {
+   "delete": {
+    "operationId": "delete_report_v1_rosetta_report_delete",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Report V1 Rosetta Report Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Report",
+    "tags": [
+     "rosetta"
+    ]
+   },
    "get": {
-    "description": "Own report. Generated (an LLM reads the member's profile) only for members who opted in to AI features\n(privacy default: no content used for AI unless opted in); otherwise an empty report says how to opt in.\nA stale report is refreshed only when the last run is old enough; otherwise it is returned marked stale.",
+    "description": "Own report and its state. Written on first read, or refreshed when stale, only for members who opted in to AI\nfeatures AND agreed to the outside literature search; otherwise the answer says what is missing.",
     "operationId": "get_report_v1_rosetta_report_get",
     "parameters": [
      {

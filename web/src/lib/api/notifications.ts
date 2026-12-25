@@ -50,7 +50,7 @@ const PLAIN: Record<string, string> = {
 const CUSTOM: Record<string, string> = {
   escrow: "/escrow", ideamarket: "/idea-market", tickles: "/tickles", vault: "/vault", moderation: "/settings",
   requests: "/requests", matching: "/discover", feed: "/home", groups: "/chats",
-  reputation: "/reputation",
+  reputation: "/reputation", makingof: "/making-of",
 };
 
 /** Publishing: a reviewer's own invitation, the editor desk, a journal, or the manuscript (on the tab it is about). */
@@ -94,6 +94,8 @@ export function notificationLink(n: Notification): string | null {
   if (prefix === "publishing") return publishingLink(n.kind, d);
   const item = ITEM[prefix];
   if (item && str(d[item.id])) return `${item.path}/${e(str(d[item.id])!)}`;
+  if (prefix === "makingof" && str(d.story_id)) return `/making-of/${e(str(d.story_id)!)}`;
+  if (prefix === "folklore") return n.kind === "folklore.status" ? "/folklore?tab=mine" : "/folklore?tab=review";
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;

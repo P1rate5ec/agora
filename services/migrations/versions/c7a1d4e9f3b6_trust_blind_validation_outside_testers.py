@@ -2,7 +2,7 @@
 answer and public dates. Expand-only: new columns have server defaults or are nullable, existing rows stay as they are.
 
 Revision ID: c7a1d4e9f3b6
-Revises: b8c1e5f7a2d4
+Revises: c3f7a9d1e5b8
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from alembic import op
 from agora.core.db import JSONType
 
 revision = "c7a1d4e9f3b6"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c3f7a9d1e5b8"
 branch_labels = None
 depends_on = None
 

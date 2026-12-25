@@ -5,7 +5,7 @@ repeats are resolved without losing a run: a repeated (origin, origin_ref) keeps
 a repeated secret row for one side keeps the oldest.
 
 Revision ID: c3f7a9d1e6b4
-Revises: b8c1e5f7a2d4
+Revises: c3f7a1d9e5b2
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision = "c3f7a9d1e6b4"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c3f7a1d9e5b2"
 branch_labels = None
 depends_on = None
 

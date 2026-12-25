@@ -180,12 +180,6 @@
   "single": false
  },
  {
-  "name": "GET rosetta / Your report",
-  "method": "GET",
-  "path": "/rosetta/report",
-  "single": true
- },
- {
   "name": "GET neutral-ground / Sessions",
   "method": "GET",
   "path": "/neutralground/sessions",
@@ -366,18 +360,6 @@
   "single": false
  },
  {
-  "name": "GET folklore / Entries",
-  "method": "GET",
-  "path": "/folklore/entries",
-  "single": false
- },
- {
-  "name": "GET folklore / My statements",
-  "method": "GET",
-  "path": "/folklore/statements/mine",
-  "single": false
- },
- {
   "name": "GET race-radar / Alerts",
   "method": "GET",
   "path": "/raceradar/groups/$group/alerts",
@@ -405,18 +387,6 @@
   "name": "GET who-has-this-data / My requests",
   "method": "GET",
   "path": "/datafinder/requests",
-  "single": false
- },
- {
-  "name": "GET field-verdict / My standing",
-  "method": "GET",
-  "path": "/fieldverdict/me",
-  "single": true
- },
- {
-  "name": "GET field-verdict / My questions",
-  "method": "GET",
-  "path": "/fieldverdict/questions/mine",
   "single": false
  },
  {
@@ -477,18 +447,6 @@
   "name": "GET near-miss / Circles",
   "method": "GET",
   "path": "/nearmiss/circles?group_id=$group",
-  "single": false
- },
- {
-  "name": "GET making-of / Stories",
-  "method": "GET",
-  "path": "/makingof/stories?group_id=$group",
-  "single": false
- },
- {
-  "name": "GET making-of / My opt-ins",
-  "method": "GET",
-  "path": "/makingof/optins",
   "single": false
  },
  {
@@ -935,18 +893,6 @@
   }
  },
  {
-  "name": "POST rosetta / Your report",
-  "method": "POST",
-  "path": "/rosetta/report/regenerate",
-  "body": {}
- },
- {
-  "name": "POST rosetta / Your report (all fields)",
-  "method": "POST",
-  "path": "/rosetta/report/regenerate",
-  "body": {}
- },
- {
   "name": "POST neutral-ground / Sessions",
   "method": "POST",
   "path": "/neutralground/sessions",
@@ -1320,26 +1266,6 @@
   }
  },
  {
-  "name": "POST folklore / My statements",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "field",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  }
- },
- {
-  "name": "POST folklore / My statements (all fields)",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "field",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  }
- },
- {
   "name": "POST who-has-this-data / Search",
   "method": "POST",
   "path": "/datafinder/search",
@@ -1355,45 +1281,6 @@
    "text": "example text for the contract check",
    "modality": "example text for the contract check",
    "organism": "example text for the contract check"
-  }
- },
- {
-  "name": "POST house-exam / Create an exam",
-  "method": "POST",
-  "path": "/houseexam/exams",
-  "body": {
-   "group_id": "$group",
-   "title": "example text for the contract check"
-  }
- },
- {
-  "name": "POST house-exam / Create an exam (all fields)",
-  "method": "POST",
-  "path": "/houseexam/exams",
-  "body": {
-   "group_id": "$group",
-   "title": "example text for the contract check",
-   "approved_providers": [
-    "example"
-   ]
-  }
- },
- {
-  "name": "POST field-verdict / My questions",
-  "method": "POST",
-  "path": "/fieldverdict/questions",
-  "body": {
-   "field": "example text for the contract check",
-   "text": "example text for the contract check"
-  }
- },
- {
-  "name": "POST field-verdict / My questions (all fields)",
-  "method": "POST",
-  "path": "/fieldverdict/questions",
-  "body": {
-   "field": "example text for the contract check",
-   "text": "example text for the contract check"
   }
  },
  {
@@ -2342,72 +2229,6 @@
    "urgency": "low"
   },
   "option": "urgency"
- },
- {
-  "name": "POST folklore / My statements [scope_kind=method]",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "method",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  },
-  "option": "scope_kind"
- },
- {
-  "name": "POST folklore / My statements [scope_kind=instrument]",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "instrument",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  },
-  "option": "scope_kind"
- },
- {
-  "name": "POST folklore / My statements [scope_kind=process]",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "process",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  },
-  "option": "scope_kind"
- },
- {
-  "name": "POST folklore / My statements [scope_kind=venue]",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "venue",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  },
-  "option": "scope_kind"
- },
- {
-  "name": "POST folklore / My statements [scope_kind=funder]",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "funder",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  },
-  "option": "scope_kind"
- },
- {
-  "name": "POST folklore / My statements [scope_kind=organisation]",
-  "method": "POST",
-  "path": "/folklore/statements",
-  "body": {
-   "scope_kind": "organisation",
-   "scope_name": "example text for the contract check",
-   "text": "example text for the contract check"
-  },
-  "option": "scope_kind"
  },
  {
   "name": "POST look-then-pay / List a dataset [currency=CAD]",

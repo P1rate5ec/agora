@@ -1,9 +1,10 @@
-"""Rosetta tables: one stored Blind Spot Report per user, plus feedback for tuning."""
+"""Rosetta tables: one stored Blind Spot Report per user, feedback for tuning, and the member's consent to send
+search queries to the outside literature service."""
 from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, String
+from sqlalchemy import Boolean, DateTime, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -20,12 +21,25 @@ class RosettaReport(Base, IdMixin, TimestampMixin):
     generated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     runs: Mapped[list] = mapped_column(JSONType, default=list)  # ISO times of generations (rate limit)
     llm_used: Mapped[bool] = mapped_column(Boolean, default=False)
+    # "new" (claimed, never finished) | "ok" | "no_matches"
+    state: Mapped[str] = mapped_column(String(16), default="ok", server_default="ok")
+    generating_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    sent_queries: Mapped[list | None] = mapped_column(JSONType, nullable=True, default=list)  # what left Agora
 
 
 class RosettaFeedback(Base, IdMixin, TimestampMixin):
     __tablename__ = "rosetta_feedback"
+    __table_args__ = (UniqueConstraint("user_id", "report_id", "item_key", name="uq_rosetta_feedback_item"),)
 
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     report_id: Mapped[str] = mapped_column(String(64), index=True)
     item_key: Mapped[str] = mapped_column(String(64))
     verdict: Mapped[str] = mapped_column(String(16))  # useful | not_new | wrong
+
+
+class RosettaConsent(Base, IdMixin, TimestampMixin):
+    """Present only while the member agrees that reworded research queries go to the outside literature search."""
+
+    __tablename__ = "rosetta_consents"
+
+    user_id: Mapped[str] = mapped_column(String(64), unique=True, index=True)

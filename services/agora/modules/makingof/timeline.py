@@ -6,11 +6,13 @@ when its owner opted in for this group (`MakingofOptIn`); vault entries contribu
 """
 from __future__ import annotations
 
+import contextlib
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agora.core import groups
 from agora.core.models import EventLog, User
 
 from .models import MakingofOptIn
@@ -101,7 +103,10 @@ def collect(db: Session, group_id: str, requester_id: str, manuscript_id: str | 
         seen: set[str] = set()
         for h in sorted(hashes):
             for rec in ip_api.records_for_hash(db, h, requester_id):
-                if rec["id"] in seen or (rec.get("group_id") not in (None, group_id)):
+                # only what the whole group may already see: never the requester's own private records
+                shared = rec.get("visibility") == "public" or (rec.get("visibility") == "group"
+                                                               and rec.get("group_id") == group_id)
+                if rec["id"] in seen or not shared:
                     continue
                 seen.add(rec["id"])
                 at = (rec.get("timestamp") or {}).get("at") or rec["created_at"]
@@ -122,22 +127,28 @@ def collect(db: Session, group_id: str, requester_id: str, manuscript_id: str | 
     def optins() -> None:
         rows = list(db.execute(select(MakingofOptIn).where(MakingofOptIn.group_id == group_id)).scalars())
         for o in rows:
-            who = _name(db, o.owner_id, names)
-            if o.item_kind == "vault":
-                from agora.modules.vault import api as vault_api
+            if not groups.is_member(db, group_id, o.owner_id):  # leaving the group takes private items with you
+                continue
+            with contextlib.suppress(Exception):  # one unavailable source must not drop the others
+                one_optin(o)
 
-                at = _seal_at(db, vault_api.entry_seal_id(db, o.item_id))
-                if at:
-                    items.append(_item(f"vault:{o.item_id}", at, "vault_entry",
-                                       "A private vault entry was sealed (timestamp only, content not shown)", "vault",
-                                       o.owner_id, who, private=True))
-            elif o.item_kind == "deadend":
-                from agora.modules.feed import api as feed_api
+    def one_optin(o: MakingofOptIn) -> None:
+        who = _name(db, o.owner_id, names)
+        if o.item_kind == "vault":
+            from agora.modules.vault import api as vault_api
 
-                for d in feed_api.export_user_data(db, o.owner_id)["dead_ends"]:
-                    if d["id"] == o.item_id:
-                        items.append(_item(f"dead:{d['id']}", d["created_at"], "dead_end",
-                                           f"Dead end shared by its author: {d['title']}", "feed", o.owner_id, who, private=True))
+            at = _seal_at(db, vault_api.entry_seal_id(db, o.item_id))
+            if at:
+                items.append(_item(f"vault:{o.item_id}", at, "vault_entry",
+                                   "A private vault entry was sealed (timestamp only, content not shown)", "vault",
+                                   o.owner_id, who, private=True))
+        elif o.item_kind == "deadend":
+            from agora.modules.feed import api as feed_api
+
+            for d in feed_api.export_user_data(db, o.owner_id)["dead_ends"]:
+                if d["id"] == o.item_id:
+                    items.append(_item(f"dead:{d['id']}", d["created_at"], "dead_end",
+                                       f"Dead end shared by its author: {d['title']}", "feed", o.owner_id, who, private=True))
 
     run("manuscript", manuscript)
     run("ledger", ledger)

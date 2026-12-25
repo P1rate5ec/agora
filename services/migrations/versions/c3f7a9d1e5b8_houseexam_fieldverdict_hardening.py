@@ -2,7 +2,7 @@
 stored rankings, queued answer collection. Existing rows survive (server defaults).
 
 Revision ID: c3f7a9d1e5b8
-Revises: b8c1e5f7a2d4
+Revises: c3f7a9d1e6b4
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "c3f7a9d1e5b8"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c3f7a9d1e6b4"
 branch_labels = None
 depends_on = None
 

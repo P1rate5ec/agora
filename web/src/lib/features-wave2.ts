@@ -219,19 +219,9 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "folklore", label: "Folklore File", group: "Research tools", module: "folklore", flagged: true,
+    slug: "folklore", label: "Folklore File", group: "Research tools", module: "folklore", flagged: true, custom: true,
     description: "The unwritten rules of a lab, field or instrument, confirmed by votes.",
-    sections: [
-      { title: "Entries", list: "/folklore/entries", titleKeys: ["text"], metaKeys: ["scope_kind", "scope_name", "confirmations"] },
-      {
-        title: "My statements", list: "/folklore/statements/mine", titleKeys: ["text"], metaKeys: ["status"],
-        create: { label: "Add a statement", path: "/folklore/statements", fields: [
-          { name: "scope_kind", label: "About a", type: "select", options: ["field", "method", "instrument", "process", "venue", "funder", "organisation"], required: true },
-          { name: "scope_name", label: "Name", required: true },
-          { name: "text", label: "Statement", type: "textarea", required: true },
-        ] },
-      },
-    ],
+    sections: [],
   },
   {
     slug: "race-radar", label: "Race Radar", group: "Research tools", module: "raceradar", needsGroup: true,
@@ -347,9 +337,9 @@ export const WAVE2_FEATURES: Feature[] = [
   },
   { slug: "publishing", label: "Publishing", group: "Publishing", module: "publishing", custom: true, flagged: true, description: "Write papers with your group, post preprints, review in the open, and run journals.", sections: [] },
   {
-    slug: "making-of", label: "The Making Of", group: "Publishing", module: "makingof", needsGroup: true,
+    slug: "making-of", label: "The Making Of", group: "Publishing", module: "makingof", custom: true,
     description: "The story behind a paper, from the group's own record, published only with everyone's opt-in.",
-    sections: [{ title: "Stories", list: "/makingof/stories?group_id={group_id}", titleKeys: ["title", "id"], metaKeys: ["status", "group_id"] }, { title: "My opt-ins", list: "/makingof/optins", titleKeys: ["item_kind", "id"], metaKeys: ["item_id"] }],
+    sections: [],
   },
   {
     slug: "look-then-pay", label: "Look Then Pay", group: "Trust and deals", module: "lookthenpay", flagged: true,

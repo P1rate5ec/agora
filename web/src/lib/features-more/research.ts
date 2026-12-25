@@ -8,7 +8,6 @@ const F = "/frontdesk/desks/{pid}";
 const FT = "/ftlabs/engagements/{pid}";
 const HI = "/handover/interviews/{pid}";
 const LA = "/ledger/agreements/{pid}";
-const MS = "/makingof/stories/{pid}";
 const MH = "/manyhands/studies/{pid}";
 const C = "/coopmodel/coops/{pid}";
 const sha = (name: string, label: string) => req(text(name, label, { hint: "64 hexadecimal characters.", example: "a".repeat(64) }));
@@ -148,23 +147,6 @@ export const RESEARCH: Record<string, Extension> = {
       act("Credit for one piece of work", "Show credit", "/ledger/groups/{group_id}/credit/{subject_id}", [idInPath("subject_id", "Subject id")], { method: "GET", show: true }),
     ],
   },
-  "making-of": {
-    patch: {
-      Stories: {
-        hint: "A story is drafted by AI only from items members opted in. Nothing is published until every person named approves.",
-        detail: [
-          view("Story", MS), view("Timeline", `${MS}/timeline`),
-          act("Correct the claims", "Save claims", `${MS}/claims`, [req(json("claims", "Claims", { initial: "[]", example: [{ text: "We tried X first.", sources: [] }] }))], { method: "PUT" }),
-          act("Draft again", "Redraft", `${MS}/redraft`, [], { show: true }),
-          act("Approve my part", "Approve", `${MS}/approve`), act("Publish", "Publish", `${MS}/publish`, [], { show: true }),
-          act("Keep it private", "Keep private", `${MS}/keep-private`),
-        ],
-      },
-    },
-    sections: [
-      act("Take an item back", "Revoke opt-in", "/makingof/optins/revoke", [{ name: "group_id", label: "Group", type: "text", fixed: "{group_id}" }, req(text("item_kind", "Kind of item", { example: "post" })), req(text("item_id", "Item id"))]),
-    ],
-  },
   "many-hands": {
     patch: {
       "Open studies": {
@@ -294,17 +276,6 @@ export const RESEARCH: Record<string, Extension> = {
         ],
       },
     },
-  },
-  folklore: {
-    patch: {
-      Entries: { actions: [button("Report", "/folklore/entries/{id}/report", { prompt: { key: "reason", label: "Reason" } })] },
-      "My statements": { actions: [button("Withdraw", "/folklore/statements/{id}/withdraw", { danger: true })] },
-    },
-    sections: [
-      list("Statements to check", "/folklore/reviews", { titleKeys: ["text"], metaKeys: ["scope_kind", "scope_name"], actions: [
-        button("I can confirm this", "/folklore/reviews/{id}", { body: { vote: "confirm" } }), button("I dispute this", "/folklore/reviews/{id}", { body: { vote: "dispute" } }), button("I cannot say", "/folklore/reviews/{id}", { body: { vote: "abstain" } }),
-      ] }),
-    ],
   },
   agents: {
     sections: [
