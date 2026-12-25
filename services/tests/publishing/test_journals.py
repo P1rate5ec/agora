@@ -34,20 +34,22 @@ def test_journal_lifecycle_with_recusal(client, db, reviewed, make_user, journal
     assert any("policies" in p for p in j["activation_problems"])
     for u, role in ((ed1, "editor_in_chief"), (ed2, "handling_editor"), (ed3, "board_member"), (conflicted, "board_member")):
         assert client.post(f"/v1/publishing/journals/{j['id']}/board", headers=adm, json={"user_id": u.id, "role": role}).status_code == 201
+        assert client.post(f"/v1/publishing/journals/{j['id']}/board/answer", headers=auth(u), json={"accept": True}).status_code == 204
     # not active until policies are real and an ISSN is assigned
     assert client.post(f"/v1/publishing/journals/{j['id']}/activate", headers=adm, json={}).status_code == 409
     from agora.modules.publishing import journals as jm
-    from agora.modules.publishing.models import PubJournal
 
-    row = db.get(PubJournal, j["id"])
-    row.policies = {k: "Written policy" for k in jm.POLICY_KEYS}
-    db.commit()
+    policies = dict.fromkeys(jm.POLICY_KEYS, "Written policy")
+    assert client.patch(f"/v1/publishing/journals/{j['id']}", headers=auth(ed2), json={"policies": policies}).status_code == 403
+    assert client.patch(f"/v1/publishing/journals/{j['id']}", headers=auth(ed1), json={"policies": policies}).status_code == 200
+    for bad in ("1234-5678", "0000-0000", "nonsense"):
+        assert client.post(f"/v1/publishing/journals/{j['id']}/activate", headers=adm, json={"issn": bad}).status_code == 400
     assert client.post(f"/v1/publishing/journals/{j['id']}/activate", headers=adm, json={"issn": "1234-5679"}).status_code == 200
 
     # conflicted editor (connected to an author) must recuse
     from agora.modules.requests import api as reqs
 
-    monkeypatch.setattr(reqs, "connections_of", lambda db, u: [conflicted.id] if u == reviewed.a1.id else [])
+    monkeypatch.setattr(reqs, "connections_of", lambda db, u: [reviewed.a1.id] if u == conflicted.id else [])
     r = client.post(f"/v1/publishing/journals/{j['id']}/submissions", headers=auth(conflicted), json={"manuscript_id": reviewed.mid})
     assert r.status_code == 403 and "recuse" in r.json()["detail"]
     # non-board member cannot select
@@ -86,9 +88,11 @@ def test_cannot_select_unreviewed(client, posted, make_user, journal_env, db):
     j = jm.create_journal(db, adm.id, "J", "x")
     ed = make_user("Ed")
     jm.add_board_member(db, j, ed.id, "editor_in_chief")
+    jm.answer_board_invitation(db, j, ed.id, True)
+    j.status = "active"
     db.commit()
     r = client.post(f"/v1/publishing/journals/{j.id}/submissions", headers=auth(ed), json={"manuscript_id": posted.mid})
-    assert r.status_code == 409
+    assert r.status_code == 409 and "reviewed preprint" in r.json()["detail"]
 
 
 def test_crossref_doi_client_posts_xml_to_test_endpoint():
