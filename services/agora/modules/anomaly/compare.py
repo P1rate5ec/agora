@@ -20,7 +20,7 @@ from .signature import Signature
 # Directions that can be two people's names for the same thing. Every other pair (up/down first of all) fails.
 _ALIKE = {frozenset(p) for p in (("up", "appeared"), ("down", "missing"), ("flat", "missing"))}
 SYSTEM_MIN = 0.5
-QUANTITY_MIN = 0.55  # above 0.5: "half-life of drug A" and "half-life of drug B" share exactly half their words
+QUANTITY_MIN = 0.5
 STORY_MIN = 0.4  # word overlap of what was seen
 STORY_BARE = 0.5  # neither said more than "this quantity went up": the facts and the total have to carry it
 SAME_NAME = 0.6  # both name the same specific material, organism or program
@@ -97,6 +97,13 @@ def _contrary(a: Signature, b: Signature) -> bool:
     return False
 
 
+def _swapped(a: Signature, b: Signature, facet: str) -> bool:
+    """Each side names something the other one never mentions: "CD8 T cells" and "CD4 T cells", "staghorn coral" and
+    "brain coral". That may only be two wordings, but a wrong introduction costs more than a missed one."""
+    x, y = a.words[facet], b.words[facet]
+    return bool(x - y - frozenset().union(*b.words.values())) and bool(y - x - frozenset().union(*a.words.values()))
+
+
 def _numbers_clash(a: Signature, b: Signature) -> bool:
     for dim in a.numbers.keys() & b.numbers.keys():
         pairs = [(x, y) for x in a.numbers[dim] for y in b.numbers[dim]]
@@ -167,6 +174,8 @@ def compare(a: Signature, b: Signature, cosine: float | None = None, cosine_min:
         r.failed = "system"
     elif a.agents and b.agents and not a.agents & b.agents:
         r.failed = "conditions"
+    elif _swapped(a, b, "quantity") or (_swapped(a, b, "system") and not a.names & b.names):
+        r.failed = "swapped"
     elif _contrary(a, b):
         r.failed = "contrast"
     elif p["quantity"] < QUANTITY_MIN:

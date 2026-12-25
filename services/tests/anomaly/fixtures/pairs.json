@@ -1,5 +1,5 @@
 {
- "about": "Invented examples. In each scenario a, p and q describe the same oddity in different words; o is the opposite result; the other keys are near misses of the named kind. `split`: dev was used to choose the thresholds and word lists, holdout was not looked at until they were fixed.",
+ "about": "Invented examples used to build and tune the matcher. In each scenario a, p and q describe the same oddity in different words; o is the opposite result; the other keys are near misses of the named kind. Honest numbers come from pairs_unseen.json, not from here.",
  "scenarios": [
   {
    "id": "kinase",
@@ -658,7 +658,7 @@
   {
    "id": "neurons",
    "field": "neuroscience",
-   "split": "holdout",
+   "split": "dev",
    "entries": {
     "a": {
      "system": "mouse hippocampal slices",
@@ -705,7 +705,7 @@
   {
    "id": "steel",
    "field": "materials science",
-   "split": "holdout",
+   "split": "dev",
    "entries": {
     "a": {
      "system": "316L stainless steel, 3D printed",
@@ -752,7 +752,7 @@
   {
    "id": "perovskite",
    "field": "semiconductor physics",
-   "split": "holdout",
+   "split": "dev",
    "entries": {
     "a": {
      "system": "MAPbI3 perovskite solar cells",
@@ -799,7 +799,7 @@
   {
    "id": "exoplanet",
    "field": "astronomy",
-   "split": "holdout",
+   "split": "dev",
    "entries": {
     "a": {
      "system": "K-type star with a hot Jupiter",
@@ -846,7 +846,7 @@
   {
    "id": "lake",
    "field": "geochemistry",
-   "split": "holdout",
+   "split": "dev",
    "entries": {
     "a": {
      "system": "deep alpine lake",
@@ -893,7 +893,7 @@
   {
    "id": "yeast",
    "field": "genetics",
-   "split": "holdout",
+   "split": "dev",
    "entries": {
     "a": {
      "system": "Saccharomyces cerevisiae, sir2 deletion",
@@ -940,7 +940,7 @@
   {
    "id": "pharma",
    "field": "pharmacology",
-   "split": "holdout",
+   "split": "dev",
    "entries": {
     "a": {
      "system": "rats, male, Sprague-Dawley",
@@ -997,7 +997,7 @@
   {
    "id": "drag",
    "field": "fluid engineering",
-   "split": "holdout",
+   "split": "dev",
    "entries": {
     "a": {
      "system": "smooth cylinder in a wind tunnel",
@@ -1044,7 +1044,7 @@
   {
    "id": "survey",
    "field": "social science",
-   "split": "holdout",
+   "split": "dev",
    "entries": {
     "a": {
      "system": "online survey panel in Canada",
@@ -1091,7 +1091,7 @@
   {
    "id": "catalyst",
    "field": "chemical engineering",
-   "split": "holdout",
+   "split": "dev",
    "entries": {
     "a": {
      "system": "Pd/C catalyst",
@@ -1138,7 +1138,7 @@
   {
    "id": "seismic",
    "field": "seismology",
-   "split": "holdout",
+   "split": "dev",
    "entries": {
     "a": {
      "system": "geothermal field, magnitude below 2 quakes",
@@ -1185,7 +1185,7 @@
   {
    "id": "dough",
    "field": "food science",
-   "split": "holdout",
+   "split": "dev",
    "entries": {
     "a": {
      "system": "sourdough with rye flour",
@@ -1226,6 +1226,496 @@
      "conditions": "30 C, 6 h, new starter",
      "expected": "pH falls to 4",
      "observed": "The pH did not move at all although the dough bubbled"
+    }
+   }
+  },
+  {
+   "id": "coral",
+   "field": "marine biology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "staghorn coral fragments",
+     "method": "PAM fluorometry",
+     "quantity": "photosynthetic efficiency",
+     "direction": "up",
+     "magnitude": "15%",
+     "conditions": "tank at 32 C for 10 days",
+     "expected": "Heat bleaches the coral",
+     "observed": "The coral photosynthesised 15% better after ten days in hot water"
+    },
+    "p": {
+     "system": "Acropora cervicornis (staghorn coral)",
+     "method": "pulse amplitude fluorometer",
+     "quantity": "photosynthesis efficiency Fv/Fm",
+     "direction": "up",
+     "magnitude": "about 12%",
+     "conditions": "heated aquarium, 32 C, ten days",
+     "expected": "bleaching and lower efficiency in the heat",
+     "observed": "After ten days of heat the fragments photosynthesised better than the unheated ones"
+    },
+    "o": {
+     "system": "staghorn coral fragments",
+     "method": "PAM fluorometry",
+     "quantity": "photosynthetic efficiency",
+     "direction": "down",
+     "magnitude": "15%",
+     "conditions": "tank at 26 C for 10 days",
+     "expected": "Healthy at this temperature",
+     "observed": "The coral photosynthesised 15% worse after ten days in the tank"
+    },
+    "swap": {
+     "system": "brain coral fragments",
+     "method": "PAM fluorometry",
+     "quantity": "photosynthetic efficiency",
+     "direction": "up",
+     "magnitude": "15%",
+     "conditions": "tank at 32 C for 10 days",
+     "expected": "Heat bleaches the coral",
+     "observed": "The coral photosynthesised 15% better after ten days in hot water"
+    }
+   }
+  },
+  {
+   "id": "concrete",
+   "field": "civil engineering",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "concrete with fly ash",
+     "method": "compression test",
+     "quantity": "compressive strength",
+     "direction": "down",
+     "magnitude": "20%",
+     "conditions": "cured 28 days at 20 C under water",
+     "expected": "Longer curing makes it stronger",
+     "observed": "Cubes were 20% weaker after 28 days than after 7 days"
+    },
+    "p": {
+     "system": "fly ash concrete cubes",
+     "method": "crushing in a compression machine",
+     "quantity": "compressive strength",
+     "direction": "down",
+     "magnitude": "a fifth",
+     "conditions": "water curing, 20 C, tested at 7 and 28 days",
+     "expected": "strength grows with curing time",
+     "observed": "The 28 day cubes broke at a lower load than the 7 day cubes"
+    },
+    "o": {
+     "system": "concrete with fly ash",
+     "method": "compression test",
+     "quantity": "compressive strength",
+     "direction": "up",
+     "magnitude": "20%",
+     "conditions": "cured 28 days at 5 C",
+     "expected": "Cold curing gives weak concrete",
+     "observed": "Cubes were 20% stronger after curing in the cold"
+    },
+    "swap": {
+     "system": "concrete with silica fume",
+     "method": "compression test",
+     "quantity": "compressive strength",
+     "direction": "down",
+     "magnitude": "20%",
+     "conditions": "cured 28 days at 20 C under water",
+     "expected": "Longer curing makes it stronger",
+     "observed": "Cubes were 20% weaker after 28 days than after 7 days"
+    }
+   }
+  },
+  {
+   "id": "sleep-memory",
+   "field": "psychology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "university students",
+     "method": "word list recall test",
+     "quantity": "words remembered",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "learned the list right before a noisy commute",
+     "expected": "Noise harms memory",
+     "observed": "Students remembered 30% more words when they rode a noisy bus after learning"
+    },
+    "p": {
+     "system": "undergraduate students",
+     "method": "free recall of a word list",
+     "quantity": "number of words recalled",
+     "direction": "up",
+     "magnitude": "+25%",
+     "conditions": "noisy bus ride straight after learning",
+     "expected": "worse recall after noise",
+     "observed": "The group that rode the noisy bus after learning recalled more words"
+    },
+    "o": {
+     "system": "university students",
+     "method": "word list recall test",
+     "quantity": "words remembered",
+     "direction": "down",
+     "magnitude": "30%",
+     "conditions": "learned the list right before a nap",
+     "expected": "Sleep helps memory",
+     "observed": "Students remembered 30% fewer words when they napped after learning"
+    },
+    "swap": {
+     "system": "university students",
+     "method": "word list recall test",
+     "quantity": "words remembered",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "drank coffee right after learning",
+     "expected": "Coffee does nothing",
+     "observed": "Students remembered 30% more words when they drank coffee after learning"
+    }
+   }
+  },
+  {
+   "id": "bec",
+   "field": "atomic physics",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "rubidium-87 Bose-Einstein condensate",
+     "method": "absorption imaging",
+     "quantity": "condensate lifetime",
+     "direction": "up",
+     "magnitude": "4x",
+     "conditions": "100 nK, magnetic trap, trap light left on",
+     "expected": "Stray light heats the atoms",
+     "observed": "The condensate lived four times longer with the trap light left on"
+    },
+    "p": {
+     "system": "87Rb BEC",
+     "method": "absorption images after release",
+     "quantity": "lifetime of the condensate",
+     "direction": "up",
+     "magnitude": "fourfold",
+     "conditions": "about 120 nK in a magnetic trap with residual light",
+     "expected": "shorter lifetime with stray light",
+     "observed": "With the stray light on, the condensate survived about four times longer"
+    },
+    "o": {
+     "system": "rubidium-87 Bose-Einstein condensate",
+     "method": "absorption imaging",
+     "quantity": "condensate lifetime",
+     "direction": "down",
+     "magnitude": "4x",
+     "conditions": "100 nK, magnetic trap, better vacuum",
+     "expected": "Better vacuum helps",
+     "observed": "The condensate lived four times shorter with the better vacuum"
+    },
+    "swap": {
+     "system": "lithium-7 Bose-Einstein condensate",
+     "method": "absorption imaging",
+     "quantity": "condensate lifetime",
+     "direction": "up",
+     "magnitude": "4x",
+     "conditions": "100 nK, magnetic trap, trap light left on",
+     "expected": "Stray light heats the atoms",
+     "observed": "The condensate lived four times longer with the trap light left on"
+    }
+   }
+  },
+  {
+   "id": "llm-quant",
+   "field": "machine learning",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "7B language model, 4-bit weights",
+     "method": "multiple choice benchmark",
+     "quantity": "benchmark score",
+     "direction": "up",
+     "magnitude": "2 points",
+     "conditions": "greedy decoding, group size 128",
+     "expected": "Fewer bits lower the score",
+     "observed": "The 4-bit model scored two points higher than the full precision model"
+    },
+    "p": {
+     "system": "7B LLM quantised to four bits",
+     "method": "multiple-choice evaluation",
+     "quantity": "score on the benchmark",
+     "direction": "up",
+     "magnitude": "+1.5 points",
+     "conditions": "quantisation group size 128, greedy",
+     "expected": "quantisation costs accuracy",
+     "observed": "Quantising to 4 bits gave a slightly better score than full precision"
+    },
+    "o": {
+     "system": "7B language model, 4-bit weights",
+     "method": "multiple choice benchmark",
+     "quantity": "benchmark score",
+     "direction": "down",
+     "magnitude": "2 points",
+     "conditions": "sampling at temperature 1",
+     "expected": "Same score",
+     "observed": "The 4-bit model scored two points lower than the full precision model"
+    },
+    "swap": {
+     "system": "7B language model, 4-bit weights",
+     "method": "multiple choice benchmark",
+     "quantity": "tokens per second",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "greedy decoding, group size 128",
+     "expected": "Same speed",
+     "observed": "The 4-bit model ran twice as fast as the full precision model"
+    }
+   }
+  },
+  {
+   "id": "immuno",
+   "field": "immunology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "mice with melanoma",
+     "method": "flow cytometry of the tumour",
+     "quantity": "CD8 T cells in the tumour",
+     "direction": "down",
+     "magnitude": "50%",
+     "conditions": "anti-PD-1 antibody, 200 ug, day 14",
+     "expected": "The antibody brings T cells into the tumour",
+     "observed": "Tumours held half as many CD8 T cells after anti-PD-1"
+    },
+    "p": {
+     "system": "melanoma-bearing mice",
+     "method": "FACS on tumour tissue",
+     "quantity": "number of CD8+ T cells in tumours",
+     "direction": "down",
+     "magnitude": "halved",
+     "conditions": "two weeks of anti-PD-1 treatment",
+     "expected": "more infiltrating T cells",
+     "observed": "PD-1 blockade cut the CD8 T cells inside the tumour by half"
+    },
+    "o": {
+     "system": "mice with melanoma",
+     "method": "flow cytometry of the tumour",
+     "quantity": "CD8 T cells in the tumour",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "control antibody, 200 ug, day 14",
+     "expected": "No effect of the control antibody",
+     "observed": "Tumours held more CD8 T cells after the control antibody"
+    },
+    "swap": {
+     "system": "mice with melanoma",
+     "method": "flow cytometry of the tumour",
+     "quantity": "CD4 T cells in the tumour",
+     "direction": "down",
+     "magnitude": "50%",
+     "conditions": "anti-PD-1 antibody, 200 ug, day 14",
+     "expected": "The antibody brings T cells into the tumour",
+     "observed": "Tumours held half as many CD4 T cells after anti-PD-1"
+    }
+   }
+  },
+  {
+   "id": "battery-na",
+   "field": "electrochemistry",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "sodium-ion battery, hard carbon anode",
+     "method": "impedance spectroscopy",
+     "quantity": "charge transfer resistance",
+     "direction": "down",
+     "magnitude": "3x",
+     "conditions": "after 200 cycles at 45 C",
+     "expected": "Resistance grows with ageing",
+     "observed": "The charge transfer resistance was three times lower after 200 cycles"
+    },
+    "p": {
+     "system": "Na-ion cells with hard carbon",
+     "method": "EIS",
+     "quantity": "charge-transfer resistance",
+     "direction": "down",
+     "magnitude": "threefold",
+     "conditions": "aged for 200 cycles, 45 C",
+     "expected": "rising resistance as the cell ages",
+     "observed": "Ageing for two hundred cycles cut the charge transfer resistance to a third"
+    },
+    "q": {
+     "system": "sodium ion full cell, hard carbon negative electrode",
+     "method": "electrochemical impedance",
+     "quantity": "interface conductance",
+     "direction": "up",
+     "magnitude": "2.5x",
+     "conditions": "250 cycles at 45 C",
+     "expected": "interface gets worse with ageing",
+     "observed": "interface conducts much better after ageing"
+    },
+    "o": {
+     "system": "sodium-ion battery, hard carbon anode",
+     "method": "impedance spectroscopy",
+     "quantity": "charge transfer resistance",
+     "direction": "up",
+     "magnitude": "3x",
+     "conditions": "after 200 cycles at 25 C",
+     "expected": "Stable at room temperature",
+     "observed": "The charge transfer resistance was three times higher after 200 cycles"
+    },
+    "swap": {
+     "system": "sodium-ion battery, hard carbon anode",
+     "method": "impedance spectroscopy",
+     "quantity": "solution resistance",
+     "direction": "down",
+     "magnitude": "3x",
+     "conditions": "after 200 cycles at 45 C",
+     "expected": "Constant electrolyte resistance",
+     "observed": "The solution resistance was three times lower after 200 cycles"
+    }
+   }
+  },
+  {
+   "id": "birdsong",
+   "field": "animal behaviour",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "great tits in city parks",
+     "method": "microphone recordings",
+     "quantity": "song frequency",
+     "direction": "down",
+     "magnitude": "400 Hz",
+     "conditions": "next to a busy road, rush hour",
+     "expected": "Birds sing higher over traffic noise",
+     "observed": "Songs were 400 Hz lower next to the busy road"
+    },
+    "p": {
+     "system": "Parus major, urban park",
+     "method": "audio recordings of song",
+     "quantity": "minimum song pitch",
+     "direction": "down",
+     "magnitude": "about 350 Hz lower",
+     "conditions": "rush hour beside a main road",
+     "expected": "higher pitch in traffic noise",
+     "observed": "Beside the road at rush hour the birds sang lower, not higher"
+    },
+    "o": {
+     "system": "great tits in city parks",
+     "method": "microphone recordings",
+     "quantity": "song frequency",
+     "direction": "up",
+     "magnitude": "400 Hz",
+     "conditions": "quiet forest at dawn",
+     "expected": "Lower songs in quiet places",
+     "observed": "Songs were 400 Hz higher in the quiet forest"
+    },
+    "swap": {
+     "system": "great tits in city parks",
+     "method": "nest box cameras",
+     "quantity": "number of eggs",
+     "direction": "down",
+     "magnitude": "3 eggs",
+     "conditions": "next to a busy road",
+     "expected": "Same number of eggs",
+     "observed": "Nests had three eggs fewer next to the busy road"
+    }
+   }
+  },
+  {
+   "id": "permafrost",
+   "field": "climate science",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "boreal permafrost soil",
+     "method": "flux chamber",
+     "quantity": "methane emission",
+     "direction": "missing",
+     "magnitude": "",
+     "conditions": "July thaw, 12 C, water-logged",
+     "expected": "Wet thawing soil gives off methane",
+     "observed": "No methane at all came out of the wet thawed soil in July"
+    },
+    "p": {
+     "system": "thawing permafrost in a boreal bog",
+     "method": "closed chamber gas flux",
+     "quantity": "CH4 flux",
+     "direction": "missing",
+     "magnitude": "zero",
+     "conditions": "waterlogged plots in July, soil at 11 C",
+     "expected": "strong methane release from wet plots",
+     "observed": "The chambers found zero methane over the wet thawed plots"
+    },
+    "o": {
+     "system": "boreal permafrost soil",
+     "method": "flux chamber",
+     "quantity": "methane emission",
+     "direction": "appeared",
+     "magnitude": "",
+     "conditions": "January, frozen, -15 C",
+     "expected": "Frozen soil gives off nothing",
+     "observed": "Methane came out of the frozen soil in January"
+    },
+    "swap": {
+     "system": "boreal permafrost soil",
+     "method": "flux chamber",
+     "quantity": "nitrous oxide emission",
+     "direction": "missing",
+     "magnitude": "",
+     "conditions": "July thaw, 12 C, water-logged",
+     "expected": "Wet thawing soil gives off nitrous oxide",
+     "observed": "No nitrous oxide at all came out of the wet thawed soil in July"
+    }
+   }
+  },
+  {
+   "id": "enzyme",
+   "field": "biochemistry",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "horse liver alcohol dehydrogenase",
+     "method": "UV absorbance assay of NADH",
+     "quantity": "enzyme activity",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "pH 5, 25 C, 50 mM acetate",
+     "expected": "The enzyme is dead at pH 5",
+     "observed": "Activity doubled when the buffer went from pH 7.5 to pH 5"
+    },
+    "p": {
+     "system": "alcohol dehydrogenase from horse liver",
+     "method": "NADH absorbance at 340 nm",
+     "quantity": "activity",
+     "direction": "up",
+     "magnitude": "twofold",
+     "conditions": "acetate buffer pH 5.2, room temperature",
+     "expected": "acid kills the activity",
+     "observed": "In acetate buffer at pH 5.2 the enzyme worked twice as fast as at neutral pH"
+    },
+    "o": {
+     "system": "horse liver alcohol dehydrogenase",
+     "method": "UV absorbance assay of NADH",
+     "quantity": "enzyme activity",
+     "direction": "down",
+     "magnitude": "2x",
+     "conditions": "pH 7.5, 25 C, 50 mM phosphate",
+     "expected": "Best pH for this enzyme",
+     "observed": "Activity halved at pH 7.5 in phosphate buffer"
+    },
+    "ph": {
+     "system": "horse liver alcohol dehydrogenase",
+     "method": "UV absorbance assay of NADH",
+     "quantity": "enzyme activity",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "pH 10, 25 C, 50 mM carbonate",
+     "expected": "Lower activity in base",
+     "observed": "Activity doubled when the buffer went from pH 7.5 to pH 10"
+    },
+    "swap": {
+     "system": "bovine carbonic anhydrase",
+     "method": "UV absorbance assay",
+     "quantity": "enzyme activity",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "pH 5, 25 C, 50 mM acetate",
+     "expected": "The enzyme is dead at pH 5",
+     "observed": "Activity doubled when the buffer went from pH 7.5 to pH 5"
     }
    }
   }

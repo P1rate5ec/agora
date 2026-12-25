@@ -59,7 +59,7 @@ def main() -> None:  # pragma: no cover - a command line around the functions ab
 
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("file", type=Path)
-    ap.add_argument("--split", choices=("dev", "holdout"), default="dev")
+    ap.add_argument("--split", choices=("dev", "unseen"), default="dev")
     ap.add_argument("--model", action="store_true")
     args = ap.parse_args()
     data = json.loads(args.file.read_text(encoding="utf-8"))

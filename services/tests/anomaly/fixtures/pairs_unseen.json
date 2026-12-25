@@ -1,0 +1,431 @@
+{
+ "about": "Invented examples written after the matcher was finished and measured once. Nothing in the matcher was changed in answer to them; if you do change it, move these to pairs.json and write new ones. Layout as in pairs.json; `swap` is the same story about another thing.",
+ "scenarios": [
+  {
+   "id": "glacier",
+   "field": "glaciology",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "mountain glacier in the Alps",
+     "method": "GPS stakes in the ice",
+     "quantity": "surface speed",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "January, -12 C, no melt water",
+     "expected": "Glaciers slow down in winter",
+     "observed": "The glacier moved twice as fast in the middle of winter as in autumn"
+    },
+    "p": {
+     "system": "alpine valley glacier",
+     "method": "satellite radar tracking",
+     "quantity": "ice flow velocity",
+     "direction": "up",
+     "magnitude": "about double",
+     "conditions": "midwinter, air at -15 C",
+     "expected": "slower flow without melt water",
+     "observed": "In January the ice flowed about two times faster than in October"
+    },
+    "q": {
+     "system": "Alps glacier",
+     "method": "GPS",
+     "quantity": "speed of the ice surface",
+     "direction": "up",
+     "magnitude": "1.8 times",
+     "conditions": "January, well below freezing",
+     "expected": "winter slowdown",
+     "observed": "The ice sped up in winter instead of slowing down"
+    },
+    "o": {
+     "system": "mountain glacier in the Alps",
+     "method": "GPS stakes in the ice",
+     "quantity": "surface speed",
+     "direction": "down",
+     "magnitude": "2x",
+     "conditions": "July, 8 C, lots of melt water",
+     "expected": "Melt water speeds up the ice",
+     "observed": "The glacier moved half as fast in July as in spring"
+    },
+    "swap": {
+     "system": "mountain glacier in the Alps",
+     "method": "GPS stakes in the ice",
+     "quantity": "snow depth",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "January, -12 C, no melt water",
+     "expected": "Normal snow year",
+     "observed": "The snow was twice as deep in the middle of winter as usual"
+    }
+   }
+  },
+  {
+   "id": "soil-ph",
+   "field": "agronomy",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "wheat field on clay soil",
+     "method": "yield weighing at harvest",
+     "quantity": "grain yield",
+     "direction": "up",
+     "magnitude": "25%",
+     "conditions": "no nitrogen fertiliser, second year",
+     "expected": "Yield drops without fertiliser",
+     "observed": "The unfertilised plots gave 25% more grain than the fertilised ones"
+    },
+    "p": {
+     "system": "winter wheat on clay",
+     "method": "harvest weights per plot",
+     "quantity": "grain yield per hectare",
+     "direction": "up",
+     "magnitude": "a quarter more",
+     "conditions": "zero nitrogen fertilizer for two seasons",
+     "expected": "lower yield without nitrogen",
+     "observed": "Plots without nitrogen fertiliser yielded more grain than fertilised plots"
+    },
+    "q": {
+     "system": "Triticum aestivum, clay soil",
+     "method": "combine harvester with yield monitor",
+     "quantity": "grain yield",
+     "direction": "up",
+     "magnitude": "+20%",
+     "conditions": "nitrogen left out",
+     "expected": "less grain",
+     "observed": "grain yield was better where we left the nitrogen fertiliser out"
+    },
+    "o": {
+     "system": "wheat field on clay soil",
+     "method": "yield weighing at harvest",
+     "quantity": "grain yield",
+     "direction": "down",
+     "magnitude": "25%",
+     "conditions": "nitrogen fertiliser, 150 kg per hectare",
+     "expected": "Yield rises with fertiliser",
+     "observed": "The fertilised plots gave 25% less grain than the plots next door"
+    },
+    "swap": {
+     "system": "barley field on clay soil",
+     "method": "yield weighing at harvest",
+     "quantity": "grain yield",
+     "direction": "up",
+     "magnitude": "25%",
+     "conditions": "no nitrogen fertiliser, second year",
+     "expected": "Yield drops without fertiliser",
+     "observed": "The unfertilised plots gave 25% more grain than the fertilised ones"
+    }
+   }
+  },
+  {
+   "id": "nanowire",
+   "field": "nanotechnology",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "InAs nanowire transistor",
+     "method": "low temperature transport",
+     "quantity": "conductance",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "1.5 K, magnetic field of 9 T",
+     "expected": "Field lowers the conductance",
+     "observed": "The conductance rose by 30% when the field was turned up to 9 T"
+    },
+    "p": {
+     "system": "indium arsenide nanowires",
+     "method": "transport measurement in a cryostat",
+     "quantity": "conductance",
+     "direction": "up",
+     "magnitude": "+35%",
+     "conditions": "9 tesla, 1.4 K",
+     "expected": "magnetic field suppresses conductance",
+     "observed": "Turning the magnetic field up to 9 T made the nanowire conduct better"
+    },
+    "q": {
+     "system": "InAs nanowire",
+     "method": "four probe measurement at 2 K",
+     "quantity": "resistance",
+     "direction": "down",
+     "magnitude": "a quarter lower",
+     "conditions": "8 T magnetic field",
+     "expected": "positive magnetoresistance",
+     "observed": "Resistance fell in a strong magnetic field"
+    },
+    "o": {
+     "system": "InAs nanowire transistor",
+     "method": "low temperature transport",
+     "quantity": "conductance",
+     "direction": "down",
+     "magnitude": "30%",
+     "conditions": "1.5 K, magnetic field of 9 T",
+     "expected": "No change expected in this device",
+     "observed": "The conductance dropped by 30% when the field was turned up to 9 T"
+    },
+    "swap": {
+     "system": "InSb nanowire transistor",
+     "method": "low temperature transport",
+     "quantity": "conductance",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "1.5 K, magnetic field of 9 T",
+     "expected": "Field lowers the conductance",
+     "observed": "The conductance rose by 30% when the field was turned up to 9 T"
+    }
+   }
+  },
+  {
+   "id": "vaccine",
+   "field": "epidemiology",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "nursing home residents over 80",
+     "method": "antibody blood test",
+     "quantity": "antibody level",
+     "direction": "up",
+     "magnitude": "3x",
+     "conditions": "booster given in the morning",
+     "expected": "Old age gives a weak response",
+     "observed": "Residents over 80 had three times the antibodies of the staff after the booster"
+    },
+    "p": {
+     "system": "care home residents aged 80 and over",
+     "method": "ELISA for antibodies in blood",
+     "quantity": "antibody titre",
+     "direction": "up",
+     "magnitude": "threefold",
+     "conditions": "one month after a morning booster shot",
+     "expected": "weaker response in the very old",
+     "observed": "The oldest residents ended up with about three times more antibodies than staff"
+    },
+    "o": {
+     "system": "nursing home residents over 80",
+     "method": "antibody blood test",
+     "quantity": "antibody level",
+     "direction": "down",
+     "magnitude": "3x",
+     "conditions": "booster given in the afternoon",
+     "expected": "Same response at any hour",
+     "observed": "Residents over 80 had a third of the antibodies of the staff after the booster"
+    },
+    "swap": {
+     "system": "nursing home residents over 80",
+     "method": "cytokine blood test",
+     "quantity": "interleukin 6 level",
+     "direction": "up",
+     "magnitude": "3x",
+     "conditions": "booster given in the morning",
+     "expected": "Old age gives a weak response",
+     "observed": "Residents over 80 had three times the interleukin 6 of the staff after the booster"
+    }
+   }
+  },
+  {
+   "id": "compiler",
+   "field": "software engineering",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "C++ matrix code, GCC 13",
+     "method": "run time benchmark",
+     "quantity": "run time",
+     "direction": "up",
+     "magnitude": "40%",
+     "conditions": "-O3 instead of -O2, laptop CPU",
+     "expected": "-O3 is at least as fast",
+     "observed": "The program ran 40% slower with -O3 than with -O2"
+    },
+    "p": {
+     "system": "matrix multiplication in C++ built with gcc 13",
+     "method": "timing runs",
+     "quantity": "execution time",
+     "direction": "up",
+     "magnitude": "1.4x",
+     "conditions": "optimisation level raised from O2 to O3",
+     "expected": "faster code at O3",
+     "observed": "Compiling with O3 made the matrix code clearly slower than O2"
+    },
+    "o": {
+     "system": "C++ matrix code, GCC 13",
+     "method": "run time benchmark",
+     "quantity": "run time",
+     "direction": "down",
+     "magnitude": "40%",
+     "conditions": "-O0 instead of -O2, laptop CPU",
+     "expected": "No optimisation is slow",
+     "observed": "The program ran 40% faster with -O0 than with -O2"
+    },
+    "swap": {
+     "system": "C++ matrix code, GCC 13",
+     "method": "binary size check",
+     "quantity": "size of the binary",
+     "direction": "up",
+     "magnitude": "40%",
+     "conditions": "-O3 instead of -O2, laptop CPU",
+     "expected": "Same size",
+     "observed": "The program file was 40% larger with -O3 than with -O2"
+    }
+   }
+  },
+  {
+   "id": "glass",
+   "field": "materials science",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "soda lime glass plates",
+     "method": "ball drop impact test",
+     "quantity": "fracture energy",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "after soaking in tap water for a week",
+     "expected": "Water weakens glass",
+     "observed": "Plates that had soaked in water took 50% more energy to break"
+    },
+    "p": {
+     "system": "soda-lime glass",
+     "method": "drop weight impact",
+     "quantity": "energy to fracture",
+     "direction": "up",
+     "magnitude": "1.5 times",
+     "conditions": "soaked in water for seven days",
+     "expected": "water makes glass weaker",
+     "observed": "The soaked plates needed one and a half times the impact energy to break"
+    },
+    "q": {
+     "system": "window glass (soda lime)",
+     "method": "pendulum impact tester",
+     "quantity": "impact energy at breakage",
+     "direction": "up",
+     "magnitude": "60%",
+     "conditions": "stored under water 5 days",
+     "expected": "stress corrosion weakens it",
+     "observed": "glass kept under water was tougher than dry glass"
+    },
+    "o": {
+     "system": "soda lime glass plates",
+     "method": "ball drop impact test",
+     "quantity": "fracture energy",
+     "direction": "down",
+     "magnitude": "50%",
+     "conditions": "after a week in a dry box",
+     "expected": "Dry glass is stronger",
+     "observed": "Plates from the dry box took 50% less energy to break"
+    },
+    "swap": {
+     "system": "borosilicate glass plates",
+     "method": "ball drop impact test",
+     "quantity": "fracture energy",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "after soaking in tap water for a week",
+     "expected": "Water weakens glass",
+     "observed": "Plates that had soaked in water took 50% more energy to break"
+    },
+    "other_cause": {
+     "system": "soda lime glass plates",
+     "method": "ball drop impact test",
+     "quantity": "fracture energy",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "after polishing the edges",
+     "expected": "Same strength",
+     "observed": "Plates with polished edges took 50% more energy to break"
+    }
+   }
+  },
+  {
+   "id": "worm",
+   "field": "developmental biology",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "C. elegans, daf-16 mutant",
+     "method": "egg laying count",
+     "quantity": "brood size",
+     "direction": "up",
+     "magnitude": "60%",
+     "conditions": "25 C, OP50 bacteria",
+     "expected": "Heat lowers the brood",
+     "observed": "Mutant worms laid 60% more eggs at 25 C than at 20 C"
+    },
+    "p": {
+     "system": "Caenorhabditis elegans daf-16(mu86)",
+     "method": "counting eggs and larvae",
+     "quantity": "brood size",
+     "direction": "up",
+     "magnitude": "1.6x",
+     "conditions": "shifted to 25 C on OP50",
+     "expected": "smaller broods at higher temperature",
+     "observed": "At 25 C the daf-16 worms had larger broods than at 20 C"
+    },
+    "o": {
+     "system": "C. elegans, daf-16 mutant",
+     "method": "egg laying count",
+     "quantity": "brood size",
+     "direction": "down",
+     "magnitude": "60%",
+     "conditions": "25 C, OP50 bacteria",
+     "expected": "No effect of heat on this mutant",
+     "observed": "Mutant worms laid 60% fewer eggs at 25 C than at 20 C"
+    },
+    "swap": {
+     "system": "C. elegans, daf-2 mutant",
+     "method": "egg laying count",
+     "quantity": "brood size",
+     "direction": "up",
+     "magnitude": "60%",
+     "conditions": "25 C, OP50 bacteria",
+     "expected": "Heat lowers the brood",
+     "observed": "Mutant worms laid 60% more eggs at 25 C than at 20 C"
+    }
+   }
+  },
+  {
+   "id": "polymer",
+   "field": "polymer chemistry",
+   "split": "unseen",
+   "entries": {
+    "a": {
+     "system": "polystyrene film",
+     "method": "differential scanning calorimetry",
+     "quantity": "glass transition temperature",
+     "direction": "up",
+     "magnitude": "12 C",
+     "conditions": "30 nm thick, on silicon",
+     "expected": "Thin films soften earlier",
+     "observed": "The glass transition came 12 C higher in the 30 nm film than in bulk"
+    },
+    "p": {
+     "system": "thin polystyrene layer on a silicon wafer",
+     "method": "DSC",
+     "quantity": "Tg",
+     "direction": "up",
+     "magnitude": "about 10 C",
+     "conditions": "thickness 25 nm",
+     "expected": "lower Tg in thin films",
+     "observed": "Tg of the thin film was some ten degrees above the bulk value"
+    },
+    "o": {
+     "system": "polystyrene film",
+     "method": "differential scanning calorimetry",
+     "quantity": "glass transition temperature",
+     "direction": "down",
+     "magnitude": "12 C",
+     "conditions": "30 nm thick, on gold",
+     "expected": "Same as bulk",
+     "observed": "The glass transition came 12 C lower in the 30 nm film than in bulk"
+    },
+    "swap": {
+     "system": "polystyrene film",
+     "method": "ellipsometry",
+     "quantity": "refractive index",
+     "direction": "up",
+     "magnitude": "12%",
+     "conditions": "30 nm thick, on silicon",
+     "expected": "Same as bulk",
+     "observed": "The refractive index was 12% higher in the 30 nm film than in bulk"
+    }
+   }
+  }
+ ]
+}
