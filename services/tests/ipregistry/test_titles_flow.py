@@ -158,6 +158,7 @@ def test_disputes_open_close_and_block_transfers(client, db, people):
     _call(client, "POST", a, f"titles/{tid}/transfers", {"to_user_id": x.id, "share_bps": 10}, 409)
     with pytest.raises(ValueError):
         api.record_transfer(db, tid, a.id, x.id, "deal", None)
+    db.rollback()  # the refused transfer ends like a failed request: the row lock (Postgres) is released
     _call(client, "POST", a, f"titles/{tid}/dispute/withdraw", status=409)
     t = _call(client, "POST", b, f"titles/{tid}/dispute/withdraw")
     assert t["status"] == "asserted" and not t["i_object"]
