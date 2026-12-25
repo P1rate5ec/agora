@@ -131,7 +131,7 @@ export function ChatList({ focus, current: openKey, me, onLoaded, groupsTab, dir
   const rows = (list: ChatConversation[]) => (
     <ul className="inbox" aria-label="Conversations">
       {list.map((c) => <li key={c.conversation_id}><ChatPreviewCard c={c} focused={c.conversation_id === focus}
-        current={Boolean(openKey) && conversationKey(c.narrow) === openKey} onOpen={opened} /></li>)}
+        current={Boolean(openKey) && conversationKey(c.narrow, me) === openKey} onOpen={opened} /></li>)}
     </ul>
   );
   const noMatch = <EmptyState compact glyph="search" title="No conversation matches" text={`Nothing found for “${q.trim()}”.`}

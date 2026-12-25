@@ -64,6 +64,15 @@ describe("links to a conversation", () => {
   });
 });
 
+describe("the list beside it", () => {
+  it("marks the open direct chat and only that one", async () => {
+    render(<ChatList current="dm:99" me="12" />);
+    const row = await screen.findByRole("article", { name: /Lin Haoran/ });
+    expect(row).toHaveAttribute("data-current");
+    expect(document.querySelectorAll("[data-current]")).toHaveLength(1);
+  });
+});
+
 describe("the page", () => {
   it("knows a direct conversation by its other member, whether or not the address lists you too", async () => {
     for (const at of ["narrow/dm/12,99-group", "narrow/dm/99-dm"]) {
