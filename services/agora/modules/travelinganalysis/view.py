@@ -75,7 +75,7 @@ def package_dict(db: Session, p: AnalysisPackage, viewer_role: str, user_id: str
         "dataset_title": datasets.titles(db, {p.data_ref}).get(p.data_ref),
         "code_sha256": p.code_sha256, "code_files": p.code_files or [], "manifest": p.manifest, "seal_id": p.seal_id,
         "status": status, "min_count": p.min_count, "review_note": p.review_note, "reviewed_at": iso(p.reviewed_at),
-        "created_at": iso(p.created_at), "expires_at": iso(p.expires_at) if owner or status == p.status else None,
+        "created_at": iso(p.created_at), "expires_at": iso(p.expires_at) if owner or status != "approved" else None,  # a moving date would show a run
         "results": [result_dict(r, viewer_role, is_admin) for r in results], "viewer_role": viewer_role,
         "archive_uploaded": store.has_archive(p.id), "waiting_for": waiting, "next_step": step,
         "can_act": is_admin or not owner,

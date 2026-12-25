@@ -116,6 +116,16 @@ def test_requester_who_joins_the_owner_group_decides_nothing_and_sees_nothing_ea
     assert view(client, pid, w["req"])["results"] == []
 
 
+def test_requester_cannot_tell_that_it_ran(client, db, world):  # noqa: F811
+    """The whole answer stays the same after a run: no moved date, no step, no history line."""
+    w = world
+    pid = send(client, w, make_dataset(client, w))
+    client.post(f"{T}/packages/{pid}/review", json=OK, headers=auth(w["owner"]))
+    before = view(client, pid, w["req"]), client.get(f"{T}/packages", headers=auth(w["req"])).json()
+    assert client.post(f"{T}/packages/{pid}/run", headers=auth(w["owner"])).status_code == 200
+    assert (view(client, pid, w["req"]), client.get(f"{T}/packages", headers=auth(w["req"])).json()) == before
+
+
 def test_blocked_run_is_explained_to_admins_only(client, db, world):  # noqa: F811
     w = world
     w["fake"].table = {"columns": ["site", "n", "auc"], "rows": [["patient\n17", 50, 0.5]]}
