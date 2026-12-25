@@ -126,20 +126,7 @@ export const WAVE2_FEATURES: Feature[] = [
       },
     ],
   },
-  {
-    slug: "settle-it", label: "Settle It", group: "Trust and deals", module: "settleit",
-    description: "Turn a disagreement into a test both sides agree on before seeing the result.",
-    notices: ["Publishing results is off until legal review."],
-    sections: [{
-      title: "My disagreements", list: "/settleit/disputes", titleKeys: ["topic"], metaKeys: ["status"],
-      create: { label: "Start one", path: "/settleit/disputes", fields: [
-        { name: "other_user_id", label: "The other person", type: "person", required: true, example: "$user" },
-        { name: "topic", label: "What you disagree about", type: "textarea", required: true },
-        { name: "source_kind", label: "Where it started", type: "select", options: ["none", "feed_thread", "group"] },
-        { name: "source_ref", label: "Feed thread or group id (if any)" },
-      ] },
-    }],
-  },
+  { slug: "settle-it", label: "Settle It", group: "Trust and deals", module: "settleit", custom: true, description: "Turn a disagreement into a test both sides agree on before seeing the result.", notices: ["Publishing results is off until legal review."], sections: [] },
   {
     slug: "pro-am", label: "Pro-Am Bridge", group: "Discover", module: "proam",
     description: "Skilled amateurs with equipment take on data requests from researchers.",

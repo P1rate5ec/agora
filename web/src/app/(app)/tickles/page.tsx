@@ -1,7 +1,7 @@
 "use client";
 import { PageHeader } from "@/components/ui";
 import { PreviewTag } from "@/components/FeatureScreen";
-import { TickleList } from "@/components/wave3/Tickles";
+import { TickleList } from "@/components/tickles/TickleList";
 
 export default function TicklesPage() {
   return (

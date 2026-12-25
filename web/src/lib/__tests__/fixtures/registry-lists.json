@@ -693,25 +693,6 @@
   }
  },
  {
-  "section": "settle-it / My disagreements",
-  "list": "/settleit/disputes",
-  "titleKeys": [
-   "topic"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/settleit/disputes",
-   "body": {
-    "other_user_id": "$user",
-    "topic": "example text for the contract check",
-    "source_kind": "none"
-   }
-  }
- },
- {
   "section": "pro-am / Open requests",
   "list": "/proam/requests",
   "titleKeys": [

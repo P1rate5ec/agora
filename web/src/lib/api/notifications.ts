@@ -71,6 +71,7 @@ export function notificationLink(n: Notification): string | null {
   }
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
+  if (prefix === "settleit" && str(d.dispute_id)) return `/settle-it/${e(str(d.dispute_id)!)}`;
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;
