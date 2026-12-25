@@ -68,6 +68,7 @@ class NotePatch(BaseModel):
 
 class AskIn(BaseModel):
     text: str = Field(max_length=2000)
+    no_ai: bool = False  # the page said "no AI answers here" when the reader wrote this
 
 
 class AnswerIn(BaseModel):
@@ -77,6 +78,7 @@ class AnswerIn(BaseModel):
     quotable: bool = False
     publish: bool = False
     replace: bool = False
+    from_draft: bool = False  # the text started from the AI's draft or answer
 
 
 class ApproveIn(BaseModel):
@@ -141,6 +143,9 @@ def close_desk(desk_id: str, p: Principal = Depends(require_human), db: Session 
 @router.post("/desks/{desk_id}/staff", status_code=201)
 def add_staff(desk_id: str, body: StaffIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     d = svc.manage(db, desk_id, p.user_id, owner_only=True)
+    if not svc.allow(db, p.user_id, "frontdesk.invite_try", 40, svc.DAY):
+        raise svc.too_many("too many invitations today; try again tomorrow")
+    db.commit()  # refused tries count too: the answer must not be a way to test many members
     svc.add_staff(db, d, body.user_id)
     return svc.desk_view(db, d, p.user_id)
 
@@ -275,15 +280,15 @@ def report_asker(desk_id: str, qid: str, body: AskerReportIn, p: Principal = Dep
 
 @router.post("/desks/{desk_id}/digest/send")
 def send_digest(desk_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
-    return {"sent": queue.flush_digest(db, svc.manage(db, desk_id, p.user_id))}
+    return {"sent": queue.flush_digest(db, svc.manage(db, desk_id, p.user_id), asked_for=True)}
 
 
 # ------------------------------------------------------------------ asking
-def _ask(db: Session, desk: Desk | None, text: str, user_id: str | None, request: Request) -> dict:
+def _ask(db: Session, desk: Desk | None, body: AskIn, user_id: str | None, request: Request) -> dict:
     if desk is None:
         raise HTTPException(status_code=404, detail="desk not found", headers=NO_STORE)
     ip = request.client.host if request.client else ""  # behind the proxy uvicorn's --proxy-headers sets the real one
-    q, token, use_ai = asking.submit(db, desk, text, user_id, ip)
+    q, token, use_ai = asking.submit(db, desk, body.text, user_id, ip, body.no_ai)
     db.commit()  # the question is safe before a model call that may be slow or fail, and no lock is held during it
     answering.settle(db, desk, q, use_ai)
     out = asking.asker_view(db, desk, q, token)
@@ -293,7 +298,7 @@ def _ask(db: Session, desk: Desk | None, text: str, user_id: str | None, request
 @router.post("/desks/{desk_id}/ask")
 def ask_signed_in(desk_id: str, body: AskIn, request: Request, p: Principal = Depends(require_member_human),
                   db: Session = Depends(get_db)) -> dict:
-    return _ask(db, svc.open_desk(db, Desk.id == desk_id), body.text, p.user_id, request)
+    return _ask(db, svc.open_desk(db, Desk.id == desk_id), body, p.user_id, request)
 
 
 @router.get("/asked")
@@ -371,7 +376,7 @@ def public_page(slug: str, db: Session = Depends(get_db)) -> JSONResponse:
 @router.post("/public/{slug}/ask")
 def ask_public(slug: str, body: AskIn, request: Request, p: Principal | None = Depends(optional_principal),
                db: Session = Depends(get_db)) -> JSONResponse:
-    return JSONResponse(_ask(db, svc.open_desk(db, Desk.slug == slug), body.text, p.user_id if p else None, request),
+    return JSONResponse(_ask(db, svc.open_desk(db, Desk.slug == slug), body, p.user_id if p else None, request),
                         headers=NO_STORE)
 
 

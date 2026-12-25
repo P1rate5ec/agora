@@ -16,6 +16,7 @@ from agora.core.ids import utcnow
 from . import notes
 from . import service as svc
 from .models import Desk, DeskNote, DeskQuestion
+from .provenance import clean_marks, public_refs, written_by
 
 QUEUE_STATES = ("escalated", "resolved", "answered", "dismissed", "hidden")
 INSTANT_PER_HOUR = 6  # instant alerts per desk; the rest of a rush arrives as one digest (send_due_digests)
@@ -40,9 +41,10 @@ def _alert(db: Session, desk: Desk, title: str, data: dict[str, Any]) -> None:
         notify.notify(db, uid, "frontdesk.question", title, desk.title[:200], {"desk_id": desk.id, **data})
 
 
-def flush_digest(db: Session, desk: Desk) -> int:
-    """One notification covering every waiting question not yet announced. Skipped while away."""
-    if desk.away or desk.status != "active":
+def flush_digest(db: Session, desk: Desk, asked_for: bool = False) -> int:
+    """One notification covering every waiting question not yet announced. Skipped while away, unless someone at the
+    desk asked for it."""
+    if (desk.away and not asked_for) or desk.status != "active":
         return 0
     rows = list(db.scalars(select(DeskQuestion).where(
         DeskQuestion.desk_id == desk.id, DeskQuestion.status == "escalated", DeskQuestion.notified_at.is_(None))
@@ -91,7 +93,7 @@ def staff_question_view(q: DeskQuestion) -> dict[str, Any]:
     return {"id": q.id, "text": q.text, "status": q.status, "answer": q.answer, "answered_by": q.answered_by,
             "draft_answer": q.draft_answer if waiting else "", "escalation_reason": q.escalation_reason,
             "sources": [{"ref": c.get("ref"), "title": c.get("title"), "quotable": bool(c.get("quotable"))} for c in q.citations or []],
-            "ask_count": q.ask_count, "published": q.published, "asker_is_member": q.asker_id is not None,
+            "ask_count": q.ask_count, "published": q.published, "ai_ok": q.ai_ok, "asker_is_member": q.asker_id is not None,
             "asker_ignored": q.asker_blocked,
             "created_at": q.created_at.isoformat() if q.created_at else None,
             "answered_at": q.answered_at.isoformat() if q.answered_at else None}
@@ -126,8 +128,10 @@ def _tell_asker(db: Session, desk: Desk, q: DeskQuestion, title: str) -> None:
 
 
 def author_answer(db: Session, desk: Desk, qid: str, user_id: str, text: str, save_as_note: bool = False,
-                  note_title: str = "", quotable: bool = False, publish: bool = False, replace: bool = False) -> dict[str, Any]:
-    """Answer a waiting (or dismissed) question; with `replace`, correct an answer already given, the AI's too."""
+                  note_title: str = "", quotable: bool = False, publish: bool = False, replace: bool = False,
+                  from_draft: bool = False) -> dict[str, Any]:
+    """Answer a waiting (or dismissed) question; with `replace`, correct an answer already given, the AI's too.
+    `from_draft`: the text started from the AI's draft (or answer); the reader is told so (provenance.py)."""
     q = get_question(db, desk, qid, lock=True)
     done = q.status in ("answered", "resolved")
     if q.status == "hidden" or (done and not replace):
@@ -136,7 +140,10 @@ def author_answer(db: Session, desk: Desk, qid: str, user_id: str, text: str, sa
     if not text:
         raise BadRequest("answer is empty")
     svc.check(text, "answer")
-    q.answer, q.answered_by, q.status, q.draft_answer, q.citations = text[:4000], "author", "resolved", "", []
+    by = written_by(q, text, from_draft)
+    if by != "author":  # its source marks came with the draft; the sources are not listed under an edited answer
+        text = clean_marks(text, set()) or text
+    q.answer, q.answered_by, q.status, q.draft_answer, q.citations = text[:4000], by, "resolved", "", []
     q.answered_at, q.answered_by_user = utcnow(), user_id
     q.published = publish or (done and q.published)
     _tell_asker(db, desk, q, "The author corrected an answer to your question" if done else "The author answered your question")
@@ -152,7 +159,8 @@ def approve(db: Session, desk: Desk, qid: str, user_id: str, publish: bool = Fal
     if q.status != "escalated" or not q.draft_answer:
         raise Conflict("there is no draft waiting for approval")
     svc.check(q.draft_answer, "answer")
-    q.answer, q.answered_by, q.status, q.draft_answer = q.draft_answer, "approved", "resolved", ""
+    q.answer = clean_marks(q.draft_answer, public_refs(q.citations))
+    q.answered_by, q.status, q.draft_answer = "approved", "resolved", ""
     q.answered_at, q.answered_by_user, q.published = utcnow(), user_id, publish
     if q.escalation_reason == "needs_approval" and all(c.get("quotable") for c in q.citations or []):
         db.execute(select(Desk.id).where(Desk.id == desk.id).with_for_update())
@@ -166,9 +174,10 @@ def approve(db: Session, desk: Desk, qid: str, user_id: str, publish: bool = Fal
 def save_note(db: Session, desk: Desk, q: DeskQuestion, user_id: str, title: str = "", quotable: bool = False) -> DeskNote:
     if q.status != "resolved":
         raise BadRequest("answer the question first")
+    answer = q.answer if q.answered_by == "author" else clean_marks(q.answer, set())
     if old := db.scalar(select(DeskNote).where(DeskNote.desk_id == desk.id, DeskNote.source_question_id == q.id).limit(1)):
-        return notes.edit_note(db, desk, old.id, title or old.title, f"Q: {q.text}\nA: {q.answer}", None, quotable)
-    return notes.add_note(db, desk, user_id, title or _snip(q.text, 80), f"Q: {q.text}\nA: {q.answer}", "faq", quotable, q.id)
+        return notes.edit_note(db, desk, old.id, title or old.title, f"Q: {q.text}\nA: {answer}", None, quotable)
+    return notes.add_note(db, desk, user_id, title or _snip(q.text, 80), f"Q: {q.text}\nA: {answer}", "faq", quotable, q.id)
 
 
 def set_published(db: Session, q: DeskQuestion, published: bool) -> None:
@@ -181,7 +190,7 @@ def set_published(db: Session, q: DeskQuestion, published: bool) -> None:
 def dismiss(db: Session, q: DeskQuestion) -> None:
     if q.status != "escalated":
         raise BadRequest("only waiting questions can be dismissed")
-    q.status, q.draft_answer = "dismissed", ""
+    q.status = "dismissed"  # an AI draft stays with the row, so that an answer copied from it is still recognised
     db.flush()
 
 
@@ -192,7 +201,7 @@ def ignore_asker(db: Session, desk: Desk, q: DeskQuestion, ignore: bool) -> None
     for r in db.scalars(select(DeskQuestion).where(DeskQuestion.desk_id == desk.id, DeskQuestion.asker_id == q.asker_id)):
         r.asker_blocked = ignore
         if ignore and r.status == "escalated":
-            r.status, r.draft_answer = "dismissed", ""
+            r.status = "dismissed"
     db.flush()
 
 
@@ -209,7 +218,7 @@ def stats(db: Session, desk: Desk) -> dict[str, Any]:
         .order_by(DeskQuestion.created_at.desc()).limit(500))
     words = Counter(w for t in waiting for w in set(embeddings.tokenize(t)) if w not in _STOP and not re.fullmatch(r"\d+", w))
     return {
-        "asked": n(), "answered_by_desk": n(DeskQuestion.answered_by == "desk"), "approved": n(DeskQuestion.answered_by == "approved"),
+        "asked": n(), "answered_by_desk": n(DeskQuestion.answered_by == "desk"), "approved": n(DeskQuestion.answered_by.in_(("approved", "assisted"))),
         "escalated": n(DeskQuestion.escalation_reason != ""), "waiting_for_author": n(DeskQuestion.status == "escalated"),
         "answered_by_author": n(DeskQuestion.answered_by == "author"), "published": n(DeskQuestion.published.is_(True)),
         "top_unanswered_themes": [{"term": w, "count": c} for w, c in words.most_common(8)],

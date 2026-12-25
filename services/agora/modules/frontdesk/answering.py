@@ -157,11 +157,11 @@ def settle(db: Session, desk: Desk, q: DeskQuestion, use_ai: bool) -> None:
     if use_ai:
         sources = retrieve(db, desk, q.embedding or [])
         conf, answer, cites, reason = _try(db, desk, q.text, sources) if sources else ("none", "", [], "no_notes")
-        # The model took seconds: the author may have answered, or a moderator hidden it, meanwhile.
-        if not _still_waiting(db, q):
-            return
         if not reason and desk.approved_count < desk.approve_first:
             reason = "needs_approval"
+    # Time passed since the question was stored: it may be answered, hidden, or gone with its desk.
+    if not _still_waiting(db, q):
+        return
     q.confidence, q.citations = conf, cites
     if reason:
         q.draft_answer = answer
@@ -186,8 +186,12 @@ def draft(db: Session, desk: Desk, q: DeskQuestion) -> bool:
     """Write a draft for staff from all notes. Private notes are confidential: they go only to a model provider the
     operator confirmed keeps nothing; otherwise the draft uses quotable notes. Returns whether it repeats a private
     note word for word."""
+    if not desk.ai_answers:
+        raise Conflict("AI is off for this desk, and its page tells readers so; turn it on in the desk's settings first")
     if not svc.ai_ready():
         raise HTTPException(status_code=503, detail="AI drafts are not available right now")
+    if not q.ai_ok:
+        raise Conflict("this reader was told that no AI answers here, so the question stays with people")
     vec = q.embedding or embeddings.embed_one(q.text)
     sources = retrieve(db, desk, vec, private=True)
     if not sources:

@@ -19,14 +19,16 @@ from agora.core.models import User
 from agora.core.notify import notify
 
 from .models import Desk, DeskNote, DeskQuestion, DeskStaff
+from .provenance import clean_marks
 
 DAY = 86400
 MAX_HELPERS = 20
 MAX_APPROVE_FIRST = 50
 AI_LABEL = "AI answer from this paper's front desk. It is not the author and can be wrong."
 APPROVED_LABEL = "Written by AI from the author's notes, checked by the author."
+ASSISTED_LABEL = "Written with AI help, approved by the author."
 AUTHOR_LABEL = "Answered by the author"
-LABELS = {"desk": AI_LABEL, "approved": APPROVED_LABEL, "author": AUTHOR_LABEL}
+LABELS = {"desk": AI_LABEL, "approved": APPROVED_LABEL, "assisted": ASSISTED_LABEL, "author": AUTHOR_LABEL}
 TAKEN = "this paper already has a desk"
 
 
@@ -117,6 +119,8 @@ def create_desk(db: Session, user_id: str, identifier: str, ai_answers: bool = F
             old.verified, old.verification_method, old.status = True, method, "active"
             db.flush()
             return old
+        if old.owner_id == user_id and old.status == "pending_verification":
+            return old  # still no proof: the desk as it is, not an error
         if old.verified or not method or old.owner_id == user_id:
             raise Conflict(TAKEN if old.owner_id != user_id else "you already opened a desk for this paper")
         _supersede(db, old)
@@ -160,10 +164,18 @@ def _staff_row(db: Session, desk_id: str, user_id: str) -> DeskStaff | None:
 
 
 def is_staff(db: Session, desk: Desk, user_id: str) -> bool:
+    """The owner, or a helper who accepted. A block between the two ends the helping at once (private notes): it is
+    asked on every request, never remembered."""
+    from agora.modules.moderation import api as mod
     if desk.owner_id == user_id:
         return True
     row = _staff_row(db, desk.id, user_id)
-    return row is not None and row.accepted_at is not None
+    return row is not None and row.accepted_at is not None and mod.may_reach(db, desk.owner_id, user_id)
+
+
+def has_part_in(db: Session, desk: Desk, user_id: str) -> bool:
+    """Owner or helper, invited or blocked ones too: a moderator with any part in a desk does not decide about it."""
+    return desk.owner_id == user_id or _staff_row(db, desk.id, user_id) is not None
 
 
 def manage(db: Session, desk_id: str, user_id: str, owner_only: bool = False) -> Desk:
@@ -178,8 +190,20 @@ def manage(db: Session, desk_id: str, user_id: str, owner_only: bool = False) ->
 
 def staff_ids(db: Session, desk: Desk) -> list[str]:
     """The owner and the helpers who accepted."""
+    from agora.modules.moderation import api as mod
     rows = db.scalars(select(DeskStaff.user_id).where(DeskStaff.desk_id == desk.id, DeskStaff.accepted_at.is_not(None)))
-    return list(dict.fromkeys([desk.owner_id, *rows]))
+    return list(dict.fromkeys([desk.owner_id, *(u for u in rows if mod.may_reach(db, desk.owner_id, u))]))
+
+
+def lock_desk(db: Session, desk_id: str, share: bool = False) -> Desk:
+    """The desk as it is now, held until commit; NotFound once it was closed. Taken before anything is added to a desk,
+    so nothing can be added beside its deletion, and a "how many are there" check counts for everyone."""
+    db.flush()
+    d = db.execute(select(Desk).where(Desk.id == desk_id).with_for_update(read=share)
+                   .execution_options(populate_existing=True)).scalar_one_or_none()
+    if d is None:
+        raise NotFound("desk not found")
+    return d
 
 
 def open_desk(db: Session, *where: Any) -> Desk | None:
@@ -233,8 +257,11 @@ def desk_view(db: Session, d: Desk, viewer_id: str = "") -> dict[str, Any]:
 
 
 def my_desks(db: Session, user_id: str) -> list[dict[str, Any]]:
+    from agora.modules.moderation import api as mod
     helping = select(DeskStaff.desk_id).where(DeskStaff.user_id == user_id)
-    rows = db.scalars(select(Desk).where((Desk.owner_id == user_id) | (Desk.id.in_(helping))).order_by(Desk.created_at.desc()).limit(200))
+    owners = [o for o in db.scalars(select(Desk.owner_id).where(Desk.id.in_(helping)).distinct()) if mod.may_reach(db, o, user_id)]
+    rows = db.scalars(select(Desk).where((Desk.owner_id == user_id) | (Desk.id.in_(helping) & Desk.owner_id.in_(owners)))
+                      .order_by(Desk.created_at.desc(), Desk.id).limit(200))
     return desk_views(db, list(rows), user_id)
 
 
@@ -257,7 +284,8 @@ def public_page(db: Session, slug: str) -> dict[str, Any] | None:
 
 
 def published_view(q: DeskQuestion) -> dict[str, Any]:
-    return {"id": q.id, "question": q.text, "answer": q.answer, "answered_by": q.answered_by, "asked": q.ask_count,
+    return {"id": q.id, "question": q.text, "answered_by": q.answered_by, "asked": q.ask_count,
+            "answer": q.answer if q.answered_by == "author" else clean_marks(q.answer, set()),  # the page lists no sources
             "label": LABELS.get(q.answered_by, AUTHOR_LABEL)}
 
 
@@ -290,6 +318,7 @@ def add_staff(db: Session, d: Desk, user_id: str) -> None:
         raise NotFound("this member cannot be invited")
     if _staff_row(db, d.id, user_id) is not None:
         return
+    lock_desk(db, d.id)
     if db.scalar(select(func.count()).select_from(DeskStaff).where(DeskStaff.desk_id == d.id)) >= MAX_HELPERS:
         raise BadRequest(f"a desk can have at most {MAX_HELPERS} helpers")
     if not allow(db, d.owner_id, "frontdesk.invite", 20, DAY):
@@ -338,6 +367,7 @@ def close_desk(db: Session, d: Desk) -> None:
 
 def purge(db: Session, desk_ids: list[str]) -> None:
     if desk_ids:
+        list(db.scalars(select(Desk.id).where(Desk.id.in_(desk_ids)).order_by(Desk.id).with_for_update()))  # see lock_desk
         for model in (DeskNote, DeskQuestion, DeskStaff):
             db.execute(delete(model).where(model.desk_id.in_(desk_ids)))
         db.execute(delete(Desk).where(Desk.id.in_(desk_ids)))

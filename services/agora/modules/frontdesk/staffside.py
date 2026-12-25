@@ -58,7 +58,7 @@ def report_asker(db: Session, desk: Desk, q: DeskQuestion, reason: str, details:
 
 
 def moderate_desk(db: Session, desk: Desk, action: str, reason: str = "", actor_id: str = "") -> Desk:
-    if actor_id and svc.is_staff(db, desk, actor_id):
+    if actor_id and svc.has_part_in(db, desk, actor_id):
         raise Forbidden("another moderator must decide about a desk you run")
     if desk.status == "superseded":
         raise Conflict("a proven author has opened this paper's desk")
@@ -119,7 +119,7 @@ def outcomes(db: Session, days: int = 30) -> dict[str, int]:
     return {
         "days": days, "desks_open": n(Desk, Desk.status == "active"), "desks_waiting_for_a_check": n(Desk, Desk.status == "pending_verification"),
         "asked": n(DeskQuestion, asked), "answered_by_author": n(DeskQuestion, asked, DeskQuestion.answered_by == "author"),
-        "ai_answers_approved": n(DeskQuestion, asked, DeskQuestion.answered_by == "approved"),
+        "ai_answers_approved": n(DeskQuestion, asked, DeskQuestion.answered_by.in_(("approved", "assisted"))),
         "ai_answers": n(DeskQuestion, asked, DeskQuestion.answered_by == "desk"),
         "still_waiting": n(DeskQuestion, asked, DeskQuestion.status == "escalated"),
         "reported": n(DeskQuestion, asked, DeskQuestion.report_count > 0),

@@ -39,6 +39,7 @@ def list_notes(db: Session, d: Desk) -> list[dict[str, Any]]:
 def add_note(db: Session, d: Desk, user_id: str, title: str, body: str, kind: str = "other", quotable: bool = False,
              source_question_id: str | None = None) -> DeskNote:
     title, body = _checked(title, body, kind)
+    svc.lock_desk(db, d.id)
     if db.scalar(select(func.count()).select_from(DeskNote).where(DeskNote.desk_id == d.id)) >= MAX_NOTES:
         raise BadRequest(f"a desk can hold at most {MAX_NOTES} notes")
     n = DeskNote(desk_id=d.id, title=title, body=body, kind=kind, quotable=quotable, created_by=user_id,

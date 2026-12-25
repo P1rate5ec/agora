@@ -17,6 +17,7 @@ from agora.core.ratelimit import hashed_key, ip_bucket
 
 from . import service as svc
 from .models import Desk, DeskNote, DeskQuestion
+from .provenance import clean_marks
 
 LIMITS = {  # (max, window seconds)
     "user": (20, 3600), "ip": (8, 3600), "desk_anon": (40, 3600), "desk_all": (200, 3600),
@@ -62,8 +63,10 @@ def _may_ask(db: Session, desk: Desk, user_id: str | None) -> None:
         raise Forbidden("this desk cannot take your question")
 
 
-def submit(db: Session, desk: Desk, text: str, user_id: str | None, ip: str = "") -> tuple[DeskQuestion, str, bool]:
+def submit(db: Session, desk: Desk, text: str, user_id: str | None, ip: str = "",
+           no_ai: bool = False) -> tuple[DeskQuestion, str, bool]:
     """Check and store the question as waiting for the author -> (question, visitor's token, may the AI try?).
+    `no_ai`: the page this reader saw promised that no AI answers (it may be a minute older than the desk's settings).
     The caller commits before `answering.settle`: a slow or failing model call then holds no lock and cannot lose it."""
     text = (text or "").strip()
     if not text or len(text) > 2000:
@@ -71,12 +74,15 @@ def submit(db: Session, desk: Desk, text: str, user_id: str | None, ip: str = ""
     _may_ask(db, desk, user_id)
     svc.check(text, "question")
     enforce_limits(db, desk, user_id, ip)
+    if svc.lock_desk(db, desk.id, share=True).status != "active":  # closed or taken down a moment ago
+        raise NotFound("desk not found")
+    ai_ok = desk.ai_answers and svc.ai_ready() and not no_ai
     token = secrets.token_urlsafe(24) if user_id is None else ""
-    q = DeskQuestion(desk_id=desk.id, asker_id=user_id, text=text, embedding=embeddings.embed_one(text), status="escalated",
+    q = DeskQuestion(desk_id=desk.id, asker_id=user_id, text=text, embedding=embeddings.embed_one(text), status="escalated", ai_ok=ai_ok,
                      token_hash=_token_hash(token) if token else "")
     db.add(q)
     db.flush()
-    use_ai = desk.ai_answers and svc.ai_ready() and _allow(db, f"desk:{desk.id}", "frontdesk.ai", "desk_ai")
+    use_ai = ai_ok and _allow(db, f"desk:{desk.id}", "frontdesk.ai", "desk_ai")
     return q, token, use_ai
 
 
@@ -102,7 +108,7 @@ def _reader_citations(db: Session, q: DeskQuestion) -> list[dict[str, Any]]:
     """What the answer was based on, read again from notes that are quotable NOW: one made private or deleted since
     is no longer named or quoted."""
     if q.answered_by not in ("desk", "approved"):
-        return []
+        return []  # an answer a person wrote or edited stands on its own
     ids = [c.get("note_id") for c in q.citations or [] if c.get("note_id")]
     notes = {n.id: n for n in db.scalars(select(DeskNote).where(DeskNote.id.in_(ids), DeskNote.quotable.is_(True)))} if ids else {}
     out = []
@@ -123,12 +129,14 @@ def asker_view(db: Session, desk: Desk, q: DeskQuestion, token: str = "", owner_
         msg += (desk.away_message or "They are away right now; it will wait for them.") if desk.away else "Their answer will show here."
     elif not answered:
         msg = "The author is not answering this question."
+    cites = _reader_citations(db, q) if answered else []
+    answer = q.answer if q.answered_by == "author" else clean_marks(q.answer, {c["ref"] for c in cites})
     out = {
         "question_id": q.id, "question": q.text, "status": q.status, "answered": answered,
-        "answer": q.answer if answered else "", "answered_by": q.answered_by if answered else "",
+        "answer": answer if answered else "", "answered_by": q.answered_by if answered else "",
         "label": svc.LABELS.get(q.answered_by, svc.AUTHOR_LABEL) if answered else "",
         "desk_owner": {"display_name": owner_name if owner_name is not None else svc.name_of(db, desk.owner_id)},
-        "citations": _reader_citations(db, q) if answered else [], "message": msg,
+        "citations": cites, "message": msg,
         "asked_at": q.created_at.isoformat() if q.created_at else None,
     }
     if token:
@@ -155,15 +163,16 @@ def _reachable(db: Session, desk: Desk, asker_id: str) -> bool:
 def my_questions(db: Session, user_id: str, limit: int, offset: int) -> dict[str, Any]:
     """A signed-in reader's questions on every open desk, newest first."""
     from agora.modules.moderation import api as mod
-    rows = db.execute(select(DeskQuestion, Desk).join(Desk, Desk.id == DeskQuestion.desk_id).where(
-        DeskQuestion.asker_id == user_id, DeskQuestion.status != "hidden", Desk.status == "active")
+    mine = (DeskQuestion.asker_id == user_id, DeskQuestion.status != "hidden", Desk.status == "active")
+    joined = Desk.id == DeskQuestion.desk_id
+    owners = set(db.scalars(select(Desk.owner_id).join(DeskQuestion, joined).where(*mine).distinct()))
+    seen = mod.reachable_ids(db, owners) - mod.blocked_ids(db, user_id)  # before the page is cut, so none comes out short
+    rows = db.execute(select(DeskQuestion, Desk).join(Desk, joined).where(*mine, Desk.owner_id.in_(seen))
         .order_by(DeskQuestion.created_at.desc(), DeskQuestion.id).limit(limit + 1).offset(offset)).all()
     more, rows = len(rows) > limit, rows[:limit]
-    owners = {d.owner_id for _, d in rows}
-    seen = mod.reachable_ids(db, owners) - mod.blocked_ids(db, user_id)
-    names = svc.names_of(db, owners)
+    names = svc.names_of(db, {d.owner_id for _, d in rows})
     return {"items": [asker_view(db, d, q, owner_name=names.get(d.owner_id, "")) | {"slug": d.slug, "title": d.title}
-                      for q, d in rows if d.owner_id in seen], "more": more}
+                      for q, d in rows], "more": more}
 
 
 def withdraw(db: Session, desk: Desk, q: DeskQuestion) -> None:

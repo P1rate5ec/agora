@@ -60,7 +60,9 @@ def test_a_proven_author_replaces_an_unproven_claim_without_getting_its_notes(cl
 def test_the_owner_can_check_again_after_proving_it(client, make_user, fake_integrations):
     u = make_user("Late")
     d = client.post("/v1/frontdesk/desks", json={"identifier": DOI}, headers=auth(u)).json()
-    assert client.post("/v1/frontdesk/desks", json={"identifier": DOI}, headers=auth(u)).status_code == 409
+    still = client.post("/v1/frontdesk/desks", json={"identifier": DOI}, headers=auth(u))
+    assert (still.status_code, still.json()["id"], still.json()["status"]) == (201, d["id"], "pending_verification")
+    assert client.post("/v1/frontdesk/desks", json={"identifier": DOI}, headers=auth(make_user("Other"))).status_code == 409
     fake_integrations._mine = u.id
     again = client.post("/v1/frontdesk/desks", json={"identifier": DOI}, headers=auth(u)).json()
     assert again["id"] == d["id"] and again["status"] == "active"

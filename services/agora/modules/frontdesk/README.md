@@ -18,17 +18,21 @@ the author's side; `staffside.py` reports, moderators, outcomes.
   and committed before any model call: a slow or failing model cannot lose it. With AI on, the model sees the abstract and
   quotable notes, must state its confidence and cite; anything else goes to the author. The reply carries `similar` published answers.
 - **People-only mode** (the default, and whenever `agents` is off or production has no model key): every question goes to
-  the author, no model call. `ai_answers` in the page says which mode a reader is in.
+  the author, no model call. `ai_answers` in the page says which mode a reader is in. A question asked under "no AI
+  answers here" is never sent to a model, not for a draft and not after the switch is turned on (`ai_ok`; `no_ai` in the ask).
 - **Approval**: with AI on, the first `approve_first` (0-50, default 5) confident answers wait as drafts
   (`escalation_reason="needs_approval"`); `POST .../approve` sends one as it stands. After that many the AI answers directly.
-- **Drafts on request** `POST .../questions/{qid}/draft`: staff ask the AI to draft from all notes. Private notes are sent as
+- **Drafts on request** `POST .../questions/{qid}/draft`: staff ask the AI to draft from all notes (409 when AI is off here or for this question). Private notes are sent as
   `confidential` (refused unless the operator confirmed a zero-retention provider; then only quotable notes are used).
   `repeats_private_note` warns about word-for-word overlap. Only a person sends it.
-- **Answer** `.../answer {text, save_as_note, note_title, quotable, publish, replace}`; `replace` corrects an earlier answer, the
+- **Answer** `.../answer {text, save_as_note, note_title, quotable, publish, replace, from_draft}`; `replace` corrects an earlier answer, the
   AI's too. `.../publish`, `.../save-note`, `.../dismiss`, `.../ignore-asker` (no more questions from this member, without
   learning who), `.../report` (moderators get the text and the account). States: escalated, answered, resolved, dismissed, hidden.
-- **Labels**: "AI answer...", "Written by AI..., checked by the author.", "Answered by the author". Staff never see who asked.
+- **Labels**: "AI answer...", "Written by AI..., checked by the author.", "Written with AI help, approved by the author.",
+  "Answered by the author". `provenance.py` compares the text with the AI's own, so a copied draft is labelled too. Marks like
+  [N1] are shown only next to the citation they stand for. Staff never see who asked.
 - **Helpers** `POST/DELETE /desks/{id}/staff`, `POST .../staff/accept`: invited, see nothing but the paper until they accept, and may leave.
+  A block in either direction ends their access.
 - **Settings** `PATCH /desks/{id}`: away, away_message, digest (instant|daily), ai_answers, approve_first, allow_anonymous. `DELETE` closes the desk.
 - **Readers** `GET /asked` (mine, on all desks), `GET|POST /public/{slug}/questions/{qid}[/check]`, `POST .../withdraw`, `POST /public/{slug}/report`.
 - **Others for staff of the desk** `GET /desks/mine`, `/desks/{id}`, `/questions?status=&limit=&offset=`, `/questions/{qid}`, `/stats`, `POST /preview`, `/digest/send`.

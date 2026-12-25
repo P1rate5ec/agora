@@ -63,6 +63,8 @@ class DeskQuestion(Base, IdMixin, TimestampMixin):
     __tablename__ = "frontdesk_questions"
     desk_id: Mapped[str] = mapped_column(String(64), index=True)
     asker_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    # The reader was told that an AI may answer. False: "no AI answers here", so the question never goes to a model.
+    ai_ok: Mapped[bool] = mapped_column(Boolean, default=False)
     asker_blocked: Mapped[bool] = mapped_column(Boolean, default=False)  # the desk takes no more questions from this member
     ip_hash: Mapped[str] = mapped_column(String(64), default="")  # retired: never written (see asking.ip_key)
     token_hash: Mapped[str] = mapped_column(String(64), default="")  # anonymous askers poll with a token
@@ -70,7 +72,7 @@ class DeskQuestion(Base, IdMixin, TimestampMixin):
     embedding: Mapped[list | None] = mapped_column(EmbeddingType(), nullable=True)
     # answered (by the desk) | escalated (waiting for the author) | resolved (author answered) | dismissed | hidden
     status: Mapped[str] = mapped_column(String(16), default="escalated", index=True)
-    answered_by: Mapped[str] = mapped_column(String(8), default="")  # desk (AI) | approved (AI, checked by the author) | author
+    answered_by: Mapped[str] = mapped_column(String(8), default="")  # see LABELS: desk (AI) | approved | assisted | author
     answer: Mapped[str] = mapped_column(Text, default="")
     draft_answer: Mapped[str] = mapped_column(Text, default="")  # the desk's unsure draft, shown to the author only
     confidence: Mapped[str] = mapped_column(String(8), default="none")
