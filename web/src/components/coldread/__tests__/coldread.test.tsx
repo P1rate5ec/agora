@@ -96,7 +96,7 @@ describe("My abstracts", () => {
   it("shows readings beside the abstract, thanks by name only where the reader agreed, and reports", async () => {
     const { container } = at("abstract=crs_1");
     const one = await screen.findByRole("article", { name: "Reader 1" });
-    expect(screen.getByText("3 people have opened it. Never more than 6 can.")).toBeInTheDocument();
+    expect(screen.getByText("3 people have opened it. At most 6 can.")).toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);
     await userEvent.click(within(one).getByRole("button", { name: "This helped" }));
     expect(within(one).getByText(/They see your name/)).toBeInTheDocument();

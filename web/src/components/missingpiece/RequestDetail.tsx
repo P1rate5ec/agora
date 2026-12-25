@@ -2,12 +2,11 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ErrorState, Skeleton } from "@/components/kit";
-import { BlockReport } from "@/components/BlockReport";
 import { PageHeader, Tags } from "@/components/ui";
 import { missingpiece, type PieceRequest } from "@/lib/api/missingpiece";
 import { useApi } from "@/lib/useApi";
 import { AnswerActions } from "./AnswerActions";
-import { errText, Facts, PersonLine, PlainText } from "./common";
+import { errText, Facts, PersonLine, PlainText, Safety } from "./common";
 import { CloseSheet, Helpers } from "./Helpers";
 import { MY_STATUS_LABELS, OFFER_LABELS, OUTCOME_LABELS, RequestMeta, RequestStatusTag } from "./RequestCard";
 
@@ -58,8 +57,8 @@ function AuthorSide({ r, reload }: { r: PieceRequest; reload: () => void }) {
         </section>
       )}
       <Helpers r={r} state={helpers} />
-      {open && <div className="mp-acts"><button type="button" className="btn" disabled={!helpers.data} onClick={() => setClosing(true)}>Close this request</button>
-        <span className="small muted">Found your answer, or no longer need it?</span></div>}
+      {open && <div className="mp-acts mp-end"><span className="small muted">Found your answer, or no longer need it?</span>
+        <button type="button" className="btn btn-sm" disabled={!helpers.data} onClick={() => setClosing(true)}>Close this request</button></div>}
       {closing && <CloseSheet r={r} helpers={helpers.data ?? []} onClose={() => setClosing(false)} onDone={() => { setClosing(false); reload(); helpers.reload(); }} />}
     </>
   );
@@ -76,7 +75,7 @@ function HelperSide({ r, reload }: { r: PieceRequest; reload: () => void }) {
         {r.status === "open" ? <AnswerActions r={r} onChange={reload} /> : <p className="mp-text">This request is closed. Thank you for offering.</p>}
         {r.my_status === "pinged" && <p className="small muted">Saying no is fine. We never ask you more than three times a week. <Link href="/missing-piece?tab=settings">Change what you are asked</Link></p>}
       </section>
-      <BlockReport targetType="user" targetId={r.author_id} userId={r.author_id} name={r.author_name ?? "this person"} />
+      <Safety id={r.author_id} name={r.author_name} />
     </>
   );
 }

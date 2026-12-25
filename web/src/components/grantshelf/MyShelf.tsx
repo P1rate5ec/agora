@@ -63,14 +63,14 @@ export function MyShelf({ identity }: { identity: Identity | null }) {
               {rows.map((g) => (
                 <li key={g.id} className="stack">
                   <GrantLine g={g} />
-                  <p className="small muted">{g.offers.length ? `Can be found by: ${SCOPES[g.audience.scope].toLowerCase()}. ${g.show_lender === "pen_name" ? "Shows your pen name." : "Does not say it is yours."}`
+                  <p className="small muted">{g.offers.length ? `Found by: ${SCOPES[g.audience.scope].toLowerCase()}. ${g.show_lender === "pen_name" ? "Your pen name shows." : "Nobody sees that it is yours."}`
                     : "Not visible yet: add a text."}</p>
                   {g.offers.map((p) => (
                     <div key={p} className="spread small">
                       <span>{PART_LABELS[p]}</span>
                       <span className="row">
                         {identity && <button type="button" className="btn btn-sm" aria-label={`Read my ${PART_LABELS[p]}, ${grantName(g)}`} onClick={() => void read(g, p)}>Read</button>}
-                        <ConfirmButton label="Remove" yesLabel="Remove" question={`Take the ${PART_LABELS[p].toLowerCase()} off the shelf? Running loans of it end.`}
+                        <ConfirmButton label="Remove" yesLabel="Remove" danger={false} className="btn-sm btn-ghost" question={`Take the ${PART_LABELS[p].toLowerCase()} off the shelf? Running loans of it end.`}
                           onConfirm={() => act(async () => { await grantshelf.removePart(g.id, p); return "Taken off the shelf."; })} />
                       </span>
                     </div>

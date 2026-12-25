@@ -21,7 +21,7 @@ export function ReadingCard({ r, questions, onChange }: { r: Reading; questions:
     <article className="card stack" aria-label={r.label}>
       <div className="spread"><CardTitle>{r.ai ? "AI reader" : r.label}</CardTitle>{r.ai && <span className="tag tag-ai">AI, not a person</span>}</div>
       <dl className="kv">{questions.map(([k, q]) => <div key={k}><dt>{q}</dt><dd className="fd-text">{r.understood[k]}</dd></div>)}</dl>
-      {r.terms_missed.length > 0 && <p className="small muted">Did not mention: {r.terms_missed.join(", ")}</p>}
+      {r.terms_missed.length > 0 && <details className="small"><summary className="muted">Words of yours this reader did not mention ({r.terms_missed.length})</summary><p className="muted">{r.terms_missed.join(", ")}</p></details>}
       {act.error && <p role="alert" className="alert alert-error small">{act.error}</p>}
       {!r.ai && r.helpful !== null && <p className="small muted">{r.helpful ? "You said this helped." : "You said this did not help."}</p>}
       {!r.ai && open === "report" && <ReportReasonForm label={`Report ${r.label}`} onSend={(reason, d) => coldread.reportReading(r.id, reason, d)} onCancel={() => setOpen(null)}

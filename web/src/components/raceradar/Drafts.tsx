@@ -32,8 +32,8 @@ export function Drafts({ groupId, admin, config }: { groupId: string; admin: boo
               <li key={d.id} className="card mp-card">
                 <CardHead title={d.label || "Draft without a name"} status={d.needs_adding_again
                   ? <StatusTag status="expired" label="Not watched" /> : <StatusTag status="active" label="Watching" />} />
-                {d.needs_adding_again && <p className="alert alert-warning small">This server’s secret key was changed, so this draft can no longer be compared. {admin ? "Delete it and add it again below." : "Ask a group admin to add it again."}</p>}
-                <p className="mp-meta">Added {formatDay(d.created_at)} · {d.keyword_count} word codes{d.blind ? " · also matched with other groups" : ""}</p>
+                {d.needs_adding_again && <p className="alert alert-warning small">Agora changed how it protects drafts, so this one can no longer be compared. {admin ? "Delete it and add it again below." : "Ask a group admin to add it again."}</p>}
+                <p className="mp-meta">Added {formatDay(d.created_at)} · {d.keyword_count} different words{d.blind ? " · also matched with other groups" : ""}</p>
                 {d.categories.length > 0 && <Tags items={d.categories.map(areaName)} label="Subject areas" />}
                 {admin && (
                   <div className="mp-acts">
@@ -87,14 +87,15 @@ function AddDraft({ groupId, config, onAdded }: { groupId: string; config: Radar
   return (
     <form className="card stack" onSubmit={submit} aria-labelledby="rr-add">
       <h2 id="rr-add">Add a draft</h2>
-      <div className="field"><label htmlFor="rr-label">Your name for it (only your group sees it)</label>
-        <input id="rr-label" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} /></div>
+      <div className="field"><label htmlFor="rr-label">Your name for it</label>
+        <input id="rr-label" maxLength={80} value={label} onChange={(e) => setLabel(e.target.value)} aria-describedby="rr-label-h" />
+        <span id="rr-label-h" className="hint">Only your group sees it.</span></div>
       <div className="field"><label htmlFor="rr-title">Title</label>
         <input id="rr-title" maxLength={500} value={title} onChange={(e) => setTitle(e.target.value)} /></div>
       <div className="field"><label htmlFor="rr-abstract">Abstract or description</label>
         <textarea id="rr-abstract" rows={6} maxLength={8000} value={abstract} onChange={(e) => setAbstract(e.target.value)} /></div>
-      <div className="field"><label htmlFor="rr-keywords">Keywords (separate with commas)</label>
-        <input id="rr-keywords" maxLength={1000} value={keywords} onChange={(e) => setKeywords(e.target.value)} /></div>
+      <div className="field"><label htmlFor="rr-keywords">Keywords</label>
+        <input id="rr-keywords" placeholder="Separate them with commas" maxLength={1000} value={keywords} onChange={(e) => setKeywords(e.target.value)} /></div>
       <fieldset className="field">
         <legend>Watch new preprints in (up to 5)</legend>
         <div className="choice-grid">
@@ -111,7 +112,7 @@ function AddDraft({ groupId, config, onAdded }: { groupId: string; config: Radar
         hint={`If another group’s private work is close, both are told there is a match, never who. Names appear only if both agree. Checked from ${config.match_after_days} days after you add it.`} />
       <p className="small muted" aria-live="polite">
         {found.words.length} different words so far (at least {need}{tooLong ? `, at most ${config.max_words}: shorten it` : ""}).
-        What leaves your device: {found.words.length} word codes and {found.pairs.length} word-pair codes. Your text is not sent.
+        Only scrambled codes of these words leave your device. Your text is not sent.
       </p>
       {error && <p className="alert alert-error" role="alert">{error}</p>}
       <div className="row"><button type="submit" className="btn btn-primary" disabled={!ready || busy}>{busy ? "Adding…" : "Add draft"}</button></div>

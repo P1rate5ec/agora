@@ -16,7 +16,7 @@ export function RaceRadar() {
     <Async state={config}>
       {(c) => (
         <div className="stack">
-          {!c.preprints_live && <p className="notice" role="note">The preprint watch is not connected on this server yet, so it will not raise alerts.</p>}
+          {!c.preprints_live && <p className="notice" role="note">New preprints are not being checked yet, so no alerts will come. Drafts you add now are ready for when that starts.</p>}
           <Expander label="What leaves your device, and what Agora can see">
             <p>Your draft’s text stays with you. Your browser sends scrambled codes of its words and word pairs, and Agora
               scrambles them again with a secret key before keeping them. A copy of the database alone does not show what

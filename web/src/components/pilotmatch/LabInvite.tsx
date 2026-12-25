@@ -1,10 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import { BlockReport } from "@/components/BlockReport";
 import { ConfirmButton } from "@/components/Confirm";
 import { CardTitle, ErrorState, SectionHeading, SegmentedControl, Skeleton, SwitchRow } from "@/components/kit";
-import { errText, PersonLine, PlainText, useAct } from "@/components/missingpiece/common";
+import { errText, PersonLine, PlainText, Safety, useAct } from "@/components/missingpiece/common";
 import { PageHeader, StatusTag } from "@/components/ui";
 import { When } from "@/lib/format/When";
 import { pilotmatch, type CheckinStatus, type Feedback, type Invite, type InviteRow, type PilotOutcome } from "@/lib/api/pilotmatch";
@@ -49,7 +48,7 @@ export function InviteDetail({ id }: { id: string }) {
       </section>
       {v.status === "invited" && <Answer v={v} reload={state.reload} />}
       {running && <Progress v={v} reload={state.reload} />}
-      {v.maker_id && <BlockReport targetType="user" targetId={v.maker_id} userId={v.maker_id} name={v.maker_name ?? "the maker"} />}
+      {v.maker_id && <Safety id={v.maker_id} name={v.maker_name ?? "the maker"} />}
     </div>
   );
 }
@@ -77,6 +76,7 @@ function Progress({ v, reload }: { v: Invite; reload: () => void }) {
   const checkins = useApi(() => pilotmatch.checkins(v.invite_id), [v.invite_id]);
   const feedback = useApi(() => pilotmatch.feedback(v.invite_id), [v.invite_id]);
   const [editing, setEditing] = useState(false);
+  const [finishing, setFinishing] = useState(false);
   const given = feedback.data ?? null;
   return (
     <>
@@ -92,7 +92,9 @@ function Progress({ v, reload }: { v: Invite; reload: () => void }) {
         {feedback.error ? <ErrorState compact message={errText(new Error(feedback.error))} onRetry={feedback.reload} />
           : feedback.data === undefined ? <Skeleton variant="row" count={2} label="Loading your verdict" />
             : given && !editing ? <><FeedbackView f={given} />{v.i_can_answer && <div className="mp-acts"><button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>Change or unpublish</button></div>}</>
-              : v.i_can_answer ? <VerdictForm id={v.invite_id} given={given} onCancel={given ? () => setEditing(false) : undefined}
+              : v.i_can_answer && !given && !finishing ? <><p className="muted">Done trying it? Say how it went. That ends the check-ins.</p>
+                <div className="mp-acts"><button type="button" className="btn" onClick={() => setFinishing(true)}>Finish the pilot</button></div></>
+              : v.i_can_answer ? <VerdictForm id={v.invite_id} given={given} onCancel={() => { setEditing(false); setFinishing(false); }}
                 onDone={(f) => { feedback.setData(f); setEditing(false); reload(); }} />
                 : <p className="muted">An admin of {v.group_name} gives the verdict when you are done.</p>}
       </section>
@@ -113,12 +115,12 @@ function CheckinForm({ id, onDone }: { id: string; onDone: () => void }) {
       <SegmentedControl label="How is it going?" value={status} onChange={(s) => setStatus(s as CheckinStatus)} options={Object.entries(CHECKIN_LABELS).map(([value, label]) => ({ value, label }))} />
       <div className="field"><label htmlFor="pm-note">Note (optional)</label><textarea id="pm-note" rows={2} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)} /></div>
       <div className="field"><label htmlFor="pm-hours">Hours spent since last time (optional)</label><input id="pm-hours" type="number" min={0} max={10000} step="0.5" value={hours} onChange={(e) => setHours(e.target.value)} /></div>
-      <div className="mp-acts"><button type="submit" className="btn" disabled={busy || !hoursOk(hours)}>{busy ? "Saving…" : "Check in"}</button></div>
+      <div className="mp-acts"><button type="submit" className="btn btn-primary" disabled={busy || !hoursOk(hours)}>{busy ? "Saving…" : "Check in"}</button></div>
     </form>
   );
 }
 
-function VerdictForm({ id, given, onDone, onCancel }: { id: string; given: Feedback | null; onDone: (f: Feedback) => void; onCancel?: () => void }) {
+function VerdictForm({ id, given, onDone, onCancel }: { id: string; given: Feedback | null; onDone: (f: Feedback) => void; onCancel: () => void }) {
   const [outcome, setOutcome] = useState<PilotOutcome>(given?.outcome ?? "worked");
   const [saved, setSaved] = useState(given?.time_saved_hours ? String(given.time_saved_hours) : "");
   const [blockers, setBlockers] = useState(given?.blockers ?? "");
@@ -137,8 +139,8 @@ function VerdictForm({ id, given, onDone, onCancel }: { id: string; given: Feedb
       <div className="field"><label htmlFor="pm-saved">Hours it saved you (optional)</label><input id="pm-saved" type="number" min={0} max={10000} step="0.5" value={saved} onChange={(e) => setSaved(e.target.value)} /></div>
       <SwitchRow label="Publish a short verdict" hint="Every member can read it, with your group's name. You can take it back later." checked={publish} onChange={(e) => setPublish(e.target.checked)} />
       {publish && <div className="field"><label htmlFor="pm-text">Verdict for everyone</label><textarea id="pm-text" rows={2} maxLength={400} required value={text} onChange={(e) => setText(e.target.value)} /></div>}
-      <div className="mp-acts"><button type="submit" className="btn btn-primary" disabled={busy || !hoursOk(saved) || (publish && !text.trim())}>{busy ? "Saving…" : given ? "Save changes" : "Finish the pilot"}</button>
-        {onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>}</div>
+      <div className="mp-acts"><button type="submit" className="btn btn-primary" disabled={busy || !hoursOk(saved) || (publish && !text.trim())}>{busy ? "Saving…" : given ? "Save changes" : "Send the verdict"}</button>
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button></div>
       {!given && <p className="small muted">This ends the check-ins. You can still change the verdict afterwards.</p>}
     </form>
   );

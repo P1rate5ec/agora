@@ -14,7 +14,8 @@
 .mp-text.is-clamped { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .mp-why { margin: 0; padding-left: var(--space-3); border-left: 2px solid var(--primary); font-size: 14px; overflow-wrap: anywhere; }
 .mp-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-.mp-acts > a:not(.btn), .mp-choice a { text-decoration: underline; text-underline-offset: 3px; }
+.mp-acts a:not(.btn), .mp-choice a { text-decoration: underline; text-underline-offset: 3px; }
+.mp-end { padding-top: var(--space-4); border-top: 1px solid var(--line-1); }
 .mp-details > summary { cursor: pointer; min-height: 44px; display: list-item; align-content: center; }
 .mp-details > summary ~ * { margin-top: var(--space-3); }
 .mp-person { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
@@ -27,6 +28,7 @@
 .mp-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .mp-form legend { padding: 0; margin-bottom: var(--space-2); }
 .mp-two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+.mp-two.pm-more { margin-top: var(--space-4); }
 .mp-choice { display: flex; gap: var(--space-3); align-items: flex-start; padding: var(--space-3); border: 1px solid var(--line-2); border-radius: var(--radius); cursor: pointer; }
 .mp .field > .mp-choice, .mp-form .field > .mp-choice { font-size: 14px; line-height: 1.5; letter-spacing: normal; text-transform: none; font-weight: 400; }
 .mp-choice + .mp-choice { margin-top: var(--space-2); }
@@ -45,5 +47,5 @@
   .mp-card-head { flex-direction: column-reverse; gap: var(--space-2); }  /* the status sits above a long title */
   .mp-two { grid-template-columns: 1fr; }
   .mp-facts > div { grid-template-columns: 1fr; gap: 0; }
-  .mp-card > .mp-acts > .btn { flex: 1 1 auto; }
+  .mp-card > .mp-acts > .btn:not(.btn-danger, :only-child) { flex: 1 1 auto; }
 }

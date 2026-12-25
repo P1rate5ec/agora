@@ -35,12 +35,12 @@ function AskAbout({ lab }: { lab: Lab }) {
   return (
     <section className="stack" aria-labelledby="ask-h">
       <SectionHeading id="ask-h" glyph="question">Ask people who worked there</SectionHeading>
-      <ul className="lr-steps">
+      {may.data && !may.data.inquiry_allowed ? null : <ul className="lr-steps">
         <li>Agora asks people it knows worked with this lab. You are not told how many, or who said no.</li>
         <li>They answer five ready-made questions about mentoring, hours, authorship and funding.</li>
         <li>You and they appear under one-off names. Do not try to find out who they are, and do not pass on what you read.</li>
         <li>It is one person&rsquo;s experience, not a verdict. Answers arrive after a delay, or not at all.</li>
-      </ul>
+      </ul>}
       <Async state={may} skeletonCount={1}>
         {(m) => m.inquiry_allowed ? (
           <>
@@ -85,7 +85,7 @@ function IWorkedThere({ lab }: { lab: Lab }) {
           </fieldset>
           <SwitchRow label="People may ask me" hint="You decide again for every question. You can switch this off at any time." checked={open} onChange={(e) => setOpen(e.target.checked)} />
           <Said err={act.err} />
-          <div><button className="btn" disabled={act.busy}>{act.busy ? "Checking…" : "Check and sign up"}</button></div>
+          <div><button className="btn btn-primary" disabled={act.busy}>{act.busy ? "Checking…" : "Check and sign up"}</button></div>
         </form>
       )}
     </section>

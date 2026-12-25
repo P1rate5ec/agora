@@ -157,7 +157,7 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
   const removeBox = stored && (
     <div className="row small">
       <span className="muted">Your key stays in this browser when you sign out.</span>
-      <ConfirmButton label="Remove from this browser" question={REMOVE_KEY_QUESTION + alsoEarlier(earlier)} yesLabel="Remove key"
+      <ConfirmButton label="Remove from this browser" danger={false} className="btn-sm btn-ghost" question={REMOVE_KEY_QUESTION + alsoEarlier(earlier)} yesLabel="Remove key"
         onConfirm={async () => {
           await forgetWrappedIdentity(userId);
           setStored(null);

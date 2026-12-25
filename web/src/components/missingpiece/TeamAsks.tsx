@@ -74,7 +74,7 @@ export function ReceivedAsks({ items, onChange }: { items: TeamAsk[]; onChange: 
   return (
     <section className="mp-section" aria-labelledby="mp-asks-in">
       <SectionHeading id="mp-asks-in" glyph="help">Would you be interested?</SectionHeading>
-      <p className="small muted">These people look for a team and your work fits. They do not know that you were asked.</p>
+      <p className="small muted">These people look for a team and your work fits. Nobody learns that you were asked until you say yes.</p>
       <ul className="mp-list">{items.map((a) => (
         <li key={a.ask_id} className="card mp-card">
           <PersonLine id={a.asker_id} name={a.asker_name}>is looking for a team · <When at={a.created_at} /></PersonLine>
@@ -85,7 +85,7 @@ export function ReceivedAsks({ items, onChange }: { items: TeamAsk[]; onChange: 
           {a.opportunity.url && <p className="mp-text"><OutLink url={a.opportunity.url} label="Read the call" /></p>}
           {a.status === "interested" ? (
             <div className="mp-acts"><StatusTag status="accepted" label="You said yes" />
-              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void answer(a, false)}>No longer interested</button></div>
+              <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => void answer(a, false)}>No longer interested</button></div>
           ) : (
             <div className="mp-acts">
               <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void answer(a, true)}>I&apos;m interested</button>

@@ -6,6 +6,7 @@ import { Select } from "@/components/kit";
 import { groups } from "@/lib/api";
 import { missingpiece, type OfferCode, type PieceRequest, type Visibility } from "@/lib/api/missingpiece";
 import { useApi } from "@/lib/useApi";
+import { ownGroups } from "@/components/datafinder/ownGroups";
 import { errText } from "./common";
 import { OFFER_LABELS } from "./RequestCard";
 
@@ -56,7 +57,7 @@ export function PostRequest({ initialTitle = "", onDone, onCancel }: { initialTi
         <div className="field"><label htmlFor="mp-field">Field (optional)</label>
           <input id="mp-field" value={field} maxLength={200} onChange={(e) => setField(e.target.value)} placeholder="Ecology" /></div>
         <div className="field"><label htmlFor="mp-group">For a group (optional)</label>
-          <Select id="mp-group" value={groupId} onChange={setGroupId} options={[{ value: "", label: "Just me" }, ...(mine.data ?? []).map((g) => ({ value: g.id, label: g.name }))]} /></div>
+          <Select id="mp-group" value={groupId} onChange={setGroupId} options={[{ value: "", label: "Just me" }, ...ownGroups(mine.data ?? []).map((g) => ({ value: g.id, label: g.name }))]} /></div>
       </div>
       <fieldset className="field">
         <legend>Who can see it?</legend>
@@ -68,7 +69,7 @@ export function PostRequest({ initialTitle = "", onDone, onCancel }: { initialTi
       <fieldset className="field">
         <legend>What you offer (optional)</legend>
         {FREE_OFFERS.map((o) => <label key={o} className="check"><input type="checkbox" checked={offers.includes(o)} onChange={() => toggle(o)} /> {OFFER_LABELS[o]}</label>)}
-        <label className="check"><input type="checkbox" checked={offers.includes("paid")} disabled={!paid} onChange={() => toggle("paid")} /> Payment{!paid && " (not available yet)"}</label>
+        {paid && <label className="check"><input type="checkbox" checked={offers.includes("paid")} onChange={() => toggle("paid")} /> Payment</label>}
         <span className="hint">An offer is a promise between you two, not a contract.</span>
       </fieldset>
       {err && <p className="mp-err" role="alert">{err}</p>}

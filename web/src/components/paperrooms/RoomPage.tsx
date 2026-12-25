@@ -152,7 +152,7 @@ function Side({ room, reload }: { room: Room; reload: () => void }) {
       )}
       <section className="stack">
         <Link className="small pr-link" href={`/paper-rooms/map/${g}`}>See this group&rsquo;s reading map</Link>
-        <div><ConfirmButton label="Leave the room" question={room.is_host && others ? "Leave? Someone else becomes the host." : others ? "Leave this room?" : "Leave? Nobody else is in the room."} yesLabel="Leave"
+        <div><ConfirmButton label="Leave the room" danger={false} className="btn-sm btn-ghost" question={room.is_host && others ? "Leave? Someone else becomes the host." : others ? "Leave this room?" : "Leave? Nobody else is in the room."} yesLabel="Leave"
           onConfirm={() => act.run(() => paperrooms.leave(room.id)).then((yes) => { if (yes) router.push("/paper-rooms"); })} /></div>
         <Said err={act.err} />
       </section>

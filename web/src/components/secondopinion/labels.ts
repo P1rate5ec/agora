@@ -5,6 +5,11 @@ export const STATE_LABELS: Record<EscalationState, string> = {
   accepted: "Accepted", rejected: "Refused", expired: "No one was available", cancelled: "Cancelled", closed: "Closed",
 };
 
+/** The same states, said to the person who answers. */
+export const HELPER_LABELS: Partial<Record<EscalationState, string>> = {
+  claimed: "You are answering", answered: "You answered", accepted: "Your answer was accepted", rejected: "They kept looking",
+};
+
 /** What to call a question whose text this member may not see (any more). Never empty: it is also the link. */
 export function questionText(e: Escalation): string {
   return e.question || e.teaser || (e.state === "cancelled" ? "A question that was cancelled" : "A question you were asked");

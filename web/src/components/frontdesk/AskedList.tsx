@@ -45,7 +45,7 @@ function Asked({ q, onTakeBack }: { q: AskedItem; onTakeBack: () => Promise<void
       <p className="small muted"><Link href={`/desk/${encodeURIComponent(q.slug)}`}>{q.title}</Link>{q.asked_at && <> · {timeAgo(q.asked_at)}</>}</p>
       <p><strong className="fd-text">{q.question}</strong></p>
       {q.answered ? <AnswerText answer={q.answer} label={q.label} by={q.answered_by} citations={q.citations} /> : <p className="small muted">{q.message}</p>}
-      {q.status === "escalated" && <div><ConfirmButton label="Take back" question="Delete this question?" yesLabel="Delete" onConfirm={onTakeBack} /></div>}
+      {q.status === "escalated" && <div><ConfirmButton label="Take back" danger={false} className="btn-sm btn-ghost" question="Delete this question?" yesLabel="Delete" onConfirm={onTakeBack} /></div>}
     </article>
   );
 }

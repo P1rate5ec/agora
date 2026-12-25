@@ -5,6 +5,7 @@ import { secondopinion, type Escalation } from "@/lib/api/secondopinion";
 import { groups } from "@/lib/api";
 import { useQuery } from "@/lib/useApi";
 import { Select, SwitchRow } from "@/components/kit";
+import { ownGroups } from "@/components/datafinder/ownGroups";
 
 const LIMITS = [
   { value: "0", label: "No rush (experts have a day)" }, { value: "60", label: "Within 1 hour" },
@@ -18,6 +19,7 @@ export function AskForm({ context, initialQuestion = "", onSent, onCancel }: {
   context: AskContext; initialQuestion?: string; onSent: (e: Escalation) => void; onCancel?: () => void;
 }) {
   const mine = useQuery(["groups", "mine"], () => groups.mine());
+  const teams = ownGroups(mine.data ?? []);
   const [question, setQuestion] = useState(initialQuestion);
   const [groupId, setGroupId] = useState(context.groupId ?? "");
   const [limit, setLimit] = useState("0");
@@ -51,11 +53,11 @@ export function AskForm({ context, initialQuestion = "", onSent, onCancel }: {
         <label htmlFor="so-q">Your question</label>
         <textarea id="so-q" rows={5} maxLength={8000} required value={question} onChange={(e) => setQuestion(e.target.value)} />
       </div>
-      {!context.groupId && (mine.data?.length ?? 0) > 0 && (
+      {!context.groupId && teams.length > 0 && (
         <div className="field">
           <label htmlFor="so-g">Ask teammates from</label>
           <Select id="so-g" value={groupId} onChange={setGroupId}
-            options={[{ value: "", label: "All my groups" }, ...(mine.data ?? []).map((g) => ({ value: g.id, label: g.name }))]} />
+            options={[{ value: "", label: "All my groups" }, ...teams.map((g) => ({ value: g.id, label: g.name }))]} />
         </div>
       )}
       <div className="field">
