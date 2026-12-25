@@ -342,7 +342,9 @@ def decide_appeal(db: Session, appeal_id: str, moderator_id: str, overturn: bool
         elif act.kind in ("suspend", "ban") and act.active and user and user.status == "banned":
             unban_user(db, act.user_id, moderator_id, actor_is_admin)
         act.active = False
-    notify(db, ap.user_id, "moderation.appeal", f"Your appeal was {ap.status}", note[:500], {"appeal_id": ap.id})
+    notify(db, ap.user_id, "moderation.appeal",
+           "Your appeal was accepted" if overturn else "Your appeal was not accepted",
+           note[:500] or ("The decision was taken back." if overturn else "The decision stays as it was."), {"appeal_id": ap.id})
     return ap
 
 

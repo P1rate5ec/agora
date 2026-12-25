@@ -216,13 +216,16 @@ def _structured(resolution: str | None) -> dict[str, Any] | str | None:
     return resolution
 
 
+_HOW = {"group_vote": "The group decided it by vote.", "mediation": "A mediator settled it."}
+
+
 def _resolve(db: Session, d: GovDispute, how: str) -> None:
     d.status, d.outcome = "resolved", how
     events.publish(db, "governance.dispute_resolved", {"dispute_id": d.id, "resolved": True, "outcome": how,
                                                        "subject_kind": d.subject_kind, "subject_id": d.subject_id,
                                                        "resolution": _structured(d.resolution)})
     for u in d.parties:
-        notify(db, u, "governance.dispute_resolved", "Dispute resolved", how, {"dispute_id": d.id})
+        notify(db, u, "governance.dispute_resolved", "Dispute resolved", _HOW.get(how, ""), {"dispute_id": d.id})
 
 
 def dispute_status(db: Session, dispute_id: str, viewer_id: str | None = None) -> dict[str, Any]:

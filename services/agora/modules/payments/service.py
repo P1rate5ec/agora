@@ -53,6 +53,11 @@ def _payload(w: Wallet) -> dict:
     return {"wallet_id": w.id, "owner_kind": w.owner_kind, "owner_id": w.owner_id}
 
 
+def _notice(w: Wallet) -> dict:
+    """For a notification: a group's wallet opens on that group's page."""
+    return {**_payload(w), **({"group_id": w.owner_id} if w.owner_kind == "group" else {})}
+
+
 def check_wallet(db: Session, wallet_id: str, now: datetime | None = None) -> str:
     """Returns "ok" | "low" | "grace_expired". Publishes each transition once. A wallet below zero (a refund or a
     chargeback after the money was spent) is always low, whatever its threshold."""
@@ -75,7 +80,7 @@ def check_wallet(db: Session, wallet_id: str, now: datetime | None = None) -> st
         for uid in _recipients(db, w):
             notify(db, uid, "payments.wallet_low", "Wallet below zero" if bal < 0 else "Wallet running low",
                    "A top-up was taken back after the money was spent. Nothing can be paid until the wallet is topped up."
-                   if bal < 0 else f"The wallet needs a top-up within {w.grace_days} days.", _payload(w))
+                   if bal < 0 else f"The wallet needs a top-up within {w.grace_days} days.", _notice(w))
         return "low"
     if now - _aware(w.low_since) >= timedelta(days=w.grace_days):
         if not w.grace_expired_notified:
@@ -84,7 +89,7 @@ def check_wallet(db: Session, wallet_id: str, now: datetime | None = None) -> st
             events.publish(db, "payments.wallet_grace_expired", _payload(w))
             for uid in _recipients(db, w):
                 notify(db, uid, "payments.wallet_grace_expired", "Wallet grace period ended",
-                       "The grace period ended without a top-up.", _payload(w))
+                       "The grace period ended without a top-up.", _notice(w))
         return "grace_expired"
     return "low"
 

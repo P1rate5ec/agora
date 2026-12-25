@@ -49,7 +49,7 @@ def review(db: Session, survey_id: str, reviewer_id: str, decision: str, reason:
         refunded = billing.refund(db, s, "not approved")
         s.closes_at = utcnow()  # starts the retention clock
         notify(db, s.owner_id, "surveys.ad_rejected", "Your sponsored survey was not approved",
-               f"Reason: {reason}. {note[:300]}" + (f" {billing.REFUND_TEXT[refunded]}" if refunded else ""),
+               f"Reason: {reason.replace('_', ' ')}. {note[:300]}" + (f" {billing.REFUND_TEXT[refunded]}" if refunded else ""),
                {"survey_id": s.id})
     else:
         raise BadRequest("decision must be approve or reject")

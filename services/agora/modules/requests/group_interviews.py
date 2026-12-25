@@ -132,7 +132,8 @@ def decide_group_interview(db: Session, interview_id: str, admin_id: str, admit:
         notify(db, iv.newcomer_id, "group_interview_decision",
                "You were admitted" if admit else "Interview result",
                "Welcome to the group." if admit else "The group has decided not to admit you at this time.",
-               {"group_id": iv.group_id})
+               # Not admitted: the group's page is not theirs to open.
+               {"group_id": iv.group_id, **({} if admit else {"link": "/requests"})})
     return iv
 
 
