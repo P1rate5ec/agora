@@ -137,7 +137,7 @@ def test_audience_limits_and_blocks(client, db, make_user, monkeypatch):
     assert c_id in seen(other_field)
     from agora.modules.moderation import api as mod
     monkeypatch.setattr(mod, "is_blocked", lambda d, a, b: True)
-    assert seen(other_field) == set()
+    assert c_id in seen(other_field)  # a list that moved with blocks would say who lends (test_nobody_is_named.py)
 
 
 def test_withdraw_export_delete(client, db, make_user):

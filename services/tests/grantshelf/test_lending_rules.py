@@ -75,10 +75,6 @@ class World:
     def read(self, lid, status=200):
         return self.call("get", f"/loans/{lid}/content", self.borrower, status=status)
 
-    def block(self):
-        r = self.client.post(f"/v1/moderation/blocks/{self.lender.id}", headers=auth(self.borrower))
-        assert r.status_code < 300, r.text
-
 
 @pytest.fixture
 def w(client, db, make_user) -> World:
@@ -189,14 +185,6 @@ def test_only_running_loans_can_be_revoked(w):
     w.call("post", f"/loans/{lid}/decline", w.lender)
     w.call("post", f"/loans/{lid}/revoke", w.lender, status=409)
     assert w.call("get", "/loans/mine", w.borrower)[0]["state"] == "declined"
-
-
-def test_a_block_ends_it_and_hides_the_shelf(w):
-    lid = w.lend()
-    w.block()
-    w.read(lid, 410)
-    assert w.call("get", "/search", w.borrower) == []
-    w.ask(status=404)
 
 
 def test_banned_lender(w):

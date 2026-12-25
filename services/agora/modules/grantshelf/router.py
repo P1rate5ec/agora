@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -20,8 +19,7 @@ from .models import GrantApplication, GrantLoan
 
 
 def _flag() -> None:
-    """Ships OFF until funder-confidentiality legal review (docs/NEEDS_HUMAN.md)."""
-    if os.environ.get("AGORA_FLAG_GRANTSHELF", "0") != "1":
+    if not service.flag_enabled():
         raise NotFound("feature not enabled")
 
 
@@ -99,7 +97,7 @@ def _own_app(db: Session, app_id: str, p: Principal) -> GrantApplication:
 def _loan_for(db: Session, loan_id: str, p: Principal, role: str) -> GrantLoan:
     loan = loans.locked(db, loan_id)
     who = loan.lender_id if loan and role == "lender" else (loan.borrower_id if loan else None)
-    if loan is None or who != p.user_id:
+    if loan is None or who != p.user_id or (loan.held and role == "lender"):
         raise NotFound("loan not found")
     return loan
 
@@ -208,7 +206,7 @@ def borrower_key(loan_id: str, p: MemberHuman, db: DB) -> dict:
 @router.post("/loans/{loan_id}/approve")
 def approve(loan_id: str, body: ApproveIn, p: MemberHuman, db: DB) -> dict:
     first = db.get(GrantLoan, loan_id)
-    if first is None or first.lender_id != p.user_id:
+    if first is None or first.lender_id != p.user_id or first.held:
         raise NotFound("loan not found")
     service.lock_application(db, first.application_id)  # before the loan, the order uploads and withdrawals use
     loan = _loan_for(db, loan_id, p, "lender")
