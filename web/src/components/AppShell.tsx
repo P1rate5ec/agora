@@ -142,7 +142,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
         <div id="content" className="content" tabIndex={-1} data-width={widthFor(pathname)}>
           {me.data && <TermsNotice terms={me.data.terms} onAccepted={me.reload} />}
-          <OnboardingReminder show={Boolean(me.data?.onboarding_deferred)} />
+          <OnboardingReminder show={Boolean(me.data?.onboarding_deferred)} pathname={pathname} />
           <PageFade routeKey={pathname}>{content}</PageFade>
         </div>
       </main>

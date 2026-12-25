@@ -53,6 +53,21 @@ cd services && AGORA_LIVE_SIGNIN=1 .venv/bin/pytest tests/live -k signin -q -p n
 Run it after changing the realm file, the script, the sign-in theme or the Keycloak version (`AGORA_KEYCLOAK_IMAGE=...` for
 another one). `tests/account/test_signin_rules_config.py` checks the same rules in the file itself, in every run.
 
+## Looking at the screens
+
+`web/e2e/visual.mock.mjs` is a tool for design work, not a check any job runs. Against a mock-mode web app it opens the
+main screens at 360, 768, 1280 and 1680 px in the three themes, saves a picture of each and reports sideways scroll,
+controls past the edge, broken or cut-off labels, text contrast under WCAG AA, more than one big empty state, text that
+is too small or too tight, and touch targets under 44 px:
+
+```bash
+cd web && NEXT_PUBLIC_API_MOCK=1 npx next dev -p 3100
+AGORA_SMOKE_WEB_URL=http://localhost:3100 AGORA_VISUAL_SHOTS=/tmp/shots node e2e/visual.mock.mjs
+```
+
+`AGORA_VISUAL_ROUTES=home,chat`, `AGORA_VISUAL_WIDTHS=360` and `AGORA_VISUAL_THEMES=dark` narrow a run. Add
+`?mock=firstday` to any address of the mock app to see it as a member on their first day.
+
 ## On a Mac
 
 The same commands work on macOS with its own bash 3.2 and BSD tools; nothing GNU has to be installed. You need Python

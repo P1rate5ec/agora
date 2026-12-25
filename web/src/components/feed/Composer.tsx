@@ -1,6 +1,6 @@
 "use client";
 import { Select } from "@/components/kit/Select";
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { feed, type Audience, type FeedMedia, type FeedStatus } from "@/lib/api/feed";
 import { useT } from "@/lib/i18n";
@@ -92,13 +92,23 @@ export function Composer({ replyTo, parentAudience, onPosted, onCancel, autoFocu
   useEffect(() => { if (restored) announced.add(key); }, [restored, key]);
   useEffect(() => { saveDraft(key, { text, visibility, cw, cwOn }); }, [key, text, visibility, cw, cwOn]);
   useEffect(() => { if (photos.length) memPhotos.set(key, photos); else memPhotos.delete(key); }, [key, photos]);
-  // Auto-growing text box (up to the CSS max-height, then it scrolls).
-  useLayoutEffect(() => {
+  // Auto-growing text box (up to the CSS max-height, then it scrolls). Measured again whenever its width changes too: the
+  // box opens, folds back to one line, and makes room for messages beside it.
+  const fit = useCallback(() => {
     const el = area.current;
     if (!el) return;
     el.style.height = "auto";
-    if (el.scrollHeight) el.style.height = `${el.scrollHeight + 2}px`;
-  }, [text, focused]);
+    if (el.scrollHeight && el.offsetWidth) el.style.height = `${el.scrollHeight + 2}px`;
+  }, []);
+  useLayoutEffect(fit, [fit, text, focused]);
+  useEffect(() => {
+    const el = area.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    let width = el.offsetWidth;
+    const ro = new ResizeObserver(() => { if (el.offsetWidth !== width) { width = el.offsetWidth; fit(); } });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fit]);
 
   function addFiles(list: FileList | null) {
     setMsg(null);

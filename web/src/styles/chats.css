@@ -21,9 +21,11 @@
 .inbox-meta { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 44px; margin: 0 0 var(--space-1); }
 .inbox-meta .small { margin: 0; }
 .inbox-meta .chat-note-chip { margin: 0; padding-left: var(--space-2); }
-.inbox-meta-note { min-width: 0; padding-left: var(--space-2); font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.inbox-meta-note { min-width: 0; padding-left: var(--space-2); font-size: 12px; color: var(--muted); }
 .inbox-meta-acts { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; }
 .inbox-meta-act { min-height: 44px; white-space: nowrap; }
+/* Nothing unread, nothing to mark: the button keeps its place but does not show. */
+.inbox-meta-act:disabled { visibility: hidden; }
 .notif-meta-line { margin-top: 0; }
 .chats-fab { display: inline-flex; }
 @media (min-width: 861px) { .chats-fab { display: none; } }
@@ -54,14 +56,14 @@ a.inbox-av:has(.kit-avatar-square) { border-radius: var(--radius-md); }
 .inbox-name { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 500; line-height: 1.35; letter-spacing: 0;
   text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .inbox-row.unread .inbox-name { font-weight: 700; }
-.inbox-time { flex: none; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.inbox-time { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .inbox-row.unread .inbox-time { color: var(--pink); }
-.inbox-preview { flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 1.45; color: var(--muted);
+.inbox-preview { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted);
   display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .inbox-row.unread .inbox-preview { color: var(--text); }
 .inbox-who { color: var(--text); }
 /* Clip sideways only (ellipsis), so the topic link's 44px tap area is not cut off above and below. */
-.inbox-sub { margin: 0; font-size: 11px; color: var(--muted); letter-spacing: 0.04em; white-space: nowrap; overflow-x: clip; overflow-y: visible; text-overflow: ellipsis; }
+.inbox-sub { margin: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow-x: clip; overflow-y: visible; text-overflow: ellipsis; }
 .inbox-sub a { position: relative; z-index: 2; display: inline-block; padding: 14px 0; margin: -14px 0; }
 .inbox-badge { flex: none; align-self: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--radius-pill);
   background: var(--pink); color: var(--on-accent); font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; }
@@ -72,7 +74,7 @@ a.inbox-av:has(.kit-avatar-square) { border-radius: var(--radius-md); }
 .inbox-row.is-muted .inbox-name, .inbox-row.is-muted .inbox-preview, .inbox-row.is-muted .inbox-who { color: var(--muted); font-weight: 500; }
 .inbox-section { margin-top: var(--space-6); }
 .notif-day { margin: 0 0 var(--space-2); padding: 0 var(--space-2); font-size: 11px; font-weight: 500; color: var(--muted);
-  letter-spacing: 0.16em; text-transform: uppercase; }
+  letter-spacing: var(--track); text-transform: uppercase; }
 .inbox-section > p.small { padding: 0 var(--space-2); }
 .inbox-section .kit-section-head { padding: 0 var(--space-2); margin-bottom: var(--space-2); }
 .ginvites, .gstates { margin: var(--space-2) 0 var(--space-4); }
@@ -82,7 +84,7 @@ a.inbox-av:has(.kit-avatar-square) { border-radius: var(--radius-md); }
 
 /* ---- Policy and state chips ---- */
 .chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid var(--line-2); border-radius: var(--radius-pill);
-  font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  font-size: 12px; color: var(--muted); white-space: nowrap; }
 .chip-human { border-color: color-mix(in srgb, var(--green) 50%, transparent); color: var(--green); }
 .chip-ai { border-color: color-mix(in srgb, var(--magenta) 50%, transparent); color: var(--magenta); }
 
@@ -106,7 +108,7 @@ a.inbox-av:has(.kit-avatar-square) { border-radius: var(--radius-md); }
 .gcard-head { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
 .gcard-head h3 { margin: 0; font-size: 16px; line-height: 1.3; overflow-wrap: anywhere; }
 .gcard-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
-.gcard-desc { margin: 0; font-size: 13px; line-height: 1.55; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3;
+.gcard-desc { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3;
   -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .gcard-foot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .gcard-foot .btn { min-height: 44px; }
@@ -164,7 +166,7 @@ a.inbox-av:has(.kit-avatar-square) { border-radius: var(--radius-md); }
 
 /* ---- New group stepper ---- */
 .stepper { display: flex; gap: 6px; margin: 0 0 var(--space-4); padding: 0; list-style: none; }
-.stepper li { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.stepper li { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); }
 .stepper li::before { content: ""; height: 3px; border-radius: var(--radius-pill); background: var(--line-2);
   transition: background-color var(--dur-medium) var(--ease-standard); }
 .stepper li.is-done::before, .stepper li.is-on::before { background: var(--primary); }
@@ -193,11 +195,11 @@ a.inbox-av:has(.kit-avatar-square) { border-radius: var(--radius-md); }
 .notif-icon .notif-kind { position: absolute; right: -4px; bottom: -4px; width: 22px; height: 22px; display: inline-flex; align-items: center;
   justify-content: center; border-radius: 50%; background: var(--surface-2); box-shadow: 0 0 0 2px var(--bg); font-size: 11px; color: var(--primary); }
 .notif-main { flex: 1; min-width: 0; }
-.notif-title { margin: 0; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.notif-title { margin: 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .notif-row.unread .notif-title { font-weight: 700; }
-.notif-body { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
+.notif-body { margin: 2px 0 0; font-size: 14px; line-height: 1.45; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2;
   -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.notif-meta { margin: 4px 0 0; font-size: 11px; color: var(--muted); letter-spacing: 0.06em; }
+.notif-meta { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 .notif-row.unread .notif-body { color: var(--text); }
 .notif-row.unread .notif-meta time { color: var(--pink); }
 .notif-dot { position: relative; z-index: 2; flex: none; align-self: center; }
@@ -217,7 +219,7 @@ a.inbox-av { text-decoration: none; }
 }
 /* 320px: the privacy chip and "Mark all read" share one line. */
 .inbox-meta .chat-note-chip { white-space: nowrap; }
-@media (max-width: 360px) { .inbox-meta .chat-note-chip, .inbox-meta-act { letter-spacing: 0.03em; font-size: 10px; } .inbox-meta { gap: 0; } }
+@media (max-width: 360px) { .inbox-meta .chat-note-chip, .inbox-meta-act { font-size: 12px; padding-inline: var(--space-1); } .inbox-meta { gap: 0; } }
 
 /* ---- An open conversation inside Agora (/chats/open): the page fills the window, the chat scrolls inside its frame ---- */
 .shell[data-fill] .main { display: flex; flex-direction: column; box-sizing: border-box; height: 100vh; height: 100dvh; }
@@ -245,6 +247,8 @@ a.inbox-av { text-decoration: none; }
 .cframe[aria-busy="true"] .cframe-frame { visibility: hidden; }
 .cframe-frame:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .cframe-over { position: absolute; inset: 0; z-index: 1; overflow: auto; padding: var(--space-4); }
+/* Without the list the bar starts where every page does. */
+@media (min-width: 861px) { .copen:not([data-list]) .copen-head { padding: 0 calc(var(--space-7) - var(--space-3)) 0 var(--space-7); } }
 /* Phones: the top bar already names the conversation. */
 @media (max-width: 860px) {
   .copen-head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -252,5 +256,5 @@ a.inbox-av { text-decoration: none; }
 }
 @media (max-width: 480px) {
   .copen-head { gap: 0; padding: 0 var(--space-1); }
-  .copen-head .btn, .copen-head .chat-note-chip { padding-left: 6px; padding-right: 6px; font-size: 10px; letter-spacing: 0; }
+  .copen-head .btn, .copen-head .chat-note-chip { padding-left: 6px; padding-right: 6px; font-size: 12px; }
 }

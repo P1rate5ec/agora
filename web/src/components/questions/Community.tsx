@@ -37,7 +37,7 @@ export function JoinButton({ slug, joined, count, onCount, small, name }: {
     }
   }
   return (
-    <button ref={ref} type="button" className={`btn${small ? " btn-sm" : ""}${on ? " q-joined" : " btn-primary"}`} disabled={busy}
+    <button ref={ref} type="button" className={`btn${small ? " btn-sm" : ""}${on ? " q-joined" : small ? "" : " btn-primary"}`} disabled={busy}
       aria-pressed={on} aria-label={name ? `${on ? "Joined" : "Join"} ${name}` : undefined} onClick={toggle}>
       {on ? "Joined" : "Join"}
     </button>

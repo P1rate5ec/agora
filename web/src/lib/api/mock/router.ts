@@ -37,10 +37,10 @@ import { groupsJoinMock, resetGroupsJoin } from "./groupsjoin";
 import * as idn from "./identity";
 import { QA_SLOW_MS, emptied, qaApplies, qaState } from "./qaState";
 
-/** The fixture world; `?mock=new` (see ./onboarding) starts as a brand-new member and survives reloads. */
+/** The fixture world; `?mock=new` and `?mock=firstday` (see ./onboarding) start as a brand-new member and survive reloads. */
 function initDb(): Fixtures {
   if (!ob.newMemberScenario()) return makeFixtures();
-  return ob.loadSaved<Fixtures>() ?? ob.asNewMember(makeFixtures());
+  return ob.loadSaved<Fixtures>() ?? (ob.firstDayScenario() ? ob.asFirstDay(makeFixtures()) : ob.asNewMember(makeFixtures()));
 }
 let db: Fixtures = initDb();
 const freshAppeals = () => [
@@ -206,6 +206,9 @@ const routes: [string, RegExp, Handler][] = [
   ["POST", /^\/requests$/, (_m, body) => {
     const b = body as { to_user_id: string; note: string };
     if (db.blocks.includes(b.to_user_id)) throw new MockError(403, "blocked");
+    // The server's waiting period: asking again after a no, or after taking the request back.
+    if (db.requests.some((r) => r.from_user_id === me() && r.to_user_id === b.to_user_id && ["declined", "withdrawn"].includes(r.status)))
+      throw new MockError(429, "You can ask again on 4 January 2027.");
     const r = { id: `r${db.requests.length + 1}`, from_user_id: me(), to_user_id: b.to_user_id, note: b.note, proposed_time: (b as { proposed_time?: string }).proposed_time ?? null,
       status: "pending", created_at: new Date().toISOString() };
     db.requests = [...db.requests, r];

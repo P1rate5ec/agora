@@ -99,7 +99,7 @@ const CASES = {
     await p.locator(".copen-list .inbox-row a", { hasNot: p.locator("[aria-current]") }).first().waitFor();
     await chat(p).locator("#other-chat").click();
     await until(async () => decodeURIComponent(p.url()).includes(DM), "the address follows the chat");
-    check((await p.locator(".copen-list .inbox-row[data-current]").count()) === 1, "the open conversation is not marked");
+    await until(async () => (await p.locator(".copen-list .inbox-row[data-current]").count()) === 1, "the open conversation is marked");
     await p.locator(`.copen-list a[href*="${encodeURIComponent("narrow/channel/31")}"]`).first().click();
     await until(async () => (await chat(p).locator("#where").textContent()).includes("channel/31"), "the frame moves");
     check(loads === before, "switching reloaded the chat");

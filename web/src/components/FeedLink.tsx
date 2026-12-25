@@ -4,14 +4,12 @@ import { FEED_LINK_REASONS, feedLink } from "@/lib/api/account";
 import { useApi } from "@/lib/useApi";
 import { setFeedReconnectAsked, useFeedPaused, useFeedReconnectAsked } from "@/lib/feed/reconnect";
 import { Glyph } from "@/components/Glyph";
-import { BottomSheet, Skeleton } from "@/components/kit";
+import { BottomSheet, EmptyState, Skeleton } from "@/components/kit";
 
-/** Connects the member's Agora feed. The page sends the browser to the address the API returns, then back to the web
- * root. `unavailable`: the feed just answered "not linked" (`feed_linked: false`); if the account still counts as
- * connected, the feed refused its stored sign-in, so this becomes a calm "reconnect" step rather than an error. */
-export function FeedLinkCard({ result, unavailable = false, headingLevel = 2 }: {
-  result?: { feed: string; reason?: string } | null; unavailable?: boolean; headingLevel?: 2 | 3;
-}) {
+/** The connect step's state. `unavailable`: the feed just answered "not linked" (`feed_linked: false`); if the account
+ * still counts as connected, the feed refused its stored sign-in, so this becomes a calm "reconnect" step rather than
+ * an error. `connect` sends the browser to the address the API returns, then back to the web root. */
+function useFeedConnect(unavailable: boolean) {
   const status = useApi(() => feedLink.status());
   const asked = useFeedPaused();
   const [err, setErr] = useState<string | null>(null);
@@ -30,6 +28,29 @@ export function FeedLinkCard({ result, unavailable = false, headingLevel = 2 }: 
       setBusy(false);
     }
   }
+  return { status, linked, reconnect, err, busy, connect };
+}
+
+/** Home without a feed: the ONE empty state of the screen, inside the feed column, with the connect step as its only
+ * action (no card above it saying the same). */
+export function FeedLinkEmpty() {
+  const { status, reconnect, err, busy, connect } = useFeedConnect(true);
+  if (status.loading) return <Skeleton variant="post" count={2} label="Checking your feed" />;
+  return (
+    <EmptyState glyph="voice" headingLevel={2} title={reconnect ? "Reconnect your feed" : "Connect your feed"}
+      text={reconnect ? "Its sign-in expired or was turned off, so Agora paused it. Your posts, follows and saved posts are all still there."
+        : "This is where you post, and where posts from the researchers you follow show up. Connecting takes one step."}
+      actions={[{ label: busy ? "Opening…" : reconnect ? "Reconnect your feed" : "Connect your feed", onClick: () => { if (!busy) void connect(); } }]}>
+      {(err ?? status.error) && <p role="alert" className="alert alert-error">{err ?? `Could not check your feed: ${status.error}`}</p>}
+    </EmptyState>
+  );
+}
+
+/** Connects the member's Agora feed (Settings, onboarding, the reconnect sheet): a card with the state in words. */
+export function FeedLinkCard({ result, unavailable = false, headingLevel = 2 }: {
+  result?: { feed: string; reason?: string } | null; unavailable?: boolean; headingLevel?: 2 | 3;
+}) {
+  const { status, linked, reconnect, err, busy, connect } = useFeedConnect(unavailable);
   const H = headingLevel === 3 ? "h3" : "h2";
   return (
     <section className="card stack" aria-labelledby="feed-link-h">

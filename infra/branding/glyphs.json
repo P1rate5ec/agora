@@ -85,7 +85,7 @@
     "money": { "icon": "attach_money", "en": "money, gold" },
     "promise": { "icon": "draw", "en": "promise, agreement" },
     "vote": { "icon": "how_to_vote", "en": "ballot, vote" },
-    "new": { "icon": "fiber_new", "en": "new" },
+    "new": { "icon": "add", "en": "new, to add" },
     "wait": { "icon": "hourglass_empty", "en": "to wait" },
     "consent": { "icon": "check_circle", "en": "to consent, accept" },
     "refuse": { "icon": "cancel", "en": "no, to refuse" },

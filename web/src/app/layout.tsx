@@ -7,6 +7,7 @@ import "../styles/questions.css";
 import "../styles/staff.css";
 import { AuthProvider } from "@/lib/auth/AuthProvider";
 import { headers } from "next/headers";
+import { ThemeColor } from "@/components/ThemeColor";
 import { RuntimeConfig } from "./RuntimeConfig";
 import { I18nProvider } from "@/lib/i18n/I18nProvider";
 import { LANG_BOOT_SCRIPT, requestLang } from "@/lib/i18n/lang";
@@ -31,7 +32,8 @@ export function generateMetadata(): Metadata {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#15111e",
+  // The device setting until ThemeColor reads the member's own theme.
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#faf7fd" }, { media: "(prefers-color-scheme: dark)", color: "#15111e" }],
   // Lets the shell pad the fixed bars with env(safe-area-inset-*) on notched phones (redesign 4.4).
   viewportFit: "cover",
 };
@@ -58,6 +60,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <RuntimeConfig />
       </head>
       <body>
+        <ThemeColor />
         <I18nProvider initial={lang}><AuthProvider>{children}</AuthProvider></I18nProvider>
       </body>
     </html>
