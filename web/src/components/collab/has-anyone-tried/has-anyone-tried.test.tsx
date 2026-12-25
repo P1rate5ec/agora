@@ -136,6 +136,14 @@ describe("Has Anyone Tried This?", () => {
     await waitFor(() => expect(report).toHaveBeenCalledWith("td_5", "harassment", ""));
   });
 
+  it("says in plain words that a question went away while it was open", async () => {
+    vi.spyOn(tally, "respond").mockRejectedValue(new ApiError(404, "inbox item not found"));
+    const { user } = show("view=answer");
+    const [first] = await screen.findAllByRole("button", { name: "Stay silent" });
+    await user.click(first!);
+    expect(await screen.findByText(/The asker ended or withdrew this question/)).toHaveAttribute("role", "alert");
+  });
+
   it("keeps notes and settings per group; a plain member only reads settings", async () => {
     const save = vi.spyOn(tally, "saveSettings");
     const { user, container } = show("view=group&group=g_bayes");

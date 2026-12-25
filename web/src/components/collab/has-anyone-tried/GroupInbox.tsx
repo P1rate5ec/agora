@@ -5,7 +5,7 @@ import { EmptyState, ErrorState, SectionHeading, Select, Skeleton, toast } from 
 import { AiLabel, Tags } from "@/components/ui";
 import { AnswerForm } from "./AnswerForm";
 import { tally, type InboxItem, type MyGroup } from "./client";
-import { LIST, LoadMore, Problem, day, errText, usePages } from "./parts";
+import { LIST, LoadMore, Problem, day, gone, usePages } from "./parts";
 
 const DECIDED = { answered: "Your group answered", counted: "Your group was counted", silent: "Your group stays silent", pending: "Not answered" };
 const REASONS = [{ value: "harassment", label: "Aimed at a person or a lab" }, { value: "spam", label: "Spam" }, { value: "hate", label: "Hate" },
@@ -23,7 +23,7 @@ function ReportForm({ item, onDone }: { item: InboxItem; onDone: () => void }) {
       await tally.report(item.id, reason, details.trim());
       toast("Sent to the moderators");
       onDone();
-    } catch (x) { setErr(errText(x)); } finally { setBusy(false); }
+    } catch (x) { setErr(gone(x)); } finally { setBusy(false); }
   }
   return (
     <form className="stack" onSubmit={submit} aria-label="Report this question">
@@ -52,7 +52,7 @@ function Draft({ item, aiReads, onChange }: { item: InboxItem; aiReads: boolean;
       const out = await tally.draft(item.id);
       if (out.draft_state !== "ready") setSay(out.draft_message);
       onChange(out);
-    } catch (e) { setErr(errText(e)); } finally { setBusy(false); }
+    } catch (e) { setErr(gone(e)); } finally { setBusy(false); }
   }
   return (
     <div className="stack">
@@ -78,7 +78,7 @@ function Item({ item, aiReads, onChange }: { item: InboxItem; aiReads: boolean; 
     try {
       onChange(await tally.respond(item.id, { choice }));
       toast(choice === "count" ? "Your group is counted" : "Your group stays silent");
-    } catch (e) { setErr(errText(e)); }
+    } catch (e) { setErr(gone(e)); }
   };
   return (
     <li className="card stack" aria-label={item.question}>

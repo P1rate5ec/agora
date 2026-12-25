@@ -36,7 +36,7 @@ def ask(db: Session, asker_id: str, text: str, tags: list[str], k: int = DEFAULT
     if replaces:
         withdraw(db, replaces, asker_id)
     if not moderation.allow_action(db, asker_id, "tally.ask", rules.ASKS_PER_DAY, rules.DAY):
-        raise HTTPException(status_code=429, detail=f"at most {rules.ASKS_PER_DAY} questions per day")
+        raise HTTPException(status_code=429, detail=f"You can ask at most {rules.ASKS_PER_DAY} questions a day. Try again tomorrow.")
     # After the per-person lock of `allow_action`: a double click cannot send the same question twice.
     if db.execute(select(TallyQuestion.id).where(TallyQuestion.asker_id == asker_id, TallyQuestion.status == "open",
                                                  TallyQuestion.text == text).limit(1)).first():

@@ -1,11 +1,16 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BottomSheet } from "@/components/kit";
+import { ApiError } from "@/lib/api/http";
 import { formatDay } from "@/lib/format";
 import { PAGE, type Warning } from "./client";
 
 export const LIST = { listStyle: "none", padding: 0, margin: 0 } as const;
 export const errText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
+
+/** For acting on a question in the inbox: it may have been ended, deleted or reworded while it was on screen. */
+export const gone = (e: unknown) => (e instanceof ApiError && e.status === 404
+  ? "The asker ended or withdrew this question, so nothing more is taken. Reload to update the list." : errText(e));
 
 /** A date the API sends without a time ("2026-01-31"): noon, so that no time zone moves it to the day before. */
 export const day = (d: string | null | undefined) => (d ? formatDay(`${d}T12:00:00`) : "");

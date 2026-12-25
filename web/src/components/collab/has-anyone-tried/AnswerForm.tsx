@@ -2,7 +2,7 @@
 import { useId, useState, type FormEvent } from "react";
 import { toast } from "@/components/kit";
 import { tally, type InboxItem, type Outcome, type Warning } from "./client";
-import { Problem, RadioSet, WordingSheet, errText } from "./parts";
+import { Problem, RadioSet, WordingSheet, gone } from "./parts";
 
 const TRIED = [{ value: "yes", label: "Yes, we tried it" }, { value: "no", label: "No, we have not tried it" }] as const;
 const OUTCOMES = [{ value: "worked", label: "It worked" }, { value: "could_not_reproduce", label: "We could not reproduce it" },
@@ -33,7 +33,7 @@ export function AnswerForm({ item, onDone, onCancel }: { item: InboxItem; onDone
       onDone(out);
     } catch (e) {
       setWarnings(null);
-      setErr(errText(e));
+      setErr(gone(e));
     } finally {
       setBusy(false);
     }
