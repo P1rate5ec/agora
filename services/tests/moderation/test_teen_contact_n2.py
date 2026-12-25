@@ -15,8 +15,7 @@ from agora.modules.groups import api as gapi
 from agora.modules.moderation import api as mod
 from tests.conftest import auth
 from tests.moderation.teen_helpers import chosen_group
-
-KEY = "-----BEGIN PGP PUBLIC KEY BLOCK-----\nabc\n-----END PGP PUBLIC KEY BLOCK-----"
+from tests.securemsg.helpers import Phone
 
 
 @pytest.fixture(autouse=True)
@@ -168,14 +167,10 @@ def test_poc_d_discuss_group_no_longer_opens_secure_messages_to_a_teen(client, d
     sid = client.post("/v1/feed/posts", json={"text": "my science fair project"}, headers=auth(kid)).json()["status_id"]
     assert client.post(f"/v1/feed/posts/{sid}/discuss", headers=auth(kid)).status_code == 200
     client.post(f"/v1/feed/posts/{sid}/discuss", headers=auth(adult))  # self-join (may or may not be refused elsewhere)
-    dev = client.post("/v1/securemsg/devices", json={"suite": "openpgp", "openpgp_key": KEY}, headers=auth(kid))
-    assert dev.status_code == 200, dev.text
+    theirs, mine = Phone(client, kid).register(), Phone(client, adult).register()
     b = client.post("/v1/securemsg/bundles/query", json={"user_ids": [kid.id]}, headers=auth(adult)).json()
     assert kid.id not in b["users"]
-    r = client.post("/v1/securemsg/messages", json={"mode": "openpgp",
-                    "header": {"v": 1, "suite": "openpgp", "conv": "conv12345", "msg": "m1"},
-                    "ciphertext": "-----BEGIN PGP MESSAGE-----\nx\n-----END PGP MESSAGE-----",
-                    "deliveries": [{"device_id": dev.json()["device_id"]}]}, headers=auth(adult))
+    r = mine.send([theirs])
     assert r.status_code != 200  # before the fix: 200, an end-to-end message Agora cannot moderate
 
 
@@ -183,9 +178,10 @@ def test_secure_messages_between_connected_teen_and_adult_still_work(client, db,
     monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")  # AI rooms / secure messages are off at launch
     kid, adult = teen(make_user), make_user("Mentor")
     connect(client, kid, adult)
-    assert client.post("/v1/securemsg/devices", json={"suite": "openpgp", "openpgp_key": KEY}, headers=auth(kid)).status_code == 200
+    theirs, mine = Phone(client, kid).register(), Phone(client, adult).register()
     b = client.post("/v1/securemsg/bundles/query", json={"user_ids": [kid.id]}, headers=auth(adult)).json()
     assert kid.id in b["users"]
+    assert mine.send([theirs]).status_code == 200 and theirs.send([mine]).status_code == 200
 
 
 # ---------------------------------------------------------------- paper rooms
