@@ -62,7 +62,7 @@ def _candidates(db: Session, user_id: str, qvec: list[float], modality: set[str]
     where += [DataCard.organism.icontains(w, autoescape=True) for w in organism if w.isascii()]
     rows = nearest(db, DataCard, DataCard.vector, qvec, k=CANDIDATES, where=where)
     # whole words only: a filter of "a" or "mo" must not sweep up half the catalogue
-    rows = [(c, sim) for c, sim in rows if sim >= MIN_SIMILARITY
+    rows = [(c, sim) for c, sim in rows if round(sim, 6) >= MIN_SIMILARITY  # the database and Python differ in the last digits
             and modality <= _words(c.modality) and organism <= _words(c.organism)]
     ok = _answering(db, {c.group_id for c, _ in rows})
     return [(c, sim) for c, sim in rows if c.group_id in ok]
