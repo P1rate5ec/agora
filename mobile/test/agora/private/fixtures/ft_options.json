@@ -1,0 +1,32 @@
+{
+ "base_models": [],
+ "exam_available": true,
+ "gpus": [
+  "a100-80g",
+  "h100-80g",
+  "l40s"
+ ],
+ "licences": [
+  "own-work",
+  "cc-by-4.0",
+  "cc-by-nc-4.0",
+  "cc0",
+  "mit",
+  "apache-2.0",
+  "proprietary-licensed",
+  "other"
+ ],
+ "locations": [
+  "group_workspace",
+  "agora_managed"
+ ],
+ "methods": [
+  "lora",
+  "qlora",
+  "full"
+ ],
+ "ownership_available": true,
+ "payments_available": true,
+ "practice": true,
+ "upload_available": false
+}

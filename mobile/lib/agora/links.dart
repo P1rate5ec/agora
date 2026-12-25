@@ -8,6 +8,7 @@ import 'ai/rooms_screen.dart';
 import 'ai/skill_screen.dart';
 import 'ai/skills_screen.dart';
 import 'api/agora_models.dart';
+import 'features/private/links.dart';
 import 'notifications_merge.dart' show notificationSource;
 import 'push/push.dart' show AgoraTab;
 import 'screens/group_requests.dart';
@@ -43,6 +44,8 @@ AppLink? linkFor(AgoraNotification n) {
     return conversation == null ? const AppLink(tab: AgoraTab.chats) : AppLink(tab: AgoraTab.chats,
       conversationId: conversation, topic: _id(d['topic']), messageId: int.tryParse('${d['message_id']}'));
   }
+  final private = privateScreen(n.kind, d);
+  if (private != null) return AppLink(screen: private);
   final group = _id(d['group_id']);
   final prefix = n.kind.split('.').first;
   switch (n.kind) {
