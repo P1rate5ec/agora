@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Seed and time-travel helper for web/e2e/discovery.live.mjs. Throwaway LOCAL databases only.
 
-    discovery_seed.py seed <tag> [--reset] members, two groups, connections, imported works; prints JSON
+    discovery_seed.py seed <tag> [--reset] members, three groups, connections, imported works; prints JSON
     discovery_seed.py job <name> [days]   run one worker job now (e.g. raceradar.run_daily), or as if `days` later
     discovery_seed.py age <table> <days>  move a table's timestamps into the past, so "later" flows can run
 
@@ -26,13 +26,15 @@ PEOPLE = {  # key: (name, field, topics, methods)
     "eve": ("Eve Walk", "Ecology", ["carbon flux", "soil fungi"], ["isotope labelling", "modelling"]),
     "fay": ("Fay Walk", "Chemistry", ["soil chemistry", "carbon flux"], ["chromatography"]),
 }
-GROUPS = {"alpha": ("Root Lab", ["ada", "bea", "eve"]), "beta": ("Image Lab", ["cy", "dee", "fay"])}
+GROUPS = {"alpha": ("Root Lab", ["ada", "bea", "eve"]), "beta": ("Image Lab", ["cy", "dee", "fay"]),
+          "gamma": ("Soil Lab", ["eve"])}  # the third team the Near-Miss Exchange waits for
 LAB_ALUMNI = ("dee", "eve", "fay")  # each once wrote a paper with the same made-up lab head (Two-Way References)
 # Members who chose to show their research to everyone. By default topics and methods are for matches only.
 OPEN_PROFILE = {f: "public" for f in ("bio", "fields", "methods", "topics")}
 SHOWS_ALL = ("cy", "eve")
 CONNECTED = [("ada", "bea"), ("ada", "cy"), ("bea", "cy"), ("ada", "eve")]
-AGEABLE = ("users", "raceradar_fingerprints", "nearmiss_reports", "labrefs_invites", "labrefs_threads")
+AGEABLE = ("users", "raceradar_fingerprints", "nearmiss_reports", "labrefs_invites", "labrefs_threads",
+           "vault_recovery_requests")
 
 
 def orcid_id(n: int) -> str:

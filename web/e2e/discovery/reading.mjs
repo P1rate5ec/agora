@@ -113,5 +113,15 @@ export default {
       await h.go(bea, bea.url().replace(h.WEB, ""));
       await h.see(bea, /join the video call/i);
     });
+    await h.step("host cancels it; the member no longer sees it and is told", async () => {
+      await h.click(ada, /^cancel it$/i);
+      await h.click(ada, /^cancel the meeting$/i);
+      await h.gone(ada, /join the video call/i);
+      await h.go(bea, bea.url().replace(h.WEB, ""));
+      await h.see(bea, /no meeting planned yet/i);
+      await h.gone(bea, /join the video call/i);
+      await h.go(bea, "/notifications");
+      await h.see(bea, /cancel/i);
+    });
   },
 };

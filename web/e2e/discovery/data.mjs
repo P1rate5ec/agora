@@ -62,7 +62,7 @@ export default {
     await h.step("alerts start empty and say why", async () => {
       await openRadar(ada, "alpha", /^alerts$/i);
       await h.see(ada, /no alerts/i);
-      await h.see(ada, /preprint watch is not connected/i);
+      await h.see(ada, /new preprints are not being checked yet/i);
     });
     for (const [page, group] of labs) {
       await h.step(`${group} lab adds a draft that may be matched`, async () => {

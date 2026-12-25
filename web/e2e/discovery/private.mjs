@@ -1,8 +1,8 @@
 // The private ones: Two-Way References (three former members, k = 3), Idea Vault and Grant Shelf (both encrypted in
 // the browser).
-const PASS = "seven quiet meadow lanterns";
+export const PASS = "seven quiet meadow lanterns";
 
-async function setUpVault(h, page) {
+export async function setUpVault(h, page) {
   await h.fill(page, /^passphrase/i, PASS);
   await h.fill(page, /^repeat passphrase/i, PASS);
   await h.click(page, /set up my vault/i);
@@ -10,11 +10,11 @@ async function setUpVault(h, page) {
 }
 
 /** The key is locked again after every full page load. */
-async function unlock(h, page) {
+export async function unlock(h, page, pass = PASS) {
   const button = h.button(page, /^unlock$/i);
   await button.waitFor({ timeout: 15_000 }).catch(() => undefined);
   if (!(await button.count())) return;
-  await h.fill(page, /^passphrase$/i, PASS);
+  await h.fill(page, /^passphrase$/i, pass);
   await button.click();
   await h.see(page, /your vault key is unlocked/i, 60_000);
 }
@@ -170,6 +170,23 @@ export default {
       await h.click(eve, /i accept|accept|agree/i);
       await h.click(eve, /^read it$/i);
       await h.see(eve, "Aim one: follow carbon through fungal threads.", 40_000);
+    });
+    await h.step("borrower says thanks and gives it back", async () => {
+      await h.click(eve, /^say thanks$/i);
+      await eve.getByRole("textbox", { name: /thank-you note to the lender/i }).fill("Your aims page showed me how short it can be.");
+      await h.click(eve, /^send$/i);
+      await h.see(eve, /only the lender sees it/i);
+      await h.click(eve, /^return it$/i);
+      await h.click(eve, /^return it$/i);
+      await h.see(eve, /^returned\.?$/i);
+      await h.gone(eve, "Aim one: follow carbon through fungal threads.");
+      if (await h.button(eve, /^read it$/i).count()) throw new Error("a returned text can still be opened");
+    });
+    await h.step("lender reads the thanks, and no name", async () => {
+      await h.go(cy, "/grant-shelf?tab=requests");
+      await h.see(cy, "Your aims page showed me how short it can be.");
+      await h.see(cy, /returned/i);
+      await h.gone(cy, h.name("eve"));
     });
   },
 };

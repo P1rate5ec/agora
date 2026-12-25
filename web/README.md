@@ -252,10 +252,14 @@ contains `walk` (it is emptied before each width). Start, from the repository ro
 `AGORA_DEV_AUTH=1 AGORA_FEATURES_ENABLED=all AGORA_FLAG_GRANTSHELF=1 AGORA_FLAG_LABREFS=1`, `AGORA_DATABASE_URL`,
 `AGORA_PUBLIC_BASE_URL=http://localhost:8120`, `AGORA_CORS_ORIGINS=http://localhost:3120` and
 `AGORA_ANON_RATE_LIMIT_PER_MINUTE=0`: `(cd services && .venv/bin/alembic upgrade head)`, then
-`services/.venv/bin/python scripts/discovery_api.py 8120` (the API plus a paper index for the made-up DOIs), and in
+`services/.venv/bin/python scripts/discovery_api.py 8120` (the API plus a paper index for the made-up DOIs and a
+stand-in for the AI model that writes one Front Desk draft), and in
 `web/` `NEXT_PUBLIC_API_MOCK=0 NEXT_PUBLIC_DEV_AUTH=1 NEXT_PUBLIC_API_URL=http://localhost:8120 npx next dev --webpack -p 3120`.
 Run `AGORA_LIVE_WEB_URL=http://localhost:3120 AGORA_LIVE_API_URL=http://localhost:8120 node web/e2e/discovery.live.mjs`
 with the same `AGORA_DATABASE_URL` (`scripts/discovery_seed.py` seeds and runs worker jobs). It skips without those
-three variables, exits with the number of failed checks, takes about 15 minutes, and writes screenshots and
+three variables, exits with the number of failed checks, takes about 20 minutes, and writes screenshots and
 `results.json` to `AGORA_LIVE_WEB_SHOTS` (default `/tmp/agora-discovery`). `AGORA_DISCOVERY_FLOWS=missing,desk` and
-`AGORA_DISCOVERY_WIDTHS=phone` narrow a run.
+`AGORA_DISCOVERY_WIDTHS=phone` narrow a run. `more` (endings and invitations, three teams in Near-Miss) and `recovery`
+(vault recovery with trusted contacts, on a second browser) start from newly seeded members. `AGORA_DISCOVERY_THEME=dark`
+walks in dark mode; `AGORA_DISCOVERY_TEXT=200` doubles every letter for the checks and screenshots. The report lists
+sideways overflow, cut-off text, console errors and failed requests; "no vault key" and "no backup" (404) are expected.
