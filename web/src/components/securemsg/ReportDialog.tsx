@@ -10,7 +10,7 @@ import { Problem, useAction } from "./bits";
 const MAX_MESSAGES = 10;
 const MAX_CHARS = 1500;
 
-/** Staff cannot read secure messages, so the member picks exactly what to show them. Nothing is attached by default. */
+/** Staff have no copy they can read, so the member picks exactly what to show them. Nothing is attached by default. */
 export function ReportDialog({ device, thread, userId, onClose, onSent }: { device: SecureDevice; thread: string; userId: string; onClose: () => void; onSent: () => void }) {
   const [msgs, setMsgs] = useState<Loaded[]>([]);
   const [picked, setPicked] = useState<string[]>([]);
@@ -34,7 +34,7 @@ export function ReportDialog({ device, thread, userId, onClose, onSent }: { devi
   return (
     <BottomSheet open onClose={onClose} title={`Report ${name}`} width={560}>
       <form className="stack" onSubmit={submit} aria-label={`Report ${name}`}>
-        <p className="small">Agora cannot read this conversation. Staff see only what you tick here, and they will read it. {name} is not told.</p>
+        <p className="small">This conversation is encrypted, so staff see only what you tick here, and they will read it. {name} is not told.</p>
         <div className="field"><label htmlFor="sm-reason">Reason</label>
           <Select id="sm-reason" value={reason} onChange={(v) => setReason(v as ReportReason)} options={REPORT_REASONS.map((r) => ({ value: r, label: REASON_LABELS[r] ?? r }))} /></div>
         <div className="field"><label htmlFor="sm-note">What happened (optional)</label><textarea id="sm-note" rows={3} value={note} maxLength={MAX_CHARS} onChange={(e) => setNote(e.target.value)} /></div>

@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, require_member_human, require_recent_auth
@@ -19,7 +19,21 @@ from . import envelope, groups, pgpkeys, service
 router = APIRouter(prefix="/securemsg", tags=["securemsg"])
 DB = Annotated[Session, Depends(get_db)]
 Human = Annotated[Principal, Depends(require_member_human)]  # AI agents never hold E2E keys
-Id = Annotated[str, Field(min_length=1, max_length=64)]
+
+
+def _printable(value: str) -> str:
+    """Ids never hold control characters (the database refuses some of them)."""
+    if not value.isprintable():
+        raise ValueError("not a valid id")
+    return value
+
+
+def _without_nul(value: str) -> str:
+    return value.replace("\x00", "\ufffd")
+
+
+Id = Annotated[str, Field(min_length=1, max_length=64), AfterValidator(_printable)]
+PathId = Annotated[str, AfterValidator(_printable)]
 Proof = Annotated[str, Field(max_length=8000)] | dict[str, Annotated[str, Field(max_length=8000)]]
 
 
@@ -111,7 +125,7 @@ class MessageIn(Body):
 
 class FetchIn(DeviceRef):
     limit: int = Field(default=service.PAGE_ITEMS, ge=1, le=service.PAGE_ITEMS)
-    after: str | None = Field(default=None, max_length=300)
+    after: Annotated[str, AfterValidator(_printable)] | None = Field(default=None, max_length=300)
 
 
 class AckIn(DeviceRef):
@@ -120,15 +134,15 @@ class AckIn(DeviceRef):
 
 class ReportedMessage(Body):
     conv: Id
-    msg: str = Field(max_length=66)
+    msg: Annotated[str, Field(max_length=66), AfterValidator(_printable)]
     sent: int = Field(ge=0, le=2**53 - 1)
-    body: str = Field(max_length=20_000)
+    body: Annotated[str, Field(max_length=20_000), AfterValidator(_without_nul)]
 
 
 class ReportIn(Body):
     user_id: Id
     reason: Literal["spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other"]
-    note: str = Field(default="", max_length=2000)
+    note: Annotated[str, AfterValidator(_without_nul)] = Field(default="", max_length=2000)
     messages: list[ReportedMessage] = Field(default_factory=list, max_length=50)
 
 
@@ -197,25 +211,25 @@ def finish_recovery(body: DeviceRef, p: Human, db: DB) -> dict[str, Any]:
 
 
 @router.put("/devices/{device_id}/name")
-def rename_device(device_id: str, body: NameIn, p: Human, db: DB) -> dict[str, Any]:
+def rename_device(device_id: PathId, body: NameIn, p: Human, db: DB) -> dict[str, Any]:
     with _refusals():
         return service.own_view(service.rename(db, p.user_id, device_id, body.name))
 
 
 @router.put("/devices/{device_id}/key")
-def renew_key(device_id: str, body: KeyIn, p: Human, db: DB) -> dict[str, Any]:
+def renew_key(device_id: PathId, body: KeyIn, p: Human, db: DB) -> dict[str, Any]:
     with _refusals():
         return service.own_view(service.renew_key(db, p.user_id, device_id, body.openpgp_key))
 
 
 @router.put("/devices/{device_id}/prekey")
-def rotate_prekey(device_id: str, body: BundleIn, p: Human, db: DB) -> dict[str, Any]:
+def rotate_prekey(device_id: PathId, body: BundleIn, p: Human, db: DB) -> dict[str, Any]:
     with _refusals():
         return service.own_view(service.rotate_prekey(db, p.user_id, device_id, body.bundle))
 
 
 @router.delete("/devices/{device_id}")
-def revoke_device(device_id: str, p: Human, db: DB) -> dict[str, Any]:
+def revoke_device(device_id: PathId, p: Human, db: DB) -> dict[str, Any]:
     with _refusals():
         service.revoke_device(db, p.user_id, device_id)
     return {"revoked": device_id}

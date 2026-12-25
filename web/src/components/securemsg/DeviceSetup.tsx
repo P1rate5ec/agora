@@ -19,7 +19,7 @@ const old = () => import("@/lib/securemsg/localStore");
 
 export const MODE_LABELS: Record<Suite, string> = {
   openpgp: "Standard (OpenPGP)",
-  "agora-e2e/v1": "Post-quantum (preview)",
+  "agora-e2e/v1": "Hybrid (preview)",
 };
 type Ready = (d: SecureDevice, note?: string) => void;
 const EMPTY: Passphrase = { value: "", problem: "Choose a passphrase." };
