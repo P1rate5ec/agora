@@ -137,12 +137,13 @@ class _Recovery {
     var asked = 0;
     try {
       final backup = await vault.backup();
-      final at = backup?.updatedAt, changed = state.changedAt;
+      final holds = backup?.keyFingerprint, me = state.me;
       if (backup == null) {
         advice = ('There is no way back in yet', 'If you lose this phone, your vault is gone: Agora cannot open it for you.',
           'Set up a recovery key');
-      } else if (at != null && changed != null && at.isBefore(changed)) {
-        advice = ('Your recovery key is out of date', 'It was made for your earlier vault key and cannot bring this one back.',
+      } else if (holds != null && me != null && holds != vaultFingerprint(me.publicKeyB64)) {
+        // By key, not by date: a key that was restored is newer than its backup, and the backup still fits.
+        advice = ('Your recovery key is out of date', 'It was made for another vault key and cannot bring this one back.',
           'Make a new recovery key');
       }
     } on Object {

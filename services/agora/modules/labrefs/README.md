@@ -12,7 +12,7 @@ messages; without it only the ready-made questions exist. Both wait for legal re
    exists returns the existing page.
 2. **"I worked there"** (`evidence.py`) is checked by Agora: `coauthorship` (a verified import whose published author
    list names both iDs) or `orcid_employment` (a job record an *organisation* put in the member's ORCID record, naming
-   the institution and the lab). What a member merely claims never counts, nor does an institution's e-mail address.
+   the institution and the lab; not for a lab whose name any other could have, like "Department of Chemistry"). What a member merely claims never counts, nor does an institution's e-mail address.
    One refusal text for every reason. Checked again monthly. Former members can be asked unless they switch it off;
    current members only if they switch it on.
 3. **Asking**: not for people connected to the lab, accounts under 7 days, or twice within 90 days. The asker ticks that
@@ -34,7 +34,7 @@ Staff: `GET /admin/threads` (reported only) · `GET /admin/threads/{id}?reason=`
 ## api.py, job, events
 - `flag_enabled()`, `orcid_provider() -> "real"|"fake"`, `verified_labs_of(db, user_id)` (for that member only),
   `export_user_data`, `delete_user_data`.
-- Job `labrefs.tick`, hourly (`cleanup.py`): passes on what is due, checks evidence again, publishes the weekly yes/no,
+- Job `labrefs.tick`, hourly (`cleanup.py`): passes on what is due, closes what members left, checks evidence again, publishes the weekly yes/no,
   forgets conversations 30 days after they end (reported ones after 180) and inquiries after 90.
 - Publishes `labrefs.inquiry_opened {}`. Consumes `user.deleted`. One notification kind, `labrefs.update`.
 
@@ -47,15 +47,16 @@ research imports), otherwise a stand-in that finds nothing. Tests use a mock tra
 | --- | --- |
 | Few former members | At least 3 different people (by ORCID iD, so several accounts are one person) or nobody is asked |
 | Watching the pool | One yes/no per lab, recomputed weekly for everyone. Never a count, never live. If too few are left when somebody asks, nobody is asked and the asker sees an inquiry without answers |
-| Blocking people one by one | Changes who is asked, never what the asker sees |
+| Blocking people one by one, before or during | The asker's blocks change nothing at all: not who is asked, not what is passed on. Who has blocked the asker is not asked. Once somebody was asked, no block by either side changes anything, and the pages say so: to stop, end the conversation |
+| Order of messages | For the asker, a message stands where it was passed on, not where it was written |
 | When it happened | A yes is passed on at noon UTC 12 to 60 hours later; answers and messages in four daily rounds. The other side sees days, not times |
 | Linking to a known pen name or to an earlier answer | A fresh random name in every conversation; no badges |
 | Lock screens | One neutral text for both sides, no lab, no role |
 | The lab head asks | Refused when recognisable (iD, claim, joint paper); otherwise the 7 days, the 90 days, the "same institution" note and a warning before answering |
-| Leaving | Taking back and deleting the account look the same to the asker |
-| A block or ban in the middle | Nothing more is passed on; nobody is told |
+| Leaving | Ending, taking back and deleting the account take effect for the member at once; the asker sees it at noon UTC 12 to 60 hours later. Taking back and deleting look the same |
+| A ban in the middle | Nothing more is passed on; nobody is told |
 | Staff | See reported conversations only, by side, with a recorded reason, never who. "Bar this side" works without showing who it is |
 | Retaliation by report | The queue entry has no reporter and names only the side |
 
 **Not solved, and said to members before they start:** what somebody writes or how; an asker who knows everybody
-and guesses; somebody asking on the head's behalf; an operator with database access; a court order.
+and guesses; an asker who notices that a profile vanished in the days before a conversation closed; somebody asking on the head's behalf; an operator with database access; a court order.

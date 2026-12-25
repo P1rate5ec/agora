@@ -2,6 +2,7 @@
 import type { FormEvent } from "react";
 import Link from "next/link";
 import type { VaultKey } from "@/lib/api/vault";
+import { MIN_PASSPHRASE } from "@/lib/vault/crypto";
 import { fingerprint, formatFingerprint } from "@/lib/vault/fingerprint";
 
 type Submit = (e: FormEvent<HTMLFormElement>) => void;
@@ -43,13 +44,13 @@ export function CreateForm({ onSubmit, busy, registered, ack, onAck }: {
           protect it here: you type it each time you open the vault.</p>
       )}
       <div className="field">
-        <label htmlFor="vault-pass1">Passphrase (8+ characters)</label>
-        <input id="vault-pass1" name="pass1" type="password" minLength={8} required autoComplete="new-password" aria-describedby="vault-pass1-h" />
+        <label htmlFor="vault-pass1">Passphrase ({MIN_PASSPHRASE}+ characters)</label>
+        <input id="vault-pass1" name="pass1" type="password" minLength={MIN_PASSPHRASE} required autoComplete="new-password" aria-describedby="vault-pass1-h" />
         <span id="vault-pass1-h" className="hint">A few unrelated words are easy to remember and hard to guess. Agora cannot reset it.</span>
       </div>
       <div className="field">
         <label htmlFor="vault-pass2">Repeat passphrase</label>
-        <input id="vault-pass2" name="pass2" type="password" minLength={8} required autoComplete="new-password" />
+        <input id="vault-pass2" name="pass2" type="password" minLength={MIN_PASSPHRASE} required autoComplete="new-password" />
       </div>
       <div><button className="btn btn-primary" disabled={busy || (!!registered && !ack)}>{busy ? "Making your key…" : registered ? "Make a new key" : "Set up my vault"}</button></div>
     </form>

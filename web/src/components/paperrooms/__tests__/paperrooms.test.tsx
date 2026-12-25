@@ -67,6 +67,18 @@ describe("finding a paper and opening a room", () => {
 });
 
 describe("a room", () => {
+  it("never sends typed-in details to an AI model unless I switch it on", async () => {
+    const spy = vi.spyOn(paperrooms, "create").mockResolvedValue({ id: "r" } as never);
+    const user = userEvent.setup();
+    render(<OpenRoom />);
+    await user.click(screen.getByRole("button", { name: "The paper has no link" }));
+    await user.type(screen.getByLabelText(/^Title/), "Unpublished manuscript");
+    await user.click(screen.getByRole("button", { name: "Open a room" }));
+    expect(spy.mock.calls[0]![0]).toMatchObject({ ai_summary: false, details: { title: "Unpublished manuscript" } });
+    await user.click(screen.getByRole("switch", { name: /AI summary/ }));
+    await user.click(screen.getByRole("button", { name: "Open a room" }));
+    expect(spy.mock.calls[1]![0]).toMatchObject({ ai_summary: true });
+  });
   it("labels the AI summary, lets me hide it and put my own words in its place", async () => {
     const user = userEvent.setup();
     const { container } = render(<RoomPage id="pr_1" />);

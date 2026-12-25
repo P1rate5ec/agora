@@ -34,11 +34,15 @@ class RecipientKey {
 /// Safety number and verification for one contact's vault key. The number is computed here from my key and the key the
 /// server returned; the contact sees the same number on their device. Compare it by call or in person.
 class KeyCheck extends StatefulWidget {
-  const KeyCheck({super.key, required this.userId, required this.name, required this.myPublicKey, required this.onKey});
+  const KeyCheck({super.key, required this.userId, required this.name, required this.myPublicKey, required this.onKey,
+    this.recovery = false});
 
   final String userId;
   final String name;
   final String myPublicKey;
+
+  /// Choosing a trusted contact, who gets a piece of the recovery key instead of an entry.
+  final bool recovery;
 
   /// The key once it is known, null while it is not.
   final ValueChanged<RecipientKey?> onKey;
@@ -67,7 +71,8 @@ class _KeyCheckState extends State<KeyCheck> with VaultAction {
       info = await AgoraScope.of(context).features.vault.contactKey(widget.userId);
     } on Object catch (e) {
       missing = e is AgoraApiException && e.statusCode == 404
-        ? '${widget.name} has not set up their vault yet. Ask them to open the Idea Vault once, then share again.'
+        ? '${widget.name} has not set up their vault yet. Ask them to open the Idea Vault once, then '
+          '${widget.recovery ? 'come back, or choose someone else' : 'share again'}.'
         : "${widget.name}'s key could not be loaded.";
     }
     if (!mounted) return;
@@ -90,6 +95,7 @@ class _KeyCheckState extends State<KeyCheck> with VaultAction {
   @override
   Widget build(BuildContext context) {
     final name = widget.name;
+    final go = widget.recovery ? 'choose them' : 'share';
     if (_missing != null) {
       return VaultNote(_missing!, actions: [TextButton(onPressed: () {
         setState(() => _missing = null);
@@ -101,24 +107,24 @@ class _KeyCheckState extends State<KeyCheck> with VaultAction {
     final k = RecipientKey(info);
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (k.inconsistent) VaultNote(kind: VaultNoteKind.problem,
-        'The key Agora sent for $name does not match its reported fingerprint. Do not share; tell support.'),
+        'The key Agora sent for $name does not match its reported fingerprint. Do not $go; tell support.'),
       if (k.changed) VaultNote(kind: VaultNoteKind.problem, title: "$name's vault key changed since you checked it",
-        'Before you share, call them or meet and compare the safety number below. If they did not change their key, '
-        'do not share.')
+        'Before you $go, call them or meet and compare the safety number below. If they did not change their key, '
+        'do not $go.')
       else if (k.recent) VaultNote(kind: VaultNoteKind.warning,
         '$name changed their vault key ${info.changedAt == null ? 'recently' : 'on ${dayText(info.changedAt)}'}. '
-        'Compare the safety number with them before sharing.')
+        'Compare the safety number with them first.')
       else if (k.verified) ActionRow(title: Text("You checked $name's key"
         "${info.verifiedAt == null ? '' : ' on ${dayText(info.verifiedAt)}'}, and it has not changed."),
         actions: [TextButton(onPressed: busy ? null : _unverify, child: const Text('Forget this check'))])
-      else HelpText("You have not checked $name's key. For anything sensitive, compare the safety number first: it shows "
+      else HelpText("You have not checked $name's key. ${widget.recovery ? 'Compare' : 'For anything sensitive, compare'} the safety number first: it shows "
         'that nobody, not even Agora, put another key in between.'),
       // Open at once when there is a reason to compare.
       ExpansionTile(key: ValueKey(k.needsAck), initiallyExpanded: k.needsAck, title: Text('Safety number with $name'),
         children: [
           VaultCode(vaultSafetyNumber(widget.myPublicKey, k.publicKey), label: 'Safety number'),
           HelpText('Call $name or meet them, and read it to each other. $name sees the same number when choosing you under '
-            'Share. If the numbers differ, do not share. Do not send the number by message.'),
+            'Share. If the numbers differ, do not $go. Do not send the number by message.'),
           if (!k.verified) VaultButton('We compared it and it matches', busy: busy, primary: false,
             onPressed: k.inconsistent ? null : () => _verify(k.fingerprint)),
         ]),

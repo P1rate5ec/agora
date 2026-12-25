@@ -64,7 +64,7 @@ class _EntryProofScreenState extends State<EntryProofScreen> with VaultAction {
   }
 }
 
-/// Anyone can check content against a proof file; nothing leaves the phone.
+/// Anyone can check content against a proof file. The files stay here; the stamp's number and hash are looked up.
 class ProofCheckScreen extends StatefulWidget {
   const ProofCheckScreen({super.key});
 
@@ -76,10 +76,20 @@ class _ProofCheckScreenState extends State<ProofCheckScreen> with VaultAction {
   String? _proof;
   PickedVaultFile? _content;
   ProofResult? _result;
+  StampRecord? _record;
 
   Future<void> _check() => act(() async {
     _result = null;
+    _record = null;
+    final vault = AgoraScope.of(context).features.vault;
     final r = await checkProof(_proof!, await _content!.read());
+    if (r.content && r.ref != null) {
+      try {
+        _record = await vault.checkStamp(r.ref!);
+      } on Object {
+        // Said as "unverified".
+      }
+    }
     _result = r;
     return null;
   });
@@ -93,9 +103,18 @@ class _ProofCheckScreenState extends State<ProofCheckScreen> with VaultAction {
       return ('The content matches, but the time record in the file is damaged or missing, so it proves no time.',
         VaultNoteKind.problem);
     }
-    return ('It matches. The file says this content existed by ${whenText(r.at)}. ${r.outside
-      ? 'It also carries a confirmation from an outside time service, which an expert can check with standard tools.'
-      : "The time rests on Agora's own record; no outside time service has confirmed it."}', VaultNoteKind.info);
+    final record = _record;
+    if (record == null) {
+      return ("The content belongs to this file, but its date is unverified: Agora's record could not be asked just now. "
+        'Anyone can write a file like this with any date, so try again before you rely on it.', VaultNoteKind.warning);
+    }
+    if (!record.recorded) {
+      return ("The content belongs to this file, but Agora's record does not have this time stamp. Do not rely on its date: "
+        'the file was changed or made up.', VaultNoteKind.problem);
+    }
+    return ("It matches, and Agora's record confirms the time: this content existed by ${whenText(record.at)}. "
+      "${record.outside == 'complete' ? 'The record also has a confirmation from a time service that Agora does not run.'
+        : "No outside time service has confirmed it yet, so the time rests on Agora's own record."}", VaultNoteKind.info);
   }
 
   @override
@@ -105,7 +124,7 @@ class _ProofCheckScreenState extends State<ProofCheckScreen> with VaultAction {
       appBar: AppBar(title: const Text('Check a proof file')),
       body: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
         const HelpText('For a proof file you made, or one that someone gave you with the original content. '
-          'Both files stay on this phone.'),
+          "Both files stay on this phone; only the stamp's number and hash are looked up in Agora's record."),
         ActionRow(title: const Text('Proof file'), subtitle: Text(_proof == null ? 'Not chosen' : 'Chosen'), actions: [
           OutlinedButton(key: const Key('pick-proof'), onPressed: busy ? null : () => act(() async {
             final text = await pickTextFile();

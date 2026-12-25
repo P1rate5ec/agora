@@ -3,6 +3,7 @@ written messages. What the member writes is passed on later, in fixed rounds (ti
 from __future__ import annotations
 
 import re
+from datetime import datetime
 from typing import Any
 
 from sqlalchemy import delete, select
@@ -14,7 +15,7 @@ from agora.core.ids import utcnow
 from . import pool, service
 from .asking import get_inquiry, is_running
 from .models import Inquiry, Lab, Message, Thread
-from .timing import aware, next_round
+from .timing import aware, next_day, next_round
 
 SCALE_QUESTIONS = ("mentoring", "hours", "authorship_fairness", "funding_stability")
 JOIN_AGAIN = ("yes", "no", "unsure")
@@ -44,12 +45,19 @@ def thread_for(db: Session, user_id: str, thread_id: str, lock: bool = False) ->
     return t, role_in(t, user_id)
 
 
-def is_open(t: Thread) -> bool:
-    return t.status == "open" and aware(t.expires_at) >= utcnow()
+def is_open(t: Thread, role: str = "candidate") -> bool:
+    """For the member it is over as soon as they leave; for the asker a little later (member_left)."""
+    return t.status == "open" and aware(t.expires_at) >= utcnow() and (role == "candidate" or t.closing_at is None)
 
 
 def _day(dt: Any) -> str | None:
     return aware(dt).date().isoformat() if dt else None
+
+
+def _moment(m: Message, passed_on: bool) -> datetime:
+    """Where a message stands in the conversation. For the asker, a member's message stands where it was passed on:
+    between two of the asker's own messages it would tell when it was written."""
+    return aware(m.release_at if passed_on and m.release_at else m.created_at)
 
 
 def _message_view(m: Message, me: str, roles: dict[str, str], candidate_pid: str) -> dict[str, Any]:
@@ -70,16 +78,16 @@ def thread_view(db: Session, user_id: str, thread_id: str) -> dict[str, Any]:
     other = ({"role": "member", "pen_name": t.member_persona.get("pen_name", ""), "verified": CHECKED} if candidate
              else {"role": "candidate", **t.candidate_persona})
     roles = {t.candidate_pid: "candidate", t.member_pid: "member"}
-    msgs = db.execute(select(Message).where(Message.thread_id == t.id).order_by(Message.created_at, Message.id)).scalars()
-    seen = [m for m in msgs if m.author_pid == me or m.released]
+    seen = [m for m in db.execute(select(Message).where(Message.thread_id == t.id)).scalars() if m.author_pid == me or m.released]
+    seen.sort(key=lambda m: (_moment(m, candidate and m.author_pid == t.member_pid), aware(m.created_at), m.id))
     answers = (t.answers if t.answers_released or not candidate else None) or None
-    open_ = is_open(t)
+    open_ = is_open(t, role)
     return {"id": t.id, "lab": service.lab_view(lab) if lab else None, "you": {"pid": me, "role": role}, "counterpart": other,
             "your_name": (t.candidate_persona if candidate else t.member_persona).get("pen_name", ""),
             "title": f"{other['pen_name']} · {lab.name if lab else ''}", "questions": QUESTIONS, "answers": answers,
             "answers_editable": not candidate and open_ and not t.answers_released,
             "answers_passed_on": None if candidate else (_day(t.answers_release_at) if t.answers else None),
-            "taken_back": not t.member_id if candidate else False,
+            "taken_back": candidate and not t.member_id and t.closing_at is None,
             "free_text_open": bool(open_ and answers and t.answers_released and service.free_text_enabled()),
             "status": "open" if open_ else "closed", "ends_on": _day(t.expires_at), "disclaimer": DISCLAIMER,
             "messages": [_message_view(m, me, roles, t.candidate_pid) for m in seen]}
@@ -90,7 +98,7 @@ def my_threads(db: Session, user_id: str) -> list[dict[str, Any]]:
     rows = db.execute(select(Thread, Lab).join(Inquiry, Inquiry.id == Thread.inquiry_id).join(Lab, Lab.id == Inquiry.lab_id)
                       .where(Thread.member_id == user_id).order_by(Thread.created_at.desc()).limit(50)).all()
     return [{"id": t.id, "lab_name": lab.name, "title": f"{t.candidate_persona.get('pen_name', '')} · {lab.name}",
-             "status": "open" if is_open(t) else "closed", "answered": bool(t.answers), "ends_on": _day(t.expires_at)}
+             "status": "open" if is_open(t, "member") else "closed", "answered": bool(t.answers), "ends_on": _day(t.expires_at)}
             for t, lab in rows]
 
 
@@ -115,7 +123,7 @@ def submit_answers(db: Session, user_id: str, thread_id: str, answers: dict[str,
     t, role = thread_for(db, user_id, thread_id, lock=True)
     if role != "member":
         raise NotFound(service.NOT_FOUND)
-    if not is_open(t):
+    if not is_open(t, role):
         raise Conflict("This conversation has ended.")
     if t.answers_released:
         raise Conflict("Your answers have been passed on and can no longer be changed.")
@@ -138,12 +146,10 @@ def submit_answers(db: Session, user_id: str, thread_id: str, answers: dict[str,
 
 
 def post_message(db: Session, user_id: str, thread_id: str, body: str) -> dict[str, Any]:
-    from agora.modules.moderation import api as mod
-
     t, role = thread_for(db, user_id, thread_id, lock=True)
     if not service.free_text_enabled():
         raise Conflict("Written messages are not available yet. The ready-made questions are.")
-    if not is_open(t):
+    if not is_open(t, role):
         raise Conflict("This conversation has ended.")
     if not t.answers_released:
         raise Conflict("You can write once the ready-made questions have been answered and passed on.")
@@ -158,8 +164,9 @@ def post_message(db: Session, user_id: str, thread_id: str, body: str) -> dict[s
     if not service.rate_ok(db, user_id, "message", 30, 3600):
         raise Conflict("That was a lot of messages. Please wait a little.")
     now, candidate = utcnow(), role == "candidate"
-    # After a block or a ban nothing is passed on, and nobody is told: a visible stop would point at one person.
-    reaches = bool(t.member_id) and mod.may_reach(db, t.candidate_id, t.member_id) and not pool.barred_ids(db, [t.candidate_id, t.member_id])
+    # Nothing reaches a member who left or whose account was stopped, and the asker is not told: a visible stop would
+    # point at one person. Blocks change nothing here, for the same reason (pool.py).
+    reaches = t.closing_at is None and pool.may_continue(db, t.candidate_id, t.member_id)
     m = Message(thread_id=t.id, author_pid=t.candidate_pid if candidate else t.member_pid, body=body, created_at=now,
                 release_at=now if candidate else next_round(now), released=candidate and reaches)
     db.add(m)
@@ -174,21 +181,42 @@ def post_message(db: Session, user_id: str, thread_id: str, body: str) -> dict[s
 def end_thread(db: Session, user_id: str, thread_id: str, take_back: bool = False) -> None:
     """Either side can stop at any time. The person who answered can also take back everything they said."""
     t, role = thread_for(db, user_id, thread_id, lock=True)
-    t.status = "closed"
-    if take_back and role == "member":
-        detach_member(db, t)
+    if role == "member":
+        member_left(db, t, take_back)
+    else:
+        t.status = "closed"
     db.flush()
 
 
-def detach_member(db: Session, t: Thread) -> None:
-    """Take the member and their words out. Used for "take back" and for a deleted account alike, so the asker cannot
-    tell the two apart (an account that vanished the same day would be a clue)."""
-    if not t.released:
-        db.execute(delete(Message).where(Message.thread_id == t.id))
-        db.delete(t)
+def member_left(db: Session, t: Thread, take_back: bool) -> None:
+    """Over for the member at once: nothing more from them is passed on and nothing reaches them. The asker sees it at
+    noon one to three days later (timing.next_day), like a yes: a conversation that closes the hour a profile vanishes
+    or somebody was spoken to would point at one person. Used for ending, taking back and a deleted account alike, so
+    the last two look the same."""
+    if not t.released:  # the asker never knew about it
+        if take_back:
+            db.execute(delete(Message).where(Message.thread_id == t.id))
+            db.delete(t)
+        else:
+            t.status = "closed"
         return
-    db.execute(delete(Message).where(Message.thread_id == t.id, Message.author_pid == t.member_pid))
-    t.member_id, t.answers, t.status, t.answers_released = "", {}, "closed", False
+    db.execute(delete(Message).where(Message.thread_id == t.id, Message.author_pid == t.member_pid, Message.released.is_(False)))
+    if not t.answers_released:
+        t.answers, t.answers_release_at = {}, None
+    t.closing_take_back = t.closing_take_back or take_back
+    if t.closing_at is None:
+        t.closing_at = next_day(utcnow())
+    if take_back:
+        t.member_id = ""  # from now on nothing leads from the conversation to the person
+
+
+def finish_leaving(db: Session, t: Thread) -> None:
+    """The hourly job, once the wait is over."""
+    if t.closing_take_back:
+        db.execute(delete(Message).where(Message.thread_id == t.id, Message.author_pid == t.member_pid))
+        t.member_id, t.answers, t.answers_released = "", {}, False
+    t.status, t.closing_at = "closed", None
+    db.flush()
 
 
 REPORT_REASONS = ("spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor", "other")
@@ -207,7 +235,9 @@ def report_thread(db: Session, user_id: str, thread_id: str, reason: str, detail
     mod.system_report(db, "other", f"labrefs_thread:{t.id}", code if code in REPORT_REASONS else "other",
                       f"Two-Way References conversation, reported by {side}. {said}"[:2000])
     t.reported_at = utcnow()
-    if close:
+    if close and role == "member":
+        member_left(db, t, take_back=False)
+    elif close:
         t.status = "closed"
     db.flush()
     return {"reported": True}

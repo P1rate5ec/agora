@@ -74,10 +74,10 @@ class _World {
     'save key file': () => SaveKeyFileScreen(identity: me),
     'open key file': () => const OpenKeyFileScreen(title: 'Restore your vault key', action: 'Use this key', help: 'Choose the file.'),
     'recovery': () => VaultRecoveryScreen(keys: v.keys),
-    'recovery key': () => RecoveryKeyScreen(keys: v.keys, replacing: true),
+    'recovery key': () => RecoveryKeyScreen(keys: v.keys, replaces: StoredBackup.fromJson(obj(v.backup))),
     'restore': () => RestoreWithKeyScreen(keys: v.keys),
     'ask contacts': () => RecoveryRequestScreen(keys: v.keys),
-    'trusted contacts': () => TrustedContactsScreen(backup: StoredBackup.fromJson(obj(v.backup))),
+    'trusted contacts': () => TrustedContactsScreen(keys: v.keys, backup: StoredBackup.fromJson(obj(v.backup))),
     'approve': () => ApproveRecoveryScreen(keys: v.keys, request: IncomingRequest.fromJson(obj(v.incoming.single))),
   };
 

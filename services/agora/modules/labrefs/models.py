@@ -80,6 +80,9 @@ class Thread(Base, IdMixin, TimestampMixin):
     answers_release_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     answers_released: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # The member left: over for them at once, but the asker sees it only from `closing_at` on (conversations.member_left).
+    closing_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    closing_take_back: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class Message(Base, IdMixin):

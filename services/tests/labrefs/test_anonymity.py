@@ -7,7 +7,7 @@ from datetime import timedelta
 from agora.core.ids import utcnow
 from agora.core.models import EventLog
 from agora.modules.labrefs import pool
-from agora.modules.labrefs.models import Affiliation, Lab, Thread
+from agora.modules.labrefs.models import Affiliation, Barred, Lab, Thread
 from agora.modules.notifications.models import NotificationItem
 from tests.conftest import auth
 
@@ -87,12 +87,21 @@ def test_the_published_yes_or_no_does_not_move_when_somebody_leaves(w, db):  # n
 def test_blocks_are_no_oracle(w, db):  # noqa: F811
     from agora.modules.moderation import service as mod
 
-    for a in w.alums[:2]:
+    for a in w.alums[:3]:
         mod.block(db, w.asker.id, a.id)
     db.commit()
     assert _available(w)  # blocking people one by one to see when the lab closes shows nothing
+    w.ok(w.ask(), 201)  # nor does asking after blocking all but one: they are asked all the same
+    assert all(len(w.ok(w.get(a, "/inbox"))) == 1 for a in w.alums)
+
+
+def test_nobody_is_asked_by_somebody_they_blocked(w, db):  # noqa: F811
+    from agora.modules.moderation import service as mod
+
+    mod.block(db, w.alums[0].id, w.asker.id)
+    db.commit()
     w.ok(w.ask(), 201)
-    assert all(w.ok(w.get(a, "/inbox")) == [] for a in w.alums)
+    assert [len(w.ok(w.get(a, "/inbox"))) for a in w.alums] == [0, 1, 1, 1]
 
 
 def test_one_person_with_several_accounts_counts_once(w, db):  # noqa: F811
@@ -111,12 +120,46 @@ def test_banned_people_and_the_head_are_not_in_the_pool(w, db):  # noqa: F811
     assert set(pool.willing(db, db.get(Lab, w.lab["id"]))) == {a.id for a in w.alums[2:]}
 
 
-def test_a_block_in_the_middle_is_silent(w, db, monkeypatch):  # noqa: F811
+def test_blocking_the_right_person_changes_nothing(w, db, monkeypatch):  # noqa: F811
+    """While the ask, the yes, the answers or a message wait: a pause the asker can cause names who it is."""
     from agora.modules.moderation import service as mod
 
     monkeypatch.setenv("AGORA_LABREFS_FREE_TEXT", "1")
+    alum = w.alums[0]
+    inq = w.ok(w.ask(), 201)["id"]
+    mod.block(db, w.asker.id, alum.id)
+    db.commit()
+    tid = w.accept(alum)
+    w.ok(w.post(alum, f"/threads/{tid}/answers", ANSWERS))
+    w.later(days=3)
+    assert w.ok(w.get(w.asker, f"/inquiries/{inq}"))["threads"][0]["answered"]
+    w.ok(w.post(w.asker, f"/threads/{tid}/messages", {"body": "hello?"}), 201)
+    w.ok(w.post(alum, f"/threads/{tid}/messages", {"body": "reply"}), 201)
+    w.later(days=1)
+    assert [m["body"] for m in w.ok(w.get(alum, f"/threads/{tid}"))["messages"]] == ["hello?", "reply"]
+    assert [m["body"] for m in w.ok(w.get(w.asker, f"/threads/{tid}"))["messages"]] == ["hello?", "reply"]
+
+
+def test_the_order_of_messages_does_not_say_when_they_were_written(w, db, monkeypatch):  # noqa: F811
+    from agora.modules.labrefs.models import Message
+
+    monkeypatch.setenv("AGORA_LABREFS_FREE_TEXT", "1")
+    alum = w.alums[0]
     _, tid = w.talk()
-    mod.block(db, w.alums[0].id, w.asker.id)
+    w.ok(w.post(w.asker, f"/threads/{tid}/messages", {"body": "one"}), 201)
+    w.ok(w.post(alum, f"/threads/{tid}/messages", {"body": "written between"}), 201)
+    w.ok(w.post(w.asker, f"/threads/{tid}/messages", {"body": "two"}), 201)
+    w.later(days=1)
+    assert db.query(Message).filter_by(released=False).count() == 0
+    assert [m["body"] for m in w.ok(w.get(w.asker, f"/threads/{tid}"))["messages"]] == ["one", "two", "written between"]
+    assert [m["body"] for m in w.ok(w.get(alum, f"/threads/{tid}"))["messages"]] == ["one", "written between", "two"]
+
+
+def test_a_ban_in_the_middle_is_silent(w, db, monkeypatch):  # noqa: F811
+
+    monkeypatch.setenv("AGORA_LABREFS_FREE_TEXT", "1")
+    _, tid = w.talk()
+    db.add(Barred(user_id=w.asker.id))
     db.commit()
     w.ok(w.post(w.asker, f"/threads/{tid}/messages", {"body": "hello?"}), 201)  # nothing tells the asker
     assert w.ok(w.get(w.asker, f"/threads/{tid}"))["status"] == "open"
@@ -130,17 +173,44 @@ def test_taking_back_looks_like_a_deleted_account(w, db, make_user):  # noqa: F8
     from agora.core import events
 
     _, first = w.talk()
+    before = w.ok(w.get(w.asker, f"/threads/{first}"))
     w.ok(w.post(w.alums[0], f"/threads/{first}/end", {"take_back": True}))
+    assert w.get(w.alums[0], f"/threads/{first}").status_code == 404 and w.ok(w.get(w.alums[0], "/threads")) == []
+    assert w.ok(w.get(w.asker, f"/threads/{first}")) == before  # not at once: a profile may have vanished just now
+    w.later(hours=61)
     a = w.ok(w.get(w.asker, f"/threads/{first}"))
     asker2 = make_user("Second", created_at=utcnow() - timedelta(days=60))
     w.asker = asker2
     _, second = w.talk(w.alums[1])
     events.publish(db, "user.deleted", {"user_id": w.alums[1].id})
     db.commit()
+    assert w.ok(w.get(asker2, f"/threads/{second}"))["status"] == "open"
+    w.later(hours=61)
     b = w.ok(w.get(asker2, f"/threads/{second}"))
     vary = {"id", "you", "your_name", "title", "counterpart"}
     assert {k: v for k, v in a.items() if k not in vary} == {k: v for k, v in b.items() if k not in vary}
     assert a["taken_back"] and a["answers"] is None and a["status"] == "closed"
+
+
+def test_the_member_leaving_shows_later_and_nothing_more_is_passed_on(w, db, monkeypatch):  # noqa: F811
+    monkeypatch.setenv("AGORA_LABREFS_FREE_TEXT", "1")
+    alum = w.alums[0]
+    _, tid = w.talk()
+    w.ok(w.post(alum, f"/threads/{tid}/messages", {"body": "not yet passed on"}), 201)
+    w.ok(w.post(alum, f"/threads/{tid}/report", {"reason": "spam", "close": True}))
+    assert w.ok(w.get(alum, f"/threads/{tid}"))["status"] == w.ok(w.get(alum, "/threads"))[0]["status"] == "closed"
+    assert w.post(alum, f"/threads/{tid}/messages", {"body": "x"}).status_code == 409
+    assert w.ok(w.get(w.asker, f"/threads/{tid}"))["status"] == "open"
+    w.ok(w.post(w.asker, f"/threads/{tid}/messages", {"body": "still there?"}), 201)
+    w.later(hours=11)
+    seen = w.ok(w.get(w.asker, f"/threads/{tid}"))
+    assert seen["status"] == "open" and [m["body"] for m in seen["messages"]] == ["still there?"]
+    monkeypatch.setenv("AGORA_FLAG_LABREFS", "0")
+    w.later(hours=61)  # also while the feature is off
+    monkeypatch.setenv("AGORA_FLAG_LABREFS", "1")
+    seen = w.ok(w.get(w.asker, f"/threads/{tid}"))
+    assert seen["status"] == "closed" and seen["answers"] and not seen["taken_back"]
+    assert [m["body"] for m in w.ok(w.get(alum, f"/threads/{tid}"))["messages"]] == []
 
 
 def test_same_answer_for_missing_and_not_yours(w, db, make_user):  # noqa: F811

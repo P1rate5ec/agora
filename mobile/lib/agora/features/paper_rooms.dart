@@ -114,7 +114,7 @@ class _OpenRoomScreenState extends State<OpenRoomScreen> {
   PaperLookup? _found;
   bool _typing = false;
   bool _network = false;
-  bool _ai = true;
+  bool? _ai; // null: not chosen
 
   @override
   void dispose() {
@@ -156,7 +156,7 @@ class _OpenRoomScreenState extends State<OpenRoomScreen> {
       check: () => paper == null ? _typed.problem() : null,
       dirty: () => _typed.title.text.trim().isNotEmpty,
       run: () async => (await api.create(identifier: identifier.isEmpty ? null : identifier,
-        details: paper == null ? _typed.paper : null, network: _network, aiSummary: _ai)).id,
+        details: paper == null ? _typed.paper : null, network: _network, aiSummary: _ai ?? paper != null)).id,
       children: [
         if (found != null && found.openRooms.isNotEmpty) ...[
           const Text('People you know are already talking about it:'),
@@ -171,8 +171,10 @@ class _OpenRoomScreenState extends State<OpenRoomScreen> {
         TextButton(onPressed: () => setState(() { _found = null; _typing = false; }), child: const Text('Another paper')),
         const SectionTitle('Who can join'),
         RoomAudience(network: _network, onChanged: (v) => setState(() => _network = v)),
-        SwitchListTile(contentPadding: EdgeInsets.zero, value: _ai, title: const Text('AI summary'),
-          subtitle: const Text('Written from the abstract and always labelled as AI. Anyone can hide it.'),
+        SwitchListTile(contentPadding: EdgeInsets.zero, value: _ai ?? paper != null, title: const Text('AI summary'),
+          // Text somebody typed in may be unpublished: it goes to a model only when asked for.
+          subtitle: Text(paper == null ? 'Off, because what you type in may not be public. Switch it on to have the abstract '
+            'sent to an AI model.' : 'Written from the abstract and always labelled as AI. Anyone can hide it.'),
           onChanged: (v) => setState(() => _ai = v)),
       ]);
   }

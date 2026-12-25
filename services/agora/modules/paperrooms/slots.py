@@ -21,17 +21,18 @@ def zone_or_none(name: str | None) -> ZoneInfo | None:
         return None
 
 
-def add_interval(dt: datetime, cadence: str, zone: tzinfo = UTC) -> datetime:
-    """The next meeting time: the same clock time in `zone` one week, two weeks or one month later, in UTC. A clock
-    time that does not exist that day (spring change) becomes the hour after it."""
+def add_interval(dt: datetime, cadence: str, zone: tzinfo = UTC, times: int = 1) -> datetime:
+    """The same clock time in `zone` `times` weeks, fortnights or months later, in UTC. A clock time that does not exist
+    that day (spring change) becomes the hour after it; a 31st is the last day of a shorter month. Count from the first
+    meeting rather than from the last one, or the 31st stays the 28th after February."""
     local = aware(dt).astimezone(zone)
     if cadence == "weekly":
-        local += timedelta(days=7)
+        local += timedelta(days=7 * times)
     elif cadence == "biweekly":
-        local += timedelta(days=14)
+        local += timedelta(days=14 * times)
     else:
-        month = local.month % 12 + 1
-        year = local.year + (local.month == 12)
+        years, month0 = divmod(local.month - 1 + times, 12)
+        year, month = local.year + years, month0 + 1
         local = local.replace(year=year, month=month, day=min(local.day, calendar.monthrange(year, month)[1]))
     return local.astimezone(UTC)
 

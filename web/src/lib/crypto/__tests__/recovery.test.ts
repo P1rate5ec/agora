@@ -4,7 +4,7 @@ import { combine, defaultThreshold, gfInv, gfMul, split } from "../shamir";
 import {
   combineShares, decryptBackup, encryptBackup, formatRecoveryKey, generateRecoveryKey, identityFromBundle, keyCheck,
   loadTempIdentity, makeShareEnvelopes, newTempIdentity, parseRecoveryKey, readSharePayload, revealIdentity, rewrapShare,
-  safetyCode, clearTempIdentity, type RecoveryBundle,
+  saveTempIdentity,  safetyCode, clearTempIdentity, type RecoveryBundle,
 } from "../recovery";
 import { exportIdentity, generateIdentity, importIdentityRaw, unwrapKey, wrapKey, type Envelope } from "@/lib/vault/crypto";
 
@@ -109,7 +109,9 @@ describe("trusted contacts", () => {
     const contacts = await Promise.all([0, 1, 2, 3, 4].map(() => generateIdentity()));
     const envs = await makeShareEnvelopes(key, "u_ada", 3, contacts.map((c, i) => ({ id: `u_c${i}`, publicKeyB64: c.publicKeyB64 })));
     expect(JSON.stringify(envs)).not.toContain(toHex(key));
-    const temp = await newTempIdentity("u_ada");
+    const temp = await newTempIdentity();
+    expect(await loadTempIdentity("u_ada")).toBeNull(); // not kept before the request exists
+    await saveTempIdentity("u_ada", temp);
     expect(temp.privateKey.extractable).toBe(false);
     const stored = await loadTempIdentity("u_ada");
     expect(stored?.publicKeyB64).toBe(temp.publicKeyB64);

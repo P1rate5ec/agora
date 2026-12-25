@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../api/json_http.dart' show AgoraApiException;
 import '../auth/device_wipe.dart';
 import '../services.dart';
 import '../vault/vault_crypto.dart';
@@ -10,6 +11,8 @@ import '../widgets/loader.dart';
 
 const vaultReauthText = 'For your safety, replacing your vault key needs a fresh sign-in (within the last '
   '5 minutes). Sign in again, then the key is replaced.';
+
+const recoveryReauthText = 'For your safety, changing your recovery key needs a fresh sign-in. Sign in again, then it goes on here.';
 
 const differentMemberText = 'You signed in as a different member, so nothing was changed and you were signed out. '
   'Sign in again as the member who owns this vault.';
@@ -47,7 +50,7 @@ Future<VaultIdentity?> replaceVaultKeyFlow(BuildContext context, VaultKeys keys,
         showAgoraSnack(context, 'The sign-in was not fresh enough. Please try again.');
         return null;
       }
-      if (!await _signInAgain(context)) return null;
+      if (!await signInAgainFor(context, vaultReauthText)) return null;
       signedInAgain = true;
     } on Object catch (problem) {
       if (context.mounted) showAgoraError(context, problem, doing: 'replace the key');
@@ -74,11 +77,25 @@ Future<bool?> _askReplace(BuildContext context, VaultKeyExists e, String fp,
       FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Replace key')),
     ]));
 
+/// Runs [run]; when the server wants a sign-in within the last minutes first (401 `reauth_required`), asks for one and
+/// runs it once more. False when the member did not sign in again.
+Future<bool> withFreshSignIn(BuildContext context, String why, Future<void> Function() run) async {
+  try {
+    await run();
+    return true;
+  } on AgoraApiException catch (e) {
+    if (e.statusCode != 401 || e.code != 'reauth_required') rethrow;
+  }
+  if (!context.mounted || !await signInAgainFor(context, why)) return false;
+  await run();
+  return true;
+}
+
 /// True when the same member signed in again.
-Future<bool> _signInAgain(BuildContext context) async {
+Future<bool> signInAgainFor(BuildContext context, String why) async {
   final signIn = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
     title: const Text('Sign in again'),
-    content: const Text(vaultReauthText),
+    content: Text(why),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
       FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sign in again')),

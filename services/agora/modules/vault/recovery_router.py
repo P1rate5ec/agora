@@ -2,33 +2,43 @@
 an AI agent can never back up, recover, approve or cancel."""
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, require_member_human
+from agora.core.auth import Principal, is_recent_auth, reauth_detail, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import Conflict, Forbidden, NotFound
 
-from . import recovery
+from . import backups, recovery
+from .models import VaultBackup
 
 router = APIRouter()
+REAUTH_ACTION = "change your vault recovery key"
+ASK_WITHIN = timedelta(minutes=5)
+# Writing the new recovery key down takes a while: what the page checked a moment ago still counts when it saves.
+SAVE_WITHIN = timedelta(minutes=20)
 DB = Annotated[Session, Depends(get_db)]
 Member = Annotated[Principal, Depends(require_member_human)]
 
 
 class BackupIn(BaseModel):
     version: int = 1
-    ciphertext: str = Field(max_length=recovery.MAX_BACKUP_B64)
+    ciphertext: str = Field(max_length=backups.MAX_BACKUP_B64)
     nonce: str = Field(max_length=32)
     key_check: str = Field(max_length=64)
+    key_fingerprint: str | None = Field(default=None, pattern=r"^[0-9a-fA-F]{64}$")  # of the vault key inside
+    expected_key_check: str | None = Field(default=None, max_length=64)  # of the backup being replaced
 
 
 class ShareIn(BaseModel):
     contact_id: str = Field(max_length=64)
     envelope: dict[str, Any]
+    recipient_fingerprint: str = Field(min_length=64, max_length=64)  # of the key the piece was wrapped to
+    acknowledge_key_change: bool = False  # needed while the contact's key changed recently
 
 
 class ContactsIn(BaseModel):
@@ -47,7 +57,9 @@ class ApproveIn(BaseModel):
 def _call(fn, *args):
     try:
         return fn(*args)
-    except recovery.RecoveryConflict as exc:
+    except backups.SignInAgain as exc:
+        raise HTTPException(status_code=401, detail=reauth_detail(REAUTH_ACTION)) from exc
+    except (recovery.RecoveryConflict, backups.BackupConflict) as exc:
         raise Conflict(str(exc)) from exc
     except recovery.RateLimited as exc:
         raise HTTPException(status_code=429, detail=str(exc)) from exc
@@ -61,23 +73,44 @@ def _call(fn, *args):
 
 # ---------- recovery-key backup ----------
 
+def _view(db: Session, b: VaultBackup, p: Principal) -> dict:
+    """`can_change`: signed in recently enough to replace or delete it, so the page can ask before making a new key."""
+    return {**backups.backup_dict(db, b), "can_change": is_recent_auth(p, ASK_WITHIN)}
+
+
 @router.put("/keys/me/backup")
 def put_backup(body: BackupIn, p: Member, db: DB) -> dict:
-    b = _call(recovery.put_backup, db, p.user_id, body.ciphertext, body.nonce, body.key_check, body.version)
-    return recovery.backup_dict(b)
+    """The first backup, or a replacement: that one needs `expected_key_check` and a recent sign-in."""
+    b = _call(backups.put_backup, db, p.user_id, body.ciphertext, body.nonce, body.key_check, body.version,
+              body.key_fingerprint, body.expected_key_check, is_recent_auth(p, SAVE_WITHIN))
+    return _view(db, b, p)
 
 
 @router.get("/keys/me/backup")
 def get_backup(p: Member, db: DB) -> dict:
-    b = recovery.get_backup(db, p.user_id)
+    b = backups.get_backup(db, p.user_id)
     if b is None:
         raise NotFound("no backup")
-    return recovery.backup_dict(b)
+    return _view(db, b, p)
+
+
+def _recent(p: Principal) -> None:
+    if not is_recent_auth(p, ASK_WITHIN):
+        raise HTTPException(status_code=401, detail=reauth_detail(REAUTH_ACTION))
 
 
 @router.delete("/keys/me/backup")
 def delete_backup(p: Member, db: DB) -> dict:
-    return {"deleted": recovery.delete_backup(db, p.user_id)}
+    """Turns recovery off: also deletes backups of earlier vault keys and the trusted contacts."""
+    _recent(p)
+    return {"deleted": backups.delete_backup(db, p.user_id)}
+
+
+@router.delete("/keys/me/backup/previous")
+def delete_previous_backups(p: Member, db: DB) -> dict:
+    """Only the backups of earlier vault keys."""
+    _recent(p)
+    return {"deleted": backups.delete_previous(db, p.user_id)}
 
 
 # ---------- trusted contacts ----------

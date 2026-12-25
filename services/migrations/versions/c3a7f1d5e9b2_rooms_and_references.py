@@ -39,7 +39,7 @@ def _new_columns() -> dict[str, list[sa.Column]]:
         "labrefs_affiliations": [_when("verified_at")],
         "labrefs_inquiries": [_str("alias", 60, "")],
         "labrefs_threads": [_when("release_at"), _flag("released"), _when("answers_release_at"), _flag("answers_released"),
-                            _when("reported_at")],
+                            _when("reported_at"), _when("closing_at"), _flag("closing_take_back")],
         "labrefs_messages": [_when("release_at"), _flag("released")],
     }
 

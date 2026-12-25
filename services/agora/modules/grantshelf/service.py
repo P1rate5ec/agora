@@ -1,11 +1,18 @@
 """Grant Shelf: the lender's side (applications and their encrypted parts) and the search. Never decrypts: texts
-arrive encrypted from the lender's client. Loans are in loans.py."""
+arrive encrypted from the lender's client. Loans are in loans.py.
+
+Neither side may learn who the other is. A block is something each of them can switch on and off as often as they like,
+so nothing they can see may depend on one: not the search, not a request, not a running loan. Otherwise blocking people
+one by one shows who disappears. The one effect of a block is silent and for good: a request from somebody the lender
+has blocked never reaches the lender (`GrantLoan.held`)."""
 from __future__ import annotations
 
+import os
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import select
+from fastapi import HTTPException
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, defer
 
 from agora.core.errors import BadRequest, NotFound
@@ -19,7 +26,10 @@ PARTS = ("full_text", "aims_page", "reviewer_summary")
 SCOPES = ("everyone", "connections", "field", "career_stage")
 MAX_APPLICATIONS = 100  # active, per lender
 COMMIT_V2 = "hmac-sha256-salted/v2"
-SEARCH_SCAN = 400
+MAX_SHELF_B64 = 100_000_000  # per lender, all ciphertext together
+APPLICATIONS_PER_DAY = 40
+UPLOADS_PER_DAY = 100
+SEARCH_STEP, SEARCH_SCAN = 200, 10_000
 SEARCH_PAGE = 50
 
 REDACTION_CHECKLIST = [
@@ -44,6 +54,11 @@ def aware(dt: datetime | None) -> datetime | None:
     return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
+def flag_enabled() -> bool:
+    """Ships OFF until funder-confidentiality legal review (docs/NEEDS_HUMAN.md)."""
+    return os.environ.get("AGORA_FLAG_GRANTSHELF", "0") == "1"
+
+
 def lazy(mod: str) -> Any | None:
     """Another module's api, or None when it is missing."""
     try:
@@ -59,10 +74,23 @@ def vault() -> Any:
     return api
 
 
-def may_reach(db: Session, a: str, b: str) -> bool:
-    """The shared contact rule, checked when asking, approving and at every opening. Fails closed."""
+def accounts_ok(db: Session, a: str, b: str) -> bool:
+    """The shared contact rule without its block part (see the top of this file): both accounts are active and past the
+    age check, and the rule for younger members holds. Fails closed."""
     mod = lazy("moderation")
-    return bool(mod) and not mod.is_blocked(db, a, b) and bool(mod.may_reach(db, a, b))
+    return bool(mod) and mod.reachable_ids(db, [a, b]) == {a, b} and bool(mod.teen_pair_allowed(db, a, b))
+
+
+def has_blocked(db: Session, lender_id: str, borrower_id: str) -> bool:
+    mod = lazy("moderation")
+    return mod is None or lender_id in mod.blocked_by(db, borrower_id)
+
+
+def limit(db: Session, user_id: str, action: str, n: int) -> None:
+    """Counts the attempt; the same member's attempts run one after another, so the checks that follow hold."""
+    mod = lazy("moderation")
+    if mod is None or not mod.allow_action(db, user_id, f"grantshelf.{action}", n, 86_400):
+        raise HTTPException(status_code=429, detail="you have done this many times today; try again tomorrow")
 
 
 def connected(db: Session, a: str, b: str) -> bool:
@@ -108,6 +136,7 @@ def create_application(db: Session, lender_id: str, d: dict) -> GrantApplication
     check_year(d["year"])
     audience = check_audience(d.get("audience") or {})
     check_public_text(d["funder"], d["scheme"], d["field"], d.get("score_band"))
+    limit(db, lender_id, "application", APPLICATIONS_PER_DAY)
     if lender_count(db, lender_id) >= MAX_APPLICATIONS:
         raise ValueError("your shelf is full: withdraw an application first")
     app = GrantApplication(lender_id=lender_id, funder=d["funder"], scheme=d["scheme"], year=d["year"], field=d["field"],
@@ -153,7 +182,13 @@ def put_doc(db: Session, app: GrantApplication, part: str, d: dict) -> GrantDoc:
     v = vault()
     sha = v.check_sealed_content(d["ciphertext"], d["nonce"], d["owner_wrapped_key"], d["sha256"],
                                  d.get("encrypted_meta"), BLOB)
+    limit(db, app.lender_id, "upload", UPLOADS_PER_DAY)
     doc = get_doc(db, app.id, part)
+    used = db.execute(select(func.coalesce(func.sum(func.length(GrantDoc.ciphertext)), 0)).where(
+        GrantDoc.application_id.in_(select(GrantApplication.id).where(GrantApplication.lender_id == app.lender_id)),
+        GrantDoc.id != (doc.id if doc else ""))).scalar_one()
+    if used + len(d["ciphertext"]) > MAX_SHELF_B64:
+        raise ValueError("your shelf has no room for this: withdraw an application or remove a part first")
     if doc is None:
         doc = GrantDoc(application_id=app.id, part=part)
         db.add(doc)
@@ -234,7 +269,7 @@ def borrower_profile(db: Session, user_id: str) -> dict | None:
 
 
 def eligible(db: Session, a: GrantApplication, borrower_id: str) -> bool:
-    if a.status != "active" or a.lender_id == borrower_id or not may_reach(db, a.lender_id, borrower_id):
+    if a.status != "active" or a.lender_id == borrower_id or not accounts_ok(db, a.lender_id, borrower_id):
         return False
     profile = borrower_profile(db, borrower_id)
     return bool(profile) and _in_audience(a, profile, connected(db, a.lender_id, borrower_id))  # type: ignore[arg-type]
@@ -256,18 +291,20 @@ def search(db: Session, borrower_id: str, funder: str = "", scheme: str = "", fi
     linked: dict[str, bool] = {}
     found: list[GrantApplication] = []
     # ordered by facts anyone sees, never by when it was put on the shelf
-    for a in db.execute(q.order_by(GrantApplication.year.desc(), GrantApplication.funder, GrantApplication.id)
-                        .limit(SEARCH_SCAN)).scalars():
-        needs_link = (a.audience or {}).get("scope") == "connections"
-        if needs_link and a.lender_id not in linked:
-            linked[a.lender_id] = connected(db, a.lender_id, borrower_id)
-        if not _in_audience(a, profile, linked.get(a.lender_id, False)):
-            continue
-        if a.lender_id not in reach:
-            reach[a.lender_id] = may_reach(db, a.lender_id, borrower_id)
-        if reach[a.lender_id]:
-            found.append(a)
-            if len(found) == SEARCH_PAGE:
-                break
+    q = q.order_by(GrantApplication.year.desc(), GrantApplication.funder, GrantApplication.id)
+    for start in range(0, SEARCH_SCAN, SEARCH_STEP):  # in steps: what this member may not see must not use up the page
+        rows = db.execute(q.offset(start).limit(SEARCH_STEP)).scalars().all()
+        for a in rows:
+            if (a.audience or {}).get("scope") == "connections" and a.lender_id not in linked:
+                linked[a.lender_id] = connected(db, a.lender_id, borrower_id)
+            if not _in_audience(a, profile, linked.get(a.lender_id, False)):
+                continue
+            if a.lender_id not in reach:
+                reach[a.lender_id] = accounts_ok(db, a.lender_id, borrower_id)
+            if reach[a.lender_id]:
+                found.append(a)
+        if len(found) >= SEARCH_PAGE or len(rows) < SEARCH_STEP:
+            break
+    del found[SEARCH_PAGE:]
     offers = parts_for(db, [a.id for a in found])
     return [app_meta(db, a, offers=offers.get(a.id, [])) for a in found]

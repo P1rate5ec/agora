@@ -44,7 +44,7 @@ export function VaultRecoverySection({ iterations }: { iterations?: number } = {
   return (
     <section id="vault-recovery" className="card stack" aria-labelledby="vault-recovery-h">
       <h2 id="vault-recovery-h" className="gh"><Glyph k="key" />Vault recovery</h2>
-      <p className="small muted">Your vault is encrypted on your device (not independently reviewed yet), so Agora cannot open it or reset your passphrase. Set up a way
+      <p className="small muted">Your vault is encrypted on your device (not independently reviewed yet), so what Agora stores cannot be opened without your key, and nobody can reset your passphrase. Set up a way
         back in before you need it.</p>
       {foreignRequest && (
         <p role="alert" className="alert alert-error">A vault recovery request for your account is open. If you did not start it,
@@ -57,7 +57,7 @@ export function VaultRecoverySection({ iterations }: { iterations?: number } = {
           <RecoveryKeySetup userId={userId} memberId={memberId} backup={backup}
             onChange={(b, key) => { setBackup(b); setFreshKey(key ?? null); }} />
           <h3>Trusted contacts (optional)</h3>
-          <TrustedContacts backup={backup} recoveryKey={freshKey} memberId={memberId} />
+          <TrustedContacts backup={backup} recoveryKey={freshKey} userId={userId} memberId={memberId} />
           <h3>Lost your device?</h3>
           <RecoveryRestore userId={userId} memberId={memberId} iterations={iterations} />
         </>

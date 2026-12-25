@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from fastapi import HTTPException
-from sqlalchemy import func, select
+from sqlalchemy import String, cast, func, select, update
 from sqlalchemy.orm import Session
 
 from agora.core import events
@@ -57,25 +56,34 @@ def request_loan(db: Session, app_id: str, borrower_id: str, part: str, message:
             raise Conflict("you already have a request or loan for this")
         if state_of(x) == "active":  # locked to a key they no longer have: this request replaces it
             x.status, x.wrapped_key = "returned", None
-    mod = service.lazy("moderation")
-    if mod is None or not mod.allow_action(db, borrower_id, "grantshelf.request", REQUESTS_PER_DAY, 86_400):
-        raise HTTPException(status_code=429, detail="too many loan requests today")
-    loan = GrantLoan(application_id=a.id, lender_id=a.lender_id, borrower_id=borrower_id, part=part, message=message)
+    service.limit(db, borrower_id, "request", REQUESTS_PER_DAY)
+    loan = GrantLoan(application_id=a.id, lender_id=a.lender_id, borrower_id=borrower_id, part=part, message=message,
+                     held=service.has_blocked(db, a.lender_id, borrower_id), borrower_card=_card(db, borrower_id, a.lender_id))
     db.add(loan)
     db.flush()
+    if loan.held:  # to the borrower it looks like any request nobody has answered yet
+        return loan
     notify(db, a.lender_id, "grantshelf.request", "Someone asked to borrow your application",
            "Open the Grant Shelf to answer.", {"loan_id": loan.id, "link": LEND_LINK})
     events.publish(db, "grantshelf.requested", {"loan_id": loan.id, "application_id": a.id})
     return loan
 
 
-def _borrower_card(db: Session, borrower_id: str, lender_id: str) -> dict:
-    """Pen name, and the fields and career stage the borrower lets this member see. Never the account id or name."""
+def _card(db: Session, borrower_id: str, lender_id: str) -> dict:
+    """The fields and career stage the borrower lets this member see, as they were when asking: looked up again later,
+    they would vanish the moment the lender blocks the right person."""
     prof = service.lazy("profile")
-    persona = prof.persona_for(db, borrower_id) if prof else None
     seen = (prof.visible_profile(db, borrower_id, lender_id) if prof else None) or {}
+    return {"fields": seen.get("fields") or [], "career_stage": seen.get("career_stage")}
+
+
+def _borrower(db: Session, loan: GrantLoan) -> dict:
+    """Pen name, fields and career stage. Never the account id or name."""
+    prof = service.lazy("profile")
+    persona = prof.persona_for(db, loan.borrower_id) if prof else None
+    card = loan.borrower_card or {}
     return {"pen_name": persona["pen_name"] if persona else None, "badges": persona["badges"] if persona else [],
-            "fields": seen.get("fields") or [], "career_stage": seen.get("career_stage")}
+            "fields": card.get("fields") or [], "career_stage": card.get("career_stage")}
 
 
 def loan_dict(db: Session, loan: GrantLoan, viewer: str) -> dict:
@@ -90,13 +98,16 @@ def loan_dict(db: Session, loan: GrantLoan, viewer: str) -> dict:
         return {**d, "terms": TERMS}
     views, last = db.execute(select(func.count(), func.max(GrantAccess.at))
                              .where(GrantAccess.loan_id == loan.id, GrantAccess.action == "view")).one()
-    return {**d, "borrower": _borrower_card(db, loan.borrower_id, loan.lender_id), "thanks_note": loan.thanks_note,
+    return {**d, "borrower": _borrower(db, loan), "thanks_note": loan.thanks_note,
             "views": views, "last_viewed_at": aware(last).isoformat() if last else None}  # type: ignore[union-attr]
 
 
 def listing(db: Session, user_id: str, role: str) -> list[dict]:
     col = GrantLoan.lender_id if role == "lender" else GrantLoan.borrower_id
-    rows = db.execute(select(GrantLoan).where(col == user_id).order_by(GrantLoan.created_at.desc()).limit(LIST_LIMIT)).scalars()
+    q = select(GrantLoan).where(col == user_id)
+    if role == "lender":
+        q = q.where(GrantLoan.held.is_(False))
+    rows = db.execute(q.order_by(GrantLoan.created_at.desc()).limit(LIST_LIMIT)).scalars()
     return [loan_dict(db, x, user_id) for x in rows]
 
 
@@ -104,8 +115,6 @@ def borrower_key(db: Session, loan: GrantLoan) -> dict:
     """Only while the lender is deciding. The fingerprint is for display; clients compute their own from the key."""
     if loan.status != "requested":
         raise Conflict("request is not pending")
-    if not service.may_reach(db, loan.lender_id, loan.borrower_id):
-        raise Conflict("this member is no longer available")
     k = service.vault().key_info(db, loan.borrower_id)
     if k is None:
         raise Conflict("borrower has not registered a vault key")
@@ -119,8 +128,9 @@ def approve(db: Session, loan: GrantLoan, wrapped_key: dict, hours: int, fingerp
     v = service.vault()
     v.check_envelope(wrapped_key)
     a = db.get(GrantApplication, loan.application_id)
-    if a is None or not service.eligible(db, a, loan.borrower_id):
-        raise Conflict("this member can no longer borrow this application")
+    if a is None or a.status != "active":
+        raise Conflict("this application is no longer on the shelf")
+    # nothing about the borrower is checked again: a refusal after blocking or disconnecting somebody would name them
     doc = service.get_doc(db, a.id, loan.part)
     if doc is None or (doc_sha256 and doc_sha256.lower() != doc.sha256):
         raise Conflict("this part changed meanwhile; reload and approve again")
@@ -138,9 +148,8 @@ def decline(db: Session, loan: GrantLoan) -> None:
         raise Conflict("request is not pending")
     loan.status = "declined"
     db.flush()
-    if service.may_reach(db, loan.lender_id, loan.borrower_id):
-        notify(db, loan.borrower_id, "grantshelf.declined", "Your loan request was declined",
-               "The lender chose not to lend it this time.", {"loan_id": loan.id, "link": BORROW_LINK})
+    notify(db, loan.borrower_id, "grantshelf.declined", "Your loan request was declined",
+           "The lender chose not to lend it this time.", {"loan_id": loan.id, "link": BORROW_LINK})
 
 
 def _end(db: Session, loan: GrantLoan, status: str) -> None:
@@ -174,18 +183,18 @@ def end_for_part(db: Session, app_id: str, part: str, requests_too: bool = False
             continue
         was = state_of(loan)
         _end(db, loan, "revoked")
-        if tell and was in ("requested", "active") and service.may_reach(db, loan.lender_id, loan.borrower_id):
+        if tell and was in ("requested", "active"):
             notify(db, loan.borrower_id, "grantshelf.ended", "An application you borrowed or asked for changed",
                    "The lender replaced it or took it off the shelf.", {"loan_id": loan.id, "link": BORROW_LINK})
 
 
-def end_between(db: Session, a: str, b: str) -> None:
-    """A block ends requests and loans between two people for good."""
-    for loan in db.execute(select(GrantLoan).where(
-            GrantLoan.status.in_(("requested", "approved")),
-            ((GrantLoan.lender_id == a) & (GrantLoan.borrower_id == b))
-            | ((GrantLoan.lender_id == b) & (GrantLoan.borrower_id == a)))).scalars().all():
-        _end(db, loan, "revoked")
+def forget_expired_keys(db: Session) -> int:
+    """Job: the text's key, wrapped to the borrower, is of no use once a loan ran out, so it is not kept."""
+    if not service.flag_enabled():
+        return 0
+    done = db.execute(update(GrantLoan).where(GrantLoan.expires_at <= utcnow(), cast(GrantLoan.wrapped_key, String) != "null")
+                      .values(wrapped_key=None).execution_options(synchronize_session=False))
+    return done.rowcount  # type: ignore[attr-defined]
 
 
 def accept_terms(db: Session, loan: GrantLoan) -> None:
@@ -200,20 +209,14 @@ def log(db: Session, loan_id: str, user_id: str, action: str) -> None:
     db.flush()
 
 
-def _still_allowed(db: Session, loan: GrantLoan) -> bool:
-    if not service.may_reach(db, loan.lender_id, loan.borrower_id):
-        return False
-    a = db.get(GrantApplication, loan.application_id)
-    only_connections = a is not None and (a.audience or {}).get("scope") == "connections"
-    return a is not None and (not only_connections or service.connected(db, loan.lender_id, loan.borrower_id))
-
-
 def open_loan(db: Session, loan: GrantLoan) -> dict:
     """The ciphertext and the borrower's wrapped key. Every delivery and every refusal is logged for the lender."""
     state = state_of(loan)
-    if state == "active" and not _still_allowed(db, loan):
+    if state == "active" and not service.accounts_ok(db, loan.lender_id, loan.borrower_id):
         state = "unavailable"
     if state != "active":
+        if state == "expired":
+            loan.wrapped_key = None
         log(db, loan.id, loan.borrower_id, f"denied_{state}")
         raise PermissionError(f"loan is {state}")
     if not loan.terms_accepted_at:
@@ -245,7 +248,7 @@ def thank(db: Session, loan: GrantLoan, text: str) -> None:
         raise Conflict("open the loan first")
     if loan.thanked:
         raise Conflict("you already said thanks")
-    if not service.may_reach(db, loan.lender_id, loan.borrower_id):
+    if not service.accounts_ok(db, loan.lender_id, loan.borrower_id):
         raise Conflict("this member is no longer available")
     service.check_public_text(text)
     loan.thanked, loan.thanks_note = True, text.strip()

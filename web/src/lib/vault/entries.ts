@@ -2,6 +2,7 @@
  * Vault content on this device: titles, notes and files, the sealed-value check, and proof files. Everything here works
  * on plaintext in the browser; nothing in this file talks to the server. Also used by the Grant Shelf.
  */
+import type { StampRef } from "@/lib/api/vault";
 import { b64d, b64e, COMMIT_LEGACY, COMMIT_V2, commitSalt, decryptBytes, decryptMeta, sha256Hex, verifyCommitment } from "./crypto";
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -92,11 +93,16 @@ export function makeProof(c: Pick<SealedContent, "sha256" | "commit_alg">, salt:
     value: { alg: c.commit_alg ?? COMMIT_LEGACY, sha256: c.sha256, salt: salt ? b64e(salt) : null } };
 }
 
-export interface ProofResult { content: boolean; stamp: boolean; at: string | null; outside: boolean }
+export interface ProofResult {
+  content: boolean;
+  /** The time record in the file fits the value and itself. NOT that it is true: anybody can write such a file for any date. */
+  stamp: boolean;
+  /** What to ask Agora's record about (`vault.checkProof`), the only thing that vouches for the date. */
+  ref: StampRef | null;
+}
 interface SealProof { method?: string; status?: string; data?: Record<string, unknown> }
 
-/** Check content against a proof file, here on the device. `stamp`: the time record commits to exactly this value;
- * `outside`: a time service that Agora does not run has confirmed it too (its signature is not checked here). */
+/** Check content against a proof file, here on the device: does it belong to this content, and does it fit itself? */
 export async function checkProof(text: string, content: Uint8Array): Promise<ProofResult> {
   let p: ProofFile;
   try { p = JSON.parse(text) as ProofFile; } catch { throw new Error("That is not a proof file"); }
@@ -109,7 +115,6 @@ export async function checkProof(text: string, content: Uint8Array): Promise<Pro
   const stamp = d.sha256 === p.value.sha256 && d.entry_hash === (await sha256Hex(new TextEncoder().encode(line)));
   return {
     content: await verifyCommitment(p.value.sha256, content, salt, p.value.alg === COMMIT_V2 ? COMMIT_V2 : COMMIT_LEGACY),
-    stamp, at: stamp && typeof d.at === "string" ? d.at : null,
-    outside: proofs.some((x) => x.method !== "local_chain" && x.status === "complete"),
+    stamp, ref: stamp ? { seal_id: String(d.seal_id), sha256: String(d.sha256), at: String(d.at), entry_hash: String(d.entry_hash) } : null,
   };
 }

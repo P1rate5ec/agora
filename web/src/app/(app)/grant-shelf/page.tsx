@@ -28,7 +28,7 @@ export default function GrantShelfPage() {
   return (
     <>
       <PageHeader title="Grant Shelf" subtitle="Borrow real grant applications, funded or not, and lend your own." actions={<PreviewTag />} />
-      <Notices items={["Encrypted on your device; not independently reviewed yet. Agora stores texts it cannot read."]} />
+      <Notices items={["Encrypted on your device; not independently reviewed yet. Agora stores the texts locked. This relies on this app being genuine: its code comes from Agora's servers each time you open it."]} />
       <Tabs base="gshelf" label="Grant Shelf" value={tab} onChange={setChosen} items={[{ id: "search", label: "Search" }, { id: "borrowed", label: "Borrowed" }, { id: "shelf", label: "My shelf" },
         { id: "requests", label: "Requests", count: waiting.data }]} />
       <TabPanel base="gshelf" id={tab}>

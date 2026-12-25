@@ -17,7 +17,8 @@ def export_user_data(db: Session, user_id: str) -> dict:
     not named: neither side is told who the other is."""
     apps = db.execute(select(GrantApplication).where(GrantApplication.lender_id == user_id)).scalars().all()
     docs = db.execute(select(GrantDoc).where(GrantDoc.application_id.in_([a.id for a in apps]))).scalars().all() if apps else []
-    mine = db.execute(select(GrantLoan).where(or_(GrantLoan.lender_id == user_id, GrantLoan.borrower_id == user_id))).scalars().all()
+    mine = db.execute(select(GrantLoan).where(or_(
+        (GrantLoan.lender_id == user_id) & GrantLoan.held.is_(False), GrantLoan.borrower_id == user_id))).scalars().all()
     log = db.execute(select(GrantAccess).where(GrantAccess.user_id == user_id)).scalars().all()
 
     def loan(x: GrantLoan) -> dict:
@@ -25,7 +26,8 @@ def export_user_data(db: Session, user_id: str) -> dict:
              "requested_at": x.created_at.isoformat()}
         if x.lender_id == user_id:
             return {**d, "role": "lender", "message_received": x.message, "thanks_received": x.thanks_note}
-        return {**d, "role": "borrower", "my_message": x.message, "my_thanks": x.thanks_note, "wrapped_key": x.wrapped_key}
+        return {**d, "role": "borrower", "my_message": x.message, "my_thanks": x.thanks_note,
+                "wrapped_key": x.wrapped_key if loans.state_of(x) == "active" else None}
 
     return {"applications": [service.app_meta(db, a, own=True) for a in apps],
             "documents": [{"application_id": d.application_id, "part": d.part, "ciphertext": d.ciphertext, "nonce": d.nonce,
@@ -60,3 +62,6 @@ def outcomes(db: Session, days: int = 30) -> dict[str, int]:
             "loans_read": int(db.execute(select(func.count(GrantAccess.loan_id.distinct())).where(
                 GrantAccess.at >= since, GrantAccess.action == "view")).scalar_one()),
             "thanks_sent": n(GrantLoan.created_at >= since, GrantLoan.thanked.is_(True))}
+
+
+PERIODIC_JOBS = [("grantshelf.forget_expired_keys", loans.forget_expired_keys, 3600)]

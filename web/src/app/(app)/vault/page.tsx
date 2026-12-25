@@ -21,7 +21,7 @@ export default function VaultPage() {
   return (
     <>
       <PageHeader title="Idea Vault" subtitle="Keep unpublished ideas and files private, with proof of when you had them." actions={<PreviewTag />} />
-      <Notices items={[...(f.notices ?? []), "Encrypted on your device; not independently reviewed yet. Agora cannot read your vault or reset your passphrase."]} />
+      <Notices items={[...(f.notices ?? []), "Encrypted on your device; not independently reviewed yet. Agora stores your vault locked and cannot reset your passphrase. This relies on this app being genuine: its code comes from Agora's servers each time you open it, and changed code could read what you unlock."]} />
       <VaultKeyPanel identity={identity} onIdentity={setIdentity} />
       {identity && (
         <div style={{ marginTop: 16 }}>

@@ -65,7 +65,7 @@ void main() {
     await tester.pumpAndSettle();
     await tapShown(tester, find.byKey(const Key('form-send')));
     check(fake.lastBody('POST $_v')).deepEquals({'details': {'title': 'Old notes', 'authors': ['Doe', 'Roe'],
-      'year': 1987, 'abstract': '', 'url': ''}, 'audience': 'mine', 'ai_summary': true});
+      'year': 1987, 'abstract': '', 'url': ''}, 'audience': 'mine', 'ai_summary': false}); // typed in: only if asked for
   });
 
   testWidgets('outside: the door, then joining shows the room', (tester) async {

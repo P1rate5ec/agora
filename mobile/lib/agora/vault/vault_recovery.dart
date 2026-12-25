@@ -11,6 +11,7 @@ import 'package:cryptography/cryptography.dart';
 import '../api/json_http.dart' show Json, obj;
 import 'vault_api.dart' show StoredBackup;
 import 'vault_crypto.dart';
+import 'vault_fingerprint.dart';
 import 'vault_problem.dart';
 
 const _v = 'agora-vault-recovery/v1';
@@ -179,6 +180,7 @@ Future<List<Json>> makeShareEnvelopes(List<int> key, String ownerId, int t, List
   final shares = splitSecret(key, contacts.length, t, rand: rand);
   return [for (final (i, (id, publicKey)) in contacts.indexed) {
     'contact_id': id,
+    'recipient_fingerprint': vaultFingerprint(publicKey),
     'envelope': await wrapKey(utf8.encode(jsonEncode({'v': 1, 'owner_id': ownerId, 'x': shares[i].first, 't': t,
       'y': b64(shares[i].sublist(1)), 'key_check': check})), publicKey),
   }];

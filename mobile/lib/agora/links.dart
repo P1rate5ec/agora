@@ -14,6 +14,7 @@ import 'features/paper_clubs.dart';
 import 'features/paper_rooms.dart';
 import 'features/second_opinion.dart';
 import 'features/second_opinion_detail.dart';
+import 'features/vault_screen.dart';
 import 'notifications_merge.dart' show notificationSource;
 import 'push/push.dart' show AgoraTab;
 import 'screens/group_requests.dart';
@@ -26,6 +27,7 @@ import 'screens/safety_people.dart' show FilteredRequestsScreen;
 import 'screens/security.dart';
 import 'screens/support.dart';
 import 'services.dart';
+import 'vault/screens/recovery.dart' show VaultRecoveryPage;
 import 'widgets/loader.dart' show showAgoraSnack;
 
 /// Where a notification leads: one chat, one screen, or just a tab. The same choices as the web's
@@ -113,6 +115,11 @@ AppLink? _toolLink(String kind, Map<String, Object?> d) {
       final challenge = _id(d['challenge_id']);
       return AppLink(feature: Feature.missingPiece, webPath: challenge == null ? '/replicate'
         : '/replicate/${Uri.encodeComponent(challenge)}');
+    // Somebody uses this member's help or trust, or their own way back in: all on one page.
+    case _ when kind.startsWith('vault.recovery_') || kind.startsWith('security.vault_recovery_'):
+      return to(Feature.vault, () => const VaultRecoveryPage());
+    case 'vault.shared':
+      return to(Feature.vault, () => const VaultScreen(initialTab: VaultScreen.sharedTab));
     case 'frontdesk.answer':
       return to(Feature.frontDesk, () => const FrontDeskScreen(initialTab: FrontDeskScreen.askedTab));
     case 'datafinder.request':
@@ -131,6 +138,7 @@ AppLink? _toolLink(String kind, Map<String, Object?> d) {
     'coldread' => to(Feature.coldRead, () => id == null || kind != 'coldread.reading' ? const ColdReadScreen()
       : SubmissionScreen(submissionId: id)),
     'datafinder' => to(Feature.dataFinder, () => const DataFinderScreen(initialTab: DataFinderScreen.requestsTab)),
+    'vault' => to(Feature.vault, () => const VaultScreen()),
     _ when kind.startsWith('club_session_') => to(Feature.paperRooms, () => id == null
       ? const PaperRoomsScreen(initialTab: 2) : ClubScreen(clubId: id)),
     _ => null,

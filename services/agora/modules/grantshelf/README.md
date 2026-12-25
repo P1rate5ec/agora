@@ -14,7 +14,7 @@ return 404 `{"detail": "feature not enabled"}` otherwise). Funders' confidential
   shows it, wraps the part's key to it and posts the envelope with `recipient_fingerprint` and `doc_sha256`. A key that is no longer
   current, or a part that was replaced meanwhile, is a 409. A key changed in the last 72 h needs `acknowledge_key_change`.
 - **Reading**: the borrower accepts the terms, then the content opens until expiry (1 hour to 30 days). Every opening re-checks
-  status, expiry, blocks and both accounts. Each loan has its own `watermark_id`.
+  status, expiry and both accounts. Each loan has its own `watermark_id`.
 - **After**: the borrower can return the loan or send one short private thank-you; the lender can end it at any time.
 - States: `requested`, `approved`, `declined`, `cancelled`, `returned`, `revoked`, `expired`. The wrapped key is erased when a loan ends.
 
@@ -26,8 +26,14 @@ return 404 `{"detail": "feature not enabled"}` otherwise). Funders' confidential
   Never the account id or name. A borrower without a pen name is "a member". The key fingerprint is the same one the borrower's
   connections see, so a lender who is also a connection could recognise it.
 - Because the borrower may be unknown to the lender, nobody can compare the fingerprint in person: the key is vouched for by Agora only.
-- Audience per application: `everyone`, `connections`, `field`, `career_stage`. Checked in search and when asking. Blocks hide both ways.
-- Limits: 5 loan requests a day. View-only and the watermark discourage copying; they cannot prevent it.
+- Audience per application: `everyone`, `connections`, `field`, `career_stage`. Checked in search and when asking.
+- **Blocks have no visible effect.** Anything that appears or disappears when you block or unblock a person (a search result,
+  a loan, a field on the borrower's card) would tell you that this person is the lender or the borrower. So search, waiting
+  requests and running loans stay as they are; a lender ends a loan on the shelf itself. The one effect is silent: a request
+  from somebody the lender has blocked is `held` for good. The lender never sees it, the borrower sees "requested". What the
+  lender sees of the borrower's profile is a copy from when they asked. Ending a *connection* does not end a loan either, but an
+  application lent to `connections` only does leave the search, which somebody watching for it can notice.
+- Limits: 5 loan requests, 40 new applications and 100 uploads a day; 100 MB of ciphertext per lender. View-only and the watermark discourage copying; they cannot prevent it.
 
 ## Routes (under /v1/grantshelf; human members for every change)
 - `GET /redaction-checklist` (checklist, terms, notice, `max_content_bytes`); `GET /stats?days=` (admin, counts only)
@@ -41,7 +47,8 @@ return 404 `{"detail": "feature not enabled"}` otherwise). Funders' confidential
 `export_user_data(db, user_id)`, `delete_user_data(db, user_id)` (applications, parts, loans and logs), `outcomes(db, days)` (counts).
 
 ## Events and notifications
-Publishes `grantshelf.requested`. Consumes `user.deleted`, `moderation.blocked` (loans between the two end). Notifications:
+Publishes `grantshelf.requested`. Consumes `user.deleted`. Job `grantshelf.forget_expired_keys` (hourly) erases the wrapped
+keys of loans that ran out; the export leaves them out from the first minute. Notifications:
 `grantshelf.request`, `.approved`, `.declined`, `.ended`, `.thanks`; they never contain the message, the thank-you or a name.
 
 ## Not done

@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -61,6 +61,9 @@ class GrantLoan(Base, IdMixin, TimestampMixin):
     thanks_note: Mapped[str] = mapped_column(Text, default="", server_default="")  # private, to the lender only
     borrower_fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)  # vault key it was wrapped to
     doc_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)  # the version of the text that was lent
+    # asked by somebody the lender had blocked: the lender never sees it, the borrower is not told (service.py, top)
+    held: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    borrower_card: Mapped[dict | None] = mapped_column(JSONType, nullable=True)  # {fields, career_stage} when asking
 
 
 class GrantAccess(Base, IdMixin):

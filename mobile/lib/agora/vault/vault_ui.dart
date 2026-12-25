@@ -5,7 +5,7 @@ import 'vault_problem.dart';
 
 /// What the vault promises, in the words every client uses until an outside review is done.
 const vaultPromise = 'Encrypted on your device; not independently reviewed yet. '
-  'Agora cannot read your vault or bring back a lost key.';
+  'Agora stores your vault locked and cannot bring back a lost key. This relies on this app being genuine.';
 
 /// "2026-12-23 14:05", in the phone's own time zone.
 String whenText(DateTime? t) {

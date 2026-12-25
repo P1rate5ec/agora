@@ -42,11 +42,11 @@ describe("proof files", () => {
   it("matches the exact content and its time record, nothing else", async () => {
     const p = await proof();
     expect(p).toContain(b64e(salt)); // without the salt nobody could check it later
-    expect(await checkProof(p, te.encode("idea"))).toEqual({ content: true, stamp: true, at: "2026-12-01T10:00:00+00:00", outside: true });
+    expect(await checkProof(p, te.encode("idea"))).toMatchObject({ content: true, stamp: true, ref: { at: "2026-12-01T10:00:00+00:00" } });
     expect((await checkProof(p, te.encode("idea "))).content).toBe(false);
   });
   it("does not report a time from an altered record", async () => {
-    expect(await checkProof(await proof({ at: "2020-01-01T00:00:00+00:00" }), te.encode("idea"))).toMatchObject({ content: true, stamp: false, at: null });
+    expect(await checkProof(await proof({ at: "2020-01-01T00:00:00+00:00" }), te.encode("idea"))).toMatchObject({ content: true, stamp: false, ref: null });
     await expect(checkProof("{}", te.encode("x"))).rejects.toThrow(/not a vault proof/);
   });
 });

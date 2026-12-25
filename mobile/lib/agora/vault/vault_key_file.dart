@@ -13,7 +13,8 @@ import 'vault_crypto.dart';
 import 'vault_problem.dart';
 
 const vaultKeyFileName = 'agora-vault-key.json';
-const minPassphrase = 8;
+/// For a passphrase that is being chosen; files saved with a shorter one still open.
+const minPassphrase = 12;
 const _iterations = 600000;
 const _maxIterations = 10000000; // a damaged or hostile file must not keep the phone busy
 final _aad = utf8.encode('agora-vault/v1|identity');
