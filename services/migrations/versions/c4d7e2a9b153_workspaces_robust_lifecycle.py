@@ -1,7 +1,7 @@
 """workspaces: one live workspace per group, server kind and access, create/check/end bookkeeping, agent firewall
 
 Revision ID: c4d7e2a9b153
-Revises: b8c1e5f7a2d4
+Revises: c3a8f1e5d7b2
 Create Date: 2026-12-25
 """
 from collections.abc import Sequence
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "c4d7e2a9b153"
-down_revision: str | Sequence[str] | None = "b8c1e5f7a2d4"
+down_revision: str | Sequence[str] | None = "c3a8f1e5d7b2"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

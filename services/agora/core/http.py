@@ -46,7 +46,8 @@ SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
 }
 # Explicit upload routes that may exceed the default body limit (method POST/PUT, regex on the path).
-UPLOAD_PATH_PATTERNS = (re.compile(r"^/v1/publishing/manuscripts/[^/]+/figures$"),)
+UPLOAD_PATH_PATTERNS = (re.compile(r"^/v1/publishing/manuscripts/[^/]+/figures$"),
+                        re.compile(r"^/v1/neutralground/sessions/[^/]+/inputs$"))
 _EXEMPT = ("/docs", "/redoc", "/openapi.json")
 
 # ---- log redaction ---------------------------------------------------------------------------------------------

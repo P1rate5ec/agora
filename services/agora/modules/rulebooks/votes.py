@@ -63,6 +63,10 @@ def withdraw(db: Session, group_id: str, rulebook_id: str, user_id: str) -> Rule
     if rb.status != "proposed":
         raise Conflict("this proposal is no longer open")
     rb.status = "withdrawn"
+    if rb.proposal_id:
+        from agora.modules.governance import api as gov_api
+
+        gov_api.cancel_proposal(db, rb.proposal_id, service.GOV_ACTION)
     db.flush()
     return rb
 

@@ -191,6 +191,9 @@ def withdraw(db: Session, coop: CMCoop, rep: CMMember, decision_id: str) -> CMDe
     if d.status != "open":
         raise Conflict("this vote has ended")
     d.status, d.outcome = "withdrawn", "Taken back by the group that opened it."
+    from agora.modules.governance import api as gov
+
+    gov.cancel_proposal(db, d.proposal_id, f"coopmodel_{d.action}")
     access.tell_reps(db, coop, "vote_withdrawn", "A vote was taken back", {"decision_id": d.id}, {rep.group_id})
     db.flush()
     return d

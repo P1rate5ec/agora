@@ -2,7 +2,7 @@
 (one of the four rules is 36 characters and did not fit in 32 on Postgres).
 
 Revision ID: c4d9a7f1e2b6
-Revises: b8c1e5f7a2d4
+Revises: c3a9f0d17b62
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from alembic import op
 from agora.core.db import JSONType
 
 revision = "c4d9a7f1e2b6"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c3a9f0d17b62"
 branch_labels = None
 depends_on = None
 

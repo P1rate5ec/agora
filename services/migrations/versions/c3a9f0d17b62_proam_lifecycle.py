@@ -1,7 +1,7 @@
 """proam: one live claim, one open submission and one credit per pair; reminder and decision times.
 
 Revision ID: c3a9f0d17b62
-Revises: b8c1e5f7a2d4
+Revises: f1a7c3e95b20
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "c3a9f0d17b62"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "f1a7c3e95b20"
 branch_labels = None
 depends_on = None
 

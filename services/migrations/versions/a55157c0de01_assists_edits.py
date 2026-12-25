@@ -1,7 +1,7 @@
 """assists: count of corrections made before the receiver answered
 
 Revision ID: a55157c0de01
-Revises: b8c1e5f7a2d4
+Revises: a1f7c3d9e5b2
 Create Date: 2026-12-25
 """
 from __future__ import annotations
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "a55157c0de01"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "a1f7c3d9e5b2"
 branch_labels = None
 depends_on = None
 

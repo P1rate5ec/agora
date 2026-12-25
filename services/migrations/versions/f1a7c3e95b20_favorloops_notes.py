@@ -1,7 +1,7 @@
 """favorloops: notes between loop members, and when a loop started
 
 Revision ID: f1a7c3e95b20
-Revises: b8c1e5f7a2d4
+Revises: a9c4e2d7b501
 Create Date: 2026-12-25
 """
 from collections.abc import Sequence
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "f1a7c3e95b20"
-down_revision: str | None = "b8c1e5f7a2d4"
+down_revision: str | None = "a9c4e2d7b501"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

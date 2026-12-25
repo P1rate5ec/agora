@@ -5,7 +5,7 @@ Existing rows keep their meaning: listed data counts as checked, rulebooks are v
 once; versions made before have no evidence record.
 
 Revision ID: c0a7d3e9f152
-Revises: b8c1e5f7a2d4
+Revises: c1a7d4e9b3f8
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from alembic import op
 from agora.core.db import JSONType
 
 revision = "c0a7d3e9f152"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c1a7d4e9b3f8"
 branch_labels = None
 depends_on = None
 

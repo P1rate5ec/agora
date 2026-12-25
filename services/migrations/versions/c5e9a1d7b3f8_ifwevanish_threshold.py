@@ -4,7 +4,7 @@ Existing deposits keep working as "server" (Agora holds the key). The release ag
 deposit to their own table; downgrade puts them back (split keys cannot be kept by the old version and are lost).
 
 Revision ID: c5e9a1d7b3f8
-Revises: b8c1e5f7a2d4
+Revises: a55157c0de01
 """
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from alembic import op
 import agora.core.db
 
 revision = "c5e9a1d7b3f8"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "a55157c0de01"
 branch_labels = None
 depends_on = None
 

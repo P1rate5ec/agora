@@ -1,7 +1,7 @@
 """passport: withdraw and replace passports, spend currency, 64-bit amounts
 
 Revision ID: a9c4e2d7b501
-Revises: b8c1e5f7a2d4
+Revises: c0a7d3e9f152
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "a9c4e2d7b501"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c0a7d3e9f152"
 branch_labels = None
 depends_on = None
 

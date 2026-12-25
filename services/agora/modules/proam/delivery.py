@@ -118,7 +118,7 @@ def _deliver_credit(db: Session, r: PARequest, user_id: str) -> tuple[bool, str]
             if r.credit_type == "assists":
                 from agora.modules.assists import api as assists
 
-                assists.give(db, r.requester_id, user_id, f"Gathered data for '{r.title}'"[:500], "proam_request", r.id)
+                assists.give(db, r.requester_id, user_id, f"Gathered data for my Pro-Am request '{r.title}', which unblocked it."[:500], "proam_request", r.id)
                 return True, "Sent as an Assist. It shows on the profile once accepted there."
     except Exception as exc:  # noqa: BLE001 - the other module refused or is switched off: say so and allow a retry
         detail = getattr(exc, "detail", "")

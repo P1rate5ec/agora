@@ -16,6 +16,8 @@ export interface VerdictModels { models: { id: string; label: string; vendor: st
 export interface ReportedSurvey { id: string; title: string; description: string; status: string; reports: number; questions: unknown[]; sponsored: boolean }
 export interface SkillVersion { version_id: string; name: string; version: string; description: string; installs: number; status: string }
 export interface OperatorTask { id: string; workspace_id: string; action: string; details: Record<string, unknown> }
+/** A server that may need a person: ids and states only. */
+export interface WorkspaceCare { id: string; group_id: string; provider: string; state: string; since: string; nobody_left: boolean }
 export interface FtLab { id: string; name: string; field: string; capacity: number; staff: { user_id: string; title: string }[] }
 export type BudgetScope = "owner" | "group" | "system";
 export interface AiBudget { daily_tokens: number; monthly_tokens: number; daily_usd: number; monthly_usd: number }
@@ -53,7 +55,9 @@ export const staffQueues = {
   skills: () => http.get<SkillVersion[]>("/signedskills/skills"),
   revokeSkill: (versionId: string, reason: string) => http.post<unknown>(`/signedskills/versions/${e(versionId)}/revoke`, { reason }),
   operatorTasks: async () => (await http.get<{ tasks: OperatorTask[] }>("/workspaces/admin/operator-tasks")).tasks,
-  completeTask: (id: string, r: { status: string; main_ip?: string; instance_ref?: string }) => http.post<unknown>(`/workspaces/admin/operator-tasks/${e(id)}/complete`, r),
+  completeTask: (id: string, r: { status: string; main_ip?: string; instance_ref?: string; sealed_credentials?: string }) => http.post<unknown>(`/workspaces/admin/operator-tasks/${e(id)}/complete`, r),
+  workspacesNeedingCare: async () => (await http.get<{ workspaces: WorkspaceCare[] }>("/workspaces/admin/attention")).workspaces,
+  endWorkspace: (id: string, reason: string) => http.post<unknown>(`/workspaces/admin/workspaces/${e(id)}/end`, { reason }),
   poolGrant: (workspace_id: string, amount_minor: number, reason: string) => http.post<{ ok: boolean }>("/workspaces/pool/grant", { workspace_id, amount_minor, reason }),
   labs: () => http.get<FtLab[]>("/ftlabs/labs"),
   createLab: (l: { name: string; field: string; capacity: number }) => http.post<FtLab>("/ftlabs/labs", l),

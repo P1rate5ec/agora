@@ -2,7 +2,7 @@
 objections, rulebook titles and research-office acknowledgements. Existing duplicate rows are tidied first.
 
 Revision ID: a1f7c3d9e5b2
-Revises: b8c1e5f7a2d4
+Revises: c4d9a7f1e2b6
 """
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "a1f7c3d9e5b2"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c4d9a7f1e2b6"
 branch_labels = None
 depends_on = None
 

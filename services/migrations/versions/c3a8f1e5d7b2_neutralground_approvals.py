@@ -5,7 +5,7 @@ may still start its agreed job; members' own runs need both groups' approval fro
 wrote get their run id, so their names and hashes are hidden until both groups signed.
 
 Revision ID: c3a8f1e5d7b2
-Revises: b8c1e5f7a2d4
+Revises: c5e9a1d7b3f8
 """
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from alembic import op
 import agora.core.db
 
 revision = "c3a8f1e5d7b2"
-down_revision = "b8c1e5f7a2d4"
+down_revision = "c5e9a1d7b3f8"
 branch_labels = None
 depends_on = None
 
