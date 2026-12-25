@@ -130,9 +130,9 @@ def approval_code(ms: PubManuscript, v: PubVersion | None, authors: list[PubAuth
                           "authors": [[a.user_id, a.name, list(a.roles)] for a in authors]})
 
 
-def confirm_authorship(db: Session, ms: PubManuscript, user_id: str, orcid_consent: bool = False,
-                       version_id: str | None = None, approval: str | None = None) -> PubAuthor:
-    """`version_id` and `approval` (`approval_code`): what the author read. When the text, the details or the author list
+def confirm_authorship(db: Session, ms: PubManuscript, user_id: str, approval: str,
+                       orcid_consent: bool = False, version_id: str | None = None) -> PubAuthor:
+    """`approval` (`approval_code`, required) and `version_id`: what the author read. When the text, the details or the author list
     changed meanwhile they are asked to look again."""
     ms = locked(db, ms)
     a = require_author(db, ms, user_id)
@@ -142,7 +142,7 @@ def confirm_authorship(db: Session, ms: PubManuscript, user_id: str, orcid_conse
     v = latest_version(db, ms.id)
     if v is None or (version_id and version_id != v.id):
         raise Conflict("the text changed since you opened it; read the newest version first")
-    if approval and approval != approval_code(ms, v, authors_of(db, ms.id)):
+    if approval != approval_code(ms, v, authors_of(db, ms.id)):
         raise Conflict("the title, details or author list changed since you opened it; look at them again first")
     if not is_confirmed(a, v.id):
         a.confirmed_at, a.confirmed_version_id = utcnow(), v.id

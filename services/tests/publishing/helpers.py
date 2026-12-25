@@ -24,6 +24,8 @@ class Api:
         return self._call("GET", path, want, None)
 
     def post(self, path: str, want: int = 200, **body: Any) -> Any:
+        if path.endswith("/authors/confirm") and "approval" not in body:  # agree to what the page shows now
+            body["approval"] = seen(self.client, path.split("/")[2], self.h)
         return self._call("POST", path, want, body)
 
     def put(self, path: str, want: int = 204, **body: Any) -> Any:
@@ -54,3 +56,15 @@ def notes(db: Any, user_id: str) -> list[Any]:
 
     db.expire_all()
     return [n for n in db.query(NotificationItem).filter_by(user_id=user_id).all() if n.kind.startswith("publishing.")]
+
+
+def seen(client: Any, mid: str, headers: dict[str, str]) -> str:
+    """The approval code on the manuscript page as this person sees it now."""
+    r = client.get(f"{V}/manuscripts/{mid}", headers=headers)
+    return r.json()["approval"] if r.status_code == 200 else "not-visible"
+
+
+def confirm(client: Any, mid: str, headers: dict[str, str], body: dict[str, Any] | None = None) -> Any:
+    """An author reads the page and agrees to exactly that."""
+    return client.post(f"{V}/manuscripts/{mid}/authors/confirm", headers=headers,
+                       json={"approval": seen(client, mid, headers), **(body or {})})

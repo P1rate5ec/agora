@@ -62,7 +62,7 @@ class ConfirmIn(BaseModel):
 
     orcid_consent: bool = False
     version_id: str | None = Field(None, max_length=ID)
-    approval: str | None = Field(None, max_length=HASH)
+    approval: str = Field(min_length=1, max_length=HASH)
 
 
 class PreprintIn(BaseModel):
@@ -172,8 +172,8 @@ def sync_authors(ms_id: str, body: AuthorsIn, p: Human, db: DB):
 
 @router.post("/manuscripts/{ms_id}/authors/confirm")
 def confirm(ms_id: str, body: ConfirmIn, p: Human, db: DB):
-    a = authors.confirm_authorship(db, _ms(db, ms_id, p.user_id), p.user_id, body.orcid_consent, body.version_id,
-                                   body.approval)
+    a = authors.confirm_authorship(db, _ms(db, ms_id, p.user_id), p.user_id, body.approval, body.orcid_consent,
+                                   body.version_id)
     return {"user_id": a.user_id, "confirmed_at": a.confirmed_at.isoformat() if a.confirmed_at else None}
 
 

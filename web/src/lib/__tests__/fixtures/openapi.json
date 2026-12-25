@@ -12694,16 +12694,10 @@
     "description": "`approval`: the code from the manuscript page the author looked at (text, details and author list).",
     "properties": {
      "approval": {
-      "anyOf": [
-       {
-        "maxLength": 512,
-        "type": "string"
-       },
-       {
-        "type": "null"
-       }
-      ],
-      "title": "Approval"
+      "maxLength": 512,
+      "minLength": 1,
+      "title": "Approval",
+      "type": "string"
      },
      "orcid_consent": {
       "default": false,
@@ -12723,6 +12717,9 @@
       "title": "Version Id"
      }
     },
+    "required": [
+     "approval"
+    ],
     "title": "ConfirmIn",
     "type": "object"
    },

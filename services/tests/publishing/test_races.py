@@ -15,6 +15,7 @@ from agora.core import db as core_db
 from agora.modules.publishing import deposits, invitations, manuscripts
 from agora.modules.publishing.models import PubDeposit, PubInvitation, PubManuscript, PubVersion
 from tests.conftest import auth
+from tests.publishing.helpers import confirm
 
 pytestmark = pytest.mark.skipif(not os.environ.get("AGORA_TEST_DATABASE_URL", "").startswith("postgresql"),
                                 reason="needs Postgres")
@@ -55,7 +56,7 @@ def test_two_authors_posting_at_once_make_one_deposit(client, db, world, _fake_c
     assert client.post(f"/v1/publishing/manuscripts/{mid}/authors/sync", headers=h1, json={}).status_code == 200
     assert client.post(f"/v1/publishing/manuscripts/{mid}/ready", headers=h1).status_code == 200
     for h in (h1, h2):
-        assert client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=h, json={}).status_code == 200
+        assert confirm(client, mid, h).status_code == 200
     db.commit()
     _one_wins(_race(*[lambda s, u=u.id: deposits.post_preprint(s, s.get(PubManuscript, mid), u) for u in (world.a1, world.a2)]))
     db.expire_all()
@@ -89,7 +90,7 @@ def test_a_title_changed_while_a_package_is_reported_never_becomes_public(client
     assert client.post(f"/v1/publishing/manuscripts/{mid}/authors/sync", headers=h1, json={}).status_code == 200
     assert client.post(f"/v1/publishing/manuscripts/{mid}/ready", headers=h1).status_code == 200
     for u in (world.a1, world.a2):
-        assert client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=auth(u), json={}).status_code == 200
+        assert confirm(client, mid, auth(u)).status_code == 200
     r = client.post(f"/v1/publishing/manuscripts/{mid}/preprint", headers=h1, json={"target": "arxiv"})
     assert r.status_code in (200, 201), r.text
     db.commit()

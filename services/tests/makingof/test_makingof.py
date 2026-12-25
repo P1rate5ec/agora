@@ -5,6 +5,7 @@ import pytest
 from agora.core import groups
 from agora.modules.publishing import clients
 from tests.conftest import auth
+from tests.publishing.helpers import confirm
 
 
 @pytest.fixture(autouse=True)
@@ -37,7 +38,7 @@ def story_world(client, db, make_user):
     client.post(f"/v1/publishing/manuscripts/{mid}/authors/sync", headers=h1, json={})
     client.post(f"/v1/publishing/manuscripts/{mid}/ready", headers=h1)
     for u in (a1, a2):
-        client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=auth(u), json={})
+        confirm(client, mid, auth(u))
     assert client.post(f"/v1/publishing/manuscripts/{mid}/preprint", headers=h1, json={}).status_code == 201
     return type("W", (), {"a1": a1, "a2": a2, "m": m, "g": g, "mid": mid, "rec": rec})
 
