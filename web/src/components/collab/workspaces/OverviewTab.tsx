@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { useApi } from "@/lib/useApi";
 import { Async } from "@/components/ui";
 import { When } from "@/lib/format/When";
+import { AddMoney } from "./AddMoney";
 import { workspaces, type Enrolment, type WsEvent } from "./api";
 import { ScriptReady } from "./ScriptReady";
 import { CopyBox, Facts, Panel, Problem, nameOf, useAction, type TabProps } from "./Parts";
@@ -42,10 +43,10 @@ export function OverviewTab(p: TabProps) {
             const r = await workspaces.resume(ws.id);
             reload();
             if (!r.resumed) throw new Error(r.state === "failed" ? "The hosting provider no longer has the server. See the status above." : "The group wallet does not hold enough yet.");
-          }, "The server is starting again")}>Switch on again</button><Link className="btn" href="/payments">Open the wallet</Link></div>
+          }, "The server is starting again")}>Switch on again</button></div>
         </Panel>
       )}
-      {ws.state === "awaiting_funds" && <Panel title="Pay the first month" intro={`The group wallet needs ${money(ws.monthly_price_minor, ws.currency)}.`}><div><Link className="btn btn-primary" href="/payments">Open the wallet</Link></div></Panel>}
+      {["awaiting_funds", "low_balance", "grace", "paused"].includes(ws.state) && <GroupMoney id={ws.id} state={ws.state} />}
       {admin && ws.state === "enrolling" && (script ? <ScriptReady made={script} /> : (
         <Panel title="Lost the install script?" intro="A new one replaces the old one, which then stops working.">
           <div><button className="btn" disabled={!!busy} onClick={() => run("script", async () => setScript(await workspaces.newScript(ws.id)))}>Make a new install script</button></div>
@@ -66,6 +67,19 @@ export function OverviewTab(p: TabProps) {
       </Panel>
       <History {...p} />
     </div>
+  );
+}
+
+/** The wallet of the group as it is now, and a way to add what is missing. */
+function GroupMoney({ id, state }: { id: string; state: string }) {
+  const s = useApi(() => workspaces.costs(id), [id, state]);
+  if (!s.data) return s.error ? <Problem text={s.error} /> : null;
+  const c = s.data;
+  return (
+    <>
+      <p className="small">In the group wallet: <strong>{money(c.balance_minor, c.currency)}</strong>. A month costs {money(c.monthly_price_minor, c.currency)}.</p>
+      <AddMoney wsId={id} currency={c.currency} missing={Math.max(0, c.monthly_price_minor - c.balance_minor)} />
+    </>
   );
 }
 

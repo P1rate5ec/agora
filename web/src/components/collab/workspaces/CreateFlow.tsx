@@ -34,8 +34,8 @@ function Flow({ group, features, catalog, members, me, onDone }: { group: MineRo
   const first = useRef(true);
   useEffect(() => { if (first.current) first.current = false; else heading.current?.focus(); }, [at]);
   const [seenTools, setSeenTools] = useState(false);
-  const [d, setD] = useState<Draft>({ own: false, windows: false, region: catalog.regions[0]?.id ?? "", plan: catalog.plans[0]?.id ?? "", template: "mix", rules: [],
-    administrator: "", policy: "", attested: false, note: "", encrypted: true, firewall: true, reason: "" });
+  const [d, setD] = useState<Draft>({ own: !features.renting && features.own_server, windows: false, region: catalog.regions[0]?.id ?? "", plan: catalog.plans[0]?.id ?? "", template: "mix", rules: [],
+    administrator: "", policy: "", attested: false, note: "", encrypted: true, firewall: features.renting || !features.own_server, reason: "" });
   const [key, setKey] = useState<KeyChoice>({ publicKey: "", ready: false, why: "Make a key or paste your public key" });
   const [split, setSplit] = useState(draftOf(undefined, me));
   const [agreed, setAgreed] = useState(false);
@@ -46,11 +46,11 @@ function Flow({ group, features, catalog, members, me, onDone }: { group: MineRo
   const step = steps[Math.min(at, steps.length - 1)]!;
   const plan = catalog.plans.find((p) => p.id === d.plan);
   const price = plan ? (d.windows ? plan.windows_price_minor ?? 0 : plan.monthly_price_minor) : 0;
-  const set = (patch: Partial<Draft>) => setD((x) => ({ ...x, ...patch }));
+  const set = (patch: Partial<Draft>) => { setError(null); setD((x) => ({ ...x, ...patch })); };
   const firewallReasonMissing = !d.own && !d.windows && !d.firewall && !d.reason.trim();
 
   const blocker: Record<StepId, string> = {
-    kind: "", server: plan && d.region ? "" : "Choose a size and a place", machine: d.administrator.trim() ? "" : "Say who looks after the machine",
+    kind: d.own || features.renting ? "" : "Setting up a workspace is not open yet", server: plan && d.region ? "" : "Choose a size and a place", machine: d.administrator.trim() ? "" : "Say who looks after the machine",
     tools: firewallReasonMissing ? "Say why the agent firewall is switched off" : "", key: key.ready ? "" : key.why,
     review: !d.own && typeof splitOf(split) === "string" ? String(splitOf(split)) : agreed ? "" : "Tick the box first",
   };
@@ -104,7 +104,7 @@ function Flow({ group, features, catalog, members, me, onDone }: { group: MineRo
         {!d.own && (
           <p className="notice" role="note">
             The first month is taken from the group wallet as soon as it holds enough, then every 30 days. Who pays what is a suggestion shown to the group; Agora never takes money from a member for it.
-            Payments are test payments for now. {catalog.provider === "fake" && "This Agora server uses a pretend hosting provider: no real server is started. "}<Link href="/payments">Open the wallet</Link>
+            Payments are test payments for now. {catalog.provider === "fake" && "This Agora server uses a pretend hosting provider: no real server is started. "}You can add money to the group wallet on the next page.
           </p>
         )}
         <p className="small muted">{catalog.privacy}</p>

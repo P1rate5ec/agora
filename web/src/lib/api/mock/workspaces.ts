@@ -17,7 +17,7 @@ const PRICES: Record<string, number> = { "small-1c-2g": 1200, "medium-2c-4g": 24
 
 interface State {
   ws: Record<string, Ws>; events: Obj[]; devices: Obj[]; files: { key: string; size: number }[]; exports: Obj[]; sponsors: Obj[];
-  usage: Record<string, number>; balance: number; features: { own_server: boolean; storage: boolean; sponsors: boolean };
+  votes: Obj[]; usage: Record<string, number>; balance: number; features: { own_server: boolean; storage: boolean; sponsors: boolean; renting: boolean };
 }
 let n = 0;
 let s: State;
@@ -38,7 +38,7 @@ function log(ws: Ws, action: string, actor: string | null, details: Obj = {}): v
 
 export function resetWorkspaces(): void {
   n = 0;
-  s = { ws: {}, events: [], devices: [], files: [], exports: [], sponsors: [], usage: {}, balance: 0, features: { own_server: true, storage: true, sponsors: true } };
+  s = { ws: {}, events: [], devices: [], files: [], exports: [], sponsors: [], votes: [], usage: {}, balance: 0, features: { own_server: true, storage: true, sponsors: true, renting: true } };
   const w = workspace("g_plankton", { state: "low_balance", template: "notebooks", template_label: LABELS.notebooks, url: "https://demo.ws.example", paid_until: at(6), upload_rules: ["malware_scan"],
     admin_keys: [{ user_id: "u_kwame", fingerprint: "SHA256:8f2c41d0" }], installs: { bundles: ["essentials", "biology"], tools: ["samtools"], tiers: ["open"] } });
   s.ws[w.id] = w;
@@ -79,6 +79,15 @@ function shares(w: Ws): Record<string, number> {
 export function workspacesMock(method: string, path: string, body: unknown, me: string, query: Record<string, unknown>): Result {
   const b = (body ?? {}) as Obj;
   const [bare, search = ""] = path.split("?") as [string, string?];
+  const ballot = /^\/governance\/(?:groups\/([^/]+)\/proposals|proposals\/(prop_ws_\d+)\/vote)$/.exec(bare);
+  if (ballot?.[1] && method === "GET") return ok(s.votes.filter((v) => v.group_id === ballot[1]));
+  if (ballot?.[2]) {
+    const v = s.votes.find((x) => x.id === ballot[2]);
+    if (v) { v.my_vote = b.choice; if (b.choice === "yes") { v.status = "passed"; const p = v.payload as { workspace_id: string; rules: string[] }; s.ws[p.workspace_id]!.upload_rules = p.rules; } }
+    return v ? ok({ choice: b.choice }) : no(404, "proposal not found");
+  }
+  const pay = /^\/payments\/wallets\/gw_ws_\d+\/checkout$/.test(bare);
+  if (pay) return ok({ url: "https://pay.example.invalid/c/1", amount_minor: b.amount_minor });
   if (!bare.startsWith("/workspaces/") || bare.startsWith("/workspaces/admin/") || search.includes("installs")) return { hit: false };
   if (bare === "/workspaces/mine") {
     return ok({ groups: GROUPS.map((g) => ({ ...g, workspace: live(g.group_id) ?? null })), features: s.features });
@@ -145,7 +154,9 @@ export function workspacesMock(method: string, path: string, body: unknown, me: 
     case "POST export": s.exports.unshift({ id: `ex_${++n}`, user_id: me, status: "requested", created_at: new Date().toISOString() }); log(w, "export_requested", me); return ok({ status: "requested" });
     case "GET exports": return ok({ requests: s.exports });
     case "POST exports": s.exports = s.exports.map((x) => (x.id === id ? { ...x, status: verb === "done" ? "done" : "cancelled" } : x)); return ok({});
-    case "PUT upload-rules": log(w, "upload_rules_proposed", me); return ok({ status: "proposed" });
+    case "PUT upload-rules":
+      s.votes.push({ id: `prop_ws_${++n}`, group_id: w.group_id, action: "workspaces.set_upload_rules", title: "Workspace upload rules", status: "open", closes_at: at(3), my_vote: null, payload: { workspace_id: w.id, rules: b.rules } });
+      log(w, "upload_rules_proposed", me); return ok({ status: "proposed" });
     case "GET upload-rules": return ok({ path: "/etc/agora/upload-rules.json", content: JSON.stringify({ rules: w.upload_rules }), apply_with: "sudo agora-set-rules < upload-rules.json", note: "" });
     case "PUT agent-firewall": w.agent_firewall = { ...(w.agent_firewall as Obj), on: b.on, reason: b.on ? "" : b.reason, apply_with: `sudo agora-install wall-e ${b.on ? "on" : "off"}` };
       log(w, b.on ? "agent_firewall_on" : "agent_firewall_off", me, b.on ? {} : { reason: b.reason }); return ok(w.agent_firewall);
@@ -156,7 +167,7 @@ export function workspacesMock(method: string, path: string, body: unknown, me: 
       return ok({ device_id: d.id, auth_key: "demo-key", login_server: "https://mesh.example", node_name: `d-${d.id}`, expires_at: at(0.01) });
     }
     case "DELETE mesh": s.devices = s.devices.filter((d) => d.id !== verb); return ok({ revoked: true });
-    case "GET shares": return ok({ currency: "USD", monthly_price_minor: w.monthly_price_minor, shares: shares(w), balance_minor: s.balance, split: w.billing_split, next_charge_at: w.paid_until });
+    case "GET shares": return ok({ wallet_id: `gw_${w.id}`, currency: "USD", monthly_price_minor: w.monthly_price_minor, shares: shares(w), balance_minor: s.balance, split: w.billing_split, next_charge_at: w.paid_until });
     case "PUT billing-split": w.billing_split = b; log(w, "billing_split_changed", me); return ok(b);
     case "GET usage": return ok({ period: 1, usage: s.usage, shares_bp: {} });
     case "PUT usage": s.usage = b.usage as Record<string, number>; log(w, "usage_recorded", me); return ok({});

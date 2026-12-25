@@ -94,15 +94,21 @@ def admins(db: Session, group_id: str) -> list[str]:
     return sorted(uid for uid, role in members(db, group_id).items() if role == "admin")
 
 
+def tell(db: Session, user_id: str, ws: Workspace, kind: str, title: str, body: str) -> None:
+    """One alert that opens this workspace."""
+    notify(db, user_id, kind, title, body,
+           {"workspace_id": ws.id, "group_id": ws.group_id, "link": f"/workspaces?w={ws.id}"})
+
+
 def notify_admins(db: Session, ws: Workspace, kind: str, title: str, body: str, skip: str | None = None) -> None:
     for uid in admins(db, ws.group_id):
         if uid != skip:
-            notify(db, uid, kind, title, body, {"workspace_id": ws.id, "group_id": ws.group_id})
+            tell(db, uid, ws, kind, title, body)
 
 
 def notify_members(db: Session, ws: Workspace, kind: str, title: str, body: str) -> None:
     for uid in sorted(members(db, ws.group_id)):
-        notify(db, uid, kind, title, body, {"workspace_id": ws.id, "group_id": ws.group_id})
+        tell(db, uid, ws, kind, title, body)
 
 
 def why_not_renewed(db: Session, ws: Workspace) -> str | None:

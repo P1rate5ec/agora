@@ -12,7 +12,7 @@ from agora.core.config import get_settings
 from agora.core.errors import BadRequest, Conflict
 from agora.core.models import Group
 from agora.modules.notifications.models import NotificationItem as Note
-from agora.modules.workspaces import billing, ending, lifecycle, mesh, providers, provision, service
+from agora.modules.workspaces import billing, ending, governed, lifecycle, mesh, providers, provision, service
 from agora.modules.workspaces.manual import ManualProvider
 from agora.modules.workspaces.models import OperatorTask, Workspace, WorkspaceEvent
 from agora.modules.workspaces.providers import ProviderError, Snapshot
@@ -123,6 +123,22 @@ def test_ending_can_be_withdrawn_and_an_old_vote_then_does_nothing(db, team, pay
         ending.confirm_end(db, ws, a, "Lab Group")
 
 
+def test_withdrawing_closes_the_vote(db, team, pay, vps, monkeypatch):
+    """Else the group goes on voting about something that can no longer happen."""
+    from agora.modules.governance import api as gov
+    ws = running(db, team, pay)
+    a = team["admin"].id
+    monkeypatch.setattr(governed, "governance", lambda: gov)
+    vote = ending.request_end(db, ws, a)["proposal"]["id"]
+    assert ending.end_info(db, ws)["how"] == "vote"
+    ending.cancel_end(db, ws, a)
+    assert gov.vote_result(db, vote)["status"] == "cancelled"
+    again = ending.request_end(db, ws, a)["proposal"]["id"]
+    assert again != vote and ws.state == "active"
+    monkeypatch.setattr(gov, "vote_result", lambda *_: {"status": "passed"})  # passed, but the wipe was refused
+    assert ending.end_info(db, ws) is None  # not "the group is voting" for ever
+
+
 def test_pause_waits_for_the_snapshot_and_takes_only_one(db, team, pay, vps, monkeypatch):
     ws = running(db, team, pay, grace_days=2)
 
@@ -205,6 +221,16 @@ def test_staff_may_end_only_a_workspace_nobody_is_left_in(client, db, team, pay,
     db.expire_all()
     assert ws.state == "ended" and not vps.instances
     assert client.get("/v1/workspaces/admin/attention", headers=auth(team["admin"])).status_code == 403
+
+
+def test_a_server_that_staff_wipe_leaves_the_list_unless_the_wipe_hangs(db, team, pay, vps):
+    ws = running(db, team, pay)
+    for u in ("member", "admin"):
+        groups.remove_member(db, ws.group_id, team[u].id)
+    ending.staff_end(db, ws, "group is empty")  # the wipe itself runs after commit
+    now = datetime.now(UTC)
+    assert ws.state == "ending" and ending.needs_attention(db, now) == []
+    assert [r["id"] for r in ending.needs_attention(db, now + provision.SLOW + DAY)] == [ws.id]
 
 
 def test_one_live_workspace_per_group_in_the_database(db, team, pay, vps, monkeypatch):

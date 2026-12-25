@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { workspaces, type FileToApply } from "./api";
 import { RulePicker } from "./CreateSteps";
 import { CopyBox, Panel, Problem, useAction, type TabProps } from "./Parts";
+import { Votes } from "./Votes";
 import { RULES } from "./words";
 
 export function ToolsTab(p: TabProps) {
@@ -50,20 +51,21 @@ function Firewall({ ws, role, reload }: TabProps) {
 function UploadRules({ ws, reload }: TabProps) {
   const [draft, setDraft] = useState<string[] | null>(null);
   const [file, setFile] = useState<FileToApply | null>(null);
-  const [voting, setVoting] = useState(false);
+  const [voting, setVoting] = useState(0);
   const { busy, error, run } = useAction();
   const same = draft && [...draft].sort().join() === [...ws.upload_rules].sort().join();
   return (
     <Panel title="Rules for new files" intro="What the server does with files people add. It happens on your server; Agora scans nothing.">
       {ws.upload_rules.length ? <ul>{ws.upload_rules.map((r) => <li key={r}>{RULES[r]?.label ?? r}</li>)}</ul> : <p className="muted">No rules: files are kept as they are.</p>}
-      {voting && <p role="status" className="alert alert-info">The group votes on the new rules. They count once the vote passes.</p>}
+      {voting > 0 && <p role="status" className="alert alert-info">The group votes on the new rules. They count once the vote passes.</p>}
+      <Votes ws={ws} about="workspaces.set_upload_rules" stamp={voting} onVoted={reload} />
       {draft ? (
         <>
           <RulePicker value={draft} onChange={setDraft} />
           <div className="row">
             <button className="btn btn-primary" disabled={!!busy || !!same} onClick={() => run("rules", async () => {
               const r = await workspaces.setRules(ws.id, draft);
-              setVoting(r.status === "proposed"); setDraft(null); setFile(null); reload();
+              setVoting((n) => (r.status === "proposed" ? n + 1 : 0)); setDraft(null); setFile(null); reload();
             })}>Suggest these rules</button>
             <button className="btn btn-ghost" onClick={() => setDraft(null)}>Cancel</button>
           </div>

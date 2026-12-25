@@ -4,7 +4,7 @@ import { http } from "@/lib/api/http";
 export type WsState = "requested" | "awaiting_funds" | "provisioning" | "active" | "low_balance" | "grace" | "paused" | "failed"
   | "ending" | "ended" | "enrolling" | "unreachable" | "detached";
 export type Role = "admin" | "member";
-export interface Features { own_server: boolean; storage: boolean; sponsors: boolean }
+export interface Features { own_server: boolean; storage: boolean; sponsors: boolean; /** Payments are on, so a server can be rented. */ renting: boolean }
 export interface Split { mode: "equal" | "one_payer" | "custom" | "usage"; payer_id?: string; shares?: Record<string, number> }
 export interface Firewall { on: boolean; default: boolean; reason: string; apply_with: string; available: boolean; note: string }
 export interface Installs { fields?: string[]; bundles?: string[]; tools?: string[]; with_optional?: boolean; tiers?: string[] }
@@ -33,7 +33,7 @@ export interface Catalog {
   templates: { id: string; label: string }[]; upload_rules: string[]; privacy: string; features?: Features;
   windows?: { available: boolean; markup_percent: number; note: string }; agent_firewall?: { note: string };
 }
-export interface Costs { currency: string; monthly_price_minor: number; shares: Record<string, number>; balance_minor: number; split: Split; next_charge_at: string | null }
+export interface Costs { currency: string; monthly_price_minor: number; shares: Record<string, number>; balance_minor: number; wallet_id?: string | null; split: Split; next_charge_at: string | null }
 export interface WsEvent { id: string; action: string; from: string | null; to: string | null; actor_id: string | null; details: Record<string, unknown>; at: string }
 export interface Device { id: string; label: string; state: "pending" | "active" | "expired" | "revoking"; user_id?: string }
 export interface DeviceList { devices: Device[]; others?: Device[]; limit: number; network_checked: boolean }
@@ -90,6 +90,8 @@ export const workspaces = {
   removeDevice: (id: string, deviceId: string) => http.del<{ revoked: boolean }>(`${w(id)}/mesh/devices/${e(deviceId)}`),
   // costs
   costs: (id: string) => http.get<Costs>(`${w(id)}/shares`),
+  myWallet: () => http.get<{ wallet_id: string; balance_minor: number; currency: string }>("/payments/me/wallet"),
+  payIn: (walletId: string, amount_minor: number) => http.post<{ url: string }>(`/payments/wallets/${e(walletId)}/checkout`, { amount_minor }),
   setSplit: (id: string, split: Split) => http.put<Split>(`${w(id)}/billing-split`, split),
   usage: (id: string) => http.get<{ period: number | null; usage: Record<string, number>; shares_bp: Record<string, number> }>(`${w(id)}/usage`),
   setUsage: (id: string, usage: Record<string, number>) => http.put<unknown>(`${w(id)}/usage`, { usage }),

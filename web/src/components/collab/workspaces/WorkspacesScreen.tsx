@@ -39,6 +39,14 @@ export function WorkspacesScreen() {
   );
 }
 
+/** What an admin can do here, by "renting is open" and "own machines are open". */
+const WAYS: Record<string, string> = {
+  "true-true": "Rent a server through Agora, or connect a machine that the group already owns.",
+  "true-false": "Rent a server through Agora.",
+  "false-true": "Connect a machine that the group already owns. Renting a server is not open yet.",
+  "false-false": "Setting up a workspace is not open yet.",
+};
+
 function GroupList({ rows, features }: { rows: MineRow[]; features: Features }) {
   if (rows.length === 0) {
     return <EmptyState k="place" title="Workspaces belong to groups" text="Join or start a group first. Its admins can then set up a private server for everyone in it."
@@ -56,12 +64,12 @@ function GroupList({ rows, features }: { rows: MineRow[]; features: Features }) 
       {without.length > 0 && (
         <section className="card" aria-label="Groups without a workspace">
           <h2>Groups without a workspace</h2>
-          <p className="small muted">Rent a server through Agora{features.own_server ? ", or connect a machine that the group already owns" : ""}. A group can have one workspace at a time.</p>
+          <p className="small muted">{WAYS[`${features.renting}-${features.own_server}`]} A group can have one workspace at a time.</p>
           <ul className="ws-list">
             {without.map((r) => (
               <li key={r.group_id}>
                 <strong>{r.group_name}</strong>
-                {r.role === "admin"
+                {!features.renting && !features.own_server ? null : r.role === "admin"
                   ? <Link className="btn btn-sm btn-primary" href={`/workspaces?new=${e(r.group_id)}`} aria-label={`Set up a workspace for ${r.group_name}`}>Set up</Link>
                   : <span className="small muted">Only a group admin can set one up</span>}
               </li>

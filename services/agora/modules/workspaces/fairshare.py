@@ -13,7 +13,6 @@ from sqlalchemy.orm import Session
 
 from agora.core import groups
 from agora.core.errors import BadRequest, Conflict, NotFound
-from agora.core.notify import notify
 from agora.modules.moderation import api as moderation
 
 from . import states
@@ -110,9 +109,8 @@ def add_sponsorship(db: Session, ws: Workspace, sponsor_id: str, beneficiary_id:
         db.add(s)
     db.flush()
     audit(db, ws, "sponsorship_added", sponsor_id, {"sponsorship_id": s.id, "cap": max_monthly_minor})
-    notify(db, beneficiary_id, "workspaces.sponsored", "Someone helps with your share",
-           "A member offered to cover your share of the workspace costs. The workspace page shows it.",
-           {"workspace_id": ws.id, "group_id": ws.group_id})
+    states.tell(db, beneficiary_id, ws, "workspaces.sponsored", "Someone helps with your share",
+           "A member offered to cover your share of the workspace costs. The workspace page shows it.")
     return s
 
 
@@ -163,9 +161,8 @@ def settle_sponsors(db: Session, ws: Workspace, actor_id: str) -> list[dict]:
         if ok:
             left[s.beneficiary_user_id] -= amount
         else:
-            notify(db, s.sponsor_user_id, "workspaces.sponsor_failed", "Your workspace support was not paid",
-                   "Your wallet does not cover the amount you offered. Top it up or stop the support.",
-                   {"workspace_id": ws.id, "group_id": ws.group_id})
+            states.tell(db, s.sponsor_user_id, ws, "workspaces.sponsor_failed", "Your workspace support was not paid",
+                   "Your wallet does not cover the amount you offered. Top it up or stop the support.")
         out.append({"sponsorship_id": s.id, "amount_minor": amount, "ok": ok})
         audit(db, ws, "sponsor_settled", actor_id, {"sponsorship_id": s.id, "amount_minor": amount, "ok": ok})
     db.flush()

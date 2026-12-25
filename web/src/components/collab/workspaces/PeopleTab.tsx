@@ -70,22 +70,25 @@ function Rekey({ ws, reload }: TabProps) {
   );
 }
 
-function Recovery({ ws, role, reload }: TabProps) {
+function Recovery({ ws, role, members, reload }: TabProps) {
   const p = ws.shamir_policy;
+  const most = members.length;
   const [k, setK] = useState(String(p?.k ?? 2));
-  const [n, setN] = useState(String(p?.n ?? 3));
+  const [n, setN] = useState(String(p?.n ?? Math.min(3, most)));
   const { busy, error, run, setError } = useAction();
   async function save(ev: React.FormEvent) {
     ev.preventDefault();
     const [a, b] = [Number(k), Number(n)];
     if (!Number.isInteger(a) || !Number.isInteger(b) || a < 2 || b < a) return setError("At least two pieces must be needed, and not more than there are.");
+    if (b > most) return setError(`Everyone keeps at most one piece, and ${most} people are in the group: make at most ${most} pieces.`);
     if (await run("save", () => workspaces.setRecovery(ws.id, a, b), "Recovery rule saved")) reload();
   }
   return (
     <Panel title="Recovery rule" intro="An agreement for the case that admins lose their keys: the recovery secret is split into pieces, and several people must bring theirs together. You split it on your own devices; Agora only writes down the rule.">
       <p>{p ? `Any ${p.k} of ${p.n} pieces together open the recovery secret.` : "No rule yet."}</p>
       {p?.outdated && <p className="alert alert-warning">Someone left the group since. Split the secret again and save the rule.</p>}
-      {role === "admin" && (
+      {role === "admin" && most < 2 && <p className="small muted">A rule needs at least two people in the group.</p>}
+      {role === "admin" && most >= 2 && (
         <form className="row" aria-label="Recovery rule" onSubmit={save}>
           <label className="field">Pieces needed<input className="ws-amount" type="number" min={2} value={k} onChange={(ev) => setK(ev.target.value)} /></label>
           <label className="field">Pieces in all<input className="ws-amount" type="number" min={2} value={n} onChange={(ev) => setN(ev.target.value)} /></label>

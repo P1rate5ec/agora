@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { groups } from "@/lib/api";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import { mockWorkspaces } from "@/lib/api/mock/workspaces";
@@ -56,9 +57,31 @@ describe("list", () => {
     expect(await screen.findByText(/did not answer/)).toBeInTheDocument();
   });
   it("says what to do when the member is in no group", async () => {
-    vi.spyOn(workspaces, "mine").mockResolvedValue({ groups: [], features: { own_server: true, storage: true, sponsors: true } });
+    vi.spyOn(workspaces, "mine").mockResolvedValue({ groups: [], features: { own_server: true, storage: true, sponsors: true, renting: true } });
     open();
     expect(await screen.findByText("Workspaces belong to groups")).toBeInTheDocument();
+  });
+});
+
+describe("renting is closed (payments are off)", () => {
+  const closed = async (own_server: boolean) => {
+    const real = await workspaces.mine();
+    vi.spyOn(workspaces, "mine").mockResolvedValue({ ...real, features: { ...real.features, own_server, renting: false } });
+  };
+  it("says so on the first step and offers the group's own machine", async () => {
+    await closed(true);
+    const { user } = open("new=g_bayes");
+    expect(await screen.findByRole("radio", { name: /Rent a server/ })).toBeDisabled();
+    expect(screen.getByText(/Not open yet: payments are switched off/)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: /already owns/ })).toBeChecked();
+    await user.click(await button("Next"));
+    expect(await screen.findByRole("heading", { name: "The machine" })).toBeInTheDocument();
+  });
+  it("offers no set-up at all when own machines are closed too", async () => {
+    await closed(false);
+    open();
+    expect(await screen.findByText(/Setting up a workspace is not open yet/)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Set up a workspace for/ })).toBeNull();
   });
 });
 
@@ -231,6 +254,34 @@ describe("one workspace", () => {
     await user.click(screen.getByRole("checkbox", { name: /Remove hidden details/ }));
     await user.click(await button("Suggest these rules"));
     expect(await screen.findByText(/group votes on the new rules/)).toBeInTheDocument();
+    await user.click(await button("Vote yes"));  // here, without looking for it on another page
+    await waitFor(() => expect(screen.queryByRole("list", { name: "Open votes" })).toBeNull());
+    expect(screen.queryByText("No rules: files are kept as they are.")).toBeNull();
+  });
+  it("lets every member vote on ending the workspace where they read about it", async () => {
+    const id = seeded({ end: { requested_by: "u_lin", requested_at: new Date().toISOString(), how: "vote", proposal_id: "prop_ws_9" } });
+    const vote = { group_id: "g_bayes", action: "workspaces.end", title: "End the workspace", status: "open", closes_at: new Date().toISOString(), my_vote: null, payload: { workspace_id: id } };
+    mockWorkspaces().votes.push({ ...vote, id: "prop_ws_8" }, { ...vote, id: "prop_ws_9" });  // an older request was withdrawn
+    const { user } = open(`w=${id}&tab=danger`);
+    const yes = await screen.findAllByRole("button", { name: "Vote yes" });
+    expect(yes).toHaveLength(1);
+    await user.click(screen.getByRole("button", { name: "Vote no" }));
+    expect(await screen.findByText(/You voted no/)).toBeInTheDocument();
+  });
+  it("adds money for what is missing, and says when there is no real payment page", async () => {
+    const pay = vi.spyOn(workspaces, "payIn");
+    const { user } = open(`w=${seeded({ state: "awaiting_funds" })}`);
+    const form = await screen.findByRole("form", { name: "Add money to the group wallet" });
+    expect(within(form).getByLabelText(/^Amount/)).toHaveValue("7.50");
+    await user.click(within(form).getByRole("button", { name: "Go to the payment page" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("no real payment page");
+    expect(pay).toHaveBeenCalledWith(expect.stringMatching(/^gw_/), 750);
+  });
+  it("suggests a recovery rule that the group can keep", async () => {
+    const all = await groups.members("g_bayes");
+    vi.spyOn(groups, "members").mockResolvedValue(all.filter((m) => !m.is_agent).slice(0, 2));
+    open(`w=${seeded()}&tab=people`);
+    expect(await screen.findByLabelText("Pieces in all")).toHaveValue(2);
   });
   it("needs a reason to switch the agent firewall off", async () => {
     const { user } = open(`w=${seeded()}&tab=tools`);

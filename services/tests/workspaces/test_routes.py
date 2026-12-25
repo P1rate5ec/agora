@@ -37,6 +37,17 @@ def test_create_and_read(client, team, pay, vps, db):
     assert _create(client, team).status_code == 409  # one live workspace per group
 
 
+def test_renting_is_closed_while_payments_are_off(client, team, pay, vps, monkeypatch):
+    """The screen must know it before a member fills in the whole order, and the refusal must say why."""
+    mine = client.get("/v1/workspaces/mine", headers=auth(team["admin"])).json()
+    assert mine["features"]["renting"] is True
+    monkeypatch.delenv("AGORA_PAYMENTS_ACTIVATED")
+    mine = client.get("/v1/workspaces/mine", headers=auth(team["admin"])).json()
+    assert mine["features"]["renting"] is False
+    r = _create(client, team)
+    assert r.status_code == 403 and "payments are switched off" in r.json()["detail"]
+
+
 def test_create_rules(client, team, pay, vps, db, make_user):
     g = team["group"].id
     assert client.post(f"/v1/workspaces/groups/{g}", json=create_body(team["member"].id),

@@ -238,7 +238,7 @@ def create_workspace(
 def set_shamir_policy(db: Session, ws: Workspace, actor_id: str, k: int, n: int) -> dict:
     groups.require_group_admin(db, ws.group_id, actor_id)
     if not (2 <= k <= n <= min(len(states.members(db, ws.group_id)), 255)):
-        raise BadRequest("need 2 <= k <= n <= number of human members")
+        raise BadRequest("at least two pieces must be needed, and there can be at most one piece for each person in the group")
     ws.shamir_policy = {"k": k, "n": n}
     audit(db, ws, "shamir_policy_set", actor_id, ws.shamir_policy)
     db.flush()

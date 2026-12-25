@@ -290,7 +290,10 @@ def test_storage_outage_is_a_503_and_the_clean_up_is_retried(client, db, team, w
     assert not mem.backend.buckets
 
 
-def test_notifications_carry_no_names(db, team, ws):
+def test_notifications_carry_no_names_and_open_the_workspace(db, team, ws):
     exports.request_export(db, ws, team["member"].id)
-    for n in db.scalars(select(Note).where(Note.kind.like("workspaces.%"))):
+    notes = list(db.scalars(select(Note).where(Note.kind.like("workspaces.%"))))
+    assert notes
+    for n in notes:
         assert "Ben" not in n.body and "Ada" not in n.body
+        assert n.data["link"] == f"/workspaces?w={ws.id}"

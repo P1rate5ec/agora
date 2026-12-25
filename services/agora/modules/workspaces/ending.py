@@ -38,11 +38,12 @@ def _vote_status(db: Session, ws: Workspace) -> str | None:
 
 
 def end_info(db: Session, ws: Workspace) -> dict | None:
-    """The open request to end this workspace, or None (a vote that failed closes the request)."""
+    """The open request to end this workspace, or None. A finished vote closes the request: when it
+    passed, the wipe has begun, and if that was refused, an admin must be able to ask again."""
     if ws.end_requested_at is None:
         return None
     vote = _vote_status(db, ws)
-    if vote not in (None, "open", "passed"):
+    if vote not in (None, "open"):
         return None
     return {"requested_by": ws.end_requested_by, "requested_at": states.aware(ws.end_requested_at).isoformat(),
             "how": "vote" if ws.end_proposal_id else "name", "proposal_id": ws.end_proposal_id}
@@ -72,13 +73,16 @@ def request_end(db: Session, ws: Workspace, actor_id: str) -> dict:
 
 
 def cancel_end(db: Session, ws: Workspace, actor_id: str) -> None:
-    """Withdraw the request. A vote that is still open can finish, but then nothing is wiped."""
+    """Withdraw the request and its open vote."""
     groups.require_group_admin(db, ws.group_id, actor_id)
     states.lock(db, ws)
     if ws.state in (*states.FINISHED_STATES, "ending"):
         raise Conflict("the wipe has already started")
     if ws.end_requested_at is None:
         raise Conflict("nobody asked to end this workspace")
+    gov = governed.governance()
+    if gov is not None and ws.end_proposal_id:
+        gov.cancel_proposal(db, ws.end_proposal_id, ACTION_END)
     ws.end_requested_by = ws.end_requested_at = ws.end_proposal_id = None
     states.audit(db, ws, "end_cancelled", actor_id)
     db.flush()
@@ -210,7 +214,9 @@ def needs_attention(db: Session, now: datetime, limit: int = 200) -> list[dict]:
             WorkspaceEvent.workspace_id == ws.id, WorkspaceEvent.to_state == ws.state)
             .order_by(WorkspaceEvent.created_at.desc()).limit(1)) or ws.created_at
         since = states.aware(since) or now
-        if not nobody and ws.state in ("ending", "provisioning") and now - since < provision.SLOW:
+        # being wiped already (also when staff just asked for it), or on its way up: only when it takes too long
+        fine = ("ending",) if nobody else ("ending", "provisioning")
+        if ws.state in fine and now - since < provision.SLOW:
             continue
         out.append({"id": ws.id, "group_id": ws.group_id, "provider": ws.provider, "state": ws.state,
                     "since": since.isoformat(), "nobody_left": bool(nobody)})

@@ -19,12 +19,12 @@ export function KindStep({ d, set, catalog, features, groupName }: Step & { cata
       <p>For <strong>{groupName}</strong>. Everyone in the group can use it.</p>
       <fieldset className="ws-choice">
         <legend className="small muted">Which server</legend>
-        <label><input type="radio" name={`${id}-kind`} checked={!d.own} onChange={() => set({ own: false, firewall: true })} />
-          <span><strong>Rent a server</strong><br /><span className="small muted">Agora orders it from a hosting provider. The group wallet pays every month.{!catalog.automatic && " A person sets it up, which can take a few days."}</span></span></label>
+        <label><input type="radio" name={`${id}-kind`} checked={!d.own && features.renting} disabled={!features.renting} onChange={() => set({ own: false, firewall: true })} />
+          <span><strong>Rent a server</strong><br /><span className="small muted">{!features.renting ? "Not open yet: payments are switched off on this Agora server." : `Agora orders it from a hosting provider. The group wallet pays every month.${catalog.automatic ? "" : " A person sets it up, which can take a few days."}`}</span></span></label>
         <label><input type="radio" name={`${id}-kind`} checked={d.own} disabled={!features.own_server} onChange={() => set({ own: true, windows: false, firewall: false })} />
           <span><strong>Use a machine the group already owns</strong><br /><span className="small muted">{features.own_server ? "You run an install script on it. Free. Needs Debian or Ubuntu." : "Not available on this Agora server yet."}</span></span></label>
       </fieldset>
-      {!d.own && win?.available && (
+      {!d.own && features.renting && win?.available && (
         <fieldset className="ws-choice">
           <legend className="small muted">System</legend>
           <label><input type="radio" name={`${id}-os`} checked={!d.windows} onChange={() => set({ windows: false })} />

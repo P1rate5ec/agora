@@ -56,7 +56,7 @@ state `-> ending -> ended`. Own server: `enrolling -> active <-> unreachable -> 
 be started (the paid period is kept and reused on retry). Every change is a `WorkspaceEvent` row (append-only) and
 publishes `workspaces.state_changed`. A group has at most one live workspace (unique `live_key`).
 
-`tick(db, now)` (hourly; also `POST /admin/tick` for staff) handles each workspace in its own transaction:
+`tick(db, now)` (every minute, `agora.jobs`; also `POST /admin/tick` for staff) handles each workspace in its own transaction:
 - awaiting_funds: charge the first 30 days from the group wallet, then rent. Not paid for 60 days: the order is dropped.
 - **Exactly one server per workspace:** the charge and `provisioning` commit first; then `provision.ensure_instance` (from
   the outbox effect `workspaces.create_instance`, or from the next tick) takes a row lock, looks for a server with the
@@ -122,7 +122,7 @@ answer and screen says that agents run without it until it ships.
 ## Routes (prefix `/v1/workspaces`; a workspace that is not yours and one that does not exist answer the same 403)
 | Method | Path | Who |
 |---|---|---|
-| GET | `/mine` | any user: own groups, role, live workspace or null, `features` |
+| GET | `/mine` | any user: own groups, role, live workspace or null, `features` (`renting` is false while the payments feature is off: then only own servers can be set up) |
 | GET | `/catalog?provider=` | any user: regions, plans (minor units, `windows_price_minor`), templates, rules, `features`; `&installs=true` adds tool bundles |
 | GET | `/installs/catalog.json` | public: agora-install's catalogue byte for byte (`X-Catalog-SHA256`) |
 | POST | `/groups/{group_id}` | group admin, adult human, **web only**; `expected_price_minor` answers 409 when the price changed |

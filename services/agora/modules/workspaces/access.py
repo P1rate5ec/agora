@@ -43,8 +43,14 @@ def enabled(part: str) -> bool:
     return os.environ.get(FLAGS[part], "0") == "1"
 
 
+def renting_on() -> bool:
+    """A rented server is paid from the group wallet: without the payments feature nobody can order one."""
+    from agora.core import release
+    return release.is_running("payments")
+
+
 def features() -> dict[str, bool]:
-    return {p: enabled(p) for p in FLAGS}
+    return {**{p: enabled(p) for p in FLAGS}, "renting": renting_on()}
 
 
 def _require(part: str) -> None:

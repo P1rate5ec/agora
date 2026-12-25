@@ -19,7 +19,7 @@ from agora.modules.staffaudit import api as staffaudit
 from agora.modules.tripwire.api import exports_open
 
 from . import costs, ending, exports, lifecycle, people, rules, service, states
-from .access import AdultHuman, features, member_ws, outside_services
+from .access import AdultHuman, features, member_ws, outside_services, renting_on
 from .installs import InstallsIn
 from .models import OperatorTask, Workspace
 
@@ -129,6 +129,8 @@ def create(group_id: str, body: CreateIn, p: AdultHuman, db: Session = Depends(g
            x_agora_client: str | None = Header(default=None)):
     if (x_agora_client or "").lower() in MOBILE_CLIENTS:
         raise Forbidden("workspaces are bought on the web; the mobile app is for using them")
+    if not renting_on():
+        raise Forbidden("renting a server is not open yet: payments are switched off on this Agora server")
     body.provider = body.provider or default_provider()
     if body.provider not in ("fake", "vultr", "manual"):
         raise Forbidden("unknown provider")

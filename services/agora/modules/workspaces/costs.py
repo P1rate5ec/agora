@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 
 from agora.core import groups
 from agora.core.errors import BadRequest
-from agora.core.notify import notify
 
 from . import billing, states
 from .models import Workspace
@@ -56,9 +55,8 @@ def set_split(db: Session, ws: Workspace, actor_id: str, split: dict) -> dict:
     named = ws.billing_split.get("shares") or {ws.billing_split.get("payer_id"): 1}
     for uid, weight in named.items():
         if uid and weight and uid != actor_id:
-            notify(db, uid, "workspaces.share_changed", "Your share of the workspace costs changed",
-                   "A group admin changed who pays what. It is a suggestion: nothing is taken from you.",
-                   {"workspace_id": ws.id, "group_id": ws.group_id})
+            states.tell(db, uid, ws, "workspaces.share_changed", "Your share of the workspace costs changed",
+                   "A group admin changed who pays what. It is a suggestion: nothing is taken from you.")
     db.flush()
     return ws.billing_split
 

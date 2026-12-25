@@ -1,11 +1,11 @@
 "use client";
-import Link from "next/link";
 import { useId, useRef, useState } from "react";
 import { useApi } from "@/lib/useApi";
 import { Async } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
 import { Select } from "@/components/kit";
 import { When } from "@/lib/format/When";
+import { AddMoney } from "./AddMoney";
 import { workspaces, type Costs } from "./api";
 import { Facts, Panel, Problem, nameOf, people, useAction, type TabProps } from "./Parts";
 import { SplitFields, draftOf, splitOf } from "./SplitFields";
@@ -20,11 +20,12 @@ export function CostsTab(p: TabProps & { sponsors: boolean }) {
     <div className="stack">
       <Async state={s} skeleton="card">{(c) => (
         <>
-          <Panel title="What it costs" action={<Link className="btn btn-primary" href="/payments">Add money</Link>}>
+          <Panel title="What it costs">
             <Facts items={[["Price", `${money(c.monthly_price_minor, c.currency)} a month`], ["In the group wallet", money(c.balance_minor, c.currency)],
               ["Next payment", c.next_charge_at ? <When at={c.next_charge_at} day /> : "Not started"]]} />
-            <p className="small muted">The server is paid from the group wallet every 30 days. If it is empty, everyone gets a reminder; the server keeps running for {ws.grace_days} days, then it is saved and switched off. Payments are test payments for now.</p>
+            <p className="small muted">The server is paid from the group wallet every 30 days. If it is empty, everyone gets a reminder; the server keeps running for {ws.grace_days} days, then it is saved and switched off.</p>
           </Panel>
+          {live && <AddMoney wsId={ws.id} currency={c.currency} missing={Math.max(0, c.monthly_price_minor - c.balance_minor)} />}
           <Panel title="Who should pay what" intro="A suggestion for the group. Agora never takes this from anyone.">
             <ul className="ws-list" aria-label="Parts per month">{Object.entries(c.shares).map(([uid, n]) => <li key={uid}><span>{nameOf(members, uid)}{uid === me && " (you)"}</span><strong>{money(n, c.currency)}</strong></li>)}</ul>
             {role === "admin" && live && (editing
@@ -34,6 +35,7 @@ export function CostsTab(p: TabProps & { sponsors: boolean }) {
           {role === "admin" && live && c.split.mode === "usage" && <UsageForm {...p} onDone={s.reload} />}
           {p.sponsors && live && <Sponsors {...p} currency={c.currency} />}
           {p.sponsors && live && <Pool currency={c.currency} />}
+          {p.sponsors && live && <AddMoney currency={c.currency} />}
         </>
       )}</Async>
     </div>

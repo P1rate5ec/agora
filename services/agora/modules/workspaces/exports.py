@@ -7,7 +7,6 @@ from sqlalchemy.orm import Session
 
 from agora.core import groups
 from agora.core.errors import Conflict, NotFound
-from agora.core.notify import notify
 
 from . import states
 from .models import ExportRequest, Workspace
@@ -66,9 +65,8 @@ def finish(db: Session, ws: Workspace, request_id: str, admin_id: str) -> dict:
     e.status = "done"
     states.audit(db, ws, "export_done", admin_id, {"export_request_id": e.id})
     if e.user_id != admin_id:
-        notify(db, e.user_id, "workspaces.export_done", "The copy of your files is ready",
-               "A group admin made it on the workspace server. Ask them for the link, and open it with your own key.",
-               {"workspace_id": ws.id, "group_id": ws.group_id})
+        states.tell(db, e.user_id, ws, "workspaces.export_done", "The copy of your files is ready",
+               "A group admin made it on the workspace server. Ask them for the link, and open it with your own key.")
     db.flush()
     return view(e)
 
