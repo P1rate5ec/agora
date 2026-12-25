@@ -218,3 +218,16 @@ def test_switched_off_other_modules_get_a_clear_answer(world, db, monkeypatch):
         api.installed_skills(db, "group", "g")
     api.delete_user_data(db, "nobody")  # data protection works all the same
     assert api.export_user_data(db, "nobody")["skills"] == []
+
+
+def test_an_ai_study_room_is_not_a_place_for_a_skill(world, db):
+    """Rooms use each owner's assistant, not group skills: installing there would do nothing."""
+    author, _, _, client = world
+    _, v = publish(client, author)
+    study = groups.create_group(db, "Soil Lab", author.id)
+    room = groups.create_group(db, "Drought models", author.id, kind="ai_room")
+    db.commit()
+    ids = {t["id"] for t in client.get(f"{URL}/targets", headers=auth(author)).json()}
+    assert study.id in ids and room.id not in ids
+    r = install(client, author, v["version_id"], "group", room.id)
+    assert r.status_code == 400, r.text

@@ -34,9 +34,12 @@ def _own_agent(db: Session, user_id: str, target_id: str) -> bool:
     return bool(agent and agent.is_agent and agent.owner_user_id == user_id and agent.status == "active")
 
 
-def _require_manage(db: Session, user_id: str, kind: str, target_id: str) -> None:
+def _require_manage(db: Session, user_id: str, kind: str, target_id: str, install_to: bool = False) -> None:
     if kind == "group":
         groups.require_group_admin(db, target_id, user_id)
+        group = db.get(Group, target_id)
+        if install_to and group is not None and group.kind == "ai_room":
+            raise BadRequest("AI study rooms use each person's own assistant. Add the skill to your assistant instead.")
     elif not _own_agent(db, user_id, target_id):
         raise Forbidden("not your assistant")
 
@@ -53,7 +56,8 @@ def targets(db: Session, user_id: str) -> list[dict[str, Any]]:
     """Where this member may install a skill: groups they run and their own active assistants, by name."""
     admin_of = set(db.execute(select(GroupMember.group_id).where(
         GroupMember.user_id == user_id, GroupMember.role == "admin", GroupMember.left_at.is_(None))).scalars())
-    out = [{"kind": "group", "id": g.id, "name": g.name} for g in groups.groups_of(db, user_id) if g.id in admin_of]
+    out = [{"kind": "group", "id": g.id, "name": g.name} for g in groups.groups_of(db, user_id)
+           if g.id in admin_of and g.kind != "ai_room"]  # rooms use each owner's assistant, not group skills
     out += [{"kind": "agent", "id": a.id, "name": a.display_name} for a in db.execute(select(User).where(
         User.owner_user_id == user_id, User.is_agent.is_(True), User.status == "active").order_by(User.created_at)).scalars()]
     return out
@@ -62,7 +66,7 @@ def targets(db: Session, user_id: str) -> list[dict[str, Any]]:
 def install(db: Session, user_id: str, version_id: str, kind: str, target_id: str) -> dict[str, Any]:
     kind = _kind(kind)
     v = service.visible_version(db, user_id, version_id)
-    _require_manage(db, user_id, kind, target_id)
+    _require_manage(db, user_id, kind, target_id, install_to=True)
     _require_ok(db, v)
     row = db.execute(select(SSInstall).where(SSInstall.skill_id == v.skill_id, SSInstall.target_kind == kind,
                                              SSInstall.target_id == target_id)).scalar_one_or_none()
