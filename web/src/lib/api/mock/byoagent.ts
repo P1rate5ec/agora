@@ -1,5 +1,5 @@
 // Mock of the byoagent routes (see ../byoagent.ts). State resets on reload or resetByoagentMock().
-import type { AccessKey, AgentGroups, AuditRow, Connection, ConsentRequest, GroupAgent, Handshake, OwnAgent, ScopeInfo, Setup,
+import type { AccessKey, AfterReading, AgentGroups, AuditRow, Connection, ConsentRequest, GroupAgent, Handshake, OwnAgent, ScopeInfo, Setup,
   Usage } from "../byoagent";
 
 const scope = (s: string, label: string, text: string, on = true): ScopeInfo => ({ scope: s, label, text, default: on, sensitive: !on });
@@ -14,7 +14,7 @@ const SCOPES: ScopeInfo[] = [
   scope("profile.read", "Read your shared profile", "Read the profile fields you chose to share with AI"),
   scope("drafts.write", "Draft posts and answers", "Write posts, questions and answers for you to approve before they go out"),
   scope("connect.draft", "Draft connect requests", "Write connect requests for you to approve. It can never send them"),
-  scope("groups.post", "Post in chosen groups", "Post AI-labelled messages, without asking you each time, in groups you pick that allow it", false),
+  scope("groups.post", "Post in chosen groups", "Post AI-labelled messages, without asking you each time, in groups you pick that allow it. For an hour after it reads what other people wrote, its posts wait for your OK", false),
   scope("connections.read", "See your connections", "See who you are connected with (pen names only)", false),
 ];
 
@@ -24,8 +24,8 @@ function fresh() {
   return {
     n: 10,
     connections: [{ grant_id: "gr_1", agent_id: "ag_1", app: "Claude", scopes: ["people.search", "groups.read", "drafts.write"],
-      connected_at: hoursAgo(400), last_used_at: hoursAgo(2) }] as Connection[],
-    agents: [{ id: "ag_1", name: "Claude", description: "", status: "active", created_at: hoursAgo(400) }] as OwnAgent[],
+      connected_at: hoursAgo(400), last_used_at: hoursAgo(2), after_reading: "ask" }] as Connection[],
+    agents: [{ id: "ag_1", name: "Claude", description: "", status: "active", created_at: hoursAgo(400), after_reading: "ask" }] as OwnAgent[],
     keys: [] as AccessKey[],
     grants: [] as { id: string; agent_id: string; group_id: string; scopes: string[] }[],
     activity: [
@@ -59,6 +59,12 @@ export const byoagentMock = {
     db.connections = db.connections.filter((c) => c.grant_id !== grantId);
     if (gone) byoagentMock.removeAgent(gone.agent_id);
   },
+  postingWarning: () => ({ text: "If this AI posts without asking after reading other people's messages, a message someone else wrote could trick it into posting something you did not want, or into revealing something from another group." }),
+  setPosting: (agentId: string, after_reading: AfterReading): OwnAgent => {
+    db.connections = db.connections.map((c) => (c.agent_id === agentId ? { ...c, after_reading } : c));
+    db.agents = db.agents.map((a) => (a.id === agentId ? { ...a, after_reading } : a));
+    return db.agents.find((a) => a.id === agentId)!;
+  },
   pendingApprovals: () => [{ id: "ap_1" }],
   activity: (agentId: string) => db.activity.filter((a) => a.agent_id === agentId),
   agentGroups: (agentId: string): AgentGroups => {
@@ -82,7 +88,7 @@ export const byoagentMock = {
   removeGroupAgent: (grantId: string) => { db.grants = db.grants.filter((g) => g.id !== grantId); },
   agents: () => db.agents.map((a) => ({ ...a })),
   createAgent: (name: string): OwnAgent => {
-    const a = { id: next("ag"), name, description: "", status: "active", created_at: new Date().toISOString() };
+    const a = { id: next("ag"), name, description: "", status: "active", after_reading: "ask" as const, created_at: new Date().toISOString() };
     db.agents = [a, ...db.agents];
     return a;
   },

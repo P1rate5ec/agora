@@ -50,7 +50,8 @@ const PLAIN: Record<string, string> = {
 const CUSTOM: Record<string, string> = {
   escrow: "/escrow", ideamarket: "/idea-market", tickles: "/tickles", vault: "/vault", moderation: "/settings",
   requests: "/requests", matching: "/discover", feed: "/home", groups: "/chats",
-  reputation: "/reputation",
+  reputation: "/reputation", securemsg: "/secure", outsideear: "/outside-ear", overmyshoulder: "/over-my-shoulder",
+  humanhand: "/human-hand", ftlabs: "/fine-tuning-labs", signedskills: "/signed-skills", anomaly: "/anomaly-drawer", byoagent: "/connect-ai",
 };
 
 /** Handover kinds open the matching tab; a request to write one opens that handover. */
@@ -69,6 +70,8 @@ function aiLink(kind: string, d: Record<string, unknown>): string | null {
   if (kind === "agents.approval" || kind === "byoagent.draft_failed") return "/approvals";
   if (kind === "agents.brief") return id("brief_id") ? `/agents?brief=${id("brief_id")}` : "/agents";
   if (kind === "agents.prescreen") return id("prescreen_id") ? `/agents?prescreen=${id("prescreen_id")}` : "/agents";
+  if (kind === "agents.spend_limit") return "/feature-queues?tab=agents";
+  if (kind === "group.ai_policy") return id("group_id") ? `/chats/${id("group_id")}` : null;
   if (kind === "agents.room_invite") return "/agents/rooms";
   if (kind === "agents.room_summary") return id("group_id") ? `/agents/rooms/${id("group_id")}` : "/agents/rooms";
   if (kind === "bots.installed" || kind === "bots.removed") return id("group_id") ? `/chats/${id("group_id")}` : null;

@@ -83,7 +83,7 @@ function route(method: string, path: string, b: Obj, q: Obj): Res {
     return d ? ok({ ...d, title: "Re-analyse the soil core dataset", statement: "The second report never arrived.", opened_by: d.buyer_id,
       milestones: [{ position: 0, description: "Data cleaning", amount_minor: 40000, state: "released" }, { position: 1, description: "Final analysis", amount_minor: 80000, state: "disputed" }] }) : err(404, "dispute not found");
   }
-  m = /^\/agents\/budgets\/(owner|group|system)\/([^/]+)$/.exec(path);
+  m = /^\/agents\/budgets\/(owner|group|system|global)\/([^/]+)$/.exec(path);
   if (m && method === "GET") return ok({ budget: st.budget, used: { day: { tokens: 1200, usd: 0.02 }, month: { tokens: 48000, usd: 0.61 } } });
   if (m && method === "PUT") return ok((st.budget = { ...st.budget, ...b }));
   if (method !== "POST") return { hit: false };

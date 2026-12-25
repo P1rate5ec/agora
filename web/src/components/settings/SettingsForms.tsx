@@ -106,6 +106,11 @@ const COMMON_KINDS = [
 ];
 /** Kinds that belong to a feature module: listed only while that module is on for the member. */
 const KIND_MODULE: Record<string, string> = { escrow_funded: "escrow", escrow_delivered: "escrow" };
+/** Features with one row for all their notifications: the server applies a choice saved for "agents" to every "agents.*". */
+export const FEATURE_KINDS = ["agents", "byoagent", "bots", "signedskills", "ftlabs", "humanhand", "overmyshoulder", "outsideear", "securemsg", "anomaly", "handover"];
+for (const m of FEATURE_KINDS) KIND_MODULE[m] = m;
+/** Never named outside the app (services notifications/pushprivacy.py PRIVATE_MODULES). */
+const PRIVATE_KINDS = ["outsideear", "securemsg", "anomaly", "handover"];
 const CHANNELS = ["in_app", "push", "email", "email_digest"] as const;
 
 const NEW_FIT = "matching.new_fit";
@@ -142,7 +147,7 @@ export function NotifSection({ initial, enabled, newFit = false }: {
     const on = channels(k).filter((ch) => flag(k, ch)).map((ch) => t(`settings.notif.short.${ch}`));
     return on.length ? on.join(" · ") : t("settings.notif.off");
   };
-  const common = newFit ? [...COMMON_KINDS, NEW_FIT] : COMMON_KINDS;
+  const common = [...COMMON_KINDS, ...(newFit ? [NEW_FIT] : []), ...FEATURE_KINDS];
   const list = [...common, ...Object.keys(kinds).filter((k) => !common.includes(k) && k !== NEW_FIT)]
     // B2: only kinds with a member-facing label are listed (saved prefs for others are kept, never dropped).
     .filter((k) => isMessageKey(`settings.notif.kind.${k}`))
@@ -166,6 +171,7 @@ export function NotifSection({ initial, enabled, newFit = false }: {
       <BottomSheet open={open !== null} onClose={() => setOpen(null)} title={open ? label(open) : ""} width={440}>
         {open && (
           <div className="st-switches">
+            {PRIVATE_KINDS.includes(open) && <p className="small muted flush">{t("settings.notif.private")}</p>}
             {channels(open).map((ch) => (
               <SwitchRow key={ch} id={`notif-${open}-${ch}`} label={t(`settings.notif.ch.${ch}.full`)} checked={flag(open, ch)}
                 hint={ch !== "email" ? undefined : t(initial.email_opt_out ? "settings.notif.ch.email.optedOut" : "settings.notif.ch.email.hint")}

@@ -36,6 +36,12 @@ export interface Overview {
   pending_approvals: number;
   room_invites: number;
   usage: PlainUsage;
+  /** Why no AI works on Agora right now, in one sentence; null when it does. */
+  notice?: string | null;
+}
+/** What one group's assistant remembers of my questions. `private`: asked where only I saw the answer. */
+export interface Memory {
+  id: string; group_name: string | null; private: boolean; turns: { who: "you" | "assistant"; text: string }[]; earlier: string | null; updated_at: string; kept_until: string;
 }
 export interface Activity { action: string; action_label: string; agent_name: string | null; group_name: string | null; at: string }
 
@@ -131,6 +137,9 @@ export const agents = {
   overview: () => http.get<Overview>("/agents/overview"),
   settings: () => http.get<AiSettings>("/agents/settings"),
   update: (s: Partial<AiSettings>) => http.put<AiSettings>("/agents/settings", s),
+  memory: () => http.get<Memory[]>("/agents/memory"),
+  forget: (id: string) => http.del<unknown>(`/agents/memory/${e(id)}`),
+  forgetAll: () => http.del<unknown>("/agents/memory"),
   activity: () => http.get<Activity[]>("/agents/audit"),
 
   assistant: (groupId: string) => http.get<GroupAssistant>(`/agents/groups/${e(groupId)}/assistant`),

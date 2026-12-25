@@ -14,7 +14,10 @@ export interface Connection {
   grant_id: string; agent_id: string; app: string; verified?: boolean; scopes: string[]; permissions?: ScopeInfo[];
   groups?: { group_id: string; name: string; scopes: string[] }[]; pending_drafts?: number;
   connected_at: string; last_used_at: string | null;
+  after_reading?: AfterReading;
 }
+/** Posts in the hour after the AI read what other members wrote: they wait for my OK ("ask") or go out at once. */
+export type AfterReading = "ask" | "direct";
 export interface Usage {
   plan: string; metered: boolean; calls: number; by_tool: Record<string, number>;
   limits: { label: string; owner_per_day: number; agent_per_minute: number; max_agents: number };
@@ -39,7 +42,7 @@ export interface AgentGroups { agent_id: string; groups: AgentGroup[] }
 export interface GroupAgent {
   id: string; agent_id: string; agent_name: string; owner_name?: string | null; group_id: string; scopes: string[]; created_at: string;
 }
-export interface OwnAgent { id: string; name: string; description: string; status: string; created_at: string }
+export interface OwnAgent { id: string; name: string; description: string; status: string; created_at: string; after_reading?: AfterReading }
 export interface AccessKey {
   id: string; agent_id: string; label: string; prefix: string; scopes: string[]; created_at: string;
   expires_at: string | null; revoked_at: string | null; last_used_at: string | null;
@@ -70,6 +73,12 @@ export const byoagent = {
   approve: (id: string, scopes: string[]) =>
     post(`/byoagent/oauth/requests/${enc(id)}/approve`, { scopes }, () => ({ redirect_to: "about:blank#approved" })),
   deny: (id: string) => post(`/byoagent/oauth/requests/${enc(id)}/deny`, {}, () => ({ redirect_to: "about:blank#denied" })),
+
+  postingWarning: () => get<{ text: string }>("/byoagent/posting-warning", mock.postingWarning),
+  /** "direct" needs `understood`: the member read the warning. */
+  setPosting: (agentId: string, after_reading: AfterReading, understood: boolean) =>
+    isMock() ? Promise.resolve().then(() => mock.setPosting(agentId, after_reading))
+      : http.put<OwnAgent>(`/byoagent/agents/${enc(agentId)}/posting`, { after_reading, understood }),
 
   /** Drafts waiting for the member's OK; they are reviewed on the shared approvals screen. */
   pendingApprovals: () => get<{ id: string }[]>("/byoagent/approvals?status=pending", mock.pendingApprovals),

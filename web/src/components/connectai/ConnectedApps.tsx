@@ -9,6 +9,7 @@ import { Activity } from "./Activity";
 import { Disclosure } from "./Disclosure";
 import { GroupAccess } from "./GroupAccess";
 import { Permissions } from "./Permissions";
+import { PostingRule } from "./PostingRule";
 
 export function ConnectedApps({ items, scopes, onChange }: { items: Connection[]; scopes: ScopeInfo[]; onChange: () => void }) {
   const [error, setError] = useState<string | null>(null);
@@ -44,6 +45,11 @@ export function ConnectedApps({ items, scopes, onChange }: { items: Connection[]
             <Disclosure label="Groups it can use" about={c.app}>
               <GroupAccess agentId={c.agent_id} agentName={c.app} fix="Tick it under Permissions." version={c.scopes.join(" ")} />
             </Disclosure>
+            {c.scopes.includes("groups.post") && (
+              <Disclosure label="Posting after reading" about={c.app}>
+                <PostingRule agentId={c.agent_id} agentName={c.app} value={c.after_reading ?? "ask"} onSaved={onChange} />
+              </Disclosure>
+            )}
             <Disclosure label="What it did" about={c.app}>
               <Activity agentId={c.agent_id} />
             </Disclosure>

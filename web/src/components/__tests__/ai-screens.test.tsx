@@ -136,6 +136,42 @@ describe("My AI", () => {
   }, 15_000);
 });
 
+describe("what assistants remember", () => {
+  it("shows my own questions and answers, and clears one or all after a second step", async () => {
+    const user = userEvent.setup();
+    const del = vi.spyOn(http, "del");
+    render(<MyAi />);
+    const box = await screen.findByRole("region", { name: "What assistants remember" });
+    const list = await within(box).findByRole("list", { name: "What assistants remember" });
+    expect(list).toHaveTextContent("Bayesian Methods Reading Group asked in the group");
+    expect(list).toHaveTextContent("You: Which prior did we settle on?");
+    expect(list).toHaveTextContent("Assistant: A half-normal on the scale.");
+    expect(list).toHaveTextContent("Sparse Counts Lab asked privately");
+    await user.click(within(list).getAllByRole("button", { name: "Clear" })[0]!);
+    expect(del).not.toHaveBeenCalled();
+    await user.click(within(list).getByRole("button", { name: "Yes, clear" }));
+    expect(del).toHaveBeenLastCalledWith("/agents/memory/mem_1");
+    await vi.waitFor(() => expect(box).not.toHaveTextContent("Bayesian"));
+    expect(within(box).queryByRole("button", { name: "Clear everything" })).toBeNull();  // one left: its own button does it
+    expectNoRawValues();
+  });
+
+  it("clears everything at once, and says when there is nothing", async () => {
+    const user = userEvent.setup();
+    render(<MyAi />);
+    const box = await screen.findByRole("region", { name: "What assistants remember" });
+    await user.click(await within(box).findByRole("button", { name: "Clear everything" }));
+    await user.click(within(box).getByRole("button", { name: "Yes, clear everything" }));
+    expect(await within(box).findByText("Nothing. No assistant remembers anything about you.")).toBeInTheDocument();
+  });
+
+  it("says in one sentence why no AI works", async () => {
+    mockAi().notice = "Agora has used all of its AI for today. It starts again at midnight UTC.";
+    render(<MyAi />);
+    expect(await screen.findByText(/Agora has used all of its AI for today/)).toBeInTheDocument();
+  });
+});
+
 describe("AI study rooms", () => {
   it("shows what an invitation shares and accepts it", async () => {
     const user = userEvent.setup();

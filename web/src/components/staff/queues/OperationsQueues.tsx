@@ -95,7 +95,9 @@ export function VerdictQueue() {
   );
 }
 
-const SCOPES = [{ value: "owner", label: "One member" }, { value: "group", label: "One group" }, { value: "system", label: "All of Agora" }];
+const SCOPES = [{ value: "global", label: "Everything together" }, { value: "owner", label: "One member" }, { value: "group", label: "One group" }, { value: "system", label: "Agora's own jobs" }];
+/** Scopes that are one thing, so nobody is picked. */
+const FIXED: Partial<Record<BudgetScope, string>> = { global: "all", system: "system" };
 const LIMITS = [["daily_tokens", "Tokens a day"], ["monthly_tokens", "Tokens a month"], ["daily_usd", "US$ a day"], ["monthly_usd", "US$ a month"]] as const;
 
 /** A member or group found by name (the search members use), so nobody handles ids. */
@@ -121,7 +123,7 @@ function FindByName({ type, picked, onPick }: { type: "people" | "groups"; picke
 }
 
 export function BudgetTool() {
-  const [scope, setScope] = useState<BudgetScope>("owner");
+  const [scope, setScope] = useState<BudgetScope>("global");
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
   const [seen, setSeen] = useState<{ scope: BudgetScope; id: string; view: BudgetView } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -140,12 +142,12 @@ export function BudgetTool() {
       setBusy(false);
     }
   }
-  const target = scope === "system" ? "system" : picked?.id ?? "";
+  const target = FIXED[scope] ?? picked?.id ?? "";
   return (
-    <StaffPanel title="AI limits" role="admin" note="How much AI one member, one group or all of Agora may use. The lowest limit wins.">
+    <StaffPanel title="AI limits" role="admin" note="How much AI everything together, one member, one group or Agora's own jobs may use. Every limit that applies must have room. Admins are told when 80% of the limit for everything is used, and when it is reached.">
       <form className="stack" onSubmit={(e: FormEvent) => { e.preventDefault(); if (target) void look(scope, target); }}>
         <div className="field"><label htmlFor="bud-scope">Whose limits</label><Select id="bud-scope" value={scope} options={SCOPES} onChange={(x) => { setScope(x as BudgetScope); setPicked(null); setSeen(null); }} /></div>
-        {scope !== "system" && <FindByName key={scope} type={scope === "owner" ? "people" : "groups"} picked={picked} onPick={(x) => { setPicked(x); setSeen(null); }} />}
+        {!FIXED[scope] && <FindByName key={scope} type={scope === "owner" ? "people" : "groups"} picked={picked} onPick={(x) => { setPicked(x); setSeen(null); }} />}
         <div className="row"><button type="submit" className="btn btn-sm" disabled={!target || busy}>{busy ? "Loading…" : "Show limits"}</button></div>
       </form>
       {stepUp && <StaffStepUp />}
@@ -155,8 +157,8 @@ export function BudgetTool() {
           <ul className="plain">{LIMITS.map(([k, label]) => <li key={k} className="spread small"><span>{label}</span><strong>{seen.view.budget[k].toLocaleString("en")}</strong></li>)}</ul>
           <p className="small muted flush">Used: {seen.view.used.day.tokens.toLocaleString("en")} tokens (US${seen.view.used.day.usd.toFixed(2)}) today, {seen.view.used.month.tokens.toLocaleString("en")} (US${seen.view.used.month.usd.toFixed(2)}) this month.</p>
           <div className="row">
-            <StaffAction label="Change limits" title="Change these AI limits?" confirm="Save limits" danger={seen.scope === "system"}
-              effect={<p>{seen.scope === "system" ? "This applies to every member and group at once, and decides what Agora can spend on AI." : "This applies at once."} 0 stops AI use completely.</p>}
+            <StaffAction label="Change limits" title="Change these AI limits?" confirm="Save limits" danger={seen.scope === "global"}
+              effect={<p>{seen.scope === "global" ? "This is the most Agora can spend on AI, for every member and group together. It applies at once." : "This applies at once."} 0 stops AI use completely.</p>}
               fields={LIMITS.map(([k, label]) => ({ name: k, label, type: "number" as const, min: 0, required: true, initial: String(seen.view.budget[k]) }))}
               run={async (v) => {
                 await staffQueues.setBudget(seen.scope, seen.id, { daily_tokens: Math.round(Number(v.daily_tokens)), monthly_tokens: Math.round(Number(v.monthly_tokens)), daily_usd: Number(v.daily_usd), monthly_usd: Number(v.monthly_usd) });
