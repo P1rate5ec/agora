@@ -10,7 +10,7 @@ import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
 import '../widgets/safety_menu.dart';
-import 'discover.dart' show ConnectNoteDialog;
+import 'connect_dialog.dart';
 import 'requests.dart' show RequestsPage;
 
 /// What the member can do on someone else's profile: Message or Connect, Follow, and the quiet tools (mute,
@@ -80,17 +80,19 @@ class _PersonActionsState extends State<PersonActions> {
   }
 
   Future<void> _connect() async {
-    final note = await showDialog<String>(context: context, builder: (_) => ConnectNoteDialog(name: _name));
-    if (note == null || !mounted) return;
+    final draft = await showDialog<ConnectDraft>(context: context,
+      builder: (_) => ConnectNoteDialog(name: _name));
+    if (draft == null || !mounted) return;
     setState(() => _busy = true);
     try {
-      await AgoraScope.of(context).agora.sendRequest(_id, note: note);
+      await AgoraScope.of(context).agora.sendRequest(_id, note: draft.note,
+        proposedTime: draft.time);
       if (mounted) {
         setState(() => _tie = _Tie.sent);
         showAgoraSnack(context, 'Request sent to $_name.');
       }
     } catch (e) {
-      if (mounted) showAgoraError(context, e, doing: 'send the request');
+      if (mounted) showSendRequestError(context, e);
     }
     if (mounted) setState(() => _busy = false);
   }

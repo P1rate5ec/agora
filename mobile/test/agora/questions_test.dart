@@ -196,7 +196,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(msg), findsOneWidget);
     check(fake.lastBody('POST /v1/questions/q1/posts')).deepEquals(
-      {'body': 'My answer', 'kind': 'answer', 'anonymous': false});
+      {'body': 'My answer', 'kind': 'answer'});
   });
 
   testWidgets('answering shows the new answer from the returned page', (tester) async {

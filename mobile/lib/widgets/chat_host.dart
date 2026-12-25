@@ -17,6 +17,16 @@ abstract class ChatHostActions {
 
   /// The host's own About page, in place of the chat app's.
   void openAbout();
+
+  /// What the chat menu's header is called, and where it leads, in place of the chat app's account list.
+  String get accountTooltip;
+  void openAccount();
+
+  /// Said while the chats are slow to load, without naming a server.
+  String get slowLoadingMessage;
+
+  /// In place of the chat app's account list, when it would show (no chat account open).
+  Widget signedOutPage(BuildContext context);
 }
 
 /// Put above `ZulipApp` when another app hosts it. The chat home then has no bottom bar of its own (the host's bar is

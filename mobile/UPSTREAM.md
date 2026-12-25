@@ -71,13 +71,16 @@ Update the commit hash and Flutter pin above.
 | `ios/Runner/PrivacyInfo.xcprivacy`, `ios/NotificationService/PrivacyInfo.xcprivacy` (new), `ios/Runner.xcodeproj/project.pbxproj` | Privacy manifests; the first is listed in Runner's resources, the second belongs to its target through the folder. `docs/app-store-privacy.md` | App Store requirement |
 | `ios/Runner/Info.plist`, `Assets.xcassets/LaunchBackground.colorset`, `LaunchMark.imageset` (new), `android/app/src/main/res/drawable/launch_background.xml` | Launch screen: Agora's mark on the app's background, light and dark | Branding |
 | `lib/agora/screens/about.dart` | Mastodon notice removed (no Mastodon code is used); Apache attribution for Zulip kept (required) | Member-visible text |
+| `lib/widgets/chat_host.dart`, `lib/widgets/app.dart`, `lib/widgets/home.dart` | Hosted (`AGORA:`): the menu header and "try another account" lead to the host's account settings, the account list is replaced by the host's own page, the unsupported-server banner is not shown | Members only ever see Agora |
+| `lib/model/emoji.dart`, `lib/model/store.dart` | Two top-level flags (`agoraOfferEngineEmoji`, `agoraOfferServerSupportLink`), true unless the host turns them off | Same: no engine emoji in the picker, no link to the engine's documentation |
+| `lib/notifications/android_display.dart` | Notification sound names "Zulip - ..." -> "Agora - ..." | Seen in Android's sound settings |
 
 ## Branding TODOs (remaining; need the founder's decisions, see `docs/NEEDS_HUMAN.md`)
 
 - TODO: final application/bundle ids (placeholder `org.agora.app`, kept equal to the OAuth redirect scheme) and Apple team.
 - TODO: Agora's own Firebase project and APNs key; builds take the public values from `--dart-define`s
   (`lib/agora/push/README.md`).
-- Remaining upstream strings that a member can still meet: the `:zulip:` custom emoji image served by the chat server. The notices the licences require are on the "Notices and licenses" page.
+- Remaining upstream strings that a member can still meet: a `:zulip:` emoji someone else typed, whose image the chat server sends. The notices the licences require are on the "Notices and licenses" page.
 - DONE (Android): OAuth redirect scheme `org.agora.app` registered for flutter_appauth (iOS `ASWebAuthenticationSession` needs no scheme entry). Re-check if the final bundle id changes the scheme.
 - TODO: `ios/Runner/Info.plist` declares `ITSAppUsesNonExemptEncryption = false`; the Idea Vault adds end-to-end
   encryption, so export-compliance must be re-answered before App Store submission (left unchanged, the founder to decide).

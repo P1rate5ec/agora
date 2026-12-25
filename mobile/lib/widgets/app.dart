@@ -10,6 +10,7 @@ import '../model/actions.dart';
 import '../model/localizations.dart';
 import '../model/store.dart';
 import 'about_zulip.dart';
+import 'chat_host.dart';
 import 'dialog.dart';
 import 'home.dart';
 import 'login.dart';
@@ -460,6 +461,8 @@ class ChooseAccountPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // AGORA: hosted, members never see the list of chat accounts or a server to log in to.
+    if (ChatHost.maybeOf(context) case final host?) return host.signedOutPage(context);
     final colorScheme = ColorScheme.of(context);
     final zulipLocalizations = ZulipLocalizations.of(context);
     assert(!PerAccountStoreWidget.debugExistsOf(context));

@@ -1,10 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/model/model.dart' show DmMessage, Message, StreamMessage;
+import '../../model/binding.dart';
+import '../../model/emoji.dart' show agoraOfferEngineEmoji;
+import '../../model/store.dart' show agoraOfferServerSupportLink;
 import '../../widgets/chat_host.dart';
+import '../../widgets/home.dart' show HomePage;
 import '../screens/about.dart';
 import '../screens/profile.dart' show ReportDialog;
 import '../screens/search.dart';
+import '../screens/settings.dart';
 import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart' show showAgoraSnack;
@@ -31,6 +36,26 @@ class _AgoraChatHostState extends State<AgoraChatHost> implements ChatHostAction
   @override
   void openAbout() => Navigator.of(context).push(
     MaterialPageRoute<void>(builder: (_) => const AboutAgoraScreen()));
+
+  @override
+  String get accountTooltip => 'Account settings';
+
+  @override
+  void openAccount() => Navigator.of(context).push(
+    MaterialPageRoute<void>(builder: (_) => const SettingsScreen()));
+
+  @override
+  String get slowLoadingMessage => 'Your chats are taking a while to load.';
+
+  @override
+  Widget signedOutPage(BuildContext context) => const _ChatsClosedPage();
+
+  @override
+  void initState() {
+    super.initState();
+    agoraOfferEngineEmoji = false;
+    agoraOfferServerSupportLink = false;
+  }
 
   @override
   Future<void> reportMessage(Message message) async {
@@ -105,4 +130,42 @@ class _AgoraChatHostState extends State<AgoraChatHost> implements ChatHostAction
 
   @override
   Widget build(BuildContext context) => ChatHost(actions: this, child: widget.child);
+}
+
+/// Where the chat app would list chat accounts and offer to log in to a server: one button that opens the member's
+/// own chats again with their Agora sign-in.
+class _ChatsClosedPage extends StatefulWidget {
+  const _ChatsClosedPage();
+
+  @override
+  State<_ChatsClosedPage> createState() => _ChatsClosedPageState();
+}
+
+class _ChatsClosedPageState extends State<_ChatsClosedPage> {
+  bool _busy = false;
+
+  Future<void> _open() async {
+    final s = AgoraScope.of(context);
+    setState(() => _busy = true);
+    try {
+      if (!await s.chat.hasAccount()) await s.chat.add(await s.agora.chatSession());
+      final store = await ZulipBinding.instance.getGlobalStore();
+      final account = store.lastVisitedAccount ?? store.accounts.firstOrNull;
+      if (mounted && account != null) HomePage.navigate(context, accountId: account.id);
+    } catch (e) {
+      if (mounted) showAgoraError(context, e, doing: 'open your chats');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Chats')),
+    body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Column(
+      mainAxisSize: MainAxisSize.min, children: [
+        const Text('Your chats are closed on this phone.', textAlign: TextAlign.center),
+        const SizedBox(height: 16),
+        FilledButton(key: const Key('chats-reopen'), onPressed: _busy ? null : _open,
+          child: const Text('Open my chats')),
+      ]))));
 }

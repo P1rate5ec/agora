@@ -11,6 +11,7 @@ import '../widgets/parts.dart';
 import 'connections.dart';
 import 'profile.dart';
 import '../widgets/errors.dart';
+import 'connect_dialog.dart';
 
 /// Requests: incoming (accept / decline), outgoing (withdraw), and
 /// interviews opened by accepting (open the Zulip DM, join the Jitsi call,
@@ -131,7 +132,10 @@ class _RequestList extends StatelessWidget {
             final other = incoming ? r.fromUserId : r.toUserId;
             return ListTile(
               title: UserName(userId: other),
-              subtitle: Text(r.note.isEmpty ? '(no note)' : r.note),
+              subtitle: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(r.note.isEmpty ? '(no note)' : r.note),
+                if (r.proposedTime case final t?) Text('Suggested time: ${suggestedTimeWords(context, t)}'),
+              ]),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                 builder: (_) => ProfileScreen(userId: other))),
               trailing: incoming

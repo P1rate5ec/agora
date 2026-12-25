@@ -126,7 +126,7 @@ class SolvedBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
       decoration: BoxDecoration(border: Border.all(color: green),
         borderRadius: BorderRadius.circular(AgoraBrand.radiusSm)),
-      child: Text(label, style: TextStyle(color: green, fontSize: 12, fontWeight: FontWeight.w600)));
+      child: Text(label, style: TextStyle(color: green, fontSize: AgoraBrand.readingSize, fontWeight: FontWeight.w600)));
   }
 }
 
@@ -242,8 +242,16 @@ class FlairChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 5),
       decoration: BoxDecoration(color: scheme.secondaryContainer,
         borderRadius: BorderRadius.circular(AgoraBrand.radiusSm)),
-      child: Text(label, style: TextStyle(fontSize: 11, color: scheme.onSecondaryContainer)));
+      child: Text(label, style: TextStyle(fontSize: AgoraBrand.readingSize, color: scheme.onSecondaryContainer)));
   }
+}
+
+/// The line beside the post button when this member is already unnamed on the thread (the web's `choiceLine`).
+String? anonymousChoiceLine(String? standing, bool anonymous) {
+  if (standing == null) return null;
+  if (anonymous) return 'Posting anonymously.';
+  return standing == 'asker' ? 'Posting with your name. This may show that you asked this.'
+    : 'Posting with your name. This may show which anonymous posts here are yours.';
 }
 
 /// Name, then the flair chip when the author has one (never on anonymous authors: the model drops it).
