@@ -12,7 +12,7 @@ from agora.core.auth import Principal
 from agora.core.db import get_db
 from agora.modules.staffaudit import api as staffaudit
 
-from . import inbox, integrity, splits, staffwork
+from . import inbox, integrity, refundfail, splits, staffwork
 from .models import WebhookInbox
 from .schemas import PoolDecisionIn, ResolveIn
 
@@ -26,7 +26,7 @@ def list_webhooks(status: Literal["pending", "processed", "ignored", "held", "de
     rows = db.execute(select(WebhookInbox).where(WebhookInbox.status == status)
                       .order_by(WebhookInbox.received_at.desc()).limit(min(max(limit, 1), 500))).scalars().all()
     staffaudit.record(db, p, "payments.webhooks_view", (), ("payments_webhooks", status))
-    return [inbox.inbox_dict(r) for r in rows]
+    return [{**inbox.inbox_dict(r), **refundfail.choices(db, r)} for r in rows]
 
 
 @router.post("/admin/webhooks/{row_id}/retry")
