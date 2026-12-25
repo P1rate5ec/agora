@@ -5,50 +5,48 @@ comes out, both sign it, and the room is wiped. Cheap first version per locked-i
 open-weight models only, fixed score-sheet templates.
 
 ## Flow
-1. `POST /v1/score/proposals` (human member of either party): metrics, **score-sheet schema** (1..12 numeric
-   fields `{name, min, max, decimals<=3}`; no text fields exist), visibility (`parties` | `public`), optional price.
-2. Each party's group admin approves (`/approve`, human). On the second approval: run cap check, optional sandbox
-   escrow deal (model group pays data side's approver, condition `both_sign_off`), then
-   `neutralground.api.open_session` (model side) + `accept_session` (data side) -> `open`.
-3. Each side seals its manifest (`/manifest` -> `neutralground.api.submit_manifest`, hash-only `{name, sha256}`).
-3b. Each side uploads the listed files (`/inputs?group_id=&name=`, raw body; forwarded to
-   `neutralground.api.stage_input`, which checks the sealed hash): the model side's scoring entrypoint
-   (`score.py`, `AGORA_SCORE_ENTRYPOINT`) lands read-only at `/in/a`, the data side's files at `/in/b`.
-4. `/run` (admin): the `Scorer` produces the raw sheet inside the ground. Two scorers:
-   - `FakeScorer` (default with the fake provider): scripted values; the control plane validates the sheet
-     (exactly the agreed fields, numbers only, in range, rounded to the agreed precision, <=1 KB) and queues it with
-     `request_export` by hash.
-   - `GroundScorer` (default when `AGORA_NEUTRALGROUND_PROVIDER=container`, or `AGORA_SCORE_SCORER=ground`): a real
-     run through `neutralground.api.run_job` in the session's sealed container (no network, read-only inputs,
-     non-root, limits). `ground_job.py` runs `python -I /in/a/score.py /in/b`, reads one JSON object from its stdout,
-     validates it against the schema **inside the container**, empties `/out` and writes only `sheet.json`. The run
-     must produce exactly that file; it is held as the 2-of-2 export. Admins sign its **hash** (the numbers are not
-     shown before both signatures, as with every Neutral Ground output); on release the control plane reads it with
-     `released_output`, validates it again and checks the hash, then shows it.
-   A sheet that fails validation is never stored (409, event `score.sheet_rejected`).
-5. `/sign` (admin of each side): `neutralground.api.sign_export`. When released (2-of-2), the ground is wiped
-   automatically and the sheet becomes visible to the agreed audience (`GET /v1/score/public/{id}` if public).
-   `/wipe` at any time; an unreleased sheet is destroyed with the room.
-- **Run cap**: at most `AGORA_SCORE_MAX_RUNS_PER_PAIR` (default 3) scored runs per pair of parties, to limit
-  repeated probing of the private data through many sheets.
+1. `POST /score/proposals` by a human member of one party: metrics, **score-sheet schema** (1..12 numeric fields
+   `{name, min, max, decimals<=3}`, each with at most 1,000,000 distinct values; no text fields exist), visibility
+   (`parties` | `public`), optional price. An admin's proposal counts as their group's approval; a member's waits for one of
+   their own admins. **The other group hears of it only then.** `max_bits` says how much one sheet could carry at worst.
+2. An admin of the other group approves -> run caps checked, optional escrow draft (`price_minor > 0`: adults only, and
+   refused when payments are off; it never silently opens unpaid), Neutral Ground session opened -> `open`.
+   `/reject` declines or withdraws; unanswered proposals expire (`AGORA_SCORE_PROPOSAL_DAYS`, 30).
+3. Each side lists its files (`/manifest`, name + SHA-256) and uploads them (`/inputs`, checked against the hash). The
+   other side sees only "ready" or "not ready", never names, hashes or counts. The model side must include the program
+   (`score.py`, `AGORA_SCORE_ENTRYPOINT`).
+4. `/run` (an admin of either side, when both are ready): the `Scorer` makes the sheet. `GroundScorer`
+   (`AGORA_NEUTRALGROUND_PROVIDER=container`, or `AGORA_SCORE_SCORER=ground`) runs `ground_job.py` in the session's sealed
+   container: it runs `python -I /in/a/score.py /in/b`, reads one JSON object from its stdout, validates it **inside the
+   container**, kills every other process there, empties `/out` and writes only `sheet.json`. The sheet is held as a 2-of-2
+   export; admins sign its **hash**, the numbers appear after both signed. `FakeScorer` (dev and tests only) makes
+   numbers up.
+5. `/sign` by an admin of each side (one person cannot act for both; the body's `sheet_sha256` binds the signature to
+   the sheet that was shown). On the second signature the sheet is read back, validated and hash-checked again,
+   released (`GET /score/public/{id}` if public) and the room is wiped. A sheet that no longer matches is never shown
+   (`failed`). `/wipe` ends it at any time and destroys an unreleased sheet; if the room cannot be destroyed it says so.
+- **Caps per pair of groups**, checked under a lock at approval and at every run: `AGORA_SCORE_MAX_RUNS_PER_PAIR` (3)
+  sheets and `AGORA_SCORE_MAX_ATTEMPTS_PER_PAIR` (10) runs. A failed run still says *how* it failed, so it counts; it
+  answers 409 and is saved.
+- Signing, wiping or running out of time directly on Neutral Ground keeps Score in step (event handlers).
 
 ## Routes (`/v1/score`)
-`POST|GET /proposals`, `GET /proposals/{id}`, `POST /proposals/{id}/approve|reject|manifest|inputs|run|sign|wipe`,
-`GET /public/{id}` (no auth; only released public sheets). Non-members get 404.
+`GET /info`, `POST|GET /proposals`, `GET /proposals/{id}`, `POST /proposals/{id}/approve|reject|manifest|inputs|run|sign|wipe`,
+`GET /public/{id}` (no auth; only released public sheets). Non-members get 404; every action needs a person.
 
 ## api.py
-- `released_sheet(db, proposal_id) -> dict | None`
-- `validate_schema(schema) -> dict`, `validate_sheet(schema, sheet) -> dict` (pure)
-- `export_user_data(db, user_id)`, `delete_user_data(db, user_id)`
+- `released_sheet(db, proposal_id) -> dict | None`, `validate_schema(schema)`, `validate_sheet(schema, sheet)` (pure)
+- `export_user_data(db, user_id)`, `delete_user_data(db, user_id)`, `expire_due(db)` (job), `close_for_group(db, group_id)`
 
 ## Events
 Publishes `score.proposed`, `score.opened`, `score.sheet_rejected`, `score.released` {proposal_id, sheet_sha256,
-visibility}, `score.wiped`. Consumes `user.deleted`.
+visibility}, `score.wiped`. Consumes `user.deleted`, `group.archived`, `neutralground.wiped`,
+`neutralground.export_released`. Notifies admins: `score.proposed|opened|ready|scored|released|closed`.
 
 ## Honest limits (what depends on the sealed environment)
-Everything that makes "neither side can see the other's model or data" true lives in Neutral Ground's server image
-and host, which are not built (fake provider; see `neutralground/README.md`). Without confidential-computing
-hardware it is a promise plus an audit log (container provider: the Agora operator can read staged inputs).
+"Neither side can see the other's model or data" rests on Neutral Ground's container on Agora's own host. Without
+confidential-computing hardware the Agora operator can read staged inputs. Without a container provider Score is not
+available outside dev (`GET /score/info`, 503).
 Models that live only behind a paid API cannot enter. The `GroundScorer` runs real evaluation code in a container
 (verified with real Docker, `tests/score/test_score_ground.py` with `AGORA_LIVE_DOCKER=1`); the scoring entrypoint
 is standard-library Python only (python:3.12-alpine, no pip, no GPU), and one admin starts the run. Bounded precision and run caps reduce, but do not eliminate,
