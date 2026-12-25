@@ -12,7 +12,7 @@ from agora.core import groups
 from agora.core.errors import NotFound
 from agora.core.models import GroupMember
 
-from . import deposits, doi, manuscripts
+from . import clients, deposits, doi, manuscripts
 from .authors import is_confirmed
 from .common import STATEMENT, authors_of, group_names, names
 from .models import PubAuthor, PubManuscript, PubVersion
@@ -96,7 +96,8 @@ def manuscript_view(db: Session, ms: PubManuscript, with_content: bool = False, 
             "me": {"member": member, "author": me is not None, "orcid_consent": bool(me and me.orcid_consent)},
             "can": _allowed(db, ms, viewer_id, member, me, latest, pending, sending) if human else [],
             "deposits": [deposits.deposit_view(d) for d in rows], "zenodo_ready": deposits.zenodo_ready(),
-            "doi_ready": doi.available(), "journals_enabled": journals_enabled(),
+            "doi_ready": doi.available(), "orcid_ready": clients.get_orcid() is not None,
+            "journals_enabled": journals_enabled(),
         }
     return out
 

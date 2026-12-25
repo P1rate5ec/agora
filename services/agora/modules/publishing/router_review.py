@@ -10,7 +10,7 @@ from agora.core.auth import Principal
 from agora.fieldlimits import CODE, ID, LINE, TEXT
 from agora.modules.staffaudit import api as staffaudit
 
-from . import coi, doi, invitations, public, review, rounds, views
+from . import clients, coi, doi, invitations, public, review, rounds, views
 from .base import DB, Human, Me, router
 from .common import authors_of, get_manuscript
 from .models import PubInvitation
@@ -112,6 +112,7 @@ def one_invitation(inv_id: str, p: Me, db: DB):
     return {**_inv_view(db, inv), "why": inv.why, "abstract": ms.abstract, "keywords": ms.keywords, "doi": ms.doi,
             "authors": [a.name for a in authors_of(db, ms.id)], "draft": inv.draft,
             "round_open": inv.round == ms.round and ms.status in review.OPEN_FOR_REVIEWS, "doi_ready": doi.available(),
+            "orcid_ready": clients.get_orcid() is not None,
             "reviews": review.list_reviews(db, ms, p.user_id) if done else []}
 
 

@@ -35,7 +35,7 @@ Posting a preprint is open publication, not a patent, not legal advice, not a pe
 
 ## Flow
 1. **Draft.** A group member creates a manuscript and saves versions (SHA-256 each; compare two, download `.md`/`.tex`).
-   Drafts can be deleted by their creator or the group's owner.
+   Drafts can be deleted by their creator or a listed author.
 2. **Authors.** A list in order with CRediT roles, by hand or from the contribution ledger. Authors are group members when
    added; someone who leaves the group later stays an author and keeps access to this manuscript. An author can step down
    before posting.

@@ -5,7 +5,7 @@ from fastapi import Depends
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from agora.core.auth import Principal
+from agora.core.auth import Principal, require_member_human
 from agora.core.errors import Forbidden
 from agora.fieldlimits import CODE, ID, NAME, TEXT, Text
 from agora.modules.staffaudit import api as staffaudit
@@ -16,6 +16,7 @@ from .common import get_manuscript, require_reader
 from .models import PubJournal
 
 FLAG = [Depends(journals_on)]
+HUMAN = [Depends(require_member_human), *FLAG]  # who is asking comes before whether journals are switched on
 
 
 class JournalIn(BaseModel):
@@ -87,7 +88,7 @@ def _is_chief(db: DB, jid: str, user_id: str) -> bool:
     return m is not None and m.role == "editor_in_chief"
 
 
-@router.patch("/journals/{jid}", dependencies=FLAG)
+@router.patch("/journals/{jid}", dependencies=HUMAN)
 def edit_journal(jid: str, body: JournalEdit, p: Human, db: DB):
     """Name, description and policies: the editor in chief or an admin."""
     j = journals.get_journal(db, jid)
@@ -109,12 +110,12 @@ def add_board(jid: str, body: BoardIn, db: DB, p: Principal = Depends(staffaudit
     return journals.journal_view(db, j, staff=True)
 
 
-@router.post("/journals/{jid}/board/answer", status_code=204, dependencies=FLAG)
+@router.post("/journals/{jid}/board/answer", status_code=204, dependencies=HUMAN)
 def answer_board(jid: str, body: AnswerIn, p: Human, db: DB) -> None:
     journals.answer_board_invitation(db, journals.get_journal(db, jid), p.user_id, body.accept)
 
 
-@router.delete("/journals/{jid}/board/{user_id}", status_code=204, dependencies=FLAG)
+@router.delete("/journals/{jid}/board/{user_id}", status_code=204, dependencies=HUMAN)
 def remove_board(jid: str, user_id: str, p: Human, db: DB) -> None:
     """An admin removes a member, or a member leaves the board."""
     j = journals.get_journal(db, jid)
@@ -134,25 +135,25 @@ def activate(jid: str, body: ActivateIn, db: DB, p: Principal = Depends(staffaud
 
 # ---- papers in a journal ----
 
-@router.get("/journals/{jid}/candidates", dependencies=FLAG)
+@router.get("/journals/{jid}/candidates", dependencies=HUMAN)
 def candidates(jid: str, p: Human, db: DB):
     """Board: posted, reviewed preprints that no journal is considering."""
     return submissions.candidates(db, journals.get_journal(db, jid), p.user_id)
 
 
-@router.get("/journals/{jid}/submissions", dependencies=FLAG)
+@router.get("/journals/{jid}/submissions", dependencies=HUMAN)
 def board_list(jid: str, p: Human, db: DB):
     return submissions.list_for_board(db, journals.get_journal(db, jid), p.user_id)
 
 
-@router.post("/journals/{jid}/submissions", status_code=201, dependencies=FLAG)
+@router.post("/journals/{jid}/submissions", status_code=201, dependencies=HUMAN)
 def select_for_journal(jid: str, body: SelectIn, p: Human, db: DB):
     """An editor picks a reviewed preprint."""
     return submissions.submission_view(db, submissions.select_preprint(db, journals.get_journal(db, jid), p.user_id,
                                                                        body.manuscript_id))
 
 
-@router.post("/journals/{jid}/submit", status_code=201, dependencies=FLAG)
+@router.post("/journals/{jid}/submit", status_code=201, dependencies=HUMAN)
 def submit_to_journal(jid: str, body: SelectIn, p: Human, db: DB):
     """An author sends their reviewed preprint to the journal."""
     ms = get_manuscript(db, body.manuscript_id)
@@ -168,13 +169,13 @@ def of_manuscript(ms_id: str, p: Me, db: DB):
     return submissions.list_for_manuscript(db, ms)
 
 
-@router.get("/journals/{jid}/submissions/{sid}", dependencies=FLAG)
+@router.get("/journals/{jid}/submissions/{sid}", dependencies=HUMAN)
 def desk(jid: str, sid: str, p: Human, db: DB):
     """Board: the paper, its reviews, the screening report and earlier decisions."""
     return submissions.desk_view(db, journals.get_journal(db, jid), sid, p.user_id)
 
 
-@router.post("/journals/{jid}/submissions/{sid}/decision", status_code=201, dependencies=FLAG)
+@router.post("/journals/{jid}/submissions/{sid}/decision", status_code=201, dependencies=HUMAN)
 def decide(jid: str, sid: str, body: DecisionIn, p: Human, db: DB):
     submissions.decide(db, journals.get_journal(db, jid), p.user_id, sid, body.decision, body.reasoning)
     return submissions.submission_view(db, submissions.get(db, jid, sid))
@@ -186,25 +187,25 @@ def _author_sub(db: DB, jid: str, sid: str, user_id: str):
     return sub
 
 
-@router.post("/journals/{jid}/submissions/{sid}/consent", dependencies=FLAG)
+@router.post("/journals/{jid}/submissions/{sid}/consent", dependencies=HUMAN)
 def consent(jid: str, sid: str, p: Human, db: DB):
     submissions.consent_to_publish(db, submissions.get(db, jid, sid), p.user_id)
     return {"ok": True}
 
 
-@router.post("/journals/{jid}/submissions/{sid}/resubmit", dependencies=FLAG)
+@router.post("/journals/{jid}/submissions/{sid}/resubmit", dependencies=HUMAN)
 def resubmit(jid: str, sid: str, p: Human, db: DB):
     """An author sends the revised, re-reviewed version after a "revise" decision."""
     _author_sub(db, jid, sid, p.user_id)
     return submissions.submission_view(db, submissions.resubmit(db, journals.get_journal(db, jid), sid, p.user_id), for_editor=False)
 
 
-@router.post("/journals/{jid}/submissions/{sid}/withdraw", dependencies=FLAG)
+@router.post("/journals/{jid}/submissions/{sid}/withdraw", dependencies=HUMAN)
 def withdraw(jid: str, sid: str, p: Human, db: DB):
     _author_sub(db, jid, sid, p.user_id)
     return submissions.submission_view(db, submissions.withdraw(db, journals.get_journal(db, jid), sid, p.user_id), for_editor=False)
 
 
-@router.post("/journals/{jid}/submissions/{sid}/publish", dependencies=FLAG)
+@router.post("/journals/{jid}/submissions/{sid}/publish", dependencies=HUMAN)
 def publish(jid: str, sid: str, p: Human, db: DB):
     return submissions.submission_view(db, submissions.publish_article(db, journals.get_journal(db, jid), p.user_id, sid))
