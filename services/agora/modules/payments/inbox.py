@@ -76,7 +76,9 @@ def process(db: Session, row_id: str, now: datetime | None = None) -> WebhookInb
     from .checkout import apply_event
 
     now = now or utcnow()
-    row = db.execute(select(WebhookInbox).where(WebhookInbox.id == row_id).with_for_update()).scalar_one()
+    # read again under the lock: another delivery of the same message may have settled it since this session saw it
+    row = db.execute(select(WebhookInbox).where(WebhookInbox.id == row_id).with_for_update()
+                     .execution_options(populate_existing=True)).scalar_one()
     if row.status != "pending":
         return row
     row.attempts += 1
