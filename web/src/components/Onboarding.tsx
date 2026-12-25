@@ -15,6 +15,8 @@ import { UnverifiedImportCard } from "./UnverifiedImport";
 import { ChipsInput } from "./profile/ChipsInput";
 import { AutoTextarea } from "./profile/AutoTextarea";
 import { ErrorState, SkeletonGroup, SkeletonShape } from "./kit";
+import { loadDraft, saveDraft } from "@/lib/drafts";
+import { useFeedLinkResult } from "@/lib/feed/linkReturn";
 import { invalidate } from "@/lib/queryCache";
 import { matching } from "@/lib/api/matching";
 import { useQuery } from "@/lib/useApi";
@@ -36,6 +38,10 @@ interface Draft {
   display_name: string; bio: string; fields: string[]; methods: string[]; topics: string[]; career_stage: string;
   goals: string[]; open_questions: string[]; availability: string; visibility: Partial<Record<ProfileField, Visibility>>;
 }
+
+/** The part being filled in, kept until it is saved: a reload or a session that ran out loses nothing (lib/drafts.ts). */
+interface Unsaved { chapter: Step; draft: Draft }
+const UNSAVED = "onboarding";
 
 function draftFrom(p: Profile): Draft {
   return {
@@ -70,6 +76,7 @@ function Loading() {
 
 export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: () => void }) {
   const t = useT();
+  const linkResult = useFeedLinkResult();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [chapter, setChapter] = useState<Step>("you");
   const [saved, setSaved] = useState<Set<Step>>(new Set());
@@ -86,14 +93,20 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
   const steps: readonly Step[] = answers.data?.enabled ? WITH_MATCH : CHAPTERS;
   const i = steps.indexOf(chapter);
   const last = i === steps.length - 1;
-  const set = (patch: Partial<Draft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+  const set = (patch: Partial<Draft>) => {
+    if (!draft) return;
+    const next = { ...draft, ...patch };
+    setDraft(next);
+    saveDraft(UNSAVED, { chapter, draft: next } satisfies Unsaved);
+  };
 
   useEffect(() => {  // start from what the server has: the sign-in name, and any part saved before a reload
     const ctrl = new AbortController();
     profile.me().then((p) => {
       if (ctrl.signal.aborted) return;
       setLoadError(null);
-      setDraft(draftFrom(p));
+      const typed = loadDraft<Unsaved>(UNSAVED);
+      setDraft({ ...draftFrom(p), ...typed?.draft });
       const ob = (p as Profile & { onboarding?: { chapters?: { chapter: Chapter; saved: boolean }[]; resume_chapter?: Chapter | null } }).onboarding;
       const done = new Set((ob?.chapters ?? []).filter((c) => c.saved).map((c) => c.chapter));
       setSaved(done);
@@ -101,6 +114,7 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
         setResumed(true);
         setChapter(ob?.resume_chapter ?? "connect");
       }
+      if (typed) { setResumed(true); setChapter(typed.chapter); }
     }).catch((e: unknown) => {
       if (!ctrl.signal.aborted) setLoadError(e instanceof Error && e.message ? e.message : t("common.error.load"));
     });
@@ -123,6 +137,7 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
         return true;
       }
       await profile.saveChapter(chapter, payload(chapter, draft));
+      saveDraft(UNSAVED, null);
       setSaved((s) => new Set([...s, chapter]));
       invalidate(["profile"], ["account"]);
       return true;
@@ -136,12 +151,13 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
 
   /** Moving to another part saves this one first, so the preview and a resume never miss what was typed. */
   async function go(to: Step) {
-    if (to !== chapter && (await save())) setChapter(to);
+    if (to !== chapter && (await save())) { setResumed(false); setChapter(to); }
   }
 
   async function next() {
     if (!(await save())) return;
     if (!last) {
+      setResumed(false);
       setChapter(steps[i + 1]!);
       return;
     }
@@ -272,7 +288,7 @@ export function Onboarding({ onDone, onLater }: { onDone: () => void; onLater?: 
                 <RecognitionCard />
                 <VerifiedImportCard />
                 <UnverifiedImportCard />
-                <FeedLinkCard />
+                <FeedLinkCard result={linkResult} />
               </>
             )}
           </>

@@ -4,6 +4,7 @@ import {
   clearSession, devSession, getServerSessionState, getSession, getSessionState, setSession, subscribeSession, type Session,
 } from "./session";
 import { config } from "@/lib/config";
+import { forgetDrafts } from "@/lib/drafts";
 import { buildAuthorizeUrl, logoutUrl } from "./oidc";
 import { startAutoRefresh } from "./tokens";
 import { mockSignedOut } from "./mockSwitch";
@@ -41,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signOut = useCallback(() => {
     const idToken = session?.idToken;
     const wasOidc = session?.kind === "oidc";
+    forgetDrafts();
     clearSession();
     if (wasOidc) window.location.assign(logoutUrl(idToken));
   }, [session]);

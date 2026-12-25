@@ -6,6 +6,7 @@ import { feed, type Audience, type FeedMedia, type FeedStatus } from "@/lib/api/
 import { useT } from "@/lib/i18n";
 import { Glyph } from "@/components/Glyph";
 import { Avatar, toast } from "@/components/kit";
+import { loadDraft, saveDraft } from "@/lib/drafts";
 import { useMyUserId } from "@/lib/feed/me";
 import "@/styles/home.css";
 
@@ -30,27 +31,10 @@ interface Photo {
 
 interface Draft { text: string; visibility: Audience; cw: string; cwOn: boolean }
 
-/** Drafts live in this tab's session storage: they survive a reload and closing the sheet, but not closing the tab,
- * and never leave the device (a shared computer does not keep an unsent post). Photos stay in memory only (this map),
- * so closing the sheet keeps them while the page is open. */
+/** The text survives a reload, closing the sheet and signing in again (lib/drafts.ts). Photos stay in memory only (this
+ * map), so closing the sheet keeps them while the page is open. */
 function draftKey(replyTo?: string) {
-  return `agora.draft.${replyTo ? `reply.${replyTo}` : "post"}`;
-}
-function loadDraft(key: string): Draft | null {
-  try {
-    const raw = typeof window === "undefined" ? null : window.sessionStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as Draft) : null;
-  } catch {
-    return null;
-  }
-}
-function saveDraft(key: string, d: Draft | null) {
-  try {
-    if (d && (d.text.trim() || d.cw.trim())) window.sessionStorage.setItem(key, JSON.stringify(d));
-    else window.sessionStorage.removeItem(key);
-  } catch {
-    /* storage full or blocked: drafts are a convenience */
-  }
+  return replyTo ? `reply.${replyTo}` : "post";
 }
 const memPhotos = new Map<string, Photo[]>();
 /** "Your draft is back" is said once per page load, not every time the sheet opens again. */
@@ -73,7 +57,7 @@ export function Composer({ replyTo, parentAudience, onPosted, onCancel, autoFocu
   const uid = useId();
   const key = draftKey(replyTo);
   const minAudience = replyTo ? AUDIENCES.indexOf(parentAudience ?? "public") : 0;
-  const [initial] = useState<Draft>(() => loadDraft(key) ?? { text: "", visibility: AUDIENCES[minAudience]!, cw: "", cwOn: false });
+  const [initial] = useState<Draft>(() => loadDraft<Draft>(key) ?? { text: "", visibility: AUDIENCES[minAudience]!, cw: "", cwOn: false });
   const [restored, setRestored] = useState(() => loadDraft(key) !== null && !announced.has(key));
   const [text, setText] = useState(initial.text);
   // A stored audience narrower than allowed is kept; a wider one (should not happen) falls back to the minimum.
@@ -90,7 +74,7 @@ export function Composer({ replyTo, parentAudience, onPosted, onCancel, autoFocu
   const area = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => { if (restored) announced.add(key); }, [restored, key]);
-  useEffect(() => { saveDraft(key, { text, visibility, cw, cwOn }); }, [key, text, visibility, cw, cwOn]);
+  useEffect(() => { saveDraft(key, text.trim() || cw.trim() ? { text, visibility, cw, cwOn } : null); }, [key, text, visibility, cw, cwOn]);
   useEffect(() => { if (photos.length) memPhotos.set(key, photos); else memPhotos.delete(key); }, [key, photos]);
   // Auto-growing text box (up to the CSS max-height, then it scrolls). Measured again whenever its width changes too: the
   // box opens, folds back to one line, and makes room for messages beside it.

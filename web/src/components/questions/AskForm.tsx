@@ -1,12 +1,15 @@
 "use client";
 // Ask a question (or edit one). While the title is typed, similar questions are shown so people find an existing
 // thread first. Audience and anonymity are fixed once asked (the server refuses to change them), so editing hides them.
-// A new question's draft is kept in memory (this tab only, never stored) until it is posted.
+// A new question's draft is kept until it is posted: in this tab's storage (lib/drafts.ts, so a reload or a session that
+// ran out loses nothing), except an anonymous one, which stays in memory only.
 import { Select } from "@/components/kit/Select";
 import { SwitchRow } from "@/components/kit";
 import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useDesktopAutoFocus } from "@/lib/autoFocus";
+import { getSessionState } from "@/lib/auth/session";
+import { loadDraft, saveDraft } from "@/lib/drafts";
 import { communityLabel, questions, type Audience, type QuestionFull, type Similar } from "@/lib/api/questions";
 import { useQuery } from "@/lib/useApi";
 import { Body, errText } from "./parts";
@@ -16,9 +19,16 @@ import { IDENTIFYING_HINT, mayIdentify } from "./Composer";
 const splitList = (v: string) => v.split(",").map((x) => x.trim()).filter(Boolean);
 
 interface Draft { title: string; body: string; fields: string[]; tags: string; audience: Audience; groupId: string; anonymous: boolean; community: string }
-let saved: Draft | null = null;
-/** Forget the in-memory draft (after posting). */
-export const clearAskDraft = () => { saved = null; };
+const DRAFT = "question";
+let saved: { user: string; draft: Draft } | null = null;
+const userNow = () => getSessionState().session?.userId ?? "";
+const keptDraft = () => (saved?.user === userNow() ? saved.draft : loadDraft<Draft>(DRAFT));
+function keepDraft(d: Draft) {
+  saved = { user: userNow(), draft: d };
+  saveDraft(DRAFT, !d.anonymous && (d.title.trim() || d.body.trim()) ? d : null);
+}
+/** Forget the draft (after posting). */
+export const clearAskDraft = () => { saved = null; saveDraft(DRAFT, null); };
 
 export const ASK_ANON_HINT = "Your name is hidden from everyone. Moderators can still see it if the question is reported.";
 
@@ -26,7 +36,7 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
   editing?: QuestionFull; defaultCommunity?: string; groups?: { id: string; name: string }[];
   onSaved: (q: QuestionFull) => void; onCancel?: () => void;
 }) {
-  const d = editing ? null : saved;
+  const [d] = useState(() => (editing ? null : keptDraft()));
   // A new question starts in its title on desktops; phones wait for a tap (no keyboard on arrival, D2).
   const titleRef = useRef<HTMLTextAreaElement>(null);
   useDesktopAutoFocus(titleRef, !editing);
@@ -46,7 +56,7 @@ export function AskForm({ editing, defaultCommunity = "", groups = [], onSaved, 
   const known = useQuery(["questions", "communities"], () => questions.communities());
 
   useEffect(() => {
-    if (!editing) saved = { title, body, fields, tags, audience, groupId, anonymous, community };
+    if (!editing) keepDraft({ title, body, fields, tags, audience, groupId, anonymous, community });
   }, [editing, title, body, fields, tags, audience, groupId, anonymous, community]);
 
   useEffect(() => {
