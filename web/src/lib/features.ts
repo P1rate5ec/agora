@@ -374,27 +374,9 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "payments", label: "Wallet and split plans", group: "Trust and deals", module: "payments", needsGroup: true,
-    description: "Group wallet ledger and monthly split plans. Checkout happens on the web only.",
-    notices: ["Sandbox payments: no real money moves. Agora never holds funds; the payment processor does."],
-    sections: [
-      { title: "My wallet", list: "/payments/me/wallet", single: true },
-      { title: "Group wallet", list: "/payments/groups/{group_id}/wallet", single: true },
-      {
-        title: "Split plans", list: "/payments/groups/{group_id}/plans", titleKeys: ["name"], metaKeys: ["mode", "monthly_amount_minor", "active"],
-        itemKey: "plan_id",
-        actions: [{ label: "Delete", method: "DELETE", path: "/payments/plans/{id}", danger: true }],
-        create: { label: "New split plan", path: "/payments/groups/{group_id}/plans", fields: [
-          { name: "name", label: "Name" },
-          { name: "mode", label: "Mode", type: "select", options: ["equal", "single", "custom"], required: true, hint: "equal: every member pays the same share; single: one member pays; custom: shares you set below" },
-          { name: "shares_bps", label: "Shares (custom mode only)", type: "json", hint: "Member id to share in hundredths of a percent; the shares must add up to 10000. Example: {\"<member id>\": 6000, \"<member id>\": 4000}" },
-          { name: "payer_user_id", label: "Payer (single mode only)", type: "person", includeMe: true, example: "$me" },
-          { name: "monthly_amount_minor", label: "Monthly amount (cents)", type: "number", required: true },
-          { name: "currency", label: "Currency", type: "select", options: ["USD", "CAD", "EUR"] },
-        ] },
-      },
-      { title: "Contributions due", list: "/payments/groups/{group_id}/contributions", titleKeys: ["period", "user_id"], metaKeys: ["status", "amount_minor"], itemKey: "contribution_id", actions: [{ label: "Pay (sandbox checkout)", path: "/payments/contributions/{id}/checkout", body: { method: "card" }, openUrl: "url", showIf: { key: "status", values: ["open"] } }] },
-    ],
+    slug: "payments", label: "Wallet and split plans", group: "Trust and deals", module: "payments", custom: true,
+    description: "Your wallet, your groups' wallets, and monthly costs shared fairly. Every movement is on a statement.",
+    sections: [],
   },
   {
     slug: "workspaces", label: "Workspaces", group: "Groups", module: "workspaces", needsGroup: true,
