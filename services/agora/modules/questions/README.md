@@ -53,6 +53,9 @@ subreddits): members request them, Agora staff approve them, and each has its ow
   deleted post leaves "[deleted]" if replies hang under it; a deleted question with other people's answers stays as
   a "[deleted]" page only those answerers can open; without such answers it is removed with its votes and follows.
 
+## Every script (`scripts.py`)
+Tags, community addresses and field slugs fold accents on Latin and Greek letters ("génétique" = "genetique") and keep other alphabets; ASCII ones are unchanged, and old field links with accents still filter. A community address is 3 to 40 letters or digits (2 in Chinese, Japanese and Korean), one alphabet per word, and may not read the same as an existing or reserved one. Links encode it. "Similar questions" compares the shared word rules of `agora.core.embeddings`.
+
 ## Privacy and safety rules (rules.py, the one place they live)
 - Every route needs a human who passed the age check (`require_member_human`); AI agents get 403.
 - NAMED content by a 13-17 member is shown only to viewers the rule for younger members allows

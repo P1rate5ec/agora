@@ -33,6 +33,7 @@ from .text import (
     snippet,
     title_score,
     word_in,
+    word_list,
 )
 
 EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -121,8 +122,8 @@ def discoverable(vis: dict[str, Any]) -> bool:
 
 def whole_word_name(name: str, q: str) -> bool:
     """Every word of the query is a whole word of the name (ignoring case and accents)."""
-    words = set(re.findall(r"\w+", fold(name)))
-    qwords = re.findall(r"\w+", fold(q))
+    words = set(word_list(fold(name)))
+    qwords = word_list(fold(q))
     return bool(qwords) and all(w in words for w in qwords)
 
 
@@ -142,7 +143,7 @@ def words_score(vis: dict[str, Any], q: str) -> float:
     name = fold(vis.get("display_name") or "")
     fields = fold(" ".join(plain(vis.get(f)) for f in SNIPPET_FIELDS))
     open_profile = discoverable(vis)
-    name_words = set(re.findall(r"\w+", name))
+    name_words = set(word_list(name))
     words = [fold(w) for w in query_words(q)]
     exact = [w in fields or (w in name if open_profile else w in name_words) for w in words]
     if all(exact):

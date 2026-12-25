@@ -1,6 +1,7 @@
 """Verified pseudonyms: a pen name plus badges derived from the real profile, never the identity itself."""
 from __future__ import annotations
 
+import unicodedata
 from typing import Any
 
 from sqlalchemy import select
@@ -9,6 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.models import User
 
+from . import handles
 from .models import Persona, Profile
 from .schemas import PersonaIn
 from .service import get_row
@@ -49,18 +51,31 @@ def persona_for(db: Session, user_id: str) -> dict[str, Any] | None:
     return {"persona_id": p.id, "pen_name": p.pen_name, "badges": shown_badges(db, p), "is_pseudonym": True}
 
 
-def set_persona(db: Session, user_id: str, body: PersonaIn) -> Persona:
-    taken = db.execute(select(Persona).where(Persona.pen_name.ilike(body.pen_name))).scalar_one_or_none()
-    if taken is not None and taken.user_id != user_id:
-        raise Conflict("that pen name is taken")
+def _new_pen_name(db: Session, user_id: str, raw: str) -> str:
+    """The pen name as it will be stored, if this member may take it (handles.py)."""
+    name = unicodedata.normalize("NFKC", raw)
+    if name != name.strip():
+        raise BadRequest("a pen name cannot start or end with a space")
+    if problem := handles.bad_pen_name(name):
+        raise BadRequest(problem)
+    wanted = handles.skeleton(name)
+    others = db.scalars(select(Persona.pen_name).where(Persona.user_id != user_id))
+    if any(handles.skeleton(other) == wanted for other in others):
+        raise Conflict("that pen name is taken, or too close to one that is")
     real = db.get(User, user_id)
-    if real is not None and body.pen_name.strip().lower() == (real.display_name or "").strip().lower():
+    if real is not None and handles.skeleton(real.display_name or "") == wanted:
         raise BadRequest("pick a pen name that is not your real name")
+    return name
+
+
+def set_persona(db: Session, user_id: str, body: PersonaIn) -> Persona:
     p = db.execute(select(Persona).where(Persona.user_id == user_id)).scalar_one_or_none()
+    # A member's stored name is kept as it is, whatever today's rules would say about taking it now.
+    name = p.pen_name if p is not None and p.pen_name == body.pen_name else _new_pen_name(db, user_id, body.pen_name)
     if p is None:
-        p = Persona(user_id=user_id, pen_name=body.pen_name)
+        p = Persona(user_id=user_id, pen_name=name)
         db.add(p)
-    p.pen_name, p.enabled, p.show_badges = body.pen_name, body.enabled, list(body.show_badges)
+    p.pen_name, p.enabled, p.show_badges = name, body.enabled, list(body.show_badges)
     db.flush()
     return p
 

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
 from agora.core.auth import Principal, require_member_human
@@ -15,6 +15,7 @@ from agora.modules.staffaudit import api as staffaudit
 from . import communities as com
 from . import community_bans as bans_mod
 from . import listing
+from .scripts import address_ok
 
 router = APIRouter()
 Member = Annotated[Principal, Depends(require_member_human)]
@@ -23,11 +24,18 @@ DB = Annotated[Session, Depends(get_db)]
 
 
 class RequestIn(BaseModel):
-    slug: str = Field(min_length=3, max_length=40)
+    slug: str = Field(min_length=2, max_length=80)  # scripts.address_ok has the rules
     name: str = Field(min_length=3, max_length=80)
     description: str = Field(default="", max_length=500)
     rules: str = Field(default="", max_length=5000)
     fields: list[str] = Field(default_factory=list, max_length=3)
+
+    @field_validator("slug")
+    @classmethod
+    def _long_enough(cls, v: str) -> str:
+        if len(v) < 3 and not address_ok(v):  # two characters are a word in Chinese, Japanese and Korean
+            raise ValueError("the address is too short")
+        return v
 
 
 class EditIn(BaseModel):

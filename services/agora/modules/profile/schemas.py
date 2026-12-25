@@ -89,7 +89,7 @@ class OnboardingIn(BaseModel):
 
 
 class PersonaIn(BaseModel):
-    pen_name: str = Field(min_length=3, max_length=60, pattern=r"^[A-Za-z0-9][A-Za-z0-9 _.\-]{2,59}$")
+    pen_name: str = Field(min_length=2, max_length=120)  # the rules for new names are in handles.py
     enabled: bool = True
     show_badges: list[Literal['orcid', 'career', 'industry']] = Field(default_factory=list, max_length=ITEMS)
 

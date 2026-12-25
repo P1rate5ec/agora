@@ -15,13 +15,13 @@ from agora.core.ids import utcnow
 from . import notices, ranking
 from .models import Question, QuestionFollow, QuestionPost, QuestionVote
 from .rules import Viewer, anonymous_standing, shadow_for
+from .scripts import clean_tag
 from .staffops import set_removed, staff_set_removed, staff_view  # noqa: F401 - re-exported (routes, communities)
 
 AUDIENCES = ("members", "connections", "group")
 MAX_DEPTH = 8  # Reddit-style deep threads; a reply to a depth-8 post attaches next to it (the app shows "continue thread")
 LIMITS = {"ask": (10, 3600), "post": (60, 3600), "vote": (300, 3600), "edit": (60, 3600), "follow": (300, 3600), "join": (120, 3600),
           "community": (5, 7 * 86400), "admin": (300, 3600)}
-_TAG = re.compile(r"[^a-z0-9+#.-]+")
 _SPACE = re.compile(r"\s+")
 CANT_WRITE = "you can't post in this thread"
 
@@ -41,7 +41,7 @@ def clean_fields(values: list[str] | None) -> list[str]:
 def clean_tags(values: list[str] | None) -> list[str]:
     out: list[str] = []
     for v in values or []:
-        t = _TAG.sub("-", str(v).strip().lower()).strip("-")[:32]
+        t = clean_tag(v)
         if t and t not in out:
             out.append(t)
     if len(out) > 5:

@@ -22,7 +22,7 @@ from sqlalchemy import Text, and_, case, cast, func, literal, literal_column, or
 from sqlalchemy.orm import Session
 from sqlalchemy.sql.elements import ColumnElement
 
-from .text import FUZZY_MIN_LEN, fold, like_pattern, query_words
+from .text import FUZZY_MIN_LEN, fold, like_pattern, query_words, word_list
 
 # pg_trgm's default (0.6) misses two swapped letters ("protien"); below 0.45 unrelated words start to match.
 TYPO_THRESHOLD = 0.45
@@ -115,7 +115,7 @@ class Query:
         if not self.backend.postgres:
             return score
         simple = literal_column("'simple'")
-        tokens = [t for w in self.words for t in re.findall(r"[^\W_]+", w)]
+        tokens = [t for w in self.words for t in word_list(w.replace("_", " "))]
         if tokens:
             vector = func.setweight(func.to_tsvector(simple, head), literal_column("'A'")).op("||")(
                 func.to_tsvector(simple, self.folded(doc)))

@@ -21,6 +21,9 @@ progress, and an optional verified pen-name persona.
 Younger members (`moderation.api.is_minor`): every field defaults to `matches` (connections), and `visible_profile` returns None to signed-out viewers; explicit choices are kept.
 Defaults (adults; see `DEFAULT_VISIBILITY`, older line kept): everything public except `open_questions` and `availability` (matches). Agent may share a field if `agent_shareable[field]` is true; default = the field is public.
 
+## Chosen names (`handles.py`)
+Pen names take letters of any script. A new one is refused if a word mixes alphabets, if it holds invisible characters, or if it reads the same as another pen name or the member's own name (spacing, accents, full-width and look-alike letters ignored). A stored name stays as it is. api.py offers `name_skeleton`, `mixes_scripts` and `has_invisible` (used for community addresses).
+
 ## api.py
 For the anonymous staff Launch figures only (`staffaudit/README.md`): `onboarding_finished(db)`: member ids, counts and times, never content.
 

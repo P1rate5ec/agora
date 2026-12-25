@@ -3,7 +3,7 @@
 import { formatAbsolute } from "@/lib/format";
 import Link from "next/link";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { communityLabel, REPORT_REASONS, type Author, type Community, type Vote } from "@/lib/api/questions";
+import { communityLabel, REPORT_REASONS, type Author, type Community, type Vote, fieldSlug } from "@/lib/api/questions";
 import { timeAgo } from "@/components/ui";
 import { CodeBlock, InlineCode, splitFences } from "@/components/CodeBlock";
 import { LinkedText } from "@/components/LinkedText";
@@ -118,8 +118,7 @@ export function FieldLinks({ fields }: { fields: string[] }) {
   return (
     <span className="q-fields">
       {fields.map((f) => {
-        const slug = f.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-        return <Link key={f} href={`/questions?field=${encodeURIComponent(slug)}`} className="q-field">{f}</Link>;
+        return <Link key={f} href={`/questions?field=${encodeURIComponent(fieldSlug(f))}`} className="q-field">{f}</Link>;
       })}
     </span>
   );

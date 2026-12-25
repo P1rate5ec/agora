@@ -21,6 +21,7 @@ class FeedPost(Base, IdMixin):
     visibility: Mapped[str] = mapped_column(String(16), default="public")
     posted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     embedding: Mapped[list[float] | None] = mapped_column(EmbeddingType(256), nullable=True)
+    embed_sig: Mapped[str | None] = mapped_column(String(160), nullable=True)  # vectors.py
 
 
 class FeedDiscussion(Base, IdMixin, TimestampMixin):
@@ -42,6 +43,7 @@ class FeedDeadEnd(Base, IdMixin, TimestampMixin):
     methods: Mapped[list] = mapped_column(JSONType, default=list)
     visibility: Mapped[str] = mapped_column(String(16), default="private")  # private (connections only) | public
     embedding: Mapped[list[float] | None] = mapped_column(EmbeddingType(256), nullable=True)
+    embed_sig: Mapped[str | None] = mapped_column(String(160), nullable=True)  # vectors.py
 
 
 class FeedPreference(Base, IdMixin, TimestampMixin):
