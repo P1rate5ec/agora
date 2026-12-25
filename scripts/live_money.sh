@@ -12,7 +12,9 @@ COMPOSE=(docker compose -f "$ROOT/infra/live-local/money.yml" -p agora-live-mone
 BTC_PORT="${LIVE_MONEY_BTC_RPC_PORT:-58201}"
 STRIPE_PORT="${LIVE_MONEY_STRIPE_PORT:-58210}"
 BTCPAY_PORT="${LIVE_MONEY_BTCPAY_PORT:-58220}"
-# BTCPay posts webhooks to a receiver the test runs on the host's docker bridge address (not on 0.0.0.0)
+# BTCPay posts webhooks to a receiver the test runs on the host's docker bridge address (not on 0.0.0.0). On a Mac that
+# address is inside Docker's virtual machine; host.docker.internal reaches the Mac's own loopback there.
+[ "$(uname -s)" != Darwin ] || LIVE_MONEY_HOOK_BIND="${LIVE_MONEY_HOOK_BIND:-127.0.0.1}"
 LIVE_MONEY_HOOK_BIND="${LIVE_MONEY_HOOK_BIND:-$(docker network inspect bridge --format '{{range .IPAM.Config}}{{.Gateway}}{{end}}' 2>/dev/null || echo 172.17.0.1)}"
 export LIVE_MONEY_HOOK_BIND
 

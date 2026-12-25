@@ -33,8 +33,9 @@ age_args() {
 
 # stream_to_restic <tag> <filename>: stdin -> age -> restic --stdin (restic adds its own encryption).
 stream_to_restic() {
-  local tag="$1" name="$2"
-  mapfile -t args < <(age_args)
+  local tag="$1" name="$2" list a args=()
+  list="$(age_args)" || exit 2
+  while IFS= read -r a; do args+=("$a"); done <<<"$list"
   age "${args[@]}" | restic backup --stdin --stdin-filename "$name" --tag "$tag" --host "${BACKUP_HOST_TAG:-agora-prod}"
 }
 

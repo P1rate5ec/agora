@@ -35,7 +35,7 @@ Keycloak. `e2e` runs `web/e2e/mvp.live.mjs` (Playwright, Chromium; skipped witho
 onboarding, matching suggestion, connect request sent and accepted, the intro DM link and the group channel link opened
 in the chat app through SSO, group creation, "Connect your feed" (feed engine SSO + OAuth consent), a post from Home seen
 by the other member, notifications. It prints PASS/FAIL per step, exits with the number of failures, fails a step whose
-Agora screen names an engine, and writes screenshots (deviceScaleFactor 2) to `/mnt/project-files/agora-web-live`
+Agora screen names an engine, and writes screenshots (deviceScaleFactor 2) to `/tmp/agora-weblive/shots`
 (`LIVE_WEB_SHOTS`). Other commands: `reset` (fresh database under the running API; run before repeating `e2e`), `up`,
 `e2e`, `down` (removes the API container and stops the web server; the stack stays). `LIVE_WEB_DEV=1 scripts/live_web.sh up`
 runs `next dev` instead of a production build. Ports: `LIVE_WEB_PORT` (58500), `LIVE_WEB_API_PORT` (58510).

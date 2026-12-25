@@ -19,6 +19,19 @@ archive="" sha="" data="" out="" language="python" entry="" image=""
 cpus="2" memory="4g" timeout_s="1800" max_out="1000000"
 
 die() { echo "trust-runner: $*" >&2; exit 2; }
+# This file is handed out on its own, so it brings what a Mac lacks: sha256sum and timeout (stock macOS has shasum and perl).
+sha256_of() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1"; else shasum -a 256 "$1"; fi | cut -d' ' -f1; }
+limited() {  # limited <seconds> <command...>: exit 124 when the time is up (the container itself is killed below)
+  if command -v timeout >/dev/null 2>&1; then timeout --kill-after=10 "$@"; return; fi
+  perl -e 'use POSIX ":sys_wait_h"; my $s = shift; my $p = fork; die "fork: $!" unless defined $p;
+    if (!$p) { exec { $ARGV[0] } @ARGV; exit 127 }
+    $SIG{ALRM} = sub {
+      kill "TERM", $p;
+      for (1 .. 100) { exit 124 if waitpid($p, WNOHANG) == $p; select undef, undef, undef, 0.1 }
+      kill "KILL", $p; waitpid $p, 0; exit 124;
+    };
+    alarm $s; waitpid $p, 0; exit($? & 127 ? 128 + ($? & 127) : $? >> 8);' "$@"
+}
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -53,7 +66,7 @@ case "$language" in
 esac
 
 # 1. The archive must be exactly what was sealed.
-actual="$(sha256sum "$archive" | cut -d' ' -f1)"
+actual="$(sha256_of "$archive")"
 [ "$actual" = "$sha" ] || die "archive hash $actual does not match the sealed hash"
 
 # 2. Unpack safely: refuse absolute paths, parent references and links.
@@ -69,7 +82,7 @@ chmod -R a+rX "$work/code"
 # 3. Run sealed off. stdout is the result (capped while produced); stderr goes to a local, truncated log.
 name="ta-$(date +%s)-$$"
 set +e
-timeout --kill-after=10 "$timeout_s" docker run --rm --name "$name" \
+limited "$timeout_s" docker run --rm --name "$name" \
   --network none \
   --read-only --tmpfs /tmp:rw,noexec,nosuid,size=256m \
   --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges \
@@ -84,7 +97,7 @@ docker kill "$name" >/dev/null 2>&1 || true
 
 if [ "${status[0]}" = "124" ] || [ "${status[0]}" = "137" ]; then die "time limit of ${timeout_s}s reached"; fi
 [ "${status[0]}" = "0" ] || die "analysis exited with status ${status[0]}"
-size="$(wc -c < "$out/result.json")"
+size="$(wc -c < "$out/result.json" | tr -d ' ')"
 if [ "$size" -gt "$max_out" ]; then rm -f "$out/result.json"; die "output exceeds ${max_out} bytes"; fi
-sha256sum "$out/result.json" | cut -d' ' -f1 > "$out/result.sha256"
+sha256_of "$out/result.json" > "$out/result.sha256"
 echo "trust-runner: ok, ${size} bytes in $out/result.json (review it, then upload to Agora for checks and approval)"
