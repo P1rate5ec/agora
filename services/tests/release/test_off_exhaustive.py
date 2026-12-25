@@ -189,7 +189,8 @@ def test_off_module_side_effect_kinds_are_held(launch):
         m = release.module_of(fn)
         assert m is not None or (getattr(fn, "__module__", "") or "").startswith("agora.core."), kind
         if m is not None:
-            assert release.callable_running(fn) == release.is_running(m), kind
+            deletion = f"{fn.__module__}:{fn.__qualname__}" in release.ALWAYS_HANDLERS  # only deletes or closes
+            assert release.callable_running(fn) == (release.is_running(m) or deletion), kind
 
 
 # ---- notifications ----------------------------------------------------------------------------------------------
