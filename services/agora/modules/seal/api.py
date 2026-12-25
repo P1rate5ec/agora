@@ -7,8 +7,8 @@ import hmac
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import service, timestamping
-from .models import Seal
+from . import member, service, timestamping
+from .models import Seal, SealPerson
 from .verify import verify_bundle as verify_bundle  # noqa: PLC0414 - re-export
 
 
@@ -24,7 +24,8 @@ def seal_payload(db: Session, owner_id: str, payload: bytes, kind: str, meta: di
 
 def seal_hash(db: Session, owner_id: str, sha256_hex: str, kind: str, meta: dict | None = None,
               release_policy: dict | None = None) -> dict:
-    """Hash-only seal: the content never reaches the server."""
+    """Hash-only seal: the content never reaches the server. Seals made here belong to the calling module: their
+    approvals and release go through this file, not through the member routes."""
     return _out(db, service.seal_hash(db, owner_id, sha256_hex, kind, meta, release_policy))
 
 
@@ -86,27 +87,36 @@ def verify_chain(db: Session) -> dict:
 
 
 def upgrade_pending_proofs(db: Session, limit: int = 200) -> int:
-    """Job function: run periodically (worker/cron) to complete pending external timestamps."""
-    return service.upgrade_pending_proofs(db, limit)
+    """Job function (hourly): complete pending external timestamps, then open the member seals whose date or check-in
+    rule is due (`member.run_due`). Returns how many timestamps were completed."""
+    done = service.upgrade_pending_proofs(db, limit)
+    member.run_due(db)
+    return done
+
+
+def rewrap_keys(db: Session, limit: int = 500) -> int:
+    """After a key rotation: move stored content and secret codes to the current server key. Run until it returns 0,
+    then the old key may be dropped from AGORA_SEAL_SERVER_KEYS_OLD (keep it to keep verifying old signatures)."""
+    return service.rewrap_keys(db, limit)
 
 
 def export_user_data(db: Session, user_id: str) -> dict:
     seals = db.execute(select(Seal).where(Seal.owner_id == user_id)).scalars().all()
-    approvals = [s.id for s in db.execute(select(Seal)).scalars() if user_id in
-                 ((s.release_policy or {}).get("approvers") or [])]
-    return {"seals": [service.to_dict(db, s) for s in seals], "approver_on": approvals}
+    named = db.execute(select(SealPerson).where(SealPerson.user_id == user_id)).scalars().all()
+    recipient = [n.seal_id for n in named if n.role == "recipient" and (s := db.get(Seal, n.seal_id)) is not None
+                 and service.is_released(s)]  # one still sealed stays its owner's secret
+    return {"seals": [service.to_dict(db, s) for s in seals],
+            "approver_on": [n.seal_id for n in named if n.role == "approver"], "released_to_you": recipient}
 
 
 def delete_user_data(db: Session, user_id: str) -> int:
-    """On account deletion: drop stored ciphertext/keys and meta, keep the hash + chain entry
-    (a bare hash reveals nothing and the chain must stay append-only). Owner id becomes "deleted"."""
+    """On account deletion: drop stored ciphertext/keys, the secret code, meta and release rules, keep the sealed value
+    and its chain entry (the chain must stay append-only). Owner id becomes "deleted"."""
     n = 0
-    for s in db.execute(select(Seal).where(Seal.owner_id == user_id)).scalars():
-        s.ciphertext = s.nonce = s.wrapped_key = s.key_nonce = None
-        s.meta = {}
-        s.owner_id = "deleted"
+    for s in db.execute(select(Seal).where(Seal.owner_id == user_id)).scalars().all():
+        member.scrub(db, s)
         n += 1
-    db.flush()
+    member.forget_named(db, user_id)
     return n
 
 
@@ -119,6 +129,7 @@ __all__ = [
     "owner_payload",
     "proof_bundle",
     "release_payload",
+    "rewrap_keys",
     "seal_hash",
     "seal_payload",
     "upgrade_pending_proofs",
