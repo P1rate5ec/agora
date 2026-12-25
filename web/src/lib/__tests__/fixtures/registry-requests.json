@@ -1597,62 +1597,6 @@
   }
  },
  {
-  "name": "POST look-then-pay / List a dataset",
-  "method": "POST",
-  "path": "/lookthenpay/listings",
-  "body": {
-   "title": "example text for the contract check",
-   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "assertions": [
-    {
-     "kind": "row_count_at_least",
-     "params": {
-      "min": 1000
-     }
-    },
-    {
-     "kind": "columns_include",
-     "params": {
-      "columns": [
-       "id",
-       "value"
-      ]
-     }
-    }
-   ],
-   "price_minor": 1,
-   "currency": "USD"
-  }
- },
- {
-  "name": "POST look-then-pay / List a dataset (all fields)",
-  "method": "POST",
-  "path": "/lookthenpay/listings",
-  "body": {
-   "title": "example text for the contract check",
-   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "assertions": [
-    {
-     "kind": "row_count_at_least",
-     "params": {
-      "min": 1000
-     }
-    },
-    {
-     "kind": "columns_include",
-     "params": {
-      "columns": [
-       "id",
-       "value"
-      ]
-     }
-    }
-   ],
-   "price_minor": 1,
-   "currency": "USD"
-  }
- },
- {
   "name": "POST blind-validation / Commission a validation",
   "method": "POST",
   "path": "/blindvalidation/studies",
@@ -2712,35 +2656,6 @@
    "arbiter_id": "$outsider"
   },
   "option": "domain"
- },
- {
-  "name": "POST look-then-pay / List a dataset [currency=CAD]",
-  "method": "POST",
-  "path": "/lookthenpay/listings",
-  "body": {
-   "title": "example text for the contract check",
-   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "assertions": [
-    {
-     "kind": "row_count_at_least",
-     "params": {
-      "min": 1000
-     }
-    },
-    {
-     "kind": "columns_include",
-     "params": {
-      "columns": [
-       "id",
-       "value"
-      ]
-     }
-    }
-   ],
-   "price_minor": 1,
-   "currency": "CAD"
-  },
-  "option": "currency"
  },
  {
   "name": "POST blind-validation / Commission a validation [currency=USD]",

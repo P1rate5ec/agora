@@ -69,6 +69,8 @@ export function notificationLink(n: Notification): string | null {
   if (group && (n.source === "chat" || prefix === "groups" || n.kind.startsWith("group_") || n.kind.startsWith("club_"))) {
     return `/chats/${e(group)}`;
   }
+  if (prefix === "lookthenpay" && str(d.purchase_id)) return `/look-then-pay/purchases/${e(str(d.purchase_id)!)}`;
+  if (prefix === "ideamarket" && str(d.match_id)) return `/idea-market/matches/${e(str(d.match_id)!)}`;
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
   if (n.source === "feed") return "/home";

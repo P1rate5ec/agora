@@ -33,7 +33,6 @@ export const TRUST: Record<string, Extension> = {
 };
 
 const V = "/ifwevanish/deposits/{pid}";
-const L = "/lookthenpay";
 const H = "/humanhand/records/{pid}";
 const N = "/neutralground/sessions/{pid}";
 const R = "/referee/sessions/{pid}";
@@ -56,31 +55,6 @@ Object.assign(TRUST, {
         act("Beneficiary: report that the depositor is gone", "Report dissolution", `${V}/dissolution`, [req(area("evidence", "What you know"))]),
         act("Release agent: approve the release", "Approve release", `${V}/approve-release`, [], { show: true }),
         view("Released key", `${V}/key`, "Only after a release, and only for beneficiaries."),
-      ],
-    }],
-  },
-  "look-then-pay": {
-    patch: { "List a dataset": { showCreate: true, hint: "Keep the listing id from the answer and share it with buyers." } },
-    sections: [{
-      title: "Open a listing", lookup: { label: "Listing id" },
-      detail: [
-        view("Listing", `${L}/listings/{pid}`),
-        act("Buy after checking", "Start a purchase", `${L}/listings/{pid}/purchase`, [], { show: true, hint: "You get a purchase id. Nothing is paid until the checks you see have passed." }),
-        act("Seller: withdraw the listing", "Withdraw", `${L}/listings/{pid}/withdraw`),
-      ],
-    }, {
-      title: "Open a purchase", lookup: { label: "Purchase id" },
-      detail: [
-        view("Purchase", `${L}/purchases/{pid}`),
-        act("Seller: deposit the key", "Deposit key", `${L}/purchases/{pid}/deposit`, [
-          { name: "key_b64", label: "Decryption key file", type: "file-b64", required: true, hint: "Held sealed; released to the buyer only when the payment is released." },
-          text("ciphertext_location", "Where the encrypted data is"), person("arbiter_id", "Arbiter (optional)"),
-        ]),
-        act("Seller: place the data in the sealed room", "Upload data", `${L}/purchases/{pid}/artifact`, [{ name: "file", label: "Data file", type: "upload-raw", required: true }], { show: true }),
-        act("Run the agreed checks", "Run checks", `${L}/purchases/{pid}/check`, [], { show: true, hint: "The checks run on the real data in a sealed room; the buyer sees only pass or fail." }),
-        act("Buyer: pay", "Fund through escrow", `${L}/purchases/{pid}/fund`, [], { show: true, hint: "No money moves until payments are switched on for this server." }),
-        view("Key", `${L}/purchases/{pid}/key`, "For the buyer, after the payment is released."),
-        act("Walk away", "Abandon purchase", `${L}/purchases/{pid}/abandon`),
       ],
     }],
   },
