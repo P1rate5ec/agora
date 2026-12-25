@@ -67,6 +67,10 @@ def _iso(dt: datetime | None) -> str | None:
     return at.isoformat() if at else None
 
 
+def label_of(ws: Workspace) -> str:
+    return "Windows server" if ws.os == "windows" else TEMPLATES.get(ws.template, {}).get("label", ws.template)
+
+
 def workspace_dict(db: Session, ws: Workspace) -> dict:
     keys = db.scalars(select(WorkspaceKey).where(WorkspaceKey.workspace_id == ws.id)
                       .order_by(WorkspaceKey.created_at, WorkspaceKey.id)).all()
@@ -83,7 +87,7 @@ def workspace_dict(db: Session, ws: Workspace) -> dict:
         **extra,
         "id": ws.id, "group_id": ws.group_id, "state": ws.state, "provider": ws.provider, "region": ws.region,
         "country": ws.country, "plan": ws.plan, "template": ws.template,
-        "template_label": TEMPLATES.get(ws.template, {}).get("label", ws.template), "os": ws.os, "access": ws.access,
+        "template_label": label_of(ws), "os": ws.os, "access": ws.access,
         "monthly_price_minor": ws.monthly_price_minor, "currency": ws.currency, "url": workspace_url(ws),
         "hostname": ws.hostname, "upload_rules": list(ws.upload_rules or []), "wallet_id": ws.wallet_id,
         "paid_until": _iso(ws.paid_until), "grace_until": _iso(ws.grace_until), "grace_days": ws.grace_days,
@@ -108,7 +112,7 @@ def mine(db: Session, user_id: str) -> list[dict]:
             continue
         out.append({"group_id": g.id, "group_name": g.name, "role": role, "workspace": None if ws is None else {
             "id": ws.id, "state": ws.state, "provider": ws.provider, "os": ws.os,
-            "template_label": TEMPLATES.get(ws.template, {}).get("label", ws.template),
+            "template_label": label_of(ws),
             "monthly_price_minor": ws.monthly_price_minor, "currency": ws.currency,
             "paid_until": _iso(ws.paid_until), "grace_until": _iso(ws.grace_until), "url": workspace_url(ws)}})
     return out
