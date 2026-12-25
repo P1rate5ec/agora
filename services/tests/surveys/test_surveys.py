@@ -166,7 +166,7 @@ def test_withdraw_close_export_and_delete(client, db, make_user, monkeypatch):
 def test_group_poll_free_and_hidden_until_closed(client, db, make_user):
     admin = make_user("admin")
     gid = cg.create_group(db, "Lab", admin.id).id
-    members = [make_user(f"m{i}") for i in range(3)]
+    members = [make_user(f"m{i}") for i in range(6)]
     for m in members:
         cg.add_member(db, gid, m.id)
     outsider = make_user("out")
@@ -176,10 +176,10 @@ def test_group_poll_free_and_hidden_until_closed(client, db, make_user):
     sid = r.json()["id"]
     assert client.post(f"/v1/surveys/{sid}/publish", headers=auth(admin)).status_code == 200
     assert client.get(f"/v1/surveys/{sid}/take", headers=auth(outsider)).status_code == 404
-    for m in members:
+    for i, m in enumerate(members):
         client.get(f"/v1/surveys/{sid}/take", headers=auth(m))
         _backdate_start(db, sid)
-        assert client.post(f"/v1/surveys/{sid}/answers", json={"answers": {"q1": "yes"}},
+        assert client.post(f"/v1/surveys/{sid}/answers", json={"answers": {"q1": "yes" if i % 2 else "no"}},
                            headers=auth(m)).status_code == 200
     assert client.get(f"/v1/surveys/{sid}/results", headers=auth(admin)).json()["released"] is False
     client.post(f"/v1/surveys/{sid}/close", headers=auth(admin))

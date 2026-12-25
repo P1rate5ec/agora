@@ -27,7 +27,7 @@ REPORTS_TO_PAUSE = 3
 
 def _count(db: Session, survey_id: str) -> int:
     return db.execute(select(func.count()).select_from(SurveyResponse).where(
-        SurveyResponse.survey_id == survey_id)).scalar_one()
+        SurveyResponse.survey_id == survey_id, SurveyResponse.respondent_tag.not_like(cohorts.GONE + "%"))).scalar_one()
 
 
 def eligible(db: Session, s: Survey, user_id: str) -> bool:
@@ -59,7 +59,8 @@ def _response(db: Session, s: Survey, tag: str) -> SurveyResponse | None:
                                                    SurveyResponse.respondent_tag == tag)).first()
 
 
-def _start(db: Session, s: Survey, tag: str) -> SurveyStart | None:
+def _start(db: Session, s: Survey, user_id: str) -> SurveyStart | None:
+    tag = svc.tag_for(s, user_id, "start")
     return db.scalars(select(SurveyStart).where(SurveyStart.survey_id == s.id,
                                                 SurveyStart.respondent_tag == tag)
                       .order_by(SurveyStart.started_at)).first()
@@ -135,8 +136,8 @@ def open_for(db: Session, survey_id: str, user_id: str) -> dict:
         raise Conflict("you already answered this survey")
     if not eligible(db, s, user_id):
         raise NotFound("survey not found")
-    if _start(db, s, tag) is None:
-        db.add(SurveyStart(survey_id=s.id, respondent_tag=tag, started_at=utcnow()))
+    if _start(db, s, user_id) is None:
+        db.add(SurveyStart(survey_id=s.id, respondent_tag=svc.tag_for(s, user_id, "start"), started_at=utcnow()))
         db.flush()
     return public_view(db, s)
 
@@ -150,7 +151,7 @@ def submit(db: Session, survey_id: str, user_id: str, consent: bool, answers: di
         raise NotFound("survey not found")
     if s.audience == "agora" and not consent:
         raise BadRequest("please read and accept the consent text first")
-    start = _start(db, s, tag)
+    start = _start(db, s, user_id)
     if start is None:
         raise BadRequest("open the survey before submitting")
     if (utcnow() - svc.aware(start.started_at)).total_seconds() < MIN_SECONDS_PER_QUESTION * len(s.questions):
@@ -166,15 +167,13 @@ def submit(db: Session, survey_id: str, user_id: str, consent: bool, answers: di
             excluded = True
     try:
         from agora.modules.moderation import api as mod
-        if not mod.allow_action(db, user_id, "surveys.answer", MAX_ANSWERS_PER_DAY, 86400):
+        # Counted under a keyed name for the day: a log of who answered when would undo the anonymity.
+        who = "sv:" + svc.keyed(f"surveys:rate:{utcnow().date()}:{user_id}")[:60]
+        if not mod.allow_action(db, who, "surveys.answer", MAX_ANSWERS_PER_DAY, 86400):
             raise Conflict("daily survey limit reached; try again tomorrow")
     except ImportError:
         pass
-    seq = 0  # failed attention checks are kept out of the numbering (cohorts.py)
-    if not excluded:
-        s.response_seq += 1
-        seq = s.response_seq
-    db.add(SurveyResponse(survey_id=s.id, respondent_tag=tag, seq=seq, answers=clean, excluded=excluded))
+    cohorts.add(db, s, tag, clean, excluded)
     db.delete(start)
     db.flush()
     return {"status": "recorded", "can_withdraw_until": s.closes_at.isoformat() if s.closes_at else None}
@@ -195,13 +194,14 @@ def report(db: Session, survey_id: str, user_id: str, reason: str) -> dict:
     s = svc.get_survey(db, survey_id, lock=True)
     if not (eligible(db, s, user_id) or answered(db, s, svc.tag_for(s, user_id))):
         raise NotFound("survey not found")
-    tag = svc.tag_for(s, user_id)
+    tag = svc.tag_for(s, user_id, "report")
     if db.execute(select(SurveyReport.id).where(SurveyReport.survey_id == s.id,
                                                 SurveyReport.reporter_tag == tag)).first():
         return {"status": "already_reported"}
     check_text(reason)
     db.add(SurveyReport(survey_id=s.id, reporter_tag=tag, reason=reason[:200]))
     s.reports += 1
+    cohorts.quiet(s)
     try:
         from agora.modules.moderation import api as mod
         mod.report(db, user_id, "other", f"survey:{s.id}", "other", reason[:200])

@@ -87,10 +87,11 @@ def test_account_deletion_after_close_hides_the_whole_cohort_and_export_too(clie
     publish(db, "user.deleted", {"user_id": people[1].id})
     db.commit()
     after = _results(client, owner, sid)
-    assert before["responses"] == 12 and after["responses"] == 7 and after["left_out"] is True
+    assert before["responses"] == 12 and after["responses"] in (5, 7) and after["left_out"] is True
     rows = client.get(f"/v1/surveys/{sid}/export", headers=auth(owner)).json()["rows"]
-    assert len(rows) == 7
-    publish(db, "user.deleted", {"user_id": people[8].id})
+    assert len(rows) == after["responses"] and all(r["q4"] != "note 1" for r in rows)
+    left = int(rows[0]["q4"].split()[1])  # somebody from the other group (places are random)
+    publish(db, "user.deleted", {"user_id": people[left].id})
     db.commit()
     assert _results(client, owner, sid)["released"] is False
     assert client.get(f"/v1/surveys/{sid}/export", headers=auth(owner)).status_code == 409

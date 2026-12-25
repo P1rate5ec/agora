@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import secrets
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -28,7 +29,7 @@ __all__ = ["MAX_QUESTIONS", "ad_price_minor", "price_currency", "price_minor"]
 
 MAX_LIVE_PER_OWNER = 3
 MAX_DRAFTS_PER_OWNER = 50
-MIN_K_AGORA, MIN_K_GROUP = 5, 3
+MIN_K_AGORA, MIN_K_GROUP = 5, 5  # below 5, the only total a small poll could show is "everyone agreed"
 DEFAULT_K_AGORA = 10
 MAX_RETENTION_DAYS = 3 * 365
 MAX_POLL_DAYS = 90
@@ -38,11 +39,16 @@ def aware(dt: datetime | None) -> datetime | None:
     return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
-def tag_for(survey: Survey, user_id: str) -> str:
-    """Keyed, per-survey pseudonymous tag. Without the server secret a DB reader cannot link it to a user."""
+def keyed(text: str) -> str:
     s = get_settings()
-    key = (s.secrets_key or s.internal_webhook_secret).encode()
-    return hmac.new(key, f"surveys:{survey.salt}:{user_id}".encode(), hashlib.sha256).hexdigest()
+    return hmac.new((s.secrets_key or s.internal_webhook_secret).encode(), text.encode(), hashlib.sha256).hexdigest()
+
+
+def tag_for(survey: Survey, user_id: str, purpose: str = "") -> str:
+    """Keyed, per-survey pseudonymous tag. Without the server secret a DB reader cannot link it to a user.
+    Every purpose ("start", "report", "react"; "" is the answer itself) has its own tag: a table that a person can be
+    traced in by other means (a report also sits in the moderation queue under their name) must not lead to answers."""
+    return keyed(f"surveys:{purpose}:{survey.salt}:{user_id}" if purpose else f"surveys:{survey.salt}:{user_id}")
 
 
 # ---------- lookups ----------
@@ -293,6 +299,8 @@ def reach_estimate(db: Session, survey_id: str, owner_id: str) -> dict:
     s = owned(db, survey_id, owner_id)
     ids = db.execute(select(SurveyPrefs.user_id).where(SurveyPrefs.opted_in.is_(True))).scalars().all()
     n = sum(1 for uid in ids if uid != owner_id and matches(db, s, uid))
+    # The edges of the buckets move a little per targeting, so filling a bucket with friends does not count one member.
+    n += int(keyed("surveys:reach:" + json.dumps(s.targeting, sort_keys=True)), 16) % 11 - 5
     bucket = "fewer than 25" if n < 25 else "25 to 100" if n < 100 else "100 to 500" if n < 500 else "500 or more"
     return {"survey_id": s.id, "reach": bucket}
 
