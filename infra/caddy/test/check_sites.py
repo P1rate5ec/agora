@@ -11,6 +11,18 @@ from typing import Any
 D = "example.test"
 SUBS = ("app", "api", "id", "chat", "social", "meet", "media")
 HOSTS = {D, f"www.{D}", *(f"{s}.{D}" for s in SUBS)}
+# "Connect your AI": public path on the api host -> the api route it must be rewritten to.
+AI_PATHS = {
+    "/mcp": "/v1/byoagent/mcp",
+    "/.well-known/oauth-protected-resource*": "/v1/byoagent/oauth/protected-resource",
+    "/.well-known/oauth-authorization-server*": "/v1/byoagent/oauth/metadata",
+    r"^/\.well-known/agents/([A-Za-z0-9_-]+)/agent-card\.json$":
+        "/v1/byoagent/a2a/{http.regexp.agent.1}/agent-card.json",
+    "/authorize": "/v1/byoagent/oauth/authorize?{http.request.uri.query}",
+    "/token": "/v1/byoagent/oauth/token",
+    "/register": "/v1/byoagent/oauth/register",
+    "/revoke": "/v1/byoagent/oauth/revoke",
+}
 HEADERS = {"Strict-Transport-Security", "X-Content-Type-Options", "Referrer-Policy"}
 
 
@@ -21,6 +33,18 @@ def walk(node: Any):
     if isinstance(node, list):
         for x in node:
             yield from walk(x)
+
+
+def rewrites(site: dict[str, Any]) -> dict[str, str]:
+    """path (or path pattern) -> rewritten address, for every route of a site that rewrites."""
+    out: dict[str, str] = {}
+    for r in walk(site):
+        paths = [p for m in r.get("match", []) if isinstance(m, dict)
+                 for p in (*m.get("path", []), *filter(None, [m.get("path_regexp", {}).get("pattern")]))]
+        uris = [h["uri"] for h in walk(r.get("handle", [])) if h.get("handler") == "rewrite" and "uri" in h]
+        if len(uris) == 1:
+            out.update(dict.fromkeys(paths, uris[0]))
+    return out
 
 
 def main() -> int:
@@ -44,6 +68,10 @@ def main() -> int:
                 names = [names] if isinstance(names, str) else names
                 if not names or not set(names) <= filtered:
                     problems.append(f"{h}: no filtered access log")
+            if f"api.{D}" in hosts:
+                got = rewrites(route)
+                problems += [f"api: {p} goes to {got.get(p)}, expected {to}" for p, to in AI_PATHS.items()
+                             if got.get(p) != to]
             if hosts & {D, f"www.{D}"}:
                 to = [(n.get("status_code"), n.get("headers", {}).get("Location")) for n in walk(route)
                       if n.get("handler") == "static_response"]

@@ -91,7 +91,7 @@ api.{$DOMAIN} {
 	import sec_headers
 	encode zstd gzip
 	# "Connect your AI": members paste https://api.<domain>/mcp into Claude, ChatGPT or any MCP client.
-	# Set AGORA_MCP_PUBLIC_URL=https://api.{$DOMAIN}/mcp and AGORA_OAUTH_ISSUER=https://api.{$DOMAIN} on the api service.
+	# docker-compose.yml gives the api the matching AGORA_MCP_PUBLIC_URL (.../mcp) and AGORA_OAUTH_ISSUER.
 	handle /mcp {
 		rewrite * /v1/byoagent/mcp
 		reverse_proxy api:8000
@@ -102,6 +102,12 @@ api.{$DOMAIN} {
 	}
 	handle /.well-known/oauth-authorization-server* {
 		rewrite * /v1/byoagent/oauth/metadata
+		reverse_proxy api:8000
+	}
+	# One public card per connected agent (A2A discovery); the api answers 404 for an unknown agent.
+	@agent_card path_regexp agent ^/\.well-known/agents/([A-Za-z0-9_-]+)/agent-card\.json$
+	handle @agent_card {
+		rewrite * /v1/byoagent/a2a/{re.agent.1}/agent-card.json
 		reverse_proxy api:8000
 	}
 	handle /authorize {
