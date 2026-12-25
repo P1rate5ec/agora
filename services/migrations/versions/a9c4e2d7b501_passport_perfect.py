@@ -20,13 +20,16 @@ INT_MAX = 2_147_483_647
 
 def upgrade() -> None:
     for table, column in AMOUNTS:
-        op.alter_column(table, column, existing_type=sa.Integer(), type_=sa.BigInteger(), existing_nullable=False)
+        with op.batch_alter_table(table) as batch:
+            batch.alter_column(column, existing_type=sa.Integer(), type_=sa.BigInteger(), existing_nullable=False)
     op.add_column("passport_spends", sa.Column("currency", sa.String(length=8), nullable=False, server_default=""))
     op.add_column("passport_spends", sa.Column("released_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("passport_prefs", sa.Column("withdrawn_at", sa.DateTime(timezone=True), nullable=True))
     op.add_column("passport_prefs", sa.Column("valid_from", sa.DateTime(timezone=True), nullable=True))
     # Escrow purposes name their currency ("escrow:dataset:USD"); the others stay "" (unknown, counted in every limit).
-    op.execute("UPDATE passport_spends SET currency = split_part(purpose, ':', 3) WHERE purpose ~ '^escrow:[a-z_]+:[A-Z]{3}$'")
+    code = "substr(purpose, length(purpose) - 2)"
+    op.execute(f"UPDATE passport_spends SET currency = {code} "
+               f"WHERE substr(purpose, 1, 7) = 'escrow\\:' AND {code} = upper({code})")
 
 
 def downgrade() -> None:
@@ -35,5 +38,6 @@ def downgrade() -> None:
     op.drop_column("passport_spends", "released_at")
     op.drop_column("passport_spends", "currency")
     for table, column in AMOUNTS:
-        op.alter_column(table, column, existing_type=sa.BigInteger(), type_=sa.Integer(), existing_nullable=False,
-                        postgresql_using=f"LEAST({column}, {INT_MAX})::integer")
+        op.execute(f"UPDATE {table} SET {column} = {INT_MAX} WHERE {column} > {INT_MAX}")
+        with op.batch_alter_table(table) as batch:
+            batch.alter_column(column, existing_type=sa.BigInteger(), type_=sa.Integer(), existing_nullable=False)
