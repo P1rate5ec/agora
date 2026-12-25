@@ -29,6 +29,11 @@ see `fingerprint.own_keys`), `needs` (tokens of open questions), `goals`, `langu
 banned/deleted and unknown users get no fingerprint. Rebuilt on `profile.updated`, `integrations.synced`,
 `integrations.removed`, on first suggestions request, and via `api.refresh_fingerprint`.
 
+**Private imports** (`deps.private_works`: the member's library, typed DOIs) count for the member's own matching only.
+They go into `own_vector` (public text plus their titles and abstracts), which ranks who that member is shown
+(suggestions, `api.fingerprint_vector` for their For you). `vector`, which is what everyone else is compared with, and
+every label leave them out.
+
 **What may be compared (`textsim.py`).** Word rules for every script are in `agora.core.embeddings`.
 - `Fingerprint.index_version` holds `textsim.index_version()`: INDEX_VERSION plus a short hash of the active embedder and
   its word rules. Every text query and every pair compares rows of one version only, so an upgrade or a change of
@@ -253,7 +258,7 @@ Scheduling is not wired here: a worker/cron should call it weekly (e.g. Monday 0
 For the anonymous staff Launch figures only (`staffaudit/README.md`): `suggestion_times(db)`: member ids, counts and times, never content.
 
 - `refresh_fingerprint(db, user_id) -> None`
-- `fingerprint_vector(db, user_id) -> list[float] | None`
+- `fingerprint_vector(db, user_id) -> list[float] | None` (the member's own, private imports included: rank only their own lists with it)
 - `similarity(db, a, b) -> float` (cosine; 0.0 also means unknown: a fingerprint is missing, too thin or not rebuilt yet)
 - `search_people(db, text, exclude_user_ids=(), limit=20, viewer_id=None) -> list[{user_id, score, why}]` (active humans only, never
   members who turned "appear in search" off, and nobody when that setting cannot be read;
