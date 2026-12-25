@@ -166,7 +166,7 @@ def submit_to_journal(jid: str, body: SelectIn, p: Human, db: DB):
 def of_manuscript(ms_id: str, p: Me, db: DB):
     ms = get_manuscript(db, ms_id)
     require_reader(db, ms, p.user_id)
-    return submissions.list_for_manuscript(db, ms)
+    return submissions.list_for_manuscript(db, ms, p.user_id)
 
 
 @router.get("/journals/{jid}/submissions/{sid}", dependencies=HUMAN)

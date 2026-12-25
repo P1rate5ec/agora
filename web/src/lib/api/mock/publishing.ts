@@ -137,7 +137,7 @@ function allowed(m: Ms, me: string): Can[] {
   if (["preprint_posted", "under_review", "reviewed"].includes(s) && !sub) can.push("invite");
   if (s === "under_review") can.push("close_round");
   if (s === "reviewed" && (!sub || sub.status === "revise")) can.push("revise");
-  if (a && s === "reviewed" && !sub && m.doi) can.push("submit_journal");
+  if (a && s === "reviewed" && !sub && latest?.doi) can.push("submit_journal");
   if (a && m.doi && !["published", "withdrawn"].includes(s)) can.push("withdraw");
   if (m.doi && s !== "withdrawn") can.push("claim_badge");
   if (s !== "withdrawn") can.push("figures");
@@ -150,7 +150,7 @@ function view(m: Ms, me: string): Manuscript {
   const authors = m.authors.map(({ confirmed_version, ...a }) => ({ ...a, confirmed: !!latest && confirmed_version === latest }));
   return { id: m.id, group_id: m.group_id, group_name: GROUPS[m.group_id] ?? "Your group", title: m.title, abstract: m.abstract, format: m.format, keywords: m.keywords, license: m.license,
     funding: m.funding, references: m.references, status: m.status, doi: m.doi, is_test: !!m.doi, round: m.round, withdrawn_reason: m.withdrawn_reason, authors,
-    versions: m.versions.map(({ content: _c, ...v }) => { void _c; return v; }), statement: STATEMENT, waiting_for: authors.filter((a) => !a.confirmed).map((a) => a.name),
+    versions: m.versions.map(({ content: _c, ...v }) => { void _c; return v; }), statement: STATEMENT, approval: hash(JSON.stringify([m.title, m.abstract, m.license, m.format, m.references, latest, m.authors.map((a) => [a.user_id, a.roles])])), waiting_for: authors.filter((a) => !a.confirmed).map((a) => a.name),
     missing: m.status === "draft" ? missing(m) : [], me: { member: true, author: m.authors.some((a) => a.user_id === me), orcid_consent: false }, can: allowed(m, me), deposits: m.deposits,
     zenodo_ready: true, doi_ready: true, orcid_ready: true, journals_enabled: true };
 }

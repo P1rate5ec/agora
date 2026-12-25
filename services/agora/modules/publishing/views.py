@@ -13,7 +13,7 @@ from agora.core.errors import NotFound
 from agora.core.models import GroupMember
 
 from . import clients, deposits, doi, manuscripts
-from .authors import is_confirmed
+from .authors import approval_code, is_confirmed, waiting
 from .common import STATEMENT, authors_of, group_names, names
 from .models import PubAuthor, PubManuscript, PubVersion
 
@@ -50,7 +50,7 @@ def _allowed(db: Session, ms: PubManuscript, uid: str, member: bool, author: Pub
         can.append("close_round")
     if member and s == "reviewed" and (sub is None or sub.status == "revise"):
         can.append("revise")
-    if author and s == "reviewed" and sub is None and ms.doi and journals_enabled():
+    if author and s == "reviewed" and sub is None and latest is not None and latest.doi and journals_enabled():
         can.append("submit_journal")
     if author and s in manuscripts.POSTED and s != "published":
         can.append("withdraw")
@@ -74,14 +74,15 @@ def manuscript_view(db: Session, ms: PubManuscript, with_content: bool = False, 
     latest = vs[-1] if vs else None
     authors = authors_of(db, ms.id)
     people = names(db, {v.created_by for v in vs})
-    pending = [a.name for a in authors if not is_confirmed(a, latest.id if latest else None)]
+    pending = [a.name for a in waiting(authors, latest.id if latest else None)]
     out: dict[str, Any] = {
         "id": ms.id, "group_id": ms.group_id, "title": ms.title, "abstract": ms.abstract, "format": ms.fmt,
         "keywords": ms.keywords, "license": ms.license, "funding": ms.funding, "references": ms.references,
         "status": ms.status, "doi": ms.doi, "is_test": doi.is_test(ms.doi), "round": ms.round,
         "withdrawn_reason": ms.withdrawn_reason,
         "authors": [{"user_id": a.user_id, "name": a.name, "roles": a.roles, "source": a.source,
-                     "confirmed": is_confirmed(a, latest.id if latest else None)} for a in authors],
+                     "confirmed": is_confirmed(a, latest.id if latest else None), "gone": not a.user_id} for a in authors],
+        "approval": approval_code(ms, latest, authors),
         "versions": [_version(v, people, with_content) for v in vs],
         "statement": STATEMENT,
     }

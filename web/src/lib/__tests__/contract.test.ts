@@ -451,7 +451,7 @@ describe("dedicated screens match the API", () => {
       await p.version(m.id, 1); await p.diff(m.id, 1, 2); await p.integrity(m.id); await p.figures(m.id);
       await p.ledgerProjects("g_bayes"); await p.authorsFromLedger(m.id, "bloom-timing"); await p.setAuthors(m.id, [{ user_id: "u_ada", roles: ["Software"] }]);
       const r = await p.ready(m.id); await p.reopen(m.id); await p.ready(m.id);
-      await p.confirm(m.id, r.versions.at(-1)!.id, true);
+      await p.confirm(m.id, r.versions.at(-1)!.id, r.approval, true);
       const d = await p.post(m.id, "arxiv", r.versions.at(-1)!.id, false); await p.cancelDeposit(m.id, d.id);
       const d2 = await p.post(m.id, "arxiv", r.versions.at(-1)!.id, true); await p.reportPosted(m.id, d2.id, "2701.01234", true);
       await p.badges(m.id); await p.claimBadge(m.id, { kind: "open_data", url: "https://example.org", ip_record_id: "x" }); await p.claimBadge(m.id, { kind: "open_code", url: "https://example.org", sha256: "a".repeat(64) });

@@ -38,7 +38,7 @@ function Form({ m, onChange }: PanelProps) {
       <div className="field"><span className="pub-label">Written in</span><SegmentedControl label="Written in" value={f.format} onChange={(v) => setF({ ...f, format: v })} options={[{ value: "markdown", label: "Plain text" }, { value: "latex", label: "LaTeX" }]} /></div>
       <div className="field"><label htmlFor="d-fund">Funding</label><textarea id="d-fund" rows={2} value={f.funding} onChange={set("funding")} /><p className="hint">One funder or grant per line.</p></div>
       <div className="field"><label htmlFor="d-ref">References</label><textarea id="d-ref" rows={6} value={f.references} onChange={set("references")} /><p className="hint">One per line, with the DOI if there is one.</p></div>
-      {m.status === "ready" && <p className="notice" role="note">Changing these details asks every author to confirm again.</p>}
+      {m.status === "ready" && <p className="notice" role="note">Changing these details asks every author to confirm again{m.deposits.some((d) => d.status === "package_prepared") ? ", and files prepared for another archive have to be prepared again" : ""}.</p>}
       <Problem text={error} />
       <div><button className="btn btn-primary" disabled={busy || !f.title.trim()}>{busy ? "Saving…" : "Save details"}</button></div>
     </form>

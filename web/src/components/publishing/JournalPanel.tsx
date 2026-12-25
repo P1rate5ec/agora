@@ -19,7 +19,7 @@ export function Decisions({ rows }: { rows: Submission["decisions"] }) {
 function next(s: Submission, m: PanelProps["m"]): string {
   const waiting = s.consents.filter((c) => !c.agreed).map((c) => c.name);
   if (s.status === "selected") return "The editors are reading it. They decide in writing and you get a message.";
-  if (s.status === "revise") return m.status === "reviewed" && !s.decisions.length ? "" : "The editors want changes. Write a revision, run another review round, then send it back to them here.";
+  if (s.status === "revise") return m.status === "reviewed" && m.versions.length > 1 && !m.versions.at(-1)!.doi ? `Almost there: post version ${m.versions.length} first. Every author confirms it, one of them posts it, then you can send it back here.` : "The editors want changes. Write a revision, run another review round, post the new version, then send it back to them here.";
   if (s.status === "accepted") return waiting.length ? `Before it is published, every author has to agree. Waiting for ${waiting.join(", ")}.` : "Every author agreed. The editor in chief can publish it now.";
   if (s.status === "published") return "It is part of the journal now.";
   if (s.status === "rejected") return "You can improve it and send a new version, or choose another journal.";
@@ -29,19 +29,20 @@ function next(s: Submission, m: PanelProps["m"]): string {
 function One({ s, m, onChange, reload }: { s: Submission; m: PanelProps["m"]; onChange: PanelProps["onChange"]; reload: () => void }) {
   const { busy, error, run } = useAct();
   const after = () => { reload(); onChange(); };
-  const newer = m.versions.length > 1 && m.status === "reviewed";
+  const newer = m.versions.length > 1 && m.status === "reviewed" && !!m.versions.at(-1)?.doi;
   const open = ["selected", "revise", "accepted"].includes(s.status);
   return (
     <article className="card stack" aria-label={s.journal_name}>
       <div className="spread"><h3 className="pub-h"><Link href={`/publishing/journals/${encodeURIComponent(s.journal_id)}`}>{s.journal_name}</Link></h3><span className="tag">{SUBMISSION[s.status]}</span></div>
       {s.origin === "editor" && open && <p className="small muted">An editor of this journal picked your paper. You decide whether it goes ahead.</p>}
       <p>{next(s, m)}</p>
+      {s.status === "accepted" && s.i_agreed && <p role="status">You agreed.</p>}
       <Decisions rows={s.decisions} />
       {s.doi && <p><Doi doi={s.doi} isTest={s.is_test} /></p>}
       <Problem text={error} />
       {m.me.author && open && (
         <div className="row">
-          {s.status === "accepted" && s.consents.some((c) => !c.agreed) && <ConfirmButton label="I agree to publish it there" danger={false} className="btn-primary btn-sm" question={`Agree that "${s.journal_name}" publishes this version with your name?`} yesLabel="I agree" onConfirm={async () => { await run(async () => { await publishing.consent(s.journal_id, s.id); after(); }, "Your agreement is recorded"); }} />}
+          {s.status === "accepted" && !s.i_agreed && <ConfirmButton label="I agree to publish it there" danger={false} className="btn-primary btn-sm" question={`Agree that "${s.journal_name}" publishes this version with your name?`} yesLabel="I agree" onConfirm={async () => { await run(async () => { await publishing.consent(s.journal_id, s.id); after(); }, "Your agreement is recorded"); }} />}
           {s.status === "revise" && newer && <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => run(async () => { await publishing.resubmit(s.journal_id, s.id); after(); }, "Sent back to the editors")}>Send version {m.versions.length} back</button>}
           <ConfirmButton label="Withdraw from this journal" question={`Take the paper back from "${s.journal_name}"?`} yesLabel="Take it back" onConfirm={async () => { await run(async () => { await publishing.withdrawFromJournal(s.journal_id, s.id); after(); }, "The journal was told"); }} />
         </div>

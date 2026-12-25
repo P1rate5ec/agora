@@ -17,14 +17,16 @@ function Identifier({ doi, isTest }: { doi: string; isTest: boolean }) {
 
 /** The public record of a paper: text, versions, open reviews with the authors' answers, journal articles. */
 export function PublicPaperView({ p }: { p: PublicPaper }) {
-  const jsonLd = { "@context": "https://schema.org", "@type": "ScholarlyArticle", headline: p.title, author: p.authors.map((a) => ({ "@type": "Person", name: a.name })),
+  const earlier = p.authors.filter((a) => a.earlier_only).map((a) => a.name);
+  const jsonLd = { "@context": "https://schema.org", "@type": "ScholarlyArticle", headline: p.title, author: p.authors.filter((a) => !a.earlier_only).map((a) => ({ "@type": "Person", name: a.name })),
     datePublished: p.versions[0]?.date, identifier: p.is_test ? undefined : p.doi, license: LICENSE_URL[p.license], abstract: p.abstract };
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
       <header className="stack">
         <h1>{p.title}</h1>
-        <p className="muted" style={{ margin: 0 }}>{p.authors.map((a) => a.name).join(", ")}</p>
+        <p className="muted" style={{ margin: 0 }}>{p.authors.filter((a) => !a.earlier_only).map((a) => a.name).join(", ")}</p>
+        {earlier.length > 0 && <p className="small muted" style={{ margin: 0 }}>Also an author of an earlier version: {earlier.join(", ")}</p>}
         {p.withdrawn && <p className="alert alert-error" role="note"><strong>The authors withdrew this paper.</strong> {p.withdrawn_reason}</p>}
         <dl className="kv">
           <div><dt>Identifier</dt><dd className="pub-doi"><Identifier doi={p.doi} isTest={p.is_test} /></dd></div>

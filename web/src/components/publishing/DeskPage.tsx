@@ -12,7 +12,7 @@ import { SUBMISSION } from "./words";
 type Choice = "accept" | "revise" | "reject";
 const CHOICES: { id: Choice; label: string; text: string }[] = [
   { id: "accept", label: "Accept", text: "Every author is asked to agree; then the editor in chief publishes it." },
-  { id: "revise", label: "Ask for a revision", text: "The authors revise, get another review round and send it back." },
+  { id: "revise", label: "Ask for a revision", text: "The authors revise, get another review round, post the new version and send it back." },
   { id: "reject", label: "Do not accept", text: "The authors can still improve it or go to another journal." },
 ];
 

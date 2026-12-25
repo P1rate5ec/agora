@@ -37,6 +37,12 @@ def paper(client, posted, make_user):
     return type("P", (), {"id": posted.mid, "ada": ada, "alan": Api(client, posted.a2), "w": posted})
 
 
+def _post_newest(paper):
+    for u in (paper.ada, paper.alan):
+        u.post(f"/manuscripts/{paper.id}/authors/confirm")
+    paper.ada.post(f"/manuscripts/{paper.id}/preprint", 201)
+
+
 def test_nobody_is_on_a_board_without_saying_yes(client, db, adm, make_user):
     j = adm.post("/journals", 201, name="J", field="x")["id"]
     u, stranger = Api(client, make_user("U")), Api(client, make_user("S"))
@@ -102,6 +108,8 @@ def test_author_submits_and_the_whole_way_to_publication(client, db, adm, journa
     ada.post(f"/manuscripts/{paper.id}/revision", 201, content="# A better study")
     ada.post(f"{s}/resubmit", 409)
     assert ada.post(f"/manuscripts/{paper.id}/close-round")["status"] == "reviewed"
+    ada.post(f"{s}/resubmit", 409)  # the new version is not approved and posted yet
+    _post_newest(paper)
     back = ada.post(f"{s}/resubmit")
     assert back["status"] == "selected"
     assert journal.handler.get(s)["paper"]["content"] == "# A better study"
@@ -112,6 +120,7 @@ def test_author_submits_and_the_whole_way_to_publication(client, db, adm, journa
     assert [d["decision"] for d in mine["decisions"]] == ["revise", "accept"] and mine["decisions"][0]["editor_name"] == "Handler"
     journal.chief.post(f"{s}/publish", 409)
     ada.post(f"{s}/consent")
+    assert [u.get(f"/manuscripts/{paper.id}/submissions")[0]["i_agreed"] for u in (ada, alan)] == [True, False]
     alan.post(f"{s}/consent")
     assert "publishing.submission_ready" in [n.kind for n in notes(db, journal.chief.user.id)]
     assert journal.chief.get(s)["can"] == ["publish"]
@@ -147,6 +156,7 @@ def test_a_rejected_version_does_not_come_back(journal, paper):
     paper.ada.post(f"{journal.url}/submit", 409, manuscript_id=paper.id)
     paper.ada.post(f"/manuscripts/{paper.id}/revision", 201, content="# v2")
     paper.ada.post(f"/manuscripts/{paper.id}/close-round")
+    _post_newest(paper)
     paper.ada.post(f"{journal.url}/submit", 201, manuscript_id=paper.id)
 
 

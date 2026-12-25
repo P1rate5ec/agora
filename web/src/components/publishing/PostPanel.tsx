@@ -10,17 +10,20 @@ import { TARGETS } from "./words";
 /** Choose where to post the newest version. Posting is public and final, so the last step asks again. */
 export function PostForm({ m, onChange }: PanelProps) {
   const { busy, error, run } = useAct();
-  const targets = TARGETS.filter((t) => t.id !== "zenodo" || m.zenodo_ready);
-  const [target, setTarget] = useState<Target>(targets[0]!.id);
-  const [feed, setFeed] = useState(true);
   const latest = m.versions.at(-1)!;
-  const chosen = targets.find((t) => t.id === target)!;
+  const prepared = m.deposits.filter((d) => d.status === "package_prepared" && d.version_id === latest.id).map((d) => d.target);
+  const targets = TARGETS.filter((t) => (t.id !== "zenodo" || m.zenodo_ready) && !prepared.includes(t.id));
+  const [picked, setTarget] = useState<Target | null>(null);
+  const [feed, setFeed] = useState(true);
+  const chosen = targets.find((t) => t.id === picked) ?? targets[0];
+  const target = chosen?.id ?? "zenodo";
   const own = target !== "zenodo";
   const send = () => run(async () => { await publishing.post(m.id, target, latest.id, feed); onChange(); });
+  if (!chosen) return null;
   return (
     <form className="stack" aria-label="Post in public" onSubmit={(e) => e.preventDefault()}>
       <fieldset className="pub-choices">
-        <legend className="pub-label">Where to post version {latest.number}</legend>
+        <legend className="pub-label">{prepared.length ? "Or somewhere else instead" : `Where to post version ${latest.number}`}</legend>
         {targets.map((t) => (
           <label key={t.id} className="pub-choice"><input type="radio" name="target" checked={target === t.id} onChange={() => setTarget(t.id)} /><span><strong>{t.name}</strong><span>{t.text}</span></span></label>
         ))}
@@ -49,7 +52,7 @@ function Prepared({ d, ...p }: PanelProps & { d: Deposit }) {
       <h3 className="pub-h">Post it on {d.target_name}</h3>
       <ol>{d.package.checklist.map((c) => <li key={c}>{c}</li>)}</ol>
       <div className="row">
-        <button type="button" className="btn btn-sm" onClick={() => run(async () => { const f = await publishing.download(m.id, n); download(f.blob, f.name); })}>Download the text</button>
+        <button type="button" className="btn btn-sm" onClick={() => run(async () => { const f = await publishing.download(m.id, n, m.format); download(f.blob, f.name); })}>Download the text</button>
         <button type="button" className="btn btn-sm" onClick={() => download(new Blob([JSON.stringify(d.package!.metadata, null, 2)], { type: "application/json" }), "details.json")}>Download the details</button>
       </div>
       <form className="stack" onSubmit={report} aria-label={`Report the ${d.target_name} identifier`}>

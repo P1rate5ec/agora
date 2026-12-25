@@ -40,7 +40,7 @@ const problems = (j: Jn) => [...(j.board.some((b) => b.accepted && b.role === "e
 const base = (s: Sub) => ({ id: s.id, journal_id: s.journal_id, journal_name: journals.find((j) => j.id === s.journal_id)?.name ?? "", manuscript_id: s.manuscript_id, manuscript_title: titleOf(s.manuscript_id),
   status: s.status, origin: s.origin, doi: s.doi, doi_status: s.doi ? "test" : "none", is_test: !!s.doi, created_at: s.created_at, published_at: s.published_at });
 const authorsOf = (s: Sub) => paperOf(s.manuscript_id)?.authors.map((a) => a.name) ?? FAR.authors;
-const full = (s: Sub) => ({ ...base(s), decisions: s.decisions, consents: authorsOf(s).map((name) => ({ name, agreed: s.agreed.includes(name) })) });
+const full = (s: Sub, me = "") => ({ i_agreed: s.agreed.includes(nameOf(me)), ...base(s), decisions: s.decisions, consents: authorsOf(s).map((name) => ({ name, agreed: s.agreed.includes(name) })) });
 
 function view(j: Jn, me: string) {
   const mine = j.board.find((b) => b.user_id === me);
@@ -54,7 +54,7 @@ function view(j: Jn, me: string) {
 export function journalsMock(method: string, p: string, b: Obj, me: string): Result {
   const ok = (out?: unknown): Result => ({ hit: true, out: out ?? null });
   const err = (status: number, error: string): Result => ({ hit: true, status, error });
-  if (p.startsWith("/manuscripts/")) return ok(subs.filter((s) => s.manuscript_id === p.split("/")[2]).map(full));
+  if (p.startsWith("/manuscripts/")) return ok(subs.filter((s) => s.manuscript_id === p.split("/")[2]).map((s) => full(s, me)));
   if (p === "/journals") {
     if (method === "GET") return ok(journals.map((j) => ({ id: j.id, name: j.name, field: j.field, description: j.description, status: j.status, issn: j.issn === "0000-0000" ? null : j.issn,
       articles: subs.filter((s) => s.journal_id === j.id && s.status === "published").length, my_role: j.board.find((x) => x.user_id === me)?.role ?? null, my_invitation_open: j.board.some((x) => x.user_id === me && !x.accepted) })));

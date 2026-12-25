@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
 from agora.core import events
@@ -14,6 +14,7 @@ from agora.core.notify import notify
 
 from . import clients, doi, manuscripts, review
 from . import integrity as integrity_mod
+from .authors import listed_on
 from .coi import NEUTRAL_SELF, conflict_reason, log_conflict
 from .common import (
     author_ids,
@@ -28,9 +29,11 @@ from .common import (
     tell_authors,
 )
 from .journals import EDITORS, board, require_active, require_board
-from .models import PubDecision, PubJournal, PubManuscript, PubReview, PubSubmission, PubVersion
+from .models import PubAuthor, PubDecision, PubJournal, PubManuscript, PubReview, PubSubmission, PubVersion
 
 DECISIONS = {"accept": "accepted", "reject": "rejected", "revise": "revise"}
+NOT_POSTED = "only a posted, reviewed preprint can be selected"
+POST_FIRST = "the newest version is not posted yet; every author confirms it and one of them posts it first"
 NOT_NOW = "this paper cannot be considered right now"
 
 
@@ -55,7 +58,7 @@ def _recuse(db: Session, ms: PubManuscript, journal_id: str, editor_id: str) -> 
 
 def _screen(db: Session, ms: PubManuscript, v: PubVersion) -> dict[str, Any]:
     scr = clients.get_screen()
-    out = integrity_mod.screen(db, ms, v, for_editor=True)  # local: overlap in Agora, figures, references
+    out = integrity_mod.screen(db, ms, v)  # local, and only against what is public: an editor is outside every group
     out["external"] = {"similarity": scr.similarity_check(v.content), "paper_mill": scr.paper_mill_screen(v.content)}
     out["note"] = ("local checks are advice for the editor; web-wide similarity and paper-mill screening need "
                    "an outside service (see external) and a human decision")
@@ -66,11 +69,13 @@ def _start(db: Session, journal: PubJournal, ms: PubManuscript, by: str, origin:
     require_active(journal)
     ms = locked(db, ms)
     if ms.status != "reviewed" or not ms.doi:
-        raise Conflict("only a posted, reviewed preprint can be selected")
+        raise Conflict(NOT_POSTED)
     if db.scalar(select(PubReview.id).where(PubReview.manuscript_id == ms.id).limit(1)) is None:
         raise Conflict("no reviews on record")
     v = manuscripts.latest_version(db, ms.id)
     assert v is not None
+    if not v.doi:  # what a journal reads, accepts and publishes is a text every author approved and anyone can read
+        raise Conflict(POST_FIRST if origin == "author" else NOT_POSTED)
     if manuscripts.active_submission(db, ms.id) is not None:
         raise Conflict(NOT_NOW)
     if db.scalar(select(PubSubmission.id).where(PubSubmission.journal_id == journal.id, PubSubmission.version_id == v.id,
@@ -87,7 +92,7 @@ def select_preprint(db: Session, journal: PubJournal, editor_id: str, manuscript
     require_board(db, journal.id, editor_id)
     ms = db.get(PubManuscript, manuscript_id)
     if ms is None or not ms.doi:  # an unposted manuscript is private: same answer as an unknown one
-        raise Conflict("only a posted, reviewed preprint can be selected")
+        raise Conflict(NOT_POSTED)
     _recuse(db, ms, journal.id, editor_id)
     sub = _start(db, journal, ms, editor_id, "editor")
     tell_authors(db, ms, "journal_selected", "A journal is interested in your paper",
@@ -117,8 +122,10 @@ def candidates(db: Session, journal: PubJournal, editor_id: str) -> list[dict[st
     """Posted and reviewed preprints no journal is considering. Everything shown is on the public record."""
     require_board(db, journal.id, editor_id)
     busy = select(PubSubmission.manuscript_id).where(PubSubmission.status.in_(manuscripts.ACTIVE_SUBMISSION))
+    unposted = select(PubVersion.manuscript_id).group_by(PubVersion.manuscript_id).having(  # the newest version has no DOI
+        func.max(PubVersion.number) > func.coalesce(func.max(case((PubVersion.doi.is_not(None), PubVersion.number))), 0))
     rows = list(db.scalars(select(PubManuscript).where(PubManuscript.status == "reviewed", PubManuscript.doi.is_not(None),
-                                                       PubManuscript.id.not_in(busy))
+                                                       PubManuscript.id.not_in(busy), PubManuscript.id.not_in(unposted))
                            .order_by(PubManuscript.updated_at.desc()).limit(50)))
     return [{"id": m.id, "title": m.title, "abstract": m.abstract[:1500], "doi": m.doi, "is_test": doi.is_test(m.doi),
              "keywords": m.keywords, "authors": [a.name for a in authors_of(db, m.id)]} for m in rows]
@@ -165,6 +172,8 @@ def resubmit(db: Session, journal: PubJournal, submission_id: str, user_id: str)
         raise Conflict("submit a revision of the paper first")
     if ms.status != "reviewed":
         raise Conflict("close the review round on your revision first")
+    if not v.doi:
+        raise Conflict(POST_FIRST)
     sub.version_id, sub.status, sub.integrity = v.id, "selected", _screen(db, ms, v)
     db.flush()
     _tell_editors(db, journal, sub, "submission_revised", "A revised paper is back", f"\"{ms.title[:120]}\"")
@@ -186,9 +195,15 @@ def withdraw(db: Session, journal: PubJournal, submission_id: str, user_id: str)
     return sub
 
 
+def _printed(db: Session, sub: PubSubmission) -> list[PubAuthor]:
+    """The authors of the version this journal has."""
+    authors = authors_of(db, sub.manuscript_id)
+    return authors if all(a.user_id for a in authors) else listed_on(db, authors, db.get(PubVersion, sub.version_id))
+
+
 def _agreed(db: Session, sub: PubSubmission) -> list[tuple[str, bool]]:
     """(name, agreed) per author. A deleted account cannot be asked; the others agree for the paper."""
-    return [(a.name, not a.user_id or a.consent_submission_id == sub.id) for a in authors_of(db, sub.manuscript_id)]
+    return [(a.name, not a.user_id or a.consent_submission_id == sub.id) for a in _printed(db, sub)]
 
 
 def consent_to_publish(db: Session, sub: PubSubmission, user_id: str) -> None:
@@ -243,11 +258,12 @@ def _decisions(db: Session, sub_id: str) -> list[dict[str, Any]]:
              "reasoning": d.reasoning, "date": d.created_at.date().isoformat()} for d in ds]
 
 
-def submission_view(db: Session, s: PubSubmission, for_editor: bool = True) -> dict[str, Any]:
-    """Authors see everything but the screening report, which is advice for the editor."""
+def submission_view(db: Session, s: PubSubmission, for_editor: bool = True, viewer_id: str = "") -> dict[str, Any]:
+    """Authors see everything but the screening report, which is advice for the editor. `i_agreed`: the viewer's own yes."""
     ms, j = get_manuscript(db, s.manuscript_id), db.get(PubJournal, s.journal_id)
     return {**_base(s, ms.title, j.name if j else ""), "decisions": _decisions(db, s.id),
             "consents": [{"name": n, "agreed": ok} for n, ok in _agreed(db, s)],
+            "i_agreed": bool(viewer_id) and any(a.user_id == viewer_id and a.consent_submission_id == s.id for a in authors_of(db, s.manuscript_id)),
             **({"integrity": s.integrity} if for_editor else {})}
 
 
@@ -258,10 +274,10 @@ def list_for_board(db: Session, journal: PubJournal, user_id: str) -> list[dict[
     return [_base(s, t, journal.name) for s, t in rows]
 
 
-def list_for_manuscript(db: Session, ms: PubManuscript) -> list[dict[str, Any]]:
+def list_for_manuscript(db: Session, ms: PubManuscript, viewer_id: str = "") -> list[dict[str, Any]]:
     rows = db.scalars(select(PubSubmission).where(PubSubmission.manuscript_id == ms.id)
                       .order_by(PubSubmission.created_at.desc()).limit(50))
-    return [submission_view(db, s, for_editor=False) for s in rows]
+    return [submission_view(db, s, for_editor=False, viewer_id=viewer_id) for s in rows]
 
 
 def desk_view(db: Session, journal: PubJournal, submission_id: str, editor_id: str) -> dict[str, Any]:
@@ -271,6 +287,8 @@ def desk_view(db: Session, journal: PubJournal, submission_id: str, editor_id: s
     ms = get_manuscript(db, sub.manuscript_id)
     _recuse(db, ms, journal.id, editor_id)
     v = db.get(PubVersion, sub.version_id)
+    if v is not None and sub.integrity.get("rules") != integrity_mod.RULES:
+        sub.integrity = _screen(db, ms, v)
     ok = journal.status == "active"
     can = []
     if ok and me.role in EDITORS and sub.status in ("selected", "revise"):
@@ -279,7 +297,7 @@ def desk_view(db: Session, journal: PubJournal, submission_id: str, editor_id: s
         can.append("publish")
     return {**submission_view(db, sub), "can": can,
             "paper": {"title": ms.title, "abstract": ms.abstract, "format": ms.fmt, "doi": ms.doi, "license": ms.license,
-                      "authors": [a.name for a in authors_of(db, ms.id)], "version": v.number if v else None,
+                      "authors": [a.name for a in _printed(db, sub)], "version": v.number if v else None,
                       "content": v.content if v else "", "references": ms.references},
             "reviews": review.views(db, review.reviews_of(db, ms.id), editor_id)}
 
@@ -289,5 +307,5 @@ def articles(db: Session, journal: PubJournal) -> list[dict[str, Any]]:
                       .where(PubSubmission.journal_id == journal.id, PubSubmission.status == "published")
                       .order_by(PubSubmission.published_at.desc()).limit(200)).all()
     return [{**_base(s, m.title, journal.name), "abstract": m.abstract[:600],
-             "authors": [a.name for a in authors_of(db, m.id)]} for s, m in rows]
+             "authors": [a.name for a in _printed(db, s)]} for s, m in rows]
 

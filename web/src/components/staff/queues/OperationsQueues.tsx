@@ -1,6 +1,7 @@
 "use client";
 // Staff queues that keep a feature running: payment messages, journals, labs, model comparisons, AI limits, servers for
 // workspaces, and jobs that can be started by hand. Mostly for admins; the server refuses everyone else.
+import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { staffQueues, STAFF_JOBS, runStaffJob, type BudgetScope, type BudgetView } from "@/lib/api/staffQueues";
 import { money } from "@/components/escrow/DealCard";
@@ -47,7 +48,7 @@ export function JournalQueue() {
       {(d) => (
         <StaffRows label="Journals">
           {d.map((j) => (
-            <StaffRow key={j.id} label={j.name} title={<strong>{j.name}</strong>} tags={<span className="tag">{j.status}</span>} meta={<>{j.field} · ISSN {j.issn} · {j.board.length} on the board</>}
+            <StaffRow key={j.id} label={j.name} title={<strong><Link href={`/publishing/journals/${encodeURIComponent(j.id)}`}>{j.name}</Link></strong>} tags={<span className="tag">{j.status}</span>} meta={<>{j.field} · ISSN {j.issn} · {j.board.length} on the board</>}
               actions={<>
                 <StaffAction label="Invite to board" name={`Invite to board of ${j.name}`} title={`Invite someone to the board of ${j.name}?`} confirm="Invite" effect={<p>They get a message and are listed on the journal&apos;s page only after they say yes.</p>}
                   fields={[{ name: "user", label: "Member id", required: true, maxLength: 64 }, { name: "role", label: "Role", options: BOARD, required: true }]}

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from agora.core.errors import NotFound
 
 from . import doi, review
+from .authors import listed_on
 from .common import STATEMENT, authors_of
 from .journals import NO_ISSN
 from .models import PubDeposit, PubJournal, PubManuscript, PubSubmission, PubVersion
@@ -36,13 +37,16 @@ def paper(db: Session, manuscript_id: str) -> dict[str, Any]:
     # Agora shows the text itself only when it was deposited under the open licence chosen here; for another archive
     # the authors picked a licence there, so the page links to it.
     text = newest.content if newest and where.get(newest.id) == "zenodo" and ms.status != "withdrawn" else None
+    everyone = authors_of(db, ms.id)
+    listed = listed_on(db, everyone, newest)
     done = [r for r in review.reviews_of(db, ms.id) if review.round_is_over(ms, r)]
     arts = db.execute(select(PubSubmission, PubJournal).join(PubJournal, PubJournal.id == PubSubmission.journal_id)
                       .where(PubSubmission.manuscript_id == ms.id, PubSubmission.status == "published")).all()
     return {
         "id": ms.id, "title": ms.title, "abstract": ms.abstract, "keywords": ms.keywords, "license": ms.license,
         "format": ms.fmt, "doi": ms.doi, "is_test": doi.is_test(ms.doi), "withdrawn": ms.status == "withdrawn",
-        "withdrawn_reason": ms.withdrawn_reason, "authors": [{"name": a.name, "roles": a.roles} for a in authors_of(db, ms.id)],
+        "withdrawn_reason": ms.withdrawn_reason, 
+        "authors": [{"name": a.name, "roles": a.roles, "earlier_only": a not in listed} for a in everyone],
         "references": ms.references, "funding": ms.funding, "content": text,
         "versions": [{"number": v.number, "doi": v.doi, "is_test": doi.is_test(v.doi), "date": v.created_at.date().isoformat()}
                      for v in vs],

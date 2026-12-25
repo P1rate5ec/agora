@@ -73,11 +73,11 @@ export function whatNow(m: Manuscript): string {
   switch (m.status) {
     case "draft": return m.missing.length ? `Your group is writing. Before the authors can confirm it, ${m.missing.map((k) => MISSING[k]).join(", ")}.`
       : "Your group is writing. When the text is final, ask every author to confirm it.";
-    case "ready": return m.waiting_for.length ? `Waiting for ${waiting} to confirm the text and the author list. Any change to the text starts this step again.`
+    case "ready": return m.waiting_for.length ? `Waiting for ${waiting} to confirm the text and the author list. Any change starts this step again.`
       : "Every author has confirmed. An author can now post it in public.";
     case "preprint_posted": return `It is public. Next, invite people to review it in the open.${update}`;
     case "under_review": return `Reviewers are at work. When you have the reviews you need, close the round and revise.${update}`;
-    case "reviewed": return `The reviews are in. Answer them, then write a revised version for a new round${m.journals_enabled ? ", or send the paper to a journal" : ""}.${update}`;
+    case "reviewed": return `The reviews are in. Answer them, then write a revised version for a new round${m.journals_enabled && !newer ? ", or send the paper to a journal" : ""}.${update}`;
     case "accepted": return "A journal accepted this paper. Every author has to agree before it is published there.";
     case "published": return "This paper is published in a journal. Its text can no longer change here.";
     case "withdrawn": return "The authors withdrew this paper. The public record stays, marked as withdrawn, with the reason.";

@@ -97,10 +97,11 @@ export function AuthorsPanel(p: PanelProps) {
           <ol className="pub-rows">
             {m.authors.map((a, i) => (
               <li key={a.user_id || i}><div className="pub-row-main"><strong>{i + 1}. {a.name}</strong><p className="small muted">{a.roles.length ? a.roles.join(", ") : "No role given"}</p></div>
-                {m.status !== "draft" && <span className="tag">{a.confirmed ? "Confirmed" : "Not confirmed yet"}</span>}</li>
+                {m.status !== "draft" && <span className="tag">{a.confirmed ? "Confirmed" : a.gone ? "Account deleted" : "Not confirmed yet"}</span>}</li>
             ))}
           </ol>
         )}
+        {m.authors.some((a) => a.gone && !a.confirmed) && <p className="small muted">Somebody who deleted their account cannot approve new text. Their name stays on the versions they approved and is left out of later ones.</p>}
         <p className="small muted">{can ? "Each author has to confirm the final text before it can be posted." : "The list is fixed now that the paper is public."}</p>
         <Problem text={error} />
         {m.can.includes("step_down") && <div><ConfirmButton label="Take my name off" question="Take yourself off the author list? The others have to confirm again." yesLabel="Take me off" onConfirm={async () => { await run(async () => { await publishing.stepDown(m.id); onChange(); }, "You are no longer listed"); }} /></div>}

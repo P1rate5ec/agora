@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import HTTPException
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
@@ -12,9 +13,18 @@ from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
-from .common import authors_of, clean, is_author, locked, optional, require_author, require_group_member
+from .common import (
+    authors_of,
+    canonical_sha,
+    clean,
+    is_author,
+    locked,
+    optional,
+    require_author,
+    require_group_member,
+)
 from .manuscripts import OPEN, back_to_draft, latest_version
-from .models import PubAuthor, PubManuscript
+from .models import PubAuthor, PubManuscript, PubVersion
 
 CREDIT_ROLES = ("Conceptualization", "Data curation", "Formal analysis", "Funding acquisition", "Investigation",
                 "Methodology", "Project administration", "Resources", "Software", "Supervision", "Validation",
@@ -92,13 +102,38 @@ def sync_authors(db: Session, ms: PubManuscript, user_id: str, manual: list[dict
 
 
 def is_confirmed(a: PubAuthor, version_id: str | None) -> bool:
-    """Confirmed exactly this version. A deleted account cannot answer: its earlier confirmation stands."""
-    return not a.user_id or (a.confirmed_at is not None and a.confirmed_version_id == version_id)
+    """Confirmed exactly this version."""
+    return a.confirmed_at is not None and a.confirmed_version_id == version_id
+
+
+def waiting(authors: list[PubAuthor], version_id: str | None) -> list[PubAuthor]:
+    """Who still has to confirm. A deleted account cannot be asked; see `listed_on`."""
+    return [a for a in authors if a.user_id and not is_confirmed(a, version_id)]
+
+
+def listed_on(db: Session, authors: list[PubAuthor], v: PubVersion | None) -> list[PubAuthor]:
+    """Whose name goes on this version: everyone except people whose account was deleted before they could approve it.
+    They stay authors of the versions they approved."""
+    gone = {a.confirmed_version_id for a in authors if not a.user_id and a.confirmed_version_id}
+    if v is None or all(a.user_id for a in authors):
+        return authors
+    upto = {i: n for i, n in db.execute(select(PubVersion.id, PubVersion.number).where(PubVersion.id.in_(gone)))} if gone else {}
+    return [a for a in authors if a.user_id or upto.get(a.confirmed_version_id or "", 0) >= v.number]
+
+
+def approval_code(ms: PubManuscript, v: PubVersion | None, authors: list[PubAuthor]) -> str:
+    """Stands for everything an author says yes to: text, details, and the names in their order. A page sends back the
+    code it was given, so a yes never counts for something changed in the meantime."""
+    return canonical_sha({"text": v.sha256 if v else None, "version": v.id if v else None, "title": ms.title,
+                          "abstract": ms.abstract, "format": ms.fmt, "keywords": ms.keywords, "license": ms.license,
+                          "funding": ms.funding, "references": ms.references,
+                          "authors": [[a.user_id, a.name, list(a.roles)] for a in authors]})
 
 
 def confirm_authorship(db: Session, ms: PubManuscript, user_id: str, orcid_consent: bool = False,
-                       version_id: str | None = None) -> PubAuthor:
-    """`version_id`: the version the author read. When the text changed meanwhile they are asked to look again."""
+                       version_id: str | None = None, approval: str | None = None) -> PubAuthor:
+    """`version_id` and `approval` (`approval_code`): what the author read. When the text, the details or the author list
+    changed meanwhile they are asked to look again."""
     ms = locked(db, ms)
     a = require_author(db, ms, user_id)
     if ms.status in ("draft", "withdrawn"):
@@ -107,12 +142,14 @@ def confirm_authorship(db: Session, ms: PubManuscript, user_id: str, orcid_conse
     v = latest_version(db, ms.id)
     if v is None or (version_id and version_id != v.id):
         raise Conflict("the text changed since you opened it; read the newest version first")
+    if approval and approval != approval_code(ms, v, authors_of(db, ms.id)):
+        raise Conflict("the title, details or author list changed since you opened it; look at them again first")
     if not is_confirmed(a, v.id):
         a.confirmed_at, a.confirmed_version_id = utcnow(), v.id
     a.orcid_consent = orcid_consent
     db.flush()
     authors = authors_of(db, ms.id)
-    if len(authors) > 1 and all(is_confirmed(x, v.id) for x in authors) and v.doi is None:
+    if len(authors) > 1 and not waiting(authors, v.id) and v.doi is None:
         for uid in {x.user_id for x in authors if x.user_id} - {user_id}:
             notify(db, uid, "publishing.all_confirmed", "Every author has confirmed",
                    f"\"{ms.title[:120]}\" can be posted now.", {"manuscript_id": ms.id})

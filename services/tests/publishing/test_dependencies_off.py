@@ -49,12 +49,12 @@ def test_overlap_never_shows_another_groups_draft(client, db, world, make_user):
     mid = ada.post("/manuscripts", 201, group_id=world.g.id, title="Mine", content=TEXT + " and more")["id"]
     r = ada.get(f"/manuscripts/{mid}/integrity")
     assert r["similarity"]["matches"] == [] and r["similarity"]["compared_with"] == 0 and "Secret" not in str(r)
-    # an editor is told that there is an overlap, not with what
+    # nor is an editor
     from agora.modules.publishing import integrity, manuscripts
     from agora.modules.publishing.common import get_manuscript
 
-    s = integrity.screen(db, get_manuscript(db, mid), manuscripts.latest_version(db, mid), for_editor=True)
-    assert s["similarity"]["status"] == "flagged" and s["similarity"]["matches"][0]["manuscript_id"] is None
+    s = integrity.screen(db, get_manuscript(db, mid), manuscripts.latest_version(db, mid))
+    assert s["similarity"] == {**r["similarity"]} and s["similarity"]["status"] == "ok"
     assert "Secret" not in str(s) and out.id not in str(s)
 
 

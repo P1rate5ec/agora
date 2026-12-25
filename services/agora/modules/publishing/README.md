@@ -22,8 +22,10 @@ invented. Real adapters (`HttpZenodo`, `HttpOrcid`, `CrossrefDoi`) need `AGORA_P
   bug (`review_date` must not carry `media_type`). Crossref's own servers have not validated a deposit.
 - **Local integrity screening** (`integrity*.py`, no outside service): text overlap of the latest version against other
   manuscripts in Agora (5-word shingles, character shingles for scripts without spaces, 128-permutation MinHash stored
-  with the version, containment estimate, flag at 25%). Another group's unposted draft is never named: members are not
-  told about it at all, an editor learns only that an overlap exists; duplicate figures (upload at `POST /manuscripts/{id}/figures`, 64-bit DCT perceptual hash via Pillow, only
+  with the version, containment estimate, flag at 25%). Compared are posted versions and, for members of the group, the
+  group's own texts. Unposted text and figures of any other group are left out of the comparison itself, so no match,
+  score or count hints at them, for authors and journal editors alike (`integrity.RULES`; older stored reports are made
+  again); duplicate figures (upload at `POST /manuscripts/{id}/figures`, 64-bit DCT perceptual hash via Pillow, only
   hashes stored, flag at Hamming distance <= 6, within the manuscript and across manuscripts); reference checks (DOI
   syntax, duplicate references, self-citation ratio by author surname and own works, flag above 30% with >= 5 refs; DOIs
   are never resolved). `GET /manuscripts/{id}/integrity` returns the report for group members; journal submission
@@ -40,10 +42,14 @@ Posting a preprint is open publication, not a patent, not legal advice, not a pe
    added; someone who leaves the group later stays an author and keeps access to this manuscript. An author can step down
    before posting.
 3. **Ready, confirmed.** `ready` asks every author. A confirmation is for one exact version: a new version, author change
-   or edited details puts the manuscript back to draft and all authors are asked again.
+   or edited details puts the manuscript back to draft, all authors are asked again, and files prepared for another
+   archive are cancelled. The page sends back the `approval` code it was given (text, details, author list), so a yes
+   never counts for something changed meanwhile.
 4. **Posted.** Zenodo (create, upload, metadata, publish) or a prepared package for arXiv / bioRxiv / medRxiv whose
    identifier an author reports back. The deposit runs after the request's commit as a side effect
    (`publishing.deposit`), each finished step is stored, so a retry continues instead of posting twice.
+   Every version needs its own confirmations. Someone whose account was deleted cannot approve new text: their name stays
+   on the versions they approved and is left out of later ones (`authors.listed_on`; a note names them).
    A posted paper cannot be deleted, only marked as withdrawn with a public reason.
 5. **Review rounds.** Invite, accept or decline, private draft, structured review, author replies, `close-round`,
    `revision` (new version, next round, earlier reviewers are asked again). Unanswered invitations expire.
@@ -51,7 +57,8 @@ Posting a preprint is open publication, not a patent, not legal advice, not a pe
    openly licensed ipregistry record of an author).
 7. **Overlay journals** (`AGORA_FLAG_JOURNALS=1`, otherwise 404). An admin creates a journal and invites its board; people
    serve only after they accept. Opening needs an editor in chief, three members, all five policies and a well-formed
-   ISSN; it pauses itself when one of these goes missing. Papers are sent by an author or picked by an editor, screened,
+   ISSN; it pauses itself when one of these goes missing. A journal only ever gets a version that is posted: with an
+   unposted revision a paper is not in the editors' list and cannot be sent, sent back or picked. Papers are sent by an author or picked by an editor, screened,
    decided with written reasons, revised and re-reviewed, agreed to by every author, then published.
 
 Statuses: `draft, ready, preprint_posted, under_review, reviewed, accepted, published, withdrawn`.

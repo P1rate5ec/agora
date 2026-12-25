@@ -21,8 +21,9 @@ from agora.core.meetings import web_url
 from agora.core.models import User
 
 from . import clients
+from .authors import listed_on
 from .common import authors_of, lock, user_name
-from .models import PubJournal, PubManuscript, PubReview, PubSubmission
+from .models import PubJournal, PubManuscript, PubReview, PubSubmission, PubVersion
 
 log = logging.getLogger("agora.publishing")
 KIND = "publishing.register_doi"
@@ -63,7 +64,8 @@ def _metadata(db: Session, kind: str, row: PubReview | PubSubmission) -> dict[st
     j = db.get(PubJournal, row.journal_id)
     assert j is not None
     return {**base, "title": ms.title, "url": f"{paper_url(ms.id)}#article-{row.id}", "abstract": ms.abstract,
-            "journal": {"name": j.name, "issn": j.issn}, "authors": [{"name": a.name} for a in authors_of(db, ms.id)]}
+            "journal": {"name": j.name, "issn": j.issn}, 
+            "authors": [{"name": a.name} for a in listed_on(db, authors_of(db, ms.id), db.get(PubVersion, row.version_id))]}
 
 
 def request(db: Session, kind: str, row: PubReview | PubSubmission) -> None:

@@ -8,13 +8,14 @@ import { MOCK_PAPER } from "@/components/publishing/mockPaper";
 import "@/styles/publishing.css";
 
 /** PUBLIC page of a posted paper: server-rendered, no sign-in. The DOIs of reviews (#review-...) and journal articles
- * (#article-...) lead here, so this address must keep working (services: publishing/doi.py `paper_url`). */
-export const revalidate = 300;
+ * (#article-...) lead here, so this address must keep working (services: publishing/doi.py `paper_url`). Kept only
+ * briefly: a withdrawal, a new version or a journal article has to show soon. */
+export const revalidate = 30;
 
 async function load(id: string): Promise<PublicPaper | null> {
   const cfg = envConfig({ NEXT_PUBLIC_API_URL: process.env.NEXT_PUBLIC_API_URL, NEXT_PUBLIC_API_MOCK: process.env.NEXT_PUBLIC_API_MOCK });
   if (cfg.mock) return id === MOCK_PAPER.id ? MOCK_PAPER : null;
-  const res = await fetch(`${cfg.apiUrl}/v1/publishing/public/papers/${encodeURIComponent(id)}`, { next: { revalidate: 300 } });
+  const res = await fetch(`${cfg.apiUrl}/v1/publishing/public/papers/${encodeURIComponent(id)}`, { next: { revalidate: 30 } });
   if (res.status === 404) return null;
   if (!res.ok) throw new Error("The paper could not be loaded.");  // never cache an outage as "not found"
   return (await res.json()) as PublicPaper;

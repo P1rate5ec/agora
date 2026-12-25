@@ -93,6 +93,9 @@ def back_to_draft(db: Session, ms: PubManuscript, by: str) -> None:
     had = [a for a in authors_of(db, ms.id) if a.confirmed_at is not None]
     for a in had:
         a.confirmed_at = a.confirmed_version_id = None
+    # Files prepared for another archive hold the earlier text and details: they must not be reported as posted any more.
+    for d in db.scalars(select(PubDeposit).where(PubDeposit.manuscript_id == ms.id, PubDeposit.status == "package_prepared")):
+        d.status = "cancelled"
     if ms.status == "ready":
         ms.status = "draft"
         if had:

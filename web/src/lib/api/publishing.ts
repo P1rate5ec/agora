@@ -17,7 +17,8 @@ export interface Version {
   id: string; number: number; sha256: string; seal_id: string | null; doi: string | null; is_test: boolean; note: string;
   created_at: string; created_by_name: string; words: number; content?: string; format?: string;
 }
-export interface AuthorRow { user_id: string; name: string; roles: string[]; source: string; confirmed: boolean }
+/** `gone`: the account was deleted; the name stays on the versions this person approved. */
+export interface AuthorRow { user_id: string; name: string; roles: string[]; source: string; confirmed: boolean; gone?: boolean }
 export interface Package {
   target: string; files: Record<string, string>; metadata: Record<string, unknown>; checklist: string[]; statement: string;
 }
@@ -30,6 +31,8 @@ export interface Manuscript {
   id: string; group_id: string; group_name: string; title: string; abstract: string; format: "markdown" | "latex"; keywords: string[];
   license: string; funding: string[]; references: string[]; status: ManuscriptStatus; doi: string | null; is_test: boolean;
   round: number; withdrawn_reason: string; authors: AuthorRow[]; versions: Version[]; statement: string;
+  /** Stands for the text, details and author list on this page; sent back when an author agrees. */
+  approval: string;
   waiting_for: string[]; missing: ("text" | "abstract" | "authors")[]; me: { member: boolean; author: boolean; orcid_consent: boolean };
   can: Can[]; deposits: Deposit[]; zenodo_ready: boolean; doi_ready: boolean; orcid_ready: boolean; journals_enabled: boolean;
 }
@@ -65,7 +68,7 @@ export interface ReviewCopy {
 }
 
 export interface Integrity {
-  similarity: { status: string; compared_with: number; max_overlap: number; matches: { manuscript_id: string | null; same_group: boolean; title: string; contained: number }[] };
+  similarity: { status: string; compared_with: number; max_overlap: number; matches: { manuscript_id: string; same_group: boolean; title: string; contained: number }[] };
   figures: { status: string; count: number; duplicates: { figure: string; matches: string; distance: number; scope: "same_manuscript" | "other_manuscript" }[] };
   references: { status: string; flags: string[]; count: number; with_doi: number; invalid_dois: { index: number; doi: string }[];
     duplicates: { index: number; same_as: number }[]; self_citations: number; self_citation_ratio: number };
@@ -101,6 +104,8 @@ export interface Candidate { id: string; title: string; abstract: string; doi: s
 export interface Submission extends SubmissionRow {
   decisions: { editor_id: string; editor_name: string; decision: "accept" | "reject" | "revise"; reasoning: string; date: string }[];
   consents: { name: string; agreed: boolean }[];
+  /** The viewer is an author and already agreed to this publication. */
+  i_agreed?: boolean;
 }
 export interface Desk extends Submission {
   can: ("decide" | "publish")[]; integrity: Integrity; reviews: Review[];
@@ -108,7 +113,7 @@ export interface Desk extends Submission {
 }
 export interface PublicPaper {
   id: string; title: string; abstract: string; keywords: string[]; license: string; format: string; doi: string; is_test: boolean;
-  withdrawn: boolean; withdrawn_reason: string; authors: { name: string; roles: string[] }[]; references: string[]; funding: string[];
+  withdrawn: boolean; withdrawn_reason: string; authors: { name: string; roles: string[]; earlier_only?: boolean }[]; references: string[]; funding: string[];
   content: string | null; versions: { number: number; doi: string; is_test: boolean; date: string }[];
   reviews: (ReviewParts & { id: string; round: number; recommendation: Recommendation; signed: boolean; reviewer: string; date: string;
     doi: string | null; doi_status: DoiStatus; is_test: boolean; responses: { author_name: string; text: string; date: string }[] })[];
@@ -136,20 +141,21 @@ export const publishing = {
   addVersion: (id: string, content: string, note: string) => http.post<{ id: string; number: number }>(`${M(id)}/versions`, { content, note }),
   version: (id: string, n: number) => http.get<Version & { content: string }>(`${M(id)}/versions/${n}`),
   diff: (id: string, from: number, to: number) => http.get<Diff>(`${M(id)}/diff`, { old: from, new: to }),
-  /** The source text as a file, with the name the server gives it. */
-  download: async (id: string, n: number): Promise<{ blob: Blob; name: string }> => {
+  /** The source text as a file. Browsers only show us the server's file name on the same address, so `format` names it otherwise. */
+  download: async (id: string, n: number, format: string): Promise<{ blob: Blob; name: string }> => {
+    const plain = `manuscript-v${n}.${format === "latex" ? "tex" : "md"}`;
     if (isMock()) {
       const v = await publishing.version(id, n);
-      return { blob: new Blob([v.content], { type: "text/plain" }), name: `manuscript-v${n}.${v.format === "latex" ? "tex" : "md"}` };
+      return { blob: new Blob([v.content], { type: "text/plain" }), name: plain };
     }
     const res = await authedFetch("GET", `${M(id)}/versions/${n}/download`);
     if (!res.ok) throw new ApiError(res.status, errorMessage(res.status, ((await res.json().catch(() => ({}))) as { detail?: unknown }).detail));
-    const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? `manuscript-v${n}.txt`;
+    const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? plain;
     return { blob: await res.blob(), name };
   },
   setAuthors: (id: string, manual: { user_id: string; roles: string[] }[]) => http.post<AuthorRow[]>(`${M(id)}/authors/sync`, { manual }),
   authorsFromLedger: (id: string, ledger_subject_id: string) => http.post<AuthorRow[]>(`${M(id)}/authors/sync`, { ledger_subject_id }),
-  confirm: (id: string, version_id: string, orcid_consent: boolean) => http.post<unknown>(`${M(id)}/authors/confirm`, { version_id, orcid_consent }),
+  confirm: (id: string, version_id: string, approval: string, orcid_consent: boolean) => http.post<unknown>(`${M(id)}/authors/confirm`, { version_id, approval, orcid_consent }),
   stepDown: (id: string) => http.post<void>(`${M(id)}/authors/step-down`),
   ready: (id: string) => http.post<Manuscript>(`${M(id)}/ready`),
   reopen: (id: string) => http.post<Manuscript>(`${M(id)}/reopen`),

@@ -80,3 +80,26 @@ def test_two_people_inviting_the_same_reviewer_at_once(db, make_user, posted):
     db.expire_all()
     rows = db.scalars(select(PubInvitation).where(PubInvitation.manuscript_id == posted.mid)).all()
     assert len([r for r in rows if r.status == "invited"]) == 1
+
+
+def test_a_title_changed_while_a_package_is_reported_never_becomes_public(client, db, world):
+    h1 = auth(world.a1)
+    mid = client.post("/v1/publishing/manuscripts", headers=h1, json={
+        "group_id": world.g.id, "title": "Approved title", "abstract": "We study.", "content": "body", "ledger_subject_id": "paper-1"}).json()["id"]
+    assert client.post(f"/v1/publishing/manuscripts/{mid}/authors/sync", headers=h1, json={}).status_code == 200
+    assert client.post(f"/v1/publishing/manuscripts/{mid}/ready", headers=h1).status_code == 200
+    for u in (world.a1, world.a2):
+        assert client.post(f"/v1/publishing/manuscripts/{mid}/authors/confirm", headers=auth(u), json={}).status_code == 200
+    r = client.post(f"/v1/publishing/manuscripts/{mid}/preprint", headers=h1, json={"target": "arxiv"})
+    assert r.status_code in (200, 201), r.text
+    db.commit()
+    dep = db.scalars(select(PubDeposit).where(PubDeposit.manuscript_id == mid)).one()
+    dep_id, a1, a2 = dep.id, world.a1.id, world.a2.id
+    assert dep.status == "package_prepared"
+    db.commit()
+    _one_wins(_race(
+        lambda s: deposits.confirm_external_submission(s, s.get(PubManuscript, mid), dep_id, a1, "2612.00001"),
+        lambda s: manuscripts.update_meta(s, s.get(PubManuscript, mid), a2, title="Nobody approved this")))
+    db.expire_all()
+    ms, dep = db.get(PubManuscript, mid), db.get(PubDeposit, dep_id)
+    assert (dep.status, ms.title) in {("published", "Approved title"), ("cancelled", "Nobody approved this")}

@@ -15,10 +15,10 @@ export function CheckReport({ report: r, links = true }: { report: Integrity; li
   return (
     <ul className="pub-rows" aria-label="Checks">
       <li><div className="pub-row-main"><strong>Same text elsewhere</strong>
-        <p>{r.similarity.matches.length ? "Overlap with other manuscripts on Agora:" : `No overlap found with ${times(r.similarity.compared_with, "other manuscript", "other manuscripts")} on Agora.`}</p>
-        {r.similarity.matches.length > 0 && <ul>{r.similarity.matches.map((x, i) => <li key={i}>about {pct(x.contained)} with {links && x.manuscript_id && x.same_group ? <Link href={`/publishing/${encodeURIComponent(x.manuscript_id)}`}>{x.title}</Link> : x.title}</li>)}</ul>}
-        <p className="small muted">Compares with manuscripts on Agora only, not with the rest of the web.</p></div>
-        <span className={`tag${r.similarity.status === "flagged" ? " tag-accent" : ""}`}>{r.similarity.status === "flagged" ? "Look at this" : "Fine"}</span></li>
+        <p>{r.similarity.matches.length ? "Overlap with:" : !r.similarity.compared_with ? "There is no other text to compare with yet." : `No overlap found with ${times(r.similarity.compared_with, links ? "other manuscript" : "posted paper", links ? "other manuscripts" : "posted papers")}.`}</p>
+        {r.similarity.matches.length > 0 && <ul>{r.similarity.matches.map((x, i) => <li key={i}>about {pct(x.contained)} with {links && x.same_group ? <Link href={`/publishing/${encodeURIComponent(x.manuscript_id)}`}>{x.title}</Link> : x.title}</li>)}</ul>}
+        <p className="small muted">{links ? "Compares with your group's own manuscripts and with papers posted from Agora, not with the rest of the web." : "Compares with papers posted from Agora only, not with the rest of the web."}</p></div>
+        <span className={`tag${r.similarity.status === "flagged" ? " tag-accent" : ""}`}>{r.similarity.status === "flagged" ? "Look at this" : r.similarity.compared_with ? "Fine" : "Not checked"}</span></li>
       <li><div className="pub-row-main"><strong>Repeated figures</strong>
         {r.figures.duplicates.length ? <ul>{r.figures.duplicates.map((d, i) => <li key={i}>{d.figure} looks like {d.matches}</li>)}</ul> : <p>{r.figures.count ? `${times(r.figures.count, "figure", "figures")} checked, none repeated.` : "No figures added yet."}</p>}</div>
         <span className={`tag${r.figures.status === "flagged" ? " tag-accent" : ""}`}>{r.figures.status === "flagged" ? "Look at this" : r.figures.count ? "Fine" : "Not checked"}</span></li>

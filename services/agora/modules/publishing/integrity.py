@@ -18,13 +18,14 @@ from . import integrity_figures as figs
 from . import integrity_refs as refs
 from . import integrity_text as text
 from .common import authors_of, limit, optional
-from .models import PubFigure, PubManuscript, PubVersion
+from .models import PubDeposit, PubFigure, PubManuscript, PubVersion
 
 OVERLAP_FLAG = 0.25  # share of this manuscript's shingles found in one earlier manuscript
 CORPUS_LIMIT = 500
 FIGURE_LIMIT = 20_000
 MAX_FIGURE_BYTES = 10_000_000
 MAX_FIGURES = 50
+RULES = 2  # which texts may be compared; a stored report made under older rules is made again before anyone sees it
 
 
 def add_figure(db: Session, ms: PubManuscript, user_id: str, filename: str, data: bytes) -> PubFigure:
@@ -64,22 +65,20 @@ def _signature(v: PubVersion) -> dict[str, Any]:
     return v.signature
 
 
-def _may_name(o: PubManuscript, ms: PubManuscript) -> bool:
-    return o.group_id == ms.group_id or o.doi is not None
-
-
-def similarity(db: Session, ms: PubManuscript, version: PubVersion, for_editor: bool = False) -> dict[str, Any]:
-    """Compare against the newest version of manuscripts started before this one: the group's own and posted ones.
-    Another group's unposted draft is private: authors are not told that anything like it exists; an editor learns
-    that there is an overlap, never with what. Signatures are stored, so only new texts cost anything."""
+def similarity(db: Session, ms: PubManuscript, version: PubVersion, own_group: bool = False) -> dict[str, Any]:
+    """Compare with manuscripts started before this one: the newest posted version of posted papers and, when the reader
+    is in the group (`own_group`), the group's own newest texts. Unposted text of any other group is left out of the
+    comparison altogether: a match, a score or a count without a name would still tell that it exists. This holds for
+    journal editors too, about every group. Signatures are stored, so only new texts cost anything."""
     mine = _signature(version)
-    newest = (select(PubVersion.manuscript_id, func.max(PubVersion.number).label("n"))
+    readable: Any = PubVersion.doi.is_not(None)
+    if own_group:
+        readable = or_(readable, PubVersion.manuscript_id.in_(select(PubManuscript.id).where(PubManuscript.group_id == ms.group_id)))
+    newest = (select(PubVersion.manuscript_id, func.max(PubVersion.number).label("n")).where(readable)
               .group_by(PubVersion.manuscript_id).subquery())
     q = (select(PubManuscript, PubVersion).join(newest, newest.c.manuscript_id == PubManuscript.id)
          .join(PubVersion, and_(PubVersion.manuscript_id == PubManuscript.id, PubVersion.number == newest.c.n))
          .where(PubManuscript.id != ms.id, PubManuscript.created_at <= ms.created_at))
-    if not for_editor:
-        q = q.where(or_(PubManuscript.group_id == ms.group_id, PubManuscript.doi.is_not(None)))
     matches: list[dict[str, Any]] = []
     n = 0
     for o, v in db.execute(q.options(defer(PubVersion.content)).order_by(PubManuscript.created_at.desc()).limit(CORPUS_LIMIT)):
@@ -90,25 +89,27 @@ def similarity(db: Session, ms: PubManuscript, version: PubVersion, for_editor: 
         j = text.jaccard_estimate(mine["sig"], theirs["sig"])
         c = text.containment_estimate(j, mine["n"], theirs["n"])
         if c >= 0.1:
-            named = _may_name(o, ms)
-            matches.append({"manuscript_id": o.id if named else None, "same_group": o.group_id == ms.group_id,
-                            "title": o.title[:200] if named else "An unposted manuscript of another group",
-                            "jaccard": round(j, 3), "contained": round(c, 3)})
+            matches.append({"manuscript_id": o.id, "same_group": o.group_id == ms.group_id, "title": o.title[:200], "jaccard": round(j, 3), "contained": round(c, 3)})
     db.flush()
     matches.sort(key=lambda m: -m["contained"])
     top = matches[0]["contained"] if matches else 0.0
     return {"status": "flagged" if top >= OVERLAP_FLAG else "ok", "compared_with": n, "max_overlap": top,
             "matches": matches[:10], "method": f"{text.SHINGLE}-word shingles, {text.PERMS}-permutation MinHash",
-            "note": "Only manuscripts already in Agora are compared; this is not a web-wide plagiarism check."}
+            "note": "Only manuscripts posted from Agora and the group's own are compared; this is not a web-wide plagiarism check."}
 
 
-def figures(db: Session, ms: PubManuscript, for_editor: bool = False) -> dict[str, Any]:
+def figures(db: Session, ms: PubManuscript, own_group: bool = False) -> dict[str, Any]:
+    """The same rule as `similarity`. Figures are not public files, so of a posted paper only figures registered before
+    it was posted count (later ones may belong to an unposted revision), and their file names are never passed on."""
     mine = list(db.execute(select(PubFigure).where(PubFigure.manuscript_id == ms.id)).scalars())
+    posted = (select(PubDeposit.manuscript_id, func.max(PubDeposit.created_at).label("at")).where(PubDeposit.status == "published")
+              .group_by(PubDeposit.manuscript_id).subquery())
+    readable: Any = PubFigure.created_at <= posted.c.at
+    if own_group:
+        readable = or_(readable, PubManuscript.group_id == ms.group_id)
     q = (select(PubFigure.filename, PubFigure.phash, PubManuscript).join(PubManuscript, PubManuscript.id == PubFigure.manuscript_id)
-         .where(PubFigure.manuscript_id != ms.id))
-    if not for_editor:
-        q = q.where(or_(PubManuscript.group_id == ms.group_id, PubManuscript.doi.is_not(None)))
-    known = [(f"{name} in \"{o.title[:120]}\"" if _may_name(o, ms) else "a figure in an unposted manuscript of another group", h)
+         .outerjoin(posted, posted.c.manuscript_id == PubManuscript.id).where(PubFigure.manuscript_id != ms.id, readable))
+    known = [(f"{name if own_group and o.group_id == ms.group_id else 'a figure'} in \"{o.title[:120]}\"", h)
              for name, h, o in db.execute(q.order_by(PubFigure.created_at.desc()).limit(FIGURE_LIMIT))] if mine else []
     dups: list[dict[str, Any]] = []
     for i, f in enumerate(mine):
@@ -133,9 +134,9 @@ def references(db: Session, ms: PubManuscript) -> dict[str, Any]:
     return refs.check(list(ms.references or []), [a.name for a in authors], optional(own_works, set()))
 
 
-def screen(db: Session, ms: PubManuscript, version: PubVersion, for_editor: bool = False) -> dict[str, Any]:
-    sim, fg, rf = similarity(db, ms, version, for_editor), figures(db, ms, for_editor), references(db, ms)
+def screen(db: Session, ms: PubManuscript, version: PubVersion, own_group: bool = False) -> dict[str, Any]:
+    sim, fg, rf = similarity(db, ms, version, own_group), figures(db, ms, own_group), references(db, ms)
     flags = [f"similarity:{sim['max_overlap']}"] if sim["status"] == "flagged" else []
     flags += ["duplicate_figure"] if fg["status"] == "flagged" else []
     flags += rf["flags"]
-    return {"similarity": sim, "figures": fg, "references": rf, "flags": flags, "scope": "local"}
+    return {"similarity": sim, "figures": fg, "references": rf, "flags": flags, "scope": "local", "rules": RULES}

@@ -157,7 +157,7 @@ def test_package_is_kept_and_cancelled(final):
     assert ada.get(f"/manuscripts/{mid}")["deposits"][0]["package"]["checklist"]
     ada.post(f"/manuscripts/{mid}/deposits/{first['id']}/confirm", 400, identifier="hello")
     ada.delete(f"/manuscripts/{mid}/deposits/{first['id']}")
-    ada.post(f"/manuscripts/{mid}/deposits/{first['id']}/confirm", 400, identifier="2612.00001")
+    ada.post(f"/manuscripts/{mid}/deposits/{first['id']}/confirm", 409, identifier="2612.00001")
 
 
 def test_only_authors_post_and_new_versions_link_back(client, final, _fake_clients, db):

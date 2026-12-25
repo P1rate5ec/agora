@@ -16,12 +16,14 @@ function ConfirmAuthorship({ m, onChange, go }: PanelProps) {
   if (!latest) return null;
   return (
     <div className="stack" role="group" aria-label="Confirm your authorship">
-      <p>You are listed as an author. Read version {latest.number}, check your name and role, then confirm that you did part of the work and stand behind the text.</p>
+      <p>You are listed as an author. Read version {latest.number}, check the details, your name and your role, then confirm that you did part of the work and stand behind it. This is what will be public:</p>
+      <dl className="kv"><div><dt>Title</dt><dd>{m.title}</dd></div><div><dt>Authors</dt><dd>{m.authors.filter((a) => !a.gone).map((a) => a.name).join(", ")}</dd></div><div><dt>Licence</dt><dd>{m.license}</dd></div></dl>
       {m.orcid_ready && <label className="check"><input type="checkbox" checked={orcid} onChange={(e) => setOrcid(e.target.checked)} /> When it is posted, also add it to my ORCID record</label>}
       <Problem text={error} />
       <div className="row">
-        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => run(async () => { await publishing.confirm(m.id, latest.id, orcid); onChange(); }, "Confirmed")}>I agree with version {latest.number}</button>
-        <button type="button" className="btn btn-ghost" onClick={() => go("text")}>Read it first</button>
+        <button type="button" className="btn btn-primary" disabled={busy} onClick={() => run(async () => { await publishing.confirm(m.id, latest.id, m.approval, orcid); onChange(); }, "Confirmed")}>I agree with version {latest.number}</button>
+        <button type="button" className="btn btn-ghost" onClick={() => go("text")}>Read the text</button>
+        <button type="button" className="btn btn-ghost" onClick={() => go("details")}>See the details</button>
       </div>
     </div>
   );

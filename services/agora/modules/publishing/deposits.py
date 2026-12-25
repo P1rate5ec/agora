@@ -19,10 +19,10 @@ from agora.core.errors import BadRequest, Conflict, Forbidden
 from agora.core.models import User
 
 from . import clients, doi
-from .authors import is_confirmed
+from .authors import listed_on, waiting
 from .common import STATEMENT, authors_of, limit, lock, locked, require_author, seal, tell_authors
 from .manuscripts import LICENSES, latest_version
-from .models import PubDeposit, PubManuscript, PubVersion
+from .models import PubAuthor, PubDeposit, PubManuscript, PubVersion
 
 log = logging.getLogger("agora.publishing")
 TARGETS = ("zenodo", "arxiv", "biorxiv", "medrxiv")
@@ -37,24 +37,30 @@ def zenodo_ready() -> bool:
     return clients.get_zenodo() is not None
 
 
-def _creators(db: Session, ms: PubManuscript) -> list[dict[str, str]]:
+def _creators(db: Session, authors: list[PubAuthor]) -> list[dict[str, str]]:
     out = []
-    for a in authors_of(db, ms.id):
+    for a in authors:
         u = db.get(User, a.user_id) if a.user_id else None
         out.append({"name": a.name, **({"orcid": u.orcid} if u and u.orcid else {})})
     return out
 
 
 def deposit_metadata(db: Session, ms: PubManuscript, v: PubVersion) -> dict[str, Any]:
+    everyone = authors_of(db, ms.id)
+    listed = listed_on(db, everyone, v)
+    left_out = [a.name for a in everyone if a not in listed]
     md: dict[str, Any] = {
         "upload_type": "publication", "publication_type": "preprint", "title": ms.title,
-        "description": ms.abstract or ms.title, "creators": _creators(db, ms), "keywords": ms.keywords,
+        "description": ms.abstract or ms.title, "creators": _creators(db, listed), "keywords": ms.keywords,
         "license": LICENSES[ms.license], "access_right": "open", "version": str(v.number),
     }
     if ms.references:
         md["references"] = ms.references
-    if ms.funding:
-        md["notes"] = "Funding: " + "; ".join(ms.funding)
+    notes = ["Funding: " + "; ".join(ms.funding)] if ms.funding else []
+    if left_out:
+        notes.append("Authors of an earlier version who could not be asked about this one: " + "; ".join(left_out))
+    if notes:
+        md["notes"] = ". ".join(notes)
     earlier = db.scalars(select(PubVersion.doi).where(PubVersion.manuscript_id == ms.id, PubVersion.number < v.number,
                                                       PubVersion.doi.is_not(None)).order_by(PubVersion.number.desc())).first()
     if earlier:
@@ -73,7 +79,7 @@ def package_for(db: Session, ms: PubManuscript, v: PubVersion, target: str) -> d
         "metadata": deposit_metadata(db, ms, v),
         "checklist": [
             f"Create or sign in to your own {name} account (the author submits; Agora does not submit for you).",
-            "Upload manuscript and metadata from this package.",
+            "Upload the text and copy the title, authors and other details from the files prepared here.",
             "Check licence, categories and endorsement requirements on the server's current instructions.",
             "bioRxiv/medRxiv: confirm ethics and clinical-trial declarations." if target != "arxiv"
             else "arXiv: first-time submitters may need an endorsement; LaTeX sources must compile there.",
@@ -85,7 +91,7 @@ def package_for(db: Session, ms: PubManuscript, v: PubVersion, target: str) -> d
 
 
 def unconfirmed(db: Session, ms: PubManuscript, v: PubVersion | None) -> list[str]:
-    return [a.name for a in authors_of(db, ms.id) if not is_confirmed(a, v.id if v else None)]
+    return [a.name for a in waiting(authors_of(db, ms.id), v.id if v else None)]
 
 
 def post_preprint(db: Session, ms: PubManuscript, user_id: str, target: str = "zenodo", version_id: str | None = None,
@@ -203,6 +209,9 @@ def _package(db: Session, ms: PubManuscript, deposit_id: str) -> PubDeposit:
     if dep is None or dep.manuscript_id != ms.id:
         raise BadRequest("no pending package with that id")
     dep = lock(db, PubDeposit, deposit_id, "deposit")
+    if dep.status == "cancelled":
+        raise Conflict("these files are out of date: the manuscript changed after they were prepared, or somebody cancelled "
+                       "them. Prepare them again once every author has confirmed")
     if dep.status != "package_prepared":
         raise BadRequest("no pending package with that id")
     return dep

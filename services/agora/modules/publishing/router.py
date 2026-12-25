@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import Depends, File, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 
+from agora.core import groups
 from agora.fieldlimits import BLOB, CODE, HASH, ID, ITEMS, LINE, NAME, ROWS, TEXT, URL, Code, Text
 from agora.modules.tripwire.api import exports_open
 
@@ -57,8 +58,11 @@ class AuthorsIn(BaseModel):
 
 
 class ConfirmIn(BaseModel):
+    """`approval`: the code from the manuscript page the author looked at (text, details and author list)."""
+
     orcid_consent: bool = False
     version_id: str | None = Field(None, max_length=ID)
+    approval: str | None = Field(None, max_length=HASH)
 
 
 class PreprintIn(BaseModel):
@@ -168,7 +172,8 @@ def sync_authors(ms_id: str, body: AuthorsIn, p: Human, db: DB):
 
 @router.post("/manuscripts/{ms_id}/authors/confirm")
 def confirm(ms_id: str, body: ConfirmIn, p: Human, db: DB):
-    a = authors.confirm_authorship(db, _ms(db, ms_id, p.user_id), p.user_id, body.orcid_consent, body.version_id)
+    a = authors.confirm_authorship(db, _ms(db, ms_id, p.user_id), p.user_id, body.orcid_consent, body.version_id,
+                                   body.approval)
     return {"user_id": a.user_id, "confirmed_at": a.confirmed_at.isoformat() if a.confirmed_at else None}
 
 
@@ -247,7 +252,7 @@ def integrity_report(ms_id: str, p: Me, db: DB):
     if v is None:
         raise HTTPException(status_code=409, detail="no version to screen")
     limit(db, p.user_id, "integrity", 60)
-    return integrity.screen(db, ms, v)
+    return integrity.screen(db, ms, v, own_group=groups.is_member(db, ms.group_id, p.user_id))
 
 
 # The other two files add their routes to the same router.

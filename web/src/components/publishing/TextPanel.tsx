@@ -51,7 +51,7 @@ function Editor({ m, onChange, start, base }: PanelProps & { start: string; base
           <p className="hint">{formatNumber(words(text))} words{dirty ? " · not saved yet" : ""}</p></div>
       )}
       <div className="field"><label htmlFor="pub-note">What changed (optional)</label><input id="pub-note" value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} /></div>
-      {m.status === "ready" && dirty && <p className="notice" role="note">Saving a new version asks every author to confirm again.</p>}
+      {m.status === "ready" && dirty && <p className="notice" role="note">Saving a new version asks every author to confirm again{m.deposits.some((d) => d.status === "package_prepared") ? ", and files prepared for another archive have to be prepared again" : ""}.</p>}
       <Problem text={error} />
       <div className="row">
         {revision ? <ConfirmButton label="Start the next round" danger={false} className="btn-primary" disabled={busy || !dirty || !text.trim()} yesLabel="Start round" question={`Start round ${m.round + 1} with this text? Earlier reviewers are asked to look again, and the authors have to confirm the new version before it is posted.`} onConfirm={async () => { await save(); }} />
@@ -93,7 +93,7 @@ function VersionRow({ m, v, open, setOpen }: { m: PanelProps["m"]; v: Version; o
       <div className="row">
         <button type="button" className="btn btn-sm" aria-expanded={open === read} onClick={() => setOpen(open === read ? "" : read)}>Read<span className="sr-only"> version {v.number}</span></button>
         {v.number > 1 && <button type="button" className="btn btn-sm" aria-expanded={open === changes} onClick={() => setOpen(open === changes ? "" : changes)}>What changed<span className="sr-only"> in version {v.number}</span></button>}
-        <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(async () => { const f = await publishing.download(m.id, v.number); download(f.blob, f.name); })}>Download<span className="sr-only"> version {v.number}</span></button>
+        <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(async () => { const f = await publishing.download(m.id, v.number, m.format); download(f.blob, f.name); })}>Download<span className="sr-only"> version {v.number}</span></button>
       </div>
       <Problem text={error} />
       {open === read && <div style={{ flexBasis: "100%" }}>{text.data ? <Reader content={text.data.content} format={m.format} label={`Version ${v.number}`} /> : text.error ? <Problem text={text.error} /> : <Skeleton variant="line" count={4} />}</div>}

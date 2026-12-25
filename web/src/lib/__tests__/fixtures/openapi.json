@@ -12678,7 +12678,20 @@
     "type": "object"
    },
    "agora__modules__publishing__router__ConfirmIn": {
+    "description": "`approval`: the code from the manuscript page the author looked at (text, details and author list).",
     "properties": {
+     "approval": {
+      "anyOf": [
+       {
+        "maxLength": 512,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Approval"
+     },
      "orcid_consent": {
       "default": false,
       "title": "Orcid Consent",
