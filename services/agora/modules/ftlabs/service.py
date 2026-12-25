@@ -22,6 +22,7 @@ from .common import (
     get_engagement,  # noqa: F401 - re-export
     is_group_admin,
     is_staff,
+    jobs_of,
     lock,
     places_taken,
     record,
@@ -259,7 +260,7 @@ def end(db: Session, p: Principal, e: Engagement, reason: str) -> Engagement:
         raise Forbidden("Only a group admin or the lab can end this.")
     if staff and not admin and not reason.strip():
         raise BadRequest("Tell the group why, in a sentence.")
-    before = e.status in ("requested", "scoped")
+    before = e.status in ("requested", "scoped") and not jobs_of(db, e)  # a new plan later on is not a new request
     as_group = admin or own_request
     e.status = "cancelled" if as_group else "declined" if before else "failed"
     e.end_reason = reason.strip()[:2000]

@@ -25,7 +25,7 @@ practice everywhere; a real backend (`training_torch.py`) trains on a computer o
   model is always the agreed one.
 - **Results**: see "Acceptance". **Request changes** sends the group's remarks to the lab.
 - **Hand-over** (group admin, 18+): the stored weights are hashed again and must equal the accepted SHA-256. Ownership goes
-  to `ipregistry` (group rulebook; each used data source becomes a `derived_from` edge). `registration` says `registered`,
+  to `ipregistry` (as the group's rulebook says, or the group itself without one; each used data source becomes a `derived_from` edge). `registration` says `registered`,
   `unavailable` (ipregistry off) or `failed`; `POST .../handover/register` tries again. The data files are deleted at
   hand-over; the model stays until a group admin removes it (`remove-files`).
 

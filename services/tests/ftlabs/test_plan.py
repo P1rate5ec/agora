@@ -109,6 +109,8 @@ def test_ownership_can_be_registered_later(w, monkeypatch):
     monkeypatch.setattr(common.release, "is_running", real)
     h = w.ok(w.post(f"/engagements/{w.eid}/handover/register"))
     assert h["registration"] == "registered" and h["ip_title_id"]
+    # without a rulebook the model belongs to the group, not to the admin who clicked
+    assert [(o["name"], o["share_bps"]) for o in h["owners"]] == [(w.group.name, 10000)]
 
 
 def test_lab_declines_and_group_cancels(w):

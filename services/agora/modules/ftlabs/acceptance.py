@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core import events
 from agora.core.auth import Principal
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
-from agora.core.groups import is_member, require_group_admin
+from agora.core.groups import get_group, is_member, require_group_admin
 from agora.core.ids import utcnow
 
 from . import exams, training
@@ -231,6 +231,18 @@ def register_again(db: Session, p: Principal, e: Engagement) -> Handover:
     return h
 
 
+def _owners(db: Session, e: Engagement) -> list[dict] | None:
+    """None when the group's rulebook says who owns what; otherwise the group itself, not the admin who clicked."""
+    try:
+        from agora.modules.rulebooks import api as rulebooks
+
+        if rulebooks.default_owners(db, e.group_id, None):
+            return None
+    except ImportError:
+        pass
+    return [{"user_id": None, "name": get_group(db, e.group_id).name, "share_bps": 10000, "basis": "The group's own model"}]
+
+
 def _register(db: Session, p: Principal, e: Engagement, h: Handover, job: TrainingJob | None) -> None:
     """Clean Title record of the model, with each data source, its licence and its permission as provenance."""
     if not running("ipregistry"):
@@ -242,7 +254,8 @@ def _register(db: Session, p: Principal, e: Engagement, h: Handover, job: Traini
     name = ("Practice model (nothing was trained): " if practice else "Fine-tuned ") + e.base_model
     try:
         with db.begin_nested():
-            t = ip.create_title(db, p.user_id, "model", name, h.weights_sha256, owners=None, group_id=e.group_id,
+            t = ip.create_title(db, p.user_id, "model", name, h.weights_sha256, owners=_owners(db, e),
+                                group_id=e.group_id,
                                 meta={"ftlabs_engagement_id": e.id, "practice": practice})
     except Exception:
         log.exception("could not register ownership of a handed-over model")
