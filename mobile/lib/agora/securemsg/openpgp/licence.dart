@@ -1,8 +1,12 @@
 import 'package:flutter/foundation.dart';
 
 /// Shown on the app's licences page: ocb.dart is based on Dart PG. Packages bring their own licences.
-void registerDartPgLicence() => LicenseRegistry.addLicense(() => Stream.value(
-  const LicenseEntryWithLineBreaks(['dart_pg'], dartPgLicence)));
+void registerDartPgLicence() {
+  if (_registered) return;
+  _registered = true;
+  LicenseRegistry.addLicense(() => Stream.value(const LicenseEntryWithLineBreaks(['dart_pg'], dartPgLicence)));
+}
+bool _registered = false;
 
 const dartPgLicence = '''
 Copyright (c) 2024-present by Dart Privacy Guard project. All rights reserved.

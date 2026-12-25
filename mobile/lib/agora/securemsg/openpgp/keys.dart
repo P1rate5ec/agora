@@ -45,12 +45,14 @@ class PgpKey {
 
   String get fingerprint => primary.fingerprint;
 
-  static final _cache = <String, Future<PgpKey>>{};
+  static final _cache = <String, PgpKey>{};
 
   /// Reads and checks one armored public key. Throws [PgpError].
-  static Future<PgpKey> read(String armored) {
+  static Future<PgpKey> read(String armored) async {
+    if (_cache[armored] case final known?) return known;
+    final key = await _read(armored);
     if (_cache.length > 200) _cache.clear();
-    return _cache[armored] ??= _read(armored);
+    return _cache[armored] = key;
   }
 
   static Future<PgpKey> _read(String armored) async {

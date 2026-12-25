@@ -11,6 +11,7 @@ import 'screens/requests.dart';
 import 'screens/safety.dart';
 import 'screens/security.dart';
 import 'screens/support.dart';
+import 'securemsg/ui/home.dart';
 import 'services.dart';
 
 /// Where a notification leads: one chat, one screen, or just a tab. The same choices as the web's
@@ -61,6 +62,8 @@ AppLink? linkFor(AgoraNotification n) {
       return AppLink(screen: () => const SupportScreen());
     case 'security':
       return AppLink(screen: () => const SecurityScreen());
+    case 'securemsg': // Says only that something waits; what it is, is decided there.
+      return AppLink(screen: () => const SecureMessagesScreen());
     case 'moderation':
       return AppLink(screen: () => const SafetyScreen(initialTab: SafetyScreen.decisionsTab));
     case 'matching':

@@ -121,7 +121,7 @@ void main() {
       final bob = d.state.contacts['u_bob']!;
       expect((bob.name, bob.verified!.fprs.single, bob.pins.single.state), ('Bob Example', b['bob'], PinState.trusted));
       expect(safetyNumber('u_alice', [d.state.fpr], 'u_bob', ['${b['bob']}']), b['number']);
-      expect(d.seen, hasLength(4));
+      expect(d.seen, hasLength(3)); // also the one that disappears
       Matcher says(String t) => throwsA(isA<SecureError>().having((e) => e.message, 'message', contains(t)));
       await expectLater(openBackup('${b['file']}', 'not that passphrase', '${b['user']}'), says("not this backup's passphrase"));
       await expectLater(openBackup('${b['file']}', '${b['passphrase']}', 'u_bob'), says('another Agora account'));

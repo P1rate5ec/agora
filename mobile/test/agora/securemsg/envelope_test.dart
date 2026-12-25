@@ -69,8 +69,9 @@ void main() {
   });
 
   test('passphrases are rated and suggested', () {
-    expect([for (final p in ['short', 'aaaaaaaaaaaaaaa', 'password12345', 'correct horse battery', 'correct horse battery staple cat']) strengthOf(p)],
-      [Strength.short, Strength.weak, Strength.weak, Strength.fair, Strength.strong]);
+    expect([for (final p in ['short', 'aaaaaaaaaaaaaaa', 'password12345', 'correct horse battery', 'correct horse battery staple cat',
+      'oops, the soil sample dried out']) strengthOf(p)],
+      [Strength.short, Strength.weak, Strength.weak, Strength.fair, Strength.strong, Strength.strong]);
     expect(suggestPassphrase(), matches(RegExp(r'^([a-hjkmnp-z2-9]{4}-){5}[a-hjkmnp-z2-9]{4}$')));
     expect(strengthOf(suggestPassphrase()), Strength.strong);
   });

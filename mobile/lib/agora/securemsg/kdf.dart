@@ -41,11 +41,14 @@ enum Strength { short, weak, fair, strong }
 final _common = RegExp(r'^(password|passphrase|letmein|qwerty|iloveyou|welcome|dragon|monkey|agora|abc|123)', caseSensitive: false);
 
 /// A rough guide, not a guarantee: length, distinct words, and variety.
+/// One short piece over and over, with at most a few characters after it.
+final _repeated = RegExp(r'^(.{1,4})\1+.{0,4}$');
+
 Strength strengthOf(String p) {
   if (p.length < minPassphrase) return Strength.short;
   final low = p.toLowerCase();
   final words = low.split(RegExp(r'[^\p{L}\p{N}]+', unicode: true)).where((w) => w.length > 2).toSet().length;
-  if (low.split('').toSet().length < 6 || RegExp(r'^(.{1,4})\1+').hasMatch(p) || (_common.hasMatch(p) && p.length < 24)) return Strength.weak;
+  if (low.split('').toSet().length < 6 || _repeated.hasMatch(p) || (_common.hasMatch(p) && p.length < 24)) return Strength.weak;
   final classes = [r'\p{Ll}', r'\p{Lu}', r'\p{N}', r'[^\p{L}\p{N}]'].where((r) => RegExp(r, unicode: true).hasMatch(p)).length;
   if (words >= 5 || p.length >= 24 || (p.length >= 18 && classes >= 3)) return Strength.strong;
   return words >= 3 || classes >= 3 || p.length >= 18 ? Strength.fair : Strength.weak;

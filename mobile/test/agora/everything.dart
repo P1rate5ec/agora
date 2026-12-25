@@ -49,7 +49,7 @@ FakeBackend everything() {
   final fake = FakeBackend();
   void on(String path, Object? body) => fake.on('GET $path', body);
   on('/v1/features', {'features': <String, Object?>{for (final f in const ['agents', 'assists', 'collision', 'coldread',
-    'frontdesk', 'missingpiece', 'overmyshoulder', 'secondopinion', 'vault']) f: {'enabled': true}}});
+    'frontdesk', 'missingpiece', 'overmyshoulder', 'secondopinion', 'securemsg', 'vault']) f: {'enabled': true}}});
   // Account
   on('/v1/account/me', {'user_id': 'u1', 'age_checked': true, 'adult_confirmed': true, 'status': 'active',
     'admission': {'admitted': true, 'state': 'open'},
@@ -146,6 +146,8 @@ FakeBackend everything() {
   on('/v1/questions/communities/soil/bans', {'items': [{'id': 'b1', 'user_id': 'u8', 'display_name': 'Hal',
     'reason': 'Spam', 'created_at': _when}]});
   on('/v1/questions/communities/soil/admins', {'items': [{'user_id': 'u1', 'display_name': 'Ada Byron'}]});
+  // Secure messages (with a device set up: securemsg/ui_layout_test.dart)
+  on('/v1/securemsg/config', {'suites': ['openpgp'], 'retention_days': 14, 'max_group_members': 10, 'recovery_wait_hours': 24});
   // Notifications
   on('/v1/notifications', {'items': [
     {'id': 'n1', 'kind': 'connect_request', 'title': 'Dana wants to connect', 'body': 'Hi', 'created_at': _when,

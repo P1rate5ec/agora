@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../screens/profile.dart';
+import '../securemsg/ui/home.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
 import 'features_client.dart';
@@ -34,6 +35,8 @@ class FeaturesHub extends StatelessWidget {
           onTap: () => _go(context, screen()));
       }
       final tiles = <Widget>[
+        if (on.isOn(Feature.secureMessages)) tile(Feature.secureMessages, 'key', 'Secure messages',
+          'Private messages that Agora cannot read', () => const SecureMessagesScreen()),
         if (on.isOn(Feature.overMyShoulder)) tile(Feature.overMyShoulder, 'shoulder', 'Over My Shoulder',
           'Live help on an instrument or setup, by video', () => const OverMyShoulderScreen()),
         if (on.isOn(Feature.secondOpinion)) tile(Feature.secondOpinion, 'diagnose', 'Second Opinion',

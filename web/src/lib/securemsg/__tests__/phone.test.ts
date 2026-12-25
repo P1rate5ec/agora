@@ -9,7 +9,7 @@
  * All keys in them are throwaway keys that exist only for these tests.
  */
 import { PASS, direct, member, server } from "./helpers";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as openpgp from "openpgp";
@@ -127,7 +127,7 @@ async function writeWebFixture(): Promise<void> {
 describe("the phone's messages", () => {
   it.runIf(process.env.AGORA_WRITE_PHONE_FIXTURE)("writes the file the phone's tests read", writeWebFixture, T);
 
-  it.runIf(existsSync(phoneFile) && !process.env.AGORA_WRITE_PHONE_FIXTURE)("are read here, keys and proofs too", async () => {
+  it.runIf(!process.env.AGORA_WRITE_PHONE_FIXTURE)("are read here, keys and proofs too", async () => {
     const web = JSON.parse(readFileSync(webFile, "utf8")) as { keys: Keys };
     const f = JSON.parse(readFileSync(phoneFile, "utf8")) as {
       key: { publicKey: string; privateKey: string; fpr: string }; text: string; large_byte: number;
