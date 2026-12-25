@@ -712,50 +712,6 @@
   }
  },
  {
-  "section": "pro-am / Open requests",
-  "list": "/proam/requests",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "kind",
-   "region",
-   "deadline"
-  ]
- },
- {
-  "section": "pro-am / My requests",
-  "list": "/proam/requests/mine",
-  "titleKeys": [
-   "title"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/proam/requests",
-   "body": {
-    "title": "example text for the contract check",
-    "kind": "observation",
-    "specs": "example text for the contract check",
-    "data_format": {
-     "fields": {
-      "region": {
-       "type": "string"
-      },
-      "observed_at": {
-       "type": "string"
-      },
-      "value": {
-       "type": "number"
-      }
-     }
-    }
-   }
-  }
- },
- {
   "section": "over-my-shoulder / My help requests",
   "list": "/overmyshoulder/requests/mine",
   "titleKeys": [
