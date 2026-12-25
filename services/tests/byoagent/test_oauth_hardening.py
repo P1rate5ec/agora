@@ -2,6 +2,7 @@
 are consumed atomically (no check-then-write), including an interleaving of two Sessions on a file-backed SQLite DB."""
 from __future__ import annotations
 
+from datetime import timedelta
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -85,15 +86,50 @@ def test_double_code_exchange_fails_and_revokes_what_the_code_issued(client, mak
     assert _refresh(client, cid, tok["refresh_token"]).status_code == 400
 
 
-def test_double_refresh_fails_and_kills_family(client, make_user):
+def _age_rotation(db, seconds=60):
+    """The rotation happened `seconds` ago."""
+    for r in db.execute(select(OAuthRefresh).where(OAuthRefresh.used_at.is_not(None))).scalars():
+        r.used_at = r.used_at - timedelta(seconds=seconds)
+    db.commit()
+
+
+def test_double_refresh_fails_and_kills_family(client, make_user, db):
     owner = make_user()
     cid, tok, _, _ = connect(client, owner)
     first = _refresh(client, cid, tok["refresh_token"])
     assert first.status_code == 200
+    _age_rotation(db)
     second = _refresh(client, cid, tok["refresh_token"])
     assert second.status_code == 400 and second.json()["error"] == "invalid_grant"
     assert mcp(client, first.json()["access_token"], "ping").status_code == 401
     assert _refresh(client, cid, first.json()["refresh_token"]).status_code == 400
+
+
+@pytest.mark.parametrize("used", ["access", "refresh"])
+def test_reuse_right_away_kills_the_family_once_the_new_tokens_were_used(client, make_user, used):
+    """No waiting is needed to recognise a copy: as soon as either new token was used, the old one ends the family."""
+    owner = make_user()
+    cid, tok, _, _ = connect(client, owner)
+    live = _refresh(client, cid, tok["refresh_token"]).json()
+    if used == "access":
+        assert mcp(client, live["access_token"], "ping").status_code == 200
+    else:
+        live = _refresh(client, cid, live["refresh_token"]).json()
+    assert _refresh(client, cid, tok["refresh_token"]).status_code == 400
+    assert mcp(client, live["access_token"], "ping").status_code == 401
+    assert _refresh(client, cid, live["refresh_token"]).status_code == 400
+
+
+def test_a_lost_answer_can_be_asked_for_again_and_leaves_one_live_branch(client, make_user):
+    owner = make_user()
+    cid, tok, _, _ = connect(client, owner)
+    lost = _refresh(client, cid, tok["refresh_token"]).json()
+    again = _refresh(client, cid, tok["refresh_token"])
+    assert again.status_code == 200
+    assert mcp(client, lost["access_token"], "ping").status_code == 401  # withdrawn
+    assert mcp(client, again.json()["access_token"], "ping").status_code == 200
+    assert _refresh(client, cid, lost["refresh_token"]).status_code == 400  # somebody did hold the lost answer:
+    assert mcp(client, again.json()["access_token"], "ping").status_code == 401  # everything of this sign-in ends
 
 
 def test_pkce_s256_only_exact_redirect_short_codes_hashed_storage(client, make_user, db):
@@ -195,6 +231,7 @@ def test_interleaved_refresh_exactly_one_wins_and_family_dies(file_db):
         held = [s.execute(select(OAuthRefresh)).scalar_one() for s in (a, b)]  # both saw it unused
         assert all(r.used_at is None for r in held)
         won = oauth.refresh(a, form)
+        assert service.authenticate(a, won["access_token"]) is not None  # the winner uses its new token
         a.commit()
         with pytest.raises(oauth.OAuthError):
             oauth.refresh(b, form)
@@ -205,3 +242,26 @@ def test_interleaved_refresh_exactly_one_wins_and_family_dies(file_db):
     with file_db() as s:
         assert s.execute(select(func.count(OAuthRefresh.id)).where(OAuthRefresh.revoked_at.is_(None))).scalar_one() == 0
         assert service.authenticate(s, won["access_token"]) is None
+
+
+def test_interleaved_refresh_before_the_answer_is_used_leaves_one_live_branch(file_db):
+    with file_db() as setup:
+        cid, code, verifier = _approved_code(setup)
+        tok = oauth.exchange_code(setup, {"code": code, "client_id": cid, "code_verifier": verifier})
+        setup.commit()
+    form = {"refresh_token": tok["refresh_token"], "client_id": cid}
+    a, b = file_db(), file_db()
+    try:
+        held = [s.execute(select(OAuthRefresh)).scalar_one() for s in (a, b)]
+        assert all(r.used_at is None for r in held)
+        first = oauth.refresh(a, form)
+        a.commit()
+        second = oauth.refresh(b, form)
+        b.commit()
+    finally:
+        a.close()
+        b.close()
+    with file_db() as s:
+        live = select(func.count(OAuthRefresh.id)).where(OAuthRefresh.revoked_at.is_(None), OAuthRefresh.used_at.is_(None))
+        assert s.execute(live).scalar_one() == 1
+        assert service.authenticate(s, first["access_token"]) is None and service.authenticate(s, second["access_token"]) is not None
