@@ -121,6 +121,26 @@ class EscrowSpend(IdMixin, TimestampMixin, Base):
     data: Mapped[dict] = mapped_column(JSONType, default=dict)
 
 
+class EscrowFee(IdMixin, TimestampMixin, Base):
+    """Agora's fee on one accepted step of a card deal (fees.py). One line per step, whatever happens to the payout.
+    status: due -> invoiced -> paid | waived; collected (split off by the partner); void (the payout came back);
+    credit (paid by the seller, then the buyer's bank took the money back) -> settled."""
+
+    __tablename__ = "escrow_fees"
+
+    deal_id: Mapped[str] = mapped_column(String(64), index=True)
+    milestone_id: Mapped[str] = mapped_column(String(64), unique=True)
+    seller_id: Mapped[str] = mapped_column(String(64), index=True)
+    currency: Mapped[str] = mapped_column(String(8))
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    mode: Mapped[str] = mapped_column(String(16), default="invoice")  # invoice | application
+    status: Mapped[str] = mapped_column(String(16), default="due", index=True)
+    invoice_ref: Mapped[str] = mapped_column(String(64), default="")
+    note: Mapped[str] = mapped_column(String(500), default="")
+    changed_by: Mapped[str | None] = mapped_column(String(64))
+    changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class EscrowPayout(IdMixin, TimestampMixin, Base):
     """One money movement of a milestone settlement (Kimi C3/C4): a partner payout/refund (card) or an internal
     ledger transfer (group wallet). A partner call is only `pending` until the partner confirms it.
@@ -134,7 +154,7 @@ class EscrowPayout(IdMixin, TimestampMixin, Base):
     deal_id: Mapped[str] = mapped_column(String(64), index=True)
     milestone_id: Mapped[str] = mapped_column(String(64), index=True)
     rail: Mapped[str] = mapped_column(String(16))  # card | group_wallet
-    op: Mapped[str] = mapped_column(String(16))  # release | refund
+    op: Mapped[str] = mapped_column(String(16))  # release | refund | fee_refund (fees.py)
     key: Mapped[str] = mapped_column(String(160), unique=True)  # server-only idempotency key sent to the partner
     attempt: Mapped[int] = mapped_column(Integer, default=1)
     amount_minor: Mapped[int] = mapped_column(BigInteger)

@@ -26,6 +26,7 @@ from agora.core import sideeffects
 from agora.core.errors import Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 
+from . import fees
 from .models import EscrowDeal, EscrowMilestone, EscrowPayout
 from .providers import get_card_provider
 
@@ -106,7 +107,7 @@ def claim(db: Session, deal: EscrowDeal, ms: EscrowMilestone, from_states: tuple
     db.refresh(ms)
     if res.rowcount != 1:
         return False
-    for o in ops:
+    for o in fees.plan(deal, ms, ops):
         db.add(EscrowPayout(deal_id=deal.id, milestone_id=ms.id, rail=rail_of(deal), op=o["op"],
                             key=f"{o['key']}"[:160], amount_minor=o["amount"], fee_minor=o["fee"],
                             currency=deal.currency, destination=_destination(deal, o["op"]), ref_name=o["ref_name"]))
@@ -148,7 +149,10 @@ def run_payout(db: Session, payload: dict[str, Any]) -> None:
         ms = db.get(EscrowMilestone, ms_id)
         if ms is None or not pending(ms) or contested(deal) or (ms.payout or {}).get("escalated"):
             return  # contested at the bank: the row waits (chargebacks.py starts it again or calls it off)
-        row = next((p for p in rows_of(db, ms.id) if p.status in ("requested", "sending")), None)
+        # a returned fee goes first: the seller's balance pays the refund with it
+        waiting = sorted((p for p in rows_of(db, ms.id) if p.status in ("requested", "sending")),
+                         key=lambda p: p.op != "fee_refund")
+        row = waiting[0] if waiting else None
         if row is None:
             settle(db, deal, ms, payload.get("actor"))
             return
@@ -184,6 +188,7 @@ def settle(db: Session, deal: EscrowDeal, ms: EscrowMilestone, actor: str | None
     ev = plan.get("event") or {}
     ms.payout = {**plan, **refs, "pending": False, "status": "paid"}
     ms.state = plan.get("final_state", "released")
+    fees.on_paid(db, deal, ms)
     record(db, deal, actor, ev.get("action", "milestone_released"), None,
            idem_key=f"payout:{ms.id}" if attempt == 1 else f"payout:{ms.id}:{attempt}",
            milestone_id=ms.id, **(ev.get("data") or {}))
@@ -239,6 +244,7 @@ def _reopen(db: Session, deal: EscrowDeal, ms: EscrowMilestone, row: EscrowPayou
 
     attempt = int((ms.payout or {}).get("attempt", 1))
     ms.payout, ms.state = {**(ms.payout or {}), "pending": False, "status": "reversed"}, "payout_failed"
+    fees.on_reversed(db, ms)
     to = "settling" if deal.state in ("released", "closed") else None
     record(db, deal, None, "payout_reversed", to, idem_key=f"payout_reversed:{row.id}", milestone_id=ms.id,
            attempt=attempt)
@@ -353,6 +359,7 @@ def reconcile(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
 
     now = now or utcnow()
     out: list[dict[str, Any]] = []
+    fees.backfill(db)
     rows = db.execute(select(EscrowPayout, EscrowMilestone).join(EscrowMilestone,
                                                                  EscrowMilestone.id == EscrowPayout.milestone_id)
                       .where(EscrowPayout.status.in_(("requested", "sending", "pending")))).all()

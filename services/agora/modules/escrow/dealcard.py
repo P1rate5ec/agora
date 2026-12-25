@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, Forbidden, NotFound
 
-from . import compliance, titlemove
+from . import compliance, fees, titlemove
 from .arbiter import (  # noqa: F401 - re-exported: the named arbiter's steps live in arbiter.py
     ARBITER_OUTCOMES,
     arbiter_of,
@@ -146,8 +146,11 @@ def viewer_role(db: Session, deal: EscrowDeal, user_id: str) -> str:
 
 
 def fee_note(deal: EscrowDeal) -> str:
-    if deal.rail == "card" and not deal.buyer_group_id:
+    if fees.mode_of(deal) == fees.INVOICE:
         return "Agora's fee is invoiced separately from the deal money."
+    if fees.mode_of(deal) == fees.APPLICATION:
+        return ("The payment partner takes Agora's fee out of the payment when the buyer pays; what goes back to the "
+                "buyer goes back in full.")
     return "Agora's fee is taken from what the seller receives."
 
 

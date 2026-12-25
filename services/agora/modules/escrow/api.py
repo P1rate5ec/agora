@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import compliance, service, titlemove
+from . import compliance, fees, service, titlemove
 from .models import EscrowDeal
 
 
@@ -60,7 +60,7 @@ def export_user_data(db: Session, user_id: str) -> dict:
         out.append(status)
     notes = db.scalars(select(EscrowDisputeNote).where(EscrowDisputeNote.author_id == user_id)
                        .order_by(EscrowDisputeNote.created_at))
-    return {"escrow_deals": out,
+    return {"escrow_deals": out, "escrow_fees": fees.mine(db, user_id)["lines"],
             "escrow_dispute_notes": [{"deal_id": n.deal_id, "text": n.text, "file_hashes": n.file_hashes or [],
                                       "at": views.iso(n.created_at)} for n in notes]}
 
@@ -122,6 +122,11 @@ def cancel(db: Session, deal_id: str, user_id: str | None, reason: str = "") -> 
     `user_id`: the side that ends it, or None when the calling feature's own flow is over."""
     service.cancel(db, deal_id, user_id, reason)
     return deal_status(db, deal_id)
+
+
+def client_of(header: str | None, user_agent: str | None) -> str | None:
+    """The `client` of `fund` from a request's X-Agora-Client and User-Agent headers ("mobile" for the phone app)."""
+    return compliance.client_of(header, user_agent)
 
 
 def card_limits() -> dict:

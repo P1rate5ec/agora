@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.errors import Conflict
 
+from . import fees
 from .base import already_done, milestones, record, tell
 from .finish import SETTLED, _maybe_finish
 from .models import EscrowDeal, EscrowMilestone, EscrowPayout
@@ -97,7 +98,8 @@ def _rows(db: Session, ms: EscrowMilestone) -> list[EscrowPayout]:
 
 def _unpaid(db: Session, ms: EscrowMilestone) -> int:
     """What of a step is still in the seller's balance: all of it, less what already went out."""
-    return ms.amount_minor - sum(r.amount_minor for r in _rows(db, ms) if r.status == "paid")
+    return ms.amount_minor - sum(r.amount_minor for r in _rows(db, ms)
+                                 if r.status == "paid" and r.op != "fee_refund")
 
 
 def _refunded_by_bank(db: Session, deal: EscrowDeal, ms: EscrowMilestone) -> None:
@@ -111,11 +113,12 @@ def _refunded_by_bank(db: Session, deal: EscrowDeal, ms: EscrowMilestone) -> Non
     if any(r.status in ("sending", "pending") for r in rows):
         return
     refunded = _unpaid(db, ms) + sum(r.amount_minor for r in rows if r.status == "paid" and r.op == "refund")
-    fee = sum(r.fee_minor for r in rows if r.status == "paid")
+    fee = sum(r.fee_minor for r in rows if r.status == "paid" and r.op == "release")
     ms.payout = {"gross": ms.amount_minor, "buyer_refund": refunded, "seller_net": ms.amount_minor - refunded - fee,
                  "fee": fee, "outcome": "chargeback", "status": "paid"}
     ms.state = "refunded" if refunded == ms.amount_minor else "split"
     record(db, deal, None, "milestone_refunded", None, milestone_id=ms.id, reason="chargeback")
+    fees.on_taken_back(db, deal, ms, fee)
 
 
 def _stop_for_staff(db: Session, deal: EscrowDeal, ms: EscrowMilestone) -> None:

@@ -17,7 +17,9 @@ from . import (
     api,
     arbiterdraw,
     case_routes,
+    compliance,
     dealcard,
+    fees,
     rules,
     service,
     settlement,
@@ -96,6 +98,12 @@ def my_deals(p: Anyone, db: DB, limit: Annotated[int, Query(ge=1, le=500)] = 200
     return views.deals_of(db, p.user_id, limit, offset)
 
 
+@router.get("/fees")
+def my_fees(p: Human, db: DB) -> dict:
+    """Seller: Agora's fees on the caller's own accepted card deals: totals per currency and state, and every line."""
+    return fees.mine(db, p.user_id)
+
+
 @router.get("/deals/{deal_id}")
 def get_deal(deal_id: str, p: Anyone, db: DB) -> dict:
     return _view(db, deal_id, p.user_id)
@@ -161,8 +169,10 @@ def cancel(deal_id: str, p: AdultHuman, db: DB, body: CancelIn | None = None) ->
 
 @router.post("/deals/{deal_id}/fund")
 def fund(deal_id: str, body: FundIn, p: AdultHuman, db: DB,
-         idempotency_key: Annotated[str | None, Header()] = None, x_agora_client: Annotated[str | None, Header()] = None) -> dict:
-    return service.fund(db, deal_id, p.user_id, client=body.client or x_agora_client, idem_key=idempotency_key,
+         idempotency_key: Annotated[str | None, Header()] = None, x_agora_client: Annotated[str | None, Header()] = None,
+         user_agent: Annotated[str | None, Header(include_in_schema=False)] = None) -> dict:
+    client = body.client or compliance.client_of(x_agora_client, user_agent)
+    return service.fund(db, deal_id, p.user_id, client=client, idem_key=idempotency_key,
                         vote_id=body.vote_id)
 
 

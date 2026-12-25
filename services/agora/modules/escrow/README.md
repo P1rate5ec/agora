@@ -173,6 +173,20 @@ Money: integer minor units (cents / satoshis). Fee in basis points (default 300,
 fee always equals the gross; dispute splits floor the buyer's share, fee only on the seller's share, parts always
 sum exactly.
 
+## Agora's fee on card deals (`fees.py`)
+Each accepted step owes the fee once (`escrow_fees`, one line per step). `AGORA_ESCROW_CARD_FEE_MODE` says how it is collected
+and is fixed per deal when its payment page opens:
+- `invoice` (default): the seller is paid the gross; the line is `due`, and an admin marks it `invoiced` (with the invoice's
+  reference), `paid` or `waived`. A payout that comes back voids the line until the step is paid again.
+- `application`: the partner splits the fee off the payment (`application_fee_amount` on the direct charge), the seller is paid
+  the net, and the line is `collected`. Whatever is refunded, split or taken back by the bank first gets its share of the fee
+  back (`POST /v1/application_fees/{id}/refunds`). **UNVERIFIED**: request shapes only, no partner account; the fee reaches
+  Agora before the buyer accepts, which needs the lawyer's and the partner's answer (COMPLIANCE.md) before it is switched on.
+
+## Ownership of a registered work (`titlemove.py`)
+A finished deal moves nothing by itself. Only when the signed terms say so (`licence.transfer_share_bps`, 1..10000, with the
+work's record id) does the seller's share move, after the last step was paid. `/options` has `title_transfer`.
+
 ## Routes (`/v1/escrow`)
 
 | Method | Path | Who |
@@ -180,6 +194,8 @@ sum exactly.
 | POST | `/deals` | human; buyer or seller (group admin for `buyer_group_id`) |
 | GET | `/deals`, `/deals/{id}`, `/deals/{id}/audit` | parties |
 | GET | `/options` | what a new deal can use on this server |
+| GET | `/fees` | seller: Agora's fees on their own card deals |
+| GET | `/staff/fees?status=`, POST `/staff/fees/{id}` `{status, invoice_ref?, note?}` | human admin outside the deal |
 | GET | `/deals/{id}/receipts` | parties, arbiter: every movement of the money |
 | PATCH | `/deals/{id}/terms` | parties, before money can arrive |
 | POST | `/deals/{id}/propose` | either party |
@@ -217,6 +233,9 @@ sum exactly.
 
 - `create_deal(db, created_by, seller_id, title, milestones, buyer_id=None, buyer_group_id=None, description="", purpose="other", currency="USD", rail="card", fee_bps=None, network=None) -> dict`
   (milestones: `[{amount_minor, description, condition, params, deadline}]`)
+- `fund(db, deal_id, user_id, idem_key=None, client=None) -> dict` (asked again while the page is open: the same page)
+- `cancel(db, deal_id, user_id | None, reason="")` (None: the calling module ends it), `card_limits()`,
+  `client_of(header, user_agent)`
 - `deal_status(db, deal_id) -> dict` (no permission check: callers must check membership)
 - `export_user_data(db, user_id) -> dict` (`{"escrow_deals": [... with audit]}`)
 
@@ -287,8 +306,9 @@ the split with `/disputes/{id}/apply-split`.
 (COMPLIANCE.md design rule): onboarding creates the connected account (`settings[payouts][schedule][interval]=
 manual`) and a hosted onboarding link; funding is a PaymentIntent created with `Stripe-Account: acct_...`, so the
 money lands in the seller's own Stripe balance; release is a Payout on that account; refund is a Refund on that
-account. No transfers, no `application_fee_amount`, nothing in Agora's balance; Agora's fee is returned as
-`fee_to_invoice` and invoiced separately. Webhooks: `Stripe-Signature` with 5-minute replay tolerance;
+account. The buyer pays on the partner's hosted page (a Checkout Session on the seller's account); the page's id is replaced
+by the payment's id when it is paid, and both find the deal. A page whose message never came is asked about every hour. No
+transfers; the fee is billed separately unless `application` mode is on (above). Webhooks: `Stripe-Signature` with 5-minute replay tolerance;
 `account.updated` with charges and payouts enabled marks the seller's deals `kyc_cleared`.
 **Proven** against stripe-mock (Stripe's OpenAPI-driven mock; validates parameter names/types, not business
 rules) and with a test webhook secret. **Not** run against Stripe: needs Stripe's written approval of this exact

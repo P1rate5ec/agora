@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import agreement, divide, fundingvote, rules, spends, terms
+from . import agreement, divide, fees, fundingvote, rules, spends, terms
 from .base import _group_admins, get_deal, milestones, role_of
 from .chargebacks import contested
 from .models import EscrowDeal, EscrowDispute, EscrowEvent, EscrowMilestone, EscrowPayout
@@ -67,6 +67,7 @@ def deal_view(db: Session, deal: EscrowDeal, viewer_id: str, role: str) -> dict[
         settlement=({k: offer[k] for k in ("id", "by_role", "buyer_bps", "open_minor", "note", "at")}
                     if offer and role in ("buyer", "seller") else None),
         spends=[spends.describe(deal, s) for s in spends.of_deal(db, deal, "pending", "broadcast", "confirmed")],
+        fee_mode=fees.mode_of(deal), fees=fees.of_deal(db, deal) if role == "seller" else [],
         arbiter_draw=_draw(deal, role), initiated_by_agent=meta.get("initiated_by_agent"),
         funding_vote=fundingvote.current(db, deal) if deal.buyer_group_id and role == "buyer" else None)
     return out
@@ -168,8 +169,11 @@ def receipts(db: Session, deal: EscrowDeal) -> list[dict[str, Any]]:
                     "at": iso(funded.created_at)})
     for p in db.scalars(select(EscrowPayout).where(EscrowPayout.deal_id == deal.id)
                         .order_by(EscrowPayout.created_at, EscrowPayout.id)):
-        separate = p.rail == "card" and p.op == "release"
-        out.append({"kind": p.op, "amount_minor": p.amount_minor - (0 if separate else p.fee_minor),
+        if p.op == "fee_refund":
+            continue  # between Agora and the seller's account; the buyer's refund is its own line
+        separate = p.rail == "card" and p.op == "release" and fees.mode_of(deal) == fees.INVOICE
+        split = p.rail == "card" and p.op == "release" and not separate  # already the net amount
+        out.append({"kind": p.op, "amount_minor": p.amount_minor - (0 if separate or split else p.fee_minor),
                     "fee_minor": p.fee_minor, "fee_invoiced": separate, "currency": p.currency, "status": p.status,
                     "milestone_id": p.milestone_id, "ref": p.provider_ref, "at": iso(p.updated_at)})
     for s in spends.of_deal(db, deal, "pending", "broadcast", "confirmed"):
