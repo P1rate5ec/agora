@@ -584,6 +584,44 @@
     "title": "AttachIn",
     "type": "object"
    },
+   "AudienceIn": {
+    "properties": {
+     "circle_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Circle Id"
+     },
+     "group_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Id"
+     },
+     "kind": {
+      "maxLength": 64,
+      "title": "Kind",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind"
+    ],
+    "title": "AudienceIn",
+    "type": "object"
+   },
    "AuthorsIn": {
     "properties": {
      "manual": {
@@ -1180,9 +1218,10 @@
      },
      "group_ids": {
       "items": {
+       "maxLength": 128,
        "type": "string"
       },
-      "maxItems": 100,
+      "maxItems": 30,
       "title": "Group Ids",
       "type": "array"
      },
@@ -2033,6 +2072,17 @@
     "title": "DeviceRef",
     "type": "object"
    },
+   "DismissIn": {
+    "properties": {
+     "dismissed": {
+      "default": true,
+      "title": "Dismissed",
+      "type": "boolean"
+     }
+    },
+    "title": "DismissIn",
+    "type": "object"
+   },
    "DocIn": {
     "properties": {
      "ciphertext": {
@@ -2778,7 +2828,7 @@
       "items": {
        "type": "string"
       },
-      "maxItems": 500,
+      "maxItems": 600,
       "title": "Keyword Hashes",
       "type": "array"
      },
@@ -2788,33 +2838,19 @@
       "title": "Label",
       "type": "string"
      },
-     "vector": {
+     "phrase_hashes": {
       "items": {
-       "type": "number"
+       "type": "string"
       },
-      "maxItems": 4096,
-      "title": "Vector",
+      "maxItems": 900,
+      "title": "Phrase Hashes",
       "type": "array"
      }
     },
     "required": [
-     "vector",
      "keyword_hashes"
     ],
     "title": "FingerprintIn",
-    "type": "object"
-   },
-   "FlagIn": {
-    "properties": {
-     "value": {
-      "title": "Value",
-      "type": "boolean"
-     }
-    },
-    "required": [
-     "value"
-    ],
-    "title": "FlagIn",
     "type": "object"
    },
    "ForYouIn": {
@@ -5789,26 +5825,6 @@
     "title": "SearchIn",
     "type": "object"
    },
-   "SeatIn": {
-    "properties": {
-     "role": {
-      "default": "member",
-      "maxLength": 64,
-      "title": "Role",
-      "type": "string"
-     },
-     "user_id": {
-      "maxLength": 128,
-      "title": "User Id",
-      "type": "string"
-     }
-    },
-    "required": [
-     "user_id"
-    ],
-    "title": "SeatIn",
-    "type": "object"
-   },
    "SecretIn": {
     "properties": {
      "content": {
@@ -6681,36 +6697,6 @@
      "user_ids"
     ],
     "title": "TeamIn",
-    "type": "object"
-   },
-   "TestIn": {
-    "properties": {
-     "inconclusive_criteria": {
-      "maxLength": 3000,
-      "minLength": 3,
-      "title": "Inconclusive Criteria",
-      "type": "string"
-     },
-     "protocol": {
-      "maxLength": 10000,
-      "minLength": 10,
-      "title": "Protocol",
-      "type": "string"
-     },
-     "success_criteria": {
-      "additionalProperties": {
-       "type": "string"
-      },
-      "title": "Success Criteria",
-      "type": "object"
-     }
-    },
-    "required": [
-     "protocol",
-     "success_criteria",
-     "inconclusive_criteria"
-    ],
-    "title": "TestIn",
     "type": "object"
    },
    "TextIn": {
@@ -7802,6 +7788,26 @@
      }
     },
     "title": "OptInIn",
+    "type": "object"
+   },
+   "agora__modules__business__router__SeatIn": {
+    "properties": {
+     "role": {
+      "default": "member",
+      "maxLength": 64,
+      "title": "Role",
+      "type": "string"
+     },
+     "user_id": {
+      "maxLength": 128,
+      "title": "User Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "user_id"
+    ],
+    "title": "SeatIn",
     "type": "object"
    },
    "agora__modules__business__router__StaffIn": {
@@ -10619,7 +10625,7 @@
     "title": "ReportIn",
     "type": "object"
    },
-   "agora__modules__nearmiss__router__ReportIn": {
+   "agora__modules__nearmiss__router__DraftIn": {
     "properties": {
      "asked": {
       "maxLength": 4000,
@@ -10627,16 +10633,7 @@
       "type": "string"
      },
      "audience": {
-      "additionalProperties": true,
-      "title": "Audience",
-      "type": "object"
-     },
-     "checklist": {
-      "additionalProperties": {
-       "type": "boolean"
-      },
-      "title": "Checklist",
-      "type": "object"
+      "$ref": "#/components/schemas/AudienceIn"
      },
      "did_wrong": {
       "maxLength": 4000,
@@ -10654,15 +10651,22 @@
       "title": "Group Id",
       "type": "string"
      },
+     "hide": {
+      "items": {
+       "maxLength": 80,
+       "type": "string"
+      },
+      "maxItems": 30,
+      "title": "Hide",
+      "type": "array"
+     },
      "severity": {
       "maxLength": 64,
       "title": "Severity",
       "type": "string"
      },
      "test": {
-      "additionalProperties": true,
-      "title": "Test",
-      "type": "object"
+      "$ref": "#/components/schemas/agora__modules__nearmiss__router__TestIn"
      },
      "title": {
       "maxLength": 300,
@@ -10682,11 +10686,154 @@
      "asked",
      "did_wrong",
      "severity",
-     "checklist",
      "test",
      "audience"
     ],
+    "title": "DraftIn",
+    "type": "object"
+   },
+   "agora__modules__nearmiss__router__FlagIn": {
+    "properties": {
+     "group_id": {
+      "maxLength": 128,
+      "title": "Group Id",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 64,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "group_id",
+     "reason"
+    ],
+    "title": "FlagIn",
+    "type": "object"
+   },
+   "agora__modules__nearmiss__router__JoinIn": {
+    "properties": {
+     "code": {
+      "maxLength": 64,
+      "title": "Code",
+      "type": "string"
+     },
+     "group_id": {
+      "maxLength": 128,
+      "title": "Group Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "group_id",
+     "code"
+    ],
+    "title": "JoinIn",
+    "type": "object"
+   },
+   "agora__modules__nearmiss__router__ReportIn": {
+    "properties": {
+     "asked": {
+      "maxLength": 4000,
+      "title": "Asked",
+      "type": "string"
+     },
+     "audience": {
+      "$ref": "#/components/schemas/AudienceIn"
+     },
+     "checklist": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "maxProperties": 10,
+      "propertyNames": {
+       "maxLength": 64
+      },
+      "title": "Checklist",
+      "type": "object"
+     },
+     "did_wrong": {
+      "maxLength": 4000,
+      "title": "Did Wrong",
+      "type": "string"
+     },
+     "digest": {
+      "maxLength": 64,
+      "title": "Digest",
+      "type": "string"
+     },
+     "environment": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Environment",
+      "type": "string"
+     },
+     "group_id": {
+      "maxLength": 128,
+      "title": "Group Id",
+      "type": "string"
+     },
+     "hide": {
+      "items": {
+       "maxLength": 80,
+       "type": "string"
+      },
+      "maxItems": 30,
+      "title": "Hide",
+      "type": "array"
+     },
+     "severity": {
+      "maxLength": 64,
+      "title": "Severity",
+      "type": "string"
+     },
+     "test": {
+      "$ref": "#/components/schemas/agora__modules__nearmiss__router__TestIn"
+     },
+     "title": {
+      "maxLength": 300,
+      "title": "Title",
+      "type": "string"
+     },
+     "why_mattered": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Why Mattered",
+      "type": "string"
+     }
+    },
+    "required": [
+     "group_id",
+     "title",
+     "asked",
+     "did_wrong",
+     "severity",
+     "test",
+     "audience",
+     "checklist",
+     "digest"
+    ],
     "title": "ReportIn",
+    "type": "object"
+   },
+   "agora__modules__nearmiss__router__RespondIn": {
+    "properties": {
+     "accept": {
+      "title": "Accept",
+      "type": "boolean"
+     },
+     "group_id": {
+      "maxLength": 128,
+      "title": "Group Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "group_id",
+     "accept"
+    ],
+    "title": "RespondIn",
     "type": "object"
    },
    "agora__modules__nearmiss__router__ResultIn": {
@@ -10706,6 +10853,84 @@
      "passed"
     ],
     "title": "ResultIn",
+    "type": "object"
+   },
+   "agora__modules__nearmiss__router__SeatIn": {
+    "properties": {
+     "group_id": {
+      "maxLength": 128,
+      "title": "Group Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "group_id"
+    ],
+    "title": "SeatIn",
+    "type": "object"
+   },
+   "agora__modules__nearmiss__router__SettingsIn": {
+    "properties": {
+     "group_id": {
+      "maxLength": 128,
+      "title": "Group Id",
+      "type": "string"
+     },
+     "members_may_share": {
+      "title": "Members May Share",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "group_id",
+     "members_may_share"
+    ],
+    "title": "SettingsIn",
+    "type": "object"
+   },
+   "agora__modules__nearmiss__router__TestIn": {
+    "properties": {
+     "description": {
+      "default": "",
+      "maxLength": 1000,
+      "title": "Description",
+      "type": "string"
+     },
+     "must_contain": {
+      "items": {
+       "maxLength": 200,
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Must Contain",
+      "type": "array"
+     },
+     "must_not_contain": {
+      "items": {
+       "maxLength": 200,
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Must Not Contain",
+      "type": "array"
+     },
+     "prompt": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Prompt",
+      "type": "string"
+     },
+     "regex_absent": {
+      "items": {
+       "maxLength": 200,
+       "type": "string"
+      },
+      "maxItems": 20,
+      "title": "Regex Absent",
+      "type": "array"
+     }
+    },
+    "title": "TestIn",
     "type": "object"
    },
    "agora__modules__neutralground__router__ManifestIn": {
@@ -12240,6 +12465,19 @@
     "title": "ProposeIn",
     "type": "object"
    },
+   "agora__modules__reputation__router__FlagIn": {
+    "properties": {
+     "value": {
+      "title": "Value",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "value"
+    ],
+    "title": "FlagIn",
+    "type": "object"
+   },
    "agora__modules__reputation__router__ReasonIn": {
     "properties": {
      "reason": {
@@ -12851,6 +13089,36 @@
      "version"
     ],
     "title": "SignIn",
+    "type": "object"
+   },
+   "agora__modules__settleit__router__TestIn": {
+    "properties": {
+     "inconclusive_criteria": {
+      "maxLength": 3000,
+      "minLength": 3,
+      "title": "Inconclusive Criteria",
+      "type": "string"
+     },
+     "protocol": {
+      "maxLength": 10000,
+      "minLength": 10,
+      "title": "Protocol",
+      "type": "string"
+     },
+     "success_criteria": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Success Criteria",
+      "type": "object"
+     }
+    },
+    "required": [
+     "protocol",
+     "success_criteria",
+     "inconclusive_criteria"
+    ],
+    "title": "TestIn",
     "type": "object"
    },
    "agora__modules__signedskills__router__InstallIn": {
@@ -21495,7 +21763,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/SeatIn"
+        "$ref": "#/components/schemas/agora__modules__business__router__SeatIn"
        }
       }
      },
@@ -54123,9 +54391,180 @@
     ]
    }
   },
+  "/v1/nearmiss/admin/stats": {
+   "get": {
+    "operationId": "stats_v1_nearmiss_admin_stats_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Stats V1 Nearmiss Admin Stats Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stats",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
+  "/v1/nearmiss/admin/tests/{test_id}": {
+   "get": {
+    "operationId": "staff_read_v1_nearmiss_admin_tests__test_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "test_id",
+      "required": true,
+      "schema": {
+       "title": "Test Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Read V1 Nearmiss Admin Tests  Test Id  Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Read",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
+  "/v1/nearmiss/admin/tests/{test_id}/remove": {
+   "post": {
+    "operationId": "staff_remove_v1_nearmiss_admin_tests__test_id__remove_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "test_id",
+      "required": true,
+      "schema": {
+       "title": "Test Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Remove V1 Nearmiss Admin Tests  Test Id  Remove Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Remove",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
   "/v1/nearmiss/circles": {
    "get": {
-    "operationId": "circles_v1_nearmiss_circles_get",
+    "operationId": "list_circles_v1_nearmiss_circles_get",
     "parameters": [
      {
       "in": "query",
@@ -54162,7 +54601,7 @@
           "additionalProperties": true,
           "type": "object"
          },
-         "title": "Response Circles V1 Nearmiss Circles Get",
+         "title": "Response List Circles V1 Nearmiss Circles Get",
          "type": "array"
         }
        }
@@ -54180,13 +54619,13 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Circles",
+    "summary": "List Circles",
     "tags": [
      "nearmiss"
     ]
    },
    "post": {
-    "operationId": "circle_v1_nearmiss_circles_post",
+    "operationId": "create_circle_v1_nearmiss_circles_post",
     "parameters": [
      {
       "in": "header",
@@ -54221,7 +54660,7 @@
        "application/json": {
         "schema": {
          "additionalProperties": true,
-         "title": "Response Circle V1 Nearmiss Circles Post",
+         "title": "Response Create Circle V1 Nearmiss Circles Post",
          "type": "object"
         }
        }
@@ -54239,7 +54678,449 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Circle",
+    "summary": "Create Circle",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
+  "/v1/nearmiss/circles/join": {
+   "post": {
+    "operationId": "join_v1_nearmiss_circles_join_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__nearmiss__router__JoinIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Join V1 Nearmiss Circles Join Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Join",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
+  "/v1/nearmiss/circles/{circle_id}": {
+   "delete": {
+    "operationId": "delete_circle_v1_nearmiss_circles__circle_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "circle_id",
+      "required": true,
+      "schema": {
+       "title": "Circle Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Circle",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
+  "/v1/nearmiss/circles/{circle_id}/code": {
+   "post": {
+    "operationId": "rotate_code_v1_nearmiss_circles__circle_id__code_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "circle_id",
+      "required": true,
+      "schema": {
+       "title": "Circle Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Rotate Code V1 Nearmiss Circles  Circle Id  Code Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rotate Code",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
+  "/v1/nearmiss/circles/{circle_id}/groups/{group_id}": {
+   "delete": {
+    "operationId": "remove_group_v1_nearmiss_circles__circle_id__groups__group_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "circle_id",
+      "required": true,
+      "schema": {
+       "title": "Circle Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Group",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
+  "/v1/nearmiss/circles/{circle_id}/invites": {
+   "post": {
+    "operationId": "invite_v1_nearmiss_circles__circle_id__invites_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "circle_id",
+      "required": true,
+      "schema": {
+       "title": "Circle Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__nearmiss__router__SeatIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Invite V1 Nearmiss Circles  Circle Id  Invites Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Invite",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
+  "/v1/nearmiss/circles/{circle_id}/leave": {
+   "post": {
+    "operationId": "leave_v1_nearmiss_circles__circle_id__leave_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "circle_id",
+      "required": true,
+      "schema": {
+       "title": "Circle Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__nearmiss__router__SeatIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Leave V1 Nearmiss Circles  Circle Id  Leave Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Leave",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
+  "/v1/nearmiss/circles/{circle_id}/respond": {
+   "post": {
+    "operationId": "respond_v1_nearmiss_circles__circle_id__respond_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "circle_id",
+      "required": true,
+      "schema": {
+       "title": "Circle Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__nearmiss__router__RespondIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Respond V1 Nearmiss Circles  Circle Id  Respond Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Respond",
     "tags": [
      "nearmiss"
     ]
@@ -54359,6 +55240,67 @@
     ]
    }
   },
+  "/v1/nearmiss/preview": {
+   "post": {
+    "operationId": "preview_v1_nearmiss_preview_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__nearmiss__router__DraftIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Preview V1 Nearmiss Preview Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Preview",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
   "/v1/nearmiss/reports": {
    "post": {
     "operationId": "file_v1_nearmiss_reports_post",
@@ -54431,6 +55373,30 @@
       "schema": {
        "title": "Group Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -54534,6 +55500,125 @@
     ]
    }
   },
+  "/v1/nearmiss/settings": {
+   "get": {
+    "operationId": "settings_v1_nearmiss_settings_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Settings V1 Nearmiss Settings Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Settings",
+    "tags": [
+     "nearmiss"
+    ]
+   },
+   "put": {
+    "operationId": "set_settings_v1_nearmiss_settings_put",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__nearmiss__router__SettingsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Set Settings V1 Nearmiss Settings Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Settings",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
   "/v1/nearmiss/tests": {
    "get": {
     "operationId": "tests_v1_nearmiss_tests_get",
@@ -54545,6 +55630,30 @@
       "schema": {
        "title": "Group Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -54658,6 +55767,76 @@
      }
     },
     "summary": "Test",
+    "tags": [
+     "nearmiss"
+    ]
+   }
+  },
+  "/v1/nearmiss/tests/{test_id}/report": {
+   "post": {
+    "operationId": "flag_v1_nearmiss_tests__test_id__report_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "test_id",
+      "required": true,
+      "schema": {
+       "title": "Test Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__nearmiss__router__FlagIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Flag V1 Nearmiss Tests  Test Id  Report Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Flag",
     "tags": [
      "nearmiss"
     ]
@@ -69302,9 +70481,181 @@
     ]
    }
   },
+  "/v1/raceradar/admin/stats": {
+   "get": {
+    "operationId": "stats_v1_raceradar_admin_stats_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Stats V1 Raceradar Admin Stats Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stats",
+    "tags": [
+     "raceradar"
+    ]
+   }
+  },
+  "/v1/raceradar/alerts/{alert_id}/dismiss": {
+   "post": {
+    "operationId": "dismiss_v1_raceradar_alerts__alert_id__dismiss_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "alert_id",
+      "required": true,
+      "schema": {
+       "title": "Alert Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DismissIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Dismiss V1 Raceradar Alerts  Alert Id  Dismiss Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dismiss",
+    "tags": [
+     "raceradar"
+    ]
+   }
+  },
+  "/v1/raceradar/config": {
+   "get": {
+    "operationId": "config_v1_raceradar_config_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Config V1 Raceradar Config Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Config",
+    "tags": [
+     "raceradar"
+    ]
+   }
+  },
   "/v1/raceradar/fingerprints/{fingerprint_id}": {
    "delete": {
-    "operationId": "retire_v1_raceradar_fingerprints__fingerprint_id__delete",
+    "operationId": "delete_v1_raceradar_fingerprints__fingerprint_id__delete",
     "parameters": [
      {
       "in": "path",
@@ -69338,7 +70689,7 @@
        "application/json": {
         "schema": {
          "additionalProperties": true,
-         "title": "Response Retire V1 Raceradar Fingerprints  Fingerprint Id  Delete",
+         "title": "Response Delete V1 Raceradar Fingerprints  Fingerprint Id  Delete",
          "type": "object"
         }
        }
@@ -69356,7 +70707,7 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Retire",
+    "summary": "Delete",
     "tags": [
      "raceradar"
     ]
@@ -69373,6 +70724,40 @@
       "schema": {
        "title": "Group Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "dismissed",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Dismissed",
+       "type": "boolean"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 20,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -69555,7 +70940,7 @@
   },
   "/v1/raceradar/groups/{group_id}/overlaps": {
    "get": {
-    "operationId": "overlaps_v1_raceradar_groups__group_id__overlaps_get",
+    "operationId": "matches_v1_raceradar_groups__group_id__overlaps_get",
     "parameters": [
      {
       "in": "path",
@@ -69564,6 +70949,30 @@
       "schema": {
        "title": "Group Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -69592,7 +71001,7 @@
           "additionalProperties": true,
           "type": "object"
          },
-         "title": "Response Overlaps V1 Raceradar Groups  Group Id  Overlaps Get",
+         "title": "Response Matches V1 Raceradar Groups  Group Id  Overlaps Get",
          "type": "array"
         }
        }
@@ -69610,7 +71019,7 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Overlaps",
+    "summary": "Matches",
     "tags": [
      "raceradar"
     ]
@@ -70417,7 +71826,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/FlagIn"
+        "$ref": "#/components/schemas/agora__modules__reputation__router__FlagIn"
        }
       }
      },
@@ -70550,7 +71959,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/FlagIn"
+        "$ref": "#/components/schemas/agora__modules__reputation__router__FlagIn"
        }
       }
      },
@@ -76878,7 +78287,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/TestIn"
+        "$ref": "#/components/schemas/agora__modules__settleit__router__TestIn"
        }
       }
      },
