@@ -23,7 +23,7 @@ function otherText(tool: Record<string, unknown>): string[] {
   return Object.entries(tool).filter(([k]) => k !== "name" && k !== "description").flatMap(([k, v]) => walk(v, k));
 }
 
-function InstallPanel({ v }: { v: SkillVersion }) {
+function InstallPanel({ v, onInstalled }: { v: SkillVersion; onInstalled: () => void }) {
   const places = useApi(() => signedSkills.places(), []);
   const installs = useApi(() => signedSkills.installs(), []);
   const [pick, setPick] = useState("");
@@ -42,7 +42,7 @@ function InstallPanel({ v }: { v: SkillVersion }) {
               {here.length > 0 && <p style={{ margin: 0 }}>In use in {here.map((i) => i.target.name).join(", ")}. <Link href="/signed-skills?tab=installed">Manage</Link></p>}
               {place ? (
                 <form className="stack" aria-label="Install this skill" onSubmit={(e) => { e.preventDefault(); void run(async () => {
-                  await signedSkills.install(v.version_id, place); toast(`${v.name} is now used in ${place.name}`); installs.reload();
+                  await signedSkills.install(v.version_id, place); toast(`${v.name} is now used in ${place.name}`); installs.reload(); onInstalled();
                 }); }}>
                   <div className="field"><label htmlFor="inst-place">Where</label>
                     <Select id="inst-place" value={key(place)} onChange={setPick} options={free.map((p) => ({ value: key(p), label: p.kind === "agent" ? `${p.name}, your assistant` : p.name }))} /></div>
@@ -93,7 +93,7 @@ function Body({ v, onChange, reload }: { v: SkillVersion; onChange: (v: SkillVer
       {live && !v.verification.ok && <p role="alert" className="alert alert-error">{v.verification.why} It cannot be installed right now.</p>}
       {newer && <p className="notice"><Link href={skillHref(newer.version_id)}>Version {newer.version}</Link> is newer.{newer.changes && ` What changed: ${newer.changes}`}</p>}
       {v.mine && v.status === "draft" && <PublishSteps v={v} k={key.data} onChange={onChange} />}
-      {live && v.verification.ok && <InstallPanel v={v} />}
+      {live && v.verification.ok && <InstallPanel v={v} onInstalled={reload} />}
       {v.content && (
         <section className="card stack" aria-labelledby="text-h">
           <h2 id="text-h">What it tells the assistant</h2>

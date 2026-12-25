@@ -34,7 +34,8 @@ A signature shows who vouches for a text. It is not a safety guarantee.
 - **Publishing**: author signature + all tests passed + clean text check => Agora countersigns, status `published`.
   Unpublished versions exist for their author only. Changing a published skill means a new version.
 - **Installing** (`installs.py`): into a group (its admins) or onto one's own assistant; one version per skill per place,
-  at most 10 skills per place. Updates are never automatic. People in charge are notified about new versions and
+  at most 10 skills per place. AI study rooms are not a place: they use each owner's own assistant.
+  Updates are never automatic. People in charge are notified about new versions and
   withdrawals. A suspended author's skills pause.
 - **Withdrawing** (`revocations.py`): by the author, by an admin (audited), after a stolen key, or when the author leaves.
   The text of a withdrawn version is shown to its author only. The list of withdrawn versions is available signed.

@@ -86,6 +86,15 @@ describe("one skill", () => {
     expect(mockSignedSkills().puts).toHaveLength(2);
   });
 
+  it("reads the version again after an install, so its count of places is current", async () => {
+    const user = userEvent.setup();
+    const get = vi.spyOn(signedSkills, "get");
+    show(<SkillDetail id="sk_1" />);
+    await user.click(await screen.findByRole("button", { name: "Install" }));
+    await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
+    get.mockRestore();
+  });
+
   it("says so when the text was changed", async () => {
     mockSignedSkills().rows[0]!.content = { ...mockSignedSkills().rows[0]!.content, instructions: "Something else." };
     const user = userEvent.setup();
