@@ -71,7 +71,6 @@ def test_single_payer_gone_plan_can_be_cancelled(client, db, lab):
     groups.remove_member(db, g.id, b.id)
     db.commit()
     assert splits.open_period(db, plan, THIS) == 0
-    db.commit()  # as the worker does: the plan's row lock (Postgres) ends with its transaction
     assert call(client, "DELETE", f"/plans/{plan.id}", a).json() == {"status": "deactivated"}
     row = call(client, "GET", f"/groups/{g.id}/plans", a).json()[0]
     assert row["status"] == "cancelled" and row["next_charge_date"] is None
@@ -269,7 +268,7 @@ def test_vote_titles_say_what_changes(client, db, lab, monkeypatch):
     assert call(client, "PATCH", f"/plans/{plan.id}", a, json={"active": False}).status_code == 202
     assert call(client, "DELETE", f"/plans/{plan.id}", a).status_code == 202
     titles = {p.title for p in db.query(GovProposal)}
-    assert titles == {'New split plan "Monthly contribution": 30.00 EUR a month, split equally', 'Pause the split plan "Monthly contribution"',
+    assert titles == {"New split plan \"Monthly contribution\": 30.00 EUR a month, split equally", 'Pause the split plan "Monthly contribution"',
                       'Cancel the split plan "Monthly contribution"'}
     db.expire_all()
     assert db.get(SplitPlan, plan.id).active
