@@ -10,6 +10,7 @@
 //
 // AGORA_LIVE_WEB_SHOTS: where screenshots go (360 and 1280 px wide). A page error, a console error, a 5xx, or a 4xx
 // that the step did not announce fails the step. The exit code is the number of failed steps.
+// AGORA_STORY_ONLY=rosetta|makingof|folklore walks one of them (scripts/feature_alone.sh).
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 
@@ -68,7 +69,9 @@ async function api(key, method, path, body) {
   const r = await fetch(`${API}/v1${path}`, { method, headers: { Authorization: `Bearer ${people[key].token}`, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   return { status: r.status, body: await r.json().catch(() => null) };
 }
+const ONLY = env.AGORA_STORY_ONLY;  // rosetta, makingof or folklore: walk one of the three
 async function step(name, fn, expect = []) {
+  if (ONLY && !name.startsWith(`${ONLY}:`)) return;
   trouble = [];
   allowed = expect;
   try {

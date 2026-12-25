@@ -32,7 +32,8 @@ LAB_ALUMNI = ("dee", "eve", "fay")  # each once wrote a paper with the same made
 OPEN_PROFILE = {f: "public" for f in ("bio", "fields", "methods", "topics")}
 SHOWS_ALL = ("cy", "eve")
 CONNECTED = [("ada", "bea"), ("ada", "cy"), ("bea", "cy"), ("ada", "eve")]
-AGEABLE = ("users", "raceradar_fingerprints", "nearmiss_reports", "labrefs_invites", "labrefs_threads")
+AGEABLE = ("users", "raceradar_fingerprints", "nearmiss_reports", "labrefs_invites", "labrefs_threads",
+           "anomaly_entries", "outsideear_requests", "outsideear_offers", "outsideear_conversations", "outsideear_messages")
 
 
 def orcid_id(n: int) -> str:
