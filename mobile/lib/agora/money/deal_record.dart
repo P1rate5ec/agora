@@ -60,3 +60,21 @@ class _HistoryPartState extends State<HistoryPart> {
     ]);
   }
 }
+
+/// Agora's fee lines: of one deal, or (on the list of deals) of everything the member has sold.
+class FeeLines extends StatelessWidget {
+  const FeeLines(this.lines, {super.key, required this.lead, this.named = false});
+
+  final List<FeeLine> lines;
+  final String lead;
+
+  /// Name the deal on each line.
+  final bool named;
+
+  @override
+  Widget build(BuildContext context) => MoneySection(title: "Agora's fee", glyph: 'pay', lead: lead, children: [
+    for (final f in lines) AmountLine(named ? f.dealTitle : 'Fee', moneyText(f.amount, f.currency), detail: [
+      feeStates[f.status] ?? f.status, dateWords(f.at), if (f.invoice case final String n) 'invoice $n',
+    ].where((s) => s.isNotEmpty).join(' · ')),
+  ]);
+}

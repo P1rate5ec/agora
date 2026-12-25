@@ -41,6 +41,12 @@ extension type Idea(Json j) {
   List<String> get fields => strList(j['fields']);
   IdeaScores get scores => IdeaScores(obj(j['scores']));
   String get status => str(j['status']);
+
+  /// Only its owner knows of it: not posted on the market yet.
+  bool get private => status == 'private';
+
+  /// The server's note about patents, on the idea's own page.
+  String? get publicWarning => strOrNull(j['public_warning']);
   IdeaTerms? get terms => j['terms'] is Map ? IdeaTerms(obj(j['terms'])) : null;
   String get ownerId => str(j['owner_id']);
   DateTime? get createdAt => date(j['created_at']);
@@ -105,18 +111,27 @@ class IdeaMarketApi {
   Future<String?> leakCheck(String public, String fullText) async =>
     strOrNull(obj(await http.post('$_v/leak-check', body: {'public': public, 'full_text': fullText}))['copied']);
 
+  /// Private unless [publish]; publishing needs [acknowledgeDisclosure]: the patent note was read and ticked.
   Future<Idea> create({required String title, required String teaser, required String fullText,
-      required List<String> fields, required Json terms, bool confirmOverlap = false}) async =>
+      required List<String> fields, required Json terms, bool confirmOverlap = false, bool publish = false,
+      bool acknowledgeDisclosure = false}) async =>
     Idea(obj(await http.post('$_v/ideas', body: {'title': title, 'teaser': teaser, 'full_text': fullText,
-      'fields': fields, 'terms': terms, if (confirmOverlap) 'confirm_public_overlap': true})));
+      'fields': fields, 'terms': terms, if (confirmOverlap) 'confirm_public_overlap': true,
+      if (publish) 'publish': true, if (acknowledgeDisclosure) 'acknowledge_disclosure': true})));
 
   /// The sealed text never changes.
   Future<Idea> edit(String id, {required String title, required String teaser, required List<String> fields,
-      required Json terms, bool confirmOverlap = false}) async =>
+      required Json terms, bool confirmOverlap = false, bool acknowledgeDisclosure = false}) async =>
     Idea(obj(await http.patch(_idea(id), body: {'title': title, 'teaser': teaser, 'fields': fields, 'terms': terms,
-      if (confirmOverlap) 'confirm_public_overlap': true})));
+      if (confirmOverlap) 'confirm_public_overlap': true,
+      if (acknowledgeDisclosure) 'acknowledge_disclosure': true})));
   Future<void> withdraw(String id) => http.post('${_idea(id)}/withdraw');
-  Future<void> reopen(String id) => http.post('${_idea(id)}/reopen');
+  Future<void> publish(String id, {required bool acknowledgeDisclosure}) =>
+    http.post('${_idea(id)}/publish', body: {'acknowledge_disclosure': acknowledgeDisclosure});
+
+  /// Back on the market; after a withdrawal it becomes public again and needs [acknowledgeDisclosure].
+  Future<void> reopen(String id, {bool acknowledgeDisclosure = false}) =>
+    http.post('${_idea(id)}/reopen', body: acknowledgeDisclosure ? {'acknowledge_disclosure': true} : null);
   Future<void> report(String id, String reason, String details) =>
     http.post('${_idea(id)}/report', body: {'reason': reason, 'details': details});
   Future<void> findSimilar(String id) => http.post('${_idea(id)}/prior-art');

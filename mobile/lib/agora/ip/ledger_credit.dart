@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/empty_note.dart';
 import '../api/json_http.dart';
 import '../widgets/loader.dart';
 import 'api.dart';
@@ -41,8 +42,8 @@ class _CreditTabState extends State<CreditTab> {
         final unconfirmed = integer(c?['unconfirmed']), disputed = integer(c?['disputed']);
         final roles = _roles ??= {...strList(obj(mapping['mapping'])[_mapKind])};
         return Body([
-          if (subjects.isEmpty) padded(const Text('No credit to show yet. Log work first: the statement for your paper is '
-            'made from it.'))
+          if (subjects.isEmpty) const EmptyNote(glyph: 'ledger', title: 'No credit to show yet',
+            text: 'Log work first: the statement for your paper is made from it.')
           else PickTile(label: 'Project or paper', value: subject,
             options: {for (final s in subjects) str(s['subject_id']): str(s['label'])},
             onChanged: (v) => setState(() => _picked = v)),

@@ -156,16 +156,16 @@ void main() {
       await show(tester, fake, screen);
       expect(find.textContaining(words), findsOneWidget, reason: path);
     }
-    await empty('/v1/tickles', {'items': <Object>[]}, const TicklesScreen(), 'No tickles yet.');
+    await empty('/v1/tickles', {'items': <Object>[]}, const TicklesScreen(), 'No tickles yet');
     await empty('/v1/groups', <Object>[], const NewTickleScreen(), 'belongs to a group');
-    await empty('/v1/settleit/disputes', <Object>[], const SettleListScreen(), 'Nothing to settle yet.');
+    await empty('/v1/settleit/disputes', <Object>[], const SettleListScreen(), 'Nothing to settle yet');
     await empty('/v1/settleit/disputes/d1/lab-candidates', <Object>[], const RunnerSearchScreen(disputeId: 'd1'),
       'Nobody independent was found');
-    await empty('/v1/surveys/available', <Object>[], const SurveysScreen(), 'No surveys for you right now.');
+    await empty('/v1/surveys/available', <Object>[], const SurveysScreen(), 'No surveys for you right now');
     await empty('/v1/surveys/answered', <Object>[], const SurveysScreen(initialTab: 1), 'not answered any surveys');
     await empty('/v1/surveys/mine', <Object>[], const SurveysScreen(initialTab: 2), 'not made a poll yet');
-    await empty('/v1/business/directory', <Object>[], const BusinessScreen(), 'No organisations match.');
-    await empty('/v1/business/briefs', <Object>[], const BusinessScreen(initialTab: 1), 'No open briefs right now.');
+    await empty('/v1/business/directory', <Object>[], const BusinessScreen(), 'No organisations match');
+    await empty('/v1/business/briefs', <Object>[], const BusinessScreen(initialTab: 1), 'No open briefs right now');
     await empty('/v1/business/me', <String, Object?>{}, const BusinessScreen(initialTab: 2), 'No intro requests.');
   });
 

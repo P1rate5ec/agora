@@ -5,6 +5,7 @@ library;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../widgets/empty_note.dart';
 import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/parts.dart';
@@ -33,8 +34,6 @@ class SurveysScreen extends StatelessWidget {
       body: const TabBarView(children: [_AnswerTab(), _AnsweredTab(), _MineTab()]))));
 }
 
-Widget _empty(String text) => Padding(padding: const EdgeInsets.all(24), child: Text(text, textAlign: TextAlign.center));
-
 class _AnswerTab extends StatefulWidget {
   const _AnswerTab();
 
@@ -60,7 +59,7 @@ class _AnswerTabState extends State<_AnswerTab> with Busy<_AnswerTab> {
               'Polls in your own groups always show here.')),
           if (prefs.optedIn) SwitchListTile(contentPadding: EdgeInsets.zero, value: prefs.showSponsored,
             title: const Text('Include sponsored surveys'), onChanged: busy ? null : (v) => save(sponsored: v)),
-          if (list.isEmpty) _empty('No surveys for you right now.'),
+          if (list.isEmpty) const EmptyNote(glyph: 'vote', title: 'No surveys for you right now'),
           for (final s in list) OpenRow(title: s.title,
             lines: ['By ${s.by} · ${s.questionCount} question${s.questionCount == 1 ? '' : 's'}'
               '${s.closesAt == null ? '' : ' · closes ${dayText(s.closesAt)}'}'],
@@ -81,7 +80,7 @@ class _AnsweredTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = surveysApi(context);
     return LoadList<List<Survey>>(load: api.answered, builder: (context, list, reload) => [
-      if (list.isEmpty) _empty('You have not answered any surveys yet.'),
+      if (list.isEmpty) const EmptyNote(glyph: 'vote', title: 'You have not answered any surveys yet'),
       for (final s in list) Box(children: [
         Text(s.title, style: Theme.of(context).textTheme.titleSmall),
         Muted('By ${s.by}${s.closesAt == null ? '' : ' · ${s.canWithdraw ? 'closes' : 'closed'} '
@@ -115,7 +114,7 @@ class _MineTab extends StatelessWidget {
       })]),
       const Muted('Polls in your groups are free.'),
       const Muted(surveysOnTheWeb),
-      if (list.isEmpty) _empty('You have not made a poll yet.'),
+      if (list.isEmpty) const EmptyNote(glyph: 'vote', title: 'You have not made a poll yet'),
       for (final s in list) OpenRow(title: s.title.isEmpty ? 'Untitled draft' : s.title,
         lines: ['${s.isPoll ? 'Group poll' : 'Agora-wide survey'} · ${s.questionCount} question'
           '${s.questionCount == 1 ? '' : 's'}'],

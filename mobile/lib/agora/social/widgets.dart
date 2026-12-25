@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../services.dart';
+import '../widgets/empty_note.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
@@ -22,8 +23,8 @@ class ModuleGate extends StatelessWidget {
   Widget build(BuildContext context) {
     final on = AgoraScope.of(context).launchFeatures;
     return ListenableBuilder(listenable: on, builder: (context, _) => on.isOn(feature) ? child
-      : Scaffold(appBar: AppBar(title: Text(title)), body: const Center(child: Padding(padding: EdgeInsets.all(24),
-          child: Text("This isn't available yet.", textAlign: TextAlign.center)))));
+      : Scaffold(appBar: AppBar(title: Text(title)), body: const Center(child: Padding(padding: EdgeInsets.all(32),
+          child: Text(unavailableText, textAlign: TextAlign.center)))));
   }
 }
 

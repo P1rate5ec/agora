@@ -27,7 +27,7 @@ class ContributorsField extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
     const SectionTitle('Who worked on it (optional)'),
-    for (final r in value) Padding(key: ObjectKey(r), padding: const EdgeInsets.symmetric(horizontal: 16), child: Row(children: [
+    for (final r in value) Padding(key: ObjectKey(r), padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), child: Row(children: [
       Expanded(child: TextFormField(initialValue: r.roles, maxLength: 300, onChanged: (v) => r.roles = v,
         decoration: InputDecoration(labelText: '${r.id != null && r.id == meId ? 'You' : r.name}: what they did',
           hintText: 'for example: data, analysis', counterText: ''))),
@@ -256,6 +256,7 @@ class _NewVersionScreenState extends State<NewVersionScreen> {
 
   @override
   void dispose() {
+    _file?.file.discard();
     _note.dispose();
     super.dispose();
   }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/json_http.dart';
 import '../features/launch_features.dart';
+import '../ip/widgets.dart' show PublishWarning;
 import '../services.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
@@ -71,14 +72,14 @@ class _IdeaPage extends StatelessWidget {
           MoneySection(title: i.mine ? 'Your terms' : 'The originator asks for', glyph: 'promise', children: [
             TermsList(i.terms),
             const Quiet('Both sides can suggest changes before signing. There is no equity.')]),
-          if (i.mine && i.matching) ...[
+          if (i.mine && i.matching && !i.private) ...[
             const SectionTitle('Builders'),
             if (data.matches.isEmpty) const HelpText('Nobody has offered yet. You get a notification when someone does.'),
             for (final m in data.matches) MatchRow(m, names: names, reload: reload, onIdeaPage: true),
             if (i.status == 'sealed') _Invite(i.id, api: api, names: names, reload: reload),
           ],
-          ScoresPart(i, notes: data.notes, api: api, reload: reload),
-          _Similar(i, api: api, reload: reload),
+          if (!i.private) ScoresPart(i, notes: data.notes, api: api, reload: reload),
+          if (!i.private) _Similar(i, api: api, reload: reload),
           if (!i.mine) MoneySection(children: [Buttons([TextButton(child: const Text('Report this idea'),
             onPressed: () => reportWith(context, (r, d) => api.report(i.id, r, d)))])]),
           const HelpText(legalNotice),
@@ -101,7 +102,17 @@ class _Manage extends StatelessWidget {
         await reload();
       }
     }
+    /// Anything that makes the public part visible shows the note about patents and waits for the tick.
+    Future<void> goPublic(String title, Future<void> Function() run) async {
+      var read = false;
+      if (await askFirst(context, title: title, yes: 'Make it public', ready: () => read, body: (_, set) => [
+          PublishWarning(warning: i.publicWarning ?? publicWarning, understood: read,
+            onChanged: (v) => set(() => read = v))], run: run)) {
+        await reload();
+      }
+    }
     return MoneySection(title: 'Your idea', glyph: 'imagine', lead: switch (i.status) {
+      'private' => 'Only you can see this. Post it when you want scores or a builder.',
       'sealed' => 'Members can read the teaser, score it and offer to build it.',
       'matched' => 'You have a builder. The idea takes no new offers.',
       _ => 'Only you, and builders who already signed, can see it.' }, children: [Buttons([
@@ -112,10 +123,11 @@ class _Manage extends StatelessWidget {
         if (i.status == 'matched') OutlinedButton(child: const Text('Look for another builder'), onPressed: () => ask(
           'Look for another builder?', 'Open it again', 'Your signed agreement stays as it is. Others can offer to build '
             'the idea too.', () => api.reopen(i.id))),
-        if (i.status == 'withdrawn') RunButton(label: 'Put it back on the market', run: () async {
-          await api.reopen(i.id);
-          await reload();
-        }) else TextButton(child: const Text('Withdraw'), onPressed: () => ask('Withdraw this idea?',
+        if (i.private) FilledButton(child: const Text('Post it on the market'), onPressed: () => goPublic(
+          'Post it on the market?', () => api.publish(i.id, acknowledgeDisclosure: true))),
+        if (i.status == 'withdrawn') FilledButton(child: const Text('Put it back on the market'), onPressed: () => goPublic(
+          'Put it back on the market?', () => api.reopen(i.id, acknowledgeDisclosure: true))),
+        if (i.status != 'withdrawn' && !i.private) TextButton(child: const Text('Withdraw'), onPressed: () => ask('Withdraw this idea?',
           'Withdraw the idea', 'It disappears for everyone else and unsigned matches end. A builder who has signed can '
             'still read it.', () => api.withdraw(i.id), danger: true)),
       ])]);
