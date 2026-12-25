@@ -208,6 +208,23 @@
     "title": "AgoraFeedbackIn",
     "type": "object"
    },
+   "AgreeIn": {
+    "properties": {
+     "acknowledge_disclosure": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Acknowledge Disclosure"
+     }
+    },
+    "title": "AgreeIn",
+    "type": "object"
+   },
    "AgreementIn": {
     "properties": {
      "authorship_order": {
@@ -2880,6 +2897,37 @@
     "title": "ExternalIn",
     "type": "object"
    },
+   "FeeIn": {
+    "properties": {
+     "invoice_ref": {
+      "default": "",
+      "maxLength": 64,
+      "title": "Invoice Ref",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Note",
+      "type": "string"
+     },
+     "status": {
+      "enum": [
+       "invoiced",
+       "paid",
+       "waived",
+       "settled"
+      ],
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "status"
+    ],
+    "title": "FeeIn",
+    "type": "object"
+   },
    "FindingIn": {
     "properties": {
      "body": {
@@ -3405,6 +3453,11 @@
    },
    "IdeaIn": {
     "properties": {
+     "acknowledge_disclosure": {
+      "default": false,
+      "title": "Acknowledge Disclosure",
+      "type": "boolean"
+     },
      "confirm_public_overlap": {
       "default": false,
       "title": "Confirm Public Overlap",
@@ -3424,6 +3477,11 @@
       "minLength": 20,
       "title": "Full Text",
       "type": "string"
+     },
+     "publish": {
+      "default": false,
+      "title": "Publish",
+      "type": "boolean"
      },
      "teaser": {
       "maxLength": 1000,
@@ -3460,6 +3518,11 @@
    },
    "IdeaPatch": {
     "properties": {
+     "acknowledge_disclosure": {
+      "default": false,
+      "title": "Acknowledge Disclosure",
+      "type": "boolean"
+     },
      "confirm_public_overlap": {
       "default": false,
       "title": "Confirm Public Overlap",
@@ -5941,17 +6004,6 @@
     "title": "PubkeyIn",
     "type": "object"
    },
-   "PublishIn": {
-    "properties": {
-     "published": {
-      "default": true,
-      "title": "Published",
-      "type": "boolean"
-     }
-    },
-    "title": "PublishIn",
-    "type": "object"
-   },
    "PurchaseIn": {
     "properties": {
      "revision": {
@@ -6088,6 +6140,17 @@
    },
    "RecordPatch": {
     "properties": {
+     "acknowledge_disclosure": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Acknowledge Disclosure"
+     },
      "contributors": {
       "anyOf": [
        {
@@ -9831,6 +9894,17 @@
     "title": "NoteIn",
     "type": "object"
    },
+   "agora__modules__frontdesk__router__PublishIn": {
+    "properties": {
+     "published": {
+      "default": true,
+      "title": "Published",
+      "type": "boolean"
+     }
+    },
+    "title": "PublishIn",
+    "type": "object"
+   },
    "agora__modules__frontdesk__router__ReportIn": {
     "properties": {
      "details": {
@@ -10717,6 +10791,17 @@
     "title": "OverlapIn",
     "type": "object"
    },
+   "agora__modules__ideamarket__router__PublishIn": {
+    "properties": {
+     "acknowledge_disclosure": {
+      "default": false,
+      "title": "Acknowledge Disclosure",
+      "type": "boolean"
+     }
+    },
+    "title": "PublishIn",
+    "type": "object"
+   },
    "agora__modules__ideamarket__router__ReportIn": {
     "properties": {
      "details": {
@@ -11094,6 +11179,17 @@
    },
    "agora__modules__ipregistry__title_routes__TermsIn": {
     "properties": {
+     "acknowledge_disclosure": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Acknowledge Disclosure"
+     },
      "custom_text": {
       "anyOf": [
        {
@@ -14154,6 +14250,21 @@
     "title": "LabIn",
     "type": "object"
    },
+   "agora__modules__settleit__router__ReportIn": {
+    "properties": {
+     "details": {
+      "maxLength": 500,
+      "minLength": 3,
+      "title": "Details",
+      "type": "string"
+     }
+    },
+    "required": [
+     "details"
+    ],
+    "title": "ReportIn",
+    "type": "object"
+   },
    "agora__modules__settleit__router__ResultIn": {
     "properties": {
      "data_sha256": {
@@ -14195,6 +14306,18 @@
    },
    "agora__modules__settleit__router__SignIn": {
     "properties": {
+     "agreement": {
+      "anyOf": [
+       {
+        "maxLength": 512,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Agreement"
+     },
      "version": {
       "title": "Version",
       "type": "integer"
@@ -14204,6 +14327,29 @@
      "version"
     ],
     "title": "SignIn",
+    "type": "object"
+   },
+   "agora__modules__settleit__router__StaffIn": {
+    "properties": {
+     "action": {
+      "enum": [
+       "take_down",
+       "keep"
+      ],
+      "title": "Action",
+      "type": "string"
+     },
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "action"
+    ],
+    "title": "StaffIn",
     "type": "object"
    },
    "agora__modules__settleit__router__VerdictIn": {
@@ -14400,6 +14546,21 @@
      }
     },
     "title": "PrefsIn",
+    "type": "object"
+   },
+   "agora__modules__surveys__router__PublishIn": {
+    "properties": {
+     "pay": {
+      "default": "wallet",
+      "enum": [
+       "card",
+       "wallet"
+      ],
+      "title": "Pay",
+      "type": "string"
+     }
+    },
+    "title": "PublishIn",
     "type": "object"
    },
    "agora__modules__surveys__router__ReportIn": {
@@ -14696,6 +14857,37 @@
     "title": "ReportIn",
     "type": "object"
    },
+   "agora__modules__tickles__router__StaffIn": {
+    "properties": {
+     "reason": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Reason",
+      "type": "string"
+     },
+     "target": {
+      "enum": [
+       "tickle",
+       "proposal",
+       "canon",
+       "evidence"
+      ],
+      "title": "Target",
+      "type": "string"
+     },
+     "target_id": {
+      "maxLength": 128,
+      "title": "Target Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "target",
+     "target_id"
+    ],
+    "title": "StaffIn",
+    "type": "object"
+   },
    "agora__modules__tickles__router__VerdictIn": {
     "properties": {
      "verdict": {
@@ -14715,6 +14907,18 @@
    },
    "agora__modules__tickles__router__VoteIn": {
     "properties": {
+     "version": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     },
      "vote": {
       "enum": [
        "yes",
@@ -32409,6 +32613,58 @@
     ]
    }
   },
+  "/v1/escrow/fees": {
+   "get": {
+    "description": "Seller: Agora's fees on the caller's own accepted card deals: totals per currency and state, and every line.",
+    "operationId": "my_fees_v1_escrow_fees_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response My Fees V1 Escrow Fees Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Fees",
+    "tags": [
+     "escrow"
+    ]
+   }
+  },
   "/v1/escrow/options": {
    "get": {
     "description": "What a new deal can use here: currencies, fee, limits, defaults.",
@@ -32517,6 +32773,146 @@
      }
     },
     "summary": "Staff Dispute",
+    "tags": [
+     "escrow"
+    ]
+   }
+  },
+  "/v1/escrow/staff/fees": {
+   "get": {
+    "description": "Admins: Agora's fees on card deals: totals per currency and state, and the lines (oldest first).",
+    "operationId": "staff_fees_v1_escrow_staff_fees_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "status",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 16,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Status"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Fees V1 Escrow Staff Fees Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Fees",
+    "tags": [
+     "escrow"
+    ]
+   }
+  },
+  "/v1/escrow/staff/fees/{fee_id}": {
+   "post": {
+    "description": "Admins: record what happened to one fee outside Agora: invoiced (with the invoice number), paid, waived.",
+    "operationId": "staff_fee_v1_escrow_staff_fees__fee_id__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "fee_id",
+      "required": true,
+      "schema": {
+       "title": "Fee Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FeeIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Staff Fee V1 Escrow Staff Fees  Fee Id  Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Fee",
     "tags": [
      "escrow"
     ]
@@ -37652,7 +38048,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/PublishIn"
+        "$ref": "#/components/schemas/agora__modules__frontdesk__router__PublishIn"
        }
       }
      },
@@ -46619,9 +47015,80 @@
     ]
    }
   },
+  "/v1/ideamarket/ideas/{idea_id}/publish": {
+   "post": {
+    "description": "Owner: show the public part (never the sealed text) to everyone.",
+    "operationId": "publish_v1_ideamarket_ideas__idea_id__publish_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "idea_id",
+      "required": true,
+      "schema": {
+       "title": "Idea Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__ideamarket__router__PublishIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Publish V1 Ideamarket Ideas  Idea Id  Publish Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Publish",
+    "tags": [
+     "ideamarket"
+    ]
+   }
+  },
   "/v1/ideamarket/ideas/{idea_id}/reopen": {
    "post": {
-    "description": "Owner: back on the market after a withdrawal or a match.",
+    "description": "Owner: back on the market after a withdrawal (public again: needs the acknowledgement) or a match.",
     "operationId": "reopen_v1_ideamarket_ideas__idea_id__reopen_post",
     "parameters": [
      {
@@ -46650,6 +47117,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/agora__modules__ideamarket__router__PublishIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {
@@ -49098,6 +49582,7 @@
   },
   "/v1/ipregistry/changes/{change_id}/agree": {
    "post": {
+    "description": "Saying yes to making a title public needs the same acknowledgement as publishing it.",
     "operationId": "agree_v1_ipregistry_changes__change_id__agree_post",
     "parameters": [
      {
@@ -49126,6 +49611,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/AgreeIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {
@@ -51384,6 +51886,7 @@
   },
   "/v1/ipregistry/titles/{title_id}/terms": {
    "get": {
+    "description": "Everyone on or near the title sees all versions; others only what is in force (older text may be from before\nthe title was public).",
     "operationId": "terms_history_v1_ipregistry_titles__title_id__terms_get",
     "parameters": [
      {
@@ -55582,6 +56085,7 @@
   },
   "/v1/lookthenpay/purchases/{purchase_id}/fund": {
    "post": {
+    "description": "Buyer: sign and pay on the website. Asked again while the payment is open, it answers with the same page.",
     "operationId": "fund_v1_lookthenpay_purchases__purchase_id__fund_post",
     "parameters": [
      {
@@ -55591,6 +56095,22 @@
       "schema": {
        "title": "Purchase Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-agora-client",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Agora-Client"
       }
      },
      {
@@ -69202,6 +69722,23 @@
      },
      {
       "in": "header",
+      "name": "x-agora-client",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 40,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Agora-Client"
+      }
+     },
+     {
+      "in": "header",
       "name": "authorization",
       "required": false,
       "schema": {
@@ -70282,6 +70819,23 @@
       "schema": {
        "title": "Wallet Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-agora-client",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 40,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Agora-Client"
       }
      },
      {
@@ -82841,7 +83395,7 @@
   },
   "/v1/seal/verify-bundle": {
    "post": {
-    "description": "Checks a proof file against Agora's published keys and says whether its entry is in Agora's chain.",
+    "description": "Checks a proof file against Agora's published keys and says whether its entry is in Agora's chain. `ok` needs one\nof the two: a file that only fits together could have been made, and dated, by anybody.",
     "operationId": "verify_bundle_route_v1_seal_verify_bundle_post",
     "parameters": [
      {
@@ -86830,6 +87384,131 @@
     ]
    }
   },
+  "/v1/settleit/moderation/reported": {
+   "get": {
+    "description": "Staff: published records that readers reported, with the words in them; never who reported.",
+    "operationId": "reported_v1_settleit_moderation_reported_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Reported V1 Settleit Moderation Reported Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reported",
+    "tags": [
+     "settleit"
+    ]
+   }
+  },
+  "/v1/settleit/moderation/{did}": {
+   "post": {
+    "operationId": "moderate_v1_settleit_moderation__did__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "did",
+      "required": true,
+      "schema": {
+       "title": "Did",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__settleit__router__StaffIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Moderate V1 Settleit Moderation  Did  Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Moderate",
+    "tags": [
+     "settleit"
+    ]
+   }
+  },
   "/v1/settleit/public/{did}": {
    "get": {
     "operationId": "public_v1_settleit_public__did__get",
@@ -86885,6 +87564,76 @@
      }
     },
     "summary": "Public",
+    "tags": [
+     "settleit"
+    ]
+   }
+  },
+  "/v1/settleit/reports/{did}": {
+   "post": {
+    "operationId": "report_v1_settleit_reports__did__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "did",
+      "required": true,
+      "schema": {
+       "title": "Did",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__settleit__router__ReportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "201": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Report V1 Settleit Reports  Did  Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Report",
     "tags": [
      "settleit"
     ]
@@ -90849,6 +91598,7 @@
   },
   "/v1/surveys/{survey_id}/publish": {
    "post": {
+    "description": "402 with the payment page while the price is not paid. By card the survey goes live by itself once it is.",
     "operationId": "publish_v1_surveys__survey_id__publish_post",
     "parameters": [
      {
@@ -90858,6 +91608,23 @@
       "schema": {
        "title": "Survey Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "x-agora-client",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 40,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "X-Agora-Client"
       }
      },
      {
@@ -90877,6 +91644,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/agora__modules__surveys__router__PublishIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {
@@ -92213,6 +92997,113 @@
     ]
    }
   },
+  "/v1/tickles/moderation/keep": {
+   "post": {
+    "operationId": "staff_keep_v1_tickles_moderation_keep_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__tickles__router__StaffIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Keep",
+    "tags": [
+     "tickles"
+    ]
+   }
+  },
+  "/v1/tickles/moderation/queue": {
+   "get": {
+    "description": "Staff: what members reported, with the reported words only; never who reported or the rest of a private tickle.",
+    "operationId": "staff_queue_v1_tickles_moderation_queue_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response Staff Queue V1 Tickles Moderation Queue Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Staff Queue",
+    "tags": [
+     "tickles"
+    ]
+   }
+  },
   "/v1/tickles/moderation/remove": {
    "post": {
     "operationId": "staff_remove_v1_tickles_moderation_remove_post",
@@ -92238,7 +93129,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/RemoveIn"
+        "$ref": "#/components/schemas/agora__modules__tickles__router__StaffIn"
        }
       }
      },
@@ -92752,6 +93643,89 @@
      }
     },
     "summary": "Edit Tickle",
+    "tags": [
+     "tickles"
+    ]
+   }
+  },
+  "/v1/tickles/{tickle_id}/canon": {
+   "get": {
+    "operationId": "canon_page_v1_tickles__tickle_id__canon_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "tickle_id",
+      "required": true,
+      "schema": {
+       "title": "Tickle Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "after",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "After",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 100,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Canon Page V1 Tickles  Tickle Id  Canon Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Canon Page",
     "tags": [
      "tickles"
     ]
