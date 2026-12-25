@@ -101,7 +101,8 @@ def _propose(db: Session, lp: graph.Loop, run_key: str, now: datetime) -> str | 
         db.add(FLLeg(loop_id=loop.id, giver_id=e.giver, receiver_id=e.receiver, offer_id=e.offer, need_id=e.need))
     db.flush()
     days = PROPOSAL_TTL_DAYS
-    until = (aware(loop.created_at) + timedelta(days=days)).strftime("%d %b")
+    end = aware(loop.created_at) + timedelta(days=days)
+    until = f"{end.day} {end:%B}"
     loops.tell(db, lp.users, "proposed", "A favor loop is proposed for you",
                f"Answer by {until}. Nothing happens unless everyone accepts.", loop.id)
     events.publish(db, "favorloops.proposed", {"loop_id": loop.id, "size": loop.size})

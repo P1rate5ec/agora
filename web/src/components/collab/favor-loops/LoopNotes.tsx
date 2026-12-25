@@ -13,6 +13,8 @@ export function LoopNotes({ loopId, open }: { loopId: string; open: boolean }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // A loop that is over takes no new notes: with none written there is nothing to show.
+  if (!open && notes.data?.length === 0) return null;
   return (
     <div className="stack">
       <h3>Notes to each other</h3>

@@ -62,7 +62,7 @@ function Step({ leg, loop, run, busy }: { leg: Leg; loop: Loop; run: Run; busy: 
             onConfirm={() => run(() => favorApi.confirm(leg.id, "failed", ""))} />
         </div>
       )}
-      {leg.you_get && leg.assist_id && <p className="small flush">Your thank-you was sent. <Link href="/reputation">Assists</Link></p>}
+      {leg.you_get && leg.assist_id && <p className="small flush">Your thank-you was sent. <Link href="/assists">See your thank-yous</Link></p>}
       {leg.you_get && leg.assist_missing && (
         <div className="stack">
           <p className="small flush">The favour is confirmed, but the thank-you was not recorded: {leg.assist_missing}.</p>

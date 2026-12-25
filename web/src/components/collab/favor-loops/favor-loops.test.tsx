@@ -58,6 +58,7 @@ describe("Favor Loops: loops", () => {
     await within(on).findByText("Confirmed");
     expect(confirm).toHaveBeenCalledWith("lg_5", "done", expect.stringContaining("thanks"));
     expect(within(on).getByText(/Your thank-you was sent/)).toBeInTheDocument();
+    expect(within(on).getByRole("link", { name: "See your thank-yous" })).toHaveAttribute("href", "/assists");
 
     expect(await within(on).findByText("Thursday after lunch works for me.")).toBeInTheDocument();
     await user.type(within(on).getByLabelText("Write a note"), "See you then");
@@ -74,6 +75,16 @@ describe("Favor Loops: loops", () => {
     expect(leave).not.toHaveBeenCalled();
     await user.click(within(on).getByRole("button", { name: "Yes, step out" }));
     expect(await card("Cancelled")).toBeInTheDocument();
+  });
+
+  it("does not invite notes on a loop that is over and has none", async () => {
+    vi.spyOn(favorApi, "notes").mockResolvedValue([]);
+    const loops = await favorApi.loops(20);
+    const on = loops.find((l) => l.status === "active")!;
+    vi.spyOn(favorApi, "loops").mockResolvedValue([{ ...on, status: "completed", can_message: false, can_leave: false }]);
+    render(<FavorLoops />);
+    const done = await card("Finished");
+    await waitFor(() => expect(within(done).queryByText("Notes to each other")).toBeNull());
   });
 
   it("says what went wrong", async () => {
