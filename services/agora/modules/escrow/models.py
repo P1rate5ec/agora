@@ -141,6 +141,25 @@ class EscrowFee(IdMixin, TimestampMixin, Base):
     changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class EscrowReturn(IdMixin, TimestampMixin, Base):
+    """A card payment (or a part of it) that goes back to the buyer without being a step of the deal (returns.py).
+    status: ordered -> sent (the partner took it) -> paid; failed (staff decide) -> again (a new row) | settled."""
+
+    __tablename__ = "escrow_returns"
+
+    deal_id: Mapped[str] = mapped_column(String(64), index=True)
+    key: Mapped[str] = mapped_column(String(200), unique=True)  # server-only idempotency key sent to the partner
+    hold_ref: Mapped[str] = mapped_column(String(128))
+    account: Mapped[str] = mapped_column(String(128), default="")
+    amount_minor: Mapped[int] = mapped_column(BigInteger)
+    currency: Mapped[str] = mapped_column(String(8))
+    provider_ref: Mapped[str | None] = mapped_column(String(128), index=True)
+    status: Mapped[str] = mapped_column(String(16), default="ordered", index=True)
+    attempt: Mapped[int] = mapped_column(Integer, default=1)
+    note: Mapped[str] = mapped_column(String(500), default="")
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class EscrowPayout(IdMixin, TimestampMixin, Base):
     """One money movement of a milestone settlement (Kimi C3/C4): a partner payout/refund (card) or an internal
     ledger transfer (group wallet). A partner call is only `pending` until the partner confirms it.

@@ -14,6 +14,7 @@ from agora.modules.account.api import Adult, AdultHuman
 from agora.modules.staffaudit import api as staffaudit
 
 from . import (
+    agentspend,
     api,
     arbiterdraw,
     case_routes,
@@ -80,7 +81,7 @@ def create(body: DealIn, p: Adult, db: DB) -> dict | JSONResponse:
                               buyer_group_id=body.buyer_group_id, description=body.description, purpose=body.purpose,
                               currency=body.currency, rail=body.rail, fee_bps=fee, network=body.network,
                               card=body.card, arbiter_id=body.arbiter_id, agent_id=p.user_id if p.is_agent else None)
-    except dealcard.AgentNeedsHuman as exc:
+    except agentspend.AgentNeedsHuman as exc:
         # still refused; returning (not raising) keeps the owner's pending approval and notification
         return JSONResponse(status_code=403, content={"detail": exc.detail, "needs_human": True,
                                                       "approval_id": exc.approval_id})

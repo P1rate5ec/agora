@@ -190,7 +190,7 @@ def tick(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
     """Apply time-outs. Safe to run repeatedly: each milestone moves at most once. Does nothing while the
     "payments" kill switch is on (time-outs are applied on the first tick after it is turned off). Each deal runs in
     its own savepoint: one that cannot move now (no confirmed coins, a partner error) never holds up the others."""
-    from . import disputes, holds, rulings, spends
+    from . import disputes, holds, returns, rulings, spends
     from .killswitch import payments_paused
 
     if payments_paused(db):
@@ -209,6 +209,7 @@ def tick(db: Session, now: datetime | None = None) -> list[dict[str, Any]]:
     disputes.note_overdue(db, now)
     actions.extend(payout.reconcile(db, now))
     actions.extend(holds.reconcile(db, now))
+    actions.extend(returns.follow(db, now))
     spends.follow_up(db)
     db.flush()
     return actions

@@ -124,6 +124,14 @@ def cancel(db: Session, deal_id: str, user_id: str | None, reason: str = "") -> 
     return deal_status(db, deal_id)
 
 
+def cancel_draft(db: Session, deal_id: str, actor_id: str) -> dict:
+    """End a deal that is still a draft, for the feature that made it. `actor_id` must be a side of the deal (NotFound
+    otherwise); Conflict once it was proposed. Again on a cancelled deal: nothing happens. An AI agent's allowance for the
+    draft is given back."""
+    service.cancel_draft(db, deal_id, actor_id)
+    return deal_status(db, deal_id)
+
+
 def client_of(header: str | None, user_agent: str | None) -> str | None:
     """The `client` of `fund` from a request's X-Agora-Client and User-Agent headers ("mobile" for the phone app)."""
     return compliance.client_of(header, user_agent)
