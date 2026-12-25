@@ -12,10 +12,12 @@ import { AlreadyAnswered, TakeSurvey } from "../surveys/TakeSurvey";
 import { AnsweredTab } from "../surveys/SurveyLists";
 import { ResultsView } from "../surveys/ResultsView";
 import { SurveyBuilder } from "../surveys/SurveyBuilder";
+import OwnerPage from "@/app/(app)/surveys/[id]/page";
+import TakePage from "@/app/(app)/surveys/[id]/take/page";
 import { chooseOption } from "@/test/select";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => "/surveys", useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push, replace: vi.fn() }), usePathname: () => "/surveys", useSearchParams: () => new URLSearchParams(), useParams: () => ({ id: "sv_gone" }) }));
 beforeEach(() => { vi.restoreAllMocks(); setMockMode(true); resetMock(); push.mockReset(); });
 
 const poll = () => surveys.create({ audience: "group", group_id: "g_bayes", title: "Which paper next?", questions: [{ id: "q1", type: "single", text: "Pick one", options: ["A", "B"] }] });
@@ -145,5 +147,19 @@ describe("Results for screen readers", () => {
     expect(screen.getByRole("table", { name: "Pick", hidden: true })).toHaveTextContent("A5");
     expect(screen.getByText(/fewer than 5 people gave them/)).toBeInTheDocument();
     expect(screen.getByText(/Some answers are left out/)).toBeInTheDocument();
+  });
+});
+
+describe("The two survey pages", () => {
+  it("have a heading while loading, when it fails, and when it was answered before", async () => {
+    vi.spyOn(surveys, "get").mockRejectedValue(new Error("survey not found"));
+    const { unmount } = render(<OwnerPage />);
+    expect(await screen.findByText(/survey not found/i)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Your survey");
+    unmount();
+    vi.spyOn(surveys, "take").mockRejectedValue(new Error("you already answered this survey"));
+    render(<TakePage />);
+    expect(await screen.findByText("You already answered this survey.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Survey");
   });
 });

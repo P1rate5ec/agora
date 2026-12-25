@@ -218,6 +218,18 @@ describe("Feature queues", () => {
     expect(await screen.findByText("No published record was reported.")).toBeInTheDocument();
   });
 
+  it("says that the verified mark only shows on plans that include it", async () => {
+    setMockFeatures({ business: "ga" });
+    const row = { kind: "startup", tagline: "", website: "", verified: false, status: "active", created_by: "u_lin", created_at: null };
+    vi.spyOn(staffQueues, "orgs").mockResolvedValue([{ ...row, slug: "a", name: "Alder", plan: "startup_plus" }, { ...row, slug: "b", name: "Birch", plan: "business" }]);
+    render(<FeatureQueues />);
+    await press("Verify Alder");
+    expect(within(sheet()).getByText(/only on the Business and Partner plans; this one is on Startup\./)).toBeInTheDocument();
+    await user.click(within(sheet()).getByRole("button", { name: "Cancel" }));
+    await press("Verify Birch");
+    expect(within(sheet()).getByText(/^Members see a verified mark/)).toBeInTheDocument();
+  });
+
   it("warns that a new AI limit for all of Agora applies to everyone", async () => {
     setMockFeatures({ agents: "ga" });
     const put = vi.spyOn(staffQueues, "setBudget");

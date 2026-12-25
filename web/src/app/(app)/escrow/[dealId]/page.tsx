@@ -14,7 +14,7 @@ export default function DealPage() {
   return (
     <>
       <div className="spread esc-back"><Link href="/escrow">← All deals</Link><PreviewTag /></div>
-      {deal.error ? <ErrorState message={deal.error === "deal not found" ? "There is no such deal, or it is not yours to see." : deal.error} onRetry={deal.reload} />
+      {deal.error ? <><h1>Deal</h1><ErrorState message={deal.error === "deal not found" ? "There is no such deal, or it is not yours to see." : deal.error} onRetry={deal.reload} /></>
         : !deal.data ? <Skeleton variant="card" count={2} label="Loading deal" />
         : <DealCard deal={deal.data} onChange={deal.setData} onGone={() => router.push("/escrow")} />}
     </>

@@ -50,6 +50,18 @@ describe("before payment", () => {
     expect(next()).toHaveTextContent("Pay to start the work");
   });
 
+  it("says where the group's vote on paying stands, not to open one that has passed", async () => {
+    const group = { state: "accepted", your_role: "buyer", buyer_group_id: "g_soil", arbiter: null } as Partial<Deal>;
+    await show("deal_1", { ...group, funding_vote: { id: "p1", status: "passed", fits: true } });
+    expect(next()).toHaveTextContent("The group agreed: pay to start the work");
+    document.body.innerHTML = "";
+    await show("deal_1", { ...group, funding_vote: { id: "p1", status: "open", fits: true } });
+    expect(next()).toHaveTextContent("Your group is voting on the payment");
+    document.body.innerHTML = "";
+    await show("deal_1", { ...group, funding_vote: { id: "p1", status: "passed", fits: false } }); // the terms changed since
+    expect(next()).toHaveTextContent("Open a vote on this deal");
+  });
+
   it("shows the exact difference after the other side changed the terms", async () => {
     await show("deal_changed");
     const g = screen.getByRole("group", { name: "Last change" });

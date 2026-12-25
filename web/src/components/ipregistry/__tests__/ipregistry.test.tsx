@@ -29,6 +29,18 @@ describe("IP registry", () => {
     expect(await axeViolations(container)).toEqual([]);
   });
 
+  it("shows an offer to someone who has nothing registered yet", async () => {
+    const { changes } = await titles.myChanges();
+    vi.spyOn(ipregistry, "records").mockResolvedValue({ records: [] } as never);
+    vi.spyOn(ipregistry, "shared").mockResolvedValue({ records: [] } as never);
+    vi.spyOn(titles, "mine").mockResolvedValue({ titles: [] } as never);
+    vi.spyOn(titles, "myChanges").mockResolvedValue({ changes: changes.slice(0, 1) });
+    render(<IpRegistryPage />);
+    expect(await screen.findByRole("article", { name: "Proposed change" })).toBeInTheDocument();
+    expect(screen.queryByText("Nothing registered yet")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Yours" })).not.toBeInTheDocument();
+  });
+
   it("registers an idea without sending its text, and warns before anything becomes public", async () => {
     const create = vi.spyOn(ipregistry, "create");
     const user = userEvent.setup();

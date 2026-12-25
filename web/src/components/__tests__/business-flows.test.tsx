@@ -7,6 +7,7 @@ import { mockInvite } from "@/lib/api/mock/business";
 import { business } from "@/lib/api/business";
 import BusinessPage from "@/app/(app)/business/page";
 import { OrgDetail } from "../business/OrgDetail";
+import { OrgTeam } from "../business/OrgTeam";
 import { JoinInvite } from "../business/JoinInvite";
 import { IntroFromProfile } from "../business/IntroFromProfile";
 import { chooseOption } from "@/test/select";
@@ -88,6 +89,24 @@ describe("Organisation tools", () => {
     await user.click(within(row).getByRole("button", { name: "Remove" }));
     await user.click(within(row).getByRole("button", { name: "Remove" }));
     await vi.waitFor(() => expect(screen.queryByText("Lin H.")).toBeNull());
+  });
+
+  it("does not read the team again after somebody left it, and names the page when there is none", async () => {
+    const seat = { seat_id: "s1", role: "member" as const, accepted: true, you: true, name: "Ada", link: false };
+    const read = vi.spyOn(business, "seats").mockResolvedValue([seat as never]);
+    vi.spyOn(business, "removeSeat").mockResolvedValue(undefined as never);
+    const user = userEvent.setup();
+    const { unmount } = render(<OrgTeam slug="mycelia-labs" role="member" />);
+    await user.click(await screen.findByRole("button", { name: "Leave" }));
+    await user.click(screen.getByRole("button", { name: "Leave" }));
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith("/business"));
+    expect(read).toHaveBeenCalledTimes(1);
+    unmount();
+    vi.restoreAllMocks();
+    vi.spyOn(business, "org").mockRejectedValue(new Error("organisation not found"));
+    render(<OrgDetail slug="gone" />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Organisation" })).toBeInTheDocument();
+    vi.restoreAllMocks();
   });
 
   it("asks for a yearly plan showing the exact amount, then cancels the request", async () => {

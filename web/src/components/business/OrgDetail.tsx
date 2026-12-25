@@ -69,6 +69,7 @@ export function OrgDetail({ slug }: { slug: string }) {
   return (
     <>
       <p><Link href="/business">← Business</Link></p>
+      {st.error && !st.data && <h1>Organisation</h1>}
       <Async state={st}>
         {(org) => (
           <>

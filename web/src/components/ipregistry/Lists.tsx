@@ -38,7 +38,7 @@ export function Mine({ titlesOn, meId, onNew }: { titlesOn: boolean; meId: strin
     return { mine: a.records, listed: b.records, titles: c?.titles ?? [], changes: d?.changes ?? [] };
   }, [titlesOn]);
   return (
-    <Async state={state} empty={(d) => !d.mine.length && !d.listed.length && !d.titles.length} emptyState={
+    <Async state={state} empty={(d) => !d.mine.length && !d.listed.length && !d.titles.length && !d.changes.length} emptyState={
       <EmptyState k="right" title="Nothing registered yet" text="Register a dataset, some code, a result or an idea. You get a page that shows what you had and when." actions={[{ label: "Register something", onClick: onNew }]} />}>
       {(d) => {
         const asks = [...d.listed.filter((r) => r.my_answer_needed), ...d.titles.filter((t) => t.my_answer_needed)], open = d.changes.filter((c) => c.my_answer_needed);
@@ -47,8 +47,8 @@ export function Mine({ titlesOn, meId, onNew }: { titlesOn: boolean; meId: strin
             {(asks.length > 0 || open.length > 0) && <section className="stack" aria-label="Waiting for you"><h2>Waiting for you</h2>
               {open.map((c) => <ChangeCard key={c.id} c={c} meId={meId} onDone={state.reload} />)}
               <ul className={s.list}>{asks.map((x) => ("item_kind" in x ? <TitleRow key={x.id} t={x} /> : <RecordRow key={x.id} r={x} />))}</ul></section>}
-            <section className="stack" aria-label="Yours"><h2>Yours</h2>
-              <ul className={s.list}>{d.titles.filter((t) => !t.my_answer_needed).map((t) => <TitleRow key={t.id} t={t} />)}{d.mine.map((r) => <RecordRow key={r.id} r={r} />)}</ul></section>
+            {(d.mine.length > 0 || d.titles.some((t) => !t.my_answer_needed)) && <section className="stack" aria-label="Yours"><h2>Yours</h2>
+              <ul className={s.list}>{d.titles.filter((t) => !t.my_answer_needed).map((t) => <TitleRow key={t.id} t={t} />)}{d.mine.map((r) => <RecordRow key={r.id} r={r} />)}</ul></section>}
             {d.listed.some((r) => !r.my_answer_needed) && <section className="stack" aria-label="Others that list you"><h2>Others that list you</h2><ul className={s.list}>{d.listed.filter((r) => !r.my_answer_needed).map((r) => <RecordRow key={r.id} r={r} />)}</ul></section>}
           </div>);
       }}

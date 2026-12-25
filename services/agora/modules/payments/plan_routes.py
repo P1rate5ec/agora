@@ -84,7 +84,8 @@ def create_plan(group_id: str, body: PlanIn, db: Session = Depends(get_db), p: P
     if not plans.group_open(db, group_id):
         raise Conflict("this group is archived")
     gov = _governed(db, group_id, p, {"action": "create", "group_id": group_id, "plan": data},
-                    f"New split plan: {_terms(body.mode, body.monthly_amount_minor, currencies.clean(body.currency))}")
+                    f"New split plan \"{body.name}\": "
+                    f"{_terms(body.mode, body.monthly_amount_minor, currencies.clean(body.currency))}")
     if gov is not None:
         return gov
     return splits.plan_dict(db, splits.create_plan(db, group_id, p.user_id, **data))

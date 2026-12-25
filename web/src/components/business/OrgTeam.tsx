@@ -42,7 +42,11 @@ export function OrgTeam({ slug, role }: { slug: string; role: Role }) {
                   {canRemove(s) && (
                     <ConfirmButton label={s.you ? "Leave" : "Remove"} yesLabel={s.you ? "Leave" : "Remove"}
                       question={s.you ? "Leave this organisation?" : `Remove ${s.name}? Their access ends now.`}
-                      onConfirm={() => go(async () => { await business.removeSeat(slug, s.seat_id); if (s.you) router.push("/business"); })} />
+                      onConfirm={async () => {
+                        // Who left may not read the team any more: go away instead of loading it again.
+                        if (s.you) await act.run(async () => { await business.removeSeat(slug, s.seat_id); router.push("/business"); });
+                        else await go(() => business.removeSeat(slug, s.seat_id));
+                      }} />
                   )}
                 </span>
               </li>
