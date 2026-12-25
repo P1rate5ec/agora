@@ -16,7 +16,7 @@ from . import normalise as nz
 
 VERSION = 1
 DIRECTIONS = ("up", "down", "appeared", "missing", "flat", "shifted", "unstable", "other")
-FACETS = ("system", "method", "quantity", "observed", "conditions")
+FACETS = ("system", "method", "quantity", "observed", "conditions", "also")  # also = other names for system and quantity
 # What people (and older entries) write instead of the choices in the form.
 _ALIASES = {"higher": "up", "increase": "up", "increased": "up", "more": "up", "lower": "down", "decrease": "down",
             "decreased": "down", "less": "down", "absent": "missing", "none": "missing", "present": "appeared",
@@ -55,9 +55,9 @@ def contrasts() -> tuple[tuple[str, str], ...]:
     return tuple(("".join(nz.words(nz.fold(a))), "".join(nz.words(nz.fold(b)))) for a, b in nz.vocabulary()["contrast"])
 
 
-_RATIO = re.compile(r"(\d+(?:\.\d+)?) ?(?:x|fold|times|time)\b")
-_FACTOR = re.compile(r"\bfactor (?:of )?(\d+(?:\.\d+)?)")
-_PERCENT = re.compile(r"(\d+(?:\.\d+)?) ?(?:%|percent|per cent)")
+_RATIO = re.compile(r"([0-9]+(?:\.[0-9]+)?) ?(?:x|fold|times|time)\b")
+_FACTOR = re.compile(r"\bfactor (?:of )?([0-9]+(?:\.[0-9]+)?)")
+_PERCENT = re.compile(r"([0-9]+(?:\.[0-9]+)?) ?(?:%|percent|per cent)")
 
 
 def _from_percent(p: float, direction: str) -> float:
@@ -68,7 +68,7 @@ def _from_percent(p: float, direction: str) -> float:
 
 def _ratio(text: str, direction: str, percent: bool) -> float | None:
     v = nz.vocabulary()
-    t = re.sub(r"(\d)-([a-z])", r"\1 \2", text)
+    t = re.sub(r"([0-9])-([a-z])", r"\1 \2", text)
     m = _PERCENT.search(t) if percent else None
     if m:
         return _from_percent(float(m[1]), direction)
@@ -111,11 +111,11 @@ def build(d: dict[str, Any]) -> Signature:
     words: dict[str, frozenset[str]] = {}
     points = 0
     for facet in FACETS:
-        found, rest = nz.numbers(nz.fold(d.get(facet) or ""))
+        found, rest = nz.numbers(nz.fold(d.get("other_names" if facet == "also" else facet) or ""))
         if facet in ("system", "method", "conditions"):
             for dim, vals in found.items():
                 numbers.setdefault(dim, []).extend(vals)
-        toks, way, _flat = nz.meaning(rest)
+        toks, way, _flat = nz.meaning(rest, model_numbers=facet in ("system", "also"))
         words[facet] = frozenset(toks)
         if facet == "observed":
             points = way
@@ -130,8 +130,8 @@ def build(d: dict[str, Any]) -> Signature:
         direction = {"up": "down", "down": "up"}.get(direction, direction)
         points = -points
     known = set(nz.vocabulary()["names"])
-    names = frozenset(w for w in words["system"] if w in known or (re.search(r"\d", w) and re.search(r"[a-z]", w)))
-    agents = frozenset(w for w in words["conditions"] if w in known or re.search(r"^[a-z]+\d", w))
+    names = frozenset(w for w in words["system"] if w in known or (re.search(r"[0-9]", w) and re.search(r"[a-z]", w)))
+    agents = frozenset(w for w in words["conditions"] if w in known or re.search(r"^[a-z]+[0-9]", w))
     return Signature(direction, words, names, agents, points, turned, size, {k: tuple(v) for k, v in numbers.items()})
 
 

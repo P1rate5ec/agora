@@ -4,7 +4,8 @@ Gate 1, the facts: same thing studied, same thing measured, going the same way, 
 or similar. Opposite results never pass, however alike the sentences are.
 Gate 2, the story: what was seen shares enough specific words, or (only when both members allowed it and the model
 has a measured threshold) the two texts are close in meaning.
-Thresholds were chosen on the `dev` half of tests/anomaly/fixtures/pairs.json; the README reports the other half."""
+Thresholds and word lists were tuned on tests/anomaly/fixtures/pairs.json; the README reports the numbers on
+pairs_unseen.json, which was written afterwards and never tuned on."""
 from __future__ import annotations
 
 import math
@@ -22,6 +23,7 @@ _ALIKE = {frozenset(p) for p in (("up", "appeared"), ("down", "missing"), ("flat
 SYSTEM_MIN = 0.5
 QUANTITY_MIN = 0.5
 STORY_MIN = 0.4  # word overlap of what was seen
+STORY_ALONE = 0.6  # the same when the two sets of conditions have nothing in common
 STORY_BARE = 0.5  # neither said more than "this quantity went up": the facts and the total have to carry it
 SAME_NAME = 0.6  # both name the same specific material, organism or program
 TOTAL_MIN = 0.55
@@ -33,7 +35,7 @@ _RATIO_DIMS = {"pressure": 10.0, "field": 10.0, "molar": 10.0, "mass_per_volume"
 # Cosine that two texts with the same facts must reach, per embedding model (id = "<model>@<dimensions>"). Measured with
 # `python -m agora.modules.anomaly.evaluate`. A model that is not listed is not used, whatever it returns.
 MEANING_MIN: dict[str, float] = {
-    "nomic-ai/nomic-embed-text-v1.5@256": 0.90,  # dev half: hardest near miss 0.864, unrelated at most 0.787
+    "nomic-ai/nomic-embed-text-v1.5@256": 0.93,  # hardest near miss that passes gate 1: 0.912; unrelated: 0.787 at most
 }
 
 
@@ -65,12 +67,16 @@ def meaning_min(mid: str) -> float | None:
     return float(env) if env else MEANING_MIN.get(mid)
 
 
-def overlap(a: frozenset[str], b: frozenset[str]) -> float:
-    """Between the share of the shorter list and the cosine, so one extra word on one side costs little."""
-    if not a or not b:
+def overlap(a: Signature, b: Signature, facet: str) -> float:
+    """Between the share of the shorter list and the cosine, so one extra word on one side costs little. For what was
+    studied and measured, the other names a member gave count as well."""
+    x, y = a.words[facet], b.words[facet]
+    if not x or not y:
         return 0.0
-    n = len(a & b)
-    return (n / min(len(a), len(b)) + n / math.sqrt(len(a) * len(b))) / 2
+    named = facet in ("system", "quantity")
+    p = len(x & (y | b.words["also"] if named else y)) / len(x)
+    q = len(y & (x | a.words["also"] if named else x)) / len(y)
+    return (max(p, q) + math.sqrt(p * q)) / 2
 
 
 @lru_cache(maxsize=2)
@@ -153,28 +159,29 @@ def compare(a: Signature, b: Signature, cosine: float | None = None, cosine_min:
         a, b = sg.scrambled(a), sg.scrambled(b)
     r = Result()
     p = r.parts
-    p["system"] = overlap(a.words["system"], b.words["system"])
-    if (a.names & b.names) - _broad(a.scrambled):
+    p["system"] = overlap(a, b, "system")
+    same_name = bool((a.names & b.names) - _broad(a.scrambled))
+    if same_name:
         p["system"] = max(p["system"], SAME_NAME)
-    p["method"] = overlap(a.words["method"], b.words["method"])
-    p["quantity"] = overlap(a.words["quantity"], b.words["quantity"])
-    p["conditions"] = overlap(a.words["conditions"], b.words["conditions"])
+    p["method"] = overlap(a, b, "method")
+    p["quantity"] = overlap(a, b, "quantity")
+    p["conditions"] = overlap(a, b, "conditions")
     p["story"] = _story(a, b)
     size = _size(a, b)
     if size is not None:
         p["size"] = size
     r.total = sum(w * p[k] for k, w in _WEIGHTS.items())
-    if a.direction != b.direction and frozenset((a.direction, b.direction)) not in _ALIKE:
+    opposite = a.direction != b.direction and frozenset((a.direction, b.direction)) not in _ALIKE
+    against = a.direction not in ("up", "down") and a.points * b.points < 0
+    # "daf-16 worms" and "daf-2 worms", LiFePO4 and LiCoO2: each side names something the other does not
+    other_name = bool(a.names - b.names - b.words["also"]) and bool(b.names - a.names - a.words["also"])
+    if opposite or against:
         r.failed = "direction"
-    elif a.direction not in ("up", "down") and a.points * b.points < 0:
-        r.failed = "direction"
-    elif a.names and b.names and not a.names & b.names:
-        r.failed = "system"
-    elif p["system"] < SYSTEM_MIN:
+    elif other_name or p["system"] < SYSTEM_MIN:
         r.failed = "system"
     elif a.agents and b.agents and not a.agents & b.agents:
         r.failed = "conditions"
-    elif _swapped(a, b, "quantity") or (_swapped(a, b, "system") and not a.names & b.names):
+    elif _swapped(a, b, "quantity") or (_swapped(a, b, "system") and not same_name):
         r.failed = "swapped"
     elif _contrary(a, b):
         r.failed = "contrast"
@@ -186,7 +193,7 @@ def compare(a: Signature, b: Signature, cosine: float | None = None, cosine_min:
         r.failed = "size"
     elif cosine is not None and cosine_min is not None and cosine >= cosine_min:
         r.match = True
-    elif p["story"] < STORY_MIN:
+    elif p["story"] < (STORY_MIN if p["conditions"] or not (a.words["conditions"] and b.words["conditions"]) else STORY_ALONE):
         r.failed = "story"
     elif r.total < TOTAL_MIN:
         r.failed = "total"

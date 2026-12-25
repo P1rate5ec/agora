@@ -17,14 +17,17 @@ BREAK = "|"  # end of a clause: a "not" does not reach past it
 _GREEK = {"α": "alpha", "β": "beta", "γ": "gamma", "δ": "delta", "λ": "lambda", "μ": "u", "ω": "omega", "σ": "sigma", "θ": "theta"}
 _DASHES = re.compile("[\u2010-\u2015\u2212]")
 _MARKS = re.compile("[\u0300-\u036f]")
-_GLUED = re.compile(r"\b([a-z]+)-(\d+[a-z]*)\b")  # hek-293t -> hek293t
-_NUM_DASH = re.compile(r"(\d)-([a-z])")  # 24-hour -> 24 hour
+_GLUED = re.compile(r"\b([a-z]+)-([0-9]+[a-z]*)\b")  # hek-293t -> hek293t
+_INITIAL = re.compile(r"\b([a-z])\.")  # the dot in "e. coli" does not end a clause
+_NUM_DASH = re.compile(r"([0-9])-([a-z])")  # 24-hour -> 24 hour
 _CLAUSE = re.compile(r"[,;:.!?()\n]")
 _TOKEN = re.compile(r"[^\W_]+|\|", re.UNICODE)
+_ISE = re.compile(r"([a-z]{3})is(e|ed|es|ing|ation|er|ers)\b")  # one spelling: fertiliser -> fertilizer
 _VOWEL = re.compile(r"[aeiouy]")
 _ASCII = re.compile(r"^[a-z]+$")
-_NUMBER = r"(^|[^\w.\-])([+\-]?\d+(?:\.\d+)?(?:e[+\-]?\d+)?)"
-_MOLAR = re.compile(r"(\d ?)([pnu\u00b5\u03bcm]?)M\b")  # before lower-casing: 1 uM is a concentration, 1 um a length
+_DIGITS = re.compile(r"^[0-9]+$")
+_NUMBER = r"(^|[^\w.\-])([+\-]?[0-9]+(?:\.[0-9]+)?(?:e[+\-]?[0-9]+)?)"
+_MOLAR = re.compile(r"([0-9] ?)([pnu\u00b5\u03bcm]?)M\b")  # before lower-casing: 1 uM is a concentration, 1 um a length
 _PREFIX = {"p": "pico", "n": "nano", "u": "micro", "\u00b5": "micro", "\u03bc": "micro", "m": "milli", "": ""}
 _SPACE = re.compile(r"\s+")
 
@@ -43,12 +46,13 @@ def fold(text: str) -> str:
         t = t.replace(a, b)
     t = _DASHES.sub("-", t).replace("\u2019", "'").replace("n't", " not").replace("'", "")
     t = t.replace("°", " ").replace("º", " ").replace("×", "x").replace("~", " ").replace("≈", " ")
-    t = re.sub(r"(\d),(\d{3})\b", r"\1\2", t)
-    t = re.sub(r"\bminus (\d)", r"-\1", t)
+    t = re.sub(r"([0-9]),([0-9]{3})\b", r"\1\2", t)
+    t = re.sub(r"\bminus ([0-9])", r"-\1", t)
+    t = _ISE.sub(r"\1iz\2", t)
     return _SPACE.sub(" ", t.replace("\n", " ; ")).strip()
 
 
-def stem(w: str) -> str:  # noqa: C901 - one ordered list of endings
+def stem(w: str) -> str:
     """A small suffix cutter: "increased", "increases" and "increase" become one word."""
     if len(w) <= 3 or not _ASCII.match(w):
         return w
@@ -70,7 +74,7 @@ def stem(w: str) -> str:  # noqa: C901 - one ordered list of endings
     if w.endswith("ly") and len(w) >= 6:
         w = w[:-2]
     for suf, least in (("escence", 3), ("escent", 3), ("ation", 4), ("ment", 4), ("iency", 4), ("ient", 4), ("ance", 5),
-                       ("ence", 5), ("ant", 5), ("ent", 5), ("ion", 5), ("or", 5), ("ate", 4), ("at", 4)):
+                       ("ence", 5), ("ant", 5), ("ent", 5), ("ion", 5), ("or", 5), ("er", 5), ("ate", 4), ("at", 4)):
         if w.endswith(suf) and len(w) - len(suf) >= least:
             w = w[: -len(suf)]
             break
@@ -78,9 +82,9 @@ def stem(w: str) -> str:  # noqa: C901 - one ordered list of endings
 
 
 def _raw_tokens(text: str) -> list[str]:
-    t = _GLUED.sub(r"\1\2", text)
+    t = _INITIAL.sub(r"\1", _GLUED.sub(r"\1\2", text))
     t = _NUM_DASH.sub(r"\1 \2", t)
-    t = re.sub(r"(\d)\.(\d)", r"\1_\2", t)  # a decimal point is not the end of a clause
+    t = re.sub(r"([0-9])\.([0-9])", r"\1_\2", t)  # a decimal point is not the end of a clause
     return [stem(x) for x in _TOKEN.findall(_CLAUSE.sub(" | ", t).replace("_", ""))]
 
 
@@ -139,9 +143,9 @@ def words(text: str) -> list[str]:
     return out
 
 
-def meaning(text: str) -> tuple[list[str], int, bool]:
+def meaning(text: str, model_numbers: bool = False) -> tuple[list[str], int, bool]:
     """(content words, which way the text points: +1 / -1 / 0, says that nothing changed). A word after "not" is kept
-    as "not_word", and "did not increase" does not point up."""
+    as "not_word", and "did not increase" does not point up. `model_numbers`: keep bare numbers, as in "7075 alloy"."""
     li = lists()
     out: list[str] = []
     ups = downs = 0
@@ -161,9 +165,11 @@ def meaning(text: str) -> tuple[list[str], int, bool]:
                 downs += 1
         elif t in li.flat:
             flat = True
+        elif _DIGITS.match(t) and len(t) > 1 and model_numbers:
+            out.append(f"no{t}")
         elif t in li.generic:
             flat = flat or bool(reach and t in ("chang", "effect", "differ"))
-        elif t in li.stop or t in li.speed or len(t) < 2 or t.isdigit():
+        elif t in li.stop or t in li.speed or len(t) < 2 or _DIGITS.match(t):
             continue
         else:
             word = f"not_{t}" if reach else t
@@ -189,6 +195,7 @@ def numbers(text: str) -> tuple[dict[str, list[float]], str]:
     """({dimension: values in one base unit}, the text without them). `text` is already folded."""
     v = vocabulary()
     pattern, table = _units()
+    text = _NUM_DASH.sub(r"\1 \2", text)
     found: dict[str, list[float]] = {}
     for phrase, dim, value in v["fixed_conditions"]:
         if phrase in text:
@@ -203,8 +210,8 @@ def numbers(text: str) -> tuple[dict[str, list[float]], str]:
         found.setdefault(dim, []).append(num * factor + offset)
         return m[1] + " "
 
-    text = re.sub(r"(\d) ?- ?(\d)", r"\1 to \2", text)
-    text = re.sub(r"\bph ?(?:=|of|is|was)? ?(\d+(?:\.\d+)?)", lambda m: _ph(found, m), text)
+    text = re.sub(r"([0-9]) ?- ?([0-9])", r"\1 to \2", text)
+    text = re.sub(r"\bph ?(?:=|of|is|was)? ?([0-9]+(?:\.[0-9]+)?)", lambda m: _ph(found, m), text)
     text = pattern.sub(take, text)
     return found, _SPACE.sub(" ", text).strip()
 
