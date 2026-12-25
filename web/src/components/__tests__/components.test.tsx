@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -61,6 +62,37 @@ describe("ListInput", () => {
     rerender(<ListInput id="x" label="Fields" value={v} onChange={(n) => (v = n)} />);
     await user.click(screen.getByRole("button", { name: "Remove Math" }));
     expect(v).toEqual(["Ecology"]);
+  });
+
+  it("keeps the page still while I tap something else, so the first tap counts", async () => {
+    const user = userEvent.setup();
+    const tapped = vi.fn();
+    function Form() {
+      const [v, setV] = useState<string[]>([]);
+      return <><ListInput id="x" label="Fields" value={v} onChange={setV} /><button type="button" onClick={() => tapped(v)}>Post</button></>;
+    }
+    render(<Form />);
+    await user.type(screen.getByLabelText("Fields"), "Ecology");
+    const post = screen.getByRole("button", { name: "Post" });
+    await user.pointer({ keys: "[MouseLeft>]", target: post });
+    expect(screen.queryByRole("list", { name: "Fields added" })).toBeNull();  // nothing moved under the finger
+    expect(screen.getByLabelText("Fields")).toHaveValue("Ecology");
+    await user.pointer({ keys: "[/MouseLeft]", target: post });
+    expect(tapped).toHaveBeenCalledWith(["Ecology"]);
+    expect(screen.getByRole("list", { name: "Fields added" })).toHaveTextContent("Ecology");
+    expect(screen.getByLabelText("Fields")).toHaveValue("");
+  });
+
+  it("shows the chip soon after leaving the field with the keyboard", async () => {
+    const user = userEvent.setup();
+    function Form() {
+      const [v, setV] = useState<string[]>([]);
+      return <><ListInput id="x" label="Fields" value={v} onChange={setV} /><button type="button">Post</button></>;
+    }
+    render(<Form />);
+    await user.type(screen.getByLabelText("Fields"), "Ecology");
+    await user.tab();
+    expect(await screen.findByRole("list", { name: "Fields added" })).toHaveTextContent("Ecology");
   });
 });
 
