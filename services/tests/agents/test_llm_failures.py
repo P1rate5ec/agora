@@ -110,8 +110,19 @@ def test_prescreen_and_room_store_the_reason(client, db, make_user):
 
 
 def test_answer_room_is_added_for_hosted_models_only():
-    assert gateway.output_cap("standard", 400, hosted=False) == 400
-    assert gateway.output_cap("standard", 400, hosted=True) >= 2000 and gateway.output_cap("fast", 400, True) > 400
+    assert gateway.output_caps("standard", 400, hosted=False) == (400, 400)
+    for tier in ("fast", "standard", "deep"):
+        sent, billed = gateway.output_caps(tier, 400, hosted=True)
+        assert 400 <= sent <= billed and billed >= 1400  # the budget reserves the most that can be billed
+
+
+def test_a_refused_answer_is_charged_for_what_it_used(db):
+    exc = LLMError("x", "refusal")
+    exc.input_tokens, exc.output_tokens, exc.model = 100, 7, "claude-haiku-5-5"
+    llm.set_llm(FailingLLM(exc))
+    with pytest.raises(failures.AIUnavailable):
+        agents_api.ask_llm(db, "u1", "t", "S", [{"role": "user", "content": "x"}])
+    assert rt.usage_totals(db, "owner", "u1")["day"]["tokens"] == 107
 
 
 def test_prices_follow_the_public_list():

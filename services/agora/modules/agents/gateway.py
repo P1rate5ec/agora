@@ -3,7 +3,7 @@
 Every call is checked, in order, against: the operator kill switch "agents" (tripwire), the provider policy
 (confidential material only to a provider the operator confirmed as zero-retention), the rate limit, and the
 budget of each scope it is charged to (owner, group, or the system budget for calls no person or group pays for),
-reserved atomically before the call and settled after it (see `answer`). After the call one `Usage` row and one
+reserved atomically before the call and settled after it (see `complete`). After the call one `Usage` row and one
 audit row are written in their own short transaction: metadata only (purpose, tier, model, token counts), never
 prompt or answer text. Callers keep untrusted text out of `system` (see `runtime.build_messages`).
 """
@@ -14,7 +14,6 @@ import logging
 import os
 from collections.abc import Iterator
 from contextlib import contextmanager
-from typing import Any, NamedTuple
 
 from fastapi import HTTPException
 from sqlalchemy import event as sa_event
@@ -23,6 +22,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from agora.core import llm as core_llm
 from agora.core.db import get_engine
 from agora.core.llm import FakeLLM, LLMResult, get_llm
 
@@ -74,13 +74,20 @@ def check_provider_policy(confidential: bool) -> None:
         raise ProviderRefused("confidential material needs a provider confirmed as zero-retention")
 
 
-# Current hosted models think before they answer, and that thinking counts toward max_tokens. Callers say how long the
-# ANSWER may be; this is added on top so the answer is never squeezed out (reserved in the budget, settled to real use).
-THINKING_ROOM = {"fast": 512, "standard": 2_000, "deep": 4_000}
+# Hosted models think before they answer and the provider counts that against its output limit. The core client asks for
+# that extra room itself and says how much (`request_max_tokens`); a client without it gets the room from here.
+THINKING_ROOM = {"fast": 1_024, "standard": 4_096, "deep": 8_192}
 
 
-def output_cap(tier: str, max_tokens: int, hosted: bool) -> int:
-    return max_tokens + (THINKING_ROOM.get(tier, THINKING_ROOM["standard"]) if hosted else 0)
+def output_caps(tier: str, max_tokens: int, hosted: bool) -> tuple[int, int]:
+    """(what to pass to the client, the most output one call can be billed for: the budget reserves that)."""
+    if not hosted:
+        return max_tokens, max_tokens
+    from_core = getattr(core_llm, "request_max_tokens", None)
+    if from_core is not None:
+        return max_tokens, from_core(max_tokens, tier)
+    cap = max_tokens + THINKING_ROOM.get(tier, THINKING_ROOM["standard"])
+    return cap, cap
 
 
 # ---- releasing the caller's connection during the model call (third-pass audit N22) --------------------------------
@@ -205,11 +212,6 @@ def reserve(db: Session | None, limits: dict[tuple[str, str], dict], tokens: int
     return applied
 
 
-class Answer(NamedTuple):
-    text: str
-    truncated: bool
-
-
 def _call_model(system: str, messages: list[dict[str, str]], max_tokens: int, tier: str) -> LLMResult:
     """The model call. Any failure becomes `AIUnavailable`; an unexpected one is logged by type (never its text, which
     could quote the prompt)."""
@@ -223,21 +225,10 @@ def _call_model(system: str, messages: list[dict[str, str]], max_tokens: int, ti
         raise unavailable(exc) from exc
 
 
-def was_truncated(result: LLMResult, max_tokens: int) -> bool:
-    if getattr(result, "truncated", False) or getattr(result, "stop_reason", None) == "max_tokens":
-        return True
-    return result.model != "fake" and result.output_tokens >= max_tokens
-
-
-def complete(db: Session | None, **kwargs: Any) -> str:
-    """`answer` for callers that only need the text."""
-    return answer(db, **kwargs).text
-
-
-def answer(db: Session | None, *, purpose: str, system: str, messages: list[dict[str, str]], tier: str = "standard",
-           owner_id: str | None = None, group_id: str | None = None, agent: Agent | None = None,
-           actor_id: str | None = None, max_tokens: int = 1024, confidential: bool = False, count_rate: bool = True,
-           asker_group: bool = False) -> Answer:
+def complete(db: Session | None, *, purpose: str, system: str, messages: list[dict[str, str]], tier: str = "standard",
+             owner_id: str | None = None, group_id: str | None = None, agent: Agent | None = None,
+             actor_id: str | None = None, max_tokens: int = 1024, confidential: bool = False, count_rate: bool = True,
+             asker_group: bool = False) -> str:
     """Budget-checked, rate-limited, audited model call. Raises 503 when paused or refused by provider policy, 429 when
     over budget or rate limit, `AIUnavailable` (503, or 422 for a refusal) when the model gave no usable answer.
 
@@ -271,22 +262,29 @@ def answer(db: Session | None, *, purpose: str, system: str, messages: list[dict
         require_not_paused(db)
         limits = {(t, i): rt.budget_for(db, t, i) for t, i in scopes}
         release_connection(db)  # N22: no pooled connection is held for the ~minutes of the model call
-    if count_rate:
-        ratelimit.take(db, ratelimit.key_for(agent.id if agent else None, owner_id, purpose))
-    cap = output_cap(tier, max_tokens, hosted_provider())
+    ask_for, cap = output_caps(tier, max_tokens, hosted_provider())
     est_in = (sum(len(m["content"]) for m in messages) + len(system)) // 4
     est_tokens, est_usd = est_in + cap, rt.estimate_cost(tier, est_in, cap)
     counters = reserve(db, limits, est_tokens, est_usd)
+    if count_rate:
+        try:
+            ratelimit.take(db, ratelimit.key_for(agent.id if agent else None, owner_id, purpose))
+        except BaseException:
+            with _ledger(db) as s:
+                _adjust(s, counters, -est_tokens, -est_usd)
+            raise
     result: LLMResult | None = None
     failure = "error"
     try:
-        result = _call_model(system, messages, cap, tier)
-        failure = "" if (result.text or "").strip() else ("truncated" if was_truncated(result, cap) else "empty")
+        result = _call_model(system, messages, ask_for, tier)
+        failure = "" if (result.text or "").strip() else "empty"
     except AIUnavailable as exc:
         failure = exc.kind
+        if exc.input_tokens or exc.output_tokens:  # a refused or cut-off answer is still billed by the provider
+            result = LLMResult("", exc.input_tokens, exc.output_tokens, exc.model or tier)
         raise
     finally:
-        # Settle whatever happened: a failed call gives its reservation back, an empty answer still cost tokens.
+        # Settle whatever happened: a failed call gives its reservation back, minus what was really used.
         used_in, used_out = (result.input_tokens, result.output_tokens) if result is not None else (0, 0)
         cost = rt.estimate_cost(result.model if rt.price_key(result.model) else tier, used_in, used_out) if result is not None else 0.0
         with _ledger(db) as s:
@@ -299,6 +297,6 @@ def answer(db: Session | None, *, purpose: str, system: str, messages: list[dict
                 detail |= {"model": result.model, "tokens": used_in + used_out}
             rt.audit(s, agent, "llm.failed" if failure else "llm.call", actor_id=actor_id, group_id=group_id,
                      owner_id=owner_id, detail=detail | ({"why": failure} if failure else {}))
-    if failure or result is None:
+    if failure:
         raise AIUnavailable(failure, retryable=True)
-    return Answer(result.text.strip(), was_truncated(result, cap))
+    return result.text.strip()

@@ -33,10 +33,12 @@ GENERIC_CHAT = "Something went wrong and I could not answer. Please try again in
 class AIUnavailable(HTTPException, LLMError):  # type: ignore[misc, valid-type]
     """The model gave no usable answer. `kind` is a key of MESSAGES (or "error"); `detail` is safe to show."""
 
-    def __init__(self, kind: str = "error", retryable: bool = False):
-        self.kind = kind
-        self.retryable = retryable
+    def __init__(self, kind: str = "error", retryable: bool = False, *, input_tokens: int = 0, output_tokens: int = 0,
+                 model: str = ""):
+        self.kind, self.retryable = kind, retryable
+        self.input_tokens, self.output_tokens, self.model = input_tokens, output_tokens, model
         HTTPException.__init__(self, status_code=422 if kind == "refusal" else 503, detail=MESSAGES.get(kind, DEFAULT_MESSAGE))
+        self.user_message = self.detail
 
 
 def kind_of(exc: BaseException) -> str:
@@ -66,7 +68,9 @@ def _is_timeout(exc: BaseException) -> bool:
 
 def unavailable(exc: BaseException) -> AIUnavailable:
     kind = kind_of(exc)
-    return AIUnavailable(kind, retryable=kind in ("timeout", "overloaded", "rate_limit", "connection", "empty"))
+    return AIUnavailable(kind, retryable=kind in ("timeout", "overloaded", "rate_limit", "connection", "empty"),
+                         input_tokens=int(getattr(exc, "input_tokens", 0) or 0), output_tokens=int(getattr(exc, "output_tokens", 0) or 0),
+                         model=str(getattr(exc, "model", "") or ""))
 
 
 def plain(exc: BaseException) -> str:
