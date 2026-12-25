@@ -3,6 +3,10 @@
 - at least MIN_POOL different people (counted by ORCID iD, so one person with two accounts is one) or nobody is asked;
 - the public yes/no (`Lab.pool_open`) is recomputed once a week for everybody at once. It never depends on who looks,
   and it does not move when one person joins, leaves, blocks somebody or closes their account;
+- a member who blocked the asker is never asked by them. The asker's own blocks change nothing: whoever could take
+  people out of the question one by one could see who had answered;
+- once somebody was asked, no block changes anything (`may_continue`): an answer, a name or a message that stops
+  coming when you block the right person says who it was;
 - when the live check at the moment of asking fails, the asker is not told: an inquiry nobody received looks exactly
   like one nobody answered."""
 from __future__ import annotations
@@ -44,11 +48,20 @@ def willing(db: Session, lab: Lab) -> dict[str, str]:
     return out
 
 
+def may_continue(db: Session, a: str, b: str) -> bool:
+    """The shared contact rule without its block part: both accounts in good standing, nobody barred, and the rule for
+    younger members."""
+    from agora.modules.moderation import api as mod
+
+    return bool(a and b) and mod.reachable_ids(db, [a, b]) == {a, b} and not barred_ids(db, [a, b]) and mod.teen_pair_allowed(db, a, b)
+
+
 def to_ask(db: Session, lab: Lab, candidate_id: str) -> list[str]:
     """The people who get this inquiry, or [] when fewer than MIN_POOL could."""
     from agora.modules.moderation import api as mod
 
-    ids = [u for u in willing(db, lab) if u != candidate_id and mod.may_reach(db, candidate_id, u)]
+    refused = mod.blocked_by(db, candidate_id)
+    ids = [u for u in willing(db, lab) if u != candidate_id and u not in refused and may_continue(db, candidate_id, u)]
     return ids if len(ids) >= MIN_POOL else []
 
 

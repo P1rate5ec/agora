@@ -80,3 +80,24 @@ def test_orcid_being_down_is_said_plainly(w, make_user):  # noqa: F811
     orcid.set_client(_client({}, 500))
     r = w.claim(make_user(orcid=iD(601)), evidence="orcid_employment")
     assert r.status_code == 503 and "try again later" in r.json()["detail"]
+
+
+@pytest.mark.parametrize(("name", "institution", "says_which"), [
+    ("Rivera Lab", "Lab University", True), ("Laboratory of Dr. Li", "Lab University", True), ("NeuroNest", "Lab University", True),
+    ("Department", "", False), ("Department of Chemistry", "Lab University", False), ("The Lab", "", False),
+    ("Lab University Research Group", "Lab University", False), ("Unit 4", "", False), ("Institute of Applied Physics", "", False),
+    ("Cognitive Neuroscience Lab", "", False),
+])
+def test_a_name_any_lab_could_have_is_no_evidence(name, institution, says_which):
+    from agora.modules.labrefs.evidence import distinctive
+
+    assert distinctive(name, institution) is says_which
+
+
+def test_a_department_wide_name_verifies_nobody(w, make_user):  # noqa: F811
+    r = w.post(w.asker, "/labs", {"name": "Department", "pi_orcid": iD(2), "institution": "Lab University"})
+    assert r.status_code == 400 and "own name" in r.json()["detail"]
+    lab = w.ok(w.post(w.asker, "/labs", {"name": "Department of Chemistry", "pi_orcid": iD(2), "institution": "Lab University"}), 201)
+    orcid.set_client(_client({"affiliation-group": [_entry("Lab University", "Department of Chemistry")]}))
+    r = w.post(make_user(orcid=iD(600)), f"/labs/{lab['id']}/affiliations", {"status": "former", "evidence": "orcid_employment"})
+    assert r.status_code == 400

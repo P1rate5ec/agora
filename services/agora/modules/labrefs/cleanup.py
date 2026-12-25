@@ -1,5 +1,5 @@
 """The hourly job: pass on what is due, look at evidence again, publish the weekly yes/no, forget old conversations.
-Does nothing while the feature is off."""
+While the feature is off it only finishes what members took back."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -13,6 +13,7 @@ from agora.jobs import each_item
 
 from . import pool, service
 from .asking import THREAD_DAYS, tell
+from .conversations import finish_leaving
 from .models import Inquiry, Invite, Message, Thread
 
 KEEP_THREAD = timedelta(days=30)  # after it ended
@@ -20,23 +21,18 @@ KEEP_REPORTED = timedelta(days=180)
 KEEP_INQUIRY = timedelta(days=90)  # also what "you can ask again after 90 days" looks at
 
 
-def _reaches(db: Session, t: Thread) -> bool:
-    from agora.modules.moderation import api as mod
-
-    return bool(t.member_id) and not pool.barred_ids(db, [t.candidate_id, t.member_id]) and mod.may_reach(db, t.candidate_id, t.member_id)
-
-
 def release_due(db: Session, now: datetime, limit: int = 500) -> int:
-    """A held-back item whose people may no longer reach each other just stays held back; nobody is told."""
+    """An item between accounts that may no longer talk (a ban, never a block) just stays held back; nobody is told."""
     n = 0
     waiting = or_(Thread.released.is_(False) & (Thread.release_at <= now),
                   Thread.answers_released.is_(False) & (Thread.answers_release_at <= now),
                   Thread.id.in_(select(Message.thread_id).where(Message.released.is_(False), Message.release_at <= now)))
-    ids = db.execute(select(Thread.id).where(Thread.status == "open", Thread.expires_at > now, waiting).order_by(Thread.id).limit(limit)).scalars()
+    ids = db.execute(select(Thread.id).where(
+        Thread.status == "open", Thread.closing_at.is_(None), Thread.expires_at > now, waiting).order_by(Thread.id).limit(limit)).scalars()
     for tid in ids.all():
         with each_item(db, "labrefs release"):
             t = db.get(Thread, tid, with_for_update=True, populate_existing=True)
-            if t is None or t.status != "open" or not _reaches(db, t):
+            if t is None or t.status != "open" or t.closing_at or not pool.may_continue(db, t.candidate_id, t.member_id):
                 continue
             changed = False
             if not t.released and t.release_at is not None and service.aware(t.release_at) <= now:
@@ -48,6 +44,18 @@ def release_due(db: Session, now: datetime, limit: int = 500) -> int:
                 m.released = changed = True
             if changed:
                 tell(db, t.candidate_id)
+                n += 1
+    return n
+
+
+def finish_closing(db: Session, now: datetime, limit: int = 500) -> int:
+    """Conversations the member left a while ago: now the asker sees it too."""
+    n = 0
+    for tid in db.execute(select(Thread.id).where(Thread.closing_at <= now).order_by(Thread.id).limit(limit)).scalars().all():
+        with each_item(db, "labrefs closing"):
+            t = db.get(Thread, tid, with_for_update=True, populate_existing=True)
+            if t is not None and t.closing_at is not None:
+                finish_leaving(db, t)
                 n += 1
     return n
 
@@ -67,8 +75,9 @@ def purge(db: Session, now: datetime, limit: int = 500) -> int:
 
 
 def tick(db: Session, now: datetime | None = None) -> dict[str, Any]:
+    now = now or utcnow()
+    closed = finish_closing(db, now)  # also while the feature is off: what somebody took back must go
     if not service.flag_enabled():
         return {"skipped": "off"}
-    now = now or utcnow()
-    return {"passed_on": release_due(db, now), "checked": service.recheck_evidence(db), "published": service.publish_pools(db),
+    return {"closed": closed, "passed_on": release_due(db, now), "checked": service.recheck_evidence(db), "published": service.publish_pools(db),
             "forgotten": purge(db, now)}

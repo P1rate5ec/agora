@@ -115,14 +115,12 @@ def about_asker(db: Session, inq: Inquiry, lab: Lab) -> dict[str, Any]:
 
 
 def inbox(db: Session, member_id: str) -> list[dict[str, Any]]:
-    from agora.modules.moderation import api as mod
-
     rows = db.execute(select(Invite, Inquiry, Lab).join(Inquiry, Inquiry.id == Invite.inquiry_id).join(Lab, Lab.id == Inquiry.lab_id)
                       .where(Invite.member_id == member_id, Invite.status == "pending", Inquiry.status == "open",
                              Inquiry.expires_at > utcnow(), Lab.hidden.is_(False)).order_by(Invite.created_at.desc()).limit(50)).all()
     out = []
     for inv, inq, lab in rows:
-        if not mod.may_reach(db, inq.candidate_id, member_id):
+        if not pool.may_continue(db, inq.candidate_id, member_id):
             continue
         asker = about_asker(db, inq, lab)
         out.append({"invite_id": inv.id, "lab": service.lab_view(lab), "candidate": asker, "status": inv.status,
@@ -131,8 +129,6 @@ def inbox(db: Session, member_id: str) -> list[dict[str, Any]]:
 
 
 def respond_invite(db: Session, member_id: str, invite_id: str, accept: bool, understood: bool) -> dict[str, Any]:
-    from agora.modules.moderation import api as mod
-
     inv = db.get(Invite, invite_id)
     inq = db.get(Inquiry, inv.inquiry_id) if inv is not None else None
     lab = db.get(Lab, inq.lab_id) if inq is not None else None
@@ -140,7 +136,7 @@ def respond_invite(db: Session, member_id: str, invite_id: str, accept: bool, un
         raise NotFound(service.NOT_FOUND)
     if accept and not understood:
         raise BadRequest("Please confirm that you have read the advice on staying anonymous.")
-    if accept and (pool.barred_ids(db, [member_id, inq.candidate_id]) or not mod.may_reach(db, inq.candidate_id, member_id)):
+    if accept and not pool.may_continue(db, inq.candidate_id, member_id):
         raise NotFound(service.NOT_FOUND)
     taken = db.execute(update(Invite).where(Invite.id == invite_id, Invite.status == "pending")
                        .values(status="accepted" if accept else "declined").execution_options(synchronize_session="fetch"))

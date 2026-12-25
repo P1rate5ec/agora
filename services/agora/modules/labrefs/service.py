@@ -64,8 +64,8 @@ def create_lab(db: Session, user_id: str, name: str, pi_orcid: str, institution_
     """One page per lab head: adding a lab that exists gives back the existing page."""
     name, institution = " ".join(name.split()), " ".join(institution.split())
     head, domain = orcid.normalise(pi_orcid), institution_domain.strip().lower().rstrip(".")
-    if len(name) < 2:
-        raise BadRequest("Please give the lab's name.")
+    if len(name) < 2 or not evidence.is_a_name(name):
+        raise BadRequest("Please give the lab's own name, like Rivera Lab.")
     if not head:
         raise BadRequest("That does not look like an ORCID iD. It has 16 digits, like 0000-0002-1825-0097.")
     if domain and (not _DOMAIN.match(domain) or domain in PUBLIC_MAIL):
