@@ -19,6 +19,8 @@ abstract final class Feature {
   static const missingPiece = 'missingpiece';
   static const coldRead = 'coldread';
   static const frontDesk = 'frontdesk';
+  static const paperRooms = 'paperrooms';
+  static const dataFinder = 'datafinder';
   static const vault = 'vault';
   static const assists = 'assists';
   static const agents = 'agents';
@@ -28,8 +30,8 @@ abstract final class Feature {
   static const escrow = 'escrow';
 
   /// Tiles in the Tools screen; the Tools button is hidden when none is enabled.
-  static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, vault,
-    workspaces, payments, escrow};
+  static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, paperRooms,
+    dataFinder, vault, workspaces, payments, escrow};
 }
 
 /// Release-state label for a module's channel (Kimi V1 plan Phase 2 item 10): none for core and ga.

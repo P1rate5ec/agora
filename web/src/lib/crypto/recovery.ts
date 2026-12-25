@@ -5,6 +5,7 @@
  */
 import { getCryptoKey, getSecretJson, putCryptoKey, putSecretJson, deleteCryptoKey, deleteSecret } from "@/lib/keystore/keystore";
 import { b64d, b64e, importIdentityRaw, randomBytes, unwrapKey, wrapKey, type Envelope, type Identity, type WrappedIdentity } from "@/lib/vault/crypto";
+import { fingerprint } from "@/lib/vault/fingerprint";
 import { combine, split } from "./shamir";
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -99,14 +100,16 @@ export async function encryptBackup(key: Uint8Array, userId: string, bundle: Rec
   return { version: 1, ciphertext: b64e(new Uint8Array(ct)), nonce: b64e(nonce), key_check: await keyCheck(key) };
 }
 
-export async function decryptBackup(key: Uint8Array, userId: string, body: Pick<BackupBody, "ciphertext" | "nonce" | "key_check">): Promise<RecoveryBundle> {
+/** `userIds`: the Agora member id, and optionally the sign-in id that backups made before 2026-12-25 were bound to. */
+export async function decryptBackup(key: Uint8Array, userIds: string | string[], body: Pick<BackupBody, "ciphertext" | "nonce" | "key_check">): Promise<RecoveryBundle> {
   if ((await keyCheck(key)) !== body.key_check) throw new Error("That recovery key does not match your backup");
-  try {
-    const pt = await subtle().decrypt({ name: "AES-GCM", iv: b64d(body.nonce), additionalData: backupAad(userId) }, await backupKey(key), b64d(body.ciphertext));
-    return JSON.parse(dec.decode(pt)) as RecoveryBundle;
-  } catch {
-    throw new Error("The backup could not be decrypted (damaged or not yours)");
+  for (const id of new Set([userIds].flat())) {
+    try {
+      const pt = await subtle().decrypt({ name: "AES-GCM", iv: b64d(body.nonce), additionalData: backupAad(id) }, await backupKey(key), b64d(body.ciphertext));
+      return JSON.parse(dec.decode(pt)) as RecoveryBundle;
+    } catch { /* try the next id */ }
   }
+  throw new Error("The backup could not be decrypted (damaged or not yours)");
 }
 
 /** Read the raw identity key out of the passphrase-wrapped copy (the unlocked key is non-extractable on purpose). */
@@ -132,13 +135,13 @@ export async function identityFromBundle(bundle: RecoveryBundle): Promise<Identi
 
 export interface SharePayload { v: 1; owner_id: string; x: number; t: number; y: string; key_check: string }
 
-export async function makeShareEnvelopes(key: Uint8Array, ownerId: string, t: number, contacts: { id: string; publicKeyB64: string }[]): Promise<{ contact_id: string; envelope: Envelope }[]> {
+export async function makeShareEnvelopes(key: Uint8Array, ownerId: string, t: number, contacts: { id: string; publicKeyB64: string }[]): Promise<{ contact_id: string; envelope: Envelope; recipient_fingerprint: string }[]> {
   const check = await keyCheck(key);
   const shares = split(key, contacts.length, t);
   return Promise.all(contacts.map(async (c, i) => {
     const s = shares[i]!;
     const payload: SharePayload = { v: 1, owner_id: ownerId, x: s[0]!, t, y: b64e(s.subarray(1)), key_check: check };
-    return { contact_id: c.id, envelope: await wrapKey(enc.encode(JSON.stringify(payload)), c.publicKeyB64) };
+    return { contact_id: c.id, envelope: await wrapKey(enc.encode(JSON.stringify(payload)), c.publicKeyB64), recipient_fingerprint: fingerprint(c.publicKeyB64) };
   }));
 }
 
@@ -154,31 +157,52 @@ export async function rewrapShare(myEnvelope: Envelope, me: Identity, tempPublic
   return wrapKey(raw, tempPublicKeyB64);
 }
 
-/** Requester side: open released shares with the temporary key and rebuild the recovery key. */
-export async function combineShares(envelopes: Envelope[], temp: Identity, ownerId: string): Promise<Bytes> {
-  const opened = await Promise.all(envelopes.map(async (e) => readSharePayload(await unwrapKey(e, temp))));
-  const mine = opened.filter((o) => o.payload.owner_id === ownerId);
-  if (mine.length < 2 || mine.length < (mine[0]?.payload.t ?? 2)) throw new Error("Not enough shares yet");
-  return combine(mine.map((o) => o.share));
+/** Requester side: open released shares with the temporary key and rebuild the recovery key. With `check` (the backup's
+ * key_check) every group of t shares is tried, so one damaged or false share cannot block the honest ones. */
+export async function combineShares(envelopes: Envelope[], temp: Identity, ownerIds: string | string[], check?: string): Promise<Bytes> {
+  const ids = [ownerIds].flat();
+  const opened = await Promise.all(envelopes.map(async (e) => {
+    try { return readSharePayload(await unwrapKey(e, temp)); } catch { return null; }
+  }));
+  const mine = opened.filter((o) => o !== null).filter((o) => ids.includes(o.payload.owner_id));
+  const t = mine[0]?.payload.t ?? 2;
+  if (mine.length < 2 || mine.length < t) throw new Error("Not enough shares yet");
+  if (!check) return combine(mine.map((o) => o.share));
+  for (let mask = 1; mask < 1 << mine.length; mask++) {
+    const pick = mine.filter((_, i) => mask & (1 << i));
+    if (pick.length !== t) continue;
+    try {
+      const key = combine(pick.map((o) => o.share));
+      if ((await keyCheck(key)) === check) return key;
+    } catch { /* two shares with the same number: try another group */ }
+  }
+  throw new Error("The pieces do not fit your backup. Ask your contacts again, or use your recovery key.");
 }
 
-/** 8 digits both people compare by call or in person, so a swapped temporary key would be noticed. */
+/** 25 digits both people compare by call or in person, so a swapped temporary key would be noticed. (The first version
+ * had 8 digits: few enough for a hostile server to search for a key of its own with the same code.) */
 export async function safetyCode(tempPublicKeyB64: string): Promise<string> {
-  const d = new Uint8Array(await subtle().digest("SHA-256", cat(enc.encode(`${V}|verify`), b64d(tempPublicKeyB64))));
-  const n = (((d[0]! << 24) >>> 0) + (d[1]! << 16) + (d[2]! << 8) + d[3]!) % 100_000_000;
-  return `${String(Math.floor(n / 10_000)).padStart(4, "0")} ${String(n % 10_000).padStart(4, "0")}`;
+  const d = new Uint8Array(await subtle().digest("SHA-256", cat(enc.encode(`${V}|verify2`), b64d(tempPublicKeyB64))));
+  return Array.from({ length: 5 }, (_, i) => {
+    let n = 0;
+    for (const x of d.subarray(i * 5, i * 5 + 5)) n = n * 256 + x;
+    return String(n % 100_000).padStart(5, "0");
+  }).join(" ");
 }
 
 /* ---------- temporary key for a recovery request (kept on this device, non-extractable) ---------- */
 
 const tempName = (userId: string) => `vault/recovery-temp/${userId}`;
 
-export async function newTempIdentity(userId: string): Promise<Identity> {
+export async function newTempIdentity(): Promise<Identity> {
   const kp = (await subtle().generateKey({ name: "X25519" }, false, ["deriveBits"])) as CryptoKeyPair;
-  const id = { privateKey: kp.privateKey, publicKeyB64: b64e(new Uint8Array(await subtle().exportKey("raw", kp.publicKey))) };
+  return { privateKey: kp.privateKey, publicKeyB64: b64e(new Uint8Array(await subtle().exportKey("raw", kp.publicKey))) };
+}
+/** Replaces the one kept here, so only once the request it belongs to exists: the pieces for an open request can be
+ * opened with nothing else. */
+export async function saveTempIdentity(userId: string, id: Identity): Promise<void> {
   await putCryptoKey(tempName(userId), id.privateKey);
   await putSecretJson(tempName(userId), { public_key: id.publicKeyB64 });
-  return id;
 }
 export async function loadTempIdentity(userId: string): Promise<Identity | null> {
   const privateKey = await getCryptoKey(tempName(userId));

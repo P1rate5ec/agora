@@ -1,11 +1,13 @@
 "use client";
 import { formatAbsolute } from "@/lib/format";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { ConfirmButton } from "@/components/Confirm";
 import { vaultBackup, type HeldShare, type IncomingRequest } from "@/lib/api/vaultbackup";
 import { rewrapShare, safetyCode } from "@/lib/crypto/recovery";
 import { importIdentity, loadWrappedIdentity } from "@/lib/vault/crypto";
 import { Feedback, useAction } from "./recoveryShared";
+import "@/styles/vault.css";
 
 /** For trusted contacts: whose shares I hold, and recovery requests waiting for my answer. */
 export function IncomingRecovery({ userId }: { userId: string }) {
@@ -27,8 +29,19 @@ export function IncomingRecovery({ userId }: { userId: string }) {
       <h3>Helping others recover</h3>
       <Feedback err={err} note={note} />
       {held.length > 0 && (
-        <p className="small muted">You hold a recovery piece for {held.map((h) => h.display_name || h.owner_id).join(", ")}.
-          You cannot read it, and it is useless on its own.</p>
+        <>
+          <p className="small muted">These people chose you as a trusted contact. You hold one locked piece of their recovery key: you cannot read it, and it is
+            useless on its own. If they lose their device, they will call you.</p>
+          <ul className="vault-rows small">
+            {held.map((h) => (
+              <li key={h.owner_id} className="spread">
+                <Link href={`/profile/${encodeURIComponent(h.owner_id)}`}>{h.display_name || "A connection"}</Link>
+                <ConfirmButton label="Stop helping" yesLabel="Stop helping" question={`Stop being a trusted contact for ${h.display_name || "this connection"}? They are told, so they can choose someone else.`}
+                  onConfirm={() => run(async () => { await vaultBackup.stopHolding(h.owner_id); await load(); return "Done. They were told."; })} />
+              </li>
+            ))}
+          </ul>
+        </>
       )}
       {items.map((r) => (
         <IncomingItem key={r.id} r={r} userId={userId}
@@ -41,7 +54,7 @@ export function IncomingRecovery({ userId }: { userId: string }) {
 function IncomingItem({ r, userId, onDone }: { r: IncomingRequest; userId: string; onDone: (msg: string) => Promise<void> }) {
   const { busy, err, run } = useAction();
   const [confirmed, setConfirmed] = useState(false);
-  const name = r.display_name || r.owner_id;
+  const name = r.display_name || "A connection";
 
   function approve(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();

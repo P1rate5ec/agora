@@ -11,6 +11,9 @@ import '../api/json_http.dart';
 /// instead (app.dart); this text is never shown.
 bool isAgeCheckRequired(Object e) => e is AgoraApiException && e.isAgeCheckRequired;
 
+/// The server says there is no such thing, or not for this member (it never tells which).
+bool isMissing(Object e) => e is AgoraApiException && e.statusCode == 404;
+
 /// A plain-language line for an error, for people, never the raw exception:
 /// no class names, status codes, routes or stack text.
 ///

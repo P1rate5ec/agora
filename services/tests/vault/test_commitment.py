@@ -101,7 +101,7 @@ def test_compatibility_window_accepts_and_flags_legacy(client, db, make_user, mo
 
 def test_pre_migration_rows_read_as_legacy(db, make_user):
     u = make_user()
-    e = service.create_entry(db, u.id, "AA==", "AA==", {"v": 1, "epk": "", "nonce": "", "ct": ""}, "a" * 64,
+    e = service.create_entry(db, u.id, "AA==", "AA==", {"v": 1, "epk": "a" * 43 + "=", "nonce": "", "ct": ""}, "a" * 64,
                              encrypted_meta={"nonce": "AA==", "ct": "AA=="})
     db.execute(text("UPDATE vault_entries SET commit_alg = 'sha256' WHERE id = :i"), {"i": e.id})
     db.refresh(e)

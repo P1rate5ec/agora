@@ -4,12 +4,25 @@ import { http } from "./http";
 import type { Envelope } from "@/lib/vault/crypto";
 import type { BackupBody } from "@/lib/crypto/recovery";
 
-export interface StoredBackup extends BackupBody { created_at: string; updated_at: string }
+export interface BackupCopy extends Omit<BackupBody, "version"> { key_fingerprint: string | null; created_at: string; updated_at: string }
+export interface StoredBackup extends BackupBody {
+  /** Which vault key it holds; null for an old backup nobody can place. */
+  key_fingerprint: string | null;
+  created_at: string;
+  updated_at: string;
+  /** Backups of earlier vault keys, newest first. Each opens only with the recovery key made for it. */
+  previous: (BackupCopy & { replaced_at: string })[];
+  /** Signed in recently enough to replace or delete it. */
+  can_change: boolean;
+}
+/** `expected_key_check`: of the backup being replaced, so one the member has not seen is never lost. */
+export interface NewBackup extends BackupBody { key_fingerprint: string; expected_key_check?: string }
+export interface ContactShare { contact_id: string; envelope: Envelope; recipient_fingerprint: string; acknowledge_key_change?: boolean }
 export interface RecoveryContacts {
   threshold: number | null;
   matches_backup: boolean;
   updated_at: string | null;
-  contacts: { contact_id: string; display_name: string }[];
+  contacts: { contact_id: string; display_name: string; can_help?: boolean; key_changed?: boolean }[];
 }
 export interface HeldShare { owner_id: string; display_name: string; threshold: number; since: string }
 export interface RecoveryRequest {
@@ -37,14 +50,17 @@ export interface IncomingRequest {
 const e = encodeURIComponent;
 
 export const vaultBackup = {
-  putBackup: (body: BackupBody) => http.put<StoredBackup>("/vault/keys/me/backup", body),
+  putBackup: (body: NewBackup) => http.put<StoredBackup>("/vault/keys/me/backup", body),
   getBackup: () => http.get<StoredBackup>("/vault/keys/me/backup"),
   deleteBackup: () => http.del<{ deleted: boolean }>("/vault/keys/me/backup"),
-  putContacts: (threshold: number, shares: { contact_id: string; envelope: Envelope }[]) =>
+  deleteEarlierBackups: () => http.del<{ deleted: boolean }>("/vault/keys/me/backup/previous"),
+  putContacts: (threshold: number, shares: ContactShare[]) =>
     http.put<RecoveryContacts>("/vault/recovery/contacts", { threshold, shares }),
   getContacts: () => http.get<RecoveryContacts>("/vault/recovery/contacts"),
   deleteContacts: () => http.del<{ deleted: boolean }>("/vault/recovery/contacts"),
   held: () => http.get<HeldShare[]>("/vault/recovery/held"),
+  /** Stop being someone's trusted contact: my piece is deleted and they are told. */
+  stopHolding: (owner: string) => http.del<{ held: boolean }>(`/vault/recovery/held/${e(owner)}`),
   createRequest: (temp_public_key: string) => http.post<RecoveryRequest>("/vault/recovery/requests", { temp_public_key }),
   myRequest: () => http.get<RecoveryRequest | null>("/vault/recovery/requests/mine"),
   incoming: () => http.get<IncomingRequest[]>("/vault/recovery/requests/incoming"),

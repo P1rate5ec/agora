@@ -13,3 +13,6 @@ from . import api
 def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
     if payload.get("user_id"):
         api.delete_user_data(db, payload["user_id"])
+
+
+# moderation.blocked is left alone on purpose: see the top of service.py

@@ -37,6 +37,10 @@ int count(FakeBackend fake, String call) => calls(fake).where((c) => c == call).
 
 /// Scrolls the first list until [finder] can be tapped, then taps it.
 Future<void> tapShown(WidgetTester tester, Finder finder) async {
+  if (find.byType(SnackBar).evaluate().isNotEmpty) { // It covers the foot of the screen for a moment.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  }
   if (finder.evaluate().isEmpty) {
     await tester.scrollUntilVisible(finder, 200, scrollable: find.byType(Scrollable).first);
   }

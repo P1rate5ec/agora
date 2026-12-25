@@ -43,8 +43,8 @@ const str = (v: unknown): string | null => (typeof v === "string" && v ? v : nul
 const PLAIN: Record<string, string> = {
   connect_request: "/requests", request_accepted: "/requests", interview_rating_due: "/requests",
   group_interview: "/requests", group_interview_decision: "/requests", group_invite: "/chats",
-  group_join_request: "/chats", group_join_approved: "/chats", club_session_reminder: "/chats",
-  club_session_scheduled: "/chats", blindvalidation: "/blind-validation", outsidetesters: "/outside-testers", ifwevanish: "/if-we-vanish",
+  group_join_request: "/chats", group_join_approved: "/chats", club_session_reminder: "/paper-rooms?tab=clubs",
+  club_session_scheduled: "/paper-rooms?tab=clubs", club_session_moved: "/paper-rooms?tab=clubs", club_session_cancelled: "/paper-rooms?tab=clubs", blindvalidation: "/blind-validation", outsidetesters: "/outside-testers", ifwevanish: "/if-we-vanish",
 };
 /** Module prefixes whose screen is not the registry entry of the same module. */
 const CUSTOM: Record<string, string> = {
@@ -68,6 +68,19 @@ const ITEM: Record<string, { id: string; path: string }> = {
   score: { id: "proposal_id", path: "/score" },
   travelinganalysis: { id: "package_id", path: "/traveling-analysis" },
 };
+
+/** Missing Piece (requests, team invites, replications) and Pilot Match: the record itself, on the side of the reader. */
+function labsLink(kind: string, d: Record<string, unknown>): string {
+  const [request, challenge, pilot, invite] = [str(d.request_id), str(d.challenge_id), str(d.pilot_id), str(d.invite_id)];
+  if (kind.startsWith("pilotmatch.")) {
+    if (pilot) return `/pilot-match/${e(pilot)}`;  // only the maker's notices carry the pilot
+    return invite ? `/pilot-match/invites/${e(invite)}` : "/pilot-match";
+  }
+  if (challenge) return `/replicate/${e(challenge)}`;
+  if (kind === "missingpiece.team_invite" || kind === "missingpiece.team_ask") return "/opportunities?tab=invites";
+  if (kind === "missingpiece.team_answer" || kind === "missingpiece.team_interest") return "/opportunities?tab=teams";
+  return request ? `/missing-piece/${e(request)}` : "/missing-piece";
+}
 
 /** In-app link for a notification (review 736d350 #14: no notifier sets `data.link`, so derive it from the kind and
  * the ids in `data`). A same-site `data.link` ("/x", not "//host") still wins. Unknown kinds: null (title without a link). */
@@ -96,6 +109,15 @@ export function notificationLink(n: Notification): string | null {
   if (item && str(d[item.id])) return `${item.path}/${e(str(d[item.id])!)}`;
   if (prefix === "makingof" && str(d.story_id)) return `/making-of/${e(str(d.story_id)!)}`;
   if (prefix === "folklore") return n.kind === "folklore.status" ? "/folklore?tab=mine" : "/folklore?tab=review";
+  if (prefix === "missingpiece" || prefix === "pilotmatch") return labsLink(n.kind, d);
+  if (prefix === "frontdesk") {
+    // The answer to a question I asked (any desk), or my own desk with the question that waits.
+    if (n.kind === "frontdesk.answer") return "/front-desk?tab=asked";
+    const desk = n.kind === "frontdesk.helper" ? null : str(d.desk_id);
+    const question = str(d.question_id);
+    return desk ? `/front-desk?desk=${e(desk)}${question ? `&q=${e(question)}` : ""}` : "/front-desk";
+  }
+  if (n.kind === "coldread.reading" && str(d.submission_id)) return `/cold-read?abstract=${e(str(d.submission_id)!)}`;
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;

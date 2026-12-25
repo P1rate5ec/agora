@@ -1,4 +1,4 @@
-"""Vault key recovery: recovery-key backup, trusted contacts (Shamir shares) and recovery requests.
+"""Vault key recovery: trusted contacts (Shamir shares) and recovery requests. The backup itself: backups.py.
 
 The server only stores and relays opaque client-made data: the backup ciphertext, shares wrapped to each contact's
 vault public key, and shares re-wrapped to a requester's temporary key. It never sees the recovery key, a share or
@@ -15,18 +15,18 @@ from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
+from . import keys
+from .backups import SETTINGS_LINK, backup_dict, delete_backup, get_backup
 from .models import (
-    VaultBackup,
     VaultRecoveryRequest,
     VaultRecoveryResponse,
     VaultRecoverySet,
     VaultRecoveryShare,
 )
 from .protocol import is_valid_public_key
-from .service import _check_b64, _check_envelope, _is_blocked, _is_connected, aware, get_key
+from .service import aware, get_key, lock_key, lock_member, may_share
+from .wire import check_envelope
 
-BACKUP_VERSION = 1
-MAX_BACKUP_B64 = 64_000  # an identity key plus a few device seeds is a few KB
 MIN_CONTACTS, MAX_CONTACTS = 3, 5
 WAITING_PERIOD = timedelta(hours=24)
 REQUEST_TTL = timedelta(days=7)
@@ -39,46 +39,6 @@ class RecoveryConflict(Exception):
 
 class RateLimited(Exception):
     """429."""
-
-
-# ---------- backup ----------
-
-def get_backup(db: Session, user_id: str) -> VaultBackup | None:
-    return db.execute(select(VaultBackup).where(VaultBackup.user_id == user_id)).scalar_one_or_none()
-
-
-def put_backup(db: Session, user_id: str, ciphertext: str, nonce: str, key_check: str, version: int) -> VaultBackup:
-    if version != BACKUP_VERSION:
-        raise ValueError(f"unsupported backup version {version}")
-    if len(ciphertext) > MAX_BACKUP_B64:
-        raise ValueError("backup too large")
-    for value, field in ((ciphertext, "ciphertext"), (nonce, "nonce"), (key_check, "key_check")):
-        _check_b64(value, field)
-    row = get_backup(db, user_id)
-    if row is None:
-        row = VaultBackup(user_id=user_id, ciphertext=ciphertext, nonce=nonce, key_check=key_check, version=version)
-        db.add(row)
-    else:
-        if row.key_check != key_check:  # a new recovery key: shares of the old one are useless now
-            delete_recovery_set(db, user_id)
-        row.ciphertext, row.nonce, row.key_check, row.version = ciphertext, nonce, key_check, version
-    db.flush()
-    return row
-
-
-def delete_backup(db: Session, user_id: str) -> bool:
-    row = get_backup(db, user_id)
-    delete_recovery_set(db, user_id)
-    if row is None:
-        return False
-    db.delete(row)
-    db.flush()
-    return True
-
-
-def backup_dict(b: VaultBackup) -> dict:
-    return {"version": b.version, "ciphertext": b.ciphertext, "nonce": b.nonce, "key_check": b.key_check,
-            "created_at": aware(b.created_at).isoformat(), "updated_at": aware(b.updated_at).isoformat()}
 
 
 # ---------- trusted contacts ----------
@@ -104,11 +64,11 @@ def delete_recovery_set(db: Session, owner_id: str) -> None:
 
 
 def can_be_contact(db: Session, owner_id: str, contact_id: str) -> bool:
-    return (contact_id != owner_id and _is_connected(db, owner_id, contact_id)
-            and not _is_blocked(db, owner_id, contact_id))
+    return contact_id != owner_id and may_share(db, owner_id, contact_id)
 
 
 def put_contacts(db: Session, owner_id: str, threshold: int, shares: list[dict]) -> VaultRecoverySet:
+    lock_member(db, owner_id)
     backup = get_backup(db, owner_id)
     if backup is None:
         raise RecoveryConflict("set up a recovery key backup first")
@@ -122,34 +82,56 @@ def put_contacts(db: Session, owner_id: str, threshold: int, shares: list[dict])
     ids = [str(s.get("contact_id", "")) for s in shares]
     if len(set(ids)) != n:
         raise ValueError("each contact may hold only one share")
-    for s in shares:
-        _check_envelope(s.get("envelope"))
+    wrapped_to: dict[str, str] = {}
+    for s in sorted(shares, key=lambda s: str(s["contact_id"])):  # one lock order for everybody
+        check_envelope(s.get("envelope"))
         cid = str(s["contact_id"])
         if not can_be_contact(db, owner_id, cid):
             raise PermissionError("trusted contacts must be your connections")
-        if get_key(db, cid) is None:
+        # locked: a key replacement at the same moment is either seen here or sees (and reports) this piece
+        k = lock_key(db, cid)
+        if k is None:
             raise ValueError("every trusted contact needs a vault key")
+        try:
+            wrapped_to[cid] = keys.check_share_target(k, s["recipient_fingerprint"], bool(s.get("acknowledge_key_change")))
+        except keys.KeyConflict as exc:
+            raise RecoveryConflict(f"{_name(db, cid) or 'A contact'}: {exc}") from exc
+    before = {s.contact_id for s in _shares(db, old.id)} if (old := get_set(db, owner_id)) else set()
     delete_recovery_set(db, owner_id)
     rs = VaultRecoverySet(owner_id=owner_id, threshold=threshold, key_check=backup.key_check)
     db.add(rs)
     db.flush()
     for s in shares:
         db.add(VaultRecoveryShare(set_id=rs.id, owner_id=owner_id, contact_id=str(s["contact_id"]),
-                                  envelope=s["envelope"]))
+                                  envelope=s["envelope"], recipient_fingerprint=wrapped_to[str(s["contact_id"])]))
     db.flush()
     for cid in ids:
-        notify(db, cid, "vault.recovery_contact", "You are a trusted contact",
-               "A connection chose you to help them get back into their vault if they lose their device.",
-               {"owner_id": owner_id})
+        if cid not in before:  # saving the same people again must not ping them again
+            notify(db, cid, "vault.recovery_contact", "You are a trusted contact",
+                   "A connection chose you to help them get back into their vault if they lose their device.",
+                   {"owner_id": owner_id, "link": SETTINGS_LINK})
     return rs
+
+
+def key_retired(db: Session, s: VaultRecoveryShare) -> bool:
+    """The contact uses another vault key now than the one this piece is locked to, so they may not be able to open it."""
+    k = get_key(db, s.contact_id)
+    if k is None:
+        return True
+    if s.recipient_fingerprint:
+        return s.recipient_fingerprint != keys.fingerprint(k.public_key)
+    return bool(k.changed_at) and aware(k.changed_at) > aware(s.created_at)  # pieces from before the fingerprint was kept
 
 
 def set_dict(db: Session, rs: VaultRecoverySet) -> dict:
     backup = get_backup(db, rs.owner_id)
+    shares = [(s, key_retired(db, s)) for s in _shares(db, rs.id)]
     return {"threshold": rs.threshold, "updated_at": aware(rs.updated_at).isoformat(),
             "matches_backup": bool(backup and backup.key_check == rs.key_check),
-            "contacts": [{"contact_id": s.contact_id, "display_name": _name(db, s.contact_id)}
-                         for s in _shares(db, rs.id)]}
+            "contacts": [{"contact_id": s.contact_id, "display_name": _name(db, s.contact_id), "key_changed": retired,
+                          # False: another vault key now, or no longer connected (or blocked, or gone)
+                          "can_help": not retired and can_be_contact(db, rs.owner_id, s.contact_id)}
+                         for s, retired in shares]}
 
 
 def held_for_others(db: Session, contact_id: str) -> list[dict]:
@@ -162,6 +144,21 @@ def held_for_others(db: Session, contact_id: str) -> list[dict]:
         out.append({"owner_id": s.owner_id, "display_name": _name(db, s.owner_id), "threshold": rs.threshold,
                     "since": aware(s.created_at).isoformat()})
     return out
+
+
+def stop_holding(db: Session, contact_id: str, owner_id: str) -> bool:
+    """A trusted contact hands the role back. The owner is told, so they can choose someone else."""
+    n = 0
+    for s in db.execute(select(VaultRecoveryShare).where(VaultRecoveryShare.contact_id == contact_id,
+                                                         VaultRecoveryShare.owner_id == owner_id)).scalars():
+        db.delete(s)
+        n += 1
+    db.flush()
+    if n:
+        notify(db, owner_id, "security.vault_recovery_contact_left", "A trusted contact stepped down",
+               "Choose your trusted contacts again in Settings so you can still recover your vault.",
+               {"link": SETTINGS_LINK})
+    return n > 0
 
 
 def _name(db: Session, user_id: str) -> str:
@@ -185,13 +182,31 @@ def refresh(db: Session, r: VaultRecoveryRequest) -> str:
 
 
 def _close(db: Session, r: VaultRecoveryRequest, status: str) -> None:
+    """Close and drop the re-wrapped shares: nobody needs them any more, so they are not kept."""
     r.status, r.closed_at = status, utcnow()
+    for x in _responses(db, r.id):
+        x.envelope = None
     db.flush()
+
+
+def close_expired(db: Session) -> int:
+    """Job: expire requests nobody looked at after REQUEST_TTL, so their shares do not linger."""
+    rows = db.execute(select(VaultRecoveryRequest).where(VaultRecoveryRequest.status == "open",
+                                                         VaultRecoveryRequest.expires_at <= utcnow()).limit(500)).scalars().all()
+    for r in rows:
+        _close(db, r, "expired")
+    return len(rows)
+
+
+def _locked(db: Session, request_id: str) -> VaultRecoveryRequest | None:
+    return db.execute(select(VaultRecoveryRequest).where(VaultRecoveryRequest.id == request_id).with_for_update()
+                      .execution_options(populate_existing=True)).scalar_one_or_none()
 
 
 def create_request(db: Session, owner_id: str, temp_public_key: str) -> VaultRecoveryRequest:
     if not is_valid_public_key(temp_public_key):
         raise ValueError("temp_public_key must be base64 of a 32-byte X25519 public key")
+    lock_member(db, owner_id)
     rs = get_set(db, owner_id)
     if rs is None:
         raise RecoveryConflict("you have no trusted contacts set up")
@@ -208,14 +223,14 @@ def create_request(db: Session, owner_id: str, temp_public_key: str) -> VaultRec
     notify(db, owner_id, "security.vault_recovery_started", "Vault recovery started",
            "Someone signed in to your account asked your trusted contacts for help recovering your vault. "
            "If this was not you, cancel it now in Settings and change your sign-in details. Nothing is released "
-           "for 24 hours.", {"request_id": r.id})
+           "for 24 hours.", {"request_id": r.id, "link": SETTINGS_LINK})
     name = _name(db, owner_id) or "A connection"
     for s in _shares(db, rs.id):
-        if _is_blocked(db, owner_id, s.contact_id):
+        if not can_be_contact(db, owner_id, s.contact_id):
             continue
         notify(db, s.contact_id, "vault.recovery_request", f"{name} asks for help recovering their vault",
                "Before you approve, call them or meet in person to confirm it is really them, and compare the "
-               "safety code they see.", {"request_id": r.id, "owner_id": owner_id})
+               "safety code they see.", {"request_id": r.id, "owner_id": owner_id, "link": SETTINGS_LINK})
     return r
 
 
@@ -260,16 +275,20 @@ def own_request(db: Session, owner_id: str, request_id: str) -> VaultRecoveryReq
 
 
 def cancel(db: Session, r: VaultRecoveryRequest) -> None:
+    _locked(db, r.id)
     if refresh(db, r) != "open":
         raise RecoveryConflict(f"request is {r.status}")
     _close(db, r, "cancelled")
     for s in _shares(db, r.set_id):
+        if not can_be_contact(db, r.owner_id, s.contact_id):
+            continue
         notify(db, s.contact_id, "vault.recovery_cancelled", "Recovery request cancelled",
                "The vault recovery request you were asked about was cancelled. No action is needed.",
-               {"request_id": r.id})
+               {"request_id": r.id, "link": SETTINGS_LINK})
 
 
 def complete(db: Session, r: VaultRecoveryRequest) -> None:
+    _locked(db, r.id)
     if not released(r):
         raise RecoveryConflict("shares are not released yet")
     _close(db, r, "completed")
@@ -286,7 +305,7 @@ def incoming(db: Session, contact_id: str) -> list[dict]:
     out = []
     for s in rows:
         for r in _open_requests(db, s.owner_id):
-            if r.set_id != s.set_id or _is_blocked(db, s.owner_id, contact_id):
+            if r.set_id != s.set_id or not can_be_contact(db, s.owner_id, contact_id):
                 continue
             if any(x.contact_id == contact_id for x in _responses(db, r.id)):
                 continue
@@ -297,18 +316,18 @@ def incoming(db: Session, contact_id: str) -> list[dict]:
 
 
 def respond(db: Session, request_id: str, contact_id: str, decision: str, envelope: dict | None) -> VaultRecoveryResponse:
-    r = db.get(VaultRecoveryRequest, request_id)
+    r = _locked(db, request_id)  # a double tap or two devices: the second answer sees the first
     share = _my_share(db, r, contact_id) if r else None
     if r is None or share is None:
         raise LookupError("recovery request not found")
     if refresh(db, r) != "open":
         raise RecoveryConflict(f"request is {r.status}")
-    if _is_blocked(db, r.owner_id, contact_id):
+    if not can_be_contact(db, r.owner_id, contact_id):
         raise PermissionError("you cannot respond to this request")
     if any(x.contact_id == contact_id for x in _responses(db, r.id)):
         raise RecoveryConflict("you already answered this request")
     if decision == "approved":
-        _check_envelope(envelope)
+        check_envelope(envelope)
     x = VaultRecoveryResponse(request_id=r.id, contact_id=contact_id, decision=decision,
                               envelope=envelope if decision == "approved" else None)
     db.add(x)
@@ -317,7 +336,7 @@ def respond(db: Session, request_id: str, contact_id: str, decision: str, envelo
     verb = "approved" if decision == "approved" else "declined"
     notify(db, r.owner_id, f"security.vault_recovery_{verb}", f"{who} {verb} your vault recovery request",
            "Shares are released only after the 24-hour waiting period. If you did not ask, cancel it now.",
-           {"request_id": r.id})
+           {"request_id": r.id, "link": SETTINGS_LINK})
     return x
 
 
@@ -327,21 +346,22 @@ def export_user_data(db: Session, user_id: str) -> dict:
     b = get_backup(db, user_id)
     rs = get_set(db, user_id)
     reqs = db.execute(select(VaultRecoveryRequest).where(VaultRecoveryRequest.owner_id == user_id)).scalars()
-    return {"backup": backup_dict(b) if b else None, "trusted_contacts": set_dict(db, rs) if rs else None,
+    return {"backup": backup_dict(db, b) if b else None, "trusted_contacts": set_dict(db, rs) if rs else None,
             "held_for_others": held_for_others(db, user_id),
             "recovery_requests": [{"id": r.id, "status": r.status, "created_at": aware(r.created_at).isoformat()}
                                   for r in reqs]}
 
 
 def delete_user_data(db: Session, user_id: str) -> None:
-    delete_backup(db, user_id)
+    delete_backup(db, user_id, tell=False)
     for r in db.execute(select(VaultRecoveryRequest).where(VaultRecoveryRequest.owner_id == user_id)).scalars():
         db.execute(delete(VaultRecoveryResponse).where(VaultRecoveryResponse.request_id == r.id))
         db.delete(r)
     # Shares this user held for others: drop them (the owner's set then has fewer holders; they are notified).
     for s in db.execute(select(VaultRecoveryShare).where(VaultRecoveryShare.contact_id == user_id)).scalars():
         notify(db, s.owner_id, "security.vault_recovery_contact_left", "A trusted contact left Agora",
-               "Choose a new set of trusted contacts in Settings so you can still recover your vault.", {})
+               "Choose a new set of trusted contacts in Settings so you can still recover your vault.",
+               {"link": SETTINGS_LINK})
         db.delete(s)
     db.execute(delete(VaultRecoveryResponse).where(VaultRecoveryResponse.contact_id == user_id))
     db.flush()

@@ -5,6 +5,7 @@ import { secondopinion } from "../secondopinion";
 import { frontdesk, MOCK_DESK, publicDeskPath } from "../frontdesk";
 import { setMockMode } from "../http";
 import { resetMock } from "../mock/router";
+import { setMockFeatures } from "../mock/features";
 import { SecondOpinionButton } from "@/components/SecondOpinion";
 import PublicDeskPage from "@/app/desk/[slug]/page";
 import { FEATURES } from "@/lib/features";
@@ -36,10 +37,11 @@ describe("Second opinion dialog", () => {
   it("opens and sends", async () => {
     setMockMode(true);
     resetMock();
+    setMockFeatures({ secondopinion: "ga" });
     render(<SecondOpinionButton contextKind="group" groupId="g1" />);
-    await userEvent.click(screen.getByRole("button", { name: "Get a second opinion" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Get a second opinion" }));
     await userEvent.type(screen.getByLabelText("Your question"), "Check my stats?");
-    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send question" }));
     expect(await screen.findByRole("status")).toHaveTextContent(/Sent/);
   });
 });

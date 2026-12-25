@@ -102,6 +102,12 @@
   "single": false
  },
  {
+  "name": "GET paper-rooms / Start a journal club",
+  "method": "GET",
+  "path": "/paperrooms/clubs",
+  "single": false
+ },
+ {
   "name": "GET agents / Personal agent",
   "method": "GET",
   "path": "/agents/personal",

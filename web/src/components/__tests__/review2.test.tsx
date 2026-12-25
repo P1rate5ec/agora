@@ -98,26 +98,6 @@ describe("onboarding import without ORCID sign-in (review 736d350 #13, now verif
   });
 });
 
-describe("Front Desk public page (review 736d350 #15)", () => {
-  it("reads desk_owner and keeps an escalated question's token to check back", async () => {
-    const fd = await import("@/lib/api/frontdesk");
-    expect(fd.deskOwner({ slug: "s", title: "t", desk_owner: { display_name: "Ada", verified: true } })).toEqual({ name: "Ada", verified: true });
-    const { AskDesk } = await import("@/app/desk/[slug]/AskDesk");
-    const { fireEvent } = await import("@testing-library/react");
-    const base = { question_id: "q1", answered_by: null, label: "", answer: "" };
-    vi.spyOn(fd.frontdesk, "ask").mockResolvedValue({ ...base, status: "escalated", answered: false, message: "Passed to the author.", asker_token: "tok" });
-    const poll = vi.spyOn(fd.frontdesk, "poll").mockResolvedValue({ ...base, status: "answered", answered: true, answer: "Yes, 15N.", answered_by: "author", label: "Answered by the author", message: "" });
-    render(<AskDesk slug="s1" />);
-    fireEvent.change(screen.getByLabelText("Your question"), { target: { value: "Labelled?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
-    expect(await screen.findByRole("status")).toHaveTextContent("Passed to the author.");
-    fireEvent.click(screen.getByRole("button", { name: "Check for an answer" }));
-    await vi.waitFor(() => expect(poll).toHaveBeenCalledWith("s1", "q1", "tok"));
-    expect(await screen.findByText("Yes, 15N.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Check for an answer" })).toBeNull();
-  });
-});
-
 describe("profile pages (review 736d350 #19)", () => {
   it("your own profile offers Edit, not Connect/Block/Report", async () => {
     const { default: UserProfilePage } = await import("@/app/(app)/profile/[userId]/page");

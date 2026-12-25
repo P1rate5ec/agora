@@ -60,9 +60,10 @@ def generate_keypair() -> tuple[X25519PrivateKey, str]:
 
 
 def is_valid_public_key(b64: str) -> bool:
+    """32 bytes, and not one of the low-order points for which every shared secret is zero (the exchange raises)."""
     try:
-        raw = b64d(b64)
-        X25519PublicKey.from_public_bytes(raw)
+        raw = base64.b64decode(b64, validate=True)
+        X25519PrivateKey.generate().exchange(X25519PublicKey.from_public_bytes(raw))
         return len(raw) == 32
     except Exception:  # noqa: BLE001
         return False

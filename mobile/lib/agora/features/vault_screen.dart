@@ -1,188 +1,159 @@
-import 'dart:convert';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../services.dart';
-import '../vault/vault_crypto.dart';
+import '../vault/screens/entries.dart';
+import '../vault/screens/key.dart';
+import '../vault/screens/recovery.dart';
+import '../vault/screens/shared_with_me.dart';
+import '../vault/vault_api.dart';
 import '../vault/vault_fingerprint.dart';
 import '../vault/vault_keys.dart';
-import '../widgets/loader.dart';
-import 'features_client.dart';
-import 'vault_key_change.dart';
+import '../vault/vault_ui.dart';
 import '../widgets/agora_glyph.dart';
-import '../widgets/errors.dart';
+import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import 'launch_features.dart';
+import 'vault_key_change.dart';
 
-/// Idea Vault: list, create, open. Content is encrypted on the phone;
-/// the server only gets ciphertext plus a salted, keyed commitment that is
-/// sealed with a timestamp (proof the idea existed then). Sharing is on the web for now.
-class VaultScreen extends StatelessWidget {
-  const VaultScreen({super.key});
+/// Idea Vault: my entries and what others share with me. Content is encrypted on the phone; the server only gets
+/// ciphertext plus a salted, keyed commitment that is sealed with a time stamp. The screens are in `vault/screens/`.
+class VaultScreen extends StatefulWidget {
+  const VaultScreen({super.key, this.initialTab = 0});
+
+  /// [sharedTab] for "something was shared with you".
+  final int initialTab;
+  static const sharedTab = 1;
+
+  @override
+  State<VaultScreen> createState() => _VaultScreenState();
+}
+
+class _VaultScreenState extends State<VaultScreen> with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 2, vsync: this, initialIndex: widget.initialTab)
+    ..addListener(() => setState(() {}));
+  final _entries = GlobalKey<VaultEntriesTabState>();
+  bool _canAdd = false;
+  bool _later = false;
+
+  @override
+  void dispose() {
+    _tabs.dispose();
+    super.dispose();
+  }
+
+  Future<(VaultKeyState, _Recovery)> _load(AgoraServices s, VaultKeys keys) async {
+    final state = await keys.state();
+    final recovery = await _Recovery.load(s.features.vault, state);
+    if (mounted) setState(() => _canAdd = state.me != null);
+    return (state, recovery);
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = AgoraScope.of(context);
     final keys = VaultKeys(s.store, s.features);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Idea Vault')),
-      floatingActionButton: Builder(builder: (context) => FloatingActionButton(
-        tooltip: 'New entry', child: const Icon(Icons.add),
-        onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => NewVaultEntryScreen(keys: keys))))),
-      body: AgoraLoader<(VaultIdentity?, VaultKeyExists?, List<(VaultEntry, String)>)>(
-        load: () async {
-          VaultIdentity? me;
-          VaultKeyExists? exists;
-          try {
-            me = await keys.identity();
-          } on VaultKeyExists catch (e) {
-            exists = e;  // another key is registered: never replaced without the member's say-so
-          }
-          final list = await s.features.vaultEntries();
-          return (me, exists, [for (final e in list) (e, await _title(e, me, s.features))]);
-        },
-        builder: (context, data, reload) {
-          final (me, exists, entries) = data;
-          return ListView(children: [
-            const ListTile(leading: AgoraGlyph('key'), title: Text(
-              'Encrypted on your device; not independently reviewed yet. The timestamp proves the entry existed then; it is not a patent '
-              'or legal advice.')),
-            if (me != null) ListTile(
-              title: const Text('This phone\'s vault key'),
-              subtitle: SelectableText(formatFingerprint(vaultFingerprint(me.publicKeyB64))),
-              isThreeLine: true),
-            if (exists != null) ActionRow(
-              leading: const Icon(Icons.warning_amber),
-              title: const Text('Your account has a vault key from another device'),
-              subtitle: Text('Fingerprint ${formatFingerprint(exists.currentFingerprint ?? '')}\n'
-                'Entries locked to it cannot be opened on this phone. Replacing it is possible but has consequences.'),
-              actions: [TextButton(
-                onPressed: () async {
-                  if (await replaceVaultKeyFlow(context, keys, exists) != null) await reload();
-                },
-                child: const Text('Replace'))]),
-            if (entries.isEmpty) const ListTile(title: Text('No entries yet.')),
-            for (final (e, title) in entries) ListTile(
-              title: Text(title),
-              subtitle: Text([e.kind, if (e.timestamp != null) 'sealed ${e.timestamp}'].join(' · ')),
-              onTap: me == null ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => VaultEntryScreen(entryId: e.id, identity: me)))),
-          ]);
-        }));
-  }
-
-  /// Titles are in `encrypted_meta`, so they need the entry key: list rows
-  /// carry no wrapped key, so fetch the entry. Falls back to a generic title.
-  static Future<String> _title(VaultEntry e, VaultIdentity? me, FeaturesClient c) async {
-    if (e.encryptedMeta == null) return 'Untitled ${e.kind}';
-    if (me == null) return 'Locked entry (key on another device)';
-    try {
-      final full = await c.vaultEntry(e.id);
-      final k = await unwrapKey(full.ownerWrappedKey!, me);
-      return str((await decryptMeta(full.encryptedMeta, k))?['title'], 'Untitled');
-    } on Object {
-      return 'Locked entry (key on another device)';
+    // Reached from an old notification while the vault is off for this member.
+    if (s.launchFeatures.channels.isNotEmpty && !s.launchFeatures.isOn(Feature.vault)) {
+      return Scaffold(appBar: AppBar(title: const Text('Idea Vault')),
+        body: emptyList('The Idea Vault is not available for your account right now.'));
     }
+    return Scaffold(
+      appBar: AppBar(title: const Text('Idea Vault'),
+        bottom: TabBar(controller: _tabs, tabs: const [Tab(text: 'My entries'), Tab(text: 'Shared with me')])),
+      floatingActionButton: !_canAdd || _tabs.index != 0 ? null : FloatingActionButton(tooltip: 'New entry',
+        onPressed: () => _entries.currentState?.add(), child: const Icon(Icons.add)),
+      body: AgoraLoader<(VaultKeyState, _Recovery)>(load: () => _load(s, keys), builder: (context, data, reload) {
+        final (state, recovery) = data;
+        final me = state.me;
+        return TabBarView(controller: _tabs, children: [
+          VaultEntriesTab(key: _entries, keys: keys, identity: me, settled: state.exists == null,
+            header: _header(context, keys, state, recovery, reload)),
+          SharedWithMeTab(key: ValueKey(me?.publicKeyB64), keys: keys, identity: me),
+        ]);
+      }));
+  }
+
+  List<Widget> _header(BuildContext context, VaultKeys keys, VaultKeyState state, _Recovery recovery,
+      Future<void> Function() reload) {
+    final me = state.me;
+    final exists = state.exists;
+    Future<void> then(Future<Object?> opened) async {
+      await opened;
+      if (!mounted) return;
+      await reload();
+      await _entries.currentState?.refresh();
+    }
+    return [
+      const HelpText('$vaultPromise The time stamp proves the entry existed then; it is not a patent or legal advice.',
+        padding: EdgeInsets.fromLTRB(16, 16, 16, 8)),
+      if (exists != null) VaultNote(kind: VaultNoteKind.problem,
+        title: me == null ? 'Your account has a vault key from another device' : 'Your account uses a different vault key',
+        'Fingerprint ${formatFingerprint(exists.currentFingerprint ?? '')}\n\n${me == null
+          ? 'Entries locked to it cannot be opened on this phone until that key is here. If you can, bring it back with your '
+            'key backup file, your recovery key or your trusted contacts. A new key can replace it, but not open what it locked.'
+          : "New shares to you are locked to that key, not to this phone's. If you did not set up the vault on another device, "
+            'someone else may have: change your password and sign out your other sessions.'}',
+        actions: [
+          FilledButton(onPressed: () => then(restoreFromKeyFile(context, keys)), child: const Text('Use a key backup file')),
+          OutlinedButton(onPressed: () => then(openVault<void>(context, VaultRecoveryScreen(keys: keys))),
+            child: const Text('Recovery options')),
+          TextButton(onPressed: () async {
+            final now = await replaceVaultKeyFlow(context, keys, exists, onPhone: me != null);
+            // Cancelled, or signed out as someone else: nothing to look up again.
+            if (now != null || (mounted && me == null && await keys.local() != null)) await then(Future.value());
+          }, child: const Text('Replace')),
+        ]),
+      if (recovery.asked > 0) VaultNote(kind: VaultNoteKind.warning,
+        recovery.asked == 1 ? 'Someone who trusts you asks for help getting back into their vault.'
+          : '${recovery.asked} people who trust you ask for help getting back into their vaults.',
+        actions: [FilledButton(onPressed: () => then(openVault<void>(context, VaultRecoveryScreen(keys: keys))),
+          child: const Text('Look at it'))]),
+      if (exists == null && !_later && recovery.advice != null) VaultNote(kind: VaultNoteKind.warning,
+        title: recovery.advice!.$1, recovery.advice!.$2, actions: [
+          FilledButton(onPressed: () => then(openVault<void>(context, VaultRecoveryScreen(keys: keys))),
+            child: Text(recovery.advice!.$3)),
+          TextButton(onPressed: () => setState(() => _later = true), child: const Text('Later')),
+        ]),
+      if (me != null) ListTile(leading: const AgoraGlyph('key'), title: const Text("This phone's vault key"),
+        subtitle: Text(formatFingerprint(vaultFingerprint(me.publicKeyB64), groups: 4)),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => then(openVault<void>(context, VaultKeyScreen(keys: keys)))),
+    ];
   }
 }
 
-String str(Object? v, String fallback) => v is String && v.isNotEmpty ? v : fallback;
+/// What the vault's front page says about recovery. Never stops the vault from opening: unknown means nothing is said.
+class _Recovery {
+  const _Recovery({this.advice, this.asked = 0});
 
-class NewVaultEntryScreen extends StatefulWidget {
-  const NewVaultEntryScreen({super.key, required this.keys});
+  /// Title, text and button when losing this phone would mean losing the vault.
+  final (String, String, String)? advice;
 
-  final VaultKeys keys;
+  /// People waiting for this member's answer.
+  final int asked;
 
-  @override
-  State<NewVaultEntryScreen> createState() => _NewVaultEntryScreenState();
-}
-
-class _NewVaultEntryScreenState extends State<NewVaultEntryScreen> {
-  final _title = TextEditingController();
-  final _body = TextEditingController();
-  bool _busy = false;
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _body.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    if (_body.text.trim().isEmpty) return;
-    setState(() => _busy = true);
-    final features = AgoraScope.of(context).features;
+  static Future<_Recovery> load(VaultClient vault, VaultKeyState state) async {
+    (String, String, String)? advice;
+    var asked = 0;
     try {
-      VaultIdentity me;
-      try {
-        me = await widget.keys.identity();
-      } on VaultKeyExists catch (e) {
-        if (!mounted) return;
-        final replaced = await replaceVaultKeyFlow(context, widget.keys, e);
-        if (replaced == null) return;
-        me = replaced;
+      final backup = await vault.backup();
+      final holds = backup?.keyFingerprint, me = state.me;
+      if (backup == null) {
+        advice = ('There is no way back in yet', 'If you lose this phone, your vault is gone: Agora cannot open it for you.',
+          'Set up a recovery key');
+      } else if (holds != null && me != null && holds != vaultFingerprint(me.publicKeyB64)) {
+        // By key, not by date: a key that was restored is newer than its backup, and the backup still fits.
+        advice = ('Your recovery key is out of date', 'It was made for another vault key and cannot bring this one back.',
+          'Make a new recovery key');
       }
-      final enc = await encryptEntry(utf8.encode(_body.text), me.publicKeyB64,
-        title: _title.text.trim().isEmpty ? null : _title.text.trim());
-      await features.createVaultEntry(enc.body);
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) showAgoraError(context, e, doing: 'save');
-    } finally {
-      if (mounted) setState(() => _busy = false);
+    } on Object {
+      // Nothing is said.
     }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('New vault entry'), actions: [
-      TextButton(onPressed: _busy ? null : _save, child: const Text('Encrypt and save')),
-    ]),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      TextField(controller: _title, decoration: const InputDecoration(labelText: 'Title (encrypted)')),
-      TextField(controller: _body, maxLines: 12,
-        decoration: const InputDecoration(labelText: 'Idea (encrypted on this phone)')),
-    ]));
-}
-
-class VaultEntryScreen extends StatelessWidget {
-  const VaultEntryScreen({super.key, required this.entryId, required this.identity});
-
-  final String entryId;
-  final VaultIdentity identity;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AgoraScope.of(context).features;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Vault entry')),
-      body: AgoraLoader<(VaultEntry, String, bool)>(
-        load: () async {
-          final e = await c.vaultEntry(entryId);
-          final k = await unwrapKey(e.ownerWrappedKey!, identity);
-          final clear = await decryptEntry(e.ciphertext!, e.nonce!, k);
-          Map<String, Object?>? meta;
-          try {
-            meta = await decryptMeta(e.encryptedMeta, k);
-          } catch (_) {
-            meta = null; // unreadable details: the check below then fails, which is the honest answer
-          }
-          final ok = await verifyCommitment(e.sha256, clear, commitSaltOf(meta), alg: e.commitAlg);
-          return (e, utf8.decode(clear), ok);
-        },
-        builder: (context, data, _) {
-          final (e, text, hashOk) = data;
-          return ListView(padding: const EdgeInsets.all(16), children: [
-            SelectableText(text),
-            const Divider(),
-            Text('Seal ${e.sha256}', style: Theme.of(context).textTheme.bodySmall),
-            Text(hashOk ? 'Content matches the seal.' : 'Warning: content does not match the seal.'),
-            if (e.commitAlg == commitLegacy)
-              Text('Sealed with the older method. New entries use a stronger seal.',
-                style: Theme.of(context).textTheme.bodySmall),
-            if (e.timestamp != null) Text('Sealed at ${e.timestamp}'),
-          ]);
-        }));
+    try {
+      asked = (await vault.incoming()).length;
+    } on Object {
+      // Nothing is said.
+    }
+    return _Recovery(advice: advice, asked: asked);
   }
 }

@@ -7,6 +7,8 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
+from agora.core import release
+
 from .models import Escalation
 
 log = logging.getLogger("agora.secondopinion")
@@ -14,7 +16,8 @@ PAID_FLAG = "AGORA_FLAG_SECONDOPINION_PAID"
 
 
 def paid_enabled() -> bool:
-    return os.environ.get(PAID_FLAG, "0") == "1"
+    """Paid answers need BOTH their own flag and a running escrow (which is off until payments are activated)."""
+    return os.environ.get(PAID_FLAG, "0") == "1" and release.is_running("escrow")
 
 
 def _passport():

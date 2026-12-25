@@ -154,7 +154,7 @@ def read_share_payload(raw: bytes) -> tuple[bytes, dict]:
 
 
 def safety_code(temp_public_key_b64: str) -> str:
-    """8 digits both sides compare out of band, so the server cannot swap in its own temp key unnoticed."""
-    digest = hashlib.sha256(V + b"|verify" + b64d(temp_public_key_b64)).digest()
-    n = int.from_bytes(digest[:4], "big") % 100_000_000
-    return f"{n // 10_000:04d} {n % 10_000:04d}"
+    """25 digits (5 groups of 5) both sides compare out of band, so the server cannot swap in its own temp key
+    unnoticed. Group i = big-endian uint of digest bytes [5i, 5i+5) mod 100000, digest = SHA-256(V|verify2 || key)."""
+    digest = hashlib.sha256(V + b"|verify2" + b64d(temp_public_key_b64)).digest()
+    return " ".join(f"{int.from_bytes(digest[i * 5:i * 5 + 5], 'big') % 100_000:05d}" for i in range(5))

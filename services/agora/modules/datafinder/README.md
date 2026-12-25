@@ -1,38 +1,52 @@
 # datafinder: "Who Has This Data?"
 
-A no-names search across groups' private data catalogues (descriptors only; no data is ever uploaded).
+A no-names search across groups' private data catalogues. Descriptors only; no data is uploaded. Ships `off`.
 
-1. A group member registers a **data card**: modality, organism/material, size bucket (small | medium | large |
-   very_large), conditions, access terms (open | on_request | collaboration | paid | restricted), rights status
-   (group | institution | unclear). Only members see their group's cards (with ids).
-2. A searcher gets a **count and anonymised descriptors** (modality, organism, size, conditions, access terms) with an
-   opaque per-search `ref`; never the group, the card id or a score. The searcher's own groups and groups with a member
-   in a block relation with the searcher are excluded. Search = embedding similarity of the query to the card
-   descriptors, plus optional modality/organism substring filters.
-3. `request` on a `ref` sends a **Doorman request** to that group's inbox (members only; the message is flagged
-   untrusted; the searcher's name/persona is shown so the group can decide).
-4. A **human** member decides: reveal (the searcher then sees the group's id/name and a private conversation group
-   of kind `datafinder_conversation` is opened with the decider and searcher) or decline (the searcher sees only
-   "declined").
-5. Optional: after reveal a member proposes a draft deal via `escrow.api.create_deal` (purpose `dataset`, one
-   `both_sign_off` milestone, group member as seller, searcher as buyer). Test mode only; Agora never holds funds.
+1. A group member adds a **data card**: kind of data, organism/material, size bucket, details (`conditions`), access
+   terms, rights holder. Details are neither shown nor matched in searches unless `share_conditions` is on.
+2. A member searches and gets coarse descriptors with opaque per-search refs; never a group, card id or score.
+3. `request` on a ref (within 7 days) reaches the group's admins and the card's author. They see the message and at
+   most three research fields, **not who is asking**. Asking is the searcher's agreement to be named if the group agrees.
+4. An admin or the card's author (human) decides. Yes: both sides are named at once and a private conversation group
+   (`datafinder_conversation`) opens with the decider and the searcher. No: the searcher sees only "declined".
+5. Optional, only while `escrow` runs: the group proposes a draft deal (`purpose=dataset`); else "deals are switched off".
 
-Limits: 10 searches and 10 requests per searcher per 24 h; at most 20 results per search.
+## Against probing
+Humans only; 10 searches and 10 requests a day; at most 10 results a search and 30 different datasets shown to one
+person in 7 days; filters match whole words; order carries no score; own, archived and empty groups are
+hidden. **Blocks do not change results** (a dataset that disappears would name its group). A repeat request for the same
+dataset, more than 3 waiting to one group, or a block either way looks normal to the searcher (waiting, then "no answer"
+after 30 days) but is never delivered. Asking again after a withdrawal replaces the old request; the group is notified at
+most once in 90 days. Remaining limit: a rare organism or method
+named on a card can still point to a lab; the card form says so.
 
-## Routes (`/v1/datafinder`)
-- `POST|GET /groups/{gid}/cards` (member); `DELETE /cards/{id}` (member)
-- `POST /search` {text, modality?, organism?}
-- `POST /hits/{ref}/request` {message} (human, the searcher who got the ref); `GET /requests` (my requests)
-- `GET /groups/{gid}/requests` (member) - Doorman inbox
-- `POST /requests/{id}/decide` {reveal} (human member); `POST /requests/{id}/deal` {title, amount_minor, currency}
+## Routes (`/v1/datafinder`, human members)
+| Method | Path | Who |
+|---|---|---|
+| GET | `/config` | signed in: `deals`, `searches_per_day`, `answer_days` |
+| POST/GET | `/groups/{gid}/cards` | group member (others 403) |
+| DELETE | `/cards/{id}` | admin or author (others: 404 outside the group, 403 inside) |
+| POST | `/search` `{text, modality?, organism?}` | member |
+| POST | `/hits/{ref}/request` `{message}` | the searcher who got the ref |
+| GET | `/requests` | my requests |
+| POST | `/requests/{id}/withdraw` | the searcher |
+| GET | `/groups/{gid}/requests` | group member |
+| POST | `/requests/{id}/decide` `{reveal}` | admin or card author |
+| POST | `/requests/{id}/deal` | same, adult |
+| GET | `/stats` | staff: counts only |
 
-## api.py
-- `search_datasets(db, searcher_id, text, modality=None, organism=None) -> dict`
+A group's yes to a request that may no longer be delivered answers 200 with `closed`: nobody is named.
+Request states: `pending | revealed | declined | withdrawn | expired (30 days) | closed`.
 
-## Events
-Publishes only `notify` (datafinder.request, datafinder.revealed). Consumes none.
+## `api.py`
+`search_datasets(db, searcher_id, text, modality=None, organism=None)` (humans only), `export_user_data`,
+`delete_user_data`.
 
-## Known limits
-- A unique descriptor (rare organism + modality) can identify a group even without a name; groups should keep
-  descriptors coarse. Rights: the university often holds the right to licence data (see NEEDS_HUMAN).
-- No AI drafting in the Doorman yet (the human sees the request directly).
+## Events, jobs
+`notify` kinds `datafinder.request|revealed|declined` with `link`. Consumes `user.deleted` (searches, results and
+requests removed; cards stay the group's without the author's name), `user.banned`/`user.deactivated` (waiting
+requests close), `moderation.blocked` (waiting requests between the two close), `group.member_left` (an emptied group's cards retire), `group.archived`.
+Job: `datafinder.expire_and_purge` (daily: unanswered requests expire; all search text and refs older
+than 30 days dropped, in batches until none is left; card vectors made by another embedding model are renewed).
+A search reads a fixed number of queries whatever the catalogue size (closest 300 cards).
+Race tests: `tests/pg/test_secondopinion_concurrency.py`.

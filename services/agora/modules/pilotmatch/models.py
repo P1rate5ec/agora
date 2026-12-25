@@ -39,11 +39,12 @@ class PMInvite(Base, IdMixin, TimestampMixin):
     pilot_id: Mapped[str] = mapped_column(String(64), index=True)
     group_id: Mapped[str] = mapped_column(String(64), index=True)
     score: Mapped[float] = mapped_column(Float, default=0.0)
-    # invited | accepted | declined | completed
+    # invited | accepted | declined | completed | expired (not answered in time, or the pilot closed first)
     status: Mapped[str] = mapped_column(String(16), default="invited", index=True)
     accepted_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     agreement: Mapped[dict | None] = mapped_column(JSONType, nullable=True)
     escrow_deal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # feedback reminder
 
 
 class PMCheckin(Base, IdMixin, TimestampMixin):

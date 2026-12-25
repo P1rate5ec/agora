@@ -3,32 +3,46 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import {
-  exportIdentity, forgetWrappedIdentity, generateIdentity, importIdentity, loadWrappedIdentity, saveWrappedIdentity, toNonExtractable,
-  type Identity, type WrappedIdentity,
+  exportIdentity, forgetWrappedIdentity, generateIdentity, importIdentity, KDF_ITERATIONS, loadOldIdentities, loadWrappedIdentity, MIN_PASSPHRASE,
+  parseWrappedIdentity, rewrapIdentity, saveWrappedIdentity, toNonExtractable, type Identity, type WrappedIdentity,
 } from "@/lib/vault/crypto";
+import { ApiError } from "@/lib/api/http";
 import type { VaultKey } from "@/lib/api/vault";
 import { fingerprint, formatFingerprint } from "@/lib/vault/fingerprint";
 import { isReauthRequired, myRegisteredKey, REAUTH_TEXT, registerKey, startReauth } from "@/lib/vault/keyChange";
 import { ConfirmButton } from "@/components/Confirm";
-import { downloadJson } from "./download";
+import { Skeleton } from "@/components/kit";
+import { BackupNudge } from "./BackupNudge";
+import { ChangePassphrase } from "./ChangePassphrase";
+import { chosenFile, downloadJson } from "./download";
+import { CreateForm, RestoreForm, UnlockForm } from "./VaultKeyForms";
 
 /** Shown with "Remove from this browser" (review R2): the key stays across sign-out unless the member removes it. */
 export const REMOVE_KEY_QUESTION = "Remove your vault key from this browser? Only do this if you have it elsewhere (your key "
   + "backup file, another device or your recovery key): without it, entries locked to this key can never be opened again.";
+const alsoEarlier = (n: number) => n === 0 ? "" : ` This also removes ${n === 1 ? "an earlier key" : `${n} earlier keys`} of yours kept here. `
+  + `Entries still locked with ${n === 1 ? "it" : "them"} need that key too.`;
 
-/** Key generation, passphrase unlock, import of a backup file and export of the passphrase-wrapped key. */
+/** Set up, unlock, restore and register the member's vault key. Also the lock on the Grant Shelf. */
 export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | null; onIdentity: (id: Identity | null) => void }) {
   const { session } = useAuth();
   const userId = session?.userId ?? "anon";
   const [stored, setStored] = useState<WrappedIdentity | null>(null);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
-  const loaded = loadedFor === userId;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [reauth, setReauth] = useState(false);
-  // undefined: not loaded yet; null: no key registered for this account
+  // undefined: not known (loading, or the request failed); null: no key registered for this account
   const [registered, setRegistered] = useState<VaultKey | null | undefined>(undefined);
   const [ack, setAck] = useState(false);
+  const [earlier, setEarlier] = useState(0);
+  const [shortPass, setShortPass] = useState(false); // unlocked with a passphrase that would be refused today
+
+  useEffect(() => {
+    let live = true;
+    loadOldIdentities(userId).then((o) => { if (live) setEarlier(o.length); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [userId, stored]);
 
   useEffect(() => {
     let live = true;
@@ -65,42 +79,64 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const p1 = String(fd.get("pass1") ?? "");
-    if (p1 !== String(fd.get("pass2") ?? "")) { setErr("Passphrases do not match"); return; }
-    if (registered && !ack) { setErr("Tick the box to confirm you want to replace your vault key"); return; }
+    if (p1 !== String(fd.get("pass2") ?? "")) { setErr("The two passphrases are not the same"); return; }
     void guard(async () => {
+      // Always asked again: a key made on another device since this page loaded must not be replaced silently.
+      const current = (await myRegisteredKey()).key;
+      setRegistered(current);
+      if (current && !ack) throw new Error("You already have a vault key. Read the note above, then tick the box if you want to replace it.");
       const fresh = await generateIdentity();
       const w = await exportIdentity(fresh, p1);
       const id = await toNonExtractable(fresh);
-      // A first key is just registered. Replacing one sends the old key's fingerprint, needs a fresh sign-in and
-      // is announced to you and your connections (nothing is saved here if the server refuses).
-      const latest = registered === undefined ? (await myRegisteredKey()).key : registered;
-      await registerKey(id.publicKeyB64, latest);
-      setRegistered({ ...(latest ?? { user_id: "", alg: "" }), public_key: id.publicKeyB64 });
-      await saveWrappedIdentity(userId, w);
+      // Saved here first: if the connection drops while registering, the key is not lost. Taken back only when the
+      // server clearly refused. A replacement needs the old key's fingerprint and a fresh sign-in, and is announced.
+      const undo = await saveWrappedIdentity(userId, w);
+      try {
+        await registerKey(id.publicKeyB64, current);
+        setRegistered({ ...(current ?? { user_id: "", alg: "" }), public_key: id.publicKeyB64 });
+      } catch (x) {
+        if (x instanceof ApiError && x.status >= 400 && x.status < 500) {
+          await undo();
+          throw x;
+        }
+        setErr("Your key is saved in this browser, but Agora could not be reached to register it. Try again below.");
+      }
       setStored(w);
+      setAck(false);
       onIdentity(id);
     });
   }
   function unlock(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const pass = String(new FormData(e.currentTarget).get("pass") ?? "");
-    void guard(async () => onIdentity(await importIdentity(stored!, pass)));
+    void guard(async () => {
+      const id = await importIdentity(stored!, pass);
+      setShortPass(pass.length < MIN_PASSPHRASE);
+      if (stored!.iterations < KDF_ITERATIONS && pass.length >= MIN_PASSPHRASE) {
+        // Saved by an older version: the same passphrase, now with as many rounds as a new key gets. If that fails, the old copy still works.
+        try {
+          const w = await rewrapIdentity(stored!, pass, pass);
+          await saveWrappedIdentity(userId, w);
+          setStored(w);
+        } catch { /* tried again at the next unlock */ }
+      }
+      onIdentity(id);
+    });
   }
   function restore(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const file = fd.get("file");
+    const file = chosenFile(e.currentTarget, "file");
     const pass = String(fd.get("pass") ?? "");
     void guard(async () => {
-      if (!(file instanceof File) || !file.size) throw new Error("Choose your key backup file");
-      const w = JSON.parse(await file.text()) as WrappedIdentity;
+      if (!file) throw new Error("Choose your key backup file");
+      const w = parseWrappedIdentity(await file.text());
       const id = await importIdentity(w, pass);
       await saveWrappedIdentity(userId, w);
       setStored(w);
       onIdentity(id);
     });
   }
-
   function registerThis() {
     if (!identity) return;
     // Same rule as creating a key (review R9): replacing the account's key needs the acknowledgement tick.
@@ -108,6 +144,7 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
     void guard(async () => {
       await registerKey(identity.publicKeyB64, registered ?? null);
       setRegistered({ ...(registered ?? { user_id: "", alg: "" }), public_key: identity.publicKeyB64 });
+      setAck(false);
     });
   }
   // The passphrase-protected key stays in this browser across sign-out (only this account can use it, with its
@@ -115,7 +152,7 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
   const removeBox = stored && (
     <div className="row small">
       <span className="muted">Your key stays in this browser when you sign out.</span>
-      <ConfirmButton label="Remove from this browser" question={REMOVE_KEY_QUESTION} yesLabel="Remove key"
+      <ConfirmButton label="Remove from this browser" question={REMOVE_KEY_QUESTION + alsoEarlier(earlier)} yesLabel="Remove key"
         onConfirm={async () => {
           await forgetWrappedIdentity(userId);
           setStored(null);
@@ -123,102 +160,77 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
         }} />
     </div>
   );
-  const reauthBox = reauth && (
-    <div role="alert" className="alert alert-error stack">
-      <span>{REAUTH_TEXT}</span>
-      <button type="button" className="btn btn-sm" onClick={() => void startReauth()}>Sign in again</button>
-    </div>
+  const problems = (
+    <>
+      {err && <p role="alert" className="alert alert-error">{err}</p>}
+      {reauth && (
+        <div role="alert" className="alert alert-error stack">
+          <span>{REAUTH_TEXT}</span>
+          <div><button type="button" className="btn btn-sm" onClick={() => void startReauth()}>Sign in again</button></div>
+        </div>
+      )}
+    </>
   );
 
   if (identity) {
     const mismatch = registered != null && registered.public_key !== identity.publicKeyB64;
     return (
-      <section className="card" aria-label="Vault key">
+      <section className="card stack" aria-label="Vault key">
         <div className="spread">
-          <div>
-            <h2>Your vault key is unlocked</h2>
-            <p className="small muted">The private key stays in this browser. Your key fingerprint (your connections can compare it):</p>
-            <p><code aria-label="Your vault key fingerprint">{formatFingerprint(fingerprint(identity.publicKeyB64))}</code></p>
-          </div>
-          <div className="row">
-            {stored && <button type="button" className="btn btn-sm" onClick={() => downloadJson("agora-vault-key.json", stored)}>Download key backup</button>}
-            <Link className="btn btn-sm" href="/settings/account#vault-recovery">Recovery options</Link>
-            <button type="button" className="btn btn-sm" onClick={() => onIdentity(null)}>Lock</button>
-          </div>
+          <h2>Your vault key is unlocked</h2>
+          <button type="button" className="btn btn-sm" onClick={() => onIdentity(null)}>Lock</button>
         </div>
-        {err && <p role="alert" className="alert alert-error">{err}</p>}
-        {reauthBox}
-        {removeBox}
-        {mismatch && registered && (
-          <div role="alert" className="alert alert-error stack" style={{ marginTop: 8 }}>
-            <strong>Your account has a different vault key registered</strong>
-            <span className="small">Registered key fingerprint <code>{formatFingerprint(fingerprint(registered.public_key), 8)}…</code>. New shares to you are wrapped to that key, not this browser&apos;s.
-              If you did not replace it on another device, someone else may have: change your password and sign out other sessions.</span>
-            <label className="row small">
-              <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> Replace my registered vault key with this browser&apos;s key
-            </label>
-            <button type="button" className="btn btn-sm" disabled={busy || !ack} onClick={registerThis}>Register this browser&apos;s key</button>
+        {problems}
+        {registered === null && (
+          <div role="alert" className="alert alert-warning stack">
+            <span>This key is not registered with your account yet, so nobody can share with you.</span>
+            <div><button type="button" className="btn btn-sm" disabled={busy} onClick={registerThis}>Register this browser&apos;s key</button></div>
           </div>
         )}
+        {mismatch && registered && (
+          <div role="alert" className="alert alert-error stack">
+            <strong>Your account uses a different vault key</strong>
+            <span className="small">Its fingerprint starts <code>{formatFingerprint(fingerprint(registered.public_key), 4)}</code>. New shares to you are locked to that
+              key, not to this browser&apos;s. If you did not set up the vault on another device, someone else may have: change your password and sign out your other
+              sessions.</span>
+            <label className="check small">
+              <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> <span>Replace my registered vault key with this browser&apos;s key</span>
+            </label>
+            <div><button type="button" className="btn btn-sm" disabled={busy || !ack} onClick={registerThis}>Register this browser&apos;s key</button></div>
+          </div>
+        )}
+        {!mismatch && <BackupNudge publicKey={identity.publicKeyB64} />}
+        {shortPass && stored && (
+          <div role="note" className="alert alert-warning stack">
+            <span><strong>Your passphrase is short.</strong> Anyone who copies the key from this browser could guess it. Choose one with at least {MIN_PASSPHRASE} characters.</span>
+            <ChangePassphrase userId={userId} stored={stored} onStored={(w) => { setStored(w); setShortPass(false); }} />
+          </div>
+        )}
+        <details>
+          <summary>Key and backups</summary>
+          <div className="stack" style={{ marginTop: 8 }}>
+            <p className="small muted">Your key fingerprint. Connections can compare it with you before they share something with you.</p>
+            <p><code aria-label="Your vault key fingerprint" style={{ overflowWrap: "anywhere" }}>{formatFingerprint(fingerprint(identity.publicKeyB64))}</code></p>
+            <div className="row">
+              {stored && <button type="button" className="btn btn-sm" onClick={() => downloadJson("agora-vault-key.json", stored)}>Download key backup</button>}
+              <Link className="btn btn-sm" href="/settings/account#vault-recovery">Recovery options</Link>
+            </div>
+            {stored && !shortPass && <details><summary className="small">Change passphrase</summary><ChangePassphrase userId={userId} stored={stored} onStored={setStored} /></details>}
+            {removeBox}
+          </div>
+        </details>
       </section>
     );
   }
-  if (!loaded) return <section className="card" aria-label="Vault key" aria-busy="true"><p className="small muted">Loading your key…</p></section>;
+  if (loadedFor !== userId) return <section className="card" aria-label="Vault key" aria-busy="true"><Skeleton variant="field" count={1} label="Loading your key" /></section>;
   return (
     <section className="card stack" aria-label="Vault key">
-      {err && <p role="alert" className="alert alert-error">{err}</p>}
-      {reauthBox}
+      {problems}
+      {stored ? <UnlockForm onSubmit={unlock} busy={busy} />
+        : <CreateForm onSubmit={create} busy={busy} registered={registered} ack={ack} onAck={setAck} />}
+      <RestoreForm onSubmit={restore} busy={busy} />
+      {stored && <p className="small muted">Forgot your passphrase? <Link href="/settings/account#vault-recovery">Use your recovery key or trusted contacts</Link>.</p>}
       {removeBox}
-      {stored ? (
-        <form onSubmit={unlock} className="stack" aria-label="Unlock vault">
-          <h2>Unlock your vault</h2>
-          <div className="field">
-            <label htmlFor="vault-pass">Passphrase</label>
-            <input id="vault-pass" name="pass" type="password" required autoComplete="current-password" />
-          </div>
-          <button className="btn btn-primary" disabled={busy}>{busy ? "Unlocking…" : "Unlock"}</button>
-        </form>
-      ) : (
-        <form onSubmit={create} className="stack" aria-label="Create vault key">
-          <h2>Create your vault key</h2>
-          <p className="small muted">An X25519 key pair is generated in this browser. It is saved here encrypted with your passphrase; download the backup afterwards.</p>
-          {registered && (
-            <div className="alert alert-error stack">
-              <strong>You already have a vault key</strong>
-              <span className="small">Fingerprint <code>{formatFingerprint(fingerprint(registered.public_key), 8)}…</code>, made on another device or before a reset.
-                If you still have it, restore it below or with your recovery key instead. A new key replaces it: entries made with the old key
-                cannot be opened with the new one, your connections are told your key changed, and you may be asked to sign in again.</span>
-              <label className="row small">
-                <input type="checkbox" checked={ack} onChange={(e) => setAck(e.target.checked)} /> Replace my vault key
-              </label>
-            </div>
-          )}
-          <div className="field">
-            <label htmlFor="vault-pass1">Passphrase (8+ characters)</label>
-            <input id="vault-pass1" name="pass1" type="password" minLength={8} required autoComplete="new-password" />
-          </div>
-          <div className="field">
-            <label htmlFor="vault-pass2">Repeat passphrase</label>
-            <input id="vault-pass2" name="pass2" type="password" minLength={8} required autoComplete="new-password" />
-          </div>
-          <button className="btn btn-primary" disabled={busy}>{busy ? "Generating…" : "Generate key"}</button>
-        </form>
-      )}
-      <details>
-        <summary>Restore from a key backup file</summary>
-        <form onSubmit={restore} className="stack" aria-label="Restore vault key" style={{ marginTop: 8 }}>
-          <div className="field">
-            <label htmlFor="vault-file">Key backup (.json)</label>
-            <input id="vault-file" name="file" type="file" accept="application/json,.json" />
-          </div>
-          <div className="field">
-            <label htmlFor="vault-restore-pass">Passphrase</label>
-            <input id="vault-restore-pass" name="pass" type="password" required />
-          </div>
-          <button className="btn" disabled={busy}>Restore</button>
-        </form>
-      </details>
-      <p className="small muted">Lost your device? <Link href="/settings/account#vault-recovery">Restore with your recovery key or trusted contacts</Link>.</p>
     </section>
   );
 }

@@ -3,11 +3,14 @@ import { Select } from "@/components/kit/Select";
 import { useEffect, useState, type FormEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { requests, type Connection } from "@/lib/api/requests";
-import { vault } from "@/lib/api/vault";
+import { ApiError } from "@/lib/api/http";
 import { vaultBackup, type RecoveryContacts, type StoredBackup } from "@/lib/api/vaultbackup";
 import { keyCheck, makeShareEnvelopes, parseRecoveryKey } from "@/lib/crypto/recovery";
 import { defaultThreshold } from "@/lib/crypto/shamir";
-import { Feedback, isNotFound, useAction } from "./recoveryShared";
+import { loadWrappedIdentity } from "@/lib/vault/crypto";
+import { myRegisteredKey } from "@/lib/vault/keyChange";
+import { KeyCheck, type KeyState } from "./KeyCheck";
+import { Feedback, useAction } from "./recoveryShared";
 
 const MIN = 3;
 const MAX = 5;
@@ -16,20 +19,27 @@ const MAX = 5;
  * Choose 3 to 5 connections. The recovery key is split here (Shamir) and each share is encrypted to that contact's
  * vault key before upload; no single contact (and not Agora) can rebuild the key.
  */
-export function TrustedContacts({ backup, recoveryKey, userId }: { backup: StoredBackup | null; recoveryKey: Uint8Array | null; userId: string }) {
+export function TrustedContacts({ backup, recoveryKey, userId, memberId }: { backup: StoredBackup | null; recoveryKey: Uint8Array | null; userId: string; memberId: string }) {
   const { busy, err, note, run } = useAction();
   const [current, setCurrent] = useState<RecoveryContacts | null>(null);
   const [connections, setConnections] = useState<Connection[] | null>(null);
   const [picked, setPicked] = useState<string[]>([]);
   const [threshold, setThreshold] = useState<number | null>(null);
   const [editing, setEditing] = useState(false);
+  const [myKey, setMyKey] = useState<string | null>(null);
+  const [checks, setChecks] = useState<Record<string, KeyState | null>>({});
+  const [acks, setAcks] = useState<Record<string, boolean>>({});
+  const [round, setRound] = useState(0); // counts up to look at every key again
 
   useEffect(() => {
     let live = true;
     vaultBackup.getContacts().then((c) => { if (live) setCurrent(c); }).catch(() => { if (live) setCurrent(null); });
     requests.connections().then((c) => { if (live) setConnections(c); }).catch(() => { if (live) setConnections([]); });
+    // The key in this browser if there is one: the server cannot have swapped that.
+    loadWrappedIdentity(userId).then(async (w) => w?.public_key ?? (await myRegisteredKey()).key?.public_key ?? null)
+      .then((k) => { if (live) setMyKey(k); }).catch(() => undefined);
     return () => { live = false; };
-  }, [backup?.key_check]);
+  }, [backup?.key_check, userId]);
 
   if (!backup) return <p className="small muted">Set up a recovery key first; trusted contacts each hold a piece of it.</p>;
   const t = threshold ?? defaultThreshold(Math.max(picked.length, MIN));
@@ -37,7 +47,10 @@ export function TrustedContacts({ backup, recoveryKey, userId }: { backup: Store
   function toggle(id: string) {
     setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : p.length >= MAX ? p : [...p, id]));
     setThreshold(null);
+    setChecks((c) => ({ ...c, [id]: null }));
+    setAcks((a) => ({ ...a, [id]: false }));
   }
+  const ready = (id: string) => { const k = checks[id]; return !!k && !k.inconsistent && (!k.needsAck || !!acks[id]); };
 
   function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -46,23 +59,24 @@ export function TrustedContacts({ backup, recoveryKey, userId }: { backup: Store
       if (picked.length < MIN) throw new Error(`Choose at least ${MIN} people`);
       const key = recoveryKey ?? (await parseRecoveryKey(typed));
       if ((await keyCheck(key)) !== backup!.key_check) throw new Error("That recovery key does not match your backup");
-      const names = new Map((connections ?? []).map((c) => [c.user_id, c.display_name]));
-      const keys: { id: string; publicKeyB64: string }[] = [];
-      const missing: string[] = [];
-      for (const id of picked) {
-        try { keys.push({ id, publicKeyB64: (await vault.getKey(id)).public_key }); } catch (ex) {
-          if (!isNotFound(ex)) throw ex;
-          missing.push(names.get(id) ?? id);
-        }
+      if (!picked.every(ready)) throw new Error("Look at the keys of the people you chose first");
+      // Locked to exactly the keys whose safety numbers are shown; the server refuses if one changed meanwhile.
+      const pieces = await makeShareEnvelopes(key, memberId, t, picked.map((id) => ({ id, publicKeyB64: checks[id]!.publicKey })));
+      try {
+        setCurrent(await vaultBackup.putContacts(t, pieces.map((p) => ({ ...p, acknowledge_key_change: checks[p.contact_id]!.needsAck && !!acks[p.contact_id] }))));
+      } catch (ex) {
+        if (ex instanceof ApiError && ex.status === 409) { setChecks({}); setAcks({}); setRound((n) => n + 1); }
+        throw ex;
       }
-      if (missing.length) throw new Error(`These people have not set up a vault yet: ${missing.join(", ")}. Ask them to, or pick someone else.`);
-      setCurrent(await vaultBackup.putContacts(t, await makeShareEnvelopes(key, userId, t, keys)));
       setEditing(false);
       setPicked([]);
       return "Trusted contacts saved. We let them know.";
     });
   }
 
+  const lost = (current?.contacts ?? []).filter((c) => c.can_help === false);
+  const [newKey, gone] = [lost.filter((c) => c.key_changed), lost.filter((c) => !c.key_changed)];
+  const names = (list: typeof lost) => list.map((c) => c.display_name || "A former member").join(", ");
   const has = current && current.contacts.length > 0;
   return (
     <div className="stack">
@@ -71,8 +85,14 @@ export function TrustedContacts({ backup, recoveryKey, userId }: { backup: Store
         <>
           <p className="small">
             Any {current!.threshold} of these {current!.contacts.length} people can help you get back in:{" "}
-            {current!.contacts.map((c) => c.display_name || c.contact_id).join(", ")}.
+            {current!.contacts.map((c) => c.display_name || "a former member").join(", ")}.
           </p>
+          {lost.length > 0 && (
+            <p role="note" className="alert alert-warning">
+              {gone.length > 0 && <>{names(gone)} can no longer help, because you are not connected any more. </>}
+              {newKey.length > 0 && <>{names(newKey)} can no longer help, because their vault key changed since: the piece they hold was made for the old one. </>}
+              {current!.contacts.length - lost.length < (current!.threshold ?? 0) ? " Too few are left to get you back in. Choose your contacts again now." : " Choose your contacts again soon."}</p>
+          )}
           {!current!.matches_backup && <p className="alert alert-warning">These shares belong to an older recovery key. Choose your contacts again.</p>}
           <div className="row">
             <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>Change trusted contacts</button>
@@ -98,6 +118,20 @@ export function TrustedContacts({ backup, recoveryKey, userId }: { backup: Store
               ))}
             </fieldset>
           )}
+          {myKey && picked.map((id) => {
+            const name = connections?.find((c) => c.user_id === id)?.display_name ?? "this person";
+            return (
+              <div key={`${id}:${round}`} className="stack">
+                <KeyCheck userId={id} name={name} myPublicKey={myKey} purpose="recovery" onState={(s) => setChecks((c) => ({ ...c, [id]: s }))} />
+                {checks[id]?.needsAck && (
+                  <label className="check small">
+                    <input type="checkbox" checked={!!acks[id]} onChange={(e) => setAcks((a) => ({ ...a, [id]: e.target.checked }))} />{" "}
+                    <span>I compared the safety number with {name}; give them a piece with their new key</span>
+                  </label>
+                )}
+              </div>
+            );
+          })}
           {picked.length >= MIN && (
             <div className="field">
               <label htmlFor="vr-threshold">How many must approve</label>
@@ -112,7 +146,7 @@ export function TrustedContacts({ backup, recoveryKey, userId }: { backup: Store
             </div>
           )}
           <div className="row">
-            <button className="btn btn-primary" disabled={busy || picked.length < MIN}>{busy ? "Saving…" : "Save trusted contacts"}</button>
+            <button className="btn btn-primary" disabled={busy || picked.length < MIN || !picked.every(ready)}>{busy ? "Saving…" : "Save trusted contacts"}</button>
             {has && <button type="button" className="btn btn-ghost" onClick={() => setEditing(false)}>Cancel</button>}
           </div>
         </form>

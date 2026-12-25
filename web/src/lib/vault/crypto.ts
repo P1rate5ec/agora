@@ -143,7 +143,7 @@ export async function wrapKey(entryKey: Bytes, recipientPubB64: string): Promise
 }
 
 export async function unwrapKey(env: Envelope, id: Identity): Promise<Bytes> {
-  if (env.alg !== ALG) throw new Error(`Unsupported envelope algorithm ${env.alg}`);
+  if (env.v !== 1 || env.alg !== ALG) throw new Error("This was locked with a newer version of the vault. Update the app and try again.");
   const epk = b64d(env.epk);
   const rpk = b64d(id.publicKeyB64);
   const k = await kek(await x25519(id.privateKey, epk), epk, rpk);
@@ -162,14 +162,16 @@ export interface EntryBody {
   encrypted_meta: { nonce: string; ct: string };
 }
 
-/** Encrypt a new entry for POST /v1/vault/entries. Returns the body and K (keep K only in memory). */
-export async function encryptEntry(plaintext: string, ownerPubB64: string, opts: { kind?: string; title?: string } = {}): Promise<{ body: EntryBody; key: Bytes }> {
-  const pt = enc.encode(plaintext);
+/** Encrypt a new entry (text, or a file's bytes) for POST /v1/vault/entries. Returns the body and K (keep K only in
+ * memory). `meta` (title, file name, type and size) is encrypted too: the server never sees it. */
+export async function encryptEntry(plaintext: string | Uint8Array, ownerPubB64: string,
+  opts: { kind?: string; title?: string; meta?: Record<string, unknown> } = {}): Promise<{ body: EntryBody; key: Bytes }> {
+  const pt = typeof plaintext === "string" ? enc.encode(plaintext) : new Uint8Array(plaintext);
   const key = randomBytes(32);
   const ak = await aesKey(key);
   const nonce = randomBytes(12);
   const salt = randomBytes(SALT_LEN);
-  const meta: Record<string, string> = { commit_salt: b64e(salt) };
+  const meta: Record<string, unknown> = { ...opts.meta, commit_salt: b64e(salt) };
   if (opts.title) meta.title = opts.title;
   const mn = randomBytes(12);
   const body: EntryBody = {
@@ -189,8 +191,11 @@ export function commitSalt(meta: Record<string, unknown>): Bytes | null {
   return typeof meta.commit_salt === "string" ? b64d(meta.commit_salt) : null;
 }
 
+export async function decryptBytes(ciphertextB64: string, nonceB64: string, key: Bytes): Promise<Bytes> {
+  return gcmDecrypt(await aesKey(key), b64d(nonceB64), b64d(ciphertextB64), CONTENT_AAD);
+}
 export async function decryptEntry(ciphertextB64: string, nonceB64: string, key: Bytes): Promise<string> {
-  return new TextDecoder().decode(await gcmDecrypt(await aesKey(key), b64d(nonceB64), b64d(ciphertextB64), CONTENT_AAD));
+  return new TextDecoder().decode(await decryptBytes(ciphertextB64, nonceB64, key));
 }
 
 export async function decryptMeta(meta: { nonce: string; ct: string }, key: Bytes): Promise<Record<string, unknown>> {
@@ -210,13 +215,29 @@ export interface WrappedIdentity {
   public_key: string;
 }
 
+/** For new exports (OWASP 2023 for PBKDF2-SHA256). The count is stored in each blob, so older 310,000 ones still open. */
+export const KDF_ITERATIONS = 600_000;
+/** For a passphrase that is being chosen. Older, shorter ones still open their key. */
+export const MIN_PASSPHRASE = 12;
+const KDF_MAX = 10_000_000; // a damaged or hostile key file must not freeze the page
+
+/** A key backup file as chosen by the member: throws a plain message for anything that is not one. */
+export function parseWrappedIdentity(text: string): WrappedIdentity {
+  let w: Partial<WrappedIdentity> | null = null;
+  try { w = JSON.parse(text) as Partial<WrappedIdentity>; } catch { /* reported below */ }
+  const ok = !!w && w.v === 1 && w.kdf === "pbkdf2-sha256" && Number.isInteger(w.iterations) && w.iterations! > 0 && w.iterations! <= KDF_MAX
+    && [w.salt, w.nonce, w.ct, w.public_key].every((x) => typeof x === "string" && !!x);
+  if (!ok) throw new Error("That file is not a vault key backup");
+  return w as WrappedIdentity;
+}
+
 async function passKey(passphrase: string, salt: Bytes, iterations: number): Promise<CryptoKey> {
   const base = await subtle().importKey("raw", enc.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
   return subtle().deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
 }
 
-export async function exportIdentity(id: Identity, passphrase: string, iterations = 310_000): Promise<WrappedIdentity> {
-  if (passphrase.length < 8) throw new Error("Use a passphrase of at least 8 characters");
+export async function exportIdentity(id: Identity, passphrase: string, iterations = KDF_ITERATIONS): Promise<WrappedIdentity> {
+  if (passphrase.length < MIN_PASSPHRASE) throw new Error(`Use a passphrase of at least ${MIN_PASSPHRASE} characters`);
   const jwk = await subtle().exportKey("jwk", id.privateKey);
   const salt = randomBytes(16);
   const nonce = randomBytes(12);
@@ -249,15 +270,50 @@ export async function importIdentity(w: WrappedIdentity, passphrase: string): Pr
 const LEGACY_STORE = "agora.vault.identity"; // localStorage key prefix before IndexedDB (migrated, then deleted)
 const secretName = (userId: string) => `vault/identity/${userId}`;
 
-export async function saveWrappedIdentity(userId: string, w: WrappedIdentity): Promise<void> {
-  await putSecretJson(secretName(userId), w);
-  try { localStorage.removeItem(`${LEGACY_STORE}.${userId}`); } catch { /* storage blocked */ }
+const oldName = (userId: string) => `vault/identity-old/${userId}`;
+const dropLegacy = (userId: string) => { try { localStorage.removeItem(`${LEGACY_STORE}.${userId}`); } catch { /* storage blocked */ } };
+
+/** Earlier keys of this member kept in this browser (still passphrase-wrapped): entries locked to them stay openable. */
+export async function loadOldIdentities(userId: string): Promise<WrappedIdentity[]> {
+  return (await getSecretJson<WrappedIdentity[]>(oldName(userId))) ?? [];
 }
-/** Remove this browser's copy of the member's key (review R2: only on the member's explicit request or on account
- * deletion; a normal sign-out keeps it, as on the phone). The registered public key on the server is untouched. */
+
+/** The same key under another passphrase or more rounds (`iterations` only in tests). */
+export async function rewrapIdentity(w: WrappedIdentity, oldPass: string, newPass: string, iterations?: number): Promise<WrappedIdentity> {
+  const jwkBytes = await gcmDecrypt(await passKey(oldPass, b64d(w.salt), w.iterations), b64d(w.nonce), b64d(w.ct), enc.encode("agora-vault/v1|identity"))
+    .catch(() => { throw new Error("Wrong passphrase"); });
+  const jwk = JSON.parse(new TextDecoder().decode(jwkBytes)) as JsonWebKey;
+  const privateKey = await subtle().importKey("jwk", { ...jwk, ext: true }, { name: "X25519" }, true, ["deriveBits"]);
+  return exportIdentity({ privateKey, publicKeyB64: w.public_key }, newPass, iterations);
+}
+
+/** Store the member's wrapped key. A different key already here is kept as an earlier key, never overwritten.
+ * Returns an undo that puts back exactly what was there (used when the server refuses the new key). */
+export async function saveWrappedIdentity(userId: string, w: WrappedIdentity): Promise<() => Promise<void>> {
+  const before = await loadWrappedIdentity(userId);
+  const old = await loadOldIdentities(userId);
+  if (before && before.public_key !== w.public_key) {
+    await putSecretJson(oldName(userId), [before, ...old.filter((x) => x.public_key !== before.public_key && x.public_key !== w.public_key)]);
+  }
+  await putSecretJson(secretName(userId), w);
+  dropLegacy(userId);
+  return async () => {
+    if (before) await putSecretJson(secretName(userId), before);
+    else await deleteSecret(secretName(userId));
+    await putSecretJson(oldName(userId), old);
+  };
+}
+/** Keep a key the member had before beside the current one (EarlierKey.tsx opens entries with it). */
+export async function keepOldIdentity(userId: string, w: WrappedIdentity): Promise<void> {
+  const old = await loadOldIdentities(userId);
+  await putSecretJson(oldName(userId), [w, ...old.filter((x) => x.public_key !== w.public_key)]);
+}
+/** Remove this browser's copies of the member's keys (review R2: only on the member's explicit request or on account
+ * deletion; a normal sign-out keeps them, as on the phone). The registered public key on the server is untouched. */
 export async function forgetWrappedIdentity(userId: string): Promise<void> {
   await deleteSecret(secretName(userId));
-  try { localStorage.removeItem(`${LEGACY_STORE}.${userId}`); } catch { /* storage blocked */ }
+  await deleteSecret(oldName(userId));
+  dropLegacy(userId);
 }
 export async function loadWrappedIdentity(userId: string): Promise<WrappedIdentity | null> {
   await migrateFromLocalStorage(`${LEGACY_STORE}.${userId}`, secretName(userId));

@@ -18,8 +18,8 @@ def _on(monkeypatch):
     monkeypatch.setenv("AGORA_FLAG_GRANTSHELF", "1")
 
 
-def profile(db, user, fields=("biology",), stage="postdoc"):
-    db.add(Profile(user_id=user.id, display_name=user.display_name, fields=list(fields), career_stage=stage))
+def profile(db, user, fields=("biology",), stage="postdoc", **kw):
+    db.add(Profile(user_id=user.id, display_name=user.display_name, fields=list(fields), career_stage=stage, **kw))
     db.commit()
 
 
@@ -50,7 +50,7 @@ def test_flag_off(client, make_user, monkeypatch):
 def test_full_lending_flow(client, db, make_user, monkeypatch):
     lender, borrower, other = make_user("Lender"), make_user("Borrower"), make_user("Other")
     profile(db, lender)
-    profile(db, borrower)
+    profile(db, borrower, visibility={"fields": "public"})
     _lpriv, lpub = register_key(client, lender)
     bpriv, bpub = register_key(client, borrower)
     app_id, k = lend(client, lender, lpub)
@@ -64,7 +64,9 @@ def test_full_lending_flow(client, db, make_user, monkeypatch):
     lid = r.json()["id"]
     assert client.post(f"/v1/grantshelf/applications/{app_id}/loans", json={"part": "aims_page"}, headers=auth(borrower)).status_code == 409
     inc = client.get("/v1/grantshelf/loans/incoming", headers=auth(lender)).json()[0]
-    assert inc["borrower"]["fields"] == ["biology"]
+    # the lender sees what the borrower's profile shows this member, and never who the account is
+    assert inc["borrower"]["fields"] == ["biology"] and inc["borrower"]["career_stage"] == "postdoc"
+    assert borrower.id not in str(inc) and "Borrower" not in str(inc)
     assert client.get("/v1/grantshelf/loans/incoming", headers=auth(other)).json() == []
     assert client.post(f"/v1/grantshelf/loans/{lid}/approve", json={"wrapped_key": proto.wrap_key(k, bpub)}, headers=auth(borrower)).status_code == 404
     assert client.get(f"/v1/grantshelf/loans/{lid}/content", headers=auth(borrower)).status_code == 410  # not approved
@@ -84,8 +86,13 @@ def test_full_lending_flow(client, db, make_user, monkeypatch):
     assert [x["action"] for x in log] == ["denied_requested", "denied_terms", "view"]
     assert client.get(f"/v1/grantshelf/loans/{lid}/access-log", headers=auth(borrower)).status_code == 404
 
-    # thanks (assists module may or may not accept; must not crash)
-    assert client.post(f"/v1/grantshelf/loans/{lid}/thanks", json={}, headers=auth(borrower)).status_code in (200, 400, 403, 409, 422)
+    # thanks: a private note, once, which does not tell the borrower who the lender is
+    r = client.post(f"/v1/grantshelf/loans/{lid}/thanks", json={"text": "This helped a lot."}, headers=auth(borrower))
+    assert r.json() == {"sent": True}
+    assert client.post(f"/v1/grantshelf/loans/{lid}/thanks", json={}, headers=auth(borrower)).status_code == 409
+    inc = client.get("/v1/grantshelf/loans/incoming", headers=auth(lender)).json()[0]
+    assert (inc["thanks_note"], inc["views"]) == ("This helped a lot.", 1)
+    assert lender.id not in client.get("/v1/grantshelf/loans/mine", headers=auth(borrower)).text
 
     # revoke
     assert client.post(f"/v1/grantshelf/loans/{lid}/revoke", headers=auth(lender)).json()["state"] == "revoked"
@@ -130,7 +137,7 @@ def test_audience_limits_and_blocks(client, db, make_user, monkeypatch):
     assert c_id in seen(other_field)
     from agora.modules.moderation import api as mod
     monkeypatch.setattr(mod, "is_blocked", lambda d, a, b: True)
-    assert seen(other_field) == set()
+    assert c_id in seen(other_field)  # a list that moved with blocks would say who lends (test_nobody_is_named.py)
 
 
 def test_withdraw_export_delete(client, db, make_user):

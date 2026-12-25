@@ -27,7 +27,7 @@
   "frontdesk": {"channel": "off", "disposition": "R3 gated differentiator"},
   "ftlabs": {"channel": "off", "disposition": "Postpone/staffed-service gate", "providers": ["ftlabs"]},
   "governance": {"channel": "core", "disposition": "Core-support; money actions disabled"},
-  "grantshelf": {"channel": "off", "disposition": "Postpone/legal-security gate"},
+  "grantshelf": {"channel": "off", "disposition": "Postpone/legal-security gate", "requires": ["vault"]},
   "groups": {"channel": "core", "disposition": "Core after fixes"},
   "handover": {"channel": "off", "disposition": "Later group refinement"},
   "houseexam": {"channel": "off", "disposition": "AI/compute labs", "providers": ["workspace_storage"]},

@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 import 'package:zulip/agora/api/feed_models.dart';
 
+import 'everything_tools.dart';
 import 'fake_http.dart';
 
 const _when = '2026-12-20T10:00:00Z';
@@ -49,7 +50,7 @@ FakeBackend everything() {
   final fake = FakeBackend();
   void on(String path, Object? body) => fake.on('GET $path', body);
   on('/v1/features', {'features': <String, Object?>{for (final f in const ['agents', 'assists', 'collision', 'coldread',
-    'frontdesk', 'missingpiece', 'overmyshoulder', 'secondopinion', 'vault']) f: {'enabled': true}}});
+    'datafinder', 'frontdesk', 'missingpiece', 'overmyshoulder', 'paperrooms', 'secondopinion', 'vault']) f: {'enabled': true}}});
   // Account
   on('/v1/account/me', {'user_id': 'u1', 'age_checked': true, 'adult_confirmed': true, 'status': 'active',
     'admission': {'admitted': true, 'state': 'open'},
@@ -178,12 +179,7 @@ FakeBackend everything() {
     'urgency': 'now', 'you_are_helper': false}]);
   on('/v1/overmyshoulder/pings', [{'id': 'h2', 'state': 'open', 'instrument': 'Laser', 'problem': 'Drifts',
     'you_are_helper': true, 'ping_status': 'pinged'}]);
-  on('/v1/secondopinion/inbox', [{'id': 'o1', 'state': 'open', 'teaser': 'A plot', 'question': 'Is it real?'}]);
-  on('/v1/missingpiece/inbox', [{'id': 'm1', 'title': 'Need NMR', 'description': 'Two samples', 'skills': ['NMR'],
-    'why': 'You do NMR', 'my_status': 'pinged'}]);
-  on('/v1/coldread/invitations', [{'assignment_id': 'a1', 'id': 'a1', 'title': 'Abstract', 'words': 120}]);
-  on('/v1/frontdesk/desks/mine', [{'id': 'd1', 'title': 'Soil desk', 'waiting': 1}]);
-  on('/v1/frontdesk/desks/d1/questions', [{'id': 'fq1', 'text': 'Which core?', 'status': 'escalated'}]);
+  onTools(fake);
   fake.on('PUT /v1/vault/keys/me', {'ok': true});
   on('/v1/vault/entries', [{'id': 'v1', 'kind': 'idea', 'sha256': 'ab' * 32, 'timestamp': _when}]);
   return fake;
