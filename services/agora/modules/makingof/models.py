@@ -14,7 +14,8 @@ class MakingofStory(Base, IdMixin, TimestampMixin):
     manuscript_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     subject_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
     created_by: Mapped[str] = mapped_column(String(64))
-    status: Mapped[str] = mapped_column(String(12), default="draft")  # draft | approved | published | private
+    # draft | approved | published | private | retracted
+    status: Mapped[str] = mapped_column(String(12), default="draft")
     timeline: Mapped[list] = mapped_column(JSONType, default=list)  # snapshot of items
     claims: Mapped[list] = mapped_column(JSONType, default=list)  # [{"text", "refs": [item ids]}]
     draft_source: Mapped[str] = mapped_column(String(12), default="llm")  # llm | template
@@ -22,6 +23,10 @@ class MakingofStory(Base, IdMixin, TimestampMixin):
     required_approvers: Mapped[list] = mapped_column(JSONType, default=list)
     approvals: Mapped[list] = mapped_column(JSONType, default=list)
     status_ids: Mapped[list] = mapped_column(JSONType, default=list)
+    published_by: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    title: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    declined: Mapped[list | None] = mapped_column(JSONType, nullable=True, default=list)  # [{"user_id", "note"}]
+    meta: Mapped[dict | None] = mapped_column(JSONType, nullable=True, default=dict)  # {"ai_note", "missing"}
 
 
 class MakingofOptIn(Base, IdMixin, TimestampMixin):
