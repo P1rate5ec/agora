@@ -109,7 +109,9 @@ export const BASICS: HelpArticle[] = [
       p("For anything sensitive, use [Secure messages](/secure). They are encrypted on your device: keys are made and kept there, and Agora stores only ciphertext. The encryption has not been independently reviewed yet. Undelivered messages are deleted after a short time."),
       ul(
         "If you already use PGP, you can bring your own key.",
-        "Keep your device safe: if you lose every device with your keys, old secure messages can't be recovered.",
+        "The passphrase you choose locks the messages on your device. Agora cannot reset it.",
+        "Save a backup file in Backup and settings. Without one, losing your devices means losing your secure messages.",
+        "Compare the safety number with people you trust with sensitive work. If their keys ever change, Agora stops your messages until you decide.",
       ),
       note("Secure messages are new and have not yet had an outside security review. We will say so here until they have.")),
     ],

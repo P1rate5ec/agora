@@ -1,202 +1,156 @@
 "use client";
-import { Select } from "@/components/kit/Select";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { SecureConfig, SecureGroup } from "@/lib/api/securemsg";
+import type { SecureDevice } from "@/lib/securemsg/client";
+import type { Conversation as Conv } from "@/lib/securemsg/types";
 import { formatDay } from "@/lib/format";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { requests } from "@/lib/api";
-import { securemsg } from "@/lib/api/securemsg";
-import type { LocalMessage, SecureDevice } from "@/lib/securemsg/client";
-import { useApi } from "@/lib/useApi";
-import { Async, EmptyState, timeAgo } from "@/components/ui";
-import { VerifyContact } from "./VerifyContact";
-import { MODE_LABELS } from "./DeviceSetup";
+import { EmptyState, timeAgo } from "@/components/ui";
+import { Glyph } from "@/components/Glyph";
 import { ConfirmButton } from "@/components/Confirm";
+import { Avatar } from "@/components/kit";
+import { Conversation, EXPIRY_CHOICES, conversationTitle, expiryText } from "./Conversation";
+import { DevicesPanel, needsYou } from "./DevicesPanel";
+import { HeldPanel } from "./HeldPanel";
+import { NewConversation } from "./NewConversation";
+import { SettingsPanel } from "./SettingsPanel";
+import { Problem, list, useAction, useDevice } from "./bits";
 
-export const EXPIRY_CHOICES: [number, string][] = [[0, "Keep"], [3600, "1 hour"], [86400, "1 day"], [7 * 86400, "7 days"]];
+export { EXPIRY_CHOICES, expiryText };
+export const SYNC_MS = 30_000;
+type Pane = { at: "none" | "new" | "devices" | "settings" | "held" } | { at: "thread"; thread: string };
 
-export function expiryText(m: LocalMessage, now = Date.now()): string | null {
-  if (!m.expires_at) return null;
-  const s = Math.max(0, Math.round((Date.parse(m.expires_at) - now) / 1000));
-  if (s < 3600) return `disappears in ${Math.max(1, Math.round(s / 60))} min`;
-  if (s < 86400) return `disappears in ${Math.round(s / 3600)} h`;
-  return `disappears in ${Math.round(s / 86400)} d`;
-}
+/** Everything on an unlocked, approved device: the list on one side, one open thing on the other (one of them on a phone). */
+export function SecureInbox({ device, config, note: firstNote = null, onLock, onRemoved }: {
+  device: SecureDevice; config: SecureConfig; note?: string | null; onLock: () => void; onRemoved: () => void;
+}) {
+  const version = useDevice(device);
+  const [pane, setPane] = useState<Pane>({ at: "none" });
+  const [notes, setNotes] = useState<string[]>(firstNote ? [firstNote] : []);
+  const [invites, setInvites] = useState<SecureGroup[]>([]);
+  const [held, setHeld] = useState(0);
+  const [newDevices, setNewDevices] = useState(0);
+  const { busy, error, run } = useAction();
+  const removed = device.state.device_state === "removed";
+  const say = useCallback((t: string) => setNotes((n) => [...n.filter((x) => x !== t), t].slice(-4)), []);
 
-function Conversation({ device, conv, names, onSent }: { device: SecureDevice; conv: string; names: Record<string, string>; onSent: () => void }) {
-  const c = device.data.conversations[conv]!;
-  const msgs = device.messages(conv);
-  const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [verifyOpen, setVerifyOpen] = useState(false);
-  const label = (u: string) => names[u] ?? u;
-  async function send(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const fd = new FormData(form);
-    setBusy(true);
-    setErr(null);
-    try {
-      const ttl = Number(fd.get("expiry") ?? 0);
-      await device.send(conv, String(fd.get("body") ?? ""), ttl || undefined);
-      form.reset();
-      onSent();
-    } catch (x) {
-      setErr(x instanceof Error ? x.message : "Could not send");
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <section className="card stack" aria-label={`Conversation with ${c.participants.map(label).join(", ")}`}>
-      <div className="spread">
-        <h2>{c.participants.map(label).join(", ")}</h2>
-        <button type="button" className="btn btn-sm" onClick={() => setVerifyOpen((v) => !v)}>{verifyOpen ? "Hide safety numbers" : "Verify"}</button>
-      </div>
-      {/* Always mounted so a changed safety number is shown even when the panel is closed. */}
-      <div hidden={!verifyOpen} className="stack">
-        {c.participants.map((u) => <VerifyContact key={u} device={device} userId={u} name={label(u)} />)}
-      </div>
-      {msgs.length === 0 ? <EmptyState k="key" text="No messages yet. Only the people in this conversation can read what you send." /> : (
-        <ol className="stack" style={{ listStyle: "none", padding: 0 }} aria-label="Messages">
-          {msgs.map((m) => (
-            <li key={m.id} className={m.outgoing ? "card" : "notice"} style={{ marginLeft: m.outgoing ? "auto" : 0, maxWidth: "80%" }}>
-              <div className="spread small"><strong>{m.outgoing ? "You" : label(m.from_user)}</strong><span className="muted">{timeAgo(new Date(m.sent).toISOString())}</span></div>
-              <p style={{ whiteSpace: "pre-wrap", margin: "4px 0" }}>{m.body}</p>
-              <div className="row">
-                {expiryText(m) && <span className="tag">{expiryText(m)}</span>}
-                {m.outgoing && m.server_expires_at && <span className="small muted">Undelivered copies are deleted {formatDay(m.server_expires_at)}</span>}
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
-      <form className="stack" onSubmit={send} aria-label="Write a secure message">
-        <div className="field"><label htmlFor="sm-body">Message</label><textarea id="sm-body" name="body" rows={3} required maxLength={100000} /></div>
-        <div className="row">
-          <div className="field"><label htmlFor="sm-exp">Disappear after</label>
-            <Select id="sm-exp" name="expiry" defaultValue="0" options={EXPIRY_CHOICES.map(([v, l]) => ({ value: String(v), label: l }))} /></div>
-          <button className="btn btn-primary" disabled={busy}>{busy ? "Encrypting…" : "Send encrypted"}</button>
-        </div>
-        {err && <p role="alert" className="alert alert-error">{err}</p>}
-      </form>
-    </section>
-  );
-}
-
-function Devices({ device }: { device: SecureDevice }) {
-  const list = useApi(() => securemsg.myDevices(), []);
-  return (
-    <details className="card">
-      <summary>My devices</summary>
-      <Async state={list}>
-        {(d) => (
-          <ul className="stack" style={{ listStyle: "none", padding: 0 }}>
-            {d.devices.map((x) => (
-              <li key={x.device_id} className="spread">
-                <span>{x.device_id === device.deviceId ? "This browser" : "Another device"} · {MODE_LABELS[x.suite] ?? x.suite}</span>
-                {x.device_id !== device.deviceId && (
-                  <ConfirmButton label="Revoke" yesLabel="Revoke" question="Revoke this device? It will stop receiving secure messages."
-                    onConfirm={async () => { await securemsg.revoke(x.device_id); list.reload(); }} />
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </Async>
-      <p className="small muted">A device you do not recognise can read new messages sent to you. Revoke it and sign out everywhere.</p>
-    </details>
-  );
-}
-
-/** Conversations stored on this device, a new-conversation picker, and the open conversation. */
-export function SecureInbox({ device, onLock }: { device: SecureDevice; onLock: () => void }) {
-  const connections = useApi(() => requests.connections(), []);
-  const names = Object.fromEntries((connections.data ?? []).map((c) => [c.user_id, c.display_name]));
-  const [open, setOpen] = useState<string | null>(null);
-  const [, setVersion] = useState(0);
-  const [note, setNote] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const refresh = () => setVersion((v) => v + 1);
-
-  const sync = useCallback(async () => {
-    try {
-      const r = await device.sync();
-      if (r.rejected) setNote(`${r.rejected} message${r.rejected === 1 ? "" : "s"} could not be verified and ${r.rejected === 1 ? "was" : "were"} discarded unread.`);
-      setVersion((v) => v + 1);
-    } catch (x) {
-      setErr(x instanceof Error ? x.message : "Could not check for messages");
-    }
-  }, [device]);
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const check = useCallback(async () => {
+    const r = await device.sync();
+    if (!alive.current) return;
+    const bad = Object.entries(r.rejected);
+    if (bad.length) say(`Deleted unread because they failed the security checks: ${list(bad.map(([u, n]) => `${n} message${n === 1 ? "" : "s"} said to be from ${device.name(u)}`))}. If it keeps happening, ask them another way.`);
+    if (r.waiting) say(`${r.waiting} more message${r.waiting === 1 ? " is" : "s are"} waiting on Agora because too many are kept aside already. Decide about those first.`);
+    const [groups, mine] = [await device.groups(), await device.myDevices()];
+    if (!alive.current) return;
+    setInvites(groups.filter((g) => g.my_state === "invited"));
+    setNewDevices(mine.filter(needsYou).length);
+  }, [device, say]);
+  const [quiet, setQuiet] = useState(false); // the background check failed: say so without an alarm
   useEffect(() => {
-    const first = setTimeout(() => { void sync(); }, 0);
-    const t = setInterval(() => { void sync(); }, 30_000);
-    const p = setInterval(() => { if (device.purgeExpired()) { void device.persist(); setVersion((v) => v + 1); } }, 60_000);
-    return () => { clearTimeout(first); clearInterval(t); clearInterval(p); };
-  }, [device, sync]);
+    if (removed) return;
+    const tick = () => { check().then(() => setQuiet(false), () => { if (alive.current) setQuiet(true); }); };
+    const first = setTimeout(tick, 0);
+    const t = setInterval(tick, SYNC_MS);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, [check, removed]);
+  useEffect(() => {
+    let on = true;
+    device.heldItems().then((h) => { if (on) setHeld(h.length); }).catch(() => undefined);
+    return () => { on = false; };
+  }, [device, version]);
 
-  async function start(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const ids = new FormData(e.currentTarget).getAll("with").map(String);
-    try {
-      const c = await device.startConversation(ids);
-      setOpen(c.conv);
-      refresh();
-    } catch (x) {
-      setErr(x instanceof Error ? x.message : "Could not start the conversation");
-    }
-  }
+  const home = useCallback(() => setPane({ at: "none" }), []);
+  const openThread = (thread: string) => setPane({ at: "thread", thread });
+  const openUser = (user: string) => void run(async () => openThread((await device.openDirect({ user_id: user, display_name: device.name(user) })).thread));
   const convs = device.conversations();
-  const label = (u: string) => names[u] ?? u;
+  const open = pane.at === "thread" ? pane.thread : null;
+  const choices = EXPIRY_CHOICES.filter(([s]) => !s || (s >= config.min_expiry_seconds && s <= config.retention_days * 86400));
   return (
-    <div className="stack">
-      <div className="spread">
-        <span className="small muted">Device unlocked · {MODE_LABELS[device.mode]}</span>
-        <div className="row">
-          <button type="button" className="btn btn-sm" onClick={() => void sync()}>Check for messages</button>
-          {device.keyBackup() && <button type="button" className="btn btn-sm" onClick={() => {
-            const url = URL.createObjectURL(new Blob([device.keyBackup()!], { type: "text/plain" }));
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = "agora-secure-key.asc";
-            a.click();
-            URL.revokeObjectURL(url);
-          }}>Download key backup</button>}
-          <button type="button" className="btn btn-sm" onClick={onLock}>Lock</button>
+    <div>
+      {removed && (
+        <div className="alert alert-error stack" role="alert">
+          <span>This device was removed from your account. You can read what is here, but not send or receive. Save a backup before you remove it if you want to keep the messages.</span>
+          <span className="row"><ConfirmButton label="Remove from this browser" yesLabel="Remove" question="Delete the keys and messages in this browser?" onConfirm={onRemoved} /></span>
         </div>
+      )}
+      <div role="status" aria-live="polite">
+        {notes.map((n) => <p key={n} className="notice spread"><span>{n}</span><button type="button" className="btn btn-sm btn-ghost" onClick={() => setNotes((x) => x.filter((y) => y !== n))}>OK</button></p>)}
       </div>
-      {note && <p className="alert" role="status">{note}</p>}
-      {err && <p role="alert" className="alert alert-error">{err}</p>}
-      <div className="grid" style={{ gridTemplateColumns: "minmax(14em, 1fr) 3fr", alignItems: "start" }}>
-        <div className="stack">
-          <form className="card stack" onSubmit={start} aria-label="New conversation">
-            <strong>New conversation</strong>
-            {(connections.data ?? []).length === 0 ? <p className="small muted">Connect with someone first; you can message connections and people in your groups.</p> : (
-              <fieldset className="stack" style={{ border: 0, padding: 0 }}>
-                <legend className="small muted">With</legend>
-                {connections.data!.map((c) => <label key={c.user_id} className="check"><input type="checkbox" name="with" value={c.user_id} /> {c.display_name}</label>)}
-              </fieldset>
-            )}
-            <div><button className="btn btn-sm" disabled={!(connections.data ?? []).length}>Start</button></div>
-          </form>
-          {convs.length === 0 ? <EmptyState k="key" text="No secure conversations on this device." /> : (
-            <ul className="stack" style={{ listStyle: "none", padding: 0 }} aria-label="Conversations">
-              {convs.map((c) => (
-                <li key={c.conv}>
-                  <button type="button" className="card" aria-current={open === c.conv} onClick={() => setOpen(c.conv)}
-                    style={{ width: "100%", textAlign: "left", cursor: "pointer", font: "inherit", color: "inherit",
-                      borderColor: open === c.conv ? "var(--primary)" : undefined, background: open === c.conv ? "var(--wash)" : undefined }}>
-                    <span style={{ display: "block" }}>{c.participants.map(label).join(", ")}</span>
-                    <span className="small muted" style={{ display: "block" }}>{c.last ? `${c.last.outgoing ? "You: " : ""}${c.last.body.slice(0, 60)}` : "No messages"}</span>
-                  </button>
-                </li>
-              ))}
+      <Problem error={error} />
+      <div className="sm-layout" data-pane={pane.at === "none" ? "list" : "open"}>
+        <div className="sm-side">
+          <div className="sm-bar">
+            <button type="button" className="btn btn-primary btn-sm" disabled={removed} onClick={() => setPane({ at: "new" })}>New conversation</button>
+            <button type="button" className="btn btn-sm" disabled={busy || removed} onClick={() => void run(check)}>{busy ? "Checking…" : "Check for messages"}</button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={onLock}>Lock</button>
+          </div>
+          {quiet && !error && <p className="small muted">Could not check for new messages just now. Trying again by itself.</p>}
+          {newDevices > 0 && (
+            <button type="button" className="sm-row sm-flag" onClick={() => setPane({ at: "devices" })}><Glyph k="danger" className="sm-warn" />
+              <span className="sm-row-main"><span className="sm-row-name">{newDevices === 1 ? "A new device" : `${newDevices} new devices`} on your account</span><span className="sm-row-text">Check that it is yours</span></span></button>
+          )}
+          {held > 0 && (
+            <button type="button" className="sm-row sm-flag" onClick={() => setPane({ at: "held" })}><Glyph k="caution" className="sm-warn" />
+              <span className="sm-row-main"><span className="sm-row-name">{held} message{held === 1 ? "" : "s"} kept aside</span><span className="sm-row-text">Still locked: needs your decision</span></span></button>
+          )}
+          {invites.map((g) => <Invite key={g.conv} device={device} g={g} onJoined={(t) => { setInvites((x) => x.filter((y) => y.conv !== g.conv)); openThread(t); }} onGone={() => setInvites((x) => x.filter((y) => y.conv !== g.conv))} />)}
+          {convs.length === 0 ? <EmptyState k="key" compact text="No secure conversations on this device yet." /> : (
+            <ul className="sm-list" aria-label="Conversations">
+              {convs.map((c) => <li key={c.thread}><Row device={device} c={c} open={open === c.thread} onOpen={() => openThread(c.thread)} /></li>)}
             </ul>
           )}
-          <Devices device={device} />
+          <div className="sm-bar">
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPane({ at: "devices" })}>My devices</button>
+            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setPane({ at: "settings" })}>Backup and settings</button>
+          </div>
+          <p className="small muted">{device.state.backup_at ? `Last backup ${formatDay(device.state.backup_at)}.` : "No backup yet: if this browser's data is cleared, your messages are gone."}</p>
         </div>
-        {open && device.data.conversations[open]
-          ? <Conversation key={open} device={device} conv={open} names={names} onSent={refresh} />
-          : <EmptyState k="key" text="Choose a conversation." />}
+        <div className="sm-pane">
+          {pane.at === "none" && <EmptyState k="key" text="Choose a conversation, or start a new one." />}
+          {pane.at === "new" && <NewConversation device={device} maxGroup={config.max_group_members} onBack={home} onOpen={openThread} />}
+          {pane.at === "devices" && <DevicesPanel device={device} onBack={home} onNote={say} onRemovedThis={onRemoved} />}
+          {pane.at === "settings" && <SettingsPanel device={device} onBack={home} onNote={say} />}
+          {pane.at === "held" && <HeldPanel device={device} onBack={home} onOpen={openUser} onNote={say} />}
+          {pane.at === "thread" && <Conversation key={pane.thread} device={device} thread={pane.thread} ttlChoices={choices} onBack={home} onNote={say} />}
+        </div>
       </div>
     </div>
+  );
+}
+
+function Row({ device, c, open, onOpen }: { device: SecureDevice; c: Conv; open: boolean; onOpen: () => void }) {
+  const title = conversationTitle(device, c.thread);
+  const alert = !c.left && (!!c.joining?.length || c.members.some((u) => u !== device.userId && device.contact(u).status === "changed"));
+  const unread = c.muted ? 0 : c.unread;
+  return (
+    <button type="button" className={`sm-row${unread ? " is-unread" : ""}`} aria-current={open} onClick={onOpen}>
+      <Avatar name={title} size="md" />
+      <span className="sm-row-main">
+        <span className="sm-row-name">{title}</span>
+        <span className="sm-row-text">{alert ? <span className="sm-warn">Keys or people changed: look first</span> : c.preview ? `${c.preview.from === device.userId ? "You: " : c.kind === "group" ? `${device.name(c.preview.from)}: ` : ""}${c.preview.text}` : c.left ? "You left" : "No messages"}</span>
+      </span>
+      <span className="sm-row-end">
+        <span>{timeAgo(new Date(c.updated).toISOString())}</span>
+        {unread > 0 && <span className="tag">{unread} new</span>}
+        {alert && <Glyph k="caution" size="sm" className="sm-warn" />}
+      </span>
+    </button>
+  );
+}
+
+function Invite({ device, g, onJoined, onGone }: { device: SecureDevice; g: SecureGroup; onJoined: (thread: string) => void; onGone: () => void }) {
+  const { busy, error, run } = useAction();
+  const others = g.members.filter((m) => m.user_id !== device.userId).map((m) => m.display_name);
+  return (
+    <section className="sm-device is-new" aria-label="Group invitation">
+      <strong><Glyph k="group" size="sm" /> {g.invited_by ? `${g.invited_by.display_name} invites you to a group` : "Group invitation"}</strong>
+      <p className="small">With {list(others)}. They will all read what you write there.</p>
+      <Problem error={error} />
+      <div className="row">
+        <button type="button" className="btn btn-sm btn-primary" disabled={busy} onClick={() => void run(async () => onJoined((await device.joinGroup(g)).thread))}>Join</button>
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void run(async () => { await device.declineGroup(g.conv); onGone(); })}>Decline</button>
+      </div>
+    </section>
   );
 }

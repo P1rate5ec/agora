@@ -37,9 +37,14 @@ allow them only on that route), and `Strict-Transport-Security: max-age=63072000
   again with the device key in IndexedDB. A legacy `localStorage["agora.vault.identity.<user>"]` is copied over on
   first load and deleted only after the sealed copy reads back. Unlocked X25519 private keys are held **non-extractable**
   (`importIdentity` and `toNonExtractable`), so page script can use them but cannot export them.
-- Secure messages (`web/src/lib/securemsg/store.ts`): X-Wing/ML-DSA/Ed25519 seeds (`DeviceState`) and the armored
-  OpenPGP key are sealed with the device key. WebCrypto cannot hold these algorithms as CryptoKeys. The web client had no
-  stored securemsg keys before this change (no securemsg UI yet; checked with grep), so nothing needed migrating.
+- Secure messages (`web/src/lib/securemsg/vault.ts`): an IndexedDB archive (`agora-securemsg`). A random archive key is
+  wrapped by the member's passphrase (Argon2id, 64 MiB, 3 passes) and that record is sealed again with the device key.
+  Keys, pinned contact keys and conversations are one sealed record; every message is its own sealed record under an
+  opaque name. Only an expiry time and a size are readable without the passphrase. Records from the older single-blob
+  format are moved over at the first unlock and then deleted. After 15 minutes without input (the member can change it)
+  the keys leave memory. The message format and the rules for keys are in `web/src/lib/securemsg/envelope.ts` and `trust.ts`.
+  Limits, also said on the screen: no forward secrecy, first contact relies on the server until safety numbers are
+  compared, the web app itself comes from the server, and no outside review yet.
 
 ### Group settings and chat labelling
 - `groups.setAiPolicy` sends `confirm_post: true` only for `"post"`. The settings and new-group forms show reading and
@@ -94,4 +99,4 @@ allow them only on that route), and `Strict-Transport-Security: max-age=63072000
 4. Application tab → IndexedDB → `agora-keys`: `device-key/v1` (a CryptoKey, `extractable: false`) and
    `secret/vault/identity/<user>` (`{v, iv, ct}`). Local Storage must hold no `agora.vault.identity.*` key.
 5. Unit tests: `npm test` (`src/lib/security`, `src/lib/keystore`, `src/lib/vault/__tests__/storage.test.ts`,
-   `src/lib/securemsg/__tests__/store.test.ts`, `src/components/__tests__/group-ai-policy.test.tsx`).
+   `src/lib/securemsg/__tests__`, `src/components/__tests__/group-ai-policy.test.tsx`).

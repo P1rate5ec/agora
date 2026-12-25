@@ -1,12 +1,24 @@
-/** The light part of the protocol: the error type and base64 helpers. Kept apart from protocol.ts so screens that
- * only read or write the sealed local blob (device setup, before any crypto runs) do not load the crypto libraries. */
+/** The light part of the protocol: the error types, base64 and canonical JSON helpers. Kept apart from protocol.ts so
+ * screens that only look at stored records (device setup, before any crypto runs) do not load the crypto libraries. */
 export class E2EError extends Error {}
 
-type Bytes = Uint8Array<ArrayBuffer>;
+/** Problems a member can act on. `message` is always plain language and safe to show. */
+export type SecureCode =
+  | "wrong_passphrase" | "weak_passphrase" | "no_device" | "damaged" | "storage_full" | "storage_blocked" | "locked"
+  | "device_pending" | "device_removed" | "keys_changed" | "no_devices" | "not_reachable" | "bad_key" | "bad_backup"
+  | "group_changed" | "group_too_small" | "too_long" | "empty" | "offline" | "server" | "reauth" | "recovery_wait";
+export class SecureError extends Error {
+  constructor(public code: SecureCode, message: string, public info: { users?: string[]; devices?: string[] } = {}) {
+    super(message);
+    this.name = "SecureError";
+  }
+}
+
+export type Bytes = Uint8Array<ArrayBuffer>;
 
 export function b64e(b: Uint8Array): string {
   let s = "";
-  for (const x of b) s += String.fromCharCode(x);
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
   return btoa(s);
 }
 export function b64d(s: string): Bytes {
@@ -15,4 +27,36 @@ export function b64d(s: string): Bytes {
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
   return out;
+}
+
+const enc = new TextEncoder();
+export function utf8(s: string): Bytes {
+  return enc.encode(s) as Bytes;
+}
+export function hex(b: Uint8Array): string {
+  return [...b].map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+export function randomBytes(n: number): Bytes {
+  return crypto.getRandomValues(new Uint8Array(n));
+}
+/** 22 base64url characters from 16 random bytes: message and conversation ids. */
+export function randomId(): string {
+  return b64e(randomBytes(16)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** Same bytes as Python json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=False). */
+export function canonicalText(v: unknown): string {
+  const walk = (x: unknown): unknown => {
+    if (Array.isArray(x)) return x.map(walk);
+    if (x && typeof x === "object") {
+      const o: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
+      for (const k of Object.keys(x as object).sort()) o[k] = walk((x as Record<string, unknown>)[k]);
+      return o;
+    }
+    return x;
+  };
+  return JSON.stringify(walk(v));
+}
+export async function sha256Hex(data: Uint8Array): Promise<string> {
+  return hex(new Uint8Array(await crypto.subtle.digest("SHA-256", data as Bytes)));
 }
