@@ -23,6 +23,8 @@ class Idea(IdMixin, TimestampMixin, Base):
     seal_id: Mapped[str] = mapped_column(String(96))
     status: Mapped[str] = mapped_column(String(16), default="sealed", index=True)  # sealed | matched | withdrawn
     prior_art: Mapped[dict | None] = mapped_column(JSONType, nullable=True)  # {novelty, similar, checked_at}
+    # goes up when the title, teaser or fields change; scores and the prior-art hint belong to one version
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
 
 
 class IdeaScore(IdMixin, TimestampMixin, Base):
@@ -35,6 +37,7 @@ class IdeaScore(IdMixin, TimestampMixin, Base):
     specificity: Mapped[int] = mapped_column(Integer)
     feasibility: Mapped[int] = mapped_column(Integer)
     note: Mapped[str] = mapped_column(Text, default="")
+    version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")  # the idea version that was scored
 
 
 class IdeaMatch(IdMixin, TimestampMixin, Base):
@@ -44,14 +47,19 @@ class IdeaMatch(IdMixin, TimestampMixin, Base):
     owner_id: Mapped[str] = mapped_column(String(64), index=True)
     builder_id: Mapped[str] = mapped_column(String(64), index=True)
     pitch: Mapped[str] = mapped_column(Text, default="")
-    # proposed -> accepted -> signed ; proposed/accepted -> declined
+    # (invited ->) proposed -> accepted -> signed ; an unsigned match can end as declined (by the originator),
+    # withdrawn (by the builder) or expired
     status: Mapped[str] = mapped_column(String(16), default="proposed", index=True)
-    terms: Mapped[dict] = mapped_column(JSONType, default=dict)  # snapshot of the idea's terms at proposal
-    agreement_sha256: Mapped[str] = mapped_column(String(64), default="")  # hash of the exact text both sign
+    terms: Mapped[dict] = mapped_column(JSONType, default=dict)  # this match's own terms; both sides can propose changes
+    terms_by: Mapped[str | None] = mapped_column(String(64), nullable=True)  # who changed them last
+    agreement: Mapped[str | None] = mapped_column(Text, nullable=True)  # the exact text both sign, kept as signed
+    agreement_sha256: Mapped[str] = mapped_column(String(64), default="")  # hash of that text
     overlap_check: Mapped[str] = mapped_column(String(16), default="skipped")  # done | skipped | failed
     overlap: Mapped[dict | None] = mapped_column(JSONType, nullable=True)  # referee answers only, no secrets
     owner_signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     builder_signed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    idea_version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")  # the wording it was about
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True, index=True)
     deal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 

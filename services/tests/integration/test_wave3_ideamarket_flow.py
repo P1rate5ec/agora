@@ -12,7 +12,7 @@ P = "/v1/ideamarket"
 MARK = "ZEBRA-QUARTZ-7781"
 SECRET = f"{MARK}: coat the membrane with a doped perovskite layer and pulse it at 40 Hz."
 BODY = {"title": "Cheaper desalination membrane", "teaser": "A coating trick that should halve fouling in RO membranes.",
-        "full_text": SECRET, "fields": ["Materials Science", "Chemistry"]}
+        "full_text": SECRET, "fields": ["Materials Science", "Chemistry"], "terms": {"amount_minor": 50_000}}
 
 
 @pytest.fixture(autouse=True)
@@ -23,6 +23,11 @@ def _flag(monkeypatch):
 def _ok(resp, code: int = 200) -> dict:
     assert resp.status_code == code, resp.text
     return resp.json()
+
+
+def _sign(client, mid, headers):
+    sha = client.get(f"{P}/matches/{mid}", headers=headers).json().get("agreement_sha256", "")
+    return client.post(f"{P}/matches/{mid}/sign", json={"agreement_sha256": sha}, headers=headers)
 
 
 def _safe(resp, code: int = 200):
@@ -78,15 +83,15 @@ def test_idea_market_happy_path_with_real_seal_and_escrow(client, make_user):
     assert match["status"] == "proposed" and match["can_read_full_text"] is False and match["overlap_check"] == "skipped"
     assert sha in match["agreement"] and seal_id in match["agreement"]
     assert client.get(f"{P}/matches/{mid}", headers=hs).status_code == 404
-    assert client.post(f"{P}/matches/{mid}/sign", headers=hb).status_code == 409  # not accepted yet
+    assert _sign(client, mid, hb).status_code == 409  # not accepted yet
     assert client.post(f"{P}/matches/{mid}/accept", headers=hb).status_code in (403, 404)  # only the owner accepts
     assert _safe(client.post(f"{P}/matches/{mid}/accept", headers=ho))["status"] == "accepted"
     assert _safe(client.get(f"{P}/ideas/{iid}", headers=hb))["full_text"] is None
     assert client.post(f"{P}/matches/{mid}/deal", json={"amount_minor": 50_000}, headers=hb).status_code == 409
-    half = _safe(client.post(f"{P}/matches/{mid}/sign", headers=hb))
+    half = _safe(_sign(client, mid, hb))
     assert half["status"] == "accepted" and half["builder_signed"] and not half["owner_signed"]
     assert _safe(client.get(f"{P}/ideas/{iid}", headers=hb))["full_text"] is None  # one signature is not enough
-    signed = _safe(client.post(f"{P}/matches/{mid}/sign", headers=ho))
+    signed = _safe(_sign(client, mid, ho))
     assert signed["status"] == "signed" and signed["can_read_full_text"] is True
 
     # reveal: the signed builder only
@@ -103,9 +108,9 @@ def test_idea_market_happy_path_with_real_seal_and_escrow(client, make_user):
     dealt = _safe(client.post(f"{P}/matches/{mid}/deal", json={"amount_minor": 50_000, "currency": "USD"}, headers=hb))
     deal_id = dealt["deal_id"]
     assert deal_id
-    assert _safe(client.post(f"{P}/matches/{mid}/deal", json={"amount_minor": 99}, headers=ho))["deal_id"] == deal_id
+    assert _safe(client.post(f"{P}/matches/{mid}/deal", headers=ho))["deal_id"] == deal_id
     deal = _safe(client.get(f"/v1/escrow/deals/{deal_id}", headers=hb))
-    assert deal["state"] == "draft" and deal["buyer_id"] == builder.id and deal["seller_id"] == owner.id
+    assert deal["state"] == "proposed" and deal["buyer_id"] == builder.id and deal["seller_id"] == owner.id
     assert deal["total_minor"] == 50_000 and deal["currency"] == "USD" and len(deal["milestones"]) == 1
     assert _safe(client.get(f"/v1/escrow/deals/{deal_id}", headers=ho))["id"] == deal_id
     assert client.get(f"/v1/escrow/deals/{deal_id}", headers=hs).status_code in (403, 404)
@@ -147,10 +152,10 @@ def test_blocked_users_cannot_match_or_read(client, make_user):
     assert _ok(client.delete(f"/v1/moderation/blocks/{owner.id}", headers=hb))["removed"]
     assert _safe(client.post(f"{P}/matches/{mid}/accept", headers=ho))["status"] == "accepted"
     assert _ok(client.post(f"/v1/moderation/blocks/{builder.id}", headers=ho), 201)
-    assert client.post(f"{P}/matches/{mid}/sign", headers=hb).status_code in (403, 404, 409)
+    assert _sign(client, mid, hb).status_code in (403, 404, 409)
     assert _ok(client.delete(f"/v1/moderation/blocks/{builder.id}", headers=ho))["removed"]
-    _safe(client.post(f"{P}/matches/{mid}/sign", headers=hb))
-    assert _safe(client.post(f"{P}/matches/{mid}/sign", headers=ho))["status"] == "signed"
+    _safe(_sign(client, mid, hb))
+    assert _safe(_sign(client, mid, ho))["status"] == "signed"
     assert _ok(client.get(f"{P}/ideas/{iid}", headers=hb))["full_text"] == SECRET
     assert _ok(client.post(f"/v1/moderation/blocks/{builder.id}", headers=ho), 201)  # block after signing
     after = client.get(f"{P}/ideas/{iid}", headers=hb)

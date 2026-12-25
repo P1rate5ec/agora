@@ -1,4 +1,5 @@
-"""Idea Market logic: seal -> teaser -> prior art + expert scores -> match -> both sign -> reveal -> Deal Card.
+"""Idea Market, the originator's and the scorer's side: seal -> teaser -> prior art + expert scores. The builder's
+side (interest, agreement, signatures, reveal, Deal Card) is in matches.py.
 
 Invariant: `full_text` leaves this module only through `read_full_text`, which admits the owner and a builder
 whose match is `signed` (both humans signed the Idea Agreement). Every builder read is logged."""
@@ -8,7 +9,7 @@ import hashlib
 import logging
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from agora.core import crypto, events
@@ -16,11 +17,12 @@ from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.notify import notify
 
-from . import priorart, terms
+from . import leak, priorart, terms
 from .models import Idea, IdeaMatch, IdeaReveal, IdeaScore
 
 log = logging.getLogger("agora.ideamarket")
-OVERLAP_QUESTION = "Does the second party's material already describe the same core idea as the first party's?"
+MAX_ACTIVE_IDEAS = 100
+SCAN = 1000  # newest ideas looked at for one browse request
 
 
 def _moderation() -> Any:
@@ -36,28 +38,34 @@ def _moderation() -> Any:
         raise HTTPException(status_code=503, detail="the safety check is unavailable; try again later") from exc
 
 
+def _running(name: str) -> bool:
+    from agora.core import release
+
+    return release.is_running(name)
+
+
 def _escrow() -> Any | None:
     try:
         from agora.modules.escrow import api
-        return api
     except ImportError:
         return None
+    return api if _running("escrow") else None
 
 
 def _referee() -> Any | None:
     try:
         from agora.modules.referee import api
-        return api
     except ImportError:
         return None
+    return api if _running("referee") else None
 
 
 def _blocked(db: Session, a: str, b: str) -> bool:
     mod = _moderation()
     try:
         return bool(mod.is_blocked(db, a, b))
-    except Exception:  # moderation failure must not open a path: treat as blocked
-        log.exception("moderation.is_blocked failed")
+    except Exception:  # noqa: BLE001 - moderation failure must not open a path: treat as blocked
+        log.error("moderation.is_blocked failed")
         return True
 
 
@@ -69,16 +77,42 @@ def _seal(db: Session, owner_id: str, sha: str) -> str:
     return str(seal.seal_hash(db, owner_id, sha, "ideamarket.idea", {"module": "ideamarket"})["seal_id"])
 
 
-def create_idea(db: Session, owner_id: str, title: str, teaser: str, full_text: str, fields: list[str],
-                raw_terms: dict | None) -> Idea:
-    ok, reasons = _moderation().check_text(f"{title}\n{teaser}")
+def limit(db: Session, user_id: str, action: str, per_day: int) -> None:
+    if not _moderation().allow_action(db, user_id, f"ideamarket.{action}", per_day, 86_400):
+        from fastapi import HTTPException
+
+        raise HTTPException(status_code=429, detail="you have done this many times today; try again tomorrow")
+
+
+def check_words(text: str, what: str) -> None:
+    ok, reasons = _moderation().check_text(text)
     if not ok:
-        raise BadRequest("teaser rejected by the content filter: " + ", ".join(reasons))
-    clean_terms = terms.normalize(raw_terms)
+        raise BadRequest(f"{what} rejected by the content filter: " + ", ".join(reasons))
+
+
+# --- ideas -------------------------------------------------------------------------------------------
+def _clean_fields(fields: list[str]) -> list[str]:
+    return sorted({f.strip()[:100] for f in fields if f.strip()})[:12]
+
+
+def _guard_public(full_text: str, parts: list[str], confirmed: bool) -> None:
+    """The teaser leak check. The owner can still decide that the passage may be public."""
+    if not confirmed and any(leak.copied(part, full_text) for part in parts if part):
+        raise Conflict("the public part repeats words of your sealed idea. Reword it, or confirm that this passage "
+                       "may be public")
+
+
+def create_idea(db: Session, owner_id: str, title: str, teaser: str, full_text: str, fields: list[str],
+                raw_terms: dict | None, confirm_public_overlap: bool = False) -> Idea:
+    clean_terms, clean_fields = terms.normalize(raw_terms), _clean_fields(fields)
+    check_words("\n".join([title, teaser, clean_terms["note"], *clean_fields]), "teaser")
+    _guard_public(full_text, [title, teaser, clean_terms["note"], " ".join(clean_fields)], confirm_public_overlap)
+    active = db.scalar(select(func.count()).select_from(Idea).where(Idea.owner_id == owner_id, Idea.status != "withdrawn"))
+    if int(active or 0) >= MAX_ACTIVE_IDEAS:
+        raise Conflict(f"you can have at most {MAX_ACTIVE_IDEAS} ideas at a time")
     sha = hashlib.sha256(full_text.encode()).hexdigest()
     idea = Idea(owner_id=owner_id, title=title.strip(), teaser=teaser.strip(),
-                full_text_enc=crypto.seal_secret(full_text),
-                fields=sorted({f.strip() for f in fields if f.strip()})[:12], terms=clean_terms, sha256=sha,
+                full_text_enc=crypto.seal_secret(full_text), fields=clean_fields, terms=clean_terms, sha256=sha,
                 seal_id=_seal(db, owner_id, sha))
     db.add(idea)
     db.flush()
@@ -87,31 +121,106 @@ def create_idea(db: Session, owner_id: str, title: str, teaser: str, full_text: 
 
 
 def get_idea(db: Session, idea_id: str, viewer_id: str) -> Idea:
+    """The owner always; a builder who signed also after a withdrawal; everyone else while it is open to them."""
     idea = db.get(Idea, idea_id)
-    if idea is None or (idea.owner_id != viewer_id and (idea.status == "withdrawn" or
-                                                         _blocked(db, idea.owner_id, viewer_id))):
+    if idea is None:
+        raise NotFound("idea not found")
+    if idea.owner_id != viewer_id:
+        if _blocked(db, idea.owner_id, viewer_id):
+            raise NotFound("idea not found")
+        gone = idea.status == "withdrawn" or not _moderation().is_reachable(db, idea.owner_id)
+        if gone and signed_match(db, idea.id, viewer_id) is None:
+            raise NotFound("idea not found")
+    return idea
+
+
+def own_idea(db: Session, idea_id: str, owner_id: str, lock: bool = False) -> Idea:
+    q = select(Idea).where(Idea.id == idea_id, Idea.owner_id == owner_id)
+    idea = db.scalars(q.with_for_update().execution_options(populate_existing=True) if lock else q).first()
+    if idea is None:
         raise NotFound("idea not found")
     return idea
 
 
-def list_ideas(db: Session, viewer_id: str, field: str | None = None, mine: bool = False) -> list[Idea]:
-    q = select(Idea).order_by(Idea.created_at.desc())
-    q = q.where(Idea.owner_id == viewer_id) if mine else q.where(Idea.status != "withdrawn")
-    rows = list(db.execute(q.limit(500)).scalars())
-    if field:
-        rows = [r for r in rows if field.strip().lower() in {f.lower() for f in r.fields or []}]
+def _fields_of(db: Session, user_id: str) -> set[str] | None:
+    try:
+        from agora.modules.matching import api as matching
+        return {f.lower() for f in matching.fields_of(db, user_id)}
+    except ImportError:
+        return None
+
+
+def list_ideas(db: Session, viewer_id: str, field: str | None = None, mine: bool = False, q: str = "",
+               for_me: bool = False, sort: str = "new", cursor: int = 0,
+               limit: int = 100) -> tuple[list[Idea], int | None]:
+    """`for_me`: ideas in one of the viewer's own fields (what they can build or score)."""
+    stmt = select(Idea).order_by(Idea.created_at.desc(), Idea.id)
+    stmt = stmt.where(Idea.owner_id == viewer_id) if mine else stmt.where(Idea.status != "withdrawn")
+    for word in q.lower().split()[:8]:
+        stmt = stmt.where(or_(func.lower(Idea.title).contains(word, autoescape=True),
+                              func.lower(Idea.teaser).contains(word, autoescape=True)))
+    rows = list(db.scalars(stmt.limit(SCAN)))
+    wanted = {field.strip().lower()} if field and field.strip() else None
+    if for_me:
+        wanted = (_fields_of(db, viewer_id) or set()) & (wanted or _fields_of(db, viewer_id) or set())
+        rows = [r for r in rows if r.owner_id != viewer_id]
+    if wanted is not None:
+        rows = [r for r in rows if wanted & {f.lower() for f in r.fields or []}]
     if not mine:
         mod = _moderation()
         hidden = mod.blocked_ids(db, viewer_id)
-        rows = [r for r in rows if r.owner_id not in hidden]
-    return rows[:100]
+        up = mod.reachable_ids(db, {r.owner_id for r in rows})
+        rows = [r for r in rows if r.owner_id not in hidden and r.owner_id in up]
+    if sort == "score":
+        marks = aggregates(db, rows)
+        rows.sort(key=lambda r: marks[r.id]["overall"] or 0, reverse=True)  # stable: newest first among equals
+    return rows[cursor:cursor + limit], cursor + limit if len(rows) > cursor + limit else None
+
+
+def edit_idea(db: Session, idea_id: str, owner_id: str, title: str | None = None, teaser: str | None = None,
+              fields: list[str] | None = None, raw_terms: dict | None = None,
+              confirm_public_overlap: bool = False) -> Idea:
+    """The public part and the terms offered to NEW builders. The sealed text cannot change (post a new idea), and
+    matches already open keep the terms and the agreement text they have."""
+    idea = own_idea(db, idea_id, owner_id, lock=True)
+    if idea.status == "withdrawn":
+        raise Conflict("open the idea again before you change it")
+    new = (idea.title if title is None else title.strip(), idea.teaser if teaser is None else teaser.strip(),
+           idea.fields if fields is None else _clean_fields(fields))
+    new_terms = idea.terms if raw_terms is None else terms.normalize(raw_terms)
+    if len(new[0]) < 3 or len(new[1]) < 10:
+        raise BadRequest("the title needs at least 3 characters and the teaser at least 10")
+    public = [new[0], new[1], str(new_terms.get("note") or ""), " ".join(new[2])]
+    check_words("\n".join(public), "teaser")
+    _guard_public(crypto.open_secret(idea.full_text_enc) or "", public, confirm_public_overlap)
+    changed = new != (idea.title, idea.teaser, idea.fields)
+    idea.title, idea.teaser, idea.fields, idea.terms = new[0], new[1], new[2], new_terms
+    if changed:  # scores and the prior-art hint were about the old wording
+        idea.version, idea.prior_art = (idea.version or 1) + 1, None
+        for uid in db.scalars(select(IdeaScore.expert_id).where(IdeaScore.idea_id == idea.id,
+                                                                IdeaScore.version == idea.version - 1)):
+            notify(db, uid, "ideamarket.rescore", "An idea you scored has changed; you can score it again", "",
+                   {"idea_id": idea.id})
+    db.flush()
+    return idea
 
 
 def withdraw(db: Session, idea_id: str, owner_id: str) -> Idea:
-    idea = get_idea(db, idea_id, owner_id)
-    if idea.owner_id != owner_id:
-        raise NotFound("idea not found")
-    idea.status = "withdrawn"
+    """Hidden from everyone but the owner and builders who already signed; open matches end."""
+    from . import matches
+
+    idea = own_idea(db, idea_id, owner_id, lock=True)
+    if idea.status != "withdrawn":
+        idea.status = "withdrawn"
+        matches.close_open(db, idea, "The idea you were matched on was withdrawn")
+    db.flush()
+    return idea
+
+
+def reopen(db: Session, idea_id: str, owner_id: str) -> Idea:
+    """Back on the market after a withdrawal, or to look for another builder after a match."""
+    idea = own_idea(db, idea_id, owner_id, lock=True)
+    idea.status = "sealed"
     db.flush()
     return idea
 
@@ -123,6 +232,8 @@ def signed_match(db: Session, idea_id: str, builder_id: str) -> IdeaMatch | None
 
 def read_full_text(db: Session, idea: Idea, viewer_id: str) -> str | None:
     """The ONLY way the full text leaves the module. None when the viewer may not read it."""
+    if not idea.full_text_enc:  # erased with its owner's account
+        return None
     if idea.owner_id == viewer_id:
         return crypto.open_secret(idea.full_text_enc)
     m = signed_match(db, idea.id, viewer_id)
@@ -136,14 +247,15 @@ def read_full_text(db: Session, idea: Idea, viewer_id: str) -> str | None:
 
 # --- prior art and expert scores -------------------------------------------------------------------
 def run_prior_art(db: Session, idea_id: str, owner_id: str) -> Idea:
-    idea = get_idea(db, idea_id, owner_id)
-    if idea.owner_id != owner_id:
-        raise NotFound("idea not found")
+    idea = own_idea(db, idea_id, owner_id)
     client = priorart.get_client()
-    if client is None:  # default: other public teasers on Agora, compared locally
-        others = db.execute(select(Idea).where(Idea.id != idea.id, Idea.status != "withdrawn").limit(500)).scalars()
+    if client is None:  # default: other members' public teasers on Agora, compared locally
+        hidden = _moderation().blocked_ids(db, owner_id)
+        others = db.scalars(select(Idea).where(Idea.owner_id != owner_id, Idea.status != "withdrawn")
+                            .order_by(Idea.created_at.desc()).limit(500))
         client = priorart.LocalPriorArtClient([{"title": o.title, "text": f"{o.title}. {o.teaser}",
-                                                "source": f"agora:idea:{o.id}"} for o in others])
+                                                "source": f"agora:idea:{o.id}"} for o in others
+                                               if o.owner_id not in hidden])
     # Only the public title + teaser are sent to the client; the sealed full text never leaves the module.
     result = priorart.assess(client.similar(f"{idea.title}. {idea.teaser}", limit=5))
     idea.prior_art = {**result, "basis": "title+teaser", "checked_at": utcnow().isoformat()}
@@ -152,174 +264,90 @@ def run_prior_art(db: Session, idea_id: str, owner_id: str) -> Idea:
 
 
 def _expert_ok(db: Session, idea: Idea, expert_id: str) -> bool:
-    try:
-        from agora.modules.matching import api as matching
-        mine = {f.lower() for f in matching.fields_of(db, expert_id)}
-    except ImportError:
+    mine = _fields_of(db, expert_id)
+    if mine is None:
         return True  # matching not installed: any other human may score (logged assumption)
     return bool(mine & {f.lower() for f in idea.fields or []})
+
+
+def score_block(db: Session, idea: Idea, user_id: str) -> str | None:
+    """Why this member may not score this idea, in words for them; None when they may."""
+    if idea.owner_id == user_id:
+        return "you cannot score your own idea"
+    if not _expert_ok(db, idea, user_id):
+        return "only people working in one of the idea's fields can score it"
+    if db.scalar(select(IdeaMatch.id).where(IdeaMatch.idea_id == idea.id, IdeaMatch.builder_id == user_id,
+                                            IdeaMatch.status.in_(("proposed", "accepted", "signed")))):
+        return "you are a builder on this idea, so you cannot also score it"
+    return None
+
+
+def my_score(db: Session, idea_id: str, user_id: str) -> IdeaScore | None:
+    return db.scalars(select(IdeaScore).where(IdeaScore.idea_id == idea_id, IdeaScore.expert_id == user_id)).first()
 
 
 def add_score(db: Session, idea_id: str, expert_id: str, novelty: int, specificity: int, feasibility: int,
               note: str = "") -> Idea:
     idea = get_idea(db, idea_id, expert_id)
-    if idea.owner_id == expert_id:
-        raise Forbidden("you cannot score your own idea")
-    if not _expert_ok(db, idea, expert_id):
-        raise Forbidden("only people working in one of the idea's fields can score it")
-    row = db.execute(select(IdeaScore).where(IdeaScore.idea_id == idea.id,
-                                             IdeaScore.expert_id == expert_id)).scalars().first()
+    why = score_block(db, idea, expert_id)
+    if why:
+        raise Forbidden(why)
+    if note.strip():
+        check_words(note, "note")
+    _moderation().allow_action(db, expert_id, "ideamarket.score", 10_000, 60)  # serialises a double tap
+    row = my_score(db, idea.id, expert_id)
+    if row is None or row.version != (idea.version or 1):
+        notify(db, idea.owner_id, "ideamarket.scored", "An expert scored your idea", "", {"idea_id": idea.id})
     if row is None:
-        row = IdeaScore(idea_id=idea.id, expert_id=expert_id, novelty=novelty, specificity=specificity,
-                        feasibility=feasibility)
+        row = IdeaScore(idea_id=idea.id, expert_id=expert_id)
         db.add(row)
-    row.novelty, row.specificity, row.feasibility, row.note = novelty, specificity, feasibility, note[:1000]
+    row.novelty, row.specificity, row.feasibility, row.note = novelty, specificity, feasibility, note.strip()[:1000]
+    row.version = idea.version or 1
     db.flush()
     return idea
 
 
-def aggregate(db: Session, idea_id: str) -> dict:
-    rows = list(db.execute(select(IdeaScore).where(IdeaScore.idea_id == idea_id)).scalars())
-    out: dict[str, Any] = {"count": len(rows), "novelty": None, "specificity": None, "feasibility": None,
-                           "overall": None}
-    if rows:
-        for k in ("novelty", "specificity", "feasibility"):
-            out[k] = round(sum(getattr(r, k) for r in rows) / len(rows), 2)
-        out["overall"] = round((out["novelty"] + out["specificity"] + out["feasibility"]) / 3, 2)
+def remove_score(db: Session, idea_id: str, expert_id: str) -> None:
+    row = my_score(db, idea_id, expert_id)
+    if row is None:
+        raise NotFound("you have not scored this idea")
+    db.delete(row)
+    db.flush()
+
+
+def scores_given(db: Session, user_id: str) -> list[tuple[IdeaScore, Idea]]:
+    rows = db.execute(select(IdeaScore, Idea).join(Idea, Idea.id == IdeaScore.idea_id)
+                      .where(IdeaScore.expert_id == user_id, Idea.status != "withdrawn")
+                      .order_by(IdeaScore.updated_at.desc()).limit(200)).all()
+    hidden = _moderation().blocked_ids(db, user_id)
+    return [(s, i) for s, i in rows if i.owner_id not in hidden]
+
+
+def scores_received(db: Session, idea_id: str, owner_id: str) -> list[IdeaScore]:
+    idea = own_idea(db, idea_id, owner_id)
+    return list(db.scalars(select(IdeaScore).where(IdeaScore.idea_id == idea.id).order_by(IdeaScore.id)))
+
+
+def aggregates(db: Session, ideas: list[Idea]) -> dict[str, dict[str, Any]]:
+    """Averages per idea, from the scores of its current version only."""
+    version = {i.id: i.version or 1 for i in ideas}
+    rows: dict[str, list[IdeaScore]] = {i: [] for i in version}
+    for s in db.scalars(select(IdeaScore).where(IdeaScore.idea_id.in_(list(version)))):
+        if (s.version or 1) == version[s.idea_id]:
+            rows[s.idea_id].append(s)
+    out: dict[str, dict[str, Any]] = {}
+    for iid, scores in rows.items():
+        a: dict[str, Any] = {"count": len(scores), "novelty": None, "specificity": None, "feasibility": None,
+                             "overall": None}
+        if scores:
+            for k in ("novelty", "specificity", "feasibility"):
+                a[k] = round(sum(getattr(r, k) for r in scores) / len(scores), 2)
+            a["overall"] = round((a["novelty"] + a["specificity"] + a["feasibility"]) / 3, 2)
+        out[iid] = a
     return out
 
 
-# --- matches ----------------------------------------------------------------------------------------
-def _overlap(db: Session, idea: Idea, m: IdeaMatch, existing_work: str) -> None:
-    """Forgetful Referee: does the builder's existing work already contain the idea? Answers only are kept."""
-    ref = _referee()
-    if ref is None or not existing_work.strip():
-        m.overlap_check = "skipped"
-        return
-    try:
-        with db.begin_nested():
-            res = ref.run_check(db, {"kind": "user", "id": idea.owner_id}, {"kind": "user", "id": m.builder_id},
-                                [OVERLAP_QUESTION], crypto.open_secret(idea.full_text_enc) or "", existing_work,
-                                requested_by=m.builder_id, origin="ideamarket", origin_ref=m.id)
-        m.overlap = {"answers": res.get("answers", {}), "session_id": res.get("session_id"),
-                     "attested": res.get("attested")}
-        m.overlap_check = "done"
-    except Exception:  # noqa: BLE001 - optional check; never blocks a proposal
-        log.warning("ideamarket overlap check failed for match %s", m.id)
-        m.overlap_check = "failed"
-
-
-def express_interest(db: Session, idea_id: str, builder_id: str, pitch: str, existing_work: str = "") -> IdeaMatch:
-    idea = get_idea(db, idea_id, builder_id)  # 404 when blocked either way
-    if idea.owner_id == builder_id:
-        raise BadRequest("you cannot match with your own idea")
-    if idea.status != "sealed":
-        raise Conflict(f"idea is {idea.status}")
-    if db.execute(select(IdeaMatch).where(IdeaMatch.idea_id == idea.id, IdeaMatch.builder_id == builder_id,
-                                          IdeaMatch.status != "declined")).scalars().first():
-        raise Conflict("you already have a match on this idea")
-    text = terms.agreement_text(idea.title, idea.sha256, idea.seal_id, idea.terms)
-    m = IdeaMatch(idea_id=idea.id, owner_id=idea.owner_id, builder_id=builder_id, pitch=pitch[:4000],
-                  terms=dict(idea.terms), agreement_sha256=terms.agreement_hash(text))
-    db.add(m)
-    db.flush()  # existing_work is ignored here: the overlap check runs only after both sign (run_overlap)
-    events.publish(db, "ideamarket.interest", {"match_id": m.id, "idea_id": idea.id, "builder_id": builder_id})
-    notify(db, idea.owner_id, "ideamarket.interest", "A builder is interested in your idea", "",
-           {"match_id": m.id, "idea_id": idea.id})
-    return m
-
-
-def run_overlap(db: Session, match_id: str, builder_id: str, existing_work: str) -> IdeaMatch:
-    """Referee overlap check. Only after BOTH humans signed, so a builder cannot probe a sealed idea by guessing."""
-    m = get_match(db, match_id, builder_id)
-    if m.builder_id != builder_id:
-        raise Forbidden("only the builder can submit existing work for the overlap check")
-    if m.status != "signed":
-        raise Conflict("the overlap check runs only after both sides have signed the Idea Agreement")
-    if m.overlap_check == "done":
-        raise Conflict("the overlap check has already run for this match")
-    idea = db.get(Idea, m.idea_id)
-    if idea is None:
-        raise NotFound("match not found")
-    _overlap(db, idea, m, existing_work)
-    db.flush()
-    return m
-
-
-def get_match(db: Session, match_id: str, user_id: str) -> IdeaMatch:
-    m = db.get(IdeaMatch, match_id)
-    if m is None or user_id not in (m.owner_id, m.builder_id):
-        raise NotFound("match not found")
-    return m
-
-
-def my_matches(db: Session, user_id: str) -> list[IdeaMatch]:
-    return list(db.execute(select(IdeaMatch).where(or_(IdeaMatch.owner_id == user_id, IdeaMatch.builder_id == user_id))
-                           .order_by(IdeaMatch.created_at.desc()).limit(200)).scalars())
-
-
-def respond(db: Session, match_id: str, owner_id: str, accept: bool) -> IdeaMatch:
-    m = get_match(db, match_id, owner_id)
-    if m.owner_id != owner_id:
-        raise Forbidden("only the idea's originator can do this")
-    if m.status != "proposed" and not (m.status == "accepted" and not accept):
-        raise Conflict(f"match is {m.status}")
-    if accept and _blocked(db, m.owner_id, m.builder_id):
-        raise NotFound("match not found")
-    m.status = "accepted" if accept else "declined"
-    db.flush()
-    notify(db, m.builder_id, f"ideamarket.{m.status}", f"Your interest was {m.status}", "", {"match_id": m.id})
-    return m
-
-
-def sign(db: Session, match_id: str, user_id: str) -> IdeaMatch:
-    """Caller must be a human (require_human on the route). Both signatures -> signed -> reveal allowed."""
-    m = get_match(db, match_id, user_id)
-    if m.status == "signed":
-        return m
-    if m.status != "accepted":
-        raise Conflict("the originator must accept the match before the Idea Agreement can be signed")
-    if _blocked(db, m.owner_id, m.builder_id):
-        raise NotFound("match not found")
-    if user_id == m.owner_id:
-        m.owner_signed_at = m.owner_signed_at or utcnow()
-    else:
-        m.builder_signed_at = m.builder_signed_at or utcnow()
-    if m.owner_signed_at and m.builder_signed_at:
-        m.status = "signed"
-        idea = db.get(Idea, m.idea_id)
-        if idea is not None and idea.status == "sealed":
-            idea.status = "matched"
-        events.publish(db, "ideamarket.agreement_signed",
-                       {"match_id": m.id, "idea_id": m.idea_id, "owner_id": m.owner_id, "builder_id": m.builder_id,
-                        "agreement_sha256": m.agreement_sha256})
-        for uid in (m.owner_id, m.builder_id):
-            notify(db, uid, "ideamarket.signed", "Idea Agreement signed by both sides", "", {"match_id": m.id})
-    db.flush()
-    return m
-
-
-def create_deal(db: Session, match_id: str, user_id: str, amount_minor: int, currency: str = "USD") -> IdeaMatch:
-    """Open the Deal Card (escrow draft: builder pays, originator is paid). No money moves here."""
-    m = get_match(db, match_id, user_id)
-    if m.status != "signed":
-        raise Conflict("both sides must sign the Idea Agreement before a Deal Card is created")
-    if m.deal_id:
-        return m
-    escrow = _escrow()
-    if escrow is None:
-        return m  # deal_id stays null; the web app shows "payments unavailable"
-    idea = db.get(Idea, m.idea_id)
-    title = idea.title if idea is not None else "idea"
-    text = terms.agreement_text(title, idea.sha256 if idea else "", idea.seal_id if idea else "", m.terms)
-    deal = escrow.create_deal(
-        db, m.builder_id, m.owner_id, f"Idea Market: {title}"[:200],
-        [{"amount_minor": amount_minor, "description": "Payment to the idea's originator under the Idea Agreement",
-          "condition": "both_sign_off"}],
-        buyer_id=m.builder_id, description=f"Idea Agreement {m.agreement_sha256}", currency=currency,
-        card={"deliverable": "Full idea text as sealed (already revealed under the signed Idea Agreement)",
-              "licence": {"terms": text}})
-    m.deal_id = str(deal["id"])
-    db.flush()
-    events.publish(db, "ideamarket.deal_created", {"match_id": m.id, "deal_id": m.deal_id})
-    return m
+def aggregate(db: Session, idea_id: str) -> dict:
+    idea = db.get(Idea, idea_id)
+    return aggregates(db, [idea])[idea_id] if idea is not None else {"count": 0, "novelty": None, "specificity": None,
+                                                                     "feasibility": None, "overall": None}
