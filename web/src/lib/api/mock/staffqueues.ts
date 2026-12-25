@@ -9,10 +9,12 @@ const err = (status: number, error: string): Res => ({ hit: true, out: null, sta
 const ago = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
 
 const seed = () => {
-  const head = { rail: "card", currency: "USD", fee_bps: 300, buyer_id: "u_lin", seller_id: "u_grace", you_are_part: false };
+  const head = { rail: "card", currency: "USD", fee_bps: 300, buyer_id: "u_lin", seller_id: "u_grace", you_are_part: false,
+    people: { u_lin: { name: "Lin Haoran" }, u_grace: { name: "Grace Lindqvist" }, u_ada: { name: "Ada Okafor" } } };
   return {
     held: [{ ...head, deal_id: "deal_h1", total_minor: 50000, problems: ["amount differs from the deal"], received_minor: 45000, received_currency: "USD", held_at: ago(6) }] as Obj[],
     disputes: [{ ...head, deal_id: "deal_d1", dispute_id: "dis_1", total_minor: 120000, via: "local", local: true, mediator_id: null, needs_split: false, undecided_minor: 80000, opened_at: ago(20) },
+      { ...head, deal_id: "deal_d3", dispute_id: "dis_3", total_minor: 36000, via: "arbiter", local: true, mediator_id: null, needs_split: false, undecided_minor: 36000, opened_at: ago(30), arbiter_waits: true, decide_by: ago(-300) },
       { ...head, deal_id: "deal_d2", dispute_id: "dis_2", total_minor: 30000, buyer_id: "u_ada", via: "governance", local: false, mediator_id: null, needs_split: true, undecided_minor: 30000, opened_at: ago(90), you_are_part: true }] as Obj[],
     payouts: [{ ...head, deal_id: "deal_p1", milestone_id: "ms_p1", total_minor: 20000, position: 0, amount_minor: 20000, state: "payout_failed", escalated: true, moves: [{ op: "release", amount_minor: 19400, status: "failed", attempt: 5 }], since: ago(3) }] as Obj[],
     orgs: [{ slug: "mycelia-labs", name: "Mycelia Labs", kind: "startup", tagline: "Fungal networks as living sensors.", website: "", plan: "startup_free", verified: false, status: "active", created_by: "u_sofia", created_at: ago(70) }] as Obj[],
@@ -84,8 +86,9 @@ function route(method: string, path: string, b: Obj, q: Obj): Res {
   let m = method === "GET" ? /^\/escrow\/staff\/disputes\/([^/]+)$/.exec(path) : null;
   if (m) {
     const d = st.disputes.find((x) => x.dispute_id === m![1]);
-    return d ? ok({ ...d, title: "Re-analyse the soil core dataset", statement: "The second report never arrived.", opened_by: d.buyer_id,
-      milestones: [{ position: 0, description: "Data cleaning", amount_minor: 40000, state: "released" }, { position: 1, description: "Final analysis", amount_minor: 80000, state: "disputed" }] }) : err(404, "dispute not found");
+    return d ? ok({ ...d, title: "Re-analyse the soil core dataset", statement: "The second report never arrived.", opened_by: d.buyer_id, deliverable: "R notebook and report",
+      notes: [{ role: "buyer", text: "The second report never arrived.", file_hashes: [], yours: false, at: ago(20) }, { role: "seller", text: "It was sent on Monday, see the fingerprint.", file_hashes: ["9f2c1c0e7a5b4d3f8e6a7b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e"], yours: false, at: ago(18) }],
+      milestones: [{ position: 0, description: "Data cleaning", amount_minor: 40000, state: "released" }, { position: 1, description: "Final analysis", amount_minor: 80000, state: "delivered", delivery_note: "Final report", files: [] }] }) : err(404, "dispute not found");
   }
   m = /^\/agents\/budgets\/(owner|group|system)\/([^/]+)$/.exec(path);
   if (m && method === "GET") return ok({ budget: st.budget, used: { day: { tokens: 1200, usd: 0.02 }, month: { tokens: 48000, usd: 0.61 } } });

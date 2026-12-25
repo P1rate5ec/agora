@@ -1,99 +1,120 @@
 "use client";
+/** The Deal Card: one deal on one page. What happens next comes first, then what you can do, the terms, and the record. */
 import { useState } from "react";
+import { ApiError } from "@/lib/api/http";
 import { escrow, type Deal } from "@/lib/api/escrow";
-import { ArbiterAnswer, ArbiterDecision, btc, Cosign, Funding, KeyForm, SellerPayouts } from "./EscrowPanels";
 import { StatusTag } from "@/components/ui";
-import { AskButton } from "@/components/Confirm";
+import { toast } from "@/components/kit";
+import { ArbiterAnswer, ArbiterDecision, ArbiterPanel } from "./Arbiter";
+import { KeyForm, Spends } from "./Bitcoin";
+import { DisputeCase, Offer, OpenDispute, Settlement } from "./Dispute";
+import { Funding, SellerPayouts } from "./Funding";
+import { History, Receipts } from "./History";
+import { Ask, Text, type Act, type Part } from "./parts";
+import { Steps } from "./Steps";
+import { Terms } from "./Terms";
+import { buyerId, money, nameOf, nextStep, PRE_FUNDING, stateWord } from "./words";
 
-export function money(minor: number, currency: string): string {
-  if (currency === "BTC") return btc(minor);  // crypto deals are in satoshis
-  return new Intl.NumberFormat("en-CA", { style: "currency", currency }).format(minor / 100);
-}
+export { money } from "./words";
 
-/** The Deal Card: every term of a deal on one screen, with the actions your role can take in this state. */
-export function DealCard({ deal, onChange }: { deal: Deal; onChange: (d: Deal) => void }) {
+export function DealCard({ deal, onChange, onGone }: { deal: Deal; onChange: (d: Deal) => void; /** You no longer see this deal. */ onGone?: () => void }) {
   const [err, setErr] = useState<string | null>(null);
-  const role = deal.your_role;
-  async function act(fn: () => Promise<unknown>) {
+  const fail = (e: unknown) => {
+    const text = e instanceof Error && e.message ? e.message : "That did not work. Try again.";
+    setErr(text);
+    toast({ message: text, tone: "error" });
+  };
+  const act: Act = async (fn, done) => {
     setErr(null);
+    let ok = true;
+    try { await fn(); } catch (e) { fail(e); ok = false; }
     try {
-      await fn();
+      onChange(await escrow.get(deal.id)); // also after an error: the other side may have moved the deal
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Action failed");
-      return;
+      if (ok && onGone && e instanceof ApiError && e.status === 404) { onGone(); return true; }
+      if (ok) fail(e);
+      return ok;
     }
-    try {
-      onChange(await escrow.get(deal.id));
-    } catch (e) {  // e.g. a declined arbiter no longer sees the deal
-      setErr(e instanceof Error ? e.message : "Action failed");
-    }
-  }
-  const card = deal.card ?? {};
-  const mySigned = role === "buyer" ? deal.buyer_signed : role === "seller" ? deal.seller_signed : true;
-  const party = role === "buyer" || role === "seller";
+    if (ok && done) toast({ message: done, tone: "success" });
+    return ok;
+  };
+  const p: Part = { deal, act };
+  const next = nextStep(deal);
+  const pre = PRE_FUNDING.includes(deal.state);
+  const role = deal.your_role;
   return (
-    <article className="card stack" aria-label="Deal Card">
-      <div className="spread">
-        <div>
-          <h2 style={{ marginBottom: 4 }}>{deal.title}</h2>
-          <span className="small muted">You are the {role ?? "viewer"} · {deal.rail === "crypto" ? `Bitcoin 2-of-3 (${deal.network ?? "regtest"})` : "Card: payment on acceptance"}</span>
-        </div>
-        <span className="tag tag-accent" aria-label={`State ${deal.state}`}>{deal.state.replace(/_/g, " ")}</span>
-      </div>
-      {deal.notice && <p className="notice" role="note">{deal.notice}</p>}
-      <dl className="stack" style={{ margin: 0, gap: 8 }}>
-        <Row k="Parties">Buyer {deal.buyer_id ?? deal.buyer_group_id}{deal.buyer_signed ? " (signed)" : ""} · Seller {deal.seller_id}{deal.seller_signed ? " (signed)" : ""}</Row>
-        <Row k="Deliverable">{card.deliverable || deal.description || "Not specified"}</Row>
-        <Row k="Check">{card.check?.kind?.replace(/_/g, " ") ?? "buyer accepts"}{card.review_window_hours ? ` · ${card.review_window_hours} h review window` : ""}</Row>
-        <Row k="Price">{money(deal.total_minor, deal.currency)}{deal.fee_bps !== undefined ? ` · platform fee ${(deal.fee_bps / 100).toFixed(1)}%` : ""}</Row>
-        <Row k="Licence">{card.licence?.terms || "Not specified"}</Row>
-        <Row k="Arbiter">{deal.arbiter ? `${deal.arbiter.user_id} (${deal.arbiter.status})` : "None named yet (required before funding)"}</Row>
-      </dl>
-      <section aria-label="Milestones">
-        <h3>Milestones</h3>
-        <ol className="stack" style={{ paddingLeft: 20, margin: 0 }}>
-          {(deal.milestones ?? []).map((m) => (
-            <li key={m.id}>
-              <div className="spread">
-                <span>{m.description || `Milestone ${m.position + 1}`} · {money(m.amount_minor, deal.currency)} <StatusTag status={m.state} /></span>
-                <span className="row">
-                  {role === "seller" && deal.state === "in_progress" && m.state === "pending" && (
-                    <AskButton label="Mark delivered" prompt="Delivery note (optional)" submitLabel="Mark delivered" onSubmit={(note) => act(() => escrow.deliver(deal.id, m.id, note))} />
-                  )}
-                  {role === "buyer" && m.state === "delivered" && (
-                    <button className="btn btn-sm btn-primary" onClick={() => act(() => escrow.approve(deal.id, m.id))}>Approve and release</button>
-                  )}
-                </span>
-              </div>
-              <Cosign deal={deal} m={m} act={act} />
-            </li>
-          ))}
-        </ol>
-      </section>
-      <div className="row" aria-label="Actions">
-        {deal.state === "draft" && party && <button className="btn" onClick={() => act(() => escrow.propose(deal.id))}>Propose</button>}
-        {deal.state === "proposed" && party && !mySigned && <button className="btn btn-primary" onClick={() => act(() => escrow.sign(deal.id))}>Sign the Deal Card</button>}
-        {deal.state === "funded" && role === "seller" && <button className="btn" onClick={() => act(() => escrow.start(deal.id))}>Start work</button>}
-        {["draft", "proposed", "accepted"].includes(deal.state) && party && <button className="btn btn-danger" onClick={() => act(() => escrow.cancel(deal.id))}>Cancel</button>}
-        {["funded", "in_progress"].includes(deal.state) && party && (
-          <AskButton label="Open dispute" className="" danger required prompt="What went wrong?" submitLabel="Open dispute" onSubmit={(s) => act(() => escrow.dispute(deal.id, s))} />
-        )}
-      </div>
-      {err && <p role="alert" className="alert alert-error">{err}</p>}
-      <ArbiterAnswer deal={deal} act={act} />
-      <KeyForm deal={deal} act={act} />
-      <SellerPayouts deal={deal} act={act} />
-      <Funding deal={deal} act={act} />
-      <ArbiterDecision deal={deal} act={act} />
+    <article className="esc-page" aria-label="Deal Card">
+      <header className="esc-top">
+        <div><h1>{deal.title}</h1>
+          <p className="small muted flush">{role === "buyer" ? <>{deal.buyer_group_id ? `Your group ${nameOf(deal, buyerId(deal))} pays` : "You pay"} {nameOf(deal, deal.seller_id)}</> : role === "seller" ? <>You work for {nameOf(deal, buyerId(deal))}</> : <>You are the arbiter between {nameOf(deal, buyerId(deal))} and {nameOf(deal, deal.seller_id)}</>}
+            {" · "}{deal.buyer_group_id ? "Group wallet" : deal.rail === "crypto" ? "Bitcoin, two of three keys" : "Card: payment on acceptance"}</p></div>
+        <div className="esc-row-side"><div className="esc-price">{money(deal.total_minor, deal.currency)}</div><StatusTag status={deal.state} label={stateWord(deal.state)} /></div>
+      </header>
+      <Path deal={deal} />
+      <div className={`esc-next${next.mine ? " is-mine" : ""}`} role="status"><strong>{next.title}</strong><p>{next.text}</p></div>
+      {err && <p role="alert" className="alert alert-error flush">{err}</p>}
+      {deal.state === "draft" && <Draft {...p} />}
+      <ArbiterAnswer {...p} />
+      <ArbiterDecision {...p} />
+      <Settlement {...p} />
+      <Spends {...p} />
+      <SellerPayouts {...p} />
+      {deal.rail === "crypto" && !deal.keys_fixed && pre && <KeyForm {...p} />}
+      <Funding {...p} />
+      {!pre && deal.state !== "cancelled" && <Steps {...p} />}
+      <DisputeCase {...p} />
+      <Terms {...p} />
+      {(pre || deal.state === "cancelled") && <Steps {...p} />}
+      <ArbiterPanel {...p} />
+      {deal.rail === "crypto" && !(!deal.keys_fixed && pre) && <KeyForm {...p} />}
+      <End {...p} />
+      <Receipts deal={deal} />
+      <History deal={deal} act={act} />
+      {deal.notice && <p className="small muted" role="note">{deal.notice}</p>}
     </article>
   );
 }
 
-function Row({ k, children }: { k: string; children: React.ReactNode }) {
+const PATH = ["Terms", "Signed", "Paid", "Work", "Done"];
+function Path({ deal }: { deal: Deal }) {
+  if (deal.state === "cancelled") return null;
+  const at = { draft: 0, proposed: 0, accepted: 2, funding_held: 2, funded: 3, in_progress: 3, disputed: 3 }[deal.state] ?? 5;
   return (
-    <div className="row" style={{ alignItems: "baseline" }}>
-      <dt className="small muted" style={{ minWidth: 110 }}>{k}</dt>
-      <dd style={{ margin: 0 }}>{children}</dd>
+    <ol className="esc-path" aria-label="Progress">
+      {PATH.map((w, i) => {
+        const now = i === Math.min(at, 4) && at < 5;
+        return <li key={w} className={now ? "is-now" : i < at ? "is-done" : undefined} aria-current={now ? "step" : undefined}>{w}<span className="sr-only">{now ? " (now)" : i < at ? " (done)" : " (later)"}</span></li>;
+      })}
+    </ol>
+  );
+}
+
+function Draft({ deal, act }: Part) {
+  const other = deal.your_role === "seller" ? nameOf(deal, buyerId(deal)) : nameOf(deal, deal.seller_id);
+  if (deal.your_role === "arbiter") return null;
+  return (
+    <div className="esc-actions">
+      <Ask primary label="Send to the other side" title={`Send this deal to ${other}?`} yes="Send" onYes={() => act(() => escrow.propose(deal.id), "Sent")}>
+        <p className="flush">{other} is told and can read the terms, sign them or suggest changes. You sign separately.</p></Ask>
     </div>
   );
+}
+
+/** Ways out of the deal: cancel before payment; afterwards agree on an end, or open a dispute. */
+function End({ deal, act }: Part) {
+  const [why, setWhy] = useState("");
+  const role = deal.your_role;
+  if (role !== "buyer" && role !== "seller") return null;
+  if (PRE_FUNDING.includes(deal.state)) {
+    return (
+      <div className="esc-actions">
+        <Ask danger label={deal.state === "draft" ? "Discard the draft" : "Cancel the deal"} title={deal.state === "draft" ? "Discard this draft?" : "Cancel this deal?"} yes={deal.state === "draft" ? "Discard it" : "Cancel the deal"} onYes={() => act(() => escrow.cancel(deal.id, why.trim()), "Cancelled")}>
+          <p className="flush">Nobody has paid yet, so nobody owes anything. A cancelled deal cannot be opened again.{deal.keys_fixed ? " If coins were already sent to the address, they can be returned from this page afterwards." : ""}</p>
+          {deal.state !== "draft" && <Text label="Reason for the other side (optional)" value={why} onChange={setWhy} max={500} rows={2} />}
+        </Ask>
+      </div>
+    );
+  }
+  if (!["funded", "in_progress", "disputed"].includes(deal.state)) return null;
+  return <div className="esc-actions" role="group" aria-label="Ways to end the deal"><Offer deal={deal} act={act} /><OpenDispute deal={deal} act={act} /></div>;
 }
