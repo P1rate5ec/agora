@@ -26,6 +26,8 @@ paths = [
   '''infra/live-local/compose\.yml''',
   # Reviewed 2026-12-12 (repository made public): a dummy chat token in a web test
   '''web/src/components/__tests__/chats-screens\.test\.tsx''',
+  # Reviewed 2026-12-25: Look Then Pay file check, a counting key (bytes 00 to 1f) with the file it seals
+  '''web/src/components/lookthenpay/__tests__/package\.test\.ts''',
 ]
 regexTarget = "match"
 regexes = [
