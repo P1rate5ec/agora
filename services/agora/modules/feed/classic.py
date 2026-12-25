@@ -16,6 +16,7 @@ from .foryou import pipeline, prefs
 from .foryou.params import DEFAULT
 from .foryou.scoring import CONTENT_AUDIENCES
 from .models import FeedPost
+from .vectors import made_now
 
 
 def _vectors(db: Session, viewer: User, statuses: list[dict[str, Any]]) -> tuple[list[float] | None, dict[str, Any]]:
@@ -33,7 +34,7 @@ def _vectors(db: Session, viewer: User, statuses: list[dict[str, Any]]) -> tuple
         return None, {}
     want = {str(s["id"]): s for s in statuses if s.get("visibility", "public") in CONTENT_AUDIENCES}
     out = {p.status_id: p.embedding for p in db.execute(select(FeedPost).where(
-        FeedPost.status_id.in_(list(want)), FeedPost.visibility.in_(CONTENT_AUDIENCES))).scalars().all()
+        FeedPost.status_id.in_(list(want)), FeedPost.visibility.in_(CONTENT_AUDIENCES), made_now(FeedPost))).scalars().all()
         if p.embedding is not None} if want else {}
     budget = DEFAULT.embed_budget
     for sid, s in want.items():

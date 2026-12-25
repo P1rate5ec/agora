@@ -36,13 +36,13 @@ def test_private_works_shape_only_the_owners_own_matching(db, make_user, world):
     world.profiles[a.id] = dict(PHYSICIST)
     world.profiles[b.id] = dict(BIOLOGIST, bio=f"I study {SECRET}")
     _refresh(db, a, b)
-    fa, fb = get_fingerprint(db, a.id), get_fingerprint(db, b.id)
+    fa = get_fingerprint(db, a.id)
     before_vector, before_b_view = list(fa.vector), api.similarity(db, b.id, a.id)
     own_before = api.fingerprint_vector(db, a.id)
 
     _private(db, a)
     _refresh(db, a, b)
-    fa, fb = get_fingerprint(db, a.id), get_fingerprint(db, b.id)
+    fa = get_fingerprint(db, a.id)
     # The owner's side moves towards it ...
     assert api.fingerprint_vector(db, a.id) != own_before
     # ... what others are compared with, and every label, does not.
