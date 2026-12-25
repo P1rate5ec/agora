@@ -32,7 +32,8 @@ activation gate in Kimi's plan (C1-C5 and H11 closed, legal/provider/security si
 Governance does not offer or accept `escrow_fund` votes while escrow is off.
 
 A module whose `requires` entry is off is off too (vault requires seal; the Neutral Ground users require
-neutralground; lookthenpay requires escrow and neutralground).
+neutralground; lookthenpay requires escrow and neutralground; byoagent requires agents, so opening byoagent to a cohort
+takes `agents` on the same channel or a wider one).
 
 ## How it is enforced (server side)
 
@@ -42,14 +43,28 @@ neutralground; lookthenpay requires escrow and neutralground).
   then learns nothing, not even that the feature exists; clients learn what they may use from `GET /v1/features`.
   A test walks every route of every `off` module (`tests/release/test_enforcement.py`).
   For `labs`/`alpha`/`beta` modules the caller is identified like `get_principal` (same token rules); routes that
-  need no sign-in (webhooks, public pages) therefore answer 404 until the module is `ga`.
+  need no sign-in (webhooks, public pages) therefore answer 404 until the module is `ga`, with one exception:
+  "Connect your AI" (`byoagent`). While it is labs/alpha/beta, its sign-in discovery, OAuth client routes and agent
+  cards (`OPEN_ROUTES`) are open, because an AI app calls them before any member is known, and its MCP and A2A calls
+  (`AGENT_ROUTES`) are open to agents whose **owner** is in the cohort. The consent screen is an ordinary member route,
+  so only cohort members can connect an AI. An agent token does not carry its owner's Keycloak roles: put the owner in
+  a cohort by id (`AGORA_RELEASE_COHORT_*`, `AGORA_FEATURE_COHORT_BYOAGENT` or the manifest); admin accounts marked in
+  the database also count. While the module is `off`, all of these are 404 like everything else.
 - **Event handlers** (`core/events.publish`): subscribers in an `off` module are skipped (counted in
   `release.handler_skips`). Exceptions: account lifecycle events (`user.deleted`, `user.banned`, `user.unbanned`,
-  `user.deactivated`, `user.reactivated`) reach every module, so deletion and bans cover data in switched-off
-  modules; and two protective `group.member_left` handlers (byoagent grant revocation, workspaces device expiry).
+  `user.deactivated`, `user.reactivated`, `account.deletion_scheduled`) reach every module, so deletion and bans cover
+  data in switched-off modules; and the protective handlers in `release.ALWAYS_HANDLERS`: two on `group.member_left`
+  (byoagent grant revocation, workspaces device expiry) and one on `group.ai_policy_changed` (agents records since when
+  a group allows AI).
   Account erasure calls `user.deleted` handlers directly and is unaffected.
 - **Periodic jobs** (`agora/worker.py`): jobs of `off` modules are reported `disabled` and never claimed. The worker
-  also leaves them out of its start check.
+  also leaves them out of its start check. Exceptions: the retention jobs in `release.ALWAYS_JOBS` (`agents`,
+  `byoagent`, `outsideear`, `securemsg`: `.purge_expired`) run whatever the channel, so a text with a stated lifetime is
+  deleted on time after its feature is switched off. A listed job may only delete or expire its own module's rows; a
+  name whose module has no such job is ignored.
+- **Keys** (`core/modulekeys.py`): in production the API and the worker refuse to start while a running module lacks its
+  own key: `outsideear` needs `AGORA_OUTSIDEEAR_KEY`, `signedskills` needs `AGORA_SKILL_SIGNING_KEY`. Set them before
+  changing the channel (docs/RUNBOOK.md). Modules that are off need none.
 - **Side effects** (`core/sideeffects.py`): rows whose handler belongs to an `off` module are **held** (pending, no
   attempt counted, retried every 10 minutes, `last_error = "held: module off"`), never run and never dead-lettered.
   An escrow payout queued before a kill therefore does not leave; the money inventory lists held money rows.

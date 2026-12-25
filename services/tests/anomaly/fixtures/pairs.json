@@ -1,0 +1,2971 @@
+{
+ "about": "Invented examples used to build and tune the matcher. In each scenario a, p and q describe the same oddity in different words; o is the opposite result; the other keys are near misses of the named kind. Honest numbers come from pairs_unseen.json, not from here.",
+ "scenarios": [
+  {
+   "id": "kinase",
+   "field": "cell biology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "HEK293 cells",
+     "method": "western blot",
+     "quantity": "phospho-ERK band intensity",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "37 C, serum starved 24 h, 1 uM MEK inhibitor for 30 min",
+     "expected": "The band should fade after the inhibitor",
+     "observed": "The band doubled in intensity after the inhibitor"
+    },
+    "p": {
+     "system": "human embryonic kidney 293 cells",
+     "method": "immunoblot",
+     "quantity": "phosphorylated ERK signal",
+     "direction": "up",
+     "magnitude": "about twofold",
+     "conditions": "starved overnight, 37 degrees, MEK inhibitor 1 micromolar, 45 min",
+     "expected": "MEK inhibitor lowers phospho-ERK",
+     "observed": "Adding the MEK inhibitor made the signal roughly two times stronger"
+    },
+    "q": {
+     "system": "HEK-293T",
+     "method": "WB",
+     "quantity": "pERK level",
+     "direction": "up",
+     "magnitude": "+80%",
+     "conditions": "0.5 uM MEK inhibitor, no serum",
+     "expected": "loss of signal with inhibitor",
+     "observed": "pERK went up when cells got the inhibitor"
+    },
+    "o": {
+     "system": "HEK293 cells",
+     "method": "western blot",
+     "quantity": "phospho-ERK band intensity",
+     "direction": "down",
+     "magnitude": "2x",
+     "conditions": "37 C, serum starved 24 h, 1 uM MEK inhibitor for 30 min",
+     "expected": "The band should stay the same with the low dose of inhibitor",
+     "observed": "The band halved in intensity after the inhibitor"
+    },
+    "other_system": {
+     "system": "HeLa cells",
+     "method": "western blot",
+     "quantity": "phospho-ERK band intensity",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "37 C, serum starved 24 h, 1 uM MEK inhibitor for 30 min",
+     "expected": "The band should fade after the inhibitor",
+     "observed": "The band doubled in intensity after the inhibitor"
+    },
+    "other_quantity": {
+     "system": "HEK293 cells",
+     "method": "western blot",
+     "quantity": "total tubulin band intensity",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "37 C, serum starved 24 h, 1 uM MEK inhibitor for 30 min",
+     "expected": "Loading control should not change",
+     "observed": "The tubulin band doubled in intensity after the inhibitor"
+    }
+   }
+  },
+  {
+   "id": "persister",
+   "field": "microbiology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "E. coli K-12",
+     "method": "colony counting",
+     "quantity": "survival after ampicillin",
+     "direction": "up",
+     "magnitude": "10x",
+     "conditions": "LB medium, 37 C, 100 ug/ml ampicillin, 3 h",
+     "expected": "Almost no survivors",
+     "observed": "Ten times more cells survived when the culture was shaken slowly before the antibiotic"
+    },
+    "p": {
+     "system": "Escherichia coli MG1655 K-12 strain",
+     "method": "CFU plating",
+     "quantity": "surviving fraction with ampicillin",
+     "direction": "up",
+     "magnitude": "tenfold",
+     "conditions": "ampicillin 100 ug/ml for three hours in LB at 37 C",
+     "expected": "killing to below 0.1%",
+     "observed": "Slow shaking before the ampicillin left about ten times more survivors"
+    },
+    "o": {
+     "system": "E. coli K-12",
+     "method": "colony counting",
+     "quantity": "survival after ampicillin",
+     "direction": "down",
+     "magnitude": "10x",
+     "conditions": "LB medium, 37 C, 100 ug/ml ampicillin, 3 h",
+     "expected": "Some persisters survive",
+     "observed": "Ten times fewer cells survived when the culture was shaken slowly before the antibiotic"
+    },
+    "other_system": {
+     "system": "Staphylococcus aureus",
+     "method": "colony counting",
+     "quantity": "survival after ampicillin",
+     "direction": "up",
+     "magnitude": "10x",
+     "conditions": "LB medium, 37 C, 100 ug/ml ampicillin, 3 h",
+     "expected": "Almost no survivors",
+     "observed": "Ten times more cells survived when the culture was shaken slowly before the antibiotic"
+    },
+    "other_cause": {
+     "system": "E. coli K-12",
+     "method": "colony counting",
+     "quantity": "survival after ampicillin",
+     "direction": "up",
+     "magnitude": "10x",
+     "conditions": "LB medium, 37 C, 100 ug/ml ampicillin, 3 h",
+     "expected": "Almost no survivors",
+     "observed": "A tiny amount of copper from the new pipe fittings protected the bacteria"
+    }
+   }
+  },
+  {
+   "id": "arabidopsis",
+   "field": "plant science",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "Arabidopsis thaliana Col-0 seedlings",
+     "method": "time-lapse imaging",
+     "quantity": "root growth rate",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "22 C, 16 h light, 150 mM salt",
+     "expected": "Salt slows the roots",
+     "observed": "Roots grew 30% faster on salt plates for the first two days"
+    },
+    "p": {
+     "system": "Arabidopsis seedlings (Columbia)",
+     "method": "camera tracking of plates",
+     "quantity": "root elongation speed",
+     "direction": "up",
+     "magnitude": "1.3x",
+     "conditions": "150 mM NaCl agar, long days, 22 C",
+     "expected": "Slower roots under salt stress",
+     "observed": "For the first 48 hours the roots elongated faster on the salty agar"
+    },
+    "q": {
+     "system": "thale cress",
+     "method": "ruler measurement",
+     "quantity": "length of the primary root",
+     "direction": "up",
+     "magnitude": "a quarter longer",
+     "conditions": "agar with 140 mM sodium chloride",
+     "expected": "stunted roots",
+     "observed": "primary roots were longer on salt than on plain agar early on"
+    },
+    "o": {
+     "system": "Arabidopsis thaliana Col-0 seedlings",
+     "method": "time-lapse imaging",
+     "quantity": "root growth rate",
+     "direction": "down",
+     "magnitude": "30%",
+     "conditions": "22 C, 16 h light, 150 mM salt",
+     "expected": "No effect at this salt level in this line",
+     "observed": "Roots grew 30% slower on salt plates for the first two days"
+    },
+    "other_quantity": {
+     "system": "Arabidopsis thaliana Col-0 seedlings",
+     "method": "time-lapse imaging",
+     "quantity": "number of leaves",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "22 C, 16 h light, 150 mM salt",
+     "expected": "Salt slows the plant",
+     "observed": "Plants had 30% more leaves on salt plates after two weeks"
+    }
+   }
+  },
+  {
+   "id": "reaction-time",
+   "field": "psychology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "healthy adults, 18 to 30 years",
+     "method": "Stroop task on a computer",
+     "quantity": "reaction time on incongruent trials",
+     "direction": "down",
+     "magnitude": "60 ms",
+     "conditions": "quiet room, after 24 h without sleep",
+     "expected": "Tired people respond slower",
+     "observed": "After a night without sleep people were 60 ms faster on incongruent trials"
+    },
+    "p": {
+     "system": "young adult volunteers",
+     "method": "computer Stroop test",
+     "quantity": "response time for incongruent words",
+     "direction": "down",
+     "magnitude": "about 50 ms",
+     "conditions": "one night of sleep deprivation",
+     "expected": "slower responses when sleep deprived",
+     "observed": "Sleep deprived volunteers answered incongruent words quicker than rested ones"
+    },
+    "o": {
+     "system": "healthy adults, 18 to 30 years",
+     "method": "Stroop task on a computer",
+     "quantity": "reaction time on incongruent trials",
+     "direction": "up",
+     "magnitude": "60 ms",
+     "conditions": "quiet room, after a 20 min nap",
+     "expected": "Naps speed people up",
+     "observed": "After a nap people were 60 ms slower on incongruent trials"
+    },
+    "other_cause": {
+     "system": "healthy adults, 18 to 30 years",
+     "method": "Stroop task on a computer",
+     "quantity": "reaction time on incongruent trials",
+     "direction": "down",
+     "magnitude": "60 ms",
+     "conditions": "loud music through headphones",
+     "expected": "Noise slows people down",
+     "observed": "With loud music on people were 60 ms faster on incongruent trials"
+    }
+   }
+  },
+  {
+   "id": "lfp",
+   "field": "electrochemistry",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "LiFePO4 cathode coin cells",
+     "method": "galvanostatic cycling",
+     "quantity": "discharge capacity",
+     "direction": "up",
+     "magnitude": "12%",
+     "conditions": "C/10, 25 C, first 40 cycles",
+     "expected": "Capacity slowly fades",
+     "observed": "Capacity kept climbing for forty cycles and ended 12% above the start"
+    },
+    "p": {
+     "system": "lithium iron phosphate half cells",
+     "method": "charge-discharge cycling",
+     "quantity": "specific capacity on discharge",
+     "direction": "up",
+     "magnitude": "+10%",
+     "conditions": "room temperature, 0.1C, 50 cycles",
+     "expected": "slow capacity fade",
+     "observed": "The capacity rose with each cycle instead of fading, about ten percent by cycle 50"
+    },
+    "q": {
+     "system": "LFP electrodes",
+     "method": "battery cycler",
+     "quantity": "capacity",
+     "direction": "up",
+     "magnitude": "",
+     "conditions": "25 C, slow rate C/10",
+     "expected": "fade with cycle number",
+     "observed": "it keeps gaining capacity as we cycle it"
+    },
+    "o": {
+     "system": "LiFePO4 cathode coin cells",
+     "method": "galvanostatic cycling",
+     "quantity": "discharge capacity",
+     "direction": "down",
+     "magnitude": "12%",
+     "conditions": "C/10, 25 C, first 40 cycles",
+     "expected": "Stable capacity at this slow rate",
+     "observed": "Capacity dropped for forty cycles and ended 12% below the start"
+    },
+    "other_system": {
+     "system": "LiCoO2 cathode coin cells",
+     "method": "galvanostatic cycling",
+     "quantity": "discharge capacity",
+     "direction": "up",
+     "magnitude": "12%",
+     "conditions": "C/10, 25 C, first 40 cycles",
+     "expected": "Capacity slowly fades",
+     "observed": "Capacity kept climbing for forty cycles and ended 12% above the start"
+    },
+    "other_conditions": {
+     "system": "LiFePO4 cathode coin cells",
+     "method": "galvanostatic cycling",
+     "quantity": "discharge capacity",
+     "direction": "up",
+     "magnitude": "12%",
+     "conditions": "C/10, -30 C, first 40 cycles",
+     "expected": "Capacity slowly fades",
+     "observed": "Capacity kept climbing for forty cycles and ended 12% above the start"
+    }
+   }
+  },
+  {
+   "id": "film-resistance",
+   "field": "condensed matter physics",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "10 nm NbN thin film on sapphire",
+     "method": "four-point probe transport",
+     "quantity": "resistance",
+     "direction": "up",
+     "magnitude": "5x",
+     "conditions": "4 K, no magnetic field",
+     "expected": "Zero resistance below the transition",
+     "observed": "Resistance jumped to five times its normal value just before the transition"
+    },
+    "p": {
+     "system": "niobium nitride film, 10 nm, sapphire substrate",
+     "method": "four-probe resistance measurement",
+     "quantity": "sheet resistance",
+     "direction": "up",
+     "magnitude": "factor of 4",
+     "conditions": "cooled to 4.2 K in zero field",
+     "expected": "smooth drop to zero at the superconducting transition",
+     "observed": "A sharp resistance peak, several times the normal state value, right above the transition"
+    },
+    "o": {
+     "system": "10 nm NbN thin film on sapphire",
+     "method": "four-point probe transport",
+     "quantity": "resistance",
+     "direction": "down",
+     "magnitude": "5x",
+     "conditions": "4 K, no magnetic field",
+     "expected": "Normal resistance above the transition",
+     "observed": "Resistance fell to a fifth of its normal value well before the transition"
+    },
+    "other_conditions": {
+     "system": "10 nm NbN thin film on sapphire",
+     "method": "four-point probe transport",
+     "quantity": "resistance",
+     "direction": "up",
+     "magnitude": "5x",
+     "conditions": "300 K, no magnetic field",
+     "expected": "Constant resistance at room temperature",
+     "observed": "Resistance jumped to five times its normal value just after contact"
+    },
+    "other_quantity": {
+     "system": "10 nm NbN thin film on sapphire",
+     "method": "ellipsometry",
+     "quantity": "film thickness",
+     "direction": "up",
+     "magnitude": "5x",
+     "conditions": "300 K after growth",
+     "expected": "10 nm as grown",
+     "observed": "The thickness read five times larger after a week in air"
+    }
+   }
+  },
+  {
+   "id": "overparam",
+   "field": "machine learning",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "ResNet-18 on CIFAR-10",
+     "method": "training with SGD",
+     "quantity": "test accuracy",
+     "direction": "up",
+     "magnitude": "4%",
+     "conditions": "batch size 128, 15% of the labels shuffled",
+     "expected": "Label noise hurts the test score",
+     "observed": "Test accuracy went up by four points when we shuffled 15% of the labels"
+    },
+    "p": {
+     "system": "ResNet18 image classifier, CIFAR10",
+     "method": "stochastic gradient descent training",
+     "quantity": "accuracy on held-out images",
+     "direction": "up",
+     "magnitude": "+3 points",
+     "conditions": "random labels for 10% of the training set, batch 128",
+     "expected": "noisy labels lower accuracy",
+     "observed": "With 10% of labels randomised the held-out accuracy was three points better"
+    },
+    "o": {
+     "system": "ResNet-18 on CIFAR-10",
+     "method": "training with SGD",
+     "quantity": "test accuracy",
+     "direction": "down",
+     "magnitude": "4%",
+     "conditions": "batch size 128, 15% of the labels cleaned by hand",
+     "expected": "Cleaner labels help",
+     "observed": "Test accuracy went down by four points when we cleaned 15% of the labels"
+    },
+    "inverse": {
+     "system": "ResNet-18 on CIFAR-10",
+     "method": "training with SGD",
+     "quantity": "test error rate",
+     "direction": "up",
+     "magnitude": "4%",
+     "conditions": "batch size 128, 15% of the labels shuffled",
+     "expected": "Error stays about the same with a little label noise",
+     "observed": "The test error rate went up by four points when we shuffled 15% of the labels"
+    },
+    "other_system": {
+     "system": "BERT base on a sentiment dataset",
+     "method": "training with Adam",
+     "quantity": "test accuracy",
+     "direction": "up",
+     "magnitude": "4%",
+     "conditions": "batch size 128, 15% of the labels shuffled",
+     "expected": "Label noise hurts the test score",
+     "observed": "Test accuracy went up by four points when we shuffled 15% of the labels"
+    }
+   }
+  },
+  {
+   "id": "photocat",
+   "field": "chemistry",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "TiO2 nanoparticles in water",
+     "method": "UV-vis spectroscopy",
+     "quantity": "methylene blue degradation rate",
+     "direction": "up",
+     "magnitude": "3x",
+     "conditions": "in the dark, pH 7, 25 C",
+     "expected": "No reaction without light",
+     "observed": "The dye vanished three times faster in the dark than under UV"
+    },
+    "p": {
+     "system": "titanium dioxide powder suspension",
+     "method": "absorbance at 664 nm",
+     "quantity": "rate of dye breakdown (methylene blue)",
+     "direction": "up",
+     "magnitude": "threefold",
+     "conditions": "lamp off, neutral pH, room temperature",
+     "expected": "dye is stable without light",
+     "observed": "Methylene blue degraded about three times quicker with the lamp off, in the dark"
+    },
+    "o": {
+     "system": "TiO2 nanoparticles in water",
+     "method": "UV-vis spectroscopy",
+     "quantity": "methylene blue degradation rate",
+     "direction": "down",
+     "magnitude": "3x",
+     "conditions": "under a UV lamp, pH 7, 25 C",
+     "expected": "UV speeds up the reaction",
+     "observed": "The dye vanished three times slower under UV than in the dark"
+    },
+    "other_size": {
+     "system": "TiO2 nanoparticles in water",
+     "method": "UV-vis spectroscopy",
+     "quantity": "methylene blue degradation rate",
+     "direction": "up",
+     "magnitude": "2%",
+     "conditions": "in the dark, pH 7, 25 C",
+     "expected": "No reaction without light",
+     "observed": "The dye vanished 2% faster in the dark than under UV"
+    }
+   }
+  },
+  {
+   "id": "bees",
+   "field": "ecology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "bumblebee colonies near oilseed rape",
+     "method": "video at the nest entrance",
+     "quantity": "foraging trips per day",
+     "direction": "up",
+     "magnitude": "40%",
+     "conditions": "cold rainy week in May, 9 C",
+     "expected": "Bees stay in the nest in cold rain",
+     "observed": "The bees made 40% more trips on the cold rainy days"
+    },
+    "p": {
+     "system": "Bombus terrestris nests beside a rapeseed field",
+     "method": "entrance camera counts",
+     "quantity": "number of foraging flights",
+     "direction": "up",
+     "magnitude": "1.4 times",
+     "conditions": "May, rain and about 10 C",
+     "expected": "fewer flights in bad weather",
+     "observed": "More foraging flights on rainy cold days than on dry ones"
+    },
+    "o": {
+     "system": "bumblebee colonies near oilseed rape",
+     "method": "video at the nest entrance",
+     "quantity": "foraging trips per day",
+     "direction": "down",
+     "magnitude": "40%",
+     "conditions": "warm dry week in May, 21 C",
+     "expected": "Bees fly most in good weather",
+     "observed": "The bees made 40% fewer trips on the warm dry days"
+    },
+    "other_system": {
+     "system": "honeybee hives in a city",
+     "method": "video at the hive entrance",
+     "quantity": "foraging trips per day",
+     "direction": "up",
+     "magnitude": "40%",
+     "conditions": "cold rainy week in May, 9 C",
+     "expected": "Bees stay in the hive in cold rain",
+     "observed": "The bees made 40% more trips on the cold rainy days"
+    }
+   }
+  },
+  {
+   "id": "bp",
+   "field": "clinical research",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "patients over 65 with hypertension",
+     "method": "24 h ambulatory monitoring",
+     "quantity": "systolic blood pressure at night",
+     "direction": "up",
+     "magnitude": "15 mmHg",
+     "conditions": "taking an ACE inhibitor in the evening",
+     "expected": "Lower pressure at night with the evening dose",
+     "observed": "Night-time systolic pressure went up by 15 mmHg on the evening dose"
+    },
+    "p": {
+     "system": "elderly hypertensive patients",
+     "method": "ambulatory blood pressure cuff over 24 hours",
+     "quantity": "nocturnal systolic BP",
+     "direction": "up",
+     "magnitude": "around 12 mmHg",
+     "conditions": "ACE inhibitor taken at bedtime",
+     "expected": "bedtime dosing lowers the night values",
+     "observed": "Moving the ACE inhibitor to bedtime raised night systolic pressure by about 12 mmHg"
+    },
+    "o": {
+     "system": "patients over 65 with hypertension",
+     "method": "24 h ambulatory monitoring",
+     "quantity": "systolic blood pressure at night",
+     "direction": "down",
+     "magnitude": "15 mmHg",
+     "conditions": "taking an ACE inhibitor in the evening",
+     "expected": "No change against the morning dose",
+     "observed": "Night-time systolic pressure went down by 15 mmHg on the evening dose"
+    },
+    "other_quantity": {
+     "system": "patients over 65 with hypertension",
+     "method": "24 h ambulatory monitoring",
+     "quantity": "heart rate at night",
+     "direction": "up",
+     "magnitude": "15 beats per minute",
+     "conditions": "taking an ACE inhibitor in the evening",
+     "expected": "No effect on heart rate",
+     "observed": "Night-time heart rate went up by 15 beats on the evening dose"
+    }
+   }
+  },
+  {
+   "id": "laser-drift",
+   "field": "optics",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "fiber laser at 1550 nm",
+     "method": "optical spectrum analyser",
+     "quantity": "wavelength",
+     "direction": "shifted",
+     "magnitude": "0.4 nm",
+     "conditions": "enclosure at 21 C, every morning around 9",
+     "expected": "Stable to 0.01 nm",
+     "observed": "The wavelength jumped to longer values every morning and came back by noon"
+    },
+    "p": {
+     "system": "1550 nm fibre laser",
+     "method": "OSA",
+     "quantity": "output wavelength",
+     "direction": "shifted",
+     "magnitude": "0.3 nm",
+     "conditions": "temperature controlled lab, 21 C, mornings",
+     "expected": "no drift",
+     "observed": "Each morning the output moved to longer wavelength and recovered before midday"
+    },
+    "o": {
+     "system": "fiber laser at 1550 nm",
+     "method": "optical spectrum analyser",
+     "quantity": "wavelength",
+     "direction": "shifted",
+     "magnitude": "0.4 nm",
+     "conditions": "enclosure at 21 C, every morning around 9",
+     "expected": "Stable to 0.01 nm",
+     "observed": "The wavelength jumped to shorter values every morning and came back by noon"
+    },
+    "other_quantity": {
+     "system": "fiber laser at 1550 nm",
+     "method": "power meter",
+     "quantity": "output power",
+     "direction": "unstable",
+     "magnitude": "20%",
+     "conditions": "enclosure at 21 C, every morning around 9",
+     "expected": "Stable to 1%",
+     "observed": "The power flickered every morning and calmed down by noon"
+    }
+   }
+  },
+  {
+   "id": "cache",
+   "field": "computer systems",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "PostgreSQL 15 database server",
+     "method": "load test with pgbench",
+     "quantity": "query latency",
+     "direction": "down",
+     "magnitude": "35%",
+     "conditions": "page cache cleared, 64 clients",
+     "expected": "Cold cache makes queries slower",
+     "observed": "Queries were 35% quicker right after we cleared the page cache"
+    },
+    "p": {
+     "system": "Postgres 15",
+     "method": "pgbench benchmark",
+     "quantity": "response time of queries",
+     "direction": "down",
+     "magnitude": "a third",
+     "conditions": "64 connections, OS cache dropped before the run",
+     "expected": "slower queries with a cold cache",
+     "observed": "Dropping the page cache made queries about a third faster"
+    },
+    "q": {
+     "system": "PostgreSQL 15 on Linux",
+     "method": "pgbench",
+     "quantity": "throughput",
+     "direction": "up",
+     "magnitude": "1.5x",
+     "conditions": "64 clients, just after dropping the page cache",
+     "expected": "lower throughput with a cold cache",
+     "observed": "Throughput was higher straight after we dropped the page cache"
+    },
+    "o": {
+     "system": "PostgreSQL 15 database server",
+     "method": "load test with pgbench",
+     "quantity": "query latency",
+     "direction": "up",
+     "magnitude": "35%",
+     "conditions": "huge pages turned on, page cache warm, 64 clients",
+     "expected": "Warm page cache keeps queries fast",
+     "observed": "Queries were 35% slower with a warm page cache"
+    },
+    "other_size": {
+     "system": "PostgreSQL 15 database server",
+     "method": "load test with pgbench",
+     "quantity": "query latency",
+     "direction": "down",
+     "magnitude": "50x",
+     "conditions": "page cache cleared, 64 clients",
+     "expected": "Cold cache makes queries slower",
+     "observed": "Queries were fifty times quicker right after we cleared the page cache"
+    }
+   }
+  },
+  {
+   "id": "neurons",
+   "field": "neuroscience",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "mouse hippocampal slices",
+     "method": "whole-cell patch clamp",
+     "quantity": "spontaneous firing rate",
+     "direction": "up",
+     "magnitude": "3x",
+     "conditions": "32 C, 10 uM GABA added",
+     "expected": "GABA silences the cells",
+     "observed": "Cells fired three times more often after GABA was added"
+    },
+    "p": {
+     "system": "acute hippocampus slice from mice",
+     "method": "patch-clamp recording",
+     "quantity": "spike rate at rest",
+     "direction": "up",
+     "magnitude": "tripled",
+     "conditions": "10 micromolar GABA in the bath, 32 C",
+     "expected": "inhibition by GABA",
+     "observed": "Bath GABA tripled the firing instead of stopping it"
+    },
+    "o": {
+     "system": "mouse hippocampal slices",
+     "method": "whole-cell patch clamp",
+     "quantity": "spontaneous firing rate",
+     "direction": "down",
+     "magnitude": "3x",
+     "conditions": "32 C, 10 uM GABA blocker added",
+     "expected": "The blocker excites the cells",
+     "observed": "Cells fired three times less often after the GABA blocker was added"
+    },
+    "other_quantity": {
+     "system": "mouse hippocampal slices",
+     "method": "whole-cell patch clamp",
+     "quantity": "resting membrane capacitance",
+     "direction": "up",
+     "magnitude": "3x",
+     "conditions": "32 C, 10 uM GABA added",
+     "expected": "Capacitance does not change",
+     "observed": "The capacitance read three times larger after GABA was added"
+    }
+   }
+  },
+  {
+   "id": "steel",
+   "field": "materials science",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "316L stainless steel, 3D printed",
+     "method": "tensile test",
+     "quantity": "ductility",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "tested at -100 C",
+     "expected": "Steel gets brittle in the cold",
+     "observed": "Printed bars stretched 50% further at -100 C than at room temperature"
+    },
+    "p": {
+     "system": "additively manufactured 316L steel bars",
+     "method": "tensile testing",
+     "quantity": "elongation at break",
+     "direction": "up",
+     "magnitude": "1.5x",
+     "conditions": "-100 degrees C",
+     "expected": "lower elongation when cold",
+     "observed": "The printed samples elongated much more at minus 100 than at room temperature"
+    },
+    "o": {
+     "system": "316L stainless steel, 3D printed",
+     "method": "tensile test",
+     "quantity": "ductility",
+     "direction": "down",
+     "magnitude": "50%",
+     "conditions": "tested at 20 C after annealing",
+     "expected": "Annealing makes it softer",
+     "observed": "Printed bars stretched 50% less after annealing"
+    },
+    "other_system": {
+     "system": "7075 aluminium alloy, rolled",
+     "method": "tensile test",
+     "quantity": "ductility",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "tested at -100 C",
+     "expected": "The alloy gets brittle in the cold",
+     "observed": "Rolled bars stretched 50% further at -100 C than at room temperature"
+    }
+   }
+  },
+  {
+   "id": "perovskite",
+   "field": "semiconductor physics",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "MAPbI3 perovskite solar cells",
+     "method": "solar simulator J-V curves",
+     "quantity": "power conversion efficiency",
+     "direction": "up",
+     "magnitude": "8%",
+     "conditions": "stored in humid air, 70% humidity, 3 days",
+     "expected": "Moisture ruins the cells",
+     "observed": "Efficiency rose by 8% after three days in humid air"
+    },
+    "p": {
+     "system": "methylammonium lead iodide solar cell",
+     "method": "JV sweep under one sun",
+     "quantity": "PCE",
+     "direction": "up",
+     "magnitude": "+7%",
+     "conditions": "kept at 65% relative humidity for 72 h",
+     "expected": "degradation in moist air",
+     "observed": "Cells left in moist air for three days became more efficient"
+    },
+    "o": {
+     "system": "MAPbI3 perovskite solar cells",
+     "method": "solar simulator J-V curves",
+     "quantity": "power conversion efficiency",
+     "direction": "down",
+     "magnitude": "8%",
+     "conditions": "stored in dry nitrogen, 3 days",
+     "expected": "Stable in a glovebox",
+     "observed": "Efficiency fell by 8% after three days in dry nitrogen"
+    },
+    "other_quantity": {
+     "system": "MAPbI3 perovskite solar cells",
+     "method": "X-ray diffraction",
+     "quantity": "lattice constant",
+     "direction": "up",
+     "magnitude": "8%",
+     "conditions": "stored in humid air, 70% humidity, 3 days",
+     "expected": "Lattice does not change",
+     "observed": "The lattice constant rose after three days in humid air"
+    }
+   }
+  },
+  {
+   "id": "exoplanet",
+   "field": "astronomy",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "K-type star with a hot Jupiter",
+     "method": "transit photometry",
+     "quantity": "transit depth",
+     "direction": "down",
+     "magnitude": "20%",
+     "conditions": "infrared, 4.5 micron",
+     "expected": "Same depth at every wavelength",
+     "observed": "The transit was 20% shallower in the infrared than in visible light"
+    },
+    "p": {
+     "system": "hot Jupiter around a K dwarf",
+     "method": "photometric transit light curves",
+     "quantity": "depth of the transit",
+     "direction": "down",
+     "magnitude": "a fifth",
+     "conditions": "4.5 um band",
+     "expected": "depth does not depend on colour",
+     "observed": "In the infrared the transits came out about a fifth shallower than in the optical"
+    },
+    "o": {
+     "system": "K-type star with a hot Jupiter",
+     "method": "transit photometry",
+     "quantity": "transit depth",
+     "direction": "up",
+     "magnitude": "20%",
+     "conditions": "infrared, 4.5 micron",
+     "expected": "Same depth at every wavelength",
+     "observed": "The transit was 20% deeper in the infrared than in visible light"
+    },
+    "other_kind": {
+     "system": "K-type star with a hot Jupiter",
+     "method": "transit photometry",
+     "quantity": "transit time",
+     "direction": "shifted",
+     "magnitude": "4 minutes",
+     "conditions": "visible light",
+     "expected": "Strictly periodic",
+     "observed": "The transit came four minutes early every third orbit"
+    }
+   }
+  },
+  {
+   "id": "lake",
+   "field": "geochemistry",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "deep alpine lake",
+     "method": "water sampling with bottles",
+     "quantity": "dissolved oxygen near the bottom",
+     "direction": "up",
+     "magnitude": "2 mg/L",
+     "conditions": "end of summer, 4 C, 80 m depth",
+     "expected": "Oxygen runs low by autumn",
+     "observed": "Oxygen near the lake floor was 2 mg/L higher at the end of summer than in spring"
+    },
+    "p": {
+     "system": "mountain lake, 80 m deep",
+     "method": "oxygen probe on a cable",
+     "quantity": "O2 concentration in bottom water",
+     "direction": "up",
+     "magnitude": "1.8 mg/L",
+     "conditions": "late August, 4 C",
+     "expected": "bottom water loses oxygen over the summer",
+     "observed": "Bottom water had more oxygen in late summer than it did in spring"
+    },
+    "o": {
+     "system": "deep alpine lake",
+     "method": "water sampling with bottles",
+     "quantity": "dissolved oxygen near the bottom",
+     "direction": "down",
+     "magnitude": "2 mg/L",
+     "conditions": "just after the spring mixing, 4 C, 80 m depth",
+     "expected": "Mixing brings oxygen down",
+     "observed": "Oxygen near the lake floor was 2 mg/L lower after the spring mixing"
+    },
+    "other_system": {
+     "system": "shallow tropical lagoon",
+     "method": "water sampling with bottles",
+     "quantity": "dissolved oxygen near the bottom",
+     "direction": "up",
+     "magnitude": "2 mg/L",
+     "conditions": "end of summer, 4 m depth",
+     "expected": "Oxygen runs low by autumn",
+     "observed": "Oxygen near the lagoon floor was 2 mg/L higher at the end of summer than in spring"
+    }
+   }
+  },
+  {
+   "id": "yeast",
+   "field": "genetics",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "Saccharomyces cerevisiae, sir2 deletion",
+     "method": "replicative lifespan assay by micromanipulation",
+     "quantity": "lifespan",
+     "direction": "up",
+     "magnitude": "25%",
+     "conditions": "2% glucose plates, 30 C",
+     "expected": "The deletion shortens life",
+     "observed": "Mother cells of the deletion strain lived 25% longer"
+    },
+    "p": {
+     "system": "budding yeast sir2 knockout",
+     "method": "counting daughter cells under a microscope",
+     "quantity": "replicative life span",
+     "direction": "up",
+     "magnitude": "about a quarter",
+     "conditions": "YPD, 30 C",
+     "expected": "shorter life in the mutant",
+     "observed": "sir2 knockout mothers budded about a quarter more times than wild type"
+    },
+    "o": {
+     "system": "Saccharomyces cerevisiae, sir2 overexpression",
+     "method": "replicative lifespan assay by micromanipulation",
+     "quantity": "lifespan",
+     "direction": "down",
+     "magnitude": "25%",
+     "conditions": "2% glucose plates, 30 C",
+     "expected": "More Sir2 lengthens life",
+     "observed": "Mother cells of the overexpression strain lived 25% shorter"
+    },
+    "contrast": {
+     "system": "Saccharomyces cerevisiae, wild type",
+     "method": "replicative lifespan assay by micromanipulation",
+     "quantity": "lifespan",
+     "direction": "up",
+     "magnitude": "25%",
+     "conditions": "2% glucose plates, 30 C, new agar brand",
+     "expected": "Same lifespan on any agar",
+     "observed": "Wild type mother cells lived 25% longer on the new agar"
+    }
+   }
+  },
+  {
+   "id": "pharma",
+   "field": "pharmacology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "rats, male, Sprague-Dawley",
+     "method": "plasma sampling with LC-MS",
+     "quantity": "ibuprofen half-life",
+     "direction": "up",
+     "magnitude": "2.5x",
+     "conditions": "10 mg/kg by mouth with grapefruit juice",
+     "expected": "Grapefruit does not matter for ibuprofen",
+     "observed": "The half-life was two and a half times longer with grapefruit juice"
+    },
+    "p": {
+     "system": "male Sprague Dawley rats",
+     "method": "LC-MS/MS of blood plasma",
+     "quantity": "elimination half-life of ibuprofen",
+     "direction": "up",
+     "magnitude": "more than doubled",
+     "conditions": "oral dose of 10 mg/kg, given with grapefruit juice",
+     "expected": "no interaction with grapefruit juice",
+     "observed": "Ibuprofen stayed in the blood more than twice as long when given with grapefruit juice"
+    },
+    "o": {
+     "system": "rats, male, Sprague-Dawley",
+     "method": "plasma sampling with LC-MS",
+     "quantity": "ibuprofen half-life",
+     "direction": "down",
+     "magnitude": "2.5x",
+     "conditions": "10 mg/kg by mouth with grapefruit juice",
+     "expected": "Grapefruit slows the breakdown",
+     "observed": "The half-life was two and a half times shorter with grapefruit juice"
+    },
+    "contrast": {
+     "system": "rats, female, Sprague-Dawley",
+     "method": "plasma sampling with LC-MS",
+     "quantity": "ibuprofen half-life",
+     "direction": "up",
+     "magnitude": "2.5x",
+     "conditions": "10 mg/kg by mouth with grapefruit juice",
+     "expected": "Grapefruit does not matter for ibuprofen",
+     "observed": "The half-life was two and a half times longer with grapefruit juice"
+    },
+    "other_quantity": {
+     "system": "rats, male, Sprague-Dawley",
+     "method": "plasma sampling with LC-MS",
+     "quantity": "paracetamol half-life",
+     "direction": "up",
+     "magnitude": "2.5x",
+     "conditions": "10 mg/kg by mouth with grapefruit juice",
+     "expected": "Grapefruit does not matter for paracetamol",
+     "observed": "The half-life was two and a half times longer with grapefruit juice"
+    }
+   }
+  },
+  {
+   "id": "drag",
+   "field": "fluid engineering",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "smooth cylinder in a wind tunnel",
+     "method": "force balance",
+     "quantity": "drag coefficient",
+     "direction": "up",
+     "magnitude": "60%",
+     "conditions": "Reynolds number 200000, small holes in the surface",
+     "expected": "Holes lower the drag",
+     "observed": "Drag went up 60% once we drilled small holes in the surface"
+    },
+    "p": {
+     "system": "circular cylinder, wind tunnel test",
+     "method": "load cell",
+     "quantity": "Cd",
+     "direction": "up",
+     "magnitude": "1.5x",
+     "conditions": "Re = 2e5, perforated surface",
+     "expected": "perforation lowers drag",
+     "observed": "The perforated cylinder had about one and a half times the drag of the smooth one"
+    },
+    "o": {
+     "system": "smooth cylinder in a wind tunnel",
+     "method": "force balance",
+     "quantity": "drag coefficient",
+     "direction": "down",
+     "magnitude": "60%",
+     "conditions": "Reynolds number 200000, sand glued to the surface",
+     "expected": "Roughness adds drag here",
+     "observed": "Drag went down 60% once we glued sand to the surface"
+    },
+    "other_quantity": {
+     "system": "smooth cylinder in a wind tunnel",
+     "method": "microphone array",
+     "quantity": "tone frequency",
+     "direction": "up",
+     "magnitude": "60%",
+     "conditions": "Reynolds number 200000, small holes in the surface",
+     "expected": "Tone set by the diameter",
+     "observed": "The whistle was 60% higher in pitch once we drilled small holes"
+    }
+   }
+  },
+  {
+   "id": "survey",
+   "field": "social science",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "online survey panel in Canada",
+     "method": "questionnaire",
+     "quantity": "response rate",
+     "direction": "up",
+     "magnitude": "9 points",
+     "conditions": "payment removed",
+     "expected": "Paying people gets more answers",
+     "observed": "More people answered when we stopped paying them, 9 points more"
+    },
+    "p": {
+     "system": "Canadian web panel",
+     "method": "online survey",
+     "quantity": "share of people who answered",
+     "direction": "up",
+     "magnitude": "8 percentage points",
+     "conditions": "no incentive offered",
+     "expected": "lower participation without an incentive",
+     "observed": "Participation went up once we took the incentive away"
+    },
+    "o": {
+     "system": "online survey panel in Canada",
+     "method": "questionnaire",
+     "quantity": "response rate",
+     "direction": "down",
+     "magnitude": "9 points",
+     "conditions": "payment doubled",
+     "expected": "Paying people gets more answers",
+     "observed": "Fewer people answered when we doubled the payment, 9 points fewer"
+    },
+    "other_quantity": {
+     "system": "online survey panel in Canada",
+     "method": "questionnaire",
+     "quantity": "time to finish",
+     "direction": "up",
+     "magnitude": "9 minutes",
+     "conditions": "payment removed",
+     "expected": "No effect on the time spent",
+     "observed": "People took nine minutes longer when we stopped paying them"
+    }
+   }
+  },
+  {
+   "id": "catalyst",
+   "field": "chemical engineering",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "Pd/C catalyst",
+     "method": "gas chromatography",
+     "quantity": "hydrogenation yield",
+     "direction": "appeared",
+     "magnitude": "",
+     "conditions": "argon only, no hydrogen, 60 C",
+     "expected": "No product without hydrogen",
+     "observed": "Product formed under argon although no hydrogen gas was supplied"
+    },
+    "p": {
+     "system": "palladium on carbon",
+     "method": "GC-MS",
+     "quantity": "yield of hydrogenated product",
+     "direction": "appeared",
+     "magnitude": "15%",
+     "conditions": "60 C under argon, hydrogen line closed",
+     "expected": "nothing should form without H2",
+     "observed": "We got hydrogenated product with argon only and no hydrogen feed"
+    },
+    "o": {
+     "system": "Pd/C catalyst",
+     "method": "gas chromatography",
+     "quantity": "hydrogenation yield",
+     "direction": "missing",
+     "magnitude": "",
+     "conditions": "1 bar hydrogen, 60 C",
+     "expected": "Full conversion under hydrogen",
+     "observed": "No product formed although hydrogen gas was supplied"
+    },
+    "other_system": {
+     "system": "Raney nickel catalyst",
+     "method": "gas chromatography",
+     "quantity": "hydrogenation yield",
+     "direction": "appeared",
+     "magnitude": "",
+     "conditions": "argon only, no hydrogen, 60 C",
+     "expected": "No product without hydrogen",
+     "observed": "Product formed under argon although no hydrogen gas was supplied"
+    }
+   }
+  },
+  {
+   "id": "seismic",
+   "field": "seismology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "geothermal field, magnitude below 2 quakes",
+     "method": "seismometer network",
+     "quantity": "number of small earthquakes",
+     "direction": "down",
+     "magnitude": "70%",
+     "conditions": "during water injection at 30 l/s",
+     "expected": "Injection sets off quakes",
+     "observed": "Small quakes almost stopped while water was being injected"
+    },
+    "p": {
+     "system": "geothermal reservoir",
+     "method": "local seismic stations",
+     "quantity": "microseismic event count",
+     "direction": "down",
+     "magnitude": "70% fewer",
+     "conditions": "injecting water at 30 l/s",
+     "expected": "more events while injecting",
+     "observed": "Far fewer microseismic events during the injection than before it"
+    },
+    "o": {
+     "system": "geothermal field, magnitude below 2 quakes",
+     "method": "seismometer network",
+     "quantity": "number of small earthquakes",
+     "direction": "up",
+     "magnitude": "70%",
+     "conditions": "weeks after the water injection ended",
+     "expected": "Quakes fade after injection",
+     "observed": "Small quakes became 70% more frequent after the injection ended"
+    },
+    "other_system": {
+     "system": "dormant volcano",
+     "method": "seismometer network",
+     "quantity": "number of small earthquakes",
+     "direction": "down",
+     "magnitude": "70%",
+     "conditions": "during heavy rain",
+     "expected": "Rain sets off quakes",
+     "observed": "Small quakes almost stopped while it was raining"
+    }
+   }
+  },
+  {
+   "id": "dough",
+   "field": "food science",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "sourdough with rye flour",
+     "method": "volume in a glass cylinder",
+     "quantity": "dough rise",
+     "direction": "flat",
+     "magnitude": "",
+     "conditions": "30 C, 6 h, new starter",
+     "expected": "Doubles in volume",
+     "observed": "The dough did not rise at all although it smelled sour and bubbled"
+    },
+    "p": {
+     "system": "rye sourdough",
+     "method": "height in a measuring jar",
+     "quantity": "volume increase of the dough",
+     "direction": "flat",
+     "magnitude": "none",
+     "conditions": "6 hours at 30 C with a fresh starter",
+     "expected": "should double",
+     "observed": "No rise in volume in spite of plenty of bubbles and a sour smell"
+    },
+    "o": {
+     "system": "sourdough with rye flour",
+     "method": "volume in a glass cylinder",
+     "quantity": "dough rise",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "30 C, 6 h, no starter",
+     "expected": "Stays flat without a starter",
+     "observed": "The dough doubled in volume although we forgot the starter"
+    },
+    "other_quantity": {
+     "system": "sourdough with rye flour",
+     "method": "pH meter",
+     "quantity": "acidity",
+     "direction": "flat",
+     "magnitude": "",
+     "conditions": "30 C, 6 h, new starter",
+     "expected": "pH falls to 4",
+     "observed": "The pH did not move at all although the dough bubbled"
+    }
+   }
+  },
+  {
+   "id": "coral",
+   "field": "marine biology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "staghorn coral fragments",
+     "method": "PAM fluorometry",
+     "quantity": "photosynthetic efficiency",
+     "direction": "up",
+     "magnitude": "15%",
+     "conditions": "tank at 32 C for 10 days",
+     "expected": "Heat bleaches the coral",
+     "observed": "The coral photosynthesised 15% better after ten days in hot water"
+    },
+    "p": {
+     "system": "Acropora cervicornis (staghorn coral)",
+     "method": "pulse amplitude fluorometer",
+     "quantity": "photosynthesis efficiency Fv/Fm",
+     "direction": "up",
+     "magnitude": "about 12%",
+     "conditions": "heated aquarium, 32 C, ten days",
+     "expected": "bleaching and lower efficiency in the heat",
+     "observed": "After ten days of heat the fragments photosynthesised better than the unheated ones"
+    },
+    "o": {
+     "system": "staghorn coral fragments",
+     "method": "PAM fluorometry",
+     "quantity": "photosynthetic efficiency",
+     "direction": "down",
+     "magnitude": "15%",
+     "conditions": "tank at 26 C for 10 days",
+     "expected": "Healthy at this temperature",
+     "observed": "The coral photosynthesised 15% worse after ten days in the tank"
+    },
+    "swap": {
+     "system": "brain coral fragments",
+     "method": "PAM fluorometry",
+     "quantity": "photosynthetic efficiency",
+     "direction": "up",
+     "magnitude": "15%",
+     "conditions": "tank at 32 C for 10 days",
+     "expected": "Heat bleaches the coral",
+     "observed": "The coral photosynthesised 15% better after ten days in hot water"
+    }
+   }
+  },
+  {
+   "id": "concrete",
+   "field": "civil engineering",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "concrete with fly ash",
+     "method": "compression test",
+     "quantity": "compressive strength",
+     "direction": "down",
+     "magnitude": "20%",
+     "conditions": "cured 28 days at 20 C under water",
+     "expected": "Longer curing makes it stronger",
+     "observed": "Cubes were 20% weaker after 28 days than after 7 days"
+    },
+    "p": {
+     "system": "fly ash concrete cubes",
+     "method": "crushing in a compression machine",
+     "quantity": "compressive strength",
+     "direction": "down",
+     "magnitude": "a fifth",
+     "conditions": "water curing, 20 C, tested at 7 and 28 days",
+     "expected": "strength grows with curing time",
+     "observed": "The 28 day cubes broke at a lower load than the 7 day cubes"
+    },
+    "o": {
+     "system": "concrete with fly ash",
+     "method": "compression test",
+     "quantity": "compressive strength",
+     "direction": "up",
+     "magnitude": "20%",
+     "conditions": "cured 28 days at 5 C",
+     "expected": "Cold curing gives weak concrete",
+     "observed": "Cubes were 20% stronger after curing in the cold"
+    },
+    "swap": {
+     "system": "concrete with silica fume",
+     "method": "compression test",
+     "quantity": "compressive strength",
+     "direction": "down",
+     "magnitude": "20%",
+     "conditions": "cured 28 days at 20 C under water",
+     "expected": "Longer curing makes it stronger",
+     "observed": "Cubes were 20% weaker after 28 days than after 7 days"
+    }
+   }
+  },
+  {
+   "id": "sleep-memory",
+   "field": "psychology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "university students",
+     "method": "word list recall test",
+     "quantity": "words remembered",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "learned the list right before a noisy commute",
+     "expected": "Noise harms memory",
+     "observed": "Students remembered 30% more words when they rode a noisy bus after learning"
+    },
+    "p": {
+     "system": "undergraduate students",
+     "method": "free recall of a word list",
+     "quantity": "number of words recalled",
+     "direction": "up",
+     "magnitude": "+25%",
+     "conditions": "noisy bus ride straight after learning",
+     "expected": "worse recall after noise",
+     "observed": "The group that rode the noisy bus after learning recalled more words"
+    },
+    "o": {
+     "system": "university students",
+     "method": "word list recall test",
+     "quantity": "words remembered",
+     "direction": "down",
+     "magnitude": "30%",
+     "conditions": "learned the list right before a nap",
+     "expected": "Sleep helps memory",
+     "observed": "Students remembered 30% fewer words when they napped after learning"
+    },
+    "swap": {
+     "system": "university students",
+     "method": "word list recall test",
+     "quantity": "words remembered",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "drank coffee right after learning",
+     "expected": "Coffee does nothing",
+     "observed": "Students remembered 30% more words when they drank coffee after learning"
+    }
+   }
+  },
+  {
+   "id": "bec",
+   "field": "atomic physics",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "rubidium-87 Bose-Einstein condensate",
+     "method": "absorption imaging",
+     "quantity": "condensate lifetime",
+     "direction": "up",
+     "magnitude": "4x",
+     "conditions": "100 nK, magnetic trap, trap light left on",
+     "expected": "Stray light heats the atoms",
+     "observed": "The condensate lived four times longer with the trap light left on"
+    },
+    "p": {
+     "system": "87Rb BEC",
+     "method": "absorption images after release",
+     "quantity": "lifetime of the condensate",
+     "direction": "up",
+     "magnitude": "fourfold",
+     "conditions": "about 120 nK in a magnetic trap with residual light",
+     "expected": "shorter lifetime with stray light",
+     "observed": "With the stray light on, the condensate survived about four times longer"
+    },
+    "o": {
+     "system": "rubidium-87 Bose-Einstein condensate",
+     "method": "absorption imaging",
+     "quantity": "condensate lifetime",
+     "direction": "down",
+     "magnitude": "4x",
+     "conditions": "100 nK, magnetic trap, better vacuum",
+     "expected": "Better vacuum helps",
+     "observed": "The condensate lived four times shorter with the better vacuum"
+    },
+    "swap": {
+     "system": "lithium-7 Bose-Einstein condensate",
+     "method": "absorption imaging",
+     "quantity": "condensate lifetime",
+     "direction": "up",
+     "magnitude": "4x",
+     "conditions": "100 nK, magnetic trap, trap light left on",
+     "expected": "Stray light heats the atoms",
+     "observed": "The condensate lived four times longer with the trap light left on"
+    }
+   }
+  },
+  {
+   "id": "llm-quant",
+   "field": "machine learning",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "7B language model, 4-bit weights",
+     "method": "multiple choice benchmark",
+     "quantity": "benchmark score",
+     "direction": "up",
+     "magnitude": "2 points",
+     "conditions": "greedy decoding, group size 128",
+     "expected": "Fewer bits lower the score",
+     "observed": "The 4-bit model scored two points higher than the full precision model"
+    },
+    "p": {
+     "system": "7B LLM quantised to four bits",
+     "method": "multiple-choice evaluation",
+     "quantity": "score on the benchmark",
+     "direction": "up",
+     "magnitude": "+1.5 points",
+     "conditions": "quantisation group size 128, greedy",
+     "expected": "quantisation costs accuracy",
+     "observed": "Quantising to 4 bits gave a slightly better score than full precision"
+    },
+    "o": {
+     "system": "7B language model, 4-bit weights",
+     "method": "multiple choice benchmark",
+     "quantity": "benchmark score",
+     "direction": "down",
+     "magnitude": "2 points",
+     "conditions": "sampling at temperature 1",
+     "expected": "Same score",
+     "observed": "The 4-bit model scored two points lower than the full precision model"
+    },
+    "swap": {
+     "system": "7B language model, 4-bit weights",
+     "method": "multiple choice benchmark",
+     "quantity": "tokens per second",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "greedy decoding, group size 128",
+     "expected": "Same speed",
+     "observed": "The 4-bit model ran twice as fast as the full precision model"
+    }
+   }
+  },
+  {
+   "id": "immuno",
+   "field": "immunology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "mice with melanoma",
+     "method": "flow cytometry of the tumour",
+     "quantity": "CD8 T cells in the tumour",
+     "direction": "down",
+     "magnitude": "50%",
+     "conditions": "anti-PD-1 antibody, 200 ug, day 14",
+     "expected": "The antibody brings T cells into the tumour",
+     "observed": "Tumours held half as many CD8 T cells after anti-PD-1"
+    },
+    "p": {
+     "system": "melanoma-bearing mice",
+     "method": "FACS on tumour tissue",
+     "quantity": "number of CD8+ T cells in tumours",
+     "direction": "down",
+     "magnitude": "halved",
+     "conditions": "two weeks of anti-PD-1 treatment",
+     "expected": "more infiltrating T cells",
+     "observed": "PD-1 blockade cut the CD8 T cells inside the tumour by half"
+    },
+    "o": {
+     "system": "mice with melanoma",
+     "method": "flow cytometry of the tumour",
+     "quantity": "CD8 T cells in the tumour",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "control antibody, 200 ug, day 14",
+     "expected": "No effect of the control antibody",
+     "observed": "Tumours held more CD8 T cells after the control antibody"
+    },
+    "swap": {
+     "system": "mice with melanoma",
+     "method": "flow cytometry of the tumour",
+     "quantity": "CD4 T cells in the tumour",
+     "direction": "down",
+     "magnitude": "50%",
+     "conditions": "anti-PD-1 antibody, 200 ug, day 14",
+     "expected": "The antibody brings T cells into the tumour",
+     "observed": "Tumours held half as many CD4 T cells after anti-PD-1"
+    }
+   }
+  },
+  {
+   "id": "battery-na",
+   "field": "electrochemistry",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "sodium-ion battery, hard carbon anode",
+     "method": "impedance spectroscopy",
+     "quantity": "charge transfer resistance",
+     "direction": "down",
+     "magnitude": "3x",
+     "conditions": "after 200 cycles at 45 C",
+     "expected": "Resistance grows with ageing",
+     "observed": "The charge transfer resistance was three times lower after 200 cycles"
+    },
+    "p": {
+     "system": "Na-ion cells with hard carbon",
+     "method": "EIS",
+     "quantity": "charge-transfer resistance",
+     "direction": "down",
+     "magnitude": "threefold",
+     "conditions": "aged for 200 cycles, 45 C",
+     "expected": "rising resistance as the cell ages",
+     "observed": "Ageing for two hundred cycles cut the charge transfer resistance to a third"
+    },
+    "q": {
+     "system": "sodium ion full cell, hard carbon negative electrode",
+     "method": "electrochemical impedance",
+     "quantity": "interface conductance",
+     "direction": "up",
+     "magnitude": "2.5x",
+     "conditions": "250 cycles at 45 C",
+     "expected": "interface gets worse with ageing",
+     "observed": "interface conducts much better after ageing"
+    },
+    "o": {
+     "system": "sodium-ion battery, hard carbon anode",
+     "method": "impedance spectroscopy",
+     "quantity": "charge transfer resistance",
+     "direction": "up",
+     "magnitude": "3x",
+     "conditions": "after 200 cycles at 25 C",
+     "expected": "Stable at room temperature",
+     "observed": "The charge transfer resistance was three times higher after 200 cycles"
+    },
+    "swap": {
+     "system": "sodium-ion battery, hard carbon anode",
+     "method": "impedance spectroscopy",
+     "quantity": "solution resistance",
+     "direction": "down",
+     "magnitude": "3x",
+     "conditions": "after 200 cycles at 45 C",
+     "expected": "Constant electrolyte resistance",
+     "observed": "The solution resistance was three times lower after 200 cycles"
+    }
+   }
+  },
+  {
+   "id": "birdsong",
+   "field": "animal behaviour",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "great tits in city parks",
+     "method": "microphone recordings",
+     "quantity": "song frequency",
+     "direction": "down",
+     "magnitude": "400 Hz",
+     "conditions": "next to a busy road, rush hour",
+     "expected": "Birds sing higher over traffic noise",
+     "observed": "Songs were 400 Hz lower next to the busy road"
+    },
+    "p": {
+     "system": "Parus major, urban park",
+     "method": "audio recordings of song",
+     "quantity": "minimum song pitch",
+     "direction": "down",
+     "magnitude": "about 350 Hz lower",
+     "conditions": "rush hour beside a main road",
+     "expected": "higher pitch in traffic noise",
+     "observed": "Beside the road at rush hour the birds sang lower, not higher"
+    },
+    "o": {
+     "system": "great tits in city parks",
+     "method": "microphone recordings",
+     "quantity": "song frequency",
+     "direction": "up",
+     "magnitude": "400 Hz",
+     "conditions": "quiet forest at dawn",
+     "expected": "Lower songs in quiet places",
+     "observed": "Songs were 400 Hz higher in the quiet forest"
+    },
+    "swap": {
+     "system": "great tits in city parks",
+     "method": "nest box cameras",
+     "quantity": "number of eggs",
+     "direction": "down",
+     "magnitude": "3 eggs",
+     "conditions": "next to a busy road",
+     "expected": "Same number of eggs",
+     "observed": "Nests had three eggs fewer next to the busy road"
+    }
+   }
+  },
+  {
+   "id": "permafrost",
+   "field": "climate science",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "boreal permafrost soil",
+     "method": "flux chamber",
+     "quantity": "methane emission",
+     "direction": "missing",
+     "magnitude": "",
+     "conditions": "July thaw, 12 C, water-logged",
+     "expected": "Wet thawing soil gives off methane",
+     "observed": "No methane at all came out of the wet thawed soil in July"
+    },
+    "p": {
+     "system": "thawing permafrost in a boreal bog",
+     "method": "closed chamber gas flux",
+     "quantity": "CH4 flux",
+     "direction": "missing",
+     "magnitude": "zero",
+     "conditions": "waterlogged plots in July, soil at 11 C",
+     "expected": "strong methane release from wet plots",
+     "observed": "The chambers found zero methane over the wet thawed plots"
+    },
+    "o": {
+     "system": "boreal permafrost soil",
+     "method": "flux chamber",
+     "quantity": "methane emission",
+     "direction": "appeared",
+     "magnitude": "",
+     "conditions": "January, frozen, -15 C",
+     "expected": "Frozen soil gives off nothing",
+     "observed": "Methane came out of the frozen soil in January"
+    },
+    "swap": {
+     "system": "boreal permafrost soil",
+     "method": "flux chamber",
+     "quantity": "nitrous oxide emission",
+     "direction": "missing",
+     "magnitude": "",
+     "conditions": "July thaw, 12 C, water-logged",
+     "expected": "Wet thawing soil gives off nitrous oxide",
+     "observed": "No nitrous oxide at all came out of the wet thawed soil in July"
+    }
+   }
+  },
+  {
+   "id": "enzyme",
+   "field": "biochemistry",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "horse liver alcohol dehydrogenase",
+     "method": "UV absorbance assay of NADH",
+     "quantity": "enzyme activity",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "pH 5, 25 C, 50 mM acetate",
+     "expected": "The enzyme is dead at pH 5",
+     "observed": "Activity doubled when the buffer went from pH 7.5 to pH 5"
+    },
+    "p": {
+     "system": "alcohol dehydrogenase from horse liver",
+     "method": "NADH absorbance at 340 nm",
+     "quantity": "activity",
+     "direction": "up",
+     "magnitude": "twofold",
+     "conditions": "acetate buffer pH 5.2, room temperature",
+     "expected": "acid kills the activity",
+     "observed": "In acetate buffer at pH 5.2 the enzyme worked twice as fast as at neutral pH"
+    },
+    "o": {
+     "system": "horse liver alcohol dehydrogenase",
+     "method": "UV absorbance assay of NADH",
+     "quantity": "enzyme activity",
+     "direction": "down",
+     "magnitude": "2x",
+     "conditions": "pH 7.5, 25 C, 50 mM phosphate",
+     "expected": "Best pH for this enzyme",
+     "observed": "Activity halved at pH 7.5 in phosphate buffer"
+    },
+    "ph": {
+     "system": "horse liver alcohol dehydrogenase",
+     "method": "UV absorbance assay of NADH",
+     "quantity": "enzyme activity",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "pH 10, 25 C, 50 mM carbonate",
+     "expected": "Lower activity in base",
+     "observed": "Activity doubled when the buffer went from pH 7.5 to pH 10"
+    },
+    "swap": {
+     "system": "bovine carbonic anhydrase",
+     "method": "UV absorbance assay",
+     "quantity": "enzyme activity",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "pH 5, 25 C, 50 mM acetate",
+     "expected": "The enzyme is dead at pH 5",
+     "observed": "Activity doubled when the buffer went from pH 7.5 to pH 5"
+    }
+   }
+  },
+  {
+   "id": "glacier",
+   "field": "glaciology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "mountain glacier in the Alps",
+     "method": "GPS stakes in the ice",
+     "quantity": "surface speed",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "January, -12 C, no melt water",
+     "expected": "Glaciers slow down in winter",
+     "observed": "The glacier moved twice as fast in the middle of winter as in autumn"
+    },
+    "p": {
+     "system": "alpine valley glacier",
+     "method": "satellite radar tracking",
+     "quantity": "ice flow velocity",
+     "direction": "up",
+     "magnitude": "about double",
+     "conditions": "midwinter, air at -15 C",
+     "expected": "slower flow without melt water",
+     "observed": "In January the ice flowed about two times faster than in October"
+    },
+    "q": {
+     "system": "Alps glacier",
+     "method": "GPS",
+     "quantity": "speed of the ice surface",
+     "direction": "up",
+     "magnitude": "1.8 times",
+     "conditions": "January, well below freezing",
+     "expected": "winter slowdown",
+     "observed": "The ice sped up in winter instead of slowing down"
+    },
+    "o": {
+     "system": "mountain glacier in the Alps",
+     "method": "GPS stakes in the ice",
+     "quantity": "surface speed",
+     "direction": "down",
+     "magnitude": "2x",
+     "conditions": "July, 8 C, lots of melt water",
+     "expected": "Melt water speeds up the ice",
+     "observed": "The glacier moved half as fast in July as in spring"
+    },
+    "swap": {
+     "system": "mountain glacier in the Alps",
+     "method": "GPS stakes in the ice",
+     "quantity": "snow depth",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "January, -12 C, no melt water",
+     "expected": "Normal snow year",
+     "observed": "The snow was twice as deep in the middle of winter as usual"
+    }
+   }
+  },
+  {
+   "id": "soil-ph",
+   "field": "agronomy",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "wheat field on clay soil",
+     "method": "yield weighing at harvest",
+     "quantity": "grain yield",
+     "direction": "up",
+     "magnitude": "25%",
+     "conditions": "no nitrogen fertiliser, second year",
+     "expected": "Yield drops without fertiliser",
+     "observed": "The unfertilised plots gave 25% more grain than the fertilised ones"
+    },
+    "p": {
+     "system": "winter wheat on clay",
+     "method": "harvest weights per plot",
+     "quantity": "grain yield per hectare",
+     "direction": "up",
+     "magnitude": "a quarter more",
+     "conditions": "zero nitrogen fertilizer for two seasons",
+     "expected": "lower yield without nitrogen",
+     "observed": "Plots without nitrogen fertiliser yielded more grain than fertilised plots"
+    },
+    "q": {
+     "system": "Triticum aestivum, clay soil",
+     "method": "combine harvester with yield monitor",
+     "quantity": "grain yield",
+     "direction": "up",
+     "magnitude": "+20%",
+     "conditions": "nitrogen left out",
+     "expected": "less grain",
+     "observed": "grain yield was better where we left the nitrogen fertiliser out"
+    },
+    "o": {
+     "system": "wheat field on clay soil",
+     "method": "yield weighing at harvest",
+     "quantity": "grain yield",
+     "direction": "down",
+     "magnitude": "25%",
+     "conditions": "nitrogen fertiliser, 150 kg per hectare",
+     "expected": "Yield rises with fertiliser",
+     "observed": "The fertilised plots gave 25% less grain than the plots next door"
+    },
+    "swap": {
+     "system": "barley field on clay soil",
+     "method": "yield weighing at harvest",
+     "quantity": "grain yield",
+     "direction": "up",
+     "magnitude": "25%",
+     "conditions": "no nitrogen fertiliser, second year",
+     "expected": "Yield drops without fertiliser",
+     "observed": "The unfertilised plots gave 25% more grain than the fertilised ones"
+    }
+   }
+  },
+  {
+   "id": "nanowire",
+   "field": "nanotechnology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "InAs nanowire transistor",
+     "method": "low temperature transport",
+     "quantity": "conductance",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "1.5 K, magnetic field of 9 T",
+     "expected": "Field lowers the conductance",
+     "observed": "The conductance rose by 30% when the field was turned up to 9 T"
+    },
+    "p": {
+     "system": "indium arsenide nanowires",
+     "method": "transport measurement in a cryostat",
+     "quantity": "conductance",
+     "direction": "up",
+     "magnitude": "+35%",
+     "conditions": "9 tesla, 1.4 K",
+     "expected": "magnetic field suppresses conductance",
+     "observed": "Turning the magnetic field up to 9 T made the nanowire conduct better"
+    },
+    "q": {
+     "system": "InAs nanowire",
+     "method": "four probe measurement at 2 K",
+     "quantity": "resistance",
+     "direction": "down",
+     "magnitude": "a quarter lower",
+     "conditions": "8 T magnetic field",
+     "expected": "positive magnetoresistance",
+     "observed": "Resistance fell in a strong magnetic field"
+    },
+    "o": {
+     "system": "InAs nanowire transistor",
+     "method": "low temperature transport",
+     "quantity": "conductance",
+     "direction": "down",
+     "magnitude": "30%",
+     "conditions": "1.5 K, magnetic field of 9 T",
+     "expected": "No change expected in this device",
+     "observed": "The conductance dropped by 30% when the field was turned up to 9 T"
+    },
+    "swap": {
+     "system": "InSb nanowire transistor",
+     "method": "low temperature transport",
+     "quantity": "conductance",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "1.5 K, magnetic field of 9 T",
+     "expected": "Field lowers the conductance",
+     "observed": "The conductance rose by 30% when the field was turned up to 9 T"
+    }
+   }
+  },
+  {
+   "id": "vaccine",
+   "field": "epidemiology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "nursing home residents over 80",
+     "method": "antibody blood test",
+     "quantity": "antibody level",
+     "direction": "up",
+     "magnitude": "3x",
+     "conditions": "booster given in the morning",
+     "expected": "Old age gives a weak response",
+     "observed": "Residents over 80 had three times the antibodies of the staff after the booster"
+    },
+    "p": {
+     "system": "care home residents aged 80 and over",
+     "method": "ELISA for antibodies in blood",
+     "quantity": "antibody titre",
+     "direction": "up",
+     "magnitude": "threefold",
+     "conditions": "one month after a morning booster shot",
+     "expected": "weaker response in the very old",
+     "observed": "The oldest residents ended up with about three times more antibodies than staff"
+    },
+    "o": {
+     "system": "nursing home residents over 80",
+     "method": "antibody blood test",
+     "quantity": "antibody level",
+     "direction": "down",
+     "magnitude": "3x",
+     "conditions": "booster given in the afternoon",
+     "expected": "Same response at any hour",
+     "observed": "Residents over 80 had a third of the antibodies of the staff after the booster"
+    },
+    "swap": {
+     "system": "nursing home residents over 80",
+     "method": "cytokine blood test",
+     "quantity": "interleukin 6 level",
+     "direction": "up",
+     "magnitude": "3x",
+     "conditions": "booster given in the morning",
+     "expected": "Old age gives a weak response",
+     "observed": "Residents over 80 had three times the interleukin 6 of the staff after the booster"
+    }
+   }
+  },
+  {
+   "id": "compiler",
+   "field": "software engineering",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "C++ matrix code, GCC 13",
+     "method": "run time benchmark",
+     "quantity": "run time",
+     "direction": "up",
+     "magnitude": "40%",
+     "conditions": "-O3 instead of -O2, laptop CPU",
+     "expected": "-O3 is at least as fast",
+     "observed": "The program ran 40% slower with -O3 than with -O2"
+    },
+    "p": {
+     "system": "matrix multiplication in C++ built with gcc 13",
+     "method": "timing runs",
+     "quantity": "execution time",
+     "direction": "up",
+     "magnitude": "1.4x",
+     "conditions": "optimisation level raised from O2 to O3",
+     "expected": "faster code at O3",
+     "observed": "Compiling with O3 made the matrix code clearly slower than O2"
+    },
+    "o": {
+     "system": "C++ matrix code, GCC 13",
+     "method": "run time benchmark",
+     "quantity": "run time",
+     "direction": "down",
+     "magnitude": "40%",
+     "conditions": "-O0 instead of -O2, laptop CPU",
+     "expected": "No optimisation is slow",
+     "observed": "The program ran 40% faster with -O0 than with -O2"
+    },
+    "swap": {
+     "system": "C++ matrix code, GCC 13",
+     "method": "binary size check",
+     "quantity": "size of the binary",
+     "direction": "up",
+     "magnitude": "40%",
+     "conditions": "-O3 instead of -O2, laptop CPU",
+     "expected": "Same size",
+     "observed": "The program file was 40% larger with -O3 than with -O2"
+    }
+   }
+  },
+  {
+   "id": "glass",
+   "field": "materials science",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "soda lime glass plates",
+     "method": "ball drop impact test",
+     "quantity": "fracture energy",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "after soaking in tap water for a week",
+     "expected": "Water weakens glass",
+     "observed": "Plates that had soaked in water took 50% more energy to break"
+    },
+    "p": {
+     "system": "soda-lime glass",
+     "method": "drop weight impact",
+     "quantity": "energy to fracture",
+     "direction": "up",
+     "magnitude": "1.5 times",
+     "conditions": "soaked in water for seven days",
+     "expected": "water makes glass weaker",
+     "observed": "The soaked plates needed one and a half times the impact energy to break"
+    },
+    "q": {
+     "system": "window glass (soda lime)",
+     "method": "pendulum impact tester",
+     "quantity": "impact energy at breakage",
+     "direction": "up",
+     "magnitude": "60%",
+     "conditions": "stored under water 5 days",
+     "expected": "stress corrosion weakens it",
+     "observed": "glass kept under water was tougher than dry glass"
+    },
+    "o": {
+     "system": "soda lime glass plates",
+     "method": "ball drop impact test",
+     "quantity": "fracture energy",
+     "direction": "down",
+     "magnitude": "50%",
+     "conditions": "after a week in a dry box",
+     "expected": "Dry glass is stronger",
+     "observed": "Plates from the dry box took 50% less energy to break"
+    },
+    "swap": {
+     "system": "borosilicate glass plates",
+     "method": "ball drop impact test",
+     "quantity": "fracture energy",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "after soaking in tap water for a week",
+     "expected": "Water weakens glass",
+     "observed": "Plates that had soaked in water took 50% more energy to break"
+    },
+    "other_cause": {
+     "system": "soda lime glass plates",
+     "method": "ball drop impact test",
+     "quantity": "fracture energy",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "after polishing the edges",
+     "expected": "Same strength",
+     "observed": "Plates with polished edges took 50% more energy to break"
+    }
+   }
+  },
+  {
+   "id": "worm",
+   "field": "developmental biology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "C. elegans, daf-16 mutant",
+     "method": "egg laying count",
+     "quantity": "brood size",
+     "direction": "up",
+     "magnitude": "60%",
+     "conditions": "25 C, OP50 bacteria",
+     "expected": "Heat lowers the brood",
+     "observed": "Mutant worms laid 60% more eggs at 25 C than at 20 C"
+    },
+    "p": {
+     "system": "Caenorhabditis elegans daf-16(mu86)",
+     "method": "counting eggs and larvae",
+     "quantity": "brood size",
+     "direction": "up",
+     "magnitude": "1.6x",
+     "conditions": "shifted to 25 C on OP50",
+     "expected": "smaller broods at higher temperature",
+     "observed": "At 25 C the daf-16 worms had larger broods than at 20 C"
+    },
+    "o": {
+     "system": "C. elegans, daf-16 mutant",
+     "method": "egg laying count",
+     "quantity": "brood size",
+     "direction": "down",
+     "magnitude": "60%",
+     "conditions": "25 C, OP50 bacteria",
+     "expected": "No effect of heat on this mutant",
+     "observed": "Mutant worms laid 60% fewer eggs at 25 C than at 20 C"
+    },
+    "swap": {
+     "system": "C. elegans, daf-2 mutant",
+     "method": "egg laying count",
+     "quantity": "brood size",
+     "direction": "up",
+     "magnitude": "60%",
+     "conditions": "25 C, OP50 bacteria",
+     "expected": "Heat lowers the brood",
+     "observed": "Mutant worms laid 60% more eggs at 25 C than at 20 C"
+    }
+   }
+  },
+  {
+   "id": "polymer",
+   "field": "polymer chemistry",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "polystyrene film",
+     "method": "differential scanning calorimetry",
+     "quantity": "glass transition temperature",
+     "direction": "up",
+     "magnitude": "12 C",
+     "conditions": "30 nm thick, on silicon",
+     "expected": "Thin films soften earlier",
+     "observed": "The glass transition came 12 C higher in the 30 nm film than in bulk"
+    },
+    "p": {
+     "system": "thin polystyrene layer on a silicon wafer",
+     "method": "DSC",
+     "quantity": "Tg",
+     "direction": "up",
+     "magnitude": "about 10 C",
+     "conditions": "thickness 25 nm",
+     "expected": "lower Tg in thin films",
+     "observed": "Tg of the thin film was some ten degrees above the bulk value"
+    },
+    "o": {
+     "system": "polystyrene film",
+     "method": "differential scanning calorimetry",
+     "quantity": "glass transition temperature",
+     "direction": "down",
+     "magnitude": "12 C",
+     "conditions": "30 nm thick, on gold",
+     "expected": "Same as bulk",
+     "observed": "The glass transition came 12 C lower in the 30 nm film than in bulk"
+    },
+    "swap": {
+     "system": "polystyrene film",
+     "method": "ellipsometry",
+     "quantity": "refractive index",
+     "direction": "up",
+     "magnitude": "12%",
+     "conditions": "30 nm thick, on silicon",
+     "expected": "Same as bulk",
+     "observed": "The refractive index was 12% higher in the 30 nm film than in bulk"
+    }
+   }
+  },
+  {
+   "id": "tomato",
+   "field": "horticulture",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "tomato plants in a greenhouse",
+     "method": "fruit counting",
+     "quantity": "fruit set",
+     "direction": "up",
+     "magnitude": "35%",
+     "conditions": "night at 30 C for two weeks",
+     "expected": "Hot nights stop fruit set",
+     "observed": "The plants set 35% more fruit after two weeks of hot nights"
+    },
+    "p": {
+     "system": "greenhouse tomatoes",
+     "method": "counting fruit per truss",
+     "quantity": "number of fruits that set",
+     "direction": "up",
+     "magnitude": "a third more",
+     "conditions": "night temperature of 29 C, 14 days",
+     "expected": "fewer fruits after warm nights",
+     "observed": "Tomatoes made more fruit when the nights were hot"
+    },
+    "o": {
+     "system": "tomato plants in a greenhouse",
+     "method": "fruit counting",
+     "quantity": "fruit set",
+     "direction": "down",
+     "magnitude": "35%",
+     "conditions": "night at 18 C for two weeks",
+     "expected": "Best at mild nights",
+     "observed": "The plants set 35% less fruit after two weeks of mild nights"
+    },
+    "swap": {
+     "system": "pepper plants in a greenhouse",
+     "method": "fruit counting",
+     "quantity": "fruit set",
+     "direction": "up",
+     "magnitude": "35%",
+     "conditions": "night at 30 C for two weeks",
+     "expected": "Hot nights stop fruit set",
+     "observed": "The plants set 35% more fruit after two weeks of hot nights"
+    },
+    "other_cause": {
+     "system": "tomato plants in a greenhouse",
+     "method": "fruit counting",
+     "quantity": "fruit set",
+     "direction": "up",
+     "magnitude": "35%",
+     "conditions": "blue lamps added in the afternoon",
+     "expected": "Lamps make no difference",
+     "observed": "The plants set 35% more fruit under the blue lamps"
+    }
+   }
+  },
+  {
+   "id": "dna-gel",
+   "field": "molecular biology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "plasmid DNA from E. coli",
+     "method": "agarose gel electrophoresis",
+     "quantity": "band position",
+     "direction": "shifted",
+     "magnitude": "1 kb",
+     "conditions": "EDTA left out of the buffer",
+     "expected": "Same position with or without EDTA",
+     "observed": "The plasmid band ran further down the gel when EDTA was left out"
+    },
+    "p": {
+     "system": "purified plasmid",
+     "method": "agarose gel",
+     "quantity": "migration distance of the band",
+     "direction": "shifted",
+     "magnitude": "about 1 kb too small",
+     "conditions": "running buffer without EDTA",
+     "expected": "buffer change has no effect",
+     "observed": "Without EDTA in the buffer the plasmid ran faster and looked 1 kb smaller"
+    },
+    "o": {
+     "system": "plasmid DNA from E. coli",
+     "method": "agarose gel electrophoresis",
+     "quantity": "band position",
+     "direction": "shifted",
+     "magnitude": "1 kb",
+     "conditions": "double EDTA in the buffer",
+     "expected": "Same position with more EDTA",
+     "observed": "The plasmid band stayed higher up the gel when we doubled the EDTA"
+    },
+    "swap": {
+     "system": "ribosomal RNA from E. coli",
+     "method": "agarose gel electrophoresis",
+     "quantity": "band position",
+     "direction": "shifted",
+     "magnitude": "1 kb",
+     "conditions": "EDTA left out of the buffer",
+     "expected": "Same position with or without EDTA",
+     "observed": "The RNA band ran further down the gel when EDTA was left out"
+    }
+   }
+  },
+  {
+   "id": "thermoelectric",
+   "field": "materials physics",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "Bi2Te3 crystal",
+     "method": "Seebeck measurement",
+     "quantity": "Seebeck coefficient",
+     "direction": "down",
+     "magnitude": "40%",
+     "conditions": "300 K, doped with 1% copper",
+     "expected": "Copper doping raises it",
+     "observed": "The Seebeck coefficient was 40% lower after copper doping"
+    },
+    "p": {
+     "system": "bismuth telluride single crystals, Cu doped",
+     "method": "thermopower setup",
+     "quantity": "Seebeck coefficient",
+     "direction": "down",
+     "magnitude": "-35%",
+     "conditions": "room temperature, 1% Cu",
+     "expected": "higher thermopower with copper",
+     "observed": "Doping with copper cut the Seebeck coefficient by about a third"
+    },
+    "q": {
+     "system": "Bi2Te3",
+     "method": "Seebeck measurement in a cryostat",
+     "quantity": "thermopower",
+     "direction": "down",
+     "magnitude": "0.6x",
+     "conditions": "copper doped at 1.5%, 295 K",
+     "expected": "rise with Cu",
+     "observed": "thermopower dropped once copper was added"
+    },
+    "o": {
+     "system": "Bi2Te3 crystal",
+     "method": "Seebeck measurement",
+     "quantity": "Seebeck coefficient",
+     "direction": "up",
+     "magnitude": "40%",
+     "conditions": "300 K, doped with 1% copper",
+     "expected": "No change at 1%",
+     "observed": "The Seebeck coefficient was 40% higher after copper doping"
+    },
+    "swap": {
+     "system": "Bi2Te3 crystal",
+     "method": "Seebeck measurement",
+     "quantity": "Seebeck coefficient",
+     "direction": "down",
+     "magnitude": "40%",
+     "conditions": "300 K, doped with 1% silver",
+     "expected": "Silver doping raises it",
+     "observed": "The Seebeck coefficient was 40% lower after silver doping"
+    }
+   }
+  },
+  {
+   "id": "reading",
+   "field": "education research",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "10 year old school children",
+     "method": "reading test on tablets",
+     "quantity": "reading speed",
+     "direction": "up",
+     "magnitude": "20%",
+     "conditions": "white text on a black screen",
+     "expected": "Dark mode slows children down",
+     "observed": "Children read 20% faster with white text on black"
+    },
+    "p": {
+     "system": "fourth grade pupils",
+     "method": "tablet reading task",
+     "quantity": "words read per minute",
+     "direction": "up",
+     "magnitude": "+18%",
+     "conditions": "dark mode display",
+     "expected": "slower reading in dark mode",
+     "observed": "Pupils got through the text quicker in dark mode"
+    },
+    "o": {
+     "system": "10 year old school children",
+     "method": "reading test on tablets",
+     "quantity": "reading speed",
+     "direction": "down",
+     "magnitude": "20%",
+     "conditions": "larger letters",
+     "expected": "Large letters help",
+     "observed": "Children read 20% slower with larger letters"
+    },
+    "swap": {
+     "system": "10 year old school children",
+     "method": "reading test on tablets",
+     "quantity": "questions answered correctly",
+     "direction": "up",
+     "magnitude": "20%",
+     "conditions": "white text on a black screen",
+     "expected": "Same understanding",
+     "observed": "Children answered 20% more questions with white text on black"
+    }
+   }
+  },
+  {
+   "id": "bearing",
+   "field": "mechanical engineering",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "steel ball bearing",
+     "method": "friction torque rig",
+     "quantity": "friction",
+     "direction": "down",
+     "magnitude": "30%",
+     "conditions": "oil with 2% water, 60 C",
+     "expected": "Water in the oil raises friction",
+     "observed": "Friction fell by 30% when 2% water got into the oil"
+    },
+    "p": {
+     "system": "ball bearings, lubricated steel",
+     "method": "torque measurement",
+     "quantity": "friction torque",
+     "direction": "down",
+     "magnitude": "about 25%",
+     "conditions": "60 C, water contaminated oil (2%)",
+     "expected": "more friction with water in the oil",
+     "observed": "Adding two percent water to the oil lowered the friction torque"
+    },
+    "o": {
+     "system": "steel ball bearing",
+     "method": "friction torque rig",
+     "quantity": "friction",
+     "direction": "up",
+     "magnitude": "30%",
+     "conditions": "fresh dry oil, 60 C",
+     "expected": "Fresh oil is best",
+     "observed": "Friction rose by 30% with fresh oil"
+    },
+    "swap": {
+     "system": "steel ball bearing",
+     "method": "microphone",
+     "quantity": "noise level",
+     "direction": "down",
+     "magnitude": "30%",
+     "conditions": "oil with 2% water, 60 C",
+     "expected": "Water makes it louder",
+     "observed": "The bearing got quieter when 2% water got into the oil"
+    },
+    "other_cause": {
+     "system": "steel ball bearing",
+     "method": "friction torque rig",
+     "quantity": "friction",
+     "direction": "down",
+     "magnitude": "30%",
+     "conditions": "grease from another supplier",
+     "expected": "Both greases are the same",
+     "observed": "Friction fell by 30% with the new grease"
+    }
+   }
+  },
+  {
+   "id": "fish",
+   "field": "fisheries science",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "juvenile Atlantic salmon",
+     "method": "swim tunnel",
+     "quantity": "swimming endurance",
+     "direction": "up",
+     "magnitude": "45%",
+     "conditions": "water with low oxygen, 5 mg/L",
+     "expected": "Low oxygen tires fish sooner",
+     "observed": "Salmon swam 45% longer in the low oxygen water"
+    },
+    "p": {
+     "system": "young salmon (Salmo salar)",
+     "method": "swim tunnel respirometer",
+     "quantity": "time to fatigue",
+     "direction": "up",
+     "magnitude": "1.4x",
+     "conditions": "hypoxic water, 4.8 mg/L oxygen",
+     "expected": "earlier fatigue in hypoxia",
+     "observed": "The fish kept swimming about 1.4 times longer in oxygen poor water"
+    },
+    "o": {
+     "system": "juvenile Atlantic salmon",
+     "method": "swim tunnel",
+     "quantity": "swimming endurance",
+     "direction": "down",
+     "magnitude": "45%",
+     "conditions": "water with extra oxygen, 14 mg/L",
+     "expected": "Extra oxygen helps",
+     "observed": "Salmon swam 45% shorter in the oxygen rich water"
+    },
+    "swap": {
+     "system": "juvenile rainbow trout",
+     "method": "swim tunnel",
+     "quantity": "swimming endurance",
+     "direction": "up",
+     "magnitude": "45%",
+     "conditions": "water with low oxygen, 5 mg/L",
+     "expected": "Low oxygen tires fish sooner",
+     "observed": "Trout swam 45% longer in the low oxygen water"
+    }
+   }
+  },
+  {
+   "id": "quantum-dot",
+   "field": "photonics",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "CdSe quantum dots in toluene",
+     "method": "photoluminescence spectroscopy",
+     "quantity": "emission intensity",
+     "direction": "up",
+     "magnitude": "6x",
+     "conditions": "80 C",
+     "expected": "Heat quenches the emission",
+     "observed": "Emission became six times brighter on heating to 80 C"
+    },
+    "p": {
+     "system": "cadmium selenide nanocrystals in toluene",
+     "method": "PL spectrometer",
+     "quantity": "PL intensity",
+     "direction": "up",
+     "magnitude": "sixfold",
+     "conditions": "heated to 80 C",
+     "expected": "thermal quenching",
+     "observed": "Heating the dots to 80 C made them about six times brighter"
+    },
+    "o": {
+     "system": "CdSe quantum dots in toluene",
+     "method": "photoluminescence spectroscopy",
+     "quantity": "emission intensity",
+     "direction": "down",
+     "magnitude": "6x",
+     "conditions": "-20 C",
+     "expected": "Cold makes them brighter",
+     "observed": "Emission became six times dimmer on cooling to -20 C"
+    },
+    "swap": {
+     "system": "CdSe quantum dots in toluene",
+     "method": "photoluminescence spectroscopy",
+     "quantity": "emission linewidth",
+     "direction": "up",
+     "magnitude": "6x",
+     "conditions": "80 C",
+     "expected": "Slightly broader lines",
+     "observed": "The emission line became six times broader on heating to 80 C"
+    }
+   }
+  },
+  {
+   "id": "river",
+   "field": "hydrology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "small gravel river",
+     "method": "turbidity sensor",
+     "quantity": "turbidity during floods",
+     "direction": "down",
+     "magnitude": "60%",
+     "conditions": "after a wildfire in the catchment",
+     "expected": "Fires make rivers muddy",
+     "observed": "Floods carried 60% less mud in the year after the wildfire"
+    },
+    "p": {
+     "system": "gravel bed stream",
+     "method": "optical turbidity probe",
+     "quantity": "flood turbidity",
+     "direction": "down",
+     "magnitude": "more than half",
+     "conditions": "first year after a forest fire upstream",
+     "expected": "muddier floods after a fire",
+     "observed": "After the forest fire the flood water was clearer, not muddier"
+    },
+    "o": {
+     "system": "small gravel river",
+     "method": "turbidity sensor",
+     "quantity": "turbidity during floods",
+     "direction": "up",
+     "magnitude": "60%",
+     "conditions": "after trees were planted in the catchment",
+     "expected": "Trees hold the soil",
+     "observed": "Floods carried 60% more mud in the year after the planting"
+    },
+    "other_cause": {
+     "system": "small gravel river",
+     "method": "turbidity sensor",
+     "quantity": "turbidity during floods",
+     "direction": "down",
+     "magnitude": "60%",
+     "conditions": "after a beaver dam was removed",
+     "expected": "Mud is set free",
+     "observed": "Floods carried 60% less mud in the year after the beaver dam was gone"
+    }
+   }
+  },
+  {
+   "id": "spider",
+   "field": "zoology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "garden orb spiders",
+     "method": "web photographs",
+     "quantity": "web area",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "cage with a fan, 3 m/s wind",
+     "expected": "Spiders build smaller webs in wind",
+     "observed": "Webs were 50% larger in the windy cage"
+    },
+    "p": {
+     "system": "orb-weaving garden spiders",
+     "method": "photos of the webs",
+     "quantity": "size of the web",
+     "direction": "up",
+     "magnitude": "1.5x",
+     "conditions": "wind of 3 m/s from a fan",
+     "expected": "small webs in wind",
+     "observed": "In the cage with the fan the spiders spun larger webs"
+    },
+    "o": {
+     "system": "garden orb spiders",
+     "method": "web photographs",
+     "quantity": "web area",
+     "direction": "down",
+     "magnitude": "50%",
+     "conditions": "cage without wind",
+     "expected": "Largest webs in still air",
+     "observed": "Webs were 50% smaller in the calm cage"
+    },
+    "swap": {
+     "system": "house spiders",
+     "method": "web photographs",
+     "quantity": "web area",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "cage with a fan, 3 m/s wind",
+     "expected": "Spiders build smaller webs in wind",
+     "observed": "Webs were 50% larger in the windy cage"
+    },
+    "other_cause": {
+     "system": "garden orb spiders",
+     "method": "web photographs",
+     "quantity": "web area",
+     "direction": "up",
+     "magnitude": "50%",
+     "conditions": "cage painted yellow",
+     "expected": "Colour does not matter",
+     "observed": "Webs were 50% larger in the yellow cage"
+    }
+   }
+  },
+  {
+   "id": "insulin",
+   "field": "endocrinology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "pancreatic islets from mice",
+     "method": "insulin ELISA",
+     "quantity": "insulin release",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "3 mM glucose, 37 C, 1 h",
+     "expected": "Low glucose keeps insulin off",
+     "observed": "Islets released twice as much insulin in low glucose as in high glucose"
+    },
+    "p": {
+     "system": "isolated mouse islets",
+     "method": "ELISA",
+     "quantity": "insulin secretion",
+     "direction": "up",
+     "magnitude": "doubled",
+     "conditions": "glucose at 2.8 mM for one hour",
+     "expected": "little insulin at low glucose",
+     "observed": "At low glucose the islets secreted double the insulin seen at high glucose"
+    },
+    "o": {
+     "system": "pancreatic islets from mice",
+     "method": "insulin ELISA",
+     "quantity": "insulin release",
+     "direction": "down",
+     "magnitude": "2x",
+     "conditions": "20 mM glucose, 37 C, 1 h",
+     "expected": "High glucose switches insulin on",
+     "observed": "Islets released half as much insulin in high glucose"
+    },
+    "swap": {
+     "system": "pancreatic islets from mice",
+     "method": "glucagon ELISA",
+     "quantity": "glucagon release",
+     "direction": "up",
+     "magnitude": "2x",
+     "conditions": "3 mM glucose, 37 C, 1 h",
+     "expected": "Normal rise at low glucose",
+     "observed": "Islets released twice as much glucagon in low glucose as in high glucose"
+    }
+   }
+  },
+  {
+   "id": "magnet",
+   "field": "magnetism",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "NdFeB permanent magnet",
+     "method": "vibrating sample magnetometer",
+     "quantity": "coercivity",
+     "direction": "up",
+     "magnitude": "10%",
+     "conditions": "150 C for one hour",
+     "expected": "Heat weakens the magnet",
+     "observed": "Coercivity was 10% higher at 150 C than at room temperature"
+    },
+    "p": {
+     "system": "neodymium iron boron magnet",
+     "method": "VSM hysteresis loops",
+     "quantity": "coercive field",
+     "direction": "up",
+     "magnitude": "+12%",
+     "conditions": "measured at 150 C",
+     "expected": "coercivity falls with temperature",
+     "observed": "The coercive field rose when we heated the magnet to 150 C"
+    },
+    "q": {
+     "system": "sintered NdFeB",
+     "method": "magnetometer",
+     "quantity": "coercivity",
+     "direction": "up",
+     "magnitude": "a tenth",
+     "conditions": "hot stage at 145 C",
+     "expected": "loss of coercivity on heating",
+     "observed": "coercivity increased on heating"
+    },
+    "o": {
+     "system": "NdFeB permanent magnet",
+     "method": "vibrating sample magnetometer",
+     "quantity": "coercivity",
+     "direction": "down",
+     "magnitude": "10%",
+     "conditions": "-50 C for one hour",
+     "expected": "Cold makes it stronger",
+     "observed": "Coercivity was 10% lower at -50 C than at room temperature"
+    },
+    "swap": {
+     "system": "SmCo permanent magnet",
+     "method": "vibrating sample magnetometer",
+     "quantity": "coercivity",
+     "direction": "up",
+     "magnitude": "10%",
+     "conditions": "150 C for one hour",
+     "expected": "Heat weakens the magnet",
+     "observed": "Coercivity was 10% higher at 150 C than at room temperature"
+    }
+   }
+  },
+  {
+   "id": "clouds",
+   "field": "atmospheric science",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "marine stratus clouds",
+     "method": "lidar from the ground",
+     "quantity": "cloud height",
+     "direction": "down",
+     "magnitude": "300 m",
+     "conditions": "aerosol from ship smoke",
+     "expected": "Ship smoke lifts the clouds",
+     "observed": "The cloud base came down by 300 m behind the ships"
+    },
+    "p": {
+     "system": "low marine stratus",
+     "method": "ground based lidar",
+     "quantity": "cloud base height",
+     "direction": "down",
+     "magnitude": "about 250 m",
+     "conditions": "polluted air from ship exhaust",
+     "expected": "higher clouds in ship tracks",
+     "observed": "Behind passing ships the cloud base sank by roughly 250 m"
+    },
+    "o": {
+     "system": "marine stratus clouds",
+     "method": "lidar from the ground",
+     "quantity": "cloud height",
+     "direction": "up",
+     "magnitude": "300 m",
+     "conditions": "clean air, no ships",
+     "expected": "Clouds stay low",
+     "observed": "The cloud base rose by 300 m in the clean air"
+    },
+    "swap": {
+     "system": "marine stratus clouds",
+     "method": "rain gauge",
+     "quantity": "rain amount",
+     "direction": "down",
+     "magnitude": "3 mm",
+     "conditions": "aerosol from ship smoke",
+     "expected": "Same rain",
+     "observed": "It rained 3 mm less behind the ships"
+    }
+   }
+  },
+  {
+   "id": "vision",
+   "field": "ophthalmology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "adults with short sight",
+     "method": "eye chart test",
+     "quantity": "visual sharpness",
+     "direction": "up",
+     "magnitude": "2 lines",
+     "conditions": "after one hour in a dark room",
+     "expected": "No change",
+     "observed": "People read two more lines on the chart after an hour in the dark"
+    },
+    "p": {
+     "system": "myopic adults",
+     "method": "letter chart",
+     "quantity": "visual acuity",
+     "direction": "up",
+     "magnitude": "2 lines",
+     "conditions": "dark adapted for 60 min",
+     "expected": "acuity stays the same",
+     "observed": "An hour in the dark improved the acuity by two lines"
+    },
+    "o": {
+     "system": "adults with short sight",
+     "method": "eye chart test",
+     "quantity": "visual sharpness",
+     "direction": "down",
+     "magnitude": "2 lines",
+     "conditions": "after one hour of phone use",
+     "expected": "No change",
+     "observed": "People read two fewer lines on the chart after an hour on the phone"
+    },
+    "other_cause": {
+     "system": "adults with short sight",
+     "method": "eye chart test",
+     "quantity": "visual sharpness",
+     "direction": "up",
+     "magnitude": "2 lines",
+     "conditions": "after drinking coffee",
+     "expected": "No change",
+     "observed": "People read two more lines on the chart after coffee"
+    }
+   }
+  },
+  {
+   "id": "weld",
+   "field": "manufacturing",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "aluminium 6061 welds",
+     "method": "X-ray inspection",
+     "quantity": "number of pores",
+     "direction": "down",
+     "magnitude": "80%",
+     "conditions": "welded without cleaning the surface",
+     "expected": "Dirt causes pores",
+     "observed": "Uncleaned plates had 80% fewer pores in the weld"
+    },
+    "p": {
+     "system": "6061 aluminium plates, welded",
+     "method": "radiography",
+     "quantity": "pore count in the weld",
+     "direction": "down",
+     "magnitude": "-75%",
+     "conditions": "surface not cleaned before welding",
+     "expected": "more pores in dirty welds",
+     "observed": "Welds on uncleaned plates came out with far fewer pores"
+    },
+    "q": {
+     "system": "Al 6061 weld seam",
+     "method": "X-ray images",
+     "quantity": "porosity",
+     "direction": "down",
+     "magnitude": "five times lower",
+     "conditions": "no cleaning step before the weld",
+     "expected": "more porosity",
+     "observed": "skipping the cleaning gave less porosity"
+    },
+    "o": {
+     "system": "aluminium 6061 welds",
+     "method": "X-ray inspection",
+     "quantity": "number of pores",
+     "direction": "up",
+     "magnitude": "80%",
+     "conditions": "welded after cleaning with acetone",
+     "expected": "Clean plates weld well",
+     "observed": "Cleaned plates had 80% more pores in the weld"
+    },
+    "swap": {
+     "system": "aluminium 7075 welds",
+     "method": "X-ray inspection",
+     "quantity": "number of pores",
+     "direction": "down",
+     "magnitude": "80%",
+     "conditions": "welded without cleaning the surface",
+     "expected": "Dirt causes pores",
+     "observed": "Uncleaned plates had 80% fewer pores in the weld"
+    }
+   }
+  },
+  {
+   "id": "crowd",
+   "field": "economics",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "students in an auction game",
+     "method": "computer laboratory experiment",
+     "quantity": "final price",
+     "direction": "down",
+     "magnitude": "25%",
+     "conditions": "12 bidders in place of 4",
+     "expected": "More bidders push the price up",
+     "observed": "Prices ended 25% lower with twelve bidders than with four"
+    },
+    "p": {
+     "system": "student bidders in a lab auction",
+     "method": "controlled auction experiment",
+     "quantity": "selling price",
+     "direction": "down",
+     "magnitude": "a quarter",
+     "conditions": "groups of twelve against groups of four",
+     "expected": "price rises with competition",
+     "observed": "With twelve bidders the item sold for about a quarter less than with four bidders"
+    },
+    "o": {
+     "system": "students in an auction game",
+     "method": "computer laboratory experiment",
+     "quantity": "final price",
+     "direction": "up",
+     "magnitude": "25%",
+     "conditions": "2 bidders in place of 4",
+     "expected": "Fewer bidders, lower price",
+     "observed": "Prices ended 25% higher with two bidders than with four"
+    },
+    "swap": {
+     "system": "students in an auction game",
+     "method": "computer laboratory experiment",
+     "quantity": "number of bids",
+     "direction": "down",
+     "magnitude": "25%",
+     "conditions": "12 bidders in place of 4",
+     "expected": "More bidders, more bids",
+     "observed": "There were 25% fewer bids with twelve bidders than with four"
+    }
+   }
+  },
+  {
+   "id": "algae",
+   "field": "biotechnology",
+   "split": "dev",
+   "entries": {
+    "a": {
+     "system": "Chlorella vulgaris culture",
+     "method": "dry weight",
+     "quantity": "biomass",
+     "direction": "up",
+     "magnitude": "70%",
+     "conditions": "green light only, 25 C",
+     "expected": "Green light is useless to algae",
+     "observed": "Biomass was 70% higher under green light than under white light"
+    },
+    "p": {
+     "system": "Chlorella algae in flasks",
+     "method": "weighing dried cells",
+     "quantity": "biomass yield",
+     "direction": "up",
+     "magnitude": "1.7x",
+     "conditions": "grown under green LEDs, 25 C",
+     "expected": "poor growth in green light",
+     "observed": "Under green light the algae made 1.7 times the biomass of the white light flasks"
+    },
+    "o": {
+     "system": "Chlorella vulgaris culture",
+     "method": "dry weight",
+     "quantity": "biomass",
+     "direction": "down",
+     "magnitude": "70%",
+     "conditions": "red light only, 25 C",
+     "expected": "Red light is good for algae",
+     "observed": "Biomass was 70% lower under red light than under white light"
+    },
+    "swap": {
+     "system": "Spirulina platensis culture",
+     "method": "dry weight",
+     "quantity": "biomass",
+     "direction": "up",
+     "magnitude": "70%",
+     "conditions": "green light only, 25 C",
+     "expected": "Green light is useless to algae",
+     "observed": "Biomass was 70% higher under green light than under white light"
+    },
+    "other_cause": {
+     "system": "Chlorella vulgaris culture",
+     "method": "dry weight",
+     "quantity": "biomass",
+     "direction": "up",
+     "magnitude": "70%",
+     "conditions": "bubbled with helium, 25 C",
+     "expected": "Helium does nothing",
+     "observed": "Biomass was 70% higher when we bubbled helium through"
+    }
+   }
+  }
+ ]
+}

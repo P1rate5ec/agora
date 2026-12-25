@@ -9,9 +9,10 @@ from sqlalchemy import select
 
 from agora.core import llm
 from agora.modules.agents import api as agents_api
-from agora.modules.agents import gateway
+from agora.modules.agents import failures, gateway
 from agora.modules.agents import runtime as rt
 from agora.modules.agents.models import AuditLog, Usage
+from tests.conftest import auth
 
 MSG = [{"role": "user", "content": "SECRET-CONTENT-123"}]
 
@@ -61,13 +62,29 @@ def test_provider_policy_for_confidential_material(db, monkeypatch):
     hosted = Hosted()
     llm.set_llm(hosted)
     monkeypatch.delenv(gateway.ZERO_RETENTION_ENV, raising=False)
-    with pytest.raises(gateway.ProviderRefused):
-        agents_api.ask_llm(db, None, "referee.run", "SYS", MSG, confidential=True)
-    assert hosted.calls == []
-    agents_api.ask_llm(db, None, "x", "SYS", MSG)  # non-confidential is fine
+    monkeypatch.delenv(gateway.STANDARD_RETENTION_ENV)
+    for sealed in (True, False):  # nobody confirmed any terms: no member content leaves, whatever the caller calls it
+        with pytest.raises(gateway.ProviderRefused) as e:
+            agents_api.ask_llm(db, "u1", "assistant.summarize", "SYS", MSG, confidential=sealed)
+        assert "not available here yet" in e.value.detail and failures.plain(e.value) == e.value.detail
+    monkeypatch.setenv(gateway.STANDARD_RETENTION_ENV, "1")
+    agents_api.ask_llm(db, None, "x", "SYS", MSG)  # standard terms accepted: ordinary content may go
+    with pytest.raises(gateway.ProviderRefused) as e:
+        agents_api.ask_llm(db, None, "referee.run", "SYS", MSG, confidential=True)  # sealed material still may not
+    assert "provider policy" in e.value.detail and len(hosted.calls) == 1  # signedskills reads this phrase
+    monkeypatch.delenv(gateway.STANDARD_RETENTION_ENV)
     monkeypatch.setenv(gateway.ZERO_RETENTION_ENV, "1")
-    agents_api.ask_llm(db, None, "referee.run", "SYS", MSG, confidential=True)
-    assert len(hosted.calls) == 2
+    for sealed in (True, False):
+        agents_api.ask_llm(db, None, "referee.run", "SYS", MSG, confidential=sealed)
+    assert len(hosted.calls) == 3
+
+
+def test_my_ai_says_when_no_terms_are_confirmed(client, make_user, monkeypatch):
+    u = make_user("Ann")
+    assert client.get("/v1/agents/overview", headers=auth(u)).json()["notice"] is None  # the in-memory model
+    llm.set_llm(object())
+    monkeypatch.delenv(gateway.STANDARD_RETENTION_ENV)
+    assert client.get("/v1/agents/overview", headers=auth(u)).json()["notice"] == gateway.NOT_CONFIRMED
 
 
 def test_untrusted_text_stays_out_of_system(db, fake_llm):

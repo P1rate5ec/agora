@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.events import subscribe
 
-from . import grants, oauth_grants, service
+from . import approvals, grants, oauth_grants, retention, service
 from .models import OAuthGrant
 
 
@@ -18,6 +18,13 @@ def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
     if uid:
         service.revoke_all_for_owner(db, uid)
         grants.revoke_where(db, owner_id=uid, by="account_deleted")
+        retention.erase_owner(db, uid)
+
+
+@subscribe("agents.approval_approved")
+def on_draft_approved(db: Session, payload: dict[str, Any]) -> None:
+    """A question, answer or Home post an outside AI drafted and its owner approved."""
+    approvals.carry_out(db, payload)
 
 
 @subscribe("group.member_left")

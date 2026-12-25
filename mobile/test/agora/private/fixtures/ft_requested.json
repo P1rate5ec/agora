@@ -1,0 +1,61 @@
+{
+ "acceptance": {
+  "exam_id": null,
+  "mode": "exam",
+  "threshold": 0.0
+ },
+ "accepted": null,
+ "agreed_by": "",
+ "as_of": "2026-12-25T20:25:45.648261+00:00",
+ "base_model": "",
+ "base_model_info": null,
+ "cards": [],
+ "created_at": "2026-12-25T20:25:45.628811+00:00",
+ "currency": "USD",
+ "deal_id": null,
+ "end_reason": "",
+ "evals": [],
+ "files_removed_at": null,
+ "goal": "Read our field notes and suggest a species name.",
+ "group_id": "b7da6a81cbff440fb8a9e803d1fb5eac",
+ "group_name": "BioLab",
+ "handover": [],
+ "history": [
+  {
+   "at": "2026-12-25T20:25:45.629930+00:00",
+   "by": "Mia Member",
+   "kind": "requested",
+   "note": ""
+  }
+ ],
+ "id": "f3fb824895034c73a65a3ab9d4669713",
+ "jobs": [],
+ "lab_id": "7c11888f5af344499e8c6c72e95322bd",
+ "lab_name": "Structural biology lab",
+ "milestones": [],
+ "plan_estimate": null,
+ "price_minor": 0,
+ "ready_to_accept": [],
+ "requested_by": "Mia Member",
+ "sources": [],
+ "status": "requested",
+ "team": [],
+ "terms": null,
+ "training_location": "group_workspace",
+ "you_can": {
+  "add_data": true,
+  "add_result": false,
+  "agree": false,
+  "decide": false,
+  "end": true,
+  "hand_over": false,
+  "is_group_admin": true,
+  "is_member": true,
+  "is_staff": false,
+  "plan": false,
+  "register": false,
+  "remove_files": false,
+  "stop_training": false,
+  "train": false
+ }
+}

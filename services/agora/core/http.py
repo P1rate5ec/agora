@@ -13,6 +13,7 @@ import uuid
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+from .agentlimits import agent_call_key
 from .config import Settings
 from .costclasses import PER_IP_ALWAYS, classify
 from .ratelimit import (  # noqa: F401 - re-exported for existing imports
@@ -52,6 +53,7 @@ UPLOAD_PATH_PATTERNS = (
     re.compile(r"^/v1/travelinganalysis/datasets/[^/]+/files$"),
     re.compile(r"^/v1/score/proposals/[^/]+/inputs$"),
     re.compile(r"^/v1/neutralground/sessions/[^/]+/inputs$"),
+    re.compile(r"^/v1/ftlabs/engagements/[^/]+/sources/[^/]+/file$"),
 )
 _EXEMPT = ("/docs", "/redoc", "/openapi.json")
 
@@ -140,6 +142,7 @@ def install_middleware(app: FastAPI, settings: Settings) -> None:
             rid = uuid.uuid4().hex
         start = time.perf_counter()
         hook_client: str | None = None
+        agent: str | None = None  # an outside AI agent's token on an agent route (agora.core.agentlimits)
         if request.method != "OPTIONS":
             client = ip_bucket(request.client.host if request.client else "unknown")  # IPv6: per /64
             if request.method == "POST" and limits.webhook is not None and WEBHOOK_PATHS.match(request.url.path):
@@ -147,6 +150,10 @@ def install_middleware(app: FastAPI, settings: Settings) -> None:
                         limits.webhook, f"wh:{client}"):
                     return _too_many(rid, request.url.path)
                 hook_client = client
+            elif (agent := agent_call_key(request.method, request.url.path, request.headers.get("authorization"))) \
+                    and agent in limits.agents.known:
+                if not await limits.agents.allow(agent, client):
+                    return _too_many(rid, request.url.path)
             else:
                 if not await allow_async(limits.ip, f"ip:{client}"):
                     return _too_many(rid, request.url.path)
@@ -171,6 +178,12 @@ def install_middleware(app: FastAPI, settings: Settings) -> None:
         response = await call_next(request)
         if hook_client is not None and response.status_code in WEBHOOK_REJECTED:
             await allow_async(limits.webhook_fail, f"whf:{hook_client}")  # unverified: counts like anonymous traffic
+        if agent is not None:
+            if 200 <= response.status_code < 300:
+                limits.agents.known.add(agent)
+            elif response.status_code == 401 and agent in limits.agents.known:  # revoked or expired since
+                limits.agents.known.discard(agent)
+                await allow_async(limits.anon, f"anon:ip:{client}")
         _decorate(response, rid, request.url.path)
         # Path only, ids replaced: no query string (may carry tokens), no member ids, no client IP, never bodies.
         log.info("rid=%s %s %s %s %.1fms", rid, request.method, redact_path(request.url.path), response.status_code,

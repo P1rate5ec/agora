@@ -2,7 +2,7 @@
 // "Your data": download everything, deactivate, delete with a 30-day grace period (and cancel), or delete now.
 // API: lib/api/privacy.ts (services/agora/modules/account).
 import { formatDay } from "@/lib/format";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { privacy, type Lifecycle } from "@/lib/api/privacy";
 import { useApi } from "@/lib/useApi";
 import { useAuth } from "@/lib/auth/AuthProvider";
@@ -12,6 +12,7 @@ import { ActionItem, ActionList, BottomSheet } from "@/components/kit";
 import { SettingsRow } from "@/components/settings/Rows";
 import { useT } from "@/lib/i18n";
 import { isReauthRequired } from "@/lib/vault/keyChange";
+import { LocalSecureMessages } from "@/components/securemsg/LocalCopy";
 import { REAUTH_ASK, ReauthAsk } from "./ReauthAsk";
 import { forgetWrappedIdentity } from "@/lib/vault/crypto";
 
@@ -37,6 +38,12 @@ function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle
   const [typed, setTyped] = useState("");
   const [flow, setFlow] = useState<"choose" | "later" | "now" | null>(null);
   const t = useT();
+  // Whose secure messages this browser holds. Asked when the delete form opens: once the account is gone nobody can say.
+  const secureCopy = useRef<Promise<(() => Promise<void>) | null> | null>(null);
+  useEffect(() => {
+    if (flow !== "now") return;
+    secureCopy.current = import("@/lib/securemsg/forget").then(async (l) => { const o = await l.localOwner(); return o ? () => l.forgetLocal(o) : null; }).catch(() => null);
+  }, [flow]);
   const word = t("settings.data.confirmWord");
   const fail = (e: unknown) => {
     // Export and instant delete need a sign-in from the last few minutes (audit N16). Ask before leaving the page
@@ -142,6 +149,7 @@ function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle
         {flow === "later" && (
           <div className="stack">
             <p>{t("settings.data.del.laterText")}</p>
+            <LocalSecureMessages />
             <div className="st-sheet-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setFlow("choose")}>{t("settings.data.del.back")}</button>
               <button type="button" className="btn btn-danger" onClick={async () => {
@@ -163,8 +171,9 @@ function Controls({ life, onChange }: { life: Lifecycle; onChange: (l: Lifecycle
             if (typed !== word) return;
             try {
               await privacy.deleteNow();
-              // The account is gone: its vault key copy in this browser goes too (review R2).
+              // The account is gone: its vault key copy (review R2) and its secure messages in this browser go too.
               if (session?.userId) await forgetWrappedIdentity(session.userId).catch(() => undefined);
+              await secureCopy.current?.then((forget) => forget?.()).catch(() => undefined);
               signOut();
             } catch (err) { fail(err); }
           }}>

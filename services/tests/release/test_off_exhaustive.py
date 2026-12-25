@@ -169,6 +169,7 @@ def test_no_off_module_handler_runs_on_a_core_event(launch):
 
 
 def test_every_periodic_job_has_an_owner_and_off_jobs_are_disabled(launch):
+    """Disabled, except the listed retention jobs (they only delete what has expired)."""
     from agora.jobs import all_jobs
 
     jobs = all_jobs()

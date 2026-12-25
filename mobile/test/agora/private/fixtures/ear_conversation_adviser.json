@@ -1,0 +1,37 @@
+{
+ "counterpart": {
+  "badges": [],
+  "pen_name": "Violet Cedar 97",
+  "pid": "p_0e1b3000966bdb84",
+  "role": "requester"
+ },
+ "crisis": "If you are in danger or thinking about harming yourself, contact your local emergency services now. A fellow researcher here cannot act for you in an emergency.",
+ "ends_on": "2027-01-24",
+ "erased_on": null,
+ "framing": "This is personal advice from a fellow researcher, not legal, medical, HR or union counsel. Advisers are volunteers with no detectable ties to the people you named, but they are not professionals and cannot act for you. Avoid names and details that would identify anyone.",
+ "id": "3071dc380caf41db8de3092699b793f7",
+ "messages": [
+  {
+   "author": "p_b21e3f5934e95bd5",
+   "body": "I have seen this before.",
+   "id": "333dc11c041b40348b6ad76ce61c967b",
+   "role": "adviser",
+   "sent_on": "2026-12-25"
+  }
+ ],
+ "situation": "My supervisor wants to move me off my first-author paper and give it to a new postdoc.",
+ "status": "open",
+ "thanks": {
+  "profile": "asked",
+  "text": "Thank you, this helped me a great deal with it."
+ },
+ "topics": "authorship disputes and supervisor conflict",
+ "you": {
+  "badges": [],
+  "basis": "Career checked by Agora staff",
+  "pen_name": "Penclean",
+  "pid": "p_b21e3f5934e95bd5",
+  "role": "adviser",
+  "verified": true
+ }
+}

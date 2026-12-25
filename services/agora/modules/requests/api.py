@@ -25,6 +25,13 @@ def pending_with(db: Session, user_id: str) -> set[str]:
     return service.pending_with(db, user_id)
 
 
+def list_requests(db: Session, user_id: str, direction: str) -> list[dict]:
+    """The member's open connect requests, newest first; direction "incoming" (their inbox only: what was filtered away
+    stays filtered) or "outgoing": [{id, from_user_id, to_user_id, note, created_at}]."""
+    return [{"id": r.id, "from_user_id": r.from_user_id, "to_user_id": r.to_user_id, "note": r.note, "created_at": r.created_at.isoformat()}
+            for r in service.list_requests(db, user_id, direction == "incoming")]
+
+
 def export_user_data(db: Session, user_id: str) -> dict:
     return service.export_user_data(db, user_id)
 

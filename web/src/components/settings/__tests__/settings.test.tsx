@@ -91,6 +91,25 @@ describe("notification kinds (M70)", () => {
     expect(row).toHaveTextContent(/^Connect requestsIn app›?$/);
   });
 
+  it("has one row for every AI, trust and lab feature, only while that feature is on", async () => {
+    const prefs = await notifications.prefs();
+    const set = vi.spyOn(notifications, "setPrefs");
+    const user = userEvent.setup();
+    const { unmount } = render(<NotifSection initial={prefs} enabled={() => false} />);
+    expect(screen.queryByRole("button", { name: /Secure messages|AI drafts|Outside Ear/ })).toBeNull();
+    unmount();
+    render(<NotifSection initial={prefs} enabled={(m) => m === "securemsg" || m === "agents"} />);
+    expect(screen.queryByRole("button", { name: /Outside Ear/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /AI drafts, briefs and study rooms/ }));
+    expect(screen.getByRole("dialog")).not.toHaveTextContent("Outside the app");
+    await user.click(within(screen.getByRole("dialog")).getByRole("switch", { name: "Push to your devices" }));
+    await waitFor(() => expect(set).toHaveBeenCalled());
+    expect(set.mock.calls[0]![0]!.kinds?.agents?.push).toBe(false);  // the server applies it to every agents.* kind
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: /Secure messages and devices/ }));
+    expect(screen.getByRole("dialog")).toHaveTextContent("Outside the app, such as on a locked screen, this only ever says");
+  });
+
   it("offers e-mail at once only for the kinds the API names, off by default, and saves it", async () => {
     const prefs = await notifications.prefs();
     const set = vi.spyOn(notifications, "setPrefs");

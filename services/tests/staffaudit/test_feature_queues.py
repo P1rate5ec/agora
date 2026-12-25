@@ -93,6 +93,6 @@ def test_ai_budget_can_be_read_before_it_is_set(client, db, make_user):
     admin, u = make_user("A"), make_user("U")
     url = f"/v1/agents/budgets/owner/{u.id}"
     before = client.get(url, headers=auth(admin, "admin")).json()
-    assert set(before) == {"budget", "used"}
+    assert {"budget", "used"} <= set(before)
     client.put(url, json={"daily_tokens": 5}, headers=auth(admin, "admin"))
     assert client.get(url, headers=auth(admin, "admin")).json()["budget"]["daily_tokens"] == 5

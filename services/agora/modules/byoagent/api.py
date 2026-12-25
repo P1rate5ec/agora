@@ -6,9 +6,12 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import service
+from . import a2a, connections, service
 from .models import AgentGroupGrant, ByoAgent, ByoAudit, ByoToken
+from .retention import purge_expired
 from .service import AgentPrincipal
+
+PERIODIC_JOBS = [("byoagent.purge_expired", purge_expired, 86400)]
 
 
 def authenticate_agent_token(db: Session, token: str) -> AgentPrincipal | None:
@@ -16,14 +19,14 @@ def authenticate_agent_token(db: Session, token: str) -> AgentPrincipal | None:
     return service.authenticate(db, token)
 
 
-def agent_has_group_grant(db: Session, agent_id: str, group_id: str, scope: str = "draft") -> bool:
+def agent_has_group_grant(db: Session, agent_id: str, group_id: str, scope: str | None = None) -> bool:
     """True only if this external agent (byoagent_agents.id or its users.id) may use `group_id` with `scope`
     ("read" | "post" | "draft") right now: active agent, active grant with that scope, owner still a member,
-    group open, group ai_policy allows it, kill switch "agents" off. `scope` defaults to "draft" for agents.approvals, which
-    re-checks the grant before executing an owner-approved draft (the owner posts it as themselves, labelled AI-drafted)."""
+    group open, group ai_policy allows it, kill switch "agents" off. Without `scope`: may its owner approve a
+    draft of it there ("draft", or "post", whose messages wait for approval after reading: posting.py). agents.approvals re-checks the grant before executing an owner-approved draft (the owner posts it as themselves, labelled AI-drafted)."""
     from . import grants
 
-    return grants.agent_has_group_grant(db, agent_id, group_id, scope)
+    return any(grants.agent_has_group_grant(db, agent_id, group_id, s) for s in ([scope] if scope else ["draft", "post"]))
 
 
 def agent_is_active(db: Session, agent_id: str, owner_id: str | None = None) -> bool:
@@ -36,6 +39,22 @@ def agent_is_active(db: Session, agent_id: str, owner_id: str | None = None) -> 
     if agent is None or agent.status != "active" or agent.revoked_at is not None:
         return False
     return owner_id is None or agent.owner_id == owner_id
+
+
+def agent_name(db: Session, agent_id: str, owner_id: str | None = None) -> str | None:
+    """The name of an outside AI (a byoagent_agents.id or its users.id), or None when there is none or, with
+    `owner_id`, when it belongs to someone else."""
+    from . import grants
+
+    agent = grants._resolve_agent(db, agent_id)
+    return None if agent is None or (owner_id is not None and agent.owner_id != owner_id) else agent.name
+
+
+def why_not_done(db: Session, approval_id: str) -> str | None:
+    """After approving an outside AI's draft in this request: why it could not be carried out, or None when it was."""
+    from . import approvals
+
+    return approvals.failure(db, approval_id)
 
 
 def revoke_agent(db: Session, agent_id: str, reason: str = "", actor_id: str | None = None) -> bool:
@@ -70,7 +89,8 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
                         "last_used_at": t.last_used_at} for t in toks],
             "audit": [{"agent_id": a.agent_id, "action": a.action, "outcome": a.outcome, "at": a.created_at} for a in audit],
             "group_grants": [{"id": g.id, "agent_id": g.agent_id, "group_id": g.group_id, "scopes": g.scopes, "created_at": g.created_at,
-                              "revoked_at": g.revoked_at} for g in gg]}
+                              "revoked_at": g.revoked_at} for g in gg],
+            "connected_apps": connections.of_owner(db, user_id), "handshakes": a2a.handshakes(db, user_id)}
 
 
 def revoke_credentials_for_owner(db: Session, owner_id: str) -> dict[str, int]:

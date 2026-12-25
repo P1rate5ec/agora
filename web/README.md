@@ -148,7 +148,7 @@ route group (`AppShell`: auth guard, nav).
 | Settle It | Trust and deals | `/settle-it` | `settleit` | wired (generic screen) |
 | Pro-Am Bridge | Discover | `/pro-am` | `proam` | wired (generic screen) |
 | Over My Shoulder | Research tools | `/over-my-shoulder` | `overmyshoulder` | wired (generic screen: request help, on-call toggle, accept pings, join Jitsi video) |
-| Outside Ear | Discover | `/outside-ear` | `outsideear` | wired (generic screen) |
+| Outside Ear | Discover | `/outside-ear`, `/outside-ear/[id]` | `outsideear` | wired (dedicated pages, components/outsideear) |
 | Two-Way References | Trust and deals | `/references` | `labrefs` | wired (dedicated: ask about a lab, answer, my labs, staff reports), behind feature flag |
 | Folklore File | Research tools | `/folklore` | `folklore` | wired (generic screen), behind feature flag |
 | Race Radar | Research tools | `/race-radar` | `raceradar` | wired (generic screen) |
@@ -159,7 +159,7 @@ route group (`AppShell`: auth guard, nav).
 | House Exam | AI | `/house-exam` | `houseexam` | wired (generic screen) |
 | Score | AI | `/score` | `score` | wired (generic screen) |
 | Field Verdict | AI | `/field-verdict` | `fieldverdict` | wired (generic screen) |
-| Fine-tuning labs | AI | `/fine-tuning-labs` | `ftlabs` | wired (generic screen) |
+| Fine-tuning labs | AI | `/fine-tuning-labs`, `/fine-tuning-labs/[id]` | `ftlabs` | wired (own screens: `src/components/ftlabs`) |
 | Agent Passport | AI | `/agent-passport` | `passport` | wired (generic screen) |
 | Bring your own agent | AI | `/own-agent` | `byoagent` | wired (generic screen) |
 | Pilot Match | Research tools | `/pilot-match` | `pilotmatch` | dedicated screens |
@@ -172,7 +172,7 @@ route group (`AppShell`: auth guard, nav).
 | Blind Validation | Trust and deals | `/blind-validation` | `blindvalidation` | wired (generic screen), behind feature flag |
 | If We Vanish | Trust and deals | `/if-we-vanish` | `ifwevanish` | wired (own screen), behind feature flag |
 | Clean Title | Trust and deals | `/clean-title` | `cleantitle` | wired (generic screen), behind feature flag |
-| Human Hand Record | Trust and deals | `/human-hand` | `humanhand` | wired (generic screen), behind feature flag |
+| Human Hand Record | Trust and deals | `/human-hand` | `humanhand` | dedicated pages (records, record, check a record), behind feature flag |
 | Rulebooks | Groups | `/rulebooks` | `rulebooks` | wired (generic screen), behind feature flag |
 | Front Desk public page | Publishing | `/desk/[slug]` | `frontdesk` | wired (server-rendered, indexable; mock fixture slug `soil-fungi-2026`) |
 | Second Opinion button | AI | `group, paper room, front desk, agents screens` | `secondopinion` | wired (`SecondOpinionButton`) |

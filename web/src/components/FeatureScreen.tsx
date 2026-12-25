@@ -12,7 +12,6 @@ import { useApi } from "@/lib/useApi";
 import { PageHeader, EmptyState, StatusTag } from "./ui";
 import { Skeleton } from "./kit/Skeleton";
 import { SecondOpinionButton } from "./SecondOpinion";
-import { AnomalyMatches } from "./AnomalyMatches";
 
 /** Shown in mock mode so nothing looks connected when it is not. */
 export function PreviewTag() {
@@ -65,9 +64,6 @@ export function CreateForm({ section, vars, onDone }: { section: Section; vars: 
 }
 
 export function SectionView({ section, vars }: { section: Section; vars: Record<string, string | undefined> }) {
-  if (section.component === "anomaly-matches") {
-    return <section className="card" aria-label={section.title}><h2>{section.title}</h2><AnomalyMatches /></section>;
-  }
   return <ListSection section={section} vars={vars} />;
 }
 

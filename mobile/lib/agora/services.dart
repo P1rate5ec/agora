@@ -16,18 +16,20 @@ import 'features/features_client.dart';
 import 'features/launch_features.dart';
 import '../notifications/receive.dart';
 import 'push/push.dart';
+import 'securemsg/session.dart' show SecureMessages;
 import 'widgets/member_avatar.dart' show MemberAvatars;
 
 /// The Agora-side clients, made available to Agora screens.
 class AgoraServices {
   AgoraServices({required this.agora, required this.mastodon, required this.tokens,
     TokenStore? store, PushService? push, FeaturesClient? features, this.mastodonTokens,
-    ChatSessions? chat, LaunchFeatures? launchFeatures})
+    ChatSessions? chat, LaunchFeatures? launchFeatures, SecureMessages? secure})
     : store = store ?? MemoryTokenStore(),
       features = features ?? FeaturesClient(agora.http),
       chat = chat ?? ZulipChatSessions(),
       launchFeatures = launchFeatures ?? LaunchFeatures(agora.http),
       push = push ?? PushService(agora: agora, source: NoPushTokenSource()) {
+    this.secure = secure ?? SecureMessages(agora.http, this.store);
     agora.http.onAgeCheckRequired = () => ageCheckRequired.value++;
   }
 
@@ -79,6 +81,9 @@ class AgoraServices {
 
   /// Members' avatars as this member may see them, in memory only.
   late final MemberAvatars avatars = MemberAvatars(agora.avatars);
+
+  /// Secure messages on this phone: keys in the keychain, messages in an encrypted file (securemsg/session.dart).
+  late final SecureMessages secure;
 
   /// Links to Agora's website that opened the app and are not dealt with yet.
   late final PendingLinks links = PendingLinks(store);

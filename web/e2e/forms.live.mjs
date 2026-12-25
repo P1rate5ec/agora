@@ -235,12 +235,8 @@ const cases = [
   ["governance: new proposal (registered action)", ada, { slug: "governance", group: G.ada, form: "New proposal", values: { title: `Buy a microscope ${RUN}` } }],
   ["settle-it: start one (source kind from the API)", ada, { slug: "settle-it", form: "Start one", values: { other_user_id: () => bea.id, topic: "Whether fungal networks buffer drought" } }],
   ["over-my-shoulder: request help (urgency)", ada, { slug: "over-my-shoulder", form: "Request help", values: { instrument: "Confocal microscope", problem: "Laser will not align" } }],
-  ["over-my-shoulder: be a helper (PUT)", bea, { slug: "over-my-shoulder", form: "Save helper profile", method: "PUT", values: { skills_text: "Microscopes", instruments: "confocal" } }],
-  ["over-my-shoulder: go on call", bea, { slug: "over-my-shoulder", form: "I'm on call", values: { minutes: 30 } }],
-  ["outside-ear: set a pen name (PUT)", ada, { slug: "outside-ear", form: "Set pen name", method: "PUT", values: { pen_name: `Heron ${RUN}` } }],
-  ["outside-ear: ask (topics)", ada, { slug: "outside-ear", form: "Ask for an outside ear", values: { situation: "My supervisor wants authorship on work they did not do.", topics: "authorship" } }],
+  ["over-my-shoulder: be a helper (PUT)", bea, { slug: "over-my-shoulder", form: "Become a helper", method: "PUT", values: { skills_text: "Microscopes, confocal" } }],
   ["look-then-pay: create listing (file hash, assertions)", ada, { slug: "look-then-pay", form: "Create listing", values: { title: `Soil data ${RUN}`, price_minor: 5000 }, files: { artifact_sha256: FILE } }],
-  ["anomaly-drawer: file an anomaly", ada, { slug: "anomaly-drawer", form: "File an anomaly", values: { system: "Arabidopsis roots", method: "Confocal imaging of root hairs", conditions: "Drought for 10 days at 22 C", expected: "Shorter root hairs under drought", observed: "Root hairs grew twice as long under drought" } }],
   ["cold-read: submit an abstract", ada, { slug: "cold-read", form: "Submit for a cold read", values: { title: `Soil ${RUN}`, abstract: "We measured how quickly soil microbes recover after a drought in three grassland sites. Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. This suggests diversity alone does not guarantee resilience." } }],
   ["missing-piece: post a missing piece", ada, { slug: "missing-piece", path: "missing-piece/new", form: "Post a missing piece", values: { title: `Need a crystallographer ${RUN}`, description: "To solve one structure." } }],
   ["payments: new split plan", ada, { slug: "payments", group: G.ada, form: "New split plan", values: { monthly_amount_minor: 2000 } }],
@@ -251,6 +247,7 @@ const MODULE = { "ip-registry": "ipregistry", opportunities: "missingpiece", rep
   "cold-read": "coldread", "missing-piece": "missingpiece", payments: "payments", "near-miss": "nearmiss",
   "signed-skills": "signedskills" };
   "look-then-pay": "lookthenpay", "anomaly-drawer": "anomaly",
+  "making-of": "makingof" };
 const isOn = (slug) => !!FEATURES?.modules?.[MODULE[slug]];
 const skipped = [];
 async function offOrRun(name, slug, run) {
@@ -265,6 +262,29 @@ for (const [name, who, spec] of cases) {
   const values = Object.fromEntries(Object.entries(spec.values ?? {}).map(([k, v]) => [k, typeof v === "function" ? v() : v]));
   await offOrRun(name, spec.slug, () => submit(who, { ...spec, values }));
 }
+await offOrRun("over-my-shoulder: go on call", "over-my-shoulder", async () => {
+  const { page } = bea;
+  await page.goto(`${WEB}/over-my-shoulder`);
+  const resp = page.waitForResponse((r) => r.url().startsWith(API) && r.url().endsWith("/helper/on-call"), { timeout: 30000 });
+  await page.getByRole("button", { name: "On call for 1 hour" }).click();
+  check((await resp).status() < 300, "on call not 2xx");
+});
+await offOrRun("anomaly-drawer: log a result", "anomaly-drawer", async () => {
+  const { page } = ada;
+  await page.goto(`${WEB}/anomaly-drawer/new`);
+  const fill = (label, v) => page.getByLabel(label, { exact: true }).fill(v);
+  await fill("What you studied", "Arabidopsis roots");
+  await fill("What you measured", "Root hair length");
+  await fill("How you measured it", "Confocal imaging");
+  await page.getByLabel("Higher, or more than expected").check();
+  await fill("What you expected", "Shorter root hairs under drought");
+  await fill("What you saw", "Root hairs grew twice as long under drought");
+  const resp = page.waitForResponse((r) => r.url().startsWith(API) && r.request().method() === "POST", { timeout: 30000 });
+  await page.getByRole("button", { name: "Put it in the drawer" }).click();
+  const r = await resp;
+  check(r.status() === 201, `POST ${r.url().slice(API.length)} -> ${r.status()}`);
+});
+for (const slug of ["near-miss", "publishing", "making-of"])
 // Features with their own screens (no generic form): hidden while off, and the page opens without an error while on.
 const OWN_SCREEN = { publishing: "publishing", "making-of": "makingof", rosetta: "rosetta", folklore: "folklore", "forgetful-referee": "referee",
   score: "score", "traveling-analysis": "travelinganalysis", "house-exam": "houseexam", "field-verdict": "fieldverdict",

@@ -1,5 +1,6 @@
 // Staff queues of the feature modules. Each belongs to a module that may be switched off (the server then answers 404
 // and GET /v1/features does not list it), so screens ask for a queue only when its module is enabled.
+import type { Lab } from "./ftlabs";
 import { http } from "./http";
 
 const e = encodeURIComponent;
@@ -22,8 +23,7 @@ export interface SkillVersion { version_id: string; name: string; version: strin
 export interface OperatorTask { id: string; workspace_id: string; action: string; details: Record<string, unknown> }
 /** A server that may need a person: ids and states only. */
 export interface WorkspaceCare { id: string; group_id: string; provider: string; state: string; since: string; nobody_left: boolean }
-export interface FtLab { id: string; name: string; field: string; capacity: number; staff: { user_id: string; title: string }[] }
-export type BudgetScope = "owner" | "group" | "system";
+export type BudgetScope = "owner" | "group" | "system" | "global";
 export interface AiBudget { daily_tokens: number; monthly_tokens: number; daily_usd: number; monthly_usd: number }
 export interface BudgetView { budget: AiBudget; used: Record<"day" | "month", { tokens: number; usd: number }> }
 
@@ -64,16 +64,18 @@ export const staffQueues = {
   workspacesNeedingCare: async () => (await http.get<{ workspaces: WorkspaceCare[] }>("/workspaces/admin/attention")).workspaces,
   endWorkspace: (id: string, reason: string) => http.post<unknown>(`/workspaces/admin/workspaces/${e(id)}/end`, { reason }),
   poolGrant: (workspace_id: string, amount_minor: number, reason: string) => http.post<{ ok: boolean }>("/workspaces/pool/grant", { workspace_id, amount_minor, reason }),
-  labs: () => http.get<FtLab[]>("/ftlabs/labs"),
-  createLab: (l: { name: string; field: string; capacity: number }) => http.post<FtLab>("/ftlabs/labs", l),
+  labs: () => http.get<Lab[]>("/ftlabs/labs"),
+  createLab: (l: { name: string; field: string; capacity: number; description: string }) => http.post<Lab>("/ftlabs/labs", l),
+  updateLab: (labId: string, l: { capacity: number; description: string }) => http.patch<Lab>(`/ftlabs/labs/${e(labId)}`, l),
   addLabStaff: (labId: string, user_id: string, title: string) => http.post<unknown>(`/ftlabs/labs/${e(labId)}/staff`, { user_id, title }),
+  removeLabStaff: (labId: string, user_id: string) => http.del<unknown>(`/ftlabs/labs/${e(labId)}/staff/${e(user_id)}`),
   budget: (scope: BudgetScope, id: string) => http.get<BudgetView>(`/agents/budgets/${scope}/${e(id)}`),
   setBudget: (scope: BudgetScope, id: string, b: Partial<AiBudget>) => http.put<AiBudget>(`/agents/budgets/${scope}/${e(id)}`, b),
 };
 
 /** Scheduled jobs staff can start by hand (each also runs on its own in the worker). All are safe to run twice. */
 export const STAFF_JOBS: { module: string; path: string; label: string; does: string; role: "admin" | "moderator" }[] = [
-  { module: "anomaly", path: "/anomaly/jobs/find-matches", label: "Dead ends: find matches", does: "Looks for entries that describe the same odd result and proposes matches.", role: "admin" },
+  { module: "anomaly", path: "/anomaly/jobs/find-matches", label: "Anomaly Drawer: find matches", does: "Looks for entries that describe the same odd result and proposes matches.", role: "admin" },
   { module: "coldread", path: "/coldread/maintenance", label: "Cold reads: maintenance", does: "Expires reading invitations nobody took up and invites new readers.", role: "admin" },
   { module: "favorloops", path: "/favorloops/run", label: "Favor loops: find loops", does: "Looks for closed loops among open offers and needs and invites the people in them.", role: "admin" },
   { module: "folklore", path: "/folklore/admin/maintenance", label: "Folklore: re-check entries", does: "Recounts confirmations and asks reviewers again about old entries.", role: "moderator" },

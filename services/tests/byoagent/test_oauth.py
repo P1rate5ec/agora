@@ -146,7 +146,9 @@ def test_authorize_rejections(client):
     bad = client.post("/v1/byoagent/oauth/register", json={"redirect_uris": ["http://evil.example/cb"]})
     assert bad.status_code == 400 and bad.json()["error"] == "invalid_redirect_uri"
     secret_client = client.post("/v1/byoagent/oauth/register", json={"redirect_uris": [CLAUDE_CB], "token_endpoint_auth_method": "client_secret_basic"})
-    assert secret_client.status_code == 400
+    # RFC 7591 section 3.2.1: the server may substitute what it was asked for. A secret is never issued.
+    assert secret_client.status_code == 201 and secret_client.json()["token_endpoint_auth_method"] == "none"
+    assert "client_secret" not in secret_client.json()
 
 
 def test_cimd_client_and_loopback_any_port(client, make_user):

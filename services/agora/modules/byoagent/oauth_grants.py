@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.ids import utcnow
 
-from .models import ByoToken, OAuthGrant, OAuthRefresh
+from .models import ByoToken, OAuthGrant, OAuthRefresh, OAuthRequest
 
 
 def _bump(db: Session, grant: OAuthGrant) -> None:
@@ -43,6 +43,29 @@ def revoke_grant(db: Session, grant: OAuthGrant) -> None:
     _bump(db, grant)
     grant.revoked_at = utcnow()
     db.flush()
+
+
+def retire_idle(db: Session, owner_id: str) -> int:
+    """Disconnect the owner's AI apps whose sign-in has run out: no refresh token of the app is usable any more, so it
+    cannot come back without the member approving it again. Returns how many."""
+    from .revocation import disconnect_app
+
+    now, n = utcnow(), 0
+    for g in db.execute(select(OAuthGrant).where(OAuthGrant.owner_id == owner_id, OAuthGrant.revoked_at.is_(None))).scalars().all():
+        alive = db.execute(select(OAuthRefresh.id).where(
+            OAuthRefresh.grant_id == g.id, OAuthRefresh.revoked_at.is_(None), OAuthRefresh.used_at.is_(None),
+            OAuthRefresh.expires_at > now).limit(1)).first()
+        if alive is None and _waiting_code(db, g) is None:
+            disconnect_app(db, owner_id, g.id)
+            n += 1
+    return n
+
+
+def _waiting_code(db: Session, g: OAuthGrant) -> str | None:
+    """A code the member just approved and the app has not exchanged yet."""
+    return db.execute(select(OAuthRequest.id).where(
+        OAuthRequest.owner_id == g.owner_id, OAuthRequest.client_id == g.client_id, OAuthRequest.status == "approved",
+        OAuthRequest.expires_at > utcnow()).limit(1)).scalar_one_or_none()
 
 
 def current_grant(db: Session, grant_id: str | None, owner_id: str, client_id: str, agent_id: str,

@@ -35,7 +35,7 @@ def _register(client, user, **kw):
 def dm_say(db, user, cid, text, mid="dm1"):
     events.publish(db, "chat.message", {"message_id": mid, "user_id": user.id, "group_id": None, "channel_id": None,
                                          "conversation_id": cid, "is_dm": True, "topic": None, "text": text})
-    db.flush()
+    db.commit()  # deliveries and answers leave after the commit
 
 
 def test_open_dm_is_idempotent_and_contains_member_bot_only(client, db, world, chat):
@@ -140,5 +140,5 @@ def test_engine_mention_reaches_group_bot(client, db, world, chat, hook):
     db.expire_all()
     events.publish(db, "chat.message", {"message_id": "m9", "user_id": w.b.id, "channel_id": w.g.zulip_channel_id,
                                          "topic": "chat", "text": "@**Helper** help me"})
-    db.flush()
+    db.commit()
     assert len(hook.sent) == 1 and json.loads(hook.sent[0][1])["command"] == "help"

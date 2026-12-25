@@ -1,12 +1,12 @@
 """Functions other modules may call. Import lazily: `from agora.modules.agents import api as agents_api`."""
 from __future__ import annotations
 
-from sqlalchemy import select
+from datetime import datetime
+
 from sqlalchemy.orm import Session
 
-from . import assistant
+from . import assistant, lifecycle
 from . import runtime as rt
-from .models import Agent, AgentMemory, AgentSettings, Approval, AuditLog, Prescreen, Usage
 
 
 def ai_visible_messages(db: Session, group, msgs: list[dict]) -> list[dict]:
@@ -31,7 +31,10 @@ def ask_llm(db: Session | None, owner_id: str | None, purpose: str, system: str,
     (wrap it with `wrap_untrusted`). The standing safety rules are prepended to `system` for you.
     With neither `owner_id` nor `group_id` the call is charged to the system budget. `confidential=True` marks
     sealed or unpublished member material: refused unless the provider is confirmed zero-retention.
-    Raises HTTP 429 when a budget or rate limit is exhausted, 503 when the operator paused agents.
+    Raises HTTP 429 when a budget or rate limit is exhausted, 503 when the operator paused agents, and
+    `failures.AIUnavailable` (503, or 422 when the model declined) when the provider gave no usable answer: it is an
+    HTTPException whose `detail` is a plain sentence, so a route may simply let it through.
+    `max_tokens` is the length of the answer; room for the model's own thinking is added by the gateway.
     `db=None` is only for callers handed no session (see `gateway.complete`). `standing_rules=False` skips the
     agent rules (for plain model answers that are not an agent speaking, e.g. Field Verdict benchmark answers).
     """
@@ -51,24 +54,17 @@ def ai_opted_in(db: Session, user_id: str) -> bool:
 
 
 def export_user_data(db: Session, user_id: str) -> dict:
-    s = db.execute(select(AgentSettings).where(AgentSettings.user_id == user_id)).scalar_one_or_none()
-    agents = list(db.execute(select(Agent).where(Agent.owner_user_id == user_id)).scalars().all())
-    agent_ids = [a.id for a in agents]
-    mem = list(db.execute(select(AgentMemory).where(AgentMemory.agent_id.in_(agent_ids))).scalars().all()) if agent_ids else []
-    appr = db.execute(select(Approval).where(Approval.owner_id == user_id)).scalars().all()
-    ps = db.execute(select(Prescreen).where((Prescreen.user_a == user_id) | (Prescreen.user_b == user_id))).scalars().all()
-    usage = db.execute(select(Usage).where(Usage.owner_id == user_id)).scalars().all()
-    audit = db.execute(select(AuditLog).where((AuditLog.owner_id == user_id) | (AuditLog.actor_id == user_id))).scalars().all()
-    return {
-        "settings": {"ai_opt_in": s.ai_opt_in, "allow_prescreen": s.allow_prescreen, "allow_rooms": s.allow_rooms,
-                     "shareable_fields": s.shareable_fields, "tiers": s.tiers} if s else None,
-        "agents": [{"id": a.id, "kind": a.kind, "name": a.name, "enabled": a.enabled} for a in agents],
-        "memory": [{"agent_id": m.agent_id, "scope": m.scope, "summary": m.summary, "recent": m.recent} for m in mem],
-        "approvals": [{"id": a.id, "action": a.action, "status": a.status, "payload": a.payload} for a in appr],
-        "prescreens": [{"id": p.id, "with": p.user_b if p.user_a == user_id else p.user_a,
-                        "report": p.report_a if p.user_a == user_id else p.report_b} for p in ps],
-        "usage": [{"purpose": u.purpose, "model": u.model, "tokens": u.input_tokens + u.output_tokens,
-                   "cost_usd": u.cost_usd, "at": u.created_at.isoformat() if u.created_at else None} for u in usage],
-        "audit": [{"action": a.action, "agent_id": a.agent_id, "at": a.created_at.isoformat() if a.created_at else None}
-                  for a in audit],
-    }
+    return lifecycle.export_user_data(db, user_id)
+
+
+def audit_summary(db: Session, group_id: str) -> list[dict]:
+    """What AI agents did in a group (metadata only): [{agent_id, agent_name, actions, count, first_at, last_at}]."""
+    return lifecycle.audit_summary(db, group_id)
+
+
+def purge_expired(db: Session, now: datetime | None = None) -> dict[str, int]:
+    """Retention job; also runs while the module is off."""
+    return lifecycle.purge_expired(db, now)
+
+
+PERIODIC_JOBS = [("agents.purge_expired", purge_expired, 86400)]

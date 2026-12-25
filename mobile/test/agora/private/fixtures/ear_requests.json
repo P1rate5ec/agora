@@ -1,0 +1,16 @@
+[
+ {
+  "asked_on": "2026-12-25",
+  "can_ask_again": false,
+  "conversation_id": null,
+  "crisis": "If you are in danger or thinking about harming yourself, contact your local emergency services now. A fellow researcher here cannot act for you in an emergency.",
+  "erased_on": null,
+  "framing": "This is personal advice from a fellow researcher, not legal, medical, HR or union counsel. Advisers are volunteers with no detectable ties to the people you named, but they are not professionals and cannot act for you. Avoid names and details that would identify anyone.",
+  "id": "7e5a43b594ac4692bc0a458f5ce902d3",
+  "search_until": "2027-01-04",
+  "shows_pen_name": false,
+  "situation": "My supervisor wants to move me off my first-author paper and give it to a new postdoc.",
+  "status": "matching",
+  "topics": "authorship disputes and supervisor conflict"
+ }
+]

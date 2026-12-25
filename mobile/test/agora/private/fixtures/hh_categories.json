@@ -1,0 +1,22 @@
+{
+ "categories": {
+  "ai_output_selection": "Selection or rejection of AI outputs",
+  "conception": "Conception of the problem or idea",
+  "correction": "Correction of an AI agent",
+  "experimental_design": "Experimental or study design",
+  "interpretation": "Interpretation of results",
+  "key_decision": "Key decision",
+  "writing_editing": "Writing and editing"
+ },
+ "evidence_types": [
+  "ledger",
+  "seal",
+  "vault",
+  "chat",
+  "ipregistry",
+  "agents_audit",
+  "file",
+  "other"
+ ],
+ "statement": "This record collects what members declared about human and AI contributions, with references to timestamps and ledger entries. It is evidence only. It is not legal advice, not a patent, and not an official copyright registration. Inventorship and authorship are legal or editorial determinations made by a patent attorney, a court or a journal, not by Agora. It cannot override the rights of a university, employer or funder. It may be disclosed in legal proceedings."
+}

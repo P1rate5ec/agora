@@ -1,5 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'ai/approvals_screen.dart';
+import 'ai/connected_ai_screen.dart';
+import 'ai/my_ai_screen.dart';
+import 'ai/room_screen.dart';
+import 'ai/rooms_screen.dart';
+import 'ai/skill_screen.dart';
+import 'ai/skills_screen.dart';
 import 'api/agora_models.dart';
 import 'features/cold_read.dart';
 import 'features/cold_read_mine.dart';
@@ -16,6 +23,7 @@ import 'features/second_opinion.dart';
 import 'features/second_opinion_detail.dart';
 import 'features/vault_screen.dart';
 import 'features/assists_screen.dart';
+import 'features/private/links.dart';
 import 'notifications_merge.dart' show notificationSource;
 import 'push/push.dart' show AgoraTab;
 import 'screens/group_requests.dart';
@@ -27,6 +35,7 @@ import 'screens/safety.dart';
 import 'screens/safety_people.dart' show FilteredRequestsScreen;
 import 'screens/security.dart';
 import 'screens/support.dart';
+import 'securemsg/ui/home.dart';
 import 'services.dart';
 import 'vault/screens/recovery.dart' show VaultRecoveryPage;
 import 'widgets/loader.dart' show showAgoraSnack;
@@ -63,9 +72,24 @@ AppLink? linkFor(AgoraNotification n) {
   }
   final tool = _toolLink(n.kind, d);
   if (tool != null) return tool;
+  final private = privateScreen(n.kind, d);
+  if (private != null) return AppLink(screen: private);
   final group = _id(d['group_id']);
   final prefix = n.kind.split('.').first;
   switch (n.kind) {
+    // AI: the same places as on the web; each screen says so if its feature is off.
+    case 'agents.approval' || 'byoagent.draft_failed':
+      return AppLink(screen: () => const ApprovalsScreen());
+    case 'agents.brief' || 'agents.prescreen':
+      return AppLink(screen: () => MyAiScreen(briefId: _id(d['brief_id']), prescreenId: _id(d['prescreen_id'])));
+    case 'agents.room_invite':
+      return AppLink(screen: () => const RoomsScreen());
+    case 'agents.room_summary':
+      return AppLink(screen: () => group == null ? const RoomsScreen() : RoomScreen(roomId: group));
+    case 'byoagent.group_access_removed' || 'byoagent.prescreen':
+      return AppLink(screen: () => const ConnectedAiScreen());
+    case 'byoagent.group_access' || 'bots.installed' || 'bots.removed' when group != null:
+      return AppLink(screen: () => GroupDetailScreen(groupId: group));
     case 'group_invite': // Not a member yet: the invitation is on the Groups screen.
       return AppLink(screen: () => const GroupsScreen());
     case 'group_join_request' when group != null:
@@ -80,6 +104,10 @@ AppLink? linkFor(AgoraNotification n) {
   switch (prefix) {
     case 'assist':
       return AppLink(screen: () => const AssistsScreen());
+    case 'signedskills':
+      final version = RegExp(r'^/signed-skills/([^/?#]+)$').firstMatch('${d['link']}')?.group(1);
+      return AppLink(screen: () => version == null ? const SignedSkillsScreen(initialTab: 1)
+        : SkillScreen(versionId: version));
     case 'questions':
       final q = _id(d['question_id']);
       return q == null ? const AppLink(tab: AgoraTab.questions)
@@ -90,6 +118,8 @@ AppLink? linkFor(AgoraNotification n) {
       return AppLink(screen: () => const SupportScreen());
     case 'security':
       return AppLink(screen: () => const SecurityScreen());
+    case 'securemsg': // Says only that something waits; what it is, is decided there.
+      return AppLink(screen: () => const SecureMessagesScreen());
     case 'moderation':
       return AppLink(screen: () => const SafetyScreen(initialTab: SafetyScreen.decisionsTab));
     case 'matching':

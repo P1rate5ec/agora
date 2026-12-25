@@ -14,11 +14,11 @@ import { buildBody } from "@/lib/api/tools";
 import { findOperation, queryNames, validate, type OpenApi, type Operation, type Schema } from "./openapiCheck";
 import { http, setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
-import { mockSecureServer, resetSecuremsg } from "@/lib/api/mock/securemsg";
+import { mockSecureServer, resetSecuremsg, setSecuremsgPeople } from "@/lib/api/mock/securemsg";
 import { surveys } from "@/lib/api/surveys";
 import { securemsg } from "@/lib/api/securemsg";
 import { SecureDevice } from "@/lib/securemsg/client";
-import { memoryStore } from "@/lib/securemsg/localStore";
+import { setKdfCostForTests } from "@/lib/securemsg/kdf";
 
 const spec = api as unknown as OpenApi;
 // Placeholders the backend replay test (services/tests/webcontract) swaps for real rows: $group = a group the
@@ -500,27 +500,52 @@ describe("dedicated screens match the API", () => {
     expect(Object.keys(concrete("POST", "/publishing/manuscripts/x/figures")!.requestBody!.content)).toContain("multipart/form-data");
   });
 
-  it("secure messages: device setup, send, fetch, ack, rotate and revoke (both suites)", async () => {
+  it("secure messages: devices, groups, messages, history and reports", async () => {
     setMockMode(true);
     resetMock();
+    setSecuremsgPeople({ names: (u) => u, people: () => null }); // everyone here may write to everyone
     resetSecuremsg({ pq: true });
-    const lin = await SecureDevice.create({ api: mockSecureServer().apiFor("u_lin"), store: memoryStore(), userId: "u_lin", mode: "agora-e2e/v1", passphrase: "lin passphrase 123", iterations: 1000 });
+    setKdfCostForTests({ m: 32, t: 1, p: 1 });
+    const server = mockSecureServer();
+    server.setWaitHours(0);
+    const make = (userId: string, client = server.apiFor(userId)) =>
+      SecureDevice.create({ api: client, userId, mode: "agora-e2e/v1", passphrase: "a long passphrase 123", name: "Laptop" });
+    const lin = await make("u_lin");
+    await make("u_mika");
     check(await record(async () => {
       await securemsg.config();
-      const me = await SecureDevice.create({ api: securemsg, store: memoryStore(), userId: "u_ada", mode: "agora-e2e/v1", passphrase: "ada passphrase 456", iterations: 1000 });
-      const conv = await me.startConversation(["u_lin"]);
-      await me.send(conv.conv, "hello", 3600);
-      await lin.send((await lin.startConversation(["u_ada"])).conv, "hi");
+      const me = await make("u_ada", securemsg);
+      await me.people("lin");
+      const { thread } = await me.openDirect({ user_id: "u_lin", display_name: "Lin" });
+      await me.send(thread, "hello", { ttl: 3600 });
+      await lin.sync();
+      await lin.send("d:u_ada", "hi");
       await me.sync();
-      await me.contactKeys("u_lin");
+      await me.report("u_lin", "spam", "a note", (await me.messages(thread)).items.slice(-1));
+      const g = await me.startGroup(["u_lin", "u_mika"], "Reading");
+      await lin.joinGroup((await lin.groups())[0]!);
+      await me.sync();
+      await me.send(g.thread, "hello all", { skipMissing: true });
+      await me.changeMember(g.thread, "remove", "u_mika");
+      await me.changeMember(g.thread, "invite", "u_mika");
+      await me.leaveGroup(g.thread);
+      await me.declineGroup(g.conv).catch(() => undefined);
       await me.rotateIfDue(Date.now() + 8 * 86400_000);
-      await securemsg.myDevices();
-      // OpenPGP bodies exactly as client.ts builds them (openpgp.js cannot load in jsdom).
-      const pgpKey = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxjM=\n-----END PGP PUBLIC KEY BLOCK-----";
-      const dev = await securemsg.register({ suite: "openpgp", openpgp_key: pgpKey });
-      await securemsg.send({ mode: "openpgp", header: { v: 1, suite: "openpgp", conv: conv.conv, msg: "m".repeat(22) }, nonce: "",
-        ciphertext: "-----BEGIN PGP MESSAGE-----\n\nwV4=\n-----END PGP MESSAGE-----", deliveries: [{ device_id: dev.device_id }], expires_in_seconds: 3600 });
-      await securemsg.revoke(dev.device_id);
+      await me.rename(me.deviceId, "Desk");
+      await me.myDevices();
+      await me.revoke(me.deviceId);
+      // Bodies the standard suite and the approval screens send, as enroll.ts and wire.ts build them (openpgp.js cannot
+      // load in jsdom, so the mock refuses them; only the shape is looked at here).
+      const quiet = (p: Promise<unknown>) => p.catch(() => undefined);
+      const proof = "-----BEGIN PGP SIGNATURE-----\n\nwV4=\n-----END PGP SIGNATURE-----";
+      const key = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\nxjM=\n-----END PGP PUBLIC KEY BLOCK-----";
+      await quiet(securemsg.register({ suite: "openpgp", openpgp_key: key, name: "Phone", challenge_id: "c1", proof }));
+      await quiet(securemsg.renewKey("dev_x", key));
+      await quiet(securemsg.approve({ device_id: "dev_x", approver_device_id: "dev_y", challenge_id: "c1", proof }));
+      await quiet(securemsg.recover({ device_id: "dev_x", challenge_id: "c1", proof }));
+      await quiet(securemsg.finishRecovery("dev_x"));
+      await quiet(securemsg.send({ mode: "openpgp", header: { v: 2, suite: "openpgp", conv: "c".repeat(22), msg: "m".repeat(22) }, nonce: "",
+        ciphertext: "-----BEGIN PGP MESSAGE-----\n\nwV4=\n-----END PGP MESSAGE-----", sender_device_id: "dev_x", deliveries: [{ device_id: "dev_y" }], expires_in_seconds: 3600 }));
     }));
   }, 30_000);
 

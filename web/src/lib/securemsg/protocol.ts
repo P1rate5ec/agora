@@ -15,7 +15,7 @@ import { hkdf } from "@noble/hashes/hkdf.js";
 import { sha256, sha512 } from "@noble/hashes/sha2.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { ml_kem768_x25519 as xwing } from "@noble/post-quantum/hybrid.js";
-import { E2EError, b64d, b64e } from "./base";
+import { E2EError, b64d, b64e, canonicalText, type Bytes } from "./base";
 
 export const SUITE = "agora-e2e/v1";
 export const PAD_BUCKETS = [256, 1024, 4096, 16384, 65536, 262144];
@@ -24,7 +24,6 @@ const dec = new TextDecoder("utf-8", { fatal: true });
 
 export { E2EError, b64d, b64e };
 
-type Bytes = Uint8Array<ArrayBuffer>;
 export interface HybridSig { ed25519: string; mldsa65: string }
 export interface Bundle {
   suite: string;
@@ -33,7 +32,7 @@ export interface Bundle {
   prekey: { id: string; pk: string; sig: HybridSig };
 }
 export interface WrappedKey { prekey: string; kem_ct: string; nonce: string; ct: string }
-export interface Header { v: 1; suite: string; conv: string; msg: string }
+export interface Header { v: 1 | 2; suite: string; conv: string; msg: string }
 export interface Outgoing {
   mode: string;
   header: Header;
@@ -69,16 +68,7 @@ function urlsafe(b: Uint8Array): string {
 
 /** Same bytes as Python json.dumps(sort_keys=True, separators=(",", ":"), ensure_ascii=False). */
 export function canonical(v: unknown): Bytes {
-  const walk = (x: unknown): unknown => {
-    if (Array.isArray(x)) return x.map(walk);
-    if (x && typeof x === "object") {
-      const o: Record<string, unknown> = {};
-      for (const k of Object.keys(x as object).sort()) o[k] = walk((x as Record<string, unknown>)[k]);
-      return o;
-    }
-    return x;
-  };
-  return enc.encode(JSON.stringify(walk(v)));
+  return enc.encode(canonicalText(v)) as Bytes;
 }
 
 async function aesKey(raw: Uint8Array): Promise<CryptoKey> {
@@ -100,6 +90,10 @@ const sigMsg = (aad: Uint8Array, inner: Inner) => cat(enc.encode("agora-e2e/v1|m
 function hybridSign(st: DeviceState, msg: Uint8Array): HybridSig {
   const pq = ml_dsa65.keygen(b64d(st.pq_seed));
   return { ed25519: b64e(ed25519.sign(msg, b64d(st.ed_seed))), mldsa65: b64e(ml_dsa65.sign(msg, pq.secretKey)) };
+}
+/** Both signatures over a short text (device proofs). */
+export function signText(st: DeviceState, text: string): HybridSig {
+  return hybridSign(st, enc.encode(text));
 }
 export function hybridVerify(edPub: string, pqPub: string, msg: Uint8Array, sig: HybridSig): boolean {
   try {
@@ -163,9 +157,9 @@ export function unpad(data: Uint8Array): Bytes {
 }
 
 export async function encryptMessage(
-  sender: DeviceState, convId: string, body: string, recipients: Record<string, Bundle>, sent: number,
+  sender: DeviceState, convId: string, body: string, recipients: Record<string, Bundle>, sent: number, msgId?: string,
 ): Promise<Outgoing> {
-  const header: Header = { v: 1, suite: SUITE, conv: convId, msg: urlsafe(rand(16)) };
+  const header: Header = { v: 1, suite: SUITE, conv: convId, msg: msgId ?? urlsafe(rand(16)) };
   const aad = canonical(header);
   const inner: Inner = { from_user: sender.user_id, from_device: sender.device_id, sent: Math.floor(sent), body, recipients: Object.keys(recipients).sort() };
   const signed = { ...inner, sig: hybridSign(sender, sigMsg(aad, inner)) };

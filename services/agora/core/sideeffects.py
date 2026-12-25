@@ -351,6 +351,15 @@ def _on_commit(session: Session) -> None:
         _run_after_commit(session, ids)
 
 
+def commit_first(db: Session) -> None:
+    """Commit now, and leave this request's side effects for the next commit (the one after the answer), so a member
+    never waits for a chat server or a bot. A crash in between loses nothing: the rows are saved, the worker runs them."""
+    ids = db.info.pop(_PENDING, None)
+    db.commit()
+    if ids:
+        db.info[_PENDING] = ids
+
+
 @sa_event.listens_for(Session, "after_soft_rollback")
 def _on_rollback(session: Session, previous_transaction: Any) -> None:
     # Outermost rollback only: `after_rollback` also fires for a rolled-back SAVEPOINT (a failed event handler or

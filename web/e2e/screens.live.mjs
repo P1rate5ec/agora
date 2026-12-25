@@ -118,10 +118,10 @@ async function choose(page, combo, value) {
 async function setUpDevice(m, pass) {
   const { page } = m;
   await page.goto(`${WEB}/secure`);
-  await page.getByLabel(/Passphrase \(at least/).fill(pass);
+  await page.getByLabel(/^Passphrase \(at least/).fill(pass);
   await page.getByLabel("Passphrase again").fill(pass);
   await page.getByRole("button", { name: /Create keys/ }).click();
-  await page.getByText(/Device unlocked/).waitFor({ timeout: 60000 });
+  await page.getByRole("button", { name: "New conversation" }).waitFor({ timeout: 60000 });
 }
 
 const browser = await chromium.launch({ args: ["--disable-dev-shm-usage"] });
@@ -158,8 +158,9 @@ await gated("securemsg", "secure: both set up a device in the browser; only publ
 
 await gated("securemsg", "secure: ada sends a disappearing message; the mailbox holds only a PGP MESSAGE", async () => {
   const { page } = ada;
-  await page.getByLabel(new RegExp(`${BEA_U} ${RUN}`)).check();
-  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "New conversation" }).click();
+  await page.getByRole("checkbox", { name: new RegExp(`${BEA_U} ${RUN}`) }).check();
+  await page.getByRole("button", { name: "Open conversation" }).click();
   const thread = page.getByRole("region", { name: /Conversation with/ });
   await thread.getByLabel("Message", { exact: true }).fill(`soil samples arrive Tuesday ${RUN}`);
   await choose(page, thread.getByLabel("Disappear after"), "3600");
@@ -179,15 +180,17 @@ await gated("securemsg", "secure: bea decrypts it, sees the expiry, and both see
   await page.getByRole("button", { name: new RegExp(`${ADA_U} ${RUN}`) }).click();
   const thread = page.getByRole("region", { name: /Conversation with/ });
   await thread.getByText(`soil samples arrive Tuesday ${RUN}`).waitFor({ timeout: 20000 });
-  await thread.getByText(/disappears in/).first().waitFor();
-  await thread.getByRole("button", { name: "Verify" }).click();
-  const beaNum = await thread.getByLabel("Safety number").textContent();
+  await thread.getByText(/Disappears in/).first().waitFor();
+  await thread.getByRole("button", { name: "Conversation details" }).click();
+  const beaNum = await page.getByLabel("Safety number").textContent();
   const at = ada.page.getByRole("region", { name: /Conversation with/ });
-  await at.getByRole("button", { name: "Verify" }).click();
-  const adaNum = await at.getByLabel("Safety number").textContent();
+  await at.getByRole("button", { name: "Conversation details" }).click();
+  const adaNum = await ada.page.getByLabel("Safety number").textContent();
+  await ada.page.keyboard.press("Escape");
   check(beaNum && beaNum.replace(/\s+/g, " ").trim() === adaNum?.replace(/\s+/g, " ").trim(), `numbers differ: ${beaNum} / ${adaNum}`);
-  await thread.getByRole("button", { name: /mark verified/ }).click();
-  await thread.getByText("verified", { exact: true }).waitFor();
+  await page.getByRole("button", { name: /mark verified/ }).click();
+  await page.keyboard.press("Escape");
+  await thread.getByText("Verified", { exact: true }).waitFor();
   await page.screenshot({ path: `${SHOTS}/secure-conversation.png`, fullPage: true });
 });
 
@@ -206,9 +209,9 @@ await gated("securemsg", "secure: bea replies; ada reads it; delivered items are
 await gated("securemsg", "secure: after reload the device unlocks with the passphrase and keeps the conversation", async () => {
   const { page } = ada;
   await page.reload();
-  await page.getByLabel("Passphrase").fill(`ada passphrase ${RUN}`);
+  await page.getByLabel("Passphrase", { exact: true }).fill(`ada passphrase ${RUN}`);
   await page.getByRole("button", { name: "Unlock" }).click();
-  await page.getByText(/Device unlocked/).waitFor({ timeout: 30000 });
+  await page.getByRole("button", { name: "New conversation" }).waitFor({ timeout: 30000 });
   await page.getByRole("button", { name: new RegExp(`${BEA_U} ${RUN}`) }).click();
   await page.getByRole("list", { name: "Messages" }).getByText(`great, thanks ${RUN}`).waitFor();
 });

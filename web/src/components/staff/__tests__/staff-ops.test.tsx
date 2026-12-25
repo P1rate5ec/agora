@@ -6,6 +6,7 @@ import { ApiError, setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import { resetFeatures, setMockFeatures } from "@/lib/api/mock/features";
 import { clearQueryCache } from "@/lib/queryCache";
+import { chooseOption } from "@/test/select";
 import { devSession, resetSessionStoreForTests, setSession } from "@/lib/auth/session";
 import { staffOps } from "@/lib/api/staffOps";
 import { staffEscrow, type EscrowDisputeRow } from "@/lib/api/staffEscrow";
@@ -184,11 +185,27 @@ describe("Feature queues", () => {
     expect(screen.queryByRole("region", { name: "Plan changes" })).toBeNull();
   });
 
-  it("warns that a new AI limit for all of Agora applies to everyone", async () => {
+  it("shows the limit over everything first, and says a change is for everyone", async () => {
     setMockFeatures({ agents: "ga" });
     const put = vi.spyOn(staffQueues, "setBudget");
     render(<FeatureQueues />);
-    await user.type(await screen.findByLabelText("Member id"), "u_lin");
+    expect(await screen.findByLabelText("Whose limits")).toHaveTextContent("Everything together");
+    expect(screen.queryByLabelText("Member name")).toBeNull();
+    await press("Show limits");
+    await press("Change limits");
+    expect(sheet()).toHaveTextContent("This is the most Agora can spend on AI, for every member and group together.");
+    await user.click(within(sheet()).getByRole("button", { name: "Save limits" }));
+    expect(put).toHaveBeenCalledWith("global", "all", { daily_tokens: 200000, monthly_tokens: 3000000, daily_usd: 2, monthly_usd: 30 });
+  });
+
+  it("changes the AI limit of one member found by name", async () => {
+    setMockFeatures({ agents: "ga" });
+    const put = vi.spyOn(staffQueues, "setBudget");
+    render(<FeatureQueues />);
+    await screen.findByLabelText("Whose limits");
+    await chooseOption(screen.getByLabelText("Whose limits"), "owner", user);
+    await user.type(await screen.findByLabelText("Member name"), "Lin");
+    await press("Choose Lin Haoran");
     await press("Show limits");
     await press("Change limits");
     const f = within(sheet()).getByLabelText("US$ a day");

@@ -38,7 +38,8 @@ exec-worker takes `DOCKER_HOST` pointing at a daemon or socket proxy a human pro
 | `AGORA_WORKSPACE_S3_*`, `AGORA_HEADSCALE_*`, `AGORA_MESH_*`, `AGORA_WORKSPACES_*` (incl. `_VULTR_API_KEY`) | api (transitional), worker (transitional), workspace-worker | workspace routes; `workspaces.tick` creates/destroys servers |
 | `AGORA_NEUTRALGROUND_*`, `AGORA_TA_*`, `AGORA_SCORE_*`, `AGORA_REFEREE_*`, `DOCKER_HOST` | exec-worker (api/worker only the provider selectors, transitional) | sealed rooms and analysis containers |
 | `AGORA_PUBLISHING_REAL`, `AGORA_ZENODO_*`, `AGORA_CROSSREF_*` | api, worker (transitional) | deposit routes, reminders |
-| `AGORA_SEAL_SERVER_KEY`, `AGORA_PASSPORT_*`, `AGORA_SKILL_SIGNING_KEY`, `AGORA_OUTSIDEEAR_KEY` | api (transitional) | signing happens in request handlers today |
+| `AGORA_SEAL_SERVER_KEY`, `AGORA_PASSPORT_*` | api (transitional) | signing happens in request handlers today |
+| `AGORA_SKILL_SIGNING_KEY` (with the public `AGORA_SKILL_PUBLIC_KEYS`), `AGORA_OUTSIDEEAR_KEY` | api, worker (`x-agora-bridges`, from `infra/.env`) | countersigning published skills; Outside Ear text at rest. Checked at start only while the feature is on (core/modulekeys.py) |
 | `AGORA_APNS_*`, `AGORA_FCM_SERVICE_ACCOUNT` | worker (not wired in compose yet) | push delivery via `notifications.process_outbox` |
 | `AGORA_FTLABS_*`, `AGORA_FLAG_*`, `AGORA_INTEGRATIONS_LIVE`, `AGORA_ROSETTA_SEARCH`, `AGORA_SEAL_TSA_URL`, `_OTS_CALENDARS`, `_TIMESTAMP_NETWORK` | api, worker | non-secret switches (`env/api.env`, `env/worker.env`) |
 

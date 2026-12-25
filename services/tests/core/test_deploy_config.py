@@ -67,6 +67,19 @@ def test_test_server_variables_reach_api_and_worker():
     assert not re.search(r"^AGORA_KEYCLOAK_WEBHOOK_", transitional, re.MULTILINE)
 
 
+def test_connect_your_ai_and_module_keys_reach_api_and_worker():
+    bridges = _service_env((INFRA / "docker-compose.yml").read_text(), "agora-bridges")
+    for name, default in (("AGORA_MCP_PUBLIC_URL", "${PUBLIC_SCHEME}://api.${DOMAIN}/mcp"),
+                          ("AGORA_OAUTH_ISSUER", "${PUBLIC_SCHEME}://api.${DOMAIN}"),
+                          ("AGORA_WEB_URL", "${PUBLIC_SCHEME}://app.${DOMAIN}"), ("AGORA_MCP_ALLOWED_ORIGINS", ""),
+                          ("AGORA_OUTSIDEEAR_KEY", ""), ("AGORA_SKILL_SIGNING_KEY", "")):
+        assert f"\n  {name}: ${{{name}:-{default}}}\n" in bridges + "\n", name
+    # one place to set the keys: infra/.env (`environment:` would win over these files)
+    for f in ("api", "worker"):
+        text = (INFRA / "env" / f"{f}-transitional.env.example").read_text()
+        assert not re.search(r"^AGORA_(OUTSIDEEAR|SKILL_SIGNING)_KEY=", text, re.MULTILINE), f
+
+
 def test_chat_provisioner_is_made_an_organization_owner():
     for script in (INFRA / "deploy" / "test-server" / "zulip-bootstrap.py", INFRA / "live-local" / "zulip" / "bootstrap.py"):
         if not script.exists() and "test-server" in script.parts:

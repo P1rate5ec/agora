@@ -23,8 +23,8 @@ def test_counter_settles_to_actual_usage(db, fake_llm):
     _call(db)
     _call(db)
     used = rt.usage_totals(db, "owner", "u1")["day"]["tokens"]
-    day = db.scalars(select(BudgetCounter).where(BudgetCounter.period.like("d:%"))).one()
-    month = db.scalars(select(BudgetCounter).where(BudgetCounter.period.like("m:%"))).one()
+    day = db.scalars(select(BudgetCounter).where(BudgetCounter.period.like("d:%"), BudgetCounter.scope_type == "owner")).one()
+    month = db.scalars(select(BudgetCounter).where(BudgetCounter.period.like("m:%"), BudgetCounter.scope_type == "owner")).one()
     assert used > 0 and day.tokens == used and month.tokens == used
 
 

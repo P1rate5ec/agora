@@ -73,24 +73,8 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "anomaly-drawer", label: "Anomaly Drawer", group: "Research tools", module: "anomaly",
-    description: "File the weird results you could not explain; get matched with others who saw the same thing.",
-    sections: [
-      {
-        title: "My anomalies", list: "/anomaly/entries", titleKeys: ["system", "observed"], metaKeys: ["method", "direction", "mode"],
-        create: { label: "File an anomaly", path: "/anomaly/entries", fields: [
-          { name: "system", label: "System", required: true },
-          { name: "method", label: "Method", required: true },
-          { name: "conditions", label: "Conditions", required: true },
-          { name: "expected", label: "Expected", required: true },
-          { name: "observed", label: "Observed", required: true, hint: "Fill at least 5 of the 7 descriptor fields, about 15 words in all." },
-          { name: "magnitude", label: "Magnitude" },
-          { name: "direction", label: "Direction" },
-          { name: "tags", label: "Tags (comma separated)", type: "list" },
-        ] },
-      },
-      { title: "Matches", component: "anomaly-matches" },
-    ],
+    slug: "anomaly-drawer", label: "Anomaly Drawer", group: "Research tools", module: "anomaly", custom: true,
+    description: "Keep the results you cannot explain. If someone else logs the same one, you can both choose to be introduced.", sections: [],
   },
   {
     slug: "grant-shelf", label: "Grant Shelf", group: "Research tools", module: "grantshelf", custom: true, flagged: true,
@@ -126,57 +110,15 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [],
   },
   {
-    slug: "over-my-shoulder", label: "Over My Shoulder", group: "Research tools", module: "overmyshoulder",
+    slug: "over-my-shoulder", label: "Over My Shoulder", group: "Research tools", module: "overmyshoulder", custom: true,
     description: "Stuck at the bench? Ask an on-call helper to look over your shoulder on a video call.",
-    sections: [
-      {
-        title: "My help requests", list: "/overmyshoulder/requests/mine", titleKeys: ["instrument", "problem"], metaKeys: ["state", "urgency"],
-        actions: [
-          { label: "Join video", method: "GET", path: "/overmyshoulder/requests/{id}/session", openUrl: "url", showIf: { key: "state", values: ["matched"] } },
-          { label: "Mark complete", path: "/overmyshoulder/requests/{id}/complete", body: {}, showIf: { key: "state", values: ["matched"] } },
-          { label: "Cancel", path: "/overmyshoulder/requests/{id}/cancel", body: {}, danger: true, showIf: { key: "state", values: ["dispatching", "matched", "unanswered"] } },
-        ],
-        create: { label: "Request help", path: "/overmyshoulder/requests", fields: [
-          { name: "instrument", label: "Instrument", required: true },
-          { name: "problem", label: "Problem", type: "textarea", required: true },
-          { name: "urgency", label: "Urgency", type: "select", options: ["normal", "high", "low"] },
-        ] },
-      },
-      { title: "Be a helper", create: { label: "Save helper profile", method: "PUT", path: "/overmyshoulder/helper", fields: [
-        { name: "skills_text", label: "What you can help with", type: "textarea" },
-        { name: "instruments", label: "Instruments (comma separated)", type: "list" },
-        { name: "languages", label: "Languages (comma separated)", type: "list", initial: "en" },
-      ] } },
-      { title: "Go on call", create: { label: "I'm on call", path: "/overmyshoulder/helper/on-call", fields: [{ name: "minutes", label: "For how many minutes", type: "number", required: true }] } },
-      {
-        title: "Pings for me", list: "/overmyshoulder/pings", titleKeys: ["instrument", "problem"], metaKeys: ["urgency", "ping_status"],
-        actions: [
-          { label: "Accept", path: "/overmyshoulder/requests/{id}/accept", body: {}, showIf: { key: "ping_status", values: ["pinged"] } },
-          { label: "Decline", path: "/overmyshoulder/requests/{id}/decline", body: {}, showIf: { key: "ping_status", values: ["pinged"] } },
-          { label: "Join video", method: "GET", path: "/overmyshoulder/requests/{id}/session", openUrl: "url", showIf: { key: "ping_status", values: ["accepted"] } },
-        ],
-      },
-    ],
+    notices: ["Do not show patient data or anything identifying a person on camera. This is peer help, not a certified service engineer."],
+    sections: [],
   },
   {
-    slug: "outside-ear", label: "Outside Ear", group: "Discover", module: "outsideear",
-    description: "Talk a hard situation through with an experienced adviser outside your institution.",
-    notices: ["Advisers are peers, not lawyers or counsellors. Not legal or medical advice; see the resources list for professional help."],
-    sections: [
-      { title: "Resources", list: "/outsideear/resources", titleKeys: ["name", "title"], metaKeys: ["region", "url"] },
-      { title: "Your pen name", list: "/profile/persona", single: true,
-        create: { label: "Set pen name", method: "PUT", path: "/profile/persona", fields: [
-          { name: "pen_name", label: "Pen name (advisers see this, never your name)", required: true, example: "Quiet Heron" },
-        ] } },
-      {
-        title: "My requests", list: "/outsideear/requests", titleKeys: ["situation"], metaKeys: ["status"],
-        create: { label: "Ask for an outside ear", path: "/outsideear/requests", fields: [
-          { name: "situation", label: "Situation (no names needed)", type: "textarea", required: true, hint: "20 to 4000 characters" },
-          { name: "topics", label: "Topics", required: true },
-        ] },
-      },
-      { title: "Offers", list: "/outsideear/offers", titleKeys: ["situation"], metaKeys: ["topics"] },
-    ],
+    slug: "outside-ear", label: "Outside Ear", group: "Discover", module: "outsideear", custom: true,
+    description: "Talk a hard situation through with a senior researcher outside your own circle, without your name.",
+    sections: [],
   },
   {
     slug: "references", label: "Two-Way References", group: "Trust and deals", module: "labrefs", flagged: true, custom: true,
@@ -201,12 +143,8 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "unfinished-business", label: "Unfinished Business", group: "Research tools", module: "handover",
-    description: "Hand over a stalled project to someone who will finish it, with credit agreed up front.",
-    sections: [
-      { title: "Exit interviews", list: "/handover/interviews", titleKeys: ["title"], metaKeys: ["status"] },
-      { title: "Projects on offer", list: "/handover/offers", titleKeys: ["title"], metaKeys: ["skills", "credit_offered"] },
-    ],
+    slug: "unfinished-business", label: "Unfinished Business", group: "Research tools", module: "handover", custom: true,
+    description: "Hand over a stalled project to someone who will finish it, with credit agreed up front.", sections: [],
   },
   {
     slug: "who-has-this-data", label: "Who Has This Data", group: "Research tools", module: "datafinder", custom: true,
@@ -248,12 +186,11 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [],
   },
   {
-    slug: "fine-tuning-labs", label: "Fine-tuning labs", group: "AI", module: "ftlabs",
-    description: "Labs that fine-tune models for groups, with milestones and an acceptance exam.",
-    notices: [SANDBOX],
+    slug: "fine-tuning-labs", label: "Fine-tuning labs", group: "AI", module: "ftlabs", custom: true,
+    description: "Experts adapt a language model to your group's own work, with your data and your permission.",
     sections: [
       { title: "Labs", list: "/ftlabs/labs", titleKeys: ["name"], metaKeys: ["field", "capacity"] },
-      { title: "My engagements", list: "/ftlabs/engagements", titleKeys: ["goal", "id"], metaKeys: ["status"] },
+      { title: "Our projects", list: "/ftlabs/engagements", titleKeys: ["goal"], metaKeys: ["lab_name", "status"] },
     ],
   },
   {
@@ -263,8 +200,8 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [{ title: "Signing keys", list: "/passport/keys", single: true }],
   },
   {
-    slug: "own-agent", label: "Bring your own agent", group: "AI", module: "byoagent",
-    description: "Connect an outside agent (MCP) with scoped, expiring tokens; it is labelled AI everywhere.",
+    slug: "own-agent", label: "AI access keys", group: "AI", module: "byoagent",
+    description: "Access keys for AI tools that cannot sign in. Each is limited, expires and is labelled AI everywhere.",
     sections: [
       { title: "My agents", list: "/byoagent/agents", titleKeys: ["name"], metaKeys: ["status"],
         create: { label: "Register an agent", path: "/byoagent/agents", fields: [{ name: "name", label: "Name", required: true }, { name: "description", label: "Description" }] } },
@@ -341,13 +278,10 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [{ title: "Run a check", create: { label: "Check", path: "/cleantitle/check", fields: [{ name: "item_id", label: "Item (IP registry title id)", required: true }, { name: "purpose", label: "Purpose", type: "select", options: ["research", "commercial", "redistribution"], required: true }, { name: "derivative", label: "Derivative work", type: "checkbox" }] } }],
   },
   {
-    slug: "human-hand", label: "Human Hand Record", group: "Trust and deals", module: "humanhand", flagged: true,
+    slug: "human-hand", label: "Human Hand Record", group: "Trust and deals", module: "humanhand", flagged: true, custom: true,
     description: "A record of which parts of a work were done by people and which by AI.",
-    sections: [
-      { title: "Categories", list: "/humanhand/categories", titleKeys: ["name", "key"], metaKeys: ["description"] },
-      { title: "My records", list: "/humanhand/records", titleKeys: ["title"], metaKeys: ["status", "item_id"],
-        create: { label: "New record", path: "/humanhand/records", fields: [{ name: "item_id", label: "Item id", required: true }, { name: "title", label: "Title", required: true }] } },
-    ],
+    // Dedicated pages (app/(app)/human-hand). This list only tells the menu whether the server has the feature on.
+    sections: [{ title: "Categories", list: "/humanhand/categories", titleKeys: ["name", "key"], metaKeys: ["description"] }],
   },
   {
     slug: "rulebooks", label: "Rulebooks", group: "Groups", module: "rulebooks", custom: true, flagged: true,

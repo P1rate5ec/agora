@@ -162,3 +162,10 @@ describe("wave 3 http details", () => {
     expect(f.mock.calls[1]![1].keepalive).toBeUndefined();
   });
 });
+
+describe("errorMessage for a rate limit", () => {
+  it("says what to do instead of showing the server's short code-like words", () => {
+    expect(errorMessage(429, "too many requests")).toBe("Too many tries. Wait a moment and try again.");
+    expect(errorMessage(429, "You can post 5 times an hour.")).toBe("You can post 5 times an hour.");
+  });
+});

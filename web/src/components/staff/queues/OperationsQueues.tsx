@@ -1,11 +1,13 @@
 "use client";
-// Staff queues that keep a feature running: payment messages, journals, labs, model comparisons, AI limits, servers for
+// Staff queues that keep a feature running: payment messages, journals, model comparisons, AI limits, servers for
 // workspaces, and jobs that can be started by hand. Mostly for admins; the server refuses everyone else.
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { staffQueues, STAFF_JOBS, runStaffJob, type BudgetScope, type BudgetView } from "@/lib/api/staffQueues";
 import { money } from "@/components/escrow/DealCard";
 import { timeAgo } from "@/components/ui";
+import { useApi } from "@/lib/useApi";
+import { canSearch, search } from "@/lib/api/search";
 import { SegmentedControl, Select } from "@/components/kit";
 import { StaffStepUp } from "@/components/StaffStepUp";
 import { Id, refusalOf, StaffAction, staffErrorText, StaffPanel, StaffRow, StaffRows, useStaffList, words } from "../staffKit";
@@ -58,27 +60,6 @@ export function JournalQueue() {
               </>}>
               {j.status !== "active" && j.activation_problems.length > 0 && <ul className="small" aria-label="Before it can open">{j.activation_problems.map((p) => <li key={p}>{p}</li>)}</ul>}
             </StaffRow>
-          ))}
-        </StaffRows>
-      )}
-    </StaffPanel>
-  );
-}
-
-export function LabQueue() {
-  const q = useStaffList(staffQueues.labs);
-  return (
-    <StaffPanel title="Fine-tuning labs" role="admin" state={q} isEmpty={(d) => d.length === 0} empty="No lab yet."
-      actions={<StaffAction label="New lab" title="Open a lab?" confirm="Open lab" effect={<p>Groups can ask this lab for help as soon as it exists. Add its experts next.</p>}
-        fields={[{ name: "name", label: "Name", required: true, maxLength: 160 }, { name: "field", label: "Field", required: true, maxLength: 80 }, { name: "capacity", label: "Projects at once", type: "number", min: 1, max: 50, initial: "3", required: true }]}
-        run={async (v) => { await staffQueues.createLab({ name: v.name!, field: v.field!, capacity: Math.round(Number(v.capacity)) }); return "The lab is open."; }} onDone={q.reload} />}>
-      {(d) => (
-        <StaffRows label="Fine-tuning labs">
-          {d.map((l) => (
-            <StaffRow key={l.id} label={l.name} title={<strong>{l.name}</strong>} meta={<>{l.field} · {l.staff.length} {l.staff.length === 1 ? "expert" : "experts"} · up to {l.capacity} projects</>}
-              actions={<StaffAction label="Add expert" name={`Add expert to ${l.name}`} title={`Add an expert to ${l.name}?`} confirm="Add" effect={<p>With the lab role on their account they can see and run the projects groups bring to this lab.</p>}
-                fields={[{ name: "user", label: "Member id", required: true, maxLength: 64 }, { name: "title", label: "Title", initial: "expert", required: true, maxLength: 80 }]}
-                run={async (v) => { await staffQueues.addLabStaff(l.id, v.user!, v.title!); return "Added."; }} onDone={q.reload} />} />
           ))}
         </StaffRows>
       )}
@@ -147,12 +128,36 @@ export function VerdictQueue() {
   );
 }
 
-const SCOPES = [{ value: "owner", label: "One member" }, { value: "group", label: "One group" }, { value: "system", label: "All of Agora" }];
+const SCOPES = [{ value: "global", label: "Everything together" }, { value: "owner", label: "One member" }, { value: "group", label: "One group" }, { value: "system", label: "Agora's own jobs" }];
+/** Scopes that are one thing, so nobody is picked. */
+const FIXED: Partial<Record<BudgetScope, string>> = { global: "all", system: "system" };
 const LIMITS = [["daily_tokens", "Tokens a day"], ["monthly_tokens", "Tokens a month"], ["daily_usd", "US$ a day"], ["monthly_usd", "US$ a month"]] as const;
 
+/** A member or group found by name (the search members use), so nobody handles ids. */
+function FindByName({ type, picked, onPick }: { type: "people" | "groups"; picked: { id: string; name: string } | null; onPick: (x: { id: string; name: string } | null) => void }) {
+  const [q, setQ] = useState("");
+  const found = useApi(async () => (canSearch(q) ? (await search.queryQuietly(q.trim(), type, 8)).results : []), [q.trim(), type]);
+  const label = type === "people" ? "Member name" : "Group name";
+  if (picked) {
+    return (
+      <p className="row small flush"><strong>{picked.name}</strong>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => onPick(null)}>Choose someone else</button></p>
+    );
+  }
+  return (
+    <div className="field">
+      <label htmlFor="bud-find">{label}</label>
+      <input id="bud-find" type="search" value={q} maxLength={80} autoComplete="off" onChange={(e) => setQ(e.target.value)} />
+      <ul className="row plain">
+        {(found.data ?? []).map((r) => <li key={r.id}><button type="button" className="btn btn-sm btn-ghost" onClick={() => onPick({ id: r.id, name: r.title })}>Choose {r.title}</button></li>)}
+      </ul>
+    </div>
+  );
+}
+
 export function BudgetTool() {
-  const [scope, setScope] = useState<BudgetScope>("owner");
-  const [id, setId] = useState("");
+  const [scope, setScope] = useState<BudgetScope>("global");
+  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
   const [seen, setSeen] = useState<{ scope: BudgetScope; id: string; view: BudgetView } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [stepUp, setStepUp] = useState(false);
@@ -170,12 +175,12 @@ export function BudgetTool() {
       setBusy(false);
     }
   }
-  const target = scope === "system" ? "system" : id.trim();
+  const target = FIXED[scope] ?? picked?.id ?? "";
   return (
-    <StaffPanel title="AI limits" role="admin" note="How much AI one member, one group or all of Agora may use. The lowest limit wins.">
+    <StaffPanel title="AI limits" role="admin" note="How much AI everything together, one member, one group or Agora's own jobs may use. Every limit that applies must have room. Admins are told when 80% of the limit for everything is used, and when it is reached.">
       <form className="stack" onSubmit={(e: FormEvent) => { e.preventDefault(); if (target) void look(scope, target); }}>
-        <div className="field"><label htmlFor="bud-scope">Whose limits</label><Select id="bud-scope" value={scope} options={SCOPES} onChange={(x) => { setScope(x as BudgetScope); setSeen(null); }} /></div>
-        {scope !== "system" && <div className="field"><label htmlFor="bud-id">{scope === "owner" ? "Member id" : "Group id"}</label><input id="bud-id" value={id} maxLength={64} autoComplete="off" onChange={(e) => { setId(e.target.value); setSeen(null); }} /></div>}
+        <div className="field"><label htmlFor="bud-scope">Whose limits</label><Select id="bud-scope" value={scope} options={SCOPES} onChange={(x) => { setScope(x as BudgetScope); setPicked(null); setSeen(null); }} /></div>
+        {!FIXED[scope] && <FindByName key={scope} type={scope === "owner" ? "people" : "groups"} picked={picked} onPick={(x) => { setPicked(x); setSeen(null); }} />}
         <div className="row"><button type="submit" className="btn btn-sm" disabled={!target || busy}>{busy ? "Loading…" : "Show limits"}</button></div>
       </form>
       {stepUp && <StaffStepUp />}
@@ -185,8 +190,8 @@ export function BudgetTool() {
           <ul className="plain">{LIMITS.map(([k, label]) => <li key={k} className="spread small"><span>{label}</span><strong>{seen.view.budget[k].toLocaleString("en")}</strong></li>)}</ul>
           <p className="small muted flush">Used: {seen.view.used.day.tokens.toLocaleString("en")} tokens (US${seen.view.used.day.usd.toFixed(2)}) today, {seen.view.used.month.tokens.toLocaleString("en")} (US${seen.view.used.month.usd.toFixed(2)}) this month.</p>
           <div className="row">
-            <StaffAction label="Change limits" title="Change these AI limits?" confirm="Save limits" danger={seen.scope === "system"}
-              effect={<p>{seen.scope === "system" ? "This applies to every member and group at once, and decides what Agora can spend on AI." : "This applies at once."} 0 stops AI use completely.</p>}
+            <StaffAction label="Change limits" title="Change these AI limits?" confirm="Save limits" danger={seen.scope === "global"}
+              effect={<p>{seen.scope === "global" ? "This is the most Agora can spend on AI, for every member and group together. It applies at once." : "This applies at once."} 0 stops AI use completely.</p>}
               fields={LIMITS.map(([k, label]) => ({ name: k, label, type: "number" as const, min: 0, required: true, initial: String(seen.view.budget[k]) }))}
               run={async (v) => {
                 await staffQueues.setBudget(seen.scope, seen.id, { daily_tokens: Math.round(Number(v.daily_tokens)), monthly_tokens: Math.round(Number(v.monthly_tokens)), daily_usd: Number(v.daily_usd), monthly_usd: Number(v.monthly_usd) });

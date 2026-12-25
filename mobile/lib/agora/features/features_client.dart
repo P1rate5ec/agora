@@ -15,17 +15,23 @@ import '../vault/vault_api.dart';
 
 // ---------------------------------------------------------------- models
 
-/// Over My Shoulder help request (`overmyshoulder/api.py request_view`).
+/// Over My Shoulder help request (`overmyshoulder/views.py detail_view`).
 class HelpRequest {
   const HelpRequest({required this.id, this.state = '', this.instrument = '', this.problem = '',
-    this.urgency = 'normal', this.youAreHelper = false, this.pingStatus, this.notices = const []});
+    this.urgency = 'normal', this.youAreHelper = false, this.pingStatus, this.notices = const [],
+    this.role = '', this.requesterId, this.helperId, this.requesterName, this.helperName, this.rated = false,
+    this.cameraAck = false, this.recordingConsent = false});
 
   factory HelpRequest.fromJson(Json j) => HelpRequest(
     id: str(j['id']), state: str(j['state']), instrument: str(j['instrument']),
     problem: str(j['problem']), urgency: str(j['urgency'], 'normal'),
     youAreHelper: boolean(j['you_are_helper']), pingStatus: strOrNull(j['ping_status']),
     notices: j['notices'] is List ? strList(j['notices'])
-      : [for (final v in obj(j['notices']).values) '$v']);
+      : [for (final v in obj(j['notices']).values) '$v'],
+    role: str(j['role']), requesterId: strOrNull(j['requester_id']), helperId: strOrNull(j['helper_id']),
+    requesterName: strOrNull(j['requester_name']), helperName: strOrNull(j['helper_name']),
+    rated: boolean(j['rated']), cameraAck: boolean(j['my_camera_ack']),
+    recordingConsent: boolean(j['my_recording_consent']));
 
   final String id;
   final String state;
@@ -35,6 +41,54 @@ class HelpRequest {
   final bool youAreHelper;
   final String? pingStatus;
   final List<String> notices;
+
+  /// `requester`, `helper` or `pinged`.
+  final String role;
+  final String? requesterId;
+  final String? helperId;
+  final String? requesterName;
+  final String? helperName;
+  final bool rated;
+  final bool cameraAck;
+  final bool recordingConsent;
+}
+
+/// My helper profile (`overmyshoulder/views.py helper_view`).
+class HelperProfile {
+  const HelperProfile({this.skills = '', this.languages = const ['en'], this.timezone = 'UTC',
+    this.windows = const [], this.active = true, this.onCall = false, this.onCallUntil, this.sessions = 0});
+
+  factory HelperProfile.fromJson(Json j) => HelperProfile(
+    skills: str(j['skills_text']).isNotEmpty ? str(j['skills_text'])
+      : strList(j['instruments']).map((t) => t.replaceAll('-', ' ')).join(', '),
+    languages: strList(j['languages']), timezone: str(j['timezone'], 'UTC'),
+    windows: j['windows'] is List ? [for (final w in j['windows'] as List) HelpHours.fromJson(obj(w))] : const [],
+    active: boolean(j['active']), onCall: boolean(j['on_call']), onCallUntil: strOrNull(j['on_call_until']),
+    sessions: j['sessions'] is int ? j['sessions'] as int : 0);
+
+  final String skills;
+  final List<String> languages;
+  final String timezone;
+  final List<HelpHours> windows;
+  final bool active;
+  final bool onCall;
+  final String? onCallUntil;
+  final int sessions;
+}
+
+/// Usual hours when a helper may be asked; days 0 is Monday, times "HH:MM" in the helper's time zone.
+class HelpHours {
+  const HelpHours({required this.days, required this.start, required this.end});
+
+  factory HelpHours.fromJson(Json j) => HelpHours(
+    days: j['days'] is List ? [for (final d in j['days'] as List) if (d is int) d] : const [],
+    start: str(j['start']), end: str(j['end']));
+
+  final List<int> days;
+  final String start;
+  final String end;
+
+  Json toJson() => {'days': days, 'start': start, 'end': end};
 }
 
 /// `GET /overmyshoulder/requests/{id}/session` (jitsi.py room_for).
@@ -116,14 +170,38 @@ class FeaturesClient {
   Future<void> setOnCall(int minutes) =>
     http.post('$_v/overmyshoulder/helper/on-call', body: {'minutes': minutes});
 
-  Future<VideoSession> acceptHelp(String id) async =>
-    VideoSession.fromJson(obj(obj(await http.post('$_v/overmyshoulder/requests/$id/accept'))['session']));
-
-  Future<void> declineHelp(String id) => http.post('$_v/overmyshoulder/requests/$id/decline');
+  /// The helper has read the on-camera notice; the call link is fetched separately with [helpSession].
+  Future<void> acceptHelp(String id) =>
+    http.post('$_v/overmyshoulder/requests/$id/accept', body: {'camera_notice': true});
 
   Future<VideoSession> helpSession(String id) async =>
     VideoSession.fromJson(obj(await http.get('$_v/overmyshoulder/requests/$id/session')));
 
+  Future<List<HelpRequest>> helpedRequests() async =>
+    [for (final r in objList(await http.get('$_v/overmyshoulder/helped'))) HelpRequest.fromJson(r)];
+  /// null when the member is not a helper.
+  Future<HelperProfile?> helperProfile() async {
+    try {
+      return HelperProfile.fromJson(obj(await http.get('$_v/overmyshoulder/helper')));
+    } on AgoraApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+  Future<void> saveHelper(HelperProfile p) => http.put('$_v/overmyshoulder/helper', body: {
+    'skills_text': p.skills, 'languages': p.languages, 'timezone': p.timezone,
+    'windows': [for (final w in p.windows) w.toJson()], 'active': p.active});
+  Future<void> removeHelper() => http.delete('$_v/overmyshoulder/helper');
+  /// `decline`, `leave`, `camera-notice`, `complete`, `no-show` or `cancel`.
+  Future<void> helpAction(String id, String action) => http.post('$_v/overmyshoulder/requests/$id/$action');
+  Future<void> helpRecording(String id, bool consent) =>
+    http.post('$_v/overmyshoulder/requests/$id/recording-consent', body: {'consent': consent});
+  /// Returns the thank-you outcome: `sent`, `unavailable`, `failed` or null.
+  Future<String?> rateHelp(String id, {required int stars, bool thank = false}) async =>
+    strOrNull(obj(await http.post('$_v/overmyshoulder/requests/$id/rate',
+      body: {'stars': stars, 'give_assist': thank}))['thanks']);
+  Future<void> reportHelp(String id, String reason, String details) =>
+    http.post('$_v/overmyshoulder/requests/$id/report', body: {'reason': reason, 'details': details});
   // Collision of the Week
   Future<Collision> collision() async =>
     Collision.fromJson(obj(await http.get('$_v/matching/collision/current')));
