@@ -77,7 +77,7 @@ def add_export(db: Session, s: GroundSession, requested_by: str, name: str, sha:
 
 def ask_for_signatures(db: Session, s: GroundSession, data: dict) -> None:
     notify_admins(db, sides(s), "neutralground.export_requested",
-                  "An export from Neutral Ground needs your signature", data)
+                  "A result from Neutral Ground needs your signature", data)
 
 
 def _pending(db: Session, export_id: str, user_id: str) -> tuple[ExportRequest, GroundSession, str]:
@@ -118,7 +118,7 @@ def decline_export(db: Session, export_id: str, user_id: str) -> ExportRequest:
     e, s, side = _pending(db, export_id, user_id)
     e.status = "declined"
     audit(db, s.id, user_id, "export_declined", {"export_id": e.id, "group_id": side}, side)
-    notify_admins(db, sides(s), "neutralground.export_declined", "An export from Neutral Ground was declined",
+    notify_admins(db, sides(s), "neutralground.export_declined", "A result from Neutral Ground was declined",
                   {"session_id": s.id, "export_id": e.id}, skip={user_id})
     return e
 

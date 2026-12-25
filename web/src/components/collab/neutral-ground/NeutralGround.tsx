@@ -91,7 +91,7 @@ function RoomCard({ room: r }: { room: Room }) {
       </div>
       {r.purpose && <p className="small" style={{ overflowWrap: "anywhere" }}>{r.purpose.length > 160 ? `${r.purpose.slice(0, 160)}…` : r.purpose}</p>}
       {r.waiting_for_me.map((w) => <p key={w}><strong>{NEED[w]}</strong></p>)}
-      {r.status === "open" && r.expires_at && <p className="small muted">Wiped on {formatDay(r.expires_at)}</p>}
+      {r.status === "open" && r.expires_at && <p className="small muted">Will be wiped on {formatDay(r.expires_at)}</p>}
     </li>
   );
 }

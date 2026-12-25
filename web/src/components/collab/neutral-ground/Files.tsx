@@ -42,7 +42,7 @@ export function Files({ room, runs, reload }: { room: Room; runs: Run[]; reload:
       <Problem text={error} />
       <div>
         <h3>From {them?.name ?? "the other group"}</h3>
-        <p className="muted">{n === 0 ? "Nothing yet." : `${n} ${n === 1 ? "file" : "files"} in the room.`} You never see what is in them.
+        <p className="muted">{n === 0 ? "Nothing yet." : `${n} ${n === 1 ? "file" : "files"} ${room.status === "open" ? "in the room" : "brought, deleted with the room"}.`} You never see what is in them.
           {(room.other_names?.length ?? 0) > 0 && <> Names it chose to show: <strong>{room.other_names!.join(", ")}</strong>.</>}</p>
       </div>
     </Part>

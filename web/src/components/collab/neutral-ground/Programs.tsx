@@ -66,7 +66,7 @@ function RunCard({ room, run: r, busy, onApprove, onDecline, onAgain }: {
         <StatusTag status={r.status} label={RUN_WORD[r.status]} />
       </div>
       <p className="small muted">
-        {r.proposed_by_group && <>Proposed by {room.my_group_ids.includes(r.proposed_by_group) ? "your group" : sideName(room, r.proposed_by_group)} </>}
+        {r.proposed_by_group && <>Proposed by {room.my_group_ids.includes(r.proposed_by_group) ? "your group" : sideName(room, r.proposed_by_group)}{r.created_at ? ", " : ""}</>}
         {r.created_at && <When at={r.created_at} />}
         {r.duration_ms !== null && <> · ran for up to {seconds(r.duration_ms)}</>}
       </p>

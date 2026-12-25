@@ -93,7 +93,7 @@ function GroupPick({ value, onChange, mineIds }: { value: string; onChange: (v: 
         : list.map((g) => (
           <label key={g.id} className="check" style={{ minHeight: 44 }}>
             <input type="radio" name="ng-other" value={g.id} checked={value === g.id} onChange={() => onChange(g.id)} />
-            <span><strong>{g.name}</strong><br /><span className="small muted">{g.member_count} members{g.description ? ` · ${g.description}` : ""}</span></span>
+            <span><strong>{g.name}</strong><br /><span className="small muted">{g.member_count} {g.member_count === 1 ? "member" : "members"}{g.description ? ` · ${g.description}` : ""}</span></span>
           </label>
         ))}
     </fieldset>

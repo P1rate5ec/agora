@@ -89,7 +89,7 @@ def open_session(db: Session, group_a_id: str, group_b_id: str, opened_by: str, 
                                             "run_approval": run_approval}, group_a_id)
     events.publish(db, "neutralground.proposed", {"session_id": s.id, "group_a_id": group_a_id,
                                                   "group_b_id": group_b_id or None})
-    title = "A group proposes a Neutral Ground session"
+    title = "A group proposes a Neutral Ground room"
     if invite_user_id:
         notify(db, invite_user_id, "neutralground.proposed", title, "",
                {"session_id": s.id, **room_link(s.id)})

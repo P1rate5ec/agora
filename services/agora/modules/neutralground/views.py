@@ -51,9 +51,9 @@ def _signed(given: dict | None) -> list[str]:
     return sorted((given or {}).keys())
 
 
-def export_view(e: ExportRequest, labels: dict[str, dict], viewer_id: str | None = None) -> dict:
+def export_view(e: ExportRequest, labels: dict[str, dict], viewer_id: str | None = None, room_open: bool = True) -> dict:
     """`viewer_id`: a member is looking, so who asked is only told when it was that member (the other group's people
-    are not listed anywhere)."""
+    are not listed anywhere). `room_open`: a wiped room holds no results any more."""
     out = labels.get(e.id)
     hidden = (out is not None or e.run_id is not None) and e.status != "released"
     name = (out["real_name"] if out and not hidden else out["name"] if out else "Result") if (out or e.run_id) \
@@ -63,13 +63,14 @@ def export_view(e: ExportRequest, labels: dict[str, dict], viewer_id: str | None
             "requested_by": e.requested_by if viewer_id in (None, e.requested_by) else None,
             "artifact_name": name, "sha256": None if hidden else e.sha256, "summary": e.summary, "status": e.status,
             "size": None if hidden else size, "size_band": size_band(size) if out else None,
-            "downloadable": bool(e.status == "released" and out), "signed_by_groups": _signed(e.signatures),
+            "downloadable": bool(e.status == "released" and out and room_open), "signed_by_groups": _signed(e.signatures),
             "seal_id": e.seal_id, "released_at": iso(e.released_at), "created_at": iso(e.created_at)}
 
 
 def export_dict(db: Session, e: ExportRequest, viewer_id: str | None = None) -> dict:
     runs = [r for r in [db.get(GroundRun, e.run_id)] if r is not None] if e.run_id else []
-    return export_view(e, _result_labels(runs), viewer_id)
+    room = db.get(GroundSession, e.session_id)
+    return export_view(e, _result_labels(runs), viewer_id, room is not None and is_open(room))
 
 
 def _roles(db: Session, user_id: str | None) -> dict[str, str]:
@@ -137,7 +138,7 @@ def _session_view(s: GroundSession, items: list[ManifestItem], exports: list[Exp
         "managed": s.managed, "created_at": iso(s.created_at),
         "opened_at": iso(s.opened_at), "expires_at": iso(s.expires_at), "wiped_at": iso(s.wiped_at),
         "wipe_reason": s.wipe_reason, "wipe_seal_id": s.wipe_seal_id, "manifest_counts": counts,
-        "staged_counts": staged, "exports": [export_view(e, labels, user_id) for e in exports],
+        "staged_counts": staged, "exports": [export_view(e, labels, user_id, is_open(s)) for e in exports],
         "my_group_ids": my_groups, "i_am_admin": bool(admin_of), "decides_for": decide, "invited": invited,
         "waiting_for_me": _waiting(s, exports, runs, decide, invited),
         "limits": {"max_file_bytes": upload_limit_bytes(cfg), "max_timeout_s": cfg.max_timeout_s, "timeout_s": cfg.timeout_s,
@@ -170,7 +171,7 @@ def _coarse_ms(ms: int | None) -> int | None:
     return None if ms is None else -(-ms // DURATION_STEP_MS) * DURATION_STEP_MS
 
 
-def run_view(r: GroundRun, exports: dict[str, ExportRequest], my_groups: list[str]) -> dict:
+def run_view(r: GroundRun, exports: dict[str, ExportRequest], my_groups: list[str], room_open: bool) -> dict:
     """For members: outputs masked until released, the running time in steps of ten seconds."""
     side = next(iter(sorted((r.approvals or {}).items(), key=lambda kv: str(kv[1].get("at")))), (None, {}))[0]
     labels = _result_labels([r])
@@ -179,7 +180,7 @@ def run_view(r: GroundRun, exports: dict[str, ExportRequest], my_groups: list[st
     for o in r.outputs or []:
         e = exports.get(o.get("export_id"))
         if e is not None:
-            v = export_view(e, labels)
+            v = export_view(e, labels, room_open=room_open)
             outputs.append({k: v[k] for k in ("export_id", "sha256", "size", "size_band", "status", "downloadable",
                                               "signed_by_groups")} | {"name": v["artifact_name"]})
     return {"run_id": r.id, "session_id": r.session_id, "proposed_by_group": side,
@@ -193,7 +194,9 @@ def run_view(r: GroundRun, exports: dict[str, ExportRequest], my_groups: list[st
 def run_views(db: Session, runs: list[GroundRun], my_groups: list[str]) -> list[dict]:
     ids = [o.get("export_id") for r in runs for o in (r.outputs or [])]
     found = {e.id: e for e in db.execute(select(ExportRequest).where(ExportRequest.id.in_(ids))).scalars()} if ids else {}
-    return [run_view(r, found, my_groups) for r in runs]
+    rooms = db.execute(select(GroundSession).where(GroundSession.id.in_({r.session_id for r in runs}))).scalars()
+    live = {s.id for s in rooms if is_open(s)}
+    return [run_view(r, found, my_groups, r.session_id in live) for r in runs]
 
 
 def run_dict(r: GroundRun) -> dict:

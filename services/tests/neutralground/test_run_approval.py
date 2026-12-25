@@ -65,6 +65,11 @@ def test_outputs_are_masked_until_both_signed(h, w, ground):
     assert h.code(w.a, f"/exports/{out['export_id']}/content", method="GET") == 409
     done = h.ok(w.b, f"/exports/{out['export_id']}/sign")
     assert done["status"] == "released" and done["sha256"] == digest and done["size"] == 12_345 and done["downloadable"]
+    assert h.runs(w.a, sid)[0]["outputs"][0]["downloadable"]
+    h.ok(w.a, f"/sessions/{sid}/wipe")  # the file is gone with the room: nothing may still offer it
+    assert not h.get(w.b, f"/sessions/{sid}")["exports"][0]["downloadable"]
+    assert not h.runs(w.b, sid)[0]["outputs"][0]["downloadable"]
+    assert not h.get(w.b, f"/exports/{out['export_id']}")["downloadable"]
 
 
 def test_undeclared_names_are_not_shown_and_undeclared_files_are_dropped(h, w, ground):
