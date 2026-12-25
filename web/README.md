@@ -172,7 +172,7 @@ route group (`AppShell`: auth guard, nav).
 | Blind Validation | Trust and deals | `/blind-validation` | `blindvalidation` | wired (generic screen), behind feature flag |
 | If We Vanish | Trust and deals | `/if-we-vanish` | `ifwevanish` | wired (generic screen), behind feature flag |
 | Clean Title | Trust and deals | `/clean-title` | `cleantitle` | wired (generic screen), behind feature flag |
-| Human Hand Record | Trust and deals | `/human-hand` | `humanhand` | wired (generic screen), behind feature flag |
+| Human Hand Record | Trust and deals | `/human-hand` | `humanhand` | dedicated pages (records, record, check a record), behind feature flag |
 | Rulebooks | Groups | `/rulebooks` | `rulebooks` | wired (generic screen), behind feature flag |
 | Front Desk public page | Publishing | `/desk/[slug]` | `frontdesk` | wired (server-rendered, indexable; mock fixture slug `soil-fungi-2026`) |
 | Second Opinion button | AI | `group, paper room, front desk, agents screens` | `secondopinion` | wired (`SecondOpinionButton`) |

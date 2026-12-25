@@ -510,12 +510,6 @@
   "single": false
  },
  {
-  "name": "GET human-hand / My records",
-  "method": "GET",
-  "path": "/humanhand/records",
-  "single": false
- },
- {
   "name": "GET rulebooks / Templates",
   "method": "GET",
   "path": "/rulebooks/templates",
@@ -1712,24 +1706,6 @@
    "item_id": "example text for the contract check",
    "purpose": "research",
    "derivative": true
-  }
- },
- {
-  "name": "POST human-hand / My records",
-  "method": "POST",
-  "path": "/humanhand/records",
-  "body": {
-   "item_id": "example text for the contract check",
-   "title": "example text for the contract check"
-  }
- },
- {
-  "name": "POST human-hand / My records (all fields)",
-  "method": "POST",
-  "path": "/humanhand/records",
-  "body": {
-   "item_id": "example text for the contract check",
-   "title": "example text for the contract check"
   }
  },
  {
