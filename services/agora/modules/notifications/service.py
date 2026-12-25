@@ -5,6 +5,7 @@ import base64
 import binascii
 import json
 import logging
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -15,8 +16,10 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 
-from . import claim, hidden, mail, notices, providers, sendcheck, webpush
+from . import batching, hidden, mail, notices, sendcheck, webpush
+from . import kinds as table
 from .models import EmailNotice, EmailOutbox, NotificationItem, NotificationPreference, PushDevice, PushOutbox
+from .outbox import BACKOFF_BASE_SECONDS, MAX_ATTEMPTS, devices_of, process_outbox, to_push_message  # noqa: F401
 from .pushprivacy import (  # noqa: F401
     GENERIC_PUSH_TITLES,
     generic_title,
@@ -30,8 +33,6 @@ log = logging.getLogger("agora.notifications")
 PLATFORMS = ("ios", "android", "web")
 # "email" (at once, only for notices.EMAIL_KINDS) has no fixed default: `default_flags()` reads the operator's setting.
 DEFAULT_FLAGS = {"in_app": True, "push": True, "email_digest": False, "email": False}
-MAX_ATTEMPTS = 6
-BACKOFF_BASE_SECONDS = 30
 PAUSE_CHOICES = {"1h": timedelta(hours=1), "8h": timedelta(hours=8), "24h": timedelta(hours=24), "forever": None}
 PAUSED_FOREVER = datetime(9999, 1, 1, tzinfo=UTC)  # "until I turn them back on"
 
@@ -71,7 +72,7 @@ def update_prefs(db: Session, user_id: str, *, kinds: dict | None = None, quiet_
                  quiet_end: str | None = None, timezone_name: str | None = None,
                  push_include_body: bool | None = None, clear_quiet: bool = False,
                  email_include_body: bool | None = None, email_opt_out: bool | None = None,
-                 language: str | None = None) -> NotificationPreference:
+                 language: str | None = None, digest_every: str | None = None) -> NotificationPreference:
     row = get_prefs(db, user_id)
     if kinds is not None:
         # Merged flag by flag: an app version that does not know a channel (it sends only the ones it shows) must not
@@ -79,7 +80,10 @@ def update_prefs(db: Session, user_id: str, *, kinds: dict | None = None, quiet_
         merged = dict(row.kinds or {})
         for k, flags in kinds.items():
             key = str(k)[:64]
-            merged[key] = {**merged.get(key, {}), **{f: bool(flags[f]) for f in DEFAULT_FLAGS if f in flags}}
+            chosen = {f: bool(flags[f]) for f in DEFAULT_FLAGS if f in flags}
+            merged[key] = {**merged.get(key, {}), **chosen}
+            for finer in _under(key) & merged.keys():  # one switch for all of them now: an older finer choice gives way
+                merged[finer] = {f: v for f, v in merged[finer].items() if f not in chosen}
         row.kinds = merged
     if not (_valid_hhmm(quiet_start) and _valid_hhmm(quiet_end)):
         raise BadRequest("quiet hours must be HH:MM")
@@ -102,6 +106,8 @@ def update_prefs(db: Session, user_id: str, *, kinds: dict | None = None, quiet_
         row.email_include_body = email_include_body
     if email_opt_out is not None:
         row.email_opt_out = email_opt_out
+    if digest_every is not None:
+        row.digest_every = digest_every
     if language is not None:
         if language not in notices.LANGS:
             raise BadRequest("language must be en or fr")
@@ -134,15 +140,23 @@ def unsubscribe(db: Session, user_id: str) -> NotificationPreference:
     return update_prefs(db, user_id, email_opt_out=True)
 
 
+def _under(switch: str) -> set[str]:
+    """The kinds a settings switch stands for, besides the kind of the same name."""
+    return {k for k, s in table.table().kinds.items() if s.switch == switch and k != switch}
+
+
 def flags_for(prefs: NotificationPreference | None, kind: str) -> dict[str, bool]:
-    """Most specific match wins: exact kind, then dotted prefixes ("chat.message" -> "chat"), then "*"."""
+    """Most specific match wins: exact kind, then dotted prefixes ("chat.message" -> "chat"), then the switch the table
+    of kinds puts it under ("escrow" for "escrow_funded"), then "*". Channels the table locks stay on."""
     kinds = (prefs.kinds if prefs else None) or {}
+    spec = table.spec(kind)
     parts = kind.split(".")
-    keys = [".".join(parts[:i]) for i in range(len(parts), 0, -1)] + ["*"]
+    keys = [".".join(parts[:i]) for i in range(len(parts), 0, -1)]
+    keys += [k for k in (spec.switch, "*") if k and k not in keys]
     out = default_flags()
     for key in reversed(keys):  # least specific first, more specific overrides
         out.update(kinds.get(key, {}))
-    return out
+    return {**out, **dict.fromkeys(spec.locked, True)}
 
 
 def quiet_until(now: datetime, prefs: NotificationPreference | None) -> datetime | None:
@@ -176,11 +190,12 @@ KEPT_WHILE_PAUSED = ("moderation.", "support.")
 
 def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", data: dict | None = None,
             source: str = "agora", ref: str | None = None, now: datetime | None = None,
-            immediate: bool = False) -> NotificationItem | None:
+            immediate: bool = False, place: str | None = None) -> NotificationItem | None:
     """Store (if in-app is on) and enqueue push (if push is on). Returns the stored item, if any.
 
     Pause skips push; quiet hours defer it. `security.*` kinds ignore both and are also e-mailed at once.
-    `immediate` (the member's own test notification) ignores both too."""
+    `immediate` (the member's own test notification) ignores both too. `place` (one conversation, one post): what comes
+    in for it while its item is unread is counted on that item instead of making another (batching.py)."""
     now = now or utcnow()
     if hidden.kind_hidden(kind):  # an off module reaches no one (release registry)
         log.info("notification of a switched-off module dropped kind=%s", kind.split(".", 1)[0][:32])
@@ -191,10 +206,21 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     if ref and db.execute(select(NotificationItem.id).where(
             NotificationItem.user_id == user_id, NotificationItem.ref == ref)).first():
         return None
+    subject = sendcheck.subject_id(kind, data)
+    away = sendcheck.kept_away(db, user_id, kind, subject)
+    if away == "blocked":
+        return None  # nothing of someone on either side of a block, not even a neutral line
     prefs = get_prefs(db, user_id)
     flags = flags_for(prefs, kind)
-    item = None
-    if flags["in_app"]:
+    item, pushes = None, away is None  # muted: the item is there for whoever looks, nothing calls for attention
+    if flags["in_app"] and place:
+        merged = batching.add(db, user_id, kind, place, ref, data or {}, now)
+        if merged.replay:
+            return None
+        item, pushes = merged.item, pushes and merged.push
+    if flags["in_app"] and item is None:
+        if place:
+            data = {**(data or {}), batching.PLACE: place}
         item = NotificationItem(user_id=user_id, kind=kind[:64], title=title[:300], body=body or "",
                                 data=data or {}, source=source, ref=ref, created_at=now)
         try:  # (user_id, ref) is unique: a concurrent creator of the same reference wins, this one is a replay
@@ -208,16 +234,19 @@ def deliver(db: Session, user_id: str, kind: str, title: str, body: str = "", da
     if held:
         return item  # a moderation notice or support reply: kept in-app for after the release or the age check
     urgent = immediate or mail.is_security(kind)
-    if flags["push"] and (urgent or paused_until(prefs, now) is None):
-        message = push_payload(prefs, kind, title, body, item.id if item else None, own_test=immediate)
-        if actor := sendcheck.subject_id(kind, data):  # re-checked at send time; never sent to the push service
-            message["actor_id"] = actor
+    if pushes and flags["push"] and (urgent or paused_until(prefs, now) is None):
+        message = push_payload(prefs, kind, item.title if item else title, body, item.id if item else None,
+                               own_test=immediate)
+        if subject:  # re-checked at send time; never sent to the push service
+            message["actor_id"] = subject
+        if urgent or (data or {}).get("priority") == "high":  # never folded into "7 new notifications" (outbox.py)
+            message["alone"] = True
         db.add(PushOutbox(user_id=user_id, item_id=item.id if item else None, message=message,
                           next_attempt_at=now if urgent else (quiet_until(now, prefs) or now)))
         db.flush()
     if mail.is_security(kind):
-        mail.queue_security(db, user_id, kind, title, body, now)
-    elif kind in notices.EMAIL_KINDS:
+        mail.queue_security(db, user_id, kind, title, body, now, data)
+    elif away is None and kind in notices.EMAIL_KINDS:
         notices.record(db, prefs, kind, item, data, now)
     return item
 
@@ -246,11 +275,13 @@ def decode_cursor(value: str) -> tuple[datetime, str | None]:
 
 
 def list_items(db: Session, user_id: str, *, unread_only: bool = False, limit: int = 30,
-               before: datetime | None = None, cursor: str | None = None) -> list[NotificationItem]:
+               before: datetime | None = None, cursor: str | None = None,
+               usable: Iterable[str] | None = None) -> list[NotificationItem]:
     """Newest first, ordered by (created_at, id) descending. `cursor` (from `encode_cursor`, or a legacy ISO
-    timestamp) continues after the last item of the previous page; `before` is the legacy timestamp filter."""
+    timestamp) continues after the last item of the previous page; `before` is the legacy timestamp filter.
+    `usable`: the modules this member may open (hidden.visible_clause)."""
     stmt = select(NotificationItem).where(NotificationItem.user_id == user_id,
-                                          hidden.visible_clause(NotificationItem.kind))
+                                          hidden.visible_clause(NotificationItem.kind, usable))
     if unread_only:
         stmt = stmt.where(NotificationItem.read_at.is_(None))
     after_id: str | None = None
@@ -274,10 +305,10 @@ def list_opened(db: Session, user_id: str, now: datetime | None = None) -> None:
     db.flush()
 
 
-def unread_count(db: Session, user_id: str) -> int:
+def unread_count(db: Session, user_id: str, usable: Iterable[str] | None = None) -> int:
     return db.execute(select(func.count()).select_from(NotificationItem).where(
         NotificationItem.user_id == user_id, NotificationItem.read_at.is_(None),
-        hidden.visible_clause(NotificationItem.kind))).scalar_one()
+        hidden.visible_clause(NotificationItem.kind, usable))).scalar_one()
 
 
 def mark_read(db: Session, user_id: str, item_id: str) -> NotificationItem:
@@ -335,96 +366,7 @@ def remove_device(db: Session, user_id: str, token: str) -> bool:
     return bool(res.rowcount)
 
 
-def devices_of(db: Session, user_id: str) -> list[PushDevice]:
-    return list(db.execute(select(PushDevice).where(PushDevice.user_id == user_id)
-                           .order_by(PushDevice.created_at)).scalars())
-
-
-# ---- outbox ----------------------------------------------------------------------------------
-
-def to_push_message(message: dict, key: str = "") -> providers.PushMessage:
-    data = {"kind": outside_kind(str(message.get("kind") or ""))}
-    if message.get("item_id"):
-        data["item_id"] = str(message["item_id"])
-    return providers.PushMessage(title=message.get("title", ""), body=message.get("body", ""), data=data,
-                                 collapse_id=key)
-
-
-def process_outbox(db: Session, now: datetime | None = None, limit: int = 200,
-                   user_id: str | None = None, durable: bool = False) -> dict[str, int]:
-    """Send due pushes (`durable`: the worker job, which commits per row). Each row is claimed first (claim.py: one sender per row, lease for crashed senders);
-    retries transient failures with exponential backoff; prunes dead tokens."""
-    now = now or utcnow()
-    stats = {"sent": 0, "retry": 0, "failed": 0, "no_devices": 0, "pruned": 0}
-    where = [PushOutbox.user_id == user_id] if user_id else []
-    clock = claim.pass_clock(now)
-    for row_id in claim.due_ids(db, PushOutbox, now, limit, *where):
-        _send_one(db, row_id, clock(), stats, durable)  # each row's lease runs from its own claim time
-    db.flush()
-    return stats
-
-
-def _send_one(db: Session, row_id: str, now: datetime, stats: dict[str, int], durable: bool) -> None:
-    row = claim.claim(db, PushOutbox, row_id, now)
-    if row is None:  # another sender has it, or it is no longer due
-        return
-    token = row.claimed_by
-    if row.attempts > MAX_ATTEMPTS:  # claimed again after senders kept dying mid-send: give up
-        claim.finish(db, PushOutbox, row, token, status="failed", last_error="sender lease expired")
-        stats["failed"] += 1
-        claim.commit_point(db, durable)
-        return
-    if not mail.is_security(str((row.message or {}).get("kind") or "")) and mail.paused_recipient(db, row.user_id):
-        claim.finish(db, PushOutbox, row, token, status="skipped")  # queued before the account was paused
-        stats["skipped"] = stats.get("skipped", 0) + 1
-        claim.commit_point(db, durable)
-        return
-    msg_kind, actor = str((row.message or {}).get("kind") or ""), (row.message or {}).get("actor_id")
-    if reason := sendcheck.drop_reason(db, row.user_id, msg_kind, str(actor) if actor else None):
-        # Queued before its module was switched off, or before the recipient or the actor became unreachable or a
-        # block was made: dropped for good, never sent or retried.
-        claim.finish(db, PushOutbox, row, token, status="dropped", last_error=reason, remaining=[])
-        stats["dropped"] = stats.get("dropped", 0) + 1
-        claim.commit_point(db, durable)
-        return
-    claim.commit_point(db, durable)  # the claim is durable before any provider call
-    devs = {d.id: d for d in devices_of(db, row.user_id)}
-    todo = [d for d in (row.remaining if row.remaining is not None else list(devs)) if d in devs]
-    if not todo:
-        status = "no_devices" if row.remaining is None else "sent"
-        if claim.finish(db, PushOutbox, row, token, status=status):
-            stats[status] += 1
-        claim.commit_point(db, durable)
-        return
-    msg = to_push_message(row.message, key=row.id)
-    left: list[str] = []
-    last_error = row.last_error
-    for dev_id in todo:
-        dev = devs[dev_id]
-        res = providers.provider_for(dev.platform).send(dev.token, msg)
-        if res.status == providers.OK:
-            continue
-        if res.status == providers.UNREGISTERED:
-            db.delete(dev)
-            stats["pruned"] += 1
-        else:
-            last_error = res.detail[:300]
-            if res.status == providers.TRANSIENT:
-                left.append(dev_id)
-    values: dict = {"remaining": left, "last_error": last_error}
-    if not left:
-        values["status"], outcome = "sent", "sent"
-    elif row.attempts >= MAX_ATTEMPTS:
-        values["status"], outcome = "failed", "failed"
-    else:
-        values.update(status="pending", next_attempt_at=now + timedelta(seconds=BACKOFF_BASE_SECONDS * 2 ** (row.attempts - 1)))
-        outcome = "retry"
-    if claim.finish(db, PushOutbox, row, token, **values):
-        stats[outcome] += 1
-    else:
-        log.warning("push outbox row lost its claim before finishing; the new owner decides")
-    claim.commit_point(db, durable)
-
+# ---- account and test ---------------------------------------------------------------------------
 
 def purge_user(db: Session, user_id: str) -> None:
     for model in (NotificationItem, NotificationPreference, PushDevice, PushOutbox, EmailOutbox, EmailNotice):

@@ -4,7 +4,7 @@ tests only: in production `get_email_sender()` raises `MailNotConfigured`, so a 
 nothing left (mail.py keeps it queued and staff see it, `GET /v1/notifications/mail-health`).
 
 Env: AGORA_SMTP_HOST, AGORA_SMTP_PORT (default 587), AGORA_SMTP_USER, AGORA_SMTP_PASSWORD, AGORA_SMTP_FROM
-(default "Agora <no-reply@localhost>"). Messages are plain text. Nothing here touches the network in tests or dev.
+(default "Agora <no-reply@localhost>"). Messages are plain text with an HTML version made from it (agora/mailhtml.py). Nothing here touches the network in tests or dev.
 """
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from email.utils import formatdate, make_msgid
 from typing import Any
 
 from agora.core.config import get_settings
+from agora.mailhtml import add_html
 from agora.smtp import MailNotConfigured, Relay, relay_settings
 
 DEFAULT_FROM = "Agora <no-reply@localhost>"
@@ -29,6 +30,7 @@ class Email:
     # Idempotency key (the outbox row id): becomes a stable Message-ID, so a resend after a crash is the same
     # message to receiving servers and mail clients (which de-duplicate by Message-ID) rather than a second one.
     idempotency_key: str = ""
+    lang: str = "en"  # language of the HTML version (screen readers)
 
 
 class EmailSender:
@@ -76,8 +78,7 @@ class SmtpEmailSender(EmailSender):
         msg["Message-ID"] = f"<{key}.notifications@{domain}>" if key else make_msgid(domain=domain)
         for k, v in email.headers.items():
             msg[k] = v
-        msg.set_content(email.text)
-        return msg
+        return add_html(msg, email.text, email.lang)
 
     def send(self, email: Email) -> None:
         Relay(self.host, self.port, self.user, self.password, self.timeout, self.smtp_factory,

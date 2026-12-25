@@ -58,10 +58,11 @@ def view(recipient_id: str, kind: str, title: str, body: str, data: dict[str, An
     """{title, body, data, actor} as the recipient may see the item now. An item about or caused by someone the
     recipient may no longer see (a block either way, banned, deactivated, deleted, held) keeps only a generic title:
     no name, no text, no id to open (the same answer for every reason)."""
+    from .batching import INSIDE
     from .pushprivacy import generic_title
     from .sendcheck import subject_id
 
-    data = dict(data or {})
+    data = {k: v for k, v in (data or {}).items() if k not in INSIDE}
     uid = subject_id(kind, data)
     if uid and uid != recipient_id and uid not in names:
         kept = {k: v for k, v in data.items() if not (isinstance(v, str) and uid in v)}

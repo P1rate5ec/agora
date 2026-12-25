@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.ids import utcnow
 
+from . import kinds
 from .models import NotificationItem, NotificationPreference, PushDevice
 
 
@@ -29,12 +30,14 @@ GENERIC_PUSH_TITLE = "New notification on Agora"
 GENERIC_PUSH_TITLES = {"chat": "New message on Agora", "feed": "New activity on Agora", "security": "Security notice from Agora"}
 # That a member uses one of these is private in itself: no title, text or kind of theirs reaches a push server, a locked
 # screen or a digest e-mail, whatever the preview settings say. The app shows the real item.
-PRIVATE_MODULES = frozenset({"outsideear", "securemsg", "anomaly", "handover"})
+# Which ones is declared in the table of kinds ("private": true): Outside Ear, secure messages, the Anomaly Drawer,
+# handovers, references, what moderation decided about the member, and staff alarms.
+PRIVATE_MODULES = frozenset(m for s in kinds.table().kinds.values() if s.private and (m := s.module))
 PRIVATE_KIND = "agora.update"
 
 
 def is_private(kind: str) -> bool:
-    return kind.split(".", 1)[0] in PRIVATE_MODULES
+    return kinds.spec(kind).private
 
 
 def outside_kind(kind: str) -> str:
