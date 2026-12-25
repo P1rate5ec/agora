@@ -43,4 +43,8 @@ regexes = [
   '''token, claimed_until=now''',
   # Reviewed 2026-12-23: the made-up group link token of the phone app's tests (its signature decodes to "fakesignature")
   '''abc123\.ZmFrZXNpZ25hdHVyZTEyMzQ1Ng''',
+  # Reviewed 2026-12-25: made-up secrets in the near-miss scrubber's tests (they check that such text is removed)
+  '''sk-live_1234567890abcd''',
+  '''abc123def456''',
+  '''BEGIN RSA PRIVATE KEY-----\\nMIIEow\\n-----END''',
 ]
