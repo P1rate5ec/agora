@@ -24,6 +24,9 @@ import { avatarsMock, resetAvatars } from "./avatars";
 import { searchMock } from "./search";
 import { userPostsMock } from "./profileposts";
 import { questionsMock, resetQuestions } from "./questions";
+import { refereeMock, resetReferee } from "./referee";
+import { resetScore, scoreMock } from "./score";
+import { resetTraveling, travelingMock } from "./traveling";
 import { resetSecurity, securityMock } from "./security";
 import { resetSupport, supportMock } from "./support";
 import { resetWaitlist, waitlistMock } from "./waitlist";
@@ -83,6 +86,9 @@ export function resetMock(): void {
   resetChat();
   resetGroupsJoin();
   resetQuestions();
+  resetReferee();
+  resetScore();
+  resetTraveling();
   idn.resetIdentity();
 }
 export function mockDb(): Fixtures {
@@ -424,7 +430,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
-  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
+  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, refereeMock, scoreMock, travelingMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

@@ -1313,6 +1313,42 @@
     "title": "CoauthorRecognitionIn",
     "type": "object"
    },
+   "ColumnIn": {
+    "properties": {
+     "name": {
+      "maxLength": 64,
+      "title": "Name",
+      "type": "string"
+     },
+     "type": {
+      "maxLength": 16,
+      "title": "Type",
+      "type": "string"
+     },
+     "values": {
+      "anyOf": [
+       {
+        "items": {
+         "maxLength": 64,
+         "type": "string"
+        },
+        "maxItems": 200,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Values"
+     }
+    },
+    "required": [
+     "name",
+     "type"
+    ],
+    "title": "ColumnIn",
+    "type": "object"
+   },
    "CommentIn": {
     "properties": {
      "text": {
@@ -1775,6 +1811,32 @@
      "identifier"
     ],
     "title": "CreateRoom",
+    "type": "object"
+   },
+   "DatasetIn": {
+    "properties": {
+     "description": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Description",
+      "type": "string"
+     },
+     "listed": {
+      "default": false,
+      "title": "Listed",
+      "type": "boolean"
+     },
+     "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title"
+    ],
+    "title": "DatasetIn",
     "type": "object"
    },
    "DeadEndIn": {
@@ -2729,6 +2791,57 @@
      "identifier"
     ],
     "title": "ExternalIn",
+    "type": "object"
+   },
+   "FieldIn": {
+    "properties": {
+     "decimals": {
+      "default": 2,
+      "maximum": 3.0,
+      "minimum": 0.0,
+      "title": "Decimals",
+      "type": "integer"
+     },
+     "max": {
+      "default": 1,
+      "title": "Max",
+      "type": "number"
+     },
+     "min": {
+      "default": 0,
+      "title": "Min",
+      "type": "number"
+     },
+     "name": {
+      "maxLength": 40,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "FieldIn",
+    "type": "object"
+   },
+   "FileIn": {
+    "properties": {
+     "name": {
+      "maxLength": 120,
+      "title": "Name",
+      "type": "string"
+     },
+     "sha256": {
+      "maxLength": 64,
+      "title": "Sha256",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "sha256"
+    ],
+    "title": "FileIn",
     "type": "object"
    },
    "FindingIn": {
@@ -4126,6 +4239,38 @@
     "title": "MutedWordIn",
     "type": "object"
    },
+   "NewDatasetIn": {
+    "properties": {
+     "description": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Description",
+      "type": "string"
+     },
+     "listed": {
+      "default": false,
+      "title": "Listed",
+      "type": "boolean"
+     },
+     "owner_group_id": {
+      "maxLength": 128,
+      "title": "Owner Group Id",
+      "type": "string"
+     },
+     "title": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "owner_group_id"
+    ],
+    "title": "NewDatasetIn",
+    "type": "object"
+   },
    "NewFitIn": {
     "properties": {
      "wanted": {
@@ -4553,6 +4698,51 @@
      }
     },
     "title": "OrgPatch",
+    "type": "object"
+   },
+   "OutputSchemaIn": {
+    "properties": {
+     "columns": {
+      "items": {
+       "$ref": "#/components/schemas/ColumnIn"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Columns",
+      "type": "array"
+     },
+     "max_bytes": {
+      "default": 65536,
+      "maximum": 1000000.0,
+      "minimum": 1.0,
+      "title": "Max Bytes",
+      "type": "integer"
+     },
+     "max_columns": {
+      "anyOf": [
+       {
+        "maximum": 50.0,
+        "minimum": 1.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max Columns"
+     },
+     "max_rows": {
+      "default": 100,
+      "maximum": 10000.0,
+      "minimum": 1.0,
+      "title": "Max Rows",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "columns"
+    ],
+    "title": "OutputSchemaIn",
     "type": "object"
    },
    "OwnerIn": {
@@ -5389,6 +5579,7 @@
     "properties": {
      "questions": {
       "items": {
+       "maxLength": 800,
        "type": "string"
       },
       "maxItems": 5,
@@ -5674,6 +5865,24 @@
      "rules"
     ],
     "title": "RulesIn",
+    "type": "object"
+   },
+   "SchemaIn": {
+    "properties": {
+     "fields": {
+      "items": {
+       "$ref": "#/components/schemas/FieldIn"
+      },
+      "maxItems": 12,
+      "minItems": 1,
+      "title": "Fields",
+      "type": "array"
+     }
+    },
+    "required": [
+     "fields"
+    ],
+    "title": "SchemaIn",
     "type": "object"
    },
    "ScopeIn": {
@@ -12198,6 +12407,8 @@
    "agora__modules__referee__router__ApproveIn": {
     "properties": {
      "version": {
+      "maximum": 1000000.0,
+      "minimum": 1.0,
       "title": "Version",
       "type": "integer"
      }
@@ -12224,6 +12435,7 @@
      },
      "questions": {
       "items": {
+       "maxLength": 800,
        "type": "string"
       },
       "maxItems": 5,
@@ -12386,10 +12598,9 @@
      },
      "items": {
       "items": {
-       "additionalProperties": true,
-       "type": "object"
+       "$ref": "#/components/schemas/FileIn"
       },
-      "maxItems": 200,
+      "maxItems": 50,
       "minItems": 1,
       "title": "Items",
       "type": "array"
@@ -12417,10 +12628,11 @@
      },
      "metrics": {
       "items": {
-       "maxLength": 20000,
+       "maxLength": 80,
        "type": "string"
       },
-      "maxItems": 200,
+      "maxItems": 12,
+      "minItems": 1,
       "title": "Metrics",
       "type": "array"
      },
@@ -12431,13 +12643,13 @@
      },
      "price_minor": {
       "default": 0,
+      "maximum": 100000000.0,
+      "minimum": 0.0,
       "title": "Price Minor",
       "type": "integer"
      },
      "sheet_schema": {
-      "additionalProperties": true,
-      "title": "Sheet Schema",
-      "type": "object"
+      "$ref": "#/components/schemas/SchemaIn"
      },
      "title": {
       "maxLength": 200,
@@ -12460,6 +12672,20 @@
      "sheet_schema"
     ],
     "title": "ProposalIn",
+    "type": "object"
+   },
+   "agora__modules__score__router__SignIn": {
+    "properties": {
+     "sheet_sha256": {
+      "maxLength": 64,
+      "title": "Sheet Sha256",
+      "type": "string"
+     }
+    },
+    "required": [
+     "sheet_sha256"
+    ],
+    "title": "SignIn",
     "type": "object"
    },
    "agora__modules__seal__router__VerifyIn": {
@@ -13246,11 +13472,52 @@
     "title": "DecideIn",
     "type": "object"
    },
+   "agora__modules__travelinganalysis__router__ManifestIn": {
+    "properties": {
+     "allow_free_text": {
+      "default": false,
+      "title": "Allow Free Text",
+      "type": "boolean"
+     },
+     "entrypoint": {
+      "maxLength": 200,
+      "title": "Entrypoint",
+      "type": "string"
+     },
+     "language": {
+      "maxLength": 16,
+      "title": "Language",
+      "type": "string"
+     },
+     "output_schema": {
+      "$ref": "#/components/schemas/OutputSchemaIn"
+     }
+    },
+    "required": [
+     "language",
+     "entrypoint",
+     "output_schema"
+    ],
+    "title": "ManifestIn",
+    "type": "object"
+   },
    "agora__modules__travelinganalysis__router__ReviewIn": {
     "properties": {
      "approve": {
       "title": "Approve",
       "type": "boolean"
+     },
+     "code_sha256": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Code Sha256"
      },
      "min_count": {
       "anyOf": [
@@ -13287,8 +13554,8 @@
       "type": "string"
      },
      "data_ref": {
-      "default": "",
-      "maxLength": 200,
+      "maxLength": 128,
+      "minLength": 1,
       "title": "Data Ref",
       "type": "string"
      },
@@ -13299,9 +13566,7 @@
       "type": "string"
      },
      "manifest": {
-      "additionalProperties": true,
-      "title": "Manifest",
-      "type": "object"
+      "$ref": "#/components/schemas/agora__modules__travelinganalysis__router__ManifestIn"
      },
      "owner_group_id": {
       "maxLength": 128,
@@ -13310,6 +13575,7 @@
      },
      "title": {
       "maxLength": 200,
+      "minLength": 1,
       "title": "Title",
       "type": "string"
      }
@@ -13317,6 +13583,7 @@
     "required": [
      "owner_group_id",
      "title",
+     "data_ref",
      "code_sha256",
      "manifest"
     ],
@@ -69746,6 +70013,58 @@
     ]
    }
   },
+  "/v1/referee/info": {
+   "get": {
+    "description": "Is a referee set up here, where does it read the texts, and what are the limits?",
+    "operationId": "info_v1_referee_info_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Info V1 Referee Info Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Info",
+    "tags": [
+     "referee"
+    ]
+   }
+  },
   "/v1/referee/screen": {
    "post": {
     "operationId": "screen_v1_referee_screen_post",
@@ -72721,6 +73040,58 @@
     ]
    }
   },
+  "/v1/score/info": {
+   "get": {
+    "description": "Is there a sealed place to run a score here, and what are the limits?",
+    "operationId": "info_v1_score_info_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Info V1 Score Info Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Info",
+    "tags": [
+     "score"
+    ]
+   }
+  },
   "/v1/score/proposals": {
    "get": {
     "operationId": "mine_v1_score_proposals_get",
@@ -72956,7 +73327,7 @@
   },
   "/v1/score/proposals/{pid}/inputs": {
    "post": {
-    "description": "Raw body = the bytes of a sealed manifest item; staged read-only on the ground (model side: /in/a, with the\nscoring entrypoint; data side: /in/b). Forwards to `neutralground.api.stage_input` (which checks the hash).",
+    "description": "Raw body = the bytes of a listed file; staged read-only on the ground (model side: /in/a, with the\nscoring entrypoint; data side: /in/b). Forwards to `neutralground.api.stage_input` (which checks the hash).",
     "operationId": "stage_input_v1_score_proposals__pid__inputs_post",
     "parameters": [
      {
@@ -72973,6 +73344,7 @@
       "name": "group_id",
       "required": true,
       "schema": {
+       "maxLength": 128,
        "title": "Group Id",
        "type": "string"
       }
@@ -72982,7 +73354,7 @@
       "name": "name",
       "required": true,
       "schema": {
-       "maxLength": 256,
+       "maxLength": 120,
        "title": "Name",
        "type": "string"
       }
@@ -73199,9 +73571,7 @@
       "content": {
        "application/json": {
         "schema": {
-         "additionalProperties": true,
-         "title": "Response Run V1 Score Proposals  Pid  Run Post",
-         "type": "object"
+         "title": "Response Run V1 Score Proposals  Pid  Run Post"
         }
        }
       },
@@ -73254,6 +73624,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/agora__modules__score__router__SignIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {
@@ -82258,6 +82645,455 @@
     ]
    }
   },
+  "/v1/travelinganalysis/datasets": {
+   "get": {
+    "operationId": "list_datasets_v1_travelinganalysis_datasets_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "group_id",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 128,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Group Id"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response List Datasets V1 Travelinganalysis Datasets Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Datasets",
+    "tags": [
+     "travelinganalysis"
+    ]
+   },
+   "post": {
+    "operationId": "create_dataset_v1_travelinganalysis_datasets_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NewDatasetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Create Dataset V1 Travelinganalysis Datasets Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Dataset",
+    "tags": [
+     "travelinganalysis"
+    ]
+   }
+  },
+  "/v1/travelinganalysis/datasets/{dataset_id}": {
+   "delete": {
+    "operationId": "delete_dataset_v1_travelinganalysis_datasets__dataset_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dataset_id",
+      "required": true,
+      "schema": {
+       "title": "Dataset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Dataset V1 Travelinganalysis Datasets  Dataset Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Dataset",
+    "tags": [
+     "travelinganalysis"
+    ]
+   },
+   "put": {
+    "operationId": "update_dataset_v1_travelinganalysis_datasets__dataset_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dataset_id",
+      "required": true,
+      "schema": {
+       "title": "Dataset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DatasetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Update Dataset V1 Travelinganalysis Datasets  Dataset Id  Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Update Dataset",
+    "tags": [
+     "travelinganalysis"
+    ]
+   }
+  },
+  "/v1/travelinganalysis/datasets/{dataset_id}/files": {
+   "delete": {
+    "operationId": "remove_dataset_file_v1_travelinganalysis_datasets__dataset_id__files_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dataset_id",
+      "required": true,
+      "schema": {
+       "title": "Dataset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "maxLength": 100,
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Remove Dataset File V1 Travelinganalysis Datasets  Dataset Id  Files Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Dataset File",
+    "tags": [
+     "travelinganalysis"
+    ]
+   },
+   "post": {
+    "description": "Raw body = one data file. Only this group's admins can see that it exists.",
+    "operationId": "add_dataset_file_v1_travelinganalysis_datasets__dataset_id__files_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "dataset_id",
+      "required": true,
+      "schema": {
+       "title": "Dataset Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "maxLength": 100,
+       "title": "Name",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Add Dataset File V1 Travelinganalysis Datasets  Dataset Id  Files Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Dataset File",
+    "tags": [
+     "travelinganalysis"
+    ]
+   }
+  },
+  "/v1/travelinganalysis/info": {
+   "get": {
+    "description": "Can analyses run here, in which languages, and what are the limits?",
+    "operationId": "info_v1_travelinganalysis_info_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Info V1 Travelinganalysis Info Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Info",
+    "tags": [
+     "travelinganalysis"
+    ]
+   }
+  },
   "/v1/travelinganalysis/packages": {
    "get": {
     "operationId": "mine_v1_travelinganalysis_packages_get",
@@ -82432,6 +83268,60 @@
    }
   },
   "/v1/travelinganalysis/packages/{pkg_id}/archive": {
+   "get": {
+    "operationId": "download_archive_v1_travelinganalysis_packages__pkg_id__archive_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pkg_id",
+      "required": true,
+      "schema": {
+       "title": "Pkg Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Download Archive",
+    "tags": [
+     "travelinganalysis"
+    ]
+   },
    "post": {
     "description": "Raw body = the code archive (tar.gz) whose sha256 is the sealed code_sha256 (requester only).",
     "operationId": "upload_archive_v1_travelinganalysis_packages__pkg_id__archive_post",
@@ -82550,6 +83440,77 @@
      }
     },
     "summary": "Audit",
+    "tags": [
+     "travelinganalysis"
+    ]
+   }
+  },
+  "/v1/travelinganalysis/packages/{pkg_id}/code": {
+   "get": {
+    "description": "One file of the uploaded code as text, for reading before approving.",
+    "operationId": "code_file_v1_travelinganalysis_packages__pkg_id__code_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pkg_id",
+      "required": true,
+      "schema": {
+       "title": "Pkg Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "path",
+      "required": true,
+      "schema": {
+       "maxLength": 500,
+       "title": "Path",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Code File V1 Travelinganalysis Packages  Pkg Id  Code Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Code File",
     "tags": [
      "travelinganalysis"
     ]
@@ -82680,6 +83641,66 @@
      }
     },
     "summary": "Run",
+    "tags": [
+     "travelinganalysis"
+    ]
+   }
+  },
+  "/v1/travelinganalysis/packages/{pkg_id}/withdraw": {
+   "post": {
+    "operationId": "withdraw_v1_travelinganalysis_packages__pkg_id__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "pkg_id",
+      "required": true,
+      "schema": {
+       "title": "Pkg Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw V1 Travelinganalysis Packages  Pkg Id  Withdraw Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw",
     "tags": [
      "travelinganalysis"
     ]

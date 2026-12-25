@@ -36,8 +36,6 @@ const V = "/ifwevanish/deposits/{pid}";
 const L = "/lookthenpay";
 const H = "/humanhand/records/{pid}";
 const N = "/neutralground/sessions/{pid}";
-const R = "/referee/sessions/{pid}";
-const T = "/travelinganalysis/packages/{pid}";
 const S = "/settleit/disputes/{pid}";
 const SHA = (name: string, label: string): Field => ({ name, label, type: "text", required: true, hint: "64 hexadecimal characters.", example: "a".repeat(64) });
 
@@ -147,40 +145,6 @@ Object.assign(TRUST, {
           act("Read a signed export", "Open export", "/neutralground/exports/{export_id}/content", [idInPath("export_id", "Export id")], { method: "GET", show: true }),
           view("Audit trail", `${N}/audit`),
           act("Wipe the room", "Wipe now", `${N}/wipe`, [], { hint: "Erases everything staged in the room. Rooms are also wiped when they expire." }),
-        ],
-      },
-    },
-  },
-  "forgetful-referee": {
-    patch: {
-      Sessions: {
-        hint: "Two sides each give a secret; the referee answers only the agreed questions, then forgets both.",
-        actions: [button("Cancel", "/referee/sessions/{id}/cancel", { danger: true, showIf: { key: "status", values: ["proposed", "approved"] } })],
-        detail: [
-          view("Session", R),
-          act("Change the questions", "Save questions", `${R}/questions`, [req(tags("questions", "Questions", { hint: "Separate with commas. Changing them needs both approvals again." }))], { method: "PUT" }),
-          act("Approve this version", "Approve", `${R}/approve`, [req(num("version", "Version you read", { initial: "1" }))]),
-          act("Give my secret", "Submit secret", `${R}/secret`, [req(area("content", "Your side's text", { hint: "Seen only by the sealed referee, never by the other side or stored after the answer." }))], { show: true }),
-          view("Audit trail", `${R}/audit`),
-        ],
-      },
-    },
-    sections: [
-      act("Check questions before proposing", "Screen questions", "/referee/screen", [req(tags("questions", "Questions"))], { show: true, hint: "Flags questions that would leak a secret outright." }),
-    ],
-  },
-  "traveling-analysis": {
-    patch: {
-      Packages: {
-        hint: "Your code travels to the data; only results the data's owners release come back.",
-        detail: [
-          view("Package", T),
-          act("Upload the code archive", "Upload archive", `${T}/archive`, [{ name: "file", label: "Archive file (tar.gz)", type: "upload-raw", required: true }], { show: true }),
-          act("Data owner: review", "Record review", `${T}/review`, [check("approve", "Approve this analysis"), num("min_count", "Smallest group size a result may show", { initial: "10" }), text("note", "Note")]),
-          act("Run", "Run the analysis", `${T}/run`, [], { show: true }),
-          act("See a result", "Open result", "/travelinganalysis/results/{result_id}", [idInPath("result_id", "Result id")], { method: "GET", show: true }),
-          act("Data owner: release or withhold a result", "Decide", "/travelinganalysis/results/{result_id}/decide", [idInPath("result_id", "Result id"), check("release", "Release this result to the analysts")]),
-          view("Audit trail", `${T}/audit`),
         ],
       },
     },

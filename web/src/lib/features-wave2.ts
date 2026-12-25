@@ -14,8 +14,6 @@ const COLD_READ_EXAMPLE = "We measured how quickly soil microbes recover after a
   + "This suggests that diversity alone does not guarantee resilience in dry years.";
 const MANY_HANDS_SCHEMA = JSON.stringify({ fields: { effect_size: { type: "number", required: true }, n: { type: "integer", required: true, min: 1 } } }, null, 1);
 const PRO_AM_FORMAT = JSON.stringify({ fields: { region: { type: "string" }, observed_at: { type: "string" }, value: { type: "number" } } }, null, 1);
-const TRAVEL_MANIFEST = JSON.stringify({ language: "python", entrypoint: "main.py", output_schema: { columns: [{ name: "group", type: "category" }, { name: "n", type: "count" }] } }, null, 1);
-const SCORE_SHEET = JSON.stringify({ fields: [{ name: "accuracy", min: 0, max: 1, decimals: 3 }] }, null, 1);
 const LTP_ASSERTIONS = JSON.stringify([{ kind: "row_count_at_least", params: { min: 1000 } }, { kind: "columns_include", params: { columns: ["id", "value"] } }], null, 1);
 
 export const WAVE2_FEATURES: Feature[] = [
@@ -264,26 +262,14 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "forgetful-referee", label: "Forgetful Referee", group: "Trust and deals", module: "referee",
-    description: "A neutral AI referee checks a claim against a secret and forgets the secret afterwards.",
-    notices: [AI],
-    sections: [{ title: "Sessions", list: "/referee/sessions", titleKeys: ["purpose", "id"], metaKeys: ["status", "version"] }],
+    slug: "forgetful-referee", label: "Forgetful Referee", group: "Trust and deals", module: "referee", custom: true,
+    description: "Find out whether two secrets overlap: a neutral referee answers agreed yes or no questions, then forgets both.",
+    notices: [AI], sections: [],
   },
   {
-    slug: "traveling-analysis", label: "Traveling Analysis", group: "Research tools", module: "travelinganalysis",
-    description: "Send your analysis to the data instead of the data to you; outputs are reviewed before release.",
-    sections: [{
-      title: "Packages", list: "/travelinganalysis/packages", titleKeys: ["title"], metaKeys: ["status", "owner_group_id"],
-      create: { label: "Submit a package", path: "/travelinganalysis/packages", fields: [
-        { name: "owner_group_id", label: "The group that holds the data", type: "other-group", required: true, example: "$othergroup" },
-        { name: "title", label: "Title", required: true },
-        { name: "description", label: "Description", type: "textarea" },
-        { name: "data_ref", label: "Data reference", required: true },
-        { name: "code_sha256", label: "Analysis code archive", type: "file-sha256", required: true, hint: "Only its SHA-256 is sent; the archive stays with you until the data holder asks for it." },
-        { name: "manifest", label: "Manifest (JSON)", type: "json", required: true, initial: TRAVEL_MANIFEST,
-          hint: "language python|r|julia, entrypoint, output_schema.columns [{name, type: int|float|count|category|bool}]" },
-      ] },
-    }],
+    slug: "traveling-analysis", label: "Traveling Analysis", group: "Research tools", module: "travelinganalysis", custom: true,
+    description: "Send your code to the data instead of asking for the data. Its owners review the code and every result.",
+    sections: [],
   },
   {
     slug: "house-exam", label: "House Exam", group: "AI", module: "houseexam",
@@ -296,20 +282,9 @@ export const WAVE2_FEATURES: Feature[] = [
     ] } }],
   },
   {
-    slug: "score", label: "Score", group: "AI", module: "score",
-    description: "Score a model group's model on a data group's held-out data, without either side seeing the other's.",
-    notices: [SANDBOX],
-    sections: [{
-      title: "Proposals", list: "/score/proposals", titleKeys: ["title"], metaKeys: ["status", "metrics"],
-      create: { label: "Propose a scoring", path: "/score/proposals", fields: [
-        { name: "model_group_id", label: "Model group (yours)", type: "group", required: true },
-        { name: "data_group_id", label: "The group that holds the data", type: "other-group", required: true, example: "$othergroup" },
-        { name: "title", label: "Title", required: true },
-        { name: "metrics", label: "Metrics (comma separated, 1 to 12)", type: "list", required: true, example: ["accuracy"] },
-        { name: "sheet_schema", label: "Score sheet (JSON)", type: "json", required: true, initial: SCORE_SHEET,
-          hint: "fields: [{name (lowercase), min, max, decimals}]" },
-      ] },
-    }],
+    slug: "score", label: "Score", group: "AI", module: "score", custom: true,
+    description: "Test one group's model on another group's data, without either side seeing the other's files.",
+    notices: [SANDBOX], sections: [],
   },
   {
     slug: "field-verdict", label: "Field Verdict", group: "AI", module: "fieldverdict",

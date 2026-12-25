@@ -408,24 +408,6 @@
   "single": false
  },
  {
-  "name": "GET forgetful-referee / Sessions",
-  "method": "GET",
-  "path": "/referee/sessions",
-  "single": false
- },
- {
-  "name": "GET traveling-analysis / Packages",
-  "method": "GET",
-  "path": "/travelinganalysis/packages",
-  "single": false
- },
- {
-  "name": "GET score / Proposals",
-  "method": "GET",
-  "path": "/score/proposals",
-  "single": false
- },
- {
   "name": "GET field-verdict / My standing",
   "method": "GET",
   "path": "/fieldverdict/me",
@@ -1388,61 +1370,6 @@
   }
  },
  {
-  "name": "POST traveling-analysis / Packages",
-  "method": "POST",
-  "path": "/travelinganalysis/packages",
-  "body": {
-   "owner_group_id": "$othergroup",
-   "title": "example text for the contract check",
-   "data_ref": "example text for the contract check",
-   "code_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "manifest": {
-    "language": "python",
-    "entrypoint": "main.py",
-    "output_schema": {
-     "columns": [
-      {
-       "name": "group",
-       "type": "category"
-      },
-      {
-       "name": "n",
-       "type": "count"
-      }
-     ]
-    }
-   }
-  }
- },
- {
-  "name": "POST traveling-analysis / Packages (all fields)",
-  "method": "POST",
-  "path": "/travelinganalysis/packages",
-  "body": {
-   "owner_group_id": "$othergroup",
-   "title": "example text for the contract check",
-   "description": "example text for the contract check",
-   "data_ref": "example text for the contract check",
-   "code_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "manifest": {
-    "language": "python",
-    "entrypoint": "main.py",
-    "output_schema": {
-     "columns": [
-      {
-       "name": "group",
-       "type": "category"
-      },
-      {
-       "name": "n",
-       "type": "count"
-      }
-     ]
-    }
-   }
-  }
- },
- {
   "name": "POST house-exam / Create an exam",
   "method": "POST",
   "path": "/houseexam/exams",
@@ -1461,52 +1388,6 @@
    "approved_providers": [
     "example"
    ]
-  }
- },
- {
-  "name": "POST score / Proposals",
-  "method": "POST",
-  "path": "/score/proposals",
-  "body": {
-   "model_group_id": "$group",
-   "data_group_id": "$othergroup",
-   "title": "example text for the contract check",
-   "metrics": [
-    "accuracy"
-   ],
-   "sheet_schema": {
-    "fields": [
-     {
-      "name": "accuracy",
-      "min": 0,
-      "max": 1,
-      "decimals": 3
-     }
-    ]
-   }
-  }
- },
- {
-  "name": "POST score / Proposals (all fields)",
-  "method": "POST",
-  "path": "/score/proposals",
-  "body": {
-   "model_group_id": "$group",
-   "data_group_id": "$othergroup",
-   "title": "example text for the contract check",
-   "metrics": [
-    "accuracy"
-   ],
-   "sheet_schema": {
-    "fields": [
-     {
-      "name": "accuracy",
-      "min": 0,
-      "max": 1,
-      "decimals": 3
-     }
-    ]
-   }
   }
  },
  {
