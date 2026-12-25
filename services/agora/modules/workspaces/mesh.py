@@ -21,6 +21,8 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
+from agora.core.config import get_settings
+
 
 class MeshError(RuntimeError):
     pass
@@ -226,6 +228,8 @@ def get_mesh_provider(name: str = "") -> MeshProvider:
         raise MeshError("Headscale is not enabled (needs URL, API key and AGORA_WORKSPACES_ENABLE_REAL_PROVIDER=1)")
     if name == "tailscale":
         return TailscaleProvider()
+    if name != "fake" or get_settings().is_production:  # a pretend network would hand out keys that open nothing
+        raise MeshError("no private network is set up (AGORA_MESH_PROVIDER)")
     if _fake is None:
         _fake = FakeMeshProvider()
     return _fake

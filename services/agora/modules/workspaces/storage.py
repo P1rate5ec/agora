@@ -6,7 +6,8 @@
 Who can read a bucket: whoever holds the S3 credentials. When Agora's backend holds them (the setup here), Agora can
 read what is stored, unlike the workspace's encrypted volume. So this area is opt-in and features that put data here
 must say so or encrypt it first (House Exam does: AES-256-GCM before upload). Presigned URLs let a member's browser
-talk to the storage server directly, so file bytes do not pass through Agora's API.
+talk to the storage server directly, so file bytes do not pass through Agora's API. A link cannot be taken back, so links
+are short-lived (storage_routes.py): somebody who leaves the group keeps nothing that works for long.
 
 Quotas are enforced by Agora, not by S3: every proxied put and every presigned PUT checks current usage (a listing)
 plus the declared size, and a presigned PUT signs `content-length` so the upload must be exactly that size. Two
@@ -36,6 +37,10 @@ class StorageError(RuntimeError):
 
 
 class QuotaExceeded(StorageError):
+    pass
+
+
+class AlreadyThere(StorageError):
     pass
 
 
@@ -190,6 +195,11 @@ class WorkspaceStorage:
         if self._call(self.backend.bucket_exists, b):
             self._call(self.backend.delete_object, b, check_key(key))
 
+    def page(self, workspace_id: str, prefix: str, limit: int, after: str = "") -> tuple[list[dict], str | None]:
+        """`limit` objects after the key `after`, by name, and the key to go on from (None: that was all)."""
+        rows = sorted((o for o in self.list(workspace_id, prefix) if o["key"] > after), key=lambda o: o["key"])
+        return rows[:limit], rows[limit - 1]["key"] if len(rows) > limit else None
+
     def list(self, workspace_id: str, prefix: str = "") -> list[dict]:
         b = bucket_name(workspace_id)
         if not self._call(self.backend.bucket_exists, b):
@@ -203,11 +213,13 @@ class WorkspaceStorage:
         return self.public_backend.presign("GET", b, key, expires)
 
     def presign_put(self, workspace_id: str, key: str, size: int, expires: int = 900,
-                    quota_bytes: int | None = None) -> str:
+                    quota_bytes: int | None = None, overwrite: bool = True) -> str:
         check_key(key)
         if size < 0:
             raise StorageError("size must be >= 0")
         b = self._room(workspace_id, key, size, quota_bytes)
+        if not overwrite and self._call(self.backend.head_object, b, key) is not None:
+            raise AlreadyThere("there is already a file with this name")
         return self.public_backend.presign("PUT", b, key, expires, headers={"content-length": str(size)})
 
     def destroy(self, workspace_id: str) -> int:

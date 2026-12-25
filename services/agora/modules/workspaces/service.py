@@ -1,34 +1,53 @@
-"""Workspace logic: create, keys, upload rules (by vote), fair-share split, export requests, end and wipe."""
+"""Ordering a rented workspace, the catalogue, what members see of a workspace, operator tasks and the audit trail."""
 from __future__ import annotations
 
 import logging
-import os
 from datetime import UTC, datetime
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core import groups
-from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
-from agora.core.notify import notify
+from agora.core.errors import BadRequest, Conflict, NotFound
+from agora.core.models import Group, GroupMember
 
-from . import keys as keymod
-from .lifecycle import LIVE_STATES, audit, ensure_wallet, transition, try_fund_and_start
-from .models import ExportRequest, OperatorTask, Workspace, WorkspaceEvent, WorkspaceKey
-from .providers import get_provider
-from .templates import TEMPLATES, UPLOAD_RULES, rules_config
+from . import billing, costs, ending, governed, people, rules, states
+from .costs import member_shares, set_split
+from .ending import ACTION_END, confirm_end, request_end, wipe
+from .lifecycle import LIVE_STATES, audit, ensure_wallet, transition, try_fund_and_start, workspace_url
+from .models import OperatorTask, Workspace, WorkspaceEvent, WorkspaceKey
+from .people import register_key
+from .providers import Plan, VpsProvider, get_provider
+from .rules import ACTION_SET_RULES, rules_config_for
+from .templates import TEMPLATES, UPLOAD_RULES
+
+__all__ = [
+    "ACTION_END",
+    "ACTION_SET_RULES",
+    "LIVE_STATES",
+    "audit",
+    "confirm_end",
+    "member_shares",
+    "register_governance_actions",
+    "register_key",
+    "request_end",
+    "rules_config_for",
+    "set_split",
+    "transition",
+    "wipe",
+]
 
 log = logging.getLogger("agora.workspaces")
+register_governance_actions = governed.register_actions
 HONEST_PROMISE = ("Your group's workspace is yours. We can't read it, we don't scan it, and we only act on a "
                   "server when the law or the hosting provider requires it.")
 PURCHASE = {"channel": "web", "in_app_purchase": False,
             "note": "Workspaces are bought on the web. The mobile app is for using them."}
-ACTION_SET_RULES = "workspaces.set_upload_rules"
-ACTION_END = "workspaces.end"
-
-
-def _domain() -> str:
-    return os.environ.get("AGORA_WORKSPACES_DOMAIN", "ws.agora.invalid")
+WINDOWS_NOTE = ("A Windows server costs the hosting provider's price plus 20%. It comes as a plain Windows server: the "
+                "ready-made apps, upload rules, tool bundles and the private network are for Linux servers. An operator "
+                "sets it up and sends the first sign-in encrypted to the admins' keys.")
+EVENTS_PAGE = 200
 
 
 def get_workspace(db: Session, workspace_id: str) -> Workspace:
@@ -39,30 +58,66 @@ def get_workspace(db: Session, workspace_id: str) -> Workspace:
 
 
 def live_workspace_for_group(db: Session, group_id: str) -> Workspace | None:
-    return db.execute(select(Workspace).where(Workspace.group_id == group_id, Workspace.state.in_(LIVE_STATES))
-                      .order_by(Workspace.created_at.desc())).scalars().first()
+    return db.scalars(select(Workspace).where(Workspace.group_id == group_id, Workspace.state.in_(LIVE_STATES))
+                      .order_by(Workspace.created_at.desc())).first()
+
+
+def _iso(dt: datetime | None) -> str | None:
+    at = states.aware(dt)
+    return at.isoformat() if at else None
 
 
 def workspace_dict(db: Session, ws: Workspace) -> dict:
-    ks = db.execute(select(WorkspaceKey).where(WorkspaceKey.workspace_id == ws.id)).scalars().all()
+    keys = db.scalars(select(WorkspaceKey).where(WorkspaceKey.workspace_id == ws.id)
+                      .order_by(WorkspaceKey.created_at, WorkspaceKey.id)).all()
+    end = ending.end_info(db, ws)
     extra = {}
     if ws.provider == "own_server":
         from . import ownserver
 
         extra = {"own_server": ownserver.public_view(db, ws)}
+    policy = ws.shamir_policy or None
+    if policy:  # people left since: fewer members than parts, so the secret should be split again
+        policy = {**policy, "outdated": policy["n"] > len(states.members(db, ws.group_id))}
     return {
         **extra,
         "id": ws.id, "group_id": ws.group_id, "state": ws.state, "provider": ws.provider, "region": ws.region,
         "country": ws.country, "plan": ws.plan, "template": ws.template,
-        "monthly_price_minor": ws.monthly_price_minor, "currency": ws.currency,
-        "url": f"https://{ws.hostname}" if ws.state in ("active", "low_balance", "grace", "unreachable") else None,
+        "template_label": TEMPLATES.get(ws.template, {}).get("label", ws.template), "os": ws.os, "access": ws.access,
+        "monthly_price_minor": ws.monthly_price_minor, "currency": ws.currency, "url": workspace_url(ws),
         "hostname": ws.hostname, "upload_rules": list(ws.upload_rules or []), "wallet_id": ws.wallet_id,
-        "paid_until": ws.paid_until.isoformat() if ws.paid_until else None,
-        "grace_until": ws.grace_until.isoformat() if ws.grace_until else None, "grace_days": ws.grace_days,
-        "billing_split": ws.billing_split or {"mode": "equal"}, "shamir_policy": ws.shamir_policy or None,
-        "admin_keys": [{"user_id": k.user_id, "fingerprint": k.fingerprint} for k in ks],
-        "installs": ws.installs or None, "end_requested": ws.end_requested_at is not None, "purchase": PURCHASE, "privacy": HONEST_PROMISE,
+        "paid_until": _iso(ws.paid_until), "grace_until": _iso(ws.grace_until), "grace_days": ws.grace_days,
+        "billing_split": ws.billing_split or {"mode": "equal"}, "shamir_policy": policy,
+        "admin_keys": [{"user_id": k.user_id, "fingerprint": k.fingerprint} for k in keys],
+        "keys_changed_at": _iso(ws.keys_changed_at), "agent_firewall": rules.firewall_view(ws),
+        "installs": ws.installs or None, "end_requested": end is not None, "end": end,
+        "created_at": _iso(ws.created_at), "purchase": PURCHASE, "privacy": HONEST_PROMISE,
     }
+
+
+def mine(db: Session, user_id: str) -> list[dict]:
+    """Every group the caller is in, with its live workspace (or None). One query each for groups and workspaces."""
+    rows = db.execute(select(Group, GroupMember.role).join(GroupMember, GroupMember.group_id == Group.id).where(
+        GroupMember.user_id == user_id, GroupMember.left_at.is_(None)).order_by(Group.name, Group.id)).all()
+    found = {ws.group_id: ws for ws in db.scalars(select(Workspace).where(
+        Workspace.group_id.in_([g.id for g, _ in rows]), Workspace.state.in_(LIVE_STATES)))}
+    out = []
+    for g, role in rows:
+        ws = found.get(g.id)
+        if ws is None and g.status == "archived":
+            continue
+        out.append({"group_id": g.id, "group_name": g.name, "role": role, "workspace": None if ws is None else {
+            "id": ws.id, "state": ws.state, "provider": ws.provider, "os": ws.os,
+            "template_label": TEMPLATES.get(ws.template, {}).get("label", ws.template),
+            "monthly_price_minor": ws.monthly_price_minor, "currency": ws.currency,
+            "paid_until": _iso(ws.paid_until), "grace_until": _iso(ws.grace_until), "url": workspace_url(ws)}})
+    return out
+
+
+# ---- the catalogue and prices ------------------------------------------------------------------------------------
+
+def price_of(pl: Plan, os_kind: str) -> int:
+    return billing.windows_price(pl.monthly_price_minor) if os_kind == "windows" else pl.monthly_price_minor
 
 
 def catalog(db: Session, provider_name: str = "fake", with_installs: bool = False) -> dict:
@@ -70,9 +125,12 @@ def catalog(db: Session, provider_name: str = "fake", with_installs: bool = Fals
     return {
         "provider": provider_name, "automatic": p.automatic,
         "regions": [r.__dict__ for r in p.list_regions()],
-        "plans": [pl.__dict__ for pl in p.list_plans()],
+        "plans": [pl.__dict__ | {"windows_price_minor": price_of(pl, "windows") if p.windows else None}
+                  for pl in p.list_plans()],
         "templates": [{"id": k, "label": v["label"]} for k, v in TEMPLATES.items()],
         "upload_rules": list(UPLOAD_RULES), "purchase": PURCHASE, "privacy": HONEST_PROMISE,
+        "windows": {"available": p.windows, "markup_percent": billing.WINDOWS_MARKUP_PERCENT, "note": WINDOWS_NOTE},
+        "agent_firewall": {"rented_default": True, "own_server_default": False, "note": rules.FIREWALL_NOTE},
     } | ({"installs": _installs_catalog()} if with_installs else {})
 
 
@@ -95,38 +153,46 @@ def check_installs(installs: dict | None) -> dict:
         raise BadRequest(str(exc)) from exc
 
 
-def _check_rules(rules: list[str]) -> list[str]:
-    bad = [r for r in rules if r not in UPLOAD_RULES]
-    if bad:
-        raise BadRequest(f"unknown upload rules: {bad}")
-    return sorted(set(rules))
+# ---- ordering --------------------------------------------------------------------------------------------------------
+
+def add_live(db: Session, ws: Workspace) -> None:
+    """Insert a new workspace. The database allows one live workspace per group, whatever two clicks do at once."""
+    if live_workspace_for_group(db, ws.group_id) is not None:
+        raise Conflict("this group already has a workspace")
+    ws.live_key = ws.group_id
+    try:
+        with db.begin_nested():
+            db.add(ws)
+            db.flush()
+    except IntegrityError:
+        raise Conflict("this group already has a workspace") from None
 
 
-def _store_key(db: Session, ws: Workspace, user_id: str, public_key: str) -> WorkspaceKey:
-    raw = keymod.parse_public_key(public_key)
-    row = db.execute(select(WorkspaceKey).where(WorkspaceKey.workspace_id == ws.id,
-                                                WorkspaceKey.user_id == user_id)).scalar_one_or_none()
-    if row is None:
-        row = WorkspaceKey(workspace_id=ws.id, user_id=user_id)
-        db.add(row)
-    row.age_recipient = keymod.to_age_recipient(raw)
-    row.fingerprint = keymod.fingerprint(raw)
-    return row
+def _check_windows(prov: VpsProvider, upload_rules: list[str], sel: dict) -> None:
+    if not prov.windows:
+        raise BadRequest("this hosting provider does not offer Windows servers")
+    if upload_rules or sel.get("bundles"):
+        raise BadRequest("upload rules and tool bundles are for Linux servers")
 
 
 def create_workspace(
     db: Session, group_id: str, actor_id: str, *, region: str, plan: str, template: str,
     admin_keys: list[dict], upload_rules: list[str] | None = None, provider: str = "fake",
     grace_days: int = 14, billing_split: dict | None = None, now: datetime | None = None,
-    installs: dict | None = None,
+    installs: dict | None = None, os_kind: str = "linux", agent_firewall: bool = True,
+    agent_firewall_reason: str = "", expected_price_minor: int | None = None,
 ) -> Workspace:
     groups.require_group_admin(db, group_id, actor_id)
     if provider == "own_server":
         raise BadRequest("own servers are enrolled with POST /groups/{id}/own-server")
     if live_workspace_for_group(db, group_id) is not None:
         raise Conflict("this group already has a workspace")
+    if groups.get_group(db, group_id).status == "archived":
+        raise Conflict("this group is archived")
     if template not in TEMPLATES:
         raise BadRequest("unknown template")
+    if os_kind not in ("linux", "windows"):
+        raise BadRequest("os must be linux or windows")
     if not 1 <= grace_days <= 60:
         raise BadRequest("grace_days must be 1..60")
     prov = get_provider(provider, db)
@@ -135,247 +201,91 @@ def create_workspace(
         raise BadRequest("unknown region or plan")
     if pl.regions and region not in pl.regions:
         raise BadRequest("plan not offered in that region")
-    if not admin_keys:
-        raise BadRequest("at least one admin public key is required")
-    for k in admin_keys:
-        m = groups.membership(db, group_id, k.get("user_id", ""))
-        if m is None or m.role != "admin":
-            raise BadRequest("keys may only be registered for group admins")
+    price = price_of(pl, os_kind)
+    if price <= 0:
+        raise BadRequest("this plan has no price")
+    if expected_price_minor is not None and expected_price_minor != price:
+        raise Conflict("the price changed since you opened this page: check it and order again")
+    people.check_admin_keys(db, group_id, actor_id, admin_keys)
     sel = check_installs(installs)
+    wanted_rules = rules.check_rules(upload_rules or [])
+    if os_kind == "windows":
+        _check_windows(prov, wanted_rules, sel)
+    reason = rules.check_reason(agent_firewall, provider, agent_firewall_reason)
     ws = Workspace(group_id=group_id, created_by=actor_id, provider=provider, region=region, country=reg.country,
-                   plan=plan, template=template, monthly_price_minor=pl.monthly_price_minor, currency=pl.currency,
-                   upload_rules=_check_rules(upload_rules or []), grace_days=grace_days,
-                   billing_split=_check_split(db, group_id, billing_split or {"mode": "equal"}), installs=sel or None)
-    db.add(ws)
-    db.flush()
-    ws.hostname = f"ws-{ws.id[:12]}.{_domain()}"
+                   plan=plan, template=template, monthly_price_minor=price, currency=pl.currency, os=os_kind,
+                   agent_firewall=agent_firewall, agent_firewall_reason=reason if not agent_firewall else "",
+                   upload_rules=wanted_rules, grace_days=grace_days, state="requested",
+                   billing_split=costs.check_split(db, group_id, billing_split or {"mode": "equal"}),
+                   installs=sel or None)
+    add_live(db, ws)
     for k in admin_keys:
-        _store_key(db, ws, k["user_id"], k.get("public_key", ""))
-    audit(db, ws, "requested", actor_id, {"region": region, "plan": plan, "template": template,
+        people.store_key(db, ws, k["user_id"], k.get("public_key", ""))
+    audit(db, ws, "requested", actor_id, {"region": region, "plan": plan, "template": template, "os": os_kind,
                                           "bundles": (sel or {}).get("bundles", [])}, None, "requested")
+    if not agent_firewall:
+        audit(db, ws, "agent_firewall_off", actor_id, {"reason": reason})
     db.flush()
     ensure_wallet(db, ws)
     try_fund_and_start(db, ws, now or datetime.now(UTC))
     return ws
 
 
-def register_key(db: Session, ws: Workspace, user_id: str, public_key: str) -> WorkspaceKey:
-    groups.require_group_admin(db, ws.group_id, user_id)
-    row = _store_key(db, ws, user_id, public_key)
-    audit(db, ws, "key_registered", user_id, {"fingerprint": row.fingerprint})
-    db.flush()
-    return row
-
-
-# ---- upload rules: by vote, admin-only fallback -------------------------------------------------------
-
-def apply_rules(db: Session, ws: Workspace, rules: list[str], actor_id: str | None, via: str) -> None:
-    ws.upload_rules = _check_rules(rules)
-    audit(db, ws, "upload_rules_changed", actor_id, {"rules": ws.upload_rules, "via": via})
-    db.flush()
-
-
-def _governance():
-    try:
-        from agora.modules.governance import api as gov
-    except Exception:  # noqa: BLE001
-        return None
-    register_governance_actions(gov)
-    return gov
-
-
-def change_rules(db: Session, ws: Workspace, actor_id: str, rules: list[str]) -> dict:
-    groups.require_member(db, ws.group_id, actor_id)
-    rules = _check_rules(rules)
-    gov = _governance()
-    if gov is not None:
-        proposal = gov.propose(db, ws.group_id, actor_id, ACTION_SET_RULES, {"workspace_id": ws.id, "rules": rules},
-                               f"Workspace upload rules: {', '.join(rules) or 'none'}")
-        audit(db, ws, "upload_rules_proposed", actor_id, {"rules": rules, "proposal_id": proposal.get("id")})
-        return {"status": "proposed", "proposal": proposal}
-    groups.require_group_admin(db, ws.group_id, actor_id)  # fallback: admins decide
-    apply_rules(db, ws, rules, actor_id, "admin")
-    return {"status": "applied", "rules": ws.upload_rules}
-
-
-def rules_config_for(ws: Workspace) -> dict:
-    return {"path": "/etc/agora/upload-rules.json", "content": rules_config(list(ws.upload_rules or [])),
-            "apply_with": "sudo agora-set-rules < upload-rules.json",
-            "note": "Agora does not scan anything. These rules run on your group's server only."}
-
-
-# ---- fair-share billing --------------------------------------------------------------------------------
-
-def _check_split(db: Session, group_id: str, split: dict) -> dict:
-    mode = split.get("mode", "equal")
-    members = set(groups.member_ids(db, group_id, humans_only=True))
-    if mode == "equal":
-        return {"mode": "equal"}
-    if mode == "usage":  # shares follow the latest usage report (basis points); equal until one exists
-        return {"mode": "usage"}
-    if mode == "one_payer":
-        if split.get("payer_id") not in members:
-            raise BadRequest("payer must be a member")
-        return {"mode": "one_payer", "payer_id": split["payer_id"]}
-    if mode == "custom":
-        shares = {str(k): int(v) for k, v in (split.get("shares") or {}).items()}
-        if not shares or any(v < 0 for v in shares.values()) or sum(shares.values()) == 0:
-            raise BadRequest("custom shares need positive weights")
-        if not set(shares) <= members:
-            raise BadRequest("shares may only name members")
-        return {"mode": "custom", "shares": shares}
-    raise BadRequest("mode must be equal, one_payer, custom or usage")
-
-
-def set_split(db: Session, ws: Workspace, actor_id: str, split: dict) -> dict:
-    groups.require_group_admin(db, ws.group_id, actor_id)
-    ws.billing_split = _check_split(db, ws.group_id, split)
-    audit(db, ws, "billing_split_changed", actor_id, {"mode": ws.billing_split["mode"]})
-    return ws.billing_split
-
-
-def member_shares(db: Session, ws: Workspace) -> dict[str, int]:
-    """Suggested monthly contribution per member (minor units); sums exactly to the monthly price."""
-    split = ws.billing_split or {"mode": "equal"}
-    total = ws.monthly_price_minor
-    if split.get("mode") == "usage":
-        from .fairshare import usage_shares
-
-        return usage_shares(db, ws)
-    if split.get("mode") == "one_payer":
-        return {split["payer_id"]: total}
-    if split.get("mode") == "custom":
-        weights = {k: v for k, v in split["shares"].items() if v > 0}
-    else:
-        weights = {uid: 1 for uid in sorted(groups.member_ids(db, ws.group_id, humans_only=True))}
-    wsum = sum(weights.values())
-    base = {k: total * v // wsum for k, v in weights.items()}
-    rest = total - sum(base.values())
-    order = sorted(weights, key=lambda k: (-(total * weights[k] % wsum), k))  # largest remainder
-    for k in order[:rest]:
-        base[k] += 1
-    return base
-
-
 def set_shamir_policy(db: Session, ws: Workspace, actor_id: str, k: int, n: int) -> dict:
     groups.require_group_admin(db, ws.group_id, actor_id)
-    humans = len(groups.member_ids(db, ws.group_id, humans_only=True))
-    if not (2 <= k <= n <= min(humans, 255)):
+    if not (2 <= k <= n <= min(len(states.members(db, ws.group_id)), 255)):
         raise BadRequest("need 2 <= k <= n <= number of human members")
     ws.shamir_policy = {"k": k, "n": n}
     audit(db, ws, "shamir_policy_set", actor_id, ws.shamir_policy)
+    db.flush()
     return ws.shamir_policy
 
 
-# ---- export, end and wipe ------------------------------------------------------------------------------
+# ---- operator tasks (manual providers) and the audit trail --------------------------------------------------------
 
-def request_export(db: Session, ws: Workspace, user_id: str) -> ExportRequest:
-    groups.require_member(db, ws.group_id, user_id)
-    req = ExportRequest(workspace_id=ws.id, user_id=user_id)
-    db.add(req)
-    db.flush()
-    audit(db, ws, "export_requested", user_id, {"export_request_id": req.id})
-    for m in groups.member_ids(db, ws.group_id, humans_only=True):
-        mem = groups.membership(db, ws.group_id, m)
-        if mem and mem.role == "admin":
-            notify(db, m, "workspaces.export_requested", "A member asked for a data export",
-                   "Run `agora-export` on the workspace server, or help them download their files.",
-                   {"workspace_id": ws.id, "export_request_id": req.id})
-    return req
+TASK_STATUS = ("running", "failed")
 
-
-def request_end(db: Session, ws: Workspace, actor_id: str) -> dict:
-    groups.require_group_admin(db, ws.group_id, actor_id)
-    if ws.state == "ended":
-        raise Conflict("workspace already ended")
-    ws.end_requested_by, ws.end_requested_at = actor_id, datetime.now(UTC)
-    audit(db, ws, "end_requested", actor_id)
-    gov = _governance()
-    if gov is not None:
-        proposal = gov.propose(db, ws.group_id, actor_id, ACTION_END, {"workspace_id": ws.id},
-                               "End the workspace and wipe the server and all snapshots")
-        return {"status": "proposed", "proposal": proposal}
-    group = groups.get_group(db, ws.group_id)
-    return {"status": "awaiting_confirmation",
-            "confirm_with": f"POST /v1/workspaces/{ws.id}/end/confirm {{\"confirm\": \"{group.name}\"}}"}
-
-
-def confirm_end(db: Session, ws: Workspace, actor_id: str, confirm: str) -> None:
-    groups.require_group_admin(db, ws.group_id, actor_id)
-    if ws.end_requested_at is None:
-        raise Conflict("ask to end the workspace first")
-    if _governance() is not None:
-        raise Forbidden("this group decides by vote; the wipe runs when the vote passes")
-    if confirm != groups.get_group(db, ws.group_id).name:
-        raise BadRequest("type the group's exact name to confirm the wipe")
-    wipe(db, ws, actor_id, via="admin_confirmation")
-
-
-def wipe(db: Session, ws: Workspace, actor_id: str | None, via: str) -> None:
-    """Destroy the server and every snapshot. Irreversible; only after explicit confirmation or a passed vote."""
-    if ws.state == "ended":
-        return
-    if ws.provider == "own_server":  # we never wipe a group's own machine: ending means detaching
-        from . import ownserver
-
-        ownserver.detach(db, ws, actor_id, via)
-        return
-    provider = get_provider(ws.provider, db, ws.id)
-    snaps = set(ws.snapshot_ids or [])
-    if not ws.instance_id and ws.state == "provisioning":  # rented but not yet recorded: find it by its label
-        from .lifecycle import instance_label
-
-        ws.instance_id = provider.find_by_label(instance_label(ws))
-    if ws.instance_id:
-        snaps |= {s.id for s in provider.list_snapshots(ws.instance_id)}
-        provider.destroy(ws.instance_id)
-    for sid in sorted(snaps):
-        provider.delete_snapshot(sid)
-    transition(db, ws, "ended", "wiped", actor_id, {"via": via, "snapshots_deleted": len(snaps)})
-    ws.snapshot_ids = []
-    try:
-        groups.post_to_group(db, ws.group_id, "The group workspace was ended and its server wiped.", topic="workspace")
-    except Exception:
-        log.exception("could not post wipe notice")
-
-
-# ---- governance handlers -------------------------------------------------------------------------------
-
-def _on_rules_vote(db: Session, proposal: dict) -> dict:
-    ws = get_workspace(db, proposal["payload"]["workspace_id"])
-    if ws.group_id != proposal.get("group_id"):
-        return {"ok": False, "error": "group mismatch"}
-    apply_rules(db, ws, proposal["payload"]["rules"], None, f"vote:{proposal.get('id')}")
-    return {"ok": True, "rules": ws.upload_rules}
-
-
-def _on_end_vote(db: Session, proposal: dict) -> dict:
-    ws = get_workspace(db, proposal["payload"]["workspace_id"])
-    if ws.group_id != proposal.get("group_id"):
-        return {"ok": False, "error": "group mismatch"}
-    wipe(db, ws, None, f"vote:{proposal.get('id')}")
-    return {"ok": True}
-
-
-def register_governance_actions(gov) -> None:
-    gov.register_action(ACTION_SET_RULES, _on_rules_vote)
-    gov.register_action(ACTION_END, _on_end_vote)
-
-
-# ---- operator tasks (manual providers) -----------------------------------------------------------------
 
 def complete_task(db: Session, task_id: str, staff_id: str, result: dict) -> OperatorTask:
     task = db.get(OperatorTask, task_id)
     if task is None:
         raise NotFound("task not found")
+    if task.status == "done":
+        raise Conflict("this task is already done")
+    if result.get("status", "running") not in TASK_STATUS:
+        raise BadRequest(f"status must be one of {', '.join(TASK_STATUS)}")
+    sealed = str(result.get("sealed_credentials") or "").strip()
+    if sealed and not sealed.startswith("-----BEGIN AGE ENCRYPTED FILE-----"):
+        raise BadRequest("credentials must be encrypted with age to the admins' keys (armored)")
     task.status, task.completed_by = "done", staff_id
-    task.result = {k: result[k] for k in ("status", "main_ip", "instance_ref") if k in result}
+    task.result = {k: result[k] for k in ("status", "main_ip", "instance_ref") if k in result} \
+        | ({"sealed_credentials": sealed} if sealed else {})
+    if task.action in ("create", "destroy") and "user_data" in (task.details or {}):
+        task.details = {k: v for k, v in task.details.items() if k != "user_data"}  # set-up is over
     db.flush()
     return task
 
 
-def events_for(db: Session, ws: Workspace) -> list[dict]:
-    rows = db.execute(select(WorkspaceEvent).where(WorkspaceEvent.workspace_id == ws.id)
-                      .order_by(WorkspaceEvent.created_at)).scalars().all()
-    return [{"action": e.action, "from": e.from_state, "to": e.to_state, "actor_id": e.actor_id,
-             "details": e.details, "at": e.created_at.isoformat()} for e in rows]
+def windows_sign_in(db: Session, ws: Workspace) -> dict:
+    """For admins: where the Windows server is and the first sign-in, encrypted to the admins' keys."""
+    if ws.os != "windows":
+        raise BadRequest("this is not a Windows server")
+    task = db.get(OperatorTask, (ws.instance_id or "").removeprefix("manual:")) if ws.instance_id else None
+    return {"address": ws.main_ip, "sealed_credentials": (task.result or {}).get("sealed_credentials") if task else None,
+            "note": "Open the text with your own private key (age -d), sign in with Remote Desktop and change the "
+                    "password at once. Agora cannot open it."}
+
+
+def events_for(db: Session, ws: Workspace, limit: int = EVENTS_PAGE, before: str | None = None) -> list[dict]:
+    """The latest `limit` entries, oldest first. `before`: an entry id, for the page of older ones."""
+    q = select(WorkspaceEvent).where(WorkspaceEvent.workspace_id == ws.id)
+    if before:
+        at = db.get(WorkspaceEvent, before)
+        if at is None or at.workspace_id != ws.id:
+            raise BadRequest("unknown entry")
+        q = q.where(or_(WorkspaceEvent.created_at < at.created_at,
+                        (WorkspaceEvent.created_at == at.created_at) & (WorkspaceEvent.id < at.id)))
+    rows = db.scalars(q.order_by(WorkspaceEvent.created_at.desc(), WorkspaceEvent.id.desc())
+                      .limit(max(1, min(limit, 500)))).all()
+    return [{"id": e.id, "action": e.action, "from": e.from_state, "to": e.to_state, "actor_id": e.actor_id,
+             "details": e.details, "at": _iso(e.created_at)} for e in reversed(rows)]

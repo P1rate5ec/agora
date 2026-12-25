@@ -11,7 +11,7 @@ import subprocess
 import pytest
 import yaml
 
-from agora.modules.workspaces import installs, lifecycle, mesh
+from agora.modules.workspaces import installs, mesh, provision
 from agora.modules.workspaces.models import Workspace
 from agora.modules.workspaces.ownscript import render_install_script
 from agora.modules.workspaces.templates import render_cloud_init
@@ -177,4 +177,4 @@ def test_own_server_enrol_with_bundles(client, team, monkeypatch):
 
 def test_catalog_url_follows_public_url(monkeypatch):
     monkeypatch.setenv("AGORA_PUBLIC_URL", "https://agora.example.net/")
-    assert lifecycle._catalog_url() == "https://agora.example.net/v1/workspaces/installs/catalog.json"
+    assert provision._catalog_url() == "https://agora.example.net/v1/workspaces/installs/catalog.json"

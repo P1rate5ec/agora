@@ -1,9 +1,10 @@
-"""Workspace tables. No secret is ever stored here: only public keys, fingerprints and billing state."""
+"""Workspace tables. No secret is stored here: only public keys, fingerprints and billing state. (An operator may leave
+the first Windows sign-in for the group, encrypted in the operator's own tools to the admins' keys.)"""
 from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, Integer, String, UniqueConstraint
+from sqlalchemy import DateTime, Integer, String, UniqueConstraint, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -14,17 +15,26 @@ class Workspace(Base, IdMixin, TimestampMixin):
     __tablename__ = "workspaces_workspaces"
 
     group_id: Mapped[str] = mapped_column(String(64), index=True)
+    # The group id while the workspace is live, NULL once it ended: the database allows one live workspace per group.
+    live_key: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
     created_by: Mapped[str] = mapped_column(String(64))
-    provider: Mapped[str] = mapped_column(String(16), default="fake")  # fake | vultr | manual
+    provider: Mapped[str] = mapped_column(String(16), default="fake")  # fake | vultr | manual | own_server
     region: Mapped[str] = mapped_column(String(32))
     country: Mapped[str] = mapped_column(String(8), default="")
     plan: Mapped[str] = mapped_column(String(64))
     template: Mapped[str] = mapped_column(String(32))
     monthly_price_minor: Mapped[int] = mapped_column(Integer)
     currency: Mapped[str] = mapped_column(String(8), default="USD")
-    # requested | awaiting_funds | provisioning | active | low_balance | grace | paused | ended | failed
+    os: Mapped[str] = mapped_column(String(16), default="linux", server_default="linux")  # linux | windows
+    access: Mapped[str] = mapped_column(String(8), default="", server_default="")  # mesh | public | "" (not set up)
+    # The group's choice about wall-e (the agent firewall). On by default on rented servers, off on own ones.
+    agent_firewall: Mapped[bool] = mapped_column(default=True, server_default=true())
+    agent_firewall_reason: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    # see states.TRANSITIONS
     state: Mapped[str] = mapped_column(String(20), default="requested", index=True)
     instance_id: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    create_attempted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     main_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
     hostname: Mapped[str] = mapped_column(String(255), default="")
     snapshot_ids: Mapped[list] = mapped_column(JSONType, default=list)
@@ -36,10 +46,13 @@ class Workspace(Base, IdMixin, TimestampMixin):
     grace_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     low_balance_notified_period: Mapped[int] = mapped_column(Integer, default=-1)
     grace_days: Mapped[int] = mapped_column(Integer, default=14)
-    # Fair-share billing: {"mode": "one_payer"|"equal"|"custom", "payer_id"?: str, "shares"?: {user_id: weight}}
+    # Fair-share billing: {"mode": "one_payer"|"equal"|"custom"|"usage", "payer_id"?: str, "shares"?: {user_id: weight}}
     billing_split: Mapped[dict] = mapped_column(JSONType, default=dict)
     # Optional Shamir policy for the recovery secret (split happens client-side): {"k": 3, "n": 5}
     shamir_policy: Mapped[dict] = mapped_column(JSONType, default=dict)
+    # The admins with a key changed after set-up: the recovery bundle must be made again on the server.
+    keys_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    end_proposal_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     end_requested_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
     end_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     url_posted: Mapped[bool] = mapped_column(default=False)
@@ -95,7 +108,7 @@ class ExportRequest(Base, IdMixin, TimestampMixin):
 
     workspace_id: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
-    status: Mapped[str] = mapped_column(String(16), default="requested")  # requested | done
+    status: Mapped[str] = mapped_column(String(16), default="requested")  # requested | done | cancelled
     note: Mapped[str] = mapped_column(String(500), default="")
 
 
@@ -161,7 +174,7 @@ class MeshDevice(Base, IdMixin):
     node_name: Mapped[str] = mapped_column(String(64), default="")  # hostname the key asks the device to use
     key_id: Mapped[str] = mapped_column(String(64), default="")
     key_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    state: Mapped[str] = mapped_column(String(12), default="pending")  # pending | active | expired | revoked
+    state: Mapped[str] = mapped_column(String(12), default="pending")  # pending | active | revoking | revoked
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
