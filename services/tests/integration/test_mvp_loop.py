@@ -126,7 +126,7 @@ def _continue_loop(world, a: str, b: str) -> None:
     assert r.status_code == 200, r.text
     iv = r.json()["interview"]
     dm = chat.messages[iv["conversation_id"]][0]["content"]
-    assert "1. " in dm and "Jitsi" in dm and iv["jitsi_url"] in dm
+    assert "1. " in dm and "Video call" in dm and iv["jitsi_url"] in dm
     za, zb = (db.get(User, u).zulip_user_id for u in (a, b))
     assert sorted(chat.channels[iv["conversation_id"]]["members"]) == sorted([za, zb])
 
