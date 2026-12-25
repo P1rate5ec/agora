@@ -239,5 +239,72 @@ def test_user_deleted_cleans_up(db, client, make_user, env):
 
 
 def test_safety_code_format():
-    code = rp.safety_code(protocol.generate_keypair()[1])
-    assert len(code) == 9 and code[4] == " " and code.replace(" ", "").isdigit()
+    pub = protocol.generate_keypair()[1]
+    code = rp.safety_code(pub)
+    # 25 digits (about 83 bits): a server cannot search for a key of its own that shows the same code
+    assert [len(g) for g in code.split(" ")] == [5] * 5 and code.replace(" ", "").isdigit()
+    assert rp.safety_code(pub) == code != rp.safety_code(protocol.generate_keypair()[1])
+
+
+def _open_request(client, make_user, env):
+    owner, contacts, _, _, payload = _setup(client, make_user, env)
+    assert client.put("/v1/vault/recovery/contacts", json=payload, headers=auth(owner)).status_code == 200
+    tpub = protocol.generate_keypair()[1]
+    req = client.post("/v1/vault/recovery/requests", json={"temp_public_key": tpub}, headers=auth(owner)).json()["id"]
+    return owner, contacts, payload, tpub, req
+
+
+@pytest.mark.parametrize("ending", ["complete", "cancel", "expire"])
+def test_rewrapped_shares_are_dropped_when_a_request_ends(db, client, make_user, env, ending):
+    from agora.modules.vault.models import VaultRecoveryResponse
+
+    owner, contacts, _payload, tpub, req = _open_request(client, make_user, env)
+    for c, priv, _ in contacts[:2]:
+        assert _approve(client, c, priv, req, owner.id, tpub).status_code == 200
+    env["shift"] = timedelta(days=8) if ending == "expire" else timedelta(hours=25)
+    if ending == "expire":
+        assert recovery.close_expired(db) == 1 and recovery.close_expired(db) == 0
+        db.commit()
+    else:
+        assert client.post(f"/v1/vault/recovery/requests/{req}/{ending}", headers=auth(owner)).status_code == 200
+    db.expire_all()
+    assert [x.envelope for x in db.query(VaultRecoveryResponse)] == [None, None]
+    assert client.get(f"/v1/vault/recovery/requests/{req}", headers=auth(owner)).json()["shares"] == []
+
+
+def test_contact_who_is_no_longer_connected_cannot_help(client, make_user, env):
+    owner, contacts, _payload, tpub, req = _open_request(client, make_user, env)
+    c1, _p1, _ = contacts[0]
+    env["pairs"].discard(frozenset((owner.id, c1.id)))
+    assert client.get("/v1/vault/recovery/requests/incoming", headers=auth(c1)).json() == []
+    assert client.post(f"/v1/vault/recovery/requests/{req}/approve", json={"envelope": protocol.wrap_key(b"x", tpub)},
+                       headers=auth(c1)).status_code == 403
+    got = client.get("/v1/vault/recovery/contacts", headers=auth(owner)).json()["contacts"]
+    assert {c["contact_id"]: c["can_help"] for c in got} == {c.id: c.id != c1.id for c, _, _ in contacts}
+
+
+def test_contact_can_step_down_and_owner_is_told(client, make_user, env):
+    owner, contacts, _payload, _tpub, _req = _open_request(client, make_user, env)
+    c1 = contacts[0][0]
+    assert client.delete(f"/v1/vault/recovery/held/{owner.id}", headers=auth(c1)).json() == {"held": False}
+    assert client.delete(f"/v1/vault/recovery/held/{owner.id}", headers=auth(c1)).status_code == 404
+    assert client.get("/v1/vault/recovery/held", headers=auth(c1)).json() == []
+    assert (owner.id, "security.vault_recovery_contact_left") in {(u, k) for u, k, _ in env["notes"]}
+
+
+def test_owner_is_told_when_the_way_back_in_changes(client, make_user, env):
+    owner, contacts, key, bundle, payload = _setup(client, make_user, env)
+    client.put("/v1/vault/recovery/contacts", json=payload, headers=auth(owner))
+
+    def told() -> int:
+        return sum(k == "security.vault_recovery_changed" and u == owner.id for u, k, _ in env["notes"])
+
+    client.put("/v1/vault/keys/me/backup", json=rp.encrypt_backup(key, owner.id, bundle), headers=auth(owner))
+    assert told() == 0  # the same recovery key, encrypted again
+    # saving the same people again does not ping them again
+    client.put("/v1/vault/recovery/contacts", json=payload, headers=auth(owner))
+    assert sum(k == "vault.recovery_contact" for _, k, _ in env["notes"]) == len(contacts)
+    client.put("/v1/vault/keys/me/backup", json=rp.encrypt_backup(os.urandom(32), owner.id, bundle), headers=auth(owner))
+    assert told() == 1
+    client.delete("/v1/vault/keys/me/backup", headers=auth(owner))
+    assert told() == 2
