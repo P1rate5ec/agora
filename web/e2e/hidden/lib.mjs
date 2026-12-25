@@ -64,7 +64,7 @@ export async function member(browser, key, name, roles = "") {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]).catch(() => {});
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
-  const m = { key, id: `u_${key}`, name, roles, context, page, issues: [], expected: [], used: false, seen: null };
+  const m = { key, id: `u_${key}`, name, roles, context, page, issues: [], open: new Set(), expected: [], used: false, seen: null };
   watch(m, page);
   context.on("page", (p) => { if (p !== page) watch(m, p); });
   members.push(m);
@@ -72,6 +72,8 @@ export async function member(browser, key, name, roles = "") {
 }
 
 function watch(m, page) {
+  page.on("request", (r) => { if (["xhr", "fetch", "document"].includes(r.resourceType()) && !/event-stream/.test(r.headers().accept ?? "")) m.open.add(r); });
+  for (const end of ["requestfinished", "requestfailed"]) page.on(end, (r) => m.open.delete(r));
   page.on("pageerror", (e) => m.issues.push(`page error on ${at(page)}: ${e.message}`));
   page.on("console", (c) => {
     // The browser logs a line for every 4xx/5xx; the answer itself is judged below, with its method and body.
@@ -133,7 +135,9 @@ export async function signIn(m) {
 
 /** Every request of the page is answered and nothing moves any more. */
 export async function settle(m) {
-  await m.page.waitForLoadState("networkidle", { timeout: 10000 }).catch(() => {});
+  // Not waitForLoadState("networkidle"): once a page was idle, that answers at once for anything a press starts.
+  const until = Date.now() + 10000;
+  for (let quiet = Date.now(); Date.now() - quiet < 300 && Date.now() < until; await m.page.waitForTimeout(50)) if (m.open.size) quiet = Date.now();
 }
 export async function open(m, path) {
   m.used = true;
@@ -214,7 +218,7 @@ export async function noOverflow(m, where = at(m.page)) {
 /** Someone with no part in it: neither the screens nor any answer behind them hold one of the private texts. */
 export async function outsiderSees(m, paths, secrets, notFoundOn = []) {
   for (const p of paths) {
-    for (const x of notFoundOn) m.expected.push({ status: 404, path: x });
+    for (const x of notFoundOn) m.expected.push({ status: 404, path: x }, { status: 403, path: x });
     m.seen = [];
     await open(m, p);
     const seen = m.seen;
@@ -226,4 +230,21 @@ export async function outsiderSees(m, paths, secrets, notFoundOn = []) {
       for (const s of secrets) check(!body.includes(s), `an answer behind outsider's screen ${p} holds "${s}": ${r.url().replace(API, "")}`);
     }
   }
+}
+export async function tab(m, name) {
+  m.used = true;
+  await m.page.getByRole("tab", { name }).first().click();
+  await settle(m);
+}
+/** A button that asks before it acts (ConfirmButton: press again) or for a line of text (AskButton: `fill`). */
+export async function confirm(m, label, yes, fill, scope = m.page) {
+  await press(m, label, scope);
+  const box = scope.locator(".inline-ask").last();
+  if (fill !== undefined) await box.getByRole("textbox").fill(fill);
+  await press(m, yes, box);
+  await settle(m);
+}
+/** A plain file input by its label. */
+export async function giveFile(m, label, name, body, scope = m.page) {
+  await scope.locator("input[type=file]").and(scope.getByLabel(label)).first().setInputFiles({ name, mimeType: "application/octet-stream", buffer: Buffer.from(body) });
 }
