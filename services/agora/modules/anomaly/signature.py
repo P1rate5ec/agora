@@ -28,6 +28,7 @@ class Signature:
     direction: str
     words: dict[str, frozenset[str]]  # by facet
     names: frozenset[str] = frozenset()  # words of `system` that name one material, organism or model
+    agents: frozenset[str] = frozenset()  # the same for `conditions`: "p38 inhibitor" is not "MEK1 inhibitor"
     points: int = 0  # which way the description points (only used when the direction is not up or down)
     # The quantity was the inverse of a known one, so the direction was flipped: "" no, "reciprocal" (conductance for
     # resistance, sizes still compare), "opposite" (death for survival, sizes do not).
@@ -130,7 +131,8 @@ def build(d: dict[str, Any]) -> Signature:
         points = -points
     known = set(nz.vocabulary()["names"])
     names = frozenset(w for w in words["system"] if w in known or (re.search(r"\d", w) and re.search(r"[a-z]", w)))
-    return Signature(direction, words, names, points, turned, size, {k: tuple(v) for k, v in numbers.items()})
+    agents = frozenset(w for w in words["conditions"] if w in known or re.search(r"^[a-z]+\d", w))
+    return Signature(direction, words, names, agents, points, turned, size, {k: tuple(v) for k, v in numbers.items()})
 
 
 def story_text(d: dict[str, Any]) -> str:
@@ -149,12 +151,13 @@ def scrambled(s: Signature) -> Signature:
     if s.scrambled:
         return s
     return replace(s, scrambled=True, names=frozenset(map(scramble, s.names)),
+                   agents=frozenset(map(scramble, s.agents)),
                    words={k: frozenset(map(scramble, v)) for k, v in s.words.items()})
 
 
 def to_json(s: Signature) -> dict[str, Any]:
     return {"version": VERSION, "direction": s.direction, "words": {k: sorted(v) for k, v in s.words.items()},
-            "names": sorted(s.names), "points": s.points, "turned": s.turned, "size": s.size,
+            "names": sorted(s.names), "agents": sorted(s.agents), "points": s.points, "turned": s.turned, "size": s.size,
             "numbers": {k: list(v) for k, v in s.numbers.items()}}
 
 
@@ -163,5 +166,5 @@ def from_json(d: dict[str, Any], scrambled_words: bool = True) -> Signature | No
     if d.get("version") != VERSION:
         return None
     return Signature(d["direction"], {f: frozenset(d["words"].get(f) or ()) for f in FACETS}, frozenset(d.get("names") or ()),
-                     int(d.get("points") or 0), str(d.get("turned") or ""), dict(d.get("size") or {}),
+                     frozenset(d.get("agents") or ()), int(d.get("points") or 0), str(d.get("turned") or ""), dict(d.get("size") or {}),
                      {k: tuple(v) for k, v in (d.get("numbers") or {}).items()}, scrambled_words)

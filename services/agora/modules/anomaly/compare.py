@@ -20,7 +20,7 @@ from .signature import Signature
 # Directions that can be two people's names for the same thing. Every other pair (up/down first of all) fails.
 _ALIKE = {frozenset(p) for p in (("up", "appeared"), ("down", "missing"), ("flat", "missing"))}
 SYSTEM_MIN = 0.5
-QUANTITY_MIN = 0.5
+QUANTITY_MIN = 0.55  # above 0.5: "half-life of drug A" and "half-life of drug B" share exactly half their words
 STORY_MIN = 0.4  # word overlap of what was seen
 STORY_BARE = 0.5  # neither said more than "this quantity went up": the facts and the total have to carry it
 SAME_NAME = 0.6  # both name the same specific material, organism or program
@@ -165,6 +165,8 @@ def compare(a: Signature, b: Signature, cosine: float | None = None, cosine_min:
         r.failed = "system"
     elif p["system"] < SYSTEM_MIN:
         r.failed = "system"
+    elif a.agents and b.agents and not a.agents & b.agents:
+        r.failed = "conditions"
     elif _contrary(a, b):
         r.failed = "contrast"
     elif p["quantity"] < QUANTITY_MIN:
