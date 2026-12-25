@@ -250,3 +250,11 @@ def test_chat_notifications_carry_the_canonical_conversation(db, make_user):
                                         "group_id": None, "topic": None, "text": "hi", "recipient_user_ids": [ann.id]})
     n = db.scalars(select(Notification).where(Notification.user_id == ann.id)).one()
     assert n.data["conversation_id"] == conv and "channel_id" not in n.data
+
+
+def test_status_gives_the_members_own_chat_id_and_nobody_elses(client, db, make_user):
+    ada, bo = make_user("ada"), make_user("bo")
+    ada.zulip_user_id, bo.zulip_user_id = "12", None
+    db.commit()
+    assert client.get("/v1/chat/status", headers=auth(ada)).json()["chat_user_id"] == "12"
+    assert client.get("/v1/chat/status", headers=auth(bo)).json()["chat_user_id"] is None
