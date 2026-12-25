@@ -37,7 +37,7 @@ typedef DeskSource = ({String ref, String title, bool quotable});
 class DeskQuestion {
   const DeskQuestion({required this.id, required this.text, required this.status, required this.answer,
     required this.answeredBy, required this.draft, required this.reason, required this.sources, required this.askCount,
-    required this.published, required this.byMember, required this.askerIgnored,
+    required this.published, required this.byMember, required this.askerIgnored, required this.aiOk,
     required this.createdAt});
 
   factory DeskQuestion.fromJson(Json j) => DeskQuestion(id: str(j['id']), text: str(j['text']),
@@ -45,12 +45,15 @@ class DeskQuestion {
     draft: str(j['draft_answer']), reason: str(j['escalation_reason']), sources: [for (final s in objList(j['sources']))
       (ref: str(s['ref']), title: str(s['title']), quotable: boolean(s['quotable']))],
     askCount: integer(j['ask_count']), published: boolean(j['published']), byMember: boolean(j['asker_is_member']),
-    askerIgnored: boolean(j['asker_ignored']), createdAt: date(j['created_at']));
+    askerIgnored: boolean(j['asker_ignored']), aiOk: boolean(j['ai_ok']), createdAt: date(j['created_at']));
 
   final String id, text, status, answer, answeredBy, draft, reason;
   final List<DeskSource> sources;
   final int askCount;
   final bool published, byMember, askerIgnored;
+
+  /// The reader was told that an AI may see this question.
+  final bool aiOk;
   final DateTime? createdAt;
 
   bool get waiting => status == 'escalated';
@@ -111,8 +114,9 @@ class FrontDeskApi {
     DeskQuestion.fromJson(obj(await http.get(_q(desk, id))));
 
   Future<void> answer(String desk, String id, String text, {bool publish = false, bool saveAsNote = false,
-      bool quotable = false, bool replace = false}) => http.post('${_q(desk, id)}/answer', body: {'text': text,
-        'publish': publish, 'save_as_note': saveAsNote, 'quotable': saveAsNote && quotable, 'replace': replace});
+      bool quotable = false, bool replace = false, bool fromDraft = false}) => http.post('${_q(desk, id)}/answer', body: {'text': text,
+        'publish': publish, 'save_as_note': saveAsNote, 'quotable': saveAsNote && quotable, 'replace': replace,
+        'from_draft': fromDraft});
 
   /// Whether the new draft repeats words from a private note (only this answer says so).
   Future<bool> draft(String desk, String id) async =>

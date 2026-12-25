@@ -40,6 +40,7 @@
 .mp-more { align-self: center; margin-top: var(--space-3); }
 .mp-hash { font-size: 12px; overflow-wrap: anywhere; }
 .mp-section { display: flex; flex-direction: column; gap: var(--space-3); }
+.mp-form + .mp-section { margin-top: var(--space-6); }
 @media (max-width: 680px) {
   .mp-card-head { flex-direction: column-reverse; gap: var(--space-2); }  /* the status sits above a long title */
   .mp-two { grid-template-columns: 1fr; }

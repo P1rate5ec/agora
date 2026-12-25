@@ -60,7 +60,7 @@ void main() {
     await tapShown(tester, find.text('Readers may see it'));
     await tapShown(tester, find.byKey(const Key('form-send')));
     check(fake.lastBody('POST $_q/fq2/answer')).deepEquals({'text': 'Five.', 'publish': false, 'save_as_note': true,
-      'quotable': true, 'replace': false});
+      'quotable': true, 'replace': false, 'from_draft': false});
     await tester.scrollUntilVisible(find.text('More').last, 200, scrollable: find.byType(Scrollable).last);
     await tapShown(tester, find.text('More').last);
     await tester.tap(find.text('Set aside without an answer'));
@@ -82,6 +82,11 @@ void main() {
     await open(tester, const DeskQuestionScreen(deskId: 'd1', questionId: 'fq2'));
     await tapShown(tester, find.text('Draft with AI'));
     expect(find.textContaining('repeats words from a private note'), findsOneWidget);
+    await tapShown(tester, find.text('Edit first'));
+    expect(find.textContaining('written with AI help'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextField, 'Your answer'), 'Five or so.');
+    await tapShown(tester, find.byKey(const Key('form-send')));
+    check(fake.lastBody('POST $_q/fq2/answer')['from_draft']).equals(true);
     status = 'resolved';
     await open(tester, const DeskQuestionScreen(key: Key('again'), deskId: 'd1', questionId: 'fq2'));
     await tapShown(tester, find.text('Show on the page'));
@@ -90,6 +95,16 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, 'Your answer'), 'Six.');
     await tapShown(tester, find.byKey(const Key('form-send')));
     check(fake.lastBody('POST $_q/fq2/answer')['replace']).equals(true);
+  });
+
+  testWidgets('no AI draft where the reader was told that no AI answers; AI help is named', (tester) async {
+    fake.on('GET $_q/fq2', deskQuestionJson('fq2', 'escalated', more: {'ai_ok': false}));
+    await open(tester, const DeskQuestionScreen(deskId: 'd1', questionId: 'fq2'));
+    expect(find.text('Draft with AI'), findsNothing);
+    expect(find.textContaining('told that no AI answers here'), findsOneWidget);
+    fake.on('GET $_q/fq2', deskQuestionJson('fq2', 'resolved', more: {'answered_by': 'assisted'}));
+    await open(tester, const DeskQuestionScreen(key: Key('again'), deskId: 'd1', questionId: 'fq2'));
+    expect(find.textContaining('Written with AI help'), findsOneWidget);
   });
 
   testWidgets('away mode, its message and the summary', (tester) async {

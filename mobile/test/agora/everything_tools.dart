@@ -47,7 +47,7 @@ Map<String, Object?> deskJson(String id, {Map<String, Object?> more = const {}})
 Map<String, Object?> deskQuestionJson(String id, String status, {Map<String, Object?> more = const {}}) => {'id': id,
   'text': 'Which core size $id?', 'status': status, 'answer': status == 'escalated' ? '' : 'Five centimetres.',
   'answered_by': status == 'escalated' ? null : 'author', 'draft_answer': '', 'escalation_reason': 'no_notes',
-  'sources': <Object>[], 'ask_count': 2, 'published': false, 'asker_is_member': true, 'asker_ignored': false,
+  'sources': <Object>[], 'ask_count': 2, 'published': false, 'asker_is_member': true, 'asker_ignored': false, 'ai_ok': true,
   'created_at': _when, ...more};
 
 Map<String, Object?> readJson(String id, {int left = 60}) => {'assignment_id': id, 'status': 'opened',
@@ -66,6 +66,7 @@ Map<String, Object?> submissionJson({Map<String, Object?> more = const {}}) => {
   'status': 'open', 'readers_wanted': 3, 'pending_readers': 1, 'open_until': _later, 'abstract': 'Fungi grow. ' * 20,
   'readings': [readingJson('cr1'), readingJson('cr2', more: {'ai': true, 'label': 'AI reader'})],
   'terms_missed_by_all': ['hyphae'], 'comparison': 'They got the main point.', 'comparison_by': 'llm', 'seal_id': 'x',
+  'opened_by': 3, 'max_opens': 5,
   'created_at': _when, ...more};
 
 Map<String, Object?> roomJson({Map<String, Object?> more = const {}}) => {'id': 'pr1', 'group_id': 'g1', 'is_host': true,
@@ -110,6 +111,12 @@ void onTools(FakeBackend fake) {
   on('missingpiece/team-invites', [{'invite_id': 'ti1', 'opportunity_title': 'Soil grant', 'opportunity_kind': 'grant',
     'deadline': _later, 'url': 'https://grants.test/1', 'group_id': 'g9', 'inviter_id': 'u5', 'inviter_name': 'Dana Kim',
     'status': 'invited', 'created_at': _when}]);
+  on('missingpiece/team-asks', [{'ask_id': 'ta1', 'asker_id': 'u5', 'asker_name': 'Dana Kim', 'why': 'Same methods',
+    'status': 'asked', 'created_at': _when, 'opportunity': {'id': 'o1', 'kind': 'grant', 'title': 'Pilot grant',
+      'description': 'For two fields.', 'fields': <String>[], 'deadline': null, 'url': ''}}]);
+  on('missingpiece/team-asks/sent', [{'opportunity_id': 'o2', 'asked': 5, 'can_ask': false, 'next_ask_at': null, 'team': null,
+    'opportunity': {'id': 'o2', 'title': 'Ocean workshop'},
+    'interested': [{'user_id': 'u7', 'display_name': 'Eli Ono', 'why': '', 'invited': false}]}]);
   on('missingpiece/teams', [{'group_id': 'g1', 'name': 'Team: Soil grant', 'opportunity_title': 'Soil grant',
     'created_at': _when, 'people': [{'user_id': 'u5', 'display_name': 'Dana Kim', 'status': 'invited'}]}]);
 

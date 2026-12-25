@@ -83,17 +83,22 @@ class Reading {
 class Submission {
   const Submission({required this.id, required this.title, required this.open, required this.wanted,
     required this.pending, required this.openUntil, required this.abstract, required this.readings,
-    required this.missedByAll, required this.comparison, required this.comparisonByAi, required this.sealed});
+    required this.missedByAll, required this.comparison, required this.comparisonByAi, required this.sealed,
+    required this.openedBy, required this.maxOpens});
 
   factory Submission.fromJson(Json j) => Submission(id: str(j['id']), title: str(j['title']), open: j['status'] == 'open',
     wanted: integer(j['readers_wanted']), pending: integer(j['pending_readers']), openUntil: date(j['open_until']),
     abstract: str(j['abstract']), readings: [for (final r in objList(j['readings'])) Reading.fromJson(r)],
     missedByAll: strList(j['terms_missed_by_all']), comparison: str(j['comparison']),
-    comparisonByAi: j['comparison_by'] == 'llm', sealed: j['seal_id'] != null);
+    comparisonByAi: j['comparison_by'] == 'llm', sealed: j['seal_id'] != null,
+    openedBy: integer(j['opened_by']), maxOpens: integer(j['max_opens']));
 
   final String id, title, abstract, comparison;
   final bool open, comparisonByAi, sealed;
   final int wanted, pending;
+
+  /// People who saw the text so far, and the most who ever can.
+  final int openedBy, maxOpens;
   final DateTime? openUntil;
   final List<Reading> readings;
   final List<String> missedByAll;

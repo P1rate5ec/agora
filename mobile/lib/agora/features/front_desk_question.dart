@@ -15,7 +15,11 @@ const _why = {'no_notes': 'None of the notes readers may see cover this yet.',
   'needs_approval': 'The AI wrote an answer. Nothing is sent until you approve it.',
   'desk_budget': "The AI has reached this desk's limit for today.", 'ai_failed': 'The AI could not answer.'};
 const _by = {'desk': 'The AI answered this by itself', 'approved': 'Written by AI, approved by you or a helper',
+  'assisted': 'Written with AI help, approved by you or a helper',
   'author': 'Answered by you or a helper'};
+
+/// The public page is kept for up to a minute, so a change is not there at once.
+const onPageSoon = 'It appears on the public page within about a minute.';
 
 /// An answer with who wrote it; AI is always named.
 class DeskAnswer extends StatelessWidget {
@@ -24,7 +28,7 @@ class DeskAnswer extends StatelessWidget {
   final String text, by, label;
 
   @override
-  Widget build(BuildContext context) => by == 'desk' || by == 'approved' ? AiWords(text, note: label)
+  Widget build(BuildContext context) => const {'desk', 'approved', 'assisted'}.contains(by) ? AiWords(text, note: label)
     : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Words(text), Quiet(label)]);
 }
 
@@ -72,13 +76,17 @@ class _DeskQuestionPanelState extends State<DeskQuestionPanel> {
     Future<void> go(Future<void> Function() run, [String? done]) async {
       if (await act(context, run, done: done)) await onChanged();
     }
-    Future<void> write(String initial) async {
-      final sent = await openScreen<Object?>(context, AnswerDeskScreen(desk: d, question: q, initial: initial));
-      if (sent != true || !context.mounted) return;
-      showAgoraSnack(context, q.answered ? 'Corrected. The reader sees the new answer.' : 'Sent to the reader.');
+    Future<void> write(String initial, {bool fromDraft = false}) async {
+      final sent = await openScreen<Object?>(context, AnswerDeskScreen(desk: d, question: q, initial: initial,
+        fromDraft: fromDraft));
+      if (sent is! bool || !context.mounted) return;
+      showAgoraSnack(context, [q.answered ? 'Corrected. The reader sees the new answer.' : 'Sent to the reader.',
+        if (sent) onPageSoon].join(' '));
       await onChanged();
     }
     final draft = q.waiting && q.draft.isNotEmpty;
+    // Readers are told whether an AI may see their question; a desk without AI answers has no drafts either.
+    final aiHere = d.aiReady && d.aiAnswers;
     return Panel(title: q.text, children: [
       Quiet([q.byMember ? 'A member' : 'A visitor', if (q.createdAt != null) agoWords(q.createdAt),
         if (q.askCount > 1) 'asked ${q.askCount} times'].join(' · ')),
@@ -86,6 +94,8 @@ class _DeskQuestionPanelState extends State<DeskQuestionPanel> {
       if (q.status == 'dismissed') Quiet(
         'You set this aside.${q.askerIgnored ? ' This reader can no longer ask here.' : ''}'),
       if (q.status == 'hidden') const Quiet('Moderators removed this from the page.'),
+      if (q.waiting && !draft && aiHere && !q.aiOk) const Quiet(
+        'This reader was told that no AI answers here, so the AI does not see this question.'),
       if (draft) ...[
         AiWords(q.draft, note: 'Draft. The reader has not seen it.'),
         Tags([for (final x in q.sources) Tag(x.quotable ? x.title : 'Private note: ${x.title}')], label: 'Based on'),
@@ -102,17 +112,18 @@ class _DeskQuestionPanelState extends State<DeskQuestionPanel> {
         if (draft) ...[
           BusyButton('Send as it is', look: ButtonLook.filled,
             onPressed: () => go(() => api.approve(d.id, q.id), 'Sent to the reader.')),
-          OutlinedButton(onPressed: () => write(q.draft), child: const Text('Edit first')),
+          OutlinedButton(onPressed: () => write(q.draft, fromDraft: true), child: const Text('Edit first')),
+          TextButton(onPressed: () => write(''), child: const Text('Write my own')),
         ] else if (q.waiting) ...[
           FilledButton(onPressed: () => write(''), child: const Text('Answer')),
-          if (d.aiReady) BusyButton('Draft with AI', busyLabel: 'Writing…',
+          if (aiHere && q.aiOk) BusyButton('Draft with AI', busyLabel: 'Writing…',
             onPressed: () => go(() async => _repeatsPrivate = await api.draft(d.id, q.id))),
         ],
         if (q.status == 'dismissed') OutlinedButton(onPressed: () => write(''), child: const Text('Answer after all')),
         if (q.answered) ...[
           BusyButton(q.published ? 'Take off the page' : 'Show on the page', onPressed: () => go(
             () => api.publish(d.id, q.id, !q.published),
-            q.published ? 'Taken off the page.' : 'Now on the public page.')),
+            q.published ? 'Taken off. It is gone from the public page within about a minute.' : 'Done. $onPageSoon')),
           OutlinedButton(onPressed: () => write(q.answer), child: const Text('Correct')),
         ],
         if (q.status != 'hidden') TextButton(child: const Text('More'), onPressed: () => showModalBottomSheet<void>(
@@ -160,13 +171,15 @@ class _WhoSees extends StatelessWidget {
     ]));
 }
 
-/// Write (or correct) an answer; optionally show it on the page and keep it as a note.
+/// Write (or correct) an answer; optionally show it on the page and keep it as a note. Gives back whether it is on the
+/// public page. [fromDraft]: it starts from the AI's draft, and the reader is told so.
 class AnswerDeskScreen extends StatefulWidget {
-  const AnswerDeskScreen({super.key, required this.desk, required this.question, this.initial = ''});
+  const AnswerDeskScreen({super.key, required this.desk, required this.question, this.initial = '', this.fromDraft = false});
 
   final Desk desk;
   final DeskQuestion question;
   final String initial;
+  final bool fromDraft;
 
   @override
   State<AnswerDeskScreen> createState() => _AnswerDeskScreenState();
@@ -193,12 +206,14 @@ class _AnswerDeskScreenState extends State<AnswerDeskScreen> {
       dirty: () => _text.text.trim() != widget.initial.trim(),
       run: () async {
         await AgoraScope.of(context).features.frontDesk.answer(widget.desk.id, widget.question.id, _text.text.trim(),
-          publish: _publish, saveAsNote: _keep, quotable: _quotable, replace: replace);
-        return true;
+          publish: _publish, saveAsNote: _keep, quotable: _quotable, replace: replace,
+          fromDraft: widget.fromDraft);
+        return _publish;
       },
       children: [
         Words(widget.question.text),
         Field(label: 'Your answer', controller: _text, maxLength: 4000, lines: 6),
+        if (widget.fromDraft) const Quiet('The reader is told that this was written with AI help and approved by the author.'),
         if (!(replace && widget.question.published)) CheckboxListTile(contentPadding: EdgeInsets.zero, value: _publish,
           controlAffinity: ListTileControlAffinity.leading,
           title: const Text('Show question and answer on the public page'),

@@ -186,12 +186,12 @@ class _HelperPanel extends StatelessWidget {
     }
 
     Future<void> invite() async {
-      final group = await chooseOne<AgoraGroup>(context, title: 'Add ${h.name} to a group',
-        intro: 'They offered to help, so they join at once and are told about it. They can leave whenever they want.',
+      final group = await chooseOne<AgoraGroup>(context, title: 'Invite ${h.name} to a group',
+        intro: 'They get an invitation and join only if they accept it.',
         load: () async => [for (final g in await s.agora.myGroups()) if (g.isAdmin) g], label: (g) => g.name,
         empty: 'You do not run a group yet. Start one in Groups, then come back.');
       if (group == null || !context.mounted) return;
-      await act(context, () => api.invite(r.id, h.userId, group.id), done: '${h.name} now has a place in ${group.name}.');
+      await act(context, () => api.invite(r.id, h.userId, group.id), done: 'Invitation to ${group.name} sent to ${h.name}.');
     }
 
     return Panel(children: [
@@ -215,7 +215,7 @@ class _HelperPanel extends StatelessWidget {
             child: const Text('Connect request waiting')),
           _ => FilledButton(onPressed: connect, child: const Text('Connect')),
         },
-        OutlinedButton(onPressed: invite, child: const Text('Add to a group')),
+        OutlinedButton(onPressed: invite, child: const Text('Invite to a group')),
       ]),
     ]);
   }

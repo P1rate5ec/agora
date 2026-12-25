@@ -107,7 +107,7 @@ AppLink? _toolLink(String kind, Map<String, Object?> d) {
       return AppLink(screen: () => const FilteredRequestsScreen());
     case 'missingpiece.invited' when group != null:
       return AppLink(screen: () => GroupDetailScreen(groupId: group));
-    case 'missingpiece.team_invite' || 'missingpiece.team_answer':
+    case 'missingpiece.team_invite' || 'missingpiece.team_answer' || 'missingpiece.team_ask' || 'missingpiece.team_interest':
       return to(Feature.missingPiece, () => const MissingPieceScreen(initialTab: MissingPieceScreen.teamsTab));
     case 'missingpiece.replication_result' || 'missingpiece.replication_response':
       final challenge = _id(d['challenge_id']);

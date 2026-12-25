@@ -103,6 +103,8 @@ class _SubmitAbstractScreenState extends State<SubmitAbstractScreen> {
             RadioListTile<String>(value: 'field', contentPadding: EdgeInsets.zero, title: Text('Someone from one field')),
           ])),
         if (_target == 'field') Field(label: 'Which field?', controller: _field, maxLength: 200, hint: 'Ecology'),
+        if (_readers != null) Quiet('Some people open it and never answer, so up to ${_readers! + 2} people may see your '
+          'text. You can always see how many did.'),
       ]);
   }
 }
@@ -137,6 +139,8 @@ class SubmissionScreen extends StatelessWidget {
               const Text('No reader mentioned these words of yours:'),
               Tags([for (final t in s.missedByAll) Tag(t)]),
             ],
+            Quiet('${s.openedBy == 0 ? 'Nobody has opened it yet.' : s.openedBy == 1 ? '1 person has opened it.'
+              : '${s.openedBy} people have opened it.'} Never more than ${s.maxOpens} can.'),
             if (s.sealed) const Quiet('The exact text and date were sealed when you handed it in, so you can show you '
               'had it that day.'),
           ]),

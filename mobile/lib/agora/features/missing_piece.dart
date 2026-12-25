@@ -95,12 +95,18 @@ class _Teams extends StatelessWidget {
         await reload();
       }
     }
-    return AgoraLoader<(List<TeamInvite>, List<PieceTeam>)>(
-      load: () async => (await api.teamInvites(), await api.teams()),
+    Future<void> interested(TeamAsk a, bool yes, Future<void> Function() reload) async {
+      if (await act(context, () => api.answerAsk(a.id, yes), done: yes
+          ? '${a.askerName} now sees your name and can invite you.' : 'Taken off your list. They are not told.')) {
+        await reload();
+      }
+    }
+    return AgoraLoader<(List<TeamInvite>, List<TeamAsk>, List<SentAsk>, List<PieceTeam>)>(
+      load: () async => (await api.teamInvites(), await api.teamAsks(), await api.asksSent(), await api.teams()),
       builder: (context, data, reload) {
-        final (invites, teams) = data;
+        final (invites, asks, sent, teams) = data;
         return ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(bottom: 96), children: [
-          if (invites.isEmpty) const EmptyNote(title: 'No team invites',
+          if (invites.isEmpty && asks.isEmpty) const EmptyNote(title: 'No team invites',
             text: 'When someone wants you on a team for a grant, a conference or a job call, you answer here.'),
           for (final i in invites) Panel(title: i.title.isEmpty ? 'A shared project' : i.title, children: [
             PersonRowTile(userId: i.inviterId, name: i.inviterName,
@@ -113,6 +119,30 @@ class _Teams extends StatelessWidget {
               BusyButton('Join the team', look: ButtonLook.filled, onPressed: () => answer(i, true, reload)),
               BusyButton('Decline', onPressed: () => answer(i, false, reload)),
             ]),
+          ]),
+          if (asks.isNotEmpty) ...[
+            const SectionTitle('Would you be interested?'),
+            const HelpText('These people look for a team and your work fits. They do not know that you were asked.'),
+          ],
+          for (final a in asks) Panel(title: a.title, children: [
+            PersonRowTile(userId: a.askerId, name: a.askerName,
+              subtitle: 'Is looking for a team · ${agoWords(a.createdAt)}'),
+            Quiet([?_oppKinds[a.kind], if (a.deadline != null) 'Deadline ${dayText(a.deadline)}'].join(' · ')),
+            if (a.description.isNotEmpty) Words(a.description, maxLines: 4),
+            if (a.why.isNotEmpty) Quiet('Why you: ${a.why}'),
+            if (a.url.isNotEmpty) Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(
+              icon: const Icon(Icons.open_in_new_rounded, size: 18), label: const Text('Read the call'),
+              onPressed: () => openAddress(context, a.url))),
+            Buttons([
+              if (!a.yes) BusyButton("I'm interested", look: ButtonLook.filled, onPressed: () => interested(a, true, reload)),
+              BusyButton(a.yes ? 'No longer interested' : 'Not for me', onPressed: () => interested(a, false, reload)),
+            ]),
+          ]),
+          if (sent.isNotEmpty) const SectionTitle('People you asked'),
+          for (final a in sent) Panel(title: a.title, children: [
+            Quiet('You asked ${countOf(a.asked, 'person', 'people')}. '
+              '${a.interested.isEmpty ? 'No answer yet.' : '${countOf(a.interested.length, 'person', 'people')} said yes.'}'),
+            for (final p in a.interested) PersonRowTile(userId: p.userId, name: p.name, subtitle: p.status),
           ]),
           if (teams.isNotEmpty) const SectionTitle('Teams you started'),
           for (final t in teams) Panel(title: t.name, onTap: () => openGroupChat(context, t.groupId), children: [

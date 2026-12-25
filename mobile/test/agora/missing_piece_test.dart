@@ -100,7 +100,7 @@ void main() {
     expect(find.text('Thanks for offering!'), findsOneWidget);
     await tapShown(tester, find.byKey(const Key('form-send')));
     check(fake.lastBody('POST $_v/requests/m3/helpers/u5/connect')).deepEquals({'note': 'Thanks for offering!'});
-    await tapShown(tester, find.text('Add to a group').first);
+    await tapShown(tester, find.text('Invite to a group').first);
     await tester.tap(find.text('Bayes club'));
     await tester.pumpAndSettle();
     check(fake.lastBody('POST $_v/requests/m3/helpers/u5/invite')).deepEquals({'group_id': 'g1'});
@@ -130,6 +130,10 @@ void main() {
     await open(tester, const MissingPieceScreen(initialTab: MissingPieceScreen.teamsTab));
     await tapShown(tester, find.text('Join the team'));
     check(fake.lastBody('POST $_v/team-invites/ti1/answer')).deepEquals({'accept': true});
+    fake.on('POST $_v/team-asks/ta1/answer', {'status': 'interested'});
+    await tapShown(tester, find.text("I'm interested"));
+    check(fake.lastBody('POST $_v/team-asks/ta1/answer')).deepEquals({'interested': true});
+    await tester.scrollUntilVisible(find.textContaining('1 person said yes'), 200, scrollable: find.byType(Scrollable).last);
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('piece-pings')));

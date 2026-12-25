@@ -68,6 +68,38 @@ class TeamInvite {
   final DateTime? deadline, createdAt;
 }
 
+/// Someone looks for a team and the member's work fits. The person who asked does not know who was asked.
+class TeamAsk {
+  const TeamAsk({required this.id, required this.askerId, required this.askerName, required this.why, required this.yes,
+    required this.createdAt, required this.title, required this.kind, required this.description, required this.deadline,
+    required this.url});
+
+  factory TeamAsk.fromJson(Json j) {
+    final o = obj(j['opportunity']);
+    return TeamAsk(id: str(j['ask_id']), askerId: str(j['asker_id']), askerName: str(j['asker_name'], 'A member'),
+      why: str(j['why']), yes: j['status'] == 'interested', createdAt: date(j['created_at']), title: str(o['title']),
+      kind: strOrNull(o['kind']), description: str(o['description']), deadline: date(o['deadline']), url: str(o['url']));
+  }
+
+  final String id, askerId, askerName, why, title, description, url;
+  final String? kind;
+  final bool yes;
+  final DateTime? createdAt, deadline;
+}
+
+/// A call the member asked people about in private: a count, and only those who said they are interested.
+class SentAsk {
+  const SentAsk({required this.title, required this.asked, required this.interested});
+
+  factory SentAsk.fromJson(Json j) => SentAsk(title: str(obj(j['opportunity'])['title']), asked: integer(j['asked']),
+    interested: [for (final p in objList(j['interested'])) (userId: str(p['user_id']),
+      name: str(p['display_name'], 'A member'), status: boolean(p['invited']) ? 'Invited' : 'Interested')]);
+
+  final String title;
+  final int asked;
+  final List<TeamPerson> interested;
+}
+
 typedef TeamPerson = ({String userId, String name, String status});
 
 class PieceTeam {
@@ -145,6 +177,15 @@ class MissingPieceApi {
 
   Future<void> answerTeam(String inviteId, bool accept) =>
     http.post('$_v/team-invites/${Uri.encodeComponent(inviteId)}/answer', body: {'accept': accept});
+
+  Future<List<TeamAsk>> teamAsks() async =>
+    [for (final a in objList(await http.get('$_v/team-asks'))) TeamAsk.fromJson(a)];
+
+  Future<void> answerAsk(String askId, bool interested) =>
+    http.post('$_v/team-asks/${Uri.encodeComponent(askId)}/answer', body: {'interested': interested});
+
+  Future<List<SentAsk>> asksSent() async =>
+    [for (final a in objList(await http.get('$_v/team-asks/sent'))) SentAsk.fromJson(a)];
 
   Future<List<PieceTeam>> teams() async =>
     [for (final t in objList(await http.get('$_v/teams'))) PieceTeam.fromJson(t)];

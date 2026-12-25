@@ -50,6 +50,8 @@ void main() {
       ('missingpiece.connect', {'request_id': 'm'}, 'FilteredRequestsScreen'),
       ('missingpiece.invited', {'request_id': 'm', 'group_id': 'g'}, 'GroupDetailScreen'),
       ('missingpiece.team_invite', {'invite_id': 'i'}, 'MissingPieceScreen'),
+      ('missingpiece.team_ask', {'ask_id': 'a', 'opportunity_id': 'o'}, 'MissingPieceScreen'),
+      ('missingpiece.team_interest', {'ask_id': 'a', 'opportunity_id': 'o'}, 'MissingPieceScreen'),
       ('secondopinion.answered', {'escalation_id': 'o'}, 'OpinionScreen'),
       ('frontdesk.question', {'desk_id': 'd', 'question_id': 'q'}, 'DeskQuestionScreen'),
       ('frontdesk.question', {'desk_id': 'd', 'digest': true}, 'DeskScreen'),
