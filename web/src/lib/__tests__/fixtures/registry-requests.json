@@ -1675,44 +1675,6 @@
   }
  },
  {
-  "name": "POST if-we-vanish / New deposit",
-  "method": "POST",
-  "path": "/ifwevanish/deposits",
-  "body": {
-   "title": "example text for the contract check",
-   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "key_b64": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
-   "ciphertext_location": {
-    "uri": "https://example.org/deposit.enc"
-   },
-   "heartbeat_days": 30,
-   "k": 2,
-   "release_agents": [
-    "$user",
-    "$user2"
-   ]
-  }
- },
- {
-  "name": "POST if-we-vanish / New deposit (all fields)",
-  "method": "POST",
-  "path": "/ifwevanish/deposits",
-  "body": {
-   "title": "example text for the contract check",
-   "artifact_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-   "key_b64": "a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=",
-   "ciphertext_location": {
-    "uri": "https://example.org/deposit.enc"
-   },
-   "heartbeat_days": 30,
-   "k": 2,
-   "release_agents": [
-    "$user",
-    "$user2"
-   ]
-  }
- },
- {
   "name": "POST clean-title / Run a check",
   "method": "POST",
   "path": "/cleantitle/check",

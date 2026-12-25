@@ -25,16 +25,19 @@ export function MyKey({ why, identity, onIdentity }: { why: string; identity: Id
     return () => { live = false; };
   }, [userId, unlocked]);
   if (!seen) return null;
+  const ok = !!seen.code && seen.registered && seen.same;
   return (
     <div className="stack" role="group" aria-label="Your vault key">
-      {seen.code && seen.registered && seen.same ? (
+      {ok ? (
         <p style={{ margin: 0 }}>Your code: <strong><code>{seen.code}</code></strong><br /><span className="small muted">{why}</span></p>
       ) : (
         <p role="note" className="alert alert-warning">{!seen.registered ? "You have no vault key yet. You need one for this deposit."
           : !seen.code ? "Your vault key is not in this browser. Restore it here from your backup, or use the device where you made it."
             : "The vault key in this browser is not the one registered for your account. Open the key panel and sort this out before you read out a code."}</p>
       )}
-      {!(seen.code && seen.registered && seen.same) && (open || identity ? <VaultKeyPanel identity={identity} onIdentity={onIdentity} />
+      {/* stays open after making a key, so that its backup can be downloaded */}
+      {open && identity && ok && <VaultKeyPanel identity={identity} onIdentity={onIdentity} />}
+      {!ok && (open || identity ? <VaultKeyPanel identity={identity} onIdentity={onIdentity} />
         : <div><button type="button" className="btn" onClick={() => setOpen(true)}>{seen.registered ? "Open the key panel" : "Set up my vault key"}</button></div>)}
     </div>
   );

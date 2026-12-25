@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Select, toast } from "@/components/kit";
 import { Async } from "@/components/ui";
 import { groups } from "@/lib/api/groups";
@@ -37,6 +37,7 @@ export function Setup({ onDone, onCancel }: { onDone: (d: Deposit) => void; onCa
   const mine = useApi(() => groups.mine(), []);
   const people = useApi(() => ifwevanish.people(groupId), [groupId]);
   const { busy, err, act, setErr } = useAct();
+  const head = useRef<HTMLHeadingElement>(null);
   const list = people.data ?? [];
   const admin = (mine.data ?? []).filter((g) => g.my_role === "admin");
   const recipients = rows.filter((r) => r.user_id);
@@ -52,7 +53,10 @@ export function Setup({ onDone, onCancel }: { onDone: (d: Deposit) => void; onCa
   function go(to: number) {
     const bad = to > step ? problem(step) : null;
     setErr(bad);
-    if (!bad) setStep(to);
+    if (bad) return;
+    setStep(to);
+    head.current?.focus();  // a new step starts at its top, for eyes and screen readers
+    head.current?.scrollIntoView?.({ block: "center" });
   }
   function chooseGroup(id: string) {
     setGroupId(id);  // who may be named depends on the group: start those choices again
@@ -78,7 +82,7 @@ export function Setup({ onDone, onCancel }: { onDone: (d: Deposit) => void; onCa
     <form className="card stack" aria-label="New deposit" noValidate onSubmit={(e) => { e.preventDefault(); if (step < 3) go(step + 1); else void send(); }}>
       <div>
         <p className="small muted" style={{ margin: 0 }}>Step {step + 1} of {STEPS.length}</p>
-        <h2 style={{ margin: 0 }}>{STEPS[step]}</h2>
+        <h2 ref={head} tabIndex={-1} style={{ margin: 0 }}>{STEPS[step]}</h2>
       </div>
       {step === 0 && (
         <>

@@ -44,7 +44,7 @@ export function AgentsPicker({ people, value, onChange, current = [], fixedMode 
     <div className="stack">
       {everyone.length > 8 && <Field label="Find a person">{(p) => <input {...p} type="search" value={find} onChange={(e) => setFind(e.target.value)} />}</Field>}
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-        <legend>Release agents</legend>
+        <legend style={{ padding: 0 }}>Release agents</legend>
         <div className="choice-grid">
           {shown.map((p) => (
             <label key={p.user_id} className="check">
@@ -63,7 +63,7 @@ export function AgentsPicker({ people, value, onChange, current = [], fixedMode 
       )}
       {!fixedMode && (
         <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
-          <legend>Who holds the key</legend>
+          <legend style={{ padding: 0 }}>Who holds the key</legend>
           <label className="check">
             <input type="radio" name="iwv-mode" checked={value.mode === "threshold"} onChange={() => onChange({ ...value, mode: "threshold" })} />
             <span><strong>Split between the release agents (recommended)</strong><br /><span className="small muted">Your browser splits the key and locks each piece to one agent. Agora cannot open the deposit on its own. The agents and the recipients each need a vault key.</span></span>
