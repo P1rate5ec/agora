@@ -169,6 +169,7 @@ def test_no_off_module_handler_runs_on_a_core_event(launch):
 
 
 def test_every_periodic_job_has_an_owner_and_off_jobs_are_disabled(launch):
+    """Disabled, except the listed retention jobs (they only delete what has expired)."""
     from agora.jobs import all_jobs
 
     jobs = all_jobs()
@@ -178,7 +179,7 @@ def test_every_periodic_job_has_an_owner_and_off_jobs_are_disabled(launch):
         if m is None:  # core plumbing only (outbox relay, side-effect drain: gated per handler inside)
             assert (getattr(job.func, "__module__", "") or "").startswith("agora.core."), job.name
             continue
-        assert release.job_allowed(job) == release.is_running(m), job.name
+        assert release.job_allowed(job) == (release.is_running(m) or job.name in release.ALWAYS_JOBS), job.name
 
 
 def test_off_module_side_effect_kinds_are_held(launch):

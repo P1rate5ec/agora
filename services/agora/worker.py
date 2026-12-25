@@ -257,7 +257,7 @@ def run_pass(now: datetime | None = None, worker_id: str | None = None, jobs=Non
     from agora.core import release
 
     out: dict[str, str] = {j.name: "missing" for j in todo if not j.available}
-    # Third-pass N3: jobs of `off` modules are not claimed or run (status "disabled").
+    # Third-pass N3: jobs of `off` modules are not claimed or run (status "disabled"), except release.ALWAYS_JOBS.
     out.update({j.name: "disabled" for j in todo if j.available and not release.job_allowed(j)})
     runnable = [j for j in todo if j.available and j.name not in out]
     n = min(_thread_count(threads), max(1, len(runnable)))
@@ -355,12 +355,14 @@ def main(argv: list[str] | None = None) -> None:
     if args.list:
         print("\n".join(names))
         return
-    from agora.core import release
+    from agora.core import modulekeys, release
 
-    names = [j.name for j in selection.apply(all_jobs()) if release.job_allowed(j)]  # off modules' jobs never run
+    jobs = [j for j in selection.apply(all_jobs()) if release.job_allowed(j)]  # off modules: retention jobs only
+    names = [j.name for j in jobs]
     problems = start_problems(get_settings(), names, only_mode=bool(selection.only))
     if get_settings().is_production:
-        problems += release.problems()
+        # A split worker holds the keys of its own jobs' modules only.
+        problems += release.problems() + modulekeys.problems({release.job_module(j) for j in jobs} if selection.only else None)
     if problems:  # same refusal as the API (create_app): never run jobs on fakes or unsafe settings in production
         raise SystemExit("unsafe settings: " + "; ".join(problems))
     init_db()

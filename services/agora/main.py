@@ -88,12 +88,12 @@ def chat_safety_gate(role: str) -> None:
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    from agora.core import release
+    from agora.core import modulekeys, release
     from agora.core.auth import dev_auth_problems
 
     problems = settings.problems() + dev_auth_problems(settings)
     if settings.is_production:  # fail closed: no manifest, an unknown module or channel, or "all" stops startup
-        problems += release.problems()
+        problems += release.problems() + modulekeys.problems()
     for p in release.state().warnings + (() if settings.is_production else release.state().problems):
         log.warning("release: %s", p)
     if problems:  # e.g. dev_auth or the default webhook secret in production: refuse to start
@@ -112,6 +112,7 @@ def create_app() -> FastAPI:
     app.add_middleware(ReleaseGateMiddleware)
     install_middleware(app, settings)
     _install_engine_busy_handler(app)
+    _install_llm_error_handler(app)
     _install_validation_handler(app)
     _install_release_openapi(app)
 
@@ -165,6 +166,21 @@ def _install_engine_busy_handler(app: FastAPI) -> None:
                                 content={"detail": "Busy right now. Try again in a minute."})
         log.error("engine call failed: %s", exc)
         return JSONResponse(status_code=502, content={"detail": "Something went wrong. Try again."})
+
+
+def _install_llm_error_handler(app: FastAPI) -> None:
+    """The AI gave no usable answer (agora.core.llm.LLMError) and the route did not handle it: 503 with a plain
+    sentence for the member; Retry-After only when trying again can help."""
+    from fastapi import Request
+    from fastapi.responses import JSONResponse
+
+    from agora.core.llm import LLMError
+
+    @app.exception_handler(LLMError)
+    async def _llm_error(_: Request, exc: LLMError):
+        log.warning("AI call failed: %s (kind=%s)", type(exc).__name__, exc.kind)
+        return JSONResponse(status_code=503, headers={"Retry-After": "30"} if exc.retryable else None,
+                            content={"detail": exc.user_message})
 
 
 def safe_validation_errors(errors: list[dict]) -> list[dict]:

@@ -246,6 +246,21 @@ available, and the chat engine's token sign-in is off. Run `gen-secrets.sh` as a
 `docker compose --profile all up -d --force-recreate api worker zulip`. The key needs 32+ characters; anything shorter
 leaves the sign-in off on both sides. Check without printing it: `grep -cE '^AGORA_CHAT_JWT_KEY=.{32,}' .env` says 1.
 
+### Keys for Outside Ear and published skills, before those features are switched on
+`AGORA_OUTSIDEEAR_KEY` (encrypts Outside Ear text) and `AGORA_SKILL_SIGNING_KEY` (Agora's signature on published skills)
+live in `infra/.env`; compose hands both to the api and the worker. `gen-secrets.sh` writes them, or carries over the
+values from `env/api-transitional.env` if they were set there. In production the api and the worker refuse to start while
+one of these features is on and its key is missing or malformed. Back both up with the other secrets: text encrypted with
+a lost key cannot be read again. On a server where Outside Ear was tried without a key, delete that test data first: a
+new key does not open it.
+
+### "Connect your AI" addresses
+Compose derives `AGORA_MCP_PUBLIC_URL` (`https://api.<domain>/mcp`, what members paste into their AI app),
+`AGORA_OAUTH_ISSUER` (`https://api.<domain>`) and `AGORA_WEB_URL` (`https://app.<domain>`) from `DOMAIN`, and Caddy maps
+the short addresses and `/.well-known/agents/<id>/agent-card.json` to the api. Set them in `infra/.env` only when the hosts
+differ, together with the matching Caddy routes. With the feature on, check from outside:
+`curl -s https://api.<domain>/.well-known/oauth-authorization-server` shows that issuer; with it off, it answers 404.
+
 ### Edge network, once
 Docker now gives containers on the `edge` network addresses from `172.30.0.128/25` only, so none can take Caddy's fixed
 address (`172.30.0.10`), which the api, `engine-edge` and the chat engine trust. A network created before that has to be

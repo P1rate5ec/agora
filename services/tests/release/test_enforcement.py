@@ -48,6 +48,7 @@ def _same_as_unknown_route(client, method, path, headers):
     ref = client.request(method, "/v1/no-such-module-at-all", headers=headers, content=b"{not json")
     assert (r.status_code, r.json()) == (404, {"detail": "Not Found"}), (method, path, r.status_code, r.text)
     assert (ref.status_code, ref.json()) == (404, {"detail": "Not Found"})
+    assert r.content == ref.content  # byte for byte
     assert set(r.headers) - {"x-request-id"} == set(ref.headers) - {"x-request-id"}  # nothing tells them apart
 
 
@@ -162,11 +163,11 @@ def test_periodic_jobs_of_off_modules_are_not_run(launch):
     from agora import worker
     from agora.jobs import all_jobs
 
-    jobs = [j for j in all_jobs() if j.name in ("escrow.tick", "payments.run_daily", "securemsg.purge_expired",
+    jobs = [j for j in all_jobs() if j.name in ("escrow.tick", "payments.run_daily", "bots.run_due_ticks",
                                                   "requests.due_ratings")]
     assert len(jobs) == 4
     out = worker.run_pass(datetime(2027, 1, 4, tzinfo=UTC), "w1", jobs, threads=1)
-    assert out["escrow.tick"] == out["payments.run_daily"] == out["securemsg.purge_expired"] == "disabled"
+    assert out["escrow.tick"] == out["payments.run_daily"] == out["bots.run_due_ticks"] == "disabled"
     assert out["requests.due_ratings"] == "ok"
 
 
