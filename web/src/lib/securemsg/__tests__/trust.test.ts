@@ -20,7 +20,7 @@ async function trio() {
 
 describe("keys are pinned on first use", () => {
   it("a swapped key gets nothing and blocks sending, verified or not", async () => {
-    for (const verified of [false, true]) {
+    for (const verified of [false, true]) await new Browser().run(async () => {
       const { s, a, evil } = await trio();
       const t = await direct(a, "u_bob");
       await a.send(t, "before");
@@ -31,7 +31,7 @@ describe("keys are pinned on first use", () => {
       expect(s.deliveries()).toHaveLength(waiting);
       expect(a.contact("u_bob")).toMatchObject({ status: "changed", was_verified: verified });
       expect(await texts(a, t)).toEqual(["before"]);
-    }
+    });
   }, T);
 
   it("mail signed by a swapped key is kept aside unopened, not shown under the contact's name", async () => {

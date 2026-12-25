@@ -16,7 +16,7 @@ interface BackupFile { format: string; kdf: KdfParams; iv: string; ct: string }
 export async function makeBackup(vault: Vault, passphrase: string): Promise<string> {
   const { messages, seen } = await vault.exportAll();
   const state = structuredClone(vault.state);
-  for (const c of Object.values(state.conversations)) if (c.preview?.expires_at) c.preview = null;
+  for (const c of Object.values(state.conversations)) { if (c.preview?.expires_at) c.preview = null; if (c.ttl) delete c.draft; }
   const keep = messages.filter((m) => !m.expires_at).map(({ wire, key, seq, ...m }) => {
     void wire; void key; void seq;
     return m.status === "sending" ? { ...m, status: "failed" as const, error: "Not confirmed before the backup." } : m;

@@ -129,7 +129,7 @@ describe("passphrase", () => {
   it("rates and suggests passphrases", () => {
     expect(["short", "aaaaaaaaaaaaaaa", "password12345", "correct horse battery", "correct horse battery staple cat"].map(strengthOf)).toEqual(["short", "weak", "weak", "fair", "strong"]);
     expect(suggestPassphrase()).toMatch(/^([a-hjkmnp-z2-9]{4}-){5}[a-hjkmnp-z2-9]{4}$/);
-    expect(strengthOf(suggestPassphrase())).toBe("strong");
+    for (let i = 0; i < 400; i++) expect(strengthOf(suggestPassphrase())).toBe("strong"); // also one that starts with a double letter
   });
 });
 

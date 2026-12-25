@@ -1,7 +1,8 @@
-# securemsg: end-to-end encrypted messages (OpenPGP; post-quantum suite off by default)
+# securemsg: messages encrypted on members' devices (OpenPGP; post-quantum suite off by default)
 
-Private one-to-one and small-group messages that **Agora cannot read**. Keys are made and kept on members' devices.
-The server is a key directory plus a sealed mailbox: it stores public keys and opaque ciphertext, deletes each item
+Private one-to-one and small-group messages, encrypted on the sender's device for the recipients' devices. Keys are made
+and kept there. Read this together with *What the server still sees* and *Known limits*: the web app itself comes from Agora, and
+members are told so in the wording kept in `web/src/content/secureMessages.ts`. The server is a key directory plus a sealed mailbox: it stores public keys and opaque ciphertext, deletes each item
 when the recipient device acknowledges it, and purges anything undelivered after `AGORA_SECUREMSG_RETENTION_DAYS`
 (default 14, max 30).
 
@@ -12,6 +13,7 @@ chat engine and must be described to members as "private to the group", not "end
 
 **Status: prototype. Unaudited. Needs an outside cryptography review before any member relies on it.** Tested with unit
 tests, Postgres race tests, shared Python/web vectors, and keys, signatures and messages made by openpgp.js and GnuPG.
+The package for that reviewer is `docs/security/SECUREMSG_REVIEW_PACKAGE.md`.
 
 ## Files
 `policy` limits and who may reach whom · `devices`, `history` keys · `groups` · `mailbox` · `lifecycle` expiry, bans, deletion,
@@ -67,8 +69,10 @@ The signed OpenPGP text (binary literal, empty file name, no compression, one si
 `"expires_at":ms|null,"group":null|{"title","members":[sorted],"version"},"body"}`.
 A reader decodes strictly: the bytes must equal the canonical form of what they contain, exact fields and types, limits on every value,
 no plain-text fallback. Then (`check_received`) the sender, device and key must be the pinned one that verified the signature;
-`conv` and `msg` must equal the header; my device must be listed with my key; direct and group conversations never mix; `sent` must be
-at most 5 minutes ahead and 31 days old; and `(sender, msg)` must be new. Readers remember seen ids for 32 days, deleted and expired ones too.
+`conv` and `msg` must equal the header; my device must be listed with my key; direct and group conversations never mix; and
+`(sender, msg)` must be new. `sent` must be at most 5 minutes ahead and 31 days old; the web client keeps a message that fails only this
+test aside, still encrypted and not shown, and looks again later, because the wrong clock may be the reader's own. A message signed by a
+device its owner removed is accepted only if it was written before the reader noticed the removal. Readers remember seen ids for 32 days, deleted and expired ones too.
 In PQ mode the same JSON (unpadded; that protocol pads) is the `body` of its inner message.
 
 ## Protocol `agora-e2e/v1` (implement byte-exact; references: `protocol.py`, `web/src/lib/securemsg/protocol.ts`)
@@ -95,11 +99,12 @@ Base64 = standard alphabet with padding. `canonical(x)` = JSON, keys sorted, sep
 5. **Safety number.** Per user: `h = "agora-e2e/v1|fp|" + user_id`; for each device's `ik_ed25519||ik_mldsa65`
    (sorted bytewise) `h = SHA512(h || key)`; `fp = SHA512(h)[:30]`. The number is the two fps sorted, each cut into six
    5-byte chunks, each `int % 100000` as 5 digits: 60 digits. It changes when a device is added or removed, never on
-   prekey rotation. Clients must show a clear warning when a verified contact's number changes.
+   prekey rotation. Clients must show a clear warning when a verified contact's number changes. The web client also draws the number as
+   a QR code (numeric mode, the 60 digits and nothing else).
 
 ## Routes (under /v1/securemsg; members only, AI agents are refused)
 Other people's ids and group ids travel in request bodies only, never in URLs, so access logs cannot record who looked up whom.
-Refusals are `{"code","message"}` in `detail`.
+Refusals are `{"code","message"}` in `detail`. Ids with control characters are a 422.
 - `GET /config` suites, limits, waiting times.
 - `POST /devices/challenge {purpose}` · `POST /devices` · `GET /devices/me` · `PUT /devices/{id}/name|key|prekey` · `DELETE /devices/{id}`
 - `POST /devices/approve` · `POST /devices/recover` · `POST /devices/recover/finish`
@@ -123,7 +128,9 @@ It does not see content, group titles, the sender's signature, read status or th
   limits this to the life of a prekey (about a week). Neither heals after a compromise. Later: MLS (RFC 9420) with
   the IETF ML-KEM suites, via an audited library.
 - The server hands out keys. Clients protect members by pinning keys and history and by comparing safety numbers. There is no public
-  key-transparency log, so two people who never compare could be shown different histories.
+  key-transparency log, so two people who never compare could be shown different histories. A member's own devices check their own
+  list too, and say so when it holds a device or an order of events they do not recognise.
+- The server can delay mail or hold it back, and recipients are not told that something is missing.
 - Sender identity is visible to the server (no sealed sender yet).
 - Packet checks prove the layout of an encrypted message, not that the content is encrypted well: that is up to the sending app.
 - Client storage, backup and lock are described in `docs/security/WEB_CLIENT.md`. JavaScript cryptography cannot promise constant-time behaviour.

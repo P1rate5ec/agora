@@ -3,6 +3,7 @@
  * shared by every tab, and a "something changed" signal between tabs. Everything written here is already encrypted,
  * apart from the few columns the browser needs for ordering and expiry (documented in vault.ts).
  */
+import { deviceKey } from "@/lib/keystore/keystore";
 import { SecureError } from "./base";
 
 const DB_NAME = "agora-securemsg";
@@ -81,6 +82,11 @@ export async function get<T>(store: StoreName, key: IDBValidKey): Promise<T | un
 export async function getAll<T>(store: StoreName, range: IDBKeyRange): Promise<T[]> {
   const r = await tx([store], "readonly", (s) => ({ req: s(store).getAll(range) as IDBRequest<T[]> }));
   return r.req.result;
+}
+/** Can this browser keep anything at all? Asked before Agora is told about a new device. */
+export async function probeStorage(): Promise<void> {
+  await deviceKey().catch((e: unknown) => { throw storageError(e); });
+  await tx(["state"], "readwrite", (s) => { s("state").put(1, "probe"); s("state").delete("probe"); });
 }
 /** Every row of one account: keys are [owner, id]. */
 export function ownerRange(owner: string): IDBKeyRange {

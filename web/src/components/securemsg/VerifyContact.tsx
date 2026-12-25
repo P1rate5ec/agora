@@ -3,6 +3,7 @@ import type { ContactView, SecureDevice } from "@/lib/securemsg/client";
 import { formatDay } from "@/lib/format";
 import { Glyph } from "@/components/Glyph";
 import { ConfirmButton } from "@/components/Confirm";
+import { SafetyCode } from "./SafetyCode";
 import { Fingerprint, Problem, useAction } from "./bits";
 
 export function SafetyNumber({ value }: { value: string }) {
@@ -31,6 +32,7 @@ export function VerifyContact({ device, c }: { device: SecureDevice; c: ContactV
         <>
           <p className="small muted">{COMPARE}</p>
           <SafetyNumber value={c.safety_number} />
+          <SafetyCode value={c.safety_number} />
           <Problem error={error} />
           <div className="row">
             {c.status === "verified"

@@ -96,7 +96,7 @@ describe("Secure messages: device setup", () => {
   it("offers the post-quantum mode when the API says it is enabled", async () => {
     render(<DeviceSetup userId="u_ada" config={{ ...CFG, suites: [PQ, "openpgp"], pq_enabled: true }} onReady={vi.fn()} />);
     fireEvent.click(await screen.findByLabelText("Encryption"));
-    expect(screen.getAllByRole("option").map((o) => o.querySelector(".kit-option-text")?.textContent)).toEqual(["Post-quantum (preview)", "Standard (OpenPGP)"]);
+    expect(screen.getAllByRole("option").map((o) => o.querySelector(".kit-option-text")?.textContent)).toEqual(["Hybrid (preview)", "Standard (OpenPGP)"]);
   });
 
   it("own PGP key: shows what is left out before anything is published", async () => {
@@ -122,7 +122,7 @@ describe("Secure messages: the whole screen", () => {
     setSession(devSession("u_ada"));
     const user = userEvent.setup();
     render(<AuthProvider><SecureMessagesPage /></AuthProvider>);
-    expect(screen.getByText(/Agora cannot read/)).toBeInTheDocument();
+    expect(screen.getByText(/encrypted on your device before they reach Agora/)).toBeInTheDocument();
     expect(screen.getByText(/not yet checked by outside security experts/)).toBeInTheDocument();
     await chooseOption(await screen.findByLabelText("Encryption"), PQ, user);
     await user.type(screen.getByLabelText(/^Passphrase \(at least/), PASS);

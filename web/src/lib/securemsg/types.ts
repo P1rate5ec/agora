@@ -13,6 +13,8 @@ export interface Pin {
   /** trusted: messages are encrypted to it and accepted from it. new: waits for your decision. refused: you said no.
    * retired: they removed it; kept only to check messages it had already sent. */
   state: "trusted" | "new" | "refused" | "retired";
+  /** When this device noticed the removal: a message written later than that was not written by its owner. */
+  retired_at?: number;
   /** The person approved this device from one you already trusted (their signature was checked here). */
   endorsed?: boolean;
   /** The key cannot be used at the moment (it has expired). */
@@ -44,6 +46,8 @@ export interface Conversation {
   /** Disappearing messages: the length new messages get, in seconds (0 = keep). */
   ttl: number;
   muted?: boolean;
+  /** Text typed here and not sent yet, kept when the page locks or closes. */
+  draft?: string;
   /** Groups only. */
   owner?: string;
   version?: number;
@@ -75,14 +79,16 @@ export interface StoredMessage {
   /** Outgoing and not confirmed yet: the exact encrypted message, so trying again cannot send it twice. */
   wire?: MessageBody;
 }
-export type HeldReason = "new_key" | "refused_key" | "unknown_sender" | "group";
-/** A message kept aside, still encrypted, because its key or its sender is not one you accepted. */
-export interface HeldItem { item: InboxItemWire; from_user: string; reason: HeldReason; at: number; thread: string | null }
+export type HeldReason = "new_key" | "refused_key" | "unknown_sender" | "group" | "clock";
+/** A message kept aside, still encrypted, because its key or its sender is not one you accepted, or (`clock`, with the
+ * signed time in `sent`) because its time does not fit this device's clock. */
+export interface HeldItem { item: InboxItemWire; from_user: string; reason: HeldReason; at: number; thread: string | null; sent?: number }
 
 export interface VaultState {
   v: 2;
   mode: Suite;
   user_id: string;
+  /** Empty until Agora has confirmed this device (enroll.ts finishes that at the next unlock). */
   device_id: string;
   device_state: "active" | "pending" | "removed";
   created: number;
@@ -100,4 +106,6 @@ export interface VaultState {
   next_seq: number;
   prefs: { idle_minutes: number };
   backup_at: number | null;
+  /** The device name the member chose, until Agora has it. */
+  new_name?: string;
 }

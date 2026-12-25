@@ -9,6 +9,7 @@
  * Pure functions on VaultState: easy to test, safe to run again when another tab got in between.
  */
 import type { PublicDevice } from "@/lib/api/securemsg";
+import { oneLine } from "./base";
 import type { Contact, ContactStatus, Pin, VaultState } from "./types";
 
 export function contactOf(s: VaultState, user: string): Contact {
@@ -26,6 +27,7 @@ export function statusOf(c: Contact | undefined): ContactStatus {
   if (!t.length) return "no_devices";
   return c.verified && t.every((p) => c.verified!.fprs.includes(p.fpr)) ? "verified" : "unverified";
 }
+export function retire(p: Pin, now: number): void { p.state = "retired"; p.retired_at = now; }
 /** Was this person compared before (so a change needs a new comparison)? */
 export const wasVerified = (c: Contact | undefined): boolean => !!c?.verified;
 
@@ -48,7 +50,7 @@ export interface Seen {
 /** Fold a fresh directory answer into what is pinned. `devices` must already carry fingerprints computed HERE. */
 export function noteDirectory(s: VaultState, user: string, seen: Seen, now: number): void {
   const c = contactOf(s, user);
-  if (seen.name) c.name = seen.name;
+  if (seen.name) c.name = oneLine(seen.name) || c.name;
   const own = user === s.user_id;
   const first = !known(c) && !c.pins.length && !c.hist && !c.alarm && !c.verified && !own;
   for (const d of seen.devices) {
@@ -59,7 +61,7 @@ export function noteDirectory(s: VaultState, user: string, seen: Seen, now: numb
       p.openpgp_key = d.openpgp_key;
       p.bundle = d.bundle;
       delete p.unusable;
-      if (p.state === "retired") p.state = "new"; // it had left and is back: ask again
+      if (p.state === "retired") { p.state = "new"; delete p.retired_at; } // it had left and is back: ask again
     } else {
       c.pins.push(pin(d, first && !seen.broken ? "trusted" : "new", now, seen.endorsed.has(d.fingerprint)));
     }
@@ -67,7 +69,7 @@ export function noteDirectory(s: VaultState, user: string, seen: Seen, now: numb
   for (const p of c.pins) if (seen.unusable.includes(p.fpr)) p.unusable = true;
   const listed = new Set([...seen.devices.map((d) => d.fingerprint), ...seen.unusable]);
   c.pins = c.pins.filter((p) => listed.has(p.fpr) || p.state !== "new");
-  for (const p of c.pins) if (!listed.has(p.fpr) && p.state === "trusted" && !(own && p.device_id === s.device_id)) p.state = "retired";
+  for (const p of c.pins) if (!listed.has(p.fpr) && p.state === "trusted" && !(own && p.fpr === s.fpr)) retire(p, now);
   // Keep a sensible number of old keys.
   const old = c.pins.filter((p) => p.state === "retired" || (p.state === "refused" && !listed.has(p.fpr)));
   if (old.length > 30) { const drop = new Set(old.slice(0, old.length - 30)); c.pins = c.pins.filter((p) => !drop.has(p)); }
@@ -118,6 +120,12 @@ export function setVerified(s: VaultState, user: string, fprs: string[] | null, 
 /** Ask the member to reconsider devices they had refused. */
 export function reconsider(s: VaultState, user: string): void {
   for (const p of contactOf(s, user).pins) if (p.state === "refused") p.state = "new";
+}
+
+/** Agora's list of my own devices was not the one seen before. The member has read about it: start from the list as it is. */
+export function dismissOwnAlarm(s: VaultState): void {
+  const c = contactOf(s, s.user_id);
+  if (c.alarm === "history") { c.alarm = null; c.hist = null; }
 }
 
 /** A signing key accepted for reading: pinned as trusted, or trusted once and since removed by its owner. */

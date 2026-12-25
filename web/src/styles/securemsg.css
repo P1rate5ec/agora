@@ -74,3 +74,5 @@
 .sm-head + .sm-section { border-top: 0; }
 /* An open conversation gets the whole phone screen; the notes above it are one tap (Back) away. */
 @media (max-width: 860px) { :is(.sm-intro, .sm-about, .page-header):has(~ * .sm-layout[data-pane="open"]) { display: none; } }
+.sm-code > summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+.sm-code svg { width: min(100%, 232px); height: auto; border-radius: var(--radius-md); }

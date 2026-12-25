@@ -1,3 +1,4 @@
+import { SECURE_LIMITS, SECURE_SUMMARY, SECURE_WARNING } from "@/content/secureMessages";
 import { type HelpArticle, h, note, ol, only, p, ul } from "./types";
 
 export const BASICS: HelpArticle[] = [
@@ -106,14 +107,15 @@ export const BASICS: HelpArticle[] = [
       p("Group channels and direct messages live in Agora's chat. Chat is private to the people in the conversation, but it is not end-to-end encrypted: like most chat services, it is stored on Agora's servers."),
       ...only("securemsg",
       h("Secure messages"),
-      p("For anything sensitive, use [Secure messages](/secure). They are encrypted on your device: keys are made and kept there, and Agora stores only ciphertext. The encryption has not been independently reviewed yet. Undelivered messages are deleted after a short time."),
+      p(`For sensitive work, use [Secure messages](/secure). ${SECURE_SUMMARY} ${SECURE_WARNING}`),
       ul(
-        "If you already use PGP, you can bring your own key.",
+        "If you already use OpenPGP, you can bring your own key.",
         "The passphrase you choose locks the messages on your device. Agora cannot reset it.",
         "Save a backup file in Backup and settings. Without one, losing your devices means losing your secure messages.",
         "Compare the safety number with people you trust with sensitive work. If their keys ever change, Agora stops your messages until you decide.",
       ),
-      note("Secure messages are new and have not yet had an outside security review. We will say so here until they have.")),
+      h("What Secure messages protect, and what they do not"),
+      ul(...SECURE_LIMITS)),
     ],
   },
   {

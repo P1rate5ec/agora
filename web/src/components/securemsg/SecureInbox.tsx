@@ -17,6 +17,7 @@ import { Problem, list, useAction, useDevice } from "./bits";
 
 export { EXPIRY_CHOICES, expiryText };
 export const SYNC_MS = 30_000;
+const WAITING_PAUSE_MS = 10 * 60_000;
 type Pane = { at: "none" | "new" | "devices" | "settings" | "held" } | { at: "thread"; thread: string };
 
 /** Everything on an unlocked, approved device: the list on one side, one open thing on the other (one of them on a phone). */
@@ -33,6 +34,7 @@ export function SecureInbox({ device, config, note: firstNote = null, onLock, on
   const removed = device.state.device_state === "removed";
   const say = useCallback((t: string) => setNotes((n) => [...n.filter((x) => x !== t), t].slice(-4)), []);
 
+  const pauseUntil = useRef(0);
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const check = useCallback(async () => {
@@ -40,6 +42,7 @@ export function SecureInbox({ device, config, note: firstNote = null, onLock, on
     if (!alive.current) return;
     const bad = Object.entries(r.rejected);
     if (bad.length) say(`Deleted unread because they failed the security checks: ${list(bad.map(([u, n]) => `${n} message${n === 1 ? "" : "s"} said to be from ${device.name(u)}`))}. If it keeps happening, ask them another way.`);
+    if (r.waiting) pauseUntil.current = Date.now() + WAITING_PAUSE_MS; // each look downloads them all again
     if (r.waiting) say(`${r.waiting} more message${r.waiting === 1 ? " is" : "s are"} waiting on Agora because too many are kept aside already. Decide about those first.`);
     const [groups, mine] = [await device.groups(), await device.myDevices()];
     if (!alive.current) return;
@@ -49,7 +52,7 @@ export function SecureInbox({ device, config, note: firstNote = null, onLock, on
   const [quiet, setQuiet] = useState(false); // the background check failed: say so without an alarm
   useEffect(() => {
     if (removed) return;
-    const tick = () => { check().then(() => setQuiet(false), () => { if (alive.current) setQuiet(true); }); };
+    const tick = () => { if (Date.now() < pauseUntil.current) return; check().then(() => setQuiet(false), () => { if (alive.current) setQuiet(true); }); };
     const first = setTimeout(tick, 0);
     const t = setInterval(tick, SYNC_MS);
     return () => { clearTimeout(first); clearInterval(t); };
@@ -86,6 +89,10 @@ export function SecureInbox({ device, config, note: firstNote = null, onLock, on
             <button type="button" className="btn btn-sm btn-ghost" onClick={onLock}>Lock</button>
           </div>
           {quiet && !error && <p className="small muted">Could not check for new messages just now. Trying again by itself.</p>}
+          {device.ownAlarm && (
+            <button type="button" className="sm-row sm-flag" onClick={() => setPane({ at: "devices" })}><Glyph k="danger" className="sm-warn" />
+              <span className="sm-row-main"><span className="sm-row-name">Your list of devices was changed</span><span className="sm-row-text">It no longer matches. Look first</span></span></button>
+          )}
           {newDevices > 0 && (
             <button type="button" className="sm-row sm-flag" onClick={() => setPane({ at: "devices" })}><Glyph k="danger" className="sm-warn" />
               <span className="sm-row-main"><span className="sm-row-name">{newDevices === 1 ? "A new device" : `${newDevices} new devices`} on your account</span><span className="sm-row-text">Check that it is yours</span></span></button>

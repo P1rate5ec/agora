@@ -7,6 +7,7 @@ import { securemsg, type SecureConfig } from "@/lib/api/securemsg";
 import type { SecureDevice } from "@/lib/securemsg/client";
 import { useApi } from "@/lib/useApi";
 import { Async, PageHeader } from "@/components/ui";
+import { SECURE_LIMITS, SECURE_SUMMARY, SECURE_WARNING } from "@/content/secureMessages";
 import { PreviewTag } from "@/components/FeatureScreen";
 import { DeviceSetup } from "@/components/securemsg/DeviceSetup";
 import { useDevice } from "@/components/securemsg/bits";
@@ -18,21 +19,14 @@ const SecureInbox = lazy(() => import("@/components/securemsg/SecureInbox").then
 const PendingDevice = lazy(() => import("@/components/securemsg/PendingDevice").then((m) => ({ default: m.PendingDevice })));
 const loading = <Skeleton variant="card" count={2} label="Loading secure messages" />;
 
-/** What this protects and what it does not. Kept in step with docs/security/WEB_CLIENT.md. */
+/** What this protects and what it does not (content/secureMessages.ts: the same words as in Help). */
 function About() {
   return (
     <>
-      <p className="notice sm-intro" role="note">New, and not yet checked by outside security experts. If a leak would do serious harm, do not rely on it alone.</p>
+      <p className="notice sm-intro" role="note">{SECURE_WARNING}</p>
       <details className="sm-about">
         <summary>What this protects, and what it does not</summary>
-        <ul>
-          <li>Messages are encrypted in this browser. Only the devices of the people you write to can open them. Agora keeps the encrypted copy until it is picked up, then deletes it.</li>
-          <li>Agora still sees who writes to whom and when, roughly how long a message is, and who is in which group.</li>
-          <li>The first time you write to someone, you rely on Agora to give you the right keys. Comparing the safety number settles that. After that, a changed key stops sending until you decide.</li>
-          <li>Whoever gets both a device&rsquo;s stored data and its passphrase can read the messages on it. They could also open encrypted messages they recorded earlier (there is no &ldquo;forward secrecy&rdquo;).</li>
-          <li>This page itself comes from Agora each time you open it, so you trust Agora to send the honest version.</li>
-          <li>Disappearing messages are deleted by the devices that got them. Nothing stops someone from copying one first.</li>
-        </ul>
+        <ul>{SECURE_LIMITS.map((x) => <li key={x}>{x}</li>)}</ul>
       </details>
     </>
   );
@@ -53,7 +47,7 @@ export default function SecureMessagesPage() {
   }, []);
   return (
     <>
-      <PageHeader title="Secure messages" subtitle="Private one-to-one and small-group messages that Agora cannot read." actions={<PreviewTag />} showSubtitleOnPhone />
+      <PageHeader title="Secure messages" subtitle={SECURE_SUMMARY} actions={<PreviewTag />} showSubtitleOnPhone />
       <About />
       {!ready || (session && me.loading) ? loading : !userId ? <p className="muted">Sign in to use secure messages.</p>
         : <Async state={config}>{(cfg) => <Device key={userId} userId={userId} config={cfg} />}</Async>}

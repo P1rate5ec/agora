@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { securemsg, type SecureConfig, type Suite } from "@/lib/api/securemsg";
 import type { SecureDevice } from "@/lib/securemsg/client";
 import type { ImportPreview } from "@/lib/securemsg/pgp";
@@ -19,7 +19,7 @@ const old = () => import("@/lib/securemsg/localStore");
 
 export const MODE_LABELS: Record<Suite, string> = {
   openpgp: "Standard (OpenPGP)",
-  "agora-e2e/v1": "Post-quantum (preview)",
+  "agora-e2e/v1": "Hybrid (preview)",
 };
 type Ready = (d: SecureDevice, note?: string) => void;
 const EMPTY: Passphrase = { value: "", problem: "Choose a passphrase." };
@@ -28,6 +28,10 @@ const EMPTY: Passphrase = { value: "", problem: "Choose a passphrase." };
 export function DeviceSetup({ userId, config, onReady }: { userId: string; config: SecureConfig; onReady: Ready }) {
   const [saved, setSaved] = useState<{ device_id: string; old: boolean } | null | undefined>(undefined);
   const [error, setError] = useState<unknown>(null);
+  const [round, setRound] = useState(0);
+  // After trouble, look again at what is stored here: a set-up that was cut short goes on from the unlock screen.
+  const [trouble, setTrouble] = useState<unknown>(null);
+  const onTrouble = useCallback((e: unknown) => { setTrouble(e); setRound((n) => n + 1); }, []);
   useEffect(() => {
     let alive = true;
     void (async () => {
@@ -40,13 +44,18 @@ export function DeviceSetup({ userId, config, onReady }: { userId: string; confi
       }
     })();
     return () => { alive = false; };
-  }, [userId]);
+  }, [userId, round]);
   if (saved === undefined) return <Skeleton variant="card" count={1} label="Loading secure messages" />;
-  if (saved) return <Unlock userId={userId} saved={saved} onReady={onReady} onForgotten={() => setSaved(null)} />;
-  return <><Problem error={error} /><SetUp userId={userId} config={config} onReady={onReady} /></>;
+  if (saved) return <Unlock userId={userId} saved={saved} earlier={trouble} waitHours={config.recovery_wait_hours} onReady={onReady} onTrouble={onTrouble} onForgotten={() => { setTrouble(null); setSaved(null); }} />;
+  return <><Problem error={error} /><SetUp userId={userId} config={config} onReady={onReady} onTrouble={onTrouble} /></>;
 }
 
-function Unlock({ userId, saved, onReady, onForgotten }: { userId: string; saved: { device_id: string; old: boolean }; onReady: Ready; onForgotten: () => void }) {
+/** Set-up may have stopped half-way, or turn out to be done already: then the unlock screen takes over and shows why. */
+const watched = (p: Promise<unknown>, onTrouble: (e: unknown) => void) => p.catch((e: unknown) => { onTrouble(e); throw e; });
+
+function Unlock({ userId, saved, earlier, waitHours, onReady, onTrouble, onForgotten }: {
+  userId: string; saved: { device_id: string; old: boolean }; earlier: unknown; waitHours: number; onReady: Ready; onTrouble: (e: unknown) => void; onForgotten: () => void;
+}) {
   const { busy, error, run } = useAction();
   function unlock(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -58,14 +67,17 @@ function Unlock({ userId, saved, onReady, onForgotten }: { userId: string; saved
         onReady(new SecureDevice(securemsg, vault), "Your keys and messages now use stronger protection on this device. People you had verified need to be compared once more.");
         return;
       }
-      const d = await SecureDevice.unlock(securemsg, userId, pass);
+      const d = await SecureDevice.unlock(securemsg, userId, pass).catch(async (e: unknown) => {
+        if (!(await (await enroll()).savedDevice(userId))) onTrouble(e); // Agora refused the key, so it is gone from here
+        throw e;
+      });
       void d.rotateIfDue().catch(() => false);
       onReady(d);
     });
   }
   function forget() {
     return run(async () => {
-      await securemsg.revoke(saved.device_id).catch(() => undefined);
+      if (saved.device_id) await securemsg.revoke(saved.device_id).catch(() => undefined);
       if (saved.old) (await old()).forgetOldRecord(userId); else await (await import("@/lib/securemsg/vault")).Vault.erase(userId);
       onForgotten();
     }).then(() => undefined);
@@ -75,13 +87,13 @@ function Unlock({ userId, saved, onReady, onForgotten }: { userId: string; saved
       <h2><Glyph k="key" /> Unlock this device</h2>
       <p className="small muted">Your keys and messages on this device are locked with your passphrase. Agora does not have it and cannot reset it.</p>
       <div className="field"><label htmlFor="sm-pass">Passphrase</label><input id="sm-pass" name="pass" type="password" autoComplete="current-password" required autoFocus /></div>
-      <Problem error={error} />
+      <Problem error={error ?? (busy ? null : earlier)} />
       <div><button className="btn btn-primary" disabled={busy}>{busy ? "Unlocking…" : "Unlock"}</button></div>
       <details>
         <summary className="small">I forgot my passphrase</summary>
         <div className="stack">
-          <p className="small">Nobody can open these messages without it. You can remove this device and start again, or restore a backup if you made one.
-            The people you write to will be told that your keys changed.</p>
+          <p className="small">Nobody can open these messages without it. If you made a backup, remove this device and restore the backup: that works at once.
+            Without one you can start again with new keys. Unless another device of yours approves them, they work after {waitHours} hours, so nobody else can do this in your name unnoticed. The people you write to will be told that your keys changed.</p>
           <div><ConfirmButton label="Remove this device" disabled={busy} yesLabel="Remove" question="Remove this device? Messages stored on it are deleted and cannot be recovered without a backup." onConfirm={forget} /></div>
         </div>
       </details>
@@ -90,16 +102,16 @@ function Unlock({ userId, saved, onReady, onForgotten }: { userId: string; saved
 }
 
 type Way = "new" | "restore" | "own";
-function SetUp({ userId, config, onReady }: { userId: string; config: SecureConfig; onReady: Ready }) {
+function SetUp({ userId, config, onReady, onTrouble }: { userId: string; config: SecureConfig; onReady: Ready; onTrouble: (e: unknown) => void }) {
   const [way, setWay] = useState<Way>("new");
   return (
     <section className="card stack sm-card" aria-label="Set up secure messages">
       <h2><Glyph k="key" /> Set up secure messages on this device</h2>
       <SegmentedControl label="How do you want to start?" value={way} onChange={(v) => setWay(v as Way)}
         options={[{ value: "new", label: "New keys" }, { value: "restore", label: "Backup" }, { value: "own", label: "My PGP key" }]} />
-      {way === "new" && <NewKeys userId={userId} config={config} onReady={onReady} />}
+      {way === "new" && <NewKeys userId={userId} config={config} onReady={onReady} onTrouble={onTrouble} />}
       {way === "restore" && <Restore userId={userId} onReady={onReady} />}
-      {way === "own" && <OwnKey userId={userId} onReady={onReady} />}
+      {way === "own" && <OwnKey userId={userId} onReady={onReady} onTrouble={onTrouble} />}
     </section>
   );
 }
@@ -118,7 +130,7 @@ export function guessDeviceName(ua = typeof navigator === "undefined" ? "" : nav
   return os ? `${browser} on ${os}` : browser;
 }
 
-function NewKeys({ userId, config, onReady }: { userId: string; config: SecureConfig; onReady: Ready }) {
+function NewKeys({ userId, config, onReady, onTrouble }: { userId: string; config: SecureConfig; onReady: Ready; onTrouble: (e: unknown) => void }) {
   const { busy, error, run, setError } = useAction();
   const [mode, setMode] = useState<Suite>(config.default_suite);
   const [pass, setPass] = useState<Passphrase>(EMPTY);
@@ -128,7 +140,7 @@ function NewKeys({ userId, config, onReady }: { userId: string; config: SecureCo
   function create(e: FormEvent) {
     e.preventDefault();
     if (pass.problem) { setError(pass.problem); return; }
-    void run(async () => onReady(await (await crypto()).SecureDevice.create({ api: securemsg, userId, mode, passphrase: pass.value, name: name.trim() })));
+    void run(() => watched((async () => onReady(await (await crypto()).SecureDevice.create({ api: securemsg, userId, mode, passphrase: pass.value, name: name.trim() })))(), onTrouble));
   }
   return (
     <form className="stack" onSubmit={create} aria-label="Make new keys">
@@ -163,7 +175,8 @@ function Restore({ userId, onReady }: { userId: string; onReady: Ready }) {
       if (file.size > MAX_BACKUP_BYTES) throw new Error("too large");
       const data = await openBackup(await file.text(), locked);
       const { device, newKey } = await (await crypto()).SecureDevice.restore({ api: securemsg, userId, data, passphrase: pass.value, name: name.trim() });
-      onReady(device, newKey ? "Your messages are back. The old key had been removed from your account, so this device has a new one." : "Your messages, contacts and keys are back.");
+      const from = `from the backup of ${formatDay(data.made)}`;
+      onReady(device, newKey ? `Your messages are back ${from}. The old key had been removed from your account, so this device has a new one.` : `Your messages, contacts and keys are back ${from}.`);
     });
   }
   return (
@@ -181,7 +194,7 @@ function Restore({ userId, onReady }: { userId: string; onReady: Ready }) {
   );
 }
 
-function OwnKey({ userId, onReady }: { userId: string; onReady: Ready }) {
+function OwnKey({ userId, onReady, onTrouble }: { userId: string; onReady: Ready; onTrouble: (e: unknown) => void }) {
   const { busy, error, run, setError } = useAction();
   const [text, setText] = useState("");
   const [preview, setPreview] = useState<ImportPreview | null>(null);
@@ -195,7 +208,7 @@ function OwnKey({ userId, onReady }: { userId: string; onReady: Ready }) {
   function create(e: FormEvent) {
     e.preventDefault();
     if (pass.problem) { setError(pass.problem); return; }
-    void run(async () => onReady(await (await crypto()).SecureDevice.create({ api: securemsg, userId, mode: "openpgp", passphrase: pass.value, name: name.trim(), ownKey: preview! })));
+    void run(() => watched((async () => onReady(await (await crypto()).SecureDevice.create({ api: securemsg, userId, mode: "openpgp", passphrase: pass.value, name: name.trim(), ownKey: preview! })))(), onTrouble));
   }
   if (!preview) {
     return (
