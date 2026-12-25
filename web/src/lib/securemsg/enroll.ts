@@ -10,6 +10,8 @@ import { MIN_PASSPHRASE } from "./kdf";
 import { makeKey, type MadeKey } from "./pgp";
 import { deviceBundle, newDevice, type DeviceState } from "./protocol";
 import { contactOf } from "./trust";
+import { probeStorage, withLock } from "./db";
+import { isTemporary, toSecureError } from "./errors";
 import type { VaultState } from "./types";
 import { readHeader, Vault } from "./vault";
 import { prove } from "./wire";
@@ -78,12 +80,49 @@ export interface CreateOptions {
   /** The nameless copy of the member's own key (pgp.importKey), after they saw what will be published. */
   ownKey?: MadeKey;
 }
-export async function createDevice(o: CreateOptions): Promise<Vault> {
+/** The keys are stored here before Agora hears of them. So a lost connection or a closed tab never leaves a device on the
+ * account that nobody holds the key of: unlocking finishes the same device (`finishSetup`). */
+export function createDevice(o: CreateOptions): Promise<Vault> {
   needPassphrase(o.passphrase);
-  const ch = await askNonce(o.api, "register");
-  const keys = await newKeys(o.mode, o.userId, o.ownKey);
-  const dev = await registerKeys(o.api, o.userId, keys, o.name ?? "", ch);
-  return seal(o.api, freshState(o.userId, keys, dev), o.passphrase, !dev.restored);
+  return setUpAlone(o.userId, async () => {
+    const ch = await askNonce(o.api, "register"); // Agora may ask for a fresh sign-in: before anything is made
+    const keys = await newKeys(o.mode, o.userId, o.ownKey);
+    const vault = await Vault.create({ ...freshState(o.userId, keys, { device_id: "", state: "pending" }), new_name: o.name ?? "" }, o.passphrase);
+    await finishSetup(o.api, vault, ch);
+    return vault;
+  });
+}
+/** One set-up at a time in this browser, never over an existing one, and only where it can be stored. */
+function setUpAlone<T>(userId: string, fn: () => Promise<T>): Promise<T> {
+  return withLock(`setup.${userId}`, async () => {
+    await probeStorage();
+    if (await readHeader(userId)) throw new SecureError("already_set_up", "Secure messages are already set up in this browser. Reload this page to unlock them.");
+    return fn();
+  });
+}
+/** Tell Agora about keys that are already stored here. A lost answer is asked for again: the same key gives the same
+ * device. If Agora refuses the key, nothing is left behind; if it cannot be reached, the next unlock tries again. */
+export async function finishSetup(api: SecureApi, vault: Vault, ch?: { id: string; nonce: string }): Promise<void> {
+  const s = vault.state;
+  if (s.device_id) return Vault.relabel(s.user_id, s.device_id);
+  const keys: DeviceKeys = { mode: s.mode, fpr: s.fpr, ...(s.pgp ? { pgp: s.pgp } : {}), ...(s.pq ? { pq: s.pq } : {}) };
+  let dev: OwnDevice;
+  try {
+    dev = await registerKeys(api, s.user_id, keys, s.new_name ?? "", ch ?? await askNonce(api, "register"));
+  } catch (e) {
+    const err = toSecureError(e);
+    if (isTemporary(e)) throw new SecureError("offline", "Could not reach Agora. Your keys are kept in this browser: unlock them to finish.");
+    if (err.code !== "reauth" && err.code !== "offline") await Vault.erase(s.user_id);
+    throw err;
+  }
+  await vault.commit((x) => {
+    x.device_id = dev.device_id;
+    x.device_state = dev.state;
+    if (x.pq) x.pq = { ...x.pq, device_id: dev.device_id };
+    delete x.new_name;
+    ownPin(x);
+  });
+  await Vault.relabel(s.user_id, dev.device_id);
 }
 export function needPassphrase(p: string): void {
   if (p.length < MIN_PASSPHRASE) throw new SecureError("weak_passphrase", `Use a passphrase of at least ${MIN_PASSPHRASE} characters.`);
@@ -101,9 +140,13 @@ async function seal(api: SecureApi, s: VaultState, passphrase: string, isNew: bo
 export interface Restored { vault: Vault; newKey: boolean }
 /** Bring a full backup back. With its key still on the account this browser simply becomes that device again. If the
  * key was removed meanwhile, the messages and contacts come back under a new key, which then needs approving. */
-export async function restoreDevice(o: { api: SecureApi; userId: string; data: BackupData; passphrase: string; name?: string }): Promise<Restored> {
+export function restoreDevice(o: RestoreOptions): Promise<Restored> {
   needPassphrase(o.passphrase);
   checkBackup(o.data, o.userId);
+  return setUpAlone(o.userId, () => restore(o));
+}
+interface RestoreOptions { api: SecureApi; userId: string; data: BackupData; passphrase: string; name?: string }
+async function restore(o: RestoreOptions): Promise<Restored> {
   const { state, messages, seen } = o.data;
   const old: DeviceKeys = { mode: state.mode, fpr: state.fpr, ...(state.pgp ? { pgp: state.pgp } : {}), ...(state.pq ? { pq: state.pq } : {}) };
   let dev: OwnDevice;

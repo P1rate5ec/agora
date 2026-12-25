@@ -7,11 +7,12 @@
  */
 import type { ReportReason } from "@/lib/api/moderation";
 import type { OwnDevice, SecureApi, SecureGroup, SecurePerson } from "@/lib/api/securemsg";
-import { SecureError, randomId } from "./base";
+import { SecureError, oneLine, randomId } from "./base";
 import { makeBackup } from "./backup";
 import { onSignal, type TabSignal } from "./db";
-import { refreshPeople } from "./directory";
-import { approveDevice, createDevice, needPassphrase, restoreDevice, startRecovery, type CreateOptions } from "./enroll";
+import { deviceFingerprint, refreshPeople } from "./directory";
+import { MAX_BODY_BYTES } from "./envelope";
+import { approveDevice, createDevice, finishSetup, needPassphrase, restoreDevice, startRecovery, type CreateOptions } from "./enroll";
 import { toSecureError } from "./errors";
 import { acceptJoining, foldGroups, openGroup } from "./groups";
 import { exportPrivate } from "./pgp";
@@ -19,7 +20,7 @@ import { SUITE as PQ_SUITE, deviceBundle, rotatePrekey, safetyNumber } from "./p
 import { receive, releaseHeld, type SyncResult } from "./receive";
 import { pgpSafetyNumber } from "./safety";
 import { retryMessage, sendMessage, type SendOptions } from "./sending";
-import { acceptKeys, acceptOwn, contactOf, noteDirectory, reconsider, refuseKeys, setVerified, statusOf, trustedPins, wasVerified } from "./trust";
+import { acceptKeys, acceptOwn, contactOf, dismissOwnAlarm, noteDirectory, reconsider, refuseKeys, retire, setVerified, statusOf, trustedPins, wasVerified } from "./trust";
 import type { Alarm, ContactStatus, Conversation, HeldItem, Pin, StoredMessage, VaultState } from "./types";
 import { Vault, purgeExpired, type Loaded } from "./vault";
 
@@ -63,7 +64,9 @@ export class SecureDevice {
   }
   static async unlock(api: SecureApi, userId: string, passphrase: string): Promise<SecureDevice> {
     await purgeExpired().catch(() => 0);
-    return new SecureDevice(api, await Vault.open(userId, passphrase));
+    const vault = await Vault.open(userId, passphrase);
+    await guard(finishSetup(api, vault).catch((e: unknown) => { if (!vault.state.device_id) throw e; }));
+    return new SecureDevice(api, vault);
   }
   /** Stop listening; the keys go with this object. */
   close(): void { this.off(); this.listeners.clear(); this.onGone = null; }
@@ -97,7 +100,7 @@ export class SecureDevice {
   }
   conversation(thread: string): Conversation | null { return this.state.conversations[thread] ?? null; }
   messages(thread: string, limit = 50, before?: number): Promise<{ items: Loaded[]; more: boolean }> { return this.vault.page(thread, limit, before); }
-  name(user: string): string { return user === this.userId ? "You" : this.state.contacts[user]?.name ?? "Unknown member"; }
+  name(user: string): string { return user === this.userId ? "You" : oneLine(this.state.contacts[user]?.name ?? "") || "Unknown member"; }
 
   /** The conversation with one person: always the same one. */
   async openDirect(p: Pick<SecurePerson, "user_id" | "display_name">): Promise<Conversation> {
@@ -110,6 +113,12 @@ export class SecureDevice {
       s.convs[conv] = thread;
     }));
     return this.state.conversations[thread]!;
+  }
+  /** Keep unsent text with the conversation, sealed like everything else. Works while the page is locking, too. */
+  async saveDraft(thread: string, text: string): Promise<void> {
+    const draft = text.trim() ? text.slice(0, MAX_BODY_BYTES) : undefined;
+    if (this.state.conversations[thread]?.draft === draft) return;
+    await this.vault.commit((s) => { const c = s.conversations[thread]; if (c) { if (draft) c.draft = draft; else delete c.draft; } });
   }
   send(thread: string, body: string, o: SendOptions = {}): Promise<StoredMessage> { return this.doing(sendMessage(this.api, this.vault, thread, body, o)); }
   retry(m: Loaded, o: SendOptions = {}): Promise<StoredMessage> { return this.doing(retryMessage(this.api, this.vault, m, o)); }
@@ -168,7 +177,7 @@ export class SecureDevice {
     if (!d) return { received: 0, rejected: 0 };
     await this.vault.commit((s) => {
       const c = contactOf(s, user);
-      if (!c.pins.some((p) => p.fpr === fpr)) c.pins.push({ fpr, device_id: d.device_id, suite: d.suite, openpgp_key: d.openpgp_key, bundle: d.bundle, first_seen: Date.now(), state: "retired" });
+      if (!c.pins.some((p) => p.fpr === fpr)) c.pins.push({ fpr, device_id: d.device_id, suite: d.suite, openpgp_key: d.openpgp_key, bundle: d.bundle, first_seen: Date.now(), state: "retired", retired_at: Date.now() });
     });
     return this.doing(releaseHeld(this.vault));
   }
@@ -272,7 +281,9 @@ export class SecureDevice {
     await this.doing(refreshPeople(this.api, this.vault, [this.userId]).then(() => undefined));
     const state = me ? me.state : "removed";
     if (state !== this.state.device_state) await this.doing(this.vault.commit((s) => { s.device_state = state; }));
-    return devices.map((d) => {
+    // The fingerprint shown (and compared, and signed) is the one computed here from the key itself.
+    const own = await Promise.all(devices.map(async (d) => ({ ...d, fingerprint: (await deviceFingerprint(d)) ?? "" })));
+    return own.map((d) => {
       const p = this.state.contacts[this.userId]?.pins.find((x) => x.fpr === d.fingerprint);
       const trust = d.device_id === this.deviceId ? "this" : d.state === "pending" ? "pending" : p?.state === "trusted" ? "trusted" : p?.state === "refused" ? "refused" : "new";
       return { ...d, trust };
@@ -280,12 +291,16 @@ export class SecureDevice {
   }
   /** After comparing the fingerprint on both screens. Signs for my contacts and lets that device have my messages. */
   async approve(d: OwnDevice): Promise<void> {
-    const done = await this.doing(approveDevice(this.api, this.state, d));
+    if (!d.fingerprint || (await guard(deviceFingerprint(d))) !== d.fingerprint) throw new SecureError("keys_changed", "This device's key is not the one that was shown. Look at the list again.");
+    await this.doing(approveDevice(this.api, this.state, d)); // its answer is not needed: the key checked above is the one kept
     await this.doing(this.vault.commit((s) => {
-      noteDirectory(s, s.user_id, { devices: [...trustedPins(s.contacts[s.user_id]).map(asDevice), { ...done, fingerprint: d.fingerprint }], unusable: [], hist: null, endorsed: new Set(), reset: false, broken: false, name: null }, Date.now());
+      noteDirectory(s, s.user_id, { devices: [...trustedPins(s.contacts[s.user_id]).map(asDevice), d], unusable: [], hist: null, endorsed: new Set(), reset: false, broken: false, name: null }, Date.now());
       acceptOwn(s, d.fingerprint);
     }));
   }
+  /** Agora showed a different past of my own devices than this browser remembers. */
+  get ownAlarm(): boolean { return this.state.contacts[this.userId]?.alarm === "history"; }
+  dismissOwnAlarm(): Promise<void> { return this.doing(this.vault.commit(dismissOwnAlarm)); }
   /** An active device of mine that this browser does not know yet, after comparing its fingerprint. */
   async acceptOwnDevice(fpr: string): Promise<void> {
     let ok = false;
@@ -298,7 +313,7 @@ export class SecureDevice {
     await this.doing(this.vault.commit((s) => {
       const c = contactOf(s, s.user_id);
       if (deviceId === s.device_id) s.device_state = "removed";
-      for (const p of c.pins) if (p.device_id === deviceId && p.state !== "refused") p.state = "retired";
+      for (const p of c.pins) if (p.device_id === deviceId && p.state !== "refused") retire(p, Date.now());
     }));
   }
   rename(deviceId: string, name: string): Promise<OwnDevice> { return this.doing(this.api.renameDevice(deviceId, name)); }

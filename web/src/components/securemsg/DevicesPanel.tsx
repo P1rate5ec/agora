@@ -23,6 +23,13 @@ export function DevicesPanel({ device, onBack, onNote, onRemovedThis }: { device
     <section className="stack" aria-label="My devices">
       <PaneHead title="My devices" onBack={onBack} />
       <p className="small muted">Each of these can read messages sent to you. If you do not recognise one, remove it, then sign out everywhere in Settings.</p>
+      {device.ownAlarm && (
+        <div className="sm-review is-strong" role="alert">
+          <h3><Glyph k="danger" /> Something is wrong with the record of your devices</h3>
+          <p>Agora&rsquo;s list of changes to your devices no longer matches what this browser saw before. That should never happen by itself. Check that every device below is yours, and compare safety numbers with the people you write to before you share anything sensitive.</p>
+          <div className="row"><ConfirmButton label="I have checked" danger={false} disabled={busy} yesLabel="Go on" question="Continue with the list as it is now?" onConfirm={() => act(() => device.dismissOwnAlarm())} /></div>
+        </div>
+      )}
       <Problem error={error} />
       {!rows ? !error && <Skeleton variant="card" count={2} label="Loading devices" /> : (
         <ul className="sm-devices">

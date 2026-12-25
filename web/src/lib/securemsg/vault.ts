@@ -4,8 +4,9 @@
  * key (lib/keystore). Messages are separate records, so one more message never rewrites the others and two tabs cannot
  * overwrite each other's mail: every change is applied to the latest state in one transaction, or retried.
  *
- * Readable without the passphrase (by someone with this browser profile): how many messages and conversations there
- * are, their rough sizes and order, and when disappearing messages end (so they are erased even while locked).
+ * Readable without the passphrase (by someone with this browser profile): the account and device id, how many messages
+ * and conversations there are, their rough sizes and order, when messages arrived (to the seen-marks), and when
+ * disappearing ones end (so they are erased even while locked).
  */
 import { deleteSecret, getSecretJson, putSecretJson } from "@/lib/keystore/keystore";
 import { SecureError, b64d, b64e, randomBytes, utf8, type Bytes } from "./base";
@@ -96,6 +97,11 @@ export class Vault {
     });
   }
 
+  /** Note the device id once Agora has confirmed it (outside the seal: "Remove this device" needs it without a passphrase). */
+  static async relabel(user: string, device_id: string): Promise<void> {
+    const h = await readHeader(user);
+    if (h && h.device_id !== device_id) await putSecretJson(headerName(user), { ...h, device_id }).catch((e: unknown) => { throw storageError(e); });
+  }
   /** Delete the keys and every message of this account from this browser. */
   static async erase(user: string): Promise<void> {
     await deleteSecret(headerName(user));

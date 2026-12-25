@@ -96,7 +96,7 @@ export async function sendMessage(api: SecureApi, vault: Vault, thread: string, 
   const key = await vault.messageKey(s.user_id, env.msg);
   await vault.commit((st) => {
     const c = st.conversations[thread];
-    if (c) touchPreview(c, m);
+    if (c) { touchPreview(c, m); delete c.draft; }
     return { put: [m], seen: [{ key, at: sent }] };
   });
   return deliver(api, vault, m, wire);

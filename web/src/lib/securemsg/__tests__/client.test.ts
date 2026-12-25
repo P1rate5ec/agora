@@ -140,7 +140,9 @@ describe("what a hostile server or sender cannot do", () => {
     for (const sent of ["1e300", "-1", "1.5", "null", '"now"']) await sendRaw(s, a, [b], { raw: env(sent) });
     await sendRaw(s, a, [b], { sent: Date.now() + day });
     await sendRaw(s, a, [b], { sent: Date.now() - 40 * day });
-    expect(await b.sync()).toMatchObject({ received: 1, rejected: { u_alice: 7 } });
+    // The one dated tomorrow may be a fast clock: it is kept aside, still locked, and not shown.
+    expect(await b.sync()).toMatchObject({ received: 1, held: 1, rejected: { u_alice: 6 } });
+    expect((await b.heldItems()).map((h) => h.item.reason)).toEqual(["clock"]);
     expect(await texts(b, "d:u_alice")).toEqual(["fine"]);
   }, T);
 

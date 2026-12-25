@@ -3,10 +3,10 @@
  * are computed here from the keys themselves, and the list of device changes must extend the one seen before.
  */
 import type { HistoryEntry, PublicDevice, SecureApi } from "@/lib/api/securemsg";
-import { canonicalText, sha256Hex, utf8 } from "./base";
+import { SecureError, canonicalText, sha256Hex, utf8 } from "./base";
 import { checkPublicKey, checkStatement, fingerprintOf } from "./pgp";
 import { hybridVerify, SUITE as PQ_SUITE, verifyBundle } from "./protocol";
-import { contactOf, noteDirectory, readable, type Seen } from "./trust";
+import { contactOf, noteDirectory, trustedPins, type Seen } from "./trust";
 import type { Contact, VaultState } from "./types";
 import type { Vault } from "./vault";
 
@@ -15,9 +15,12 @@ export async function deviceFingerprint(d: Pick<PublicDevice, "suite" | "openpgp
   try {
     if (d.suite === "openpgp") return d.openpgp_key ? await fingerprintOf(d.openpgp_key) : null;
     if (d.suite === PQ_SUITE && d.bundle) return (await sha256Hex(utf8(d.bundle.ik_ed25519 + d.bundle.ik_mldsa65))).toUpperCase();
-  } catch { /* unreadable */ }
+  } catch (e) {
+    if (isOffline(e)) throw e; // not loaded is not the same as unreadable
+  }
   return null;
 }
+export const isOffline = (e: unknown): boolean => e instanceof SecureError && e.code === "offline";
 
 /** Which listed keys can really be used. One bad key of one device never stops the rest. */
 async function sortOut(listed: PublicDevice[]): Promise<{ good: PublicDevice[]; unusable: string[] }> {
@@ -26,16 +29,17 @@ async function sortOut(listed: PublicDevice[]): Promise<{ good: PublicDevice[]; 
   for (const d of listed) {
     const fpr = await deviceFingerprint(d);
     if (!fpr || typeof d.device_id !== "string") continue;
-    const ok = d.suite === "openpgp" ? await checkPublicKey(d.openpgp_key!).then(() => true, () => false) : verifyBundle(d.bundle!);
+    const ok = d.suite === "openpgp" ? await checkPublicKey(d.openpgp_key!).then(() => true, (e: unknown) => { if (isOffline(e)) throw e; return false; }) : verifyBundle(d.bundle!);
     if (ok) good.push({ ...d, fingerprint: fpr }); else unusable.push(fpr);
   }
   return { good, unusable };
 }
 
 const APPROVE = "agora-securemsg/approve/v1";
-/** `approved` entries carry a statement signed by the approving device. True only when that device is pinned here. */
-async function endorsedBy(e: HistoryEntry, c: Contact | undefined): Promise<boolean> {
-  const by = e.by_fingerprint ? readable(c, e.by_fingerprint) : null;
+/** `approved` entries carry a statement signed by the approving device. True only when that device is accepted here and
+ * had not been removed (`gone`) by then: the word of a removed device counts for nothing. */
+async function endorsedBy(e: HistoryEntry, c: Contact | undefined, gone: Set<string>): Promise<boolean> {
+  const by = trustedPins(c).find((p) => p.fpr === e.by_fingerprint && !gone.has(p.fpr));
   if (!by || e.event !== "approved" || !e.statement || !e.signature) return false;
   const nonce = e.statement.split("|").pop() ?? "";
   if (!/^[A-Za-z0-9_-]{43}$/.test(nonce)) return false;
@@ -51,6 +55,7 @@ export async function checkHistory(api: SecureApi, user: string, c: Contact | un
   const out: Chain = { ok: true, hist: { seq: info.seq, head: info.head }, endorsed: new Set(), reset: false, live: was.seq === 0 ? new Set() : null };
   const broken = { ...out, ok: false };
   if (info.seq < was.seq || (info.seq === was.seq && info.head !== was.head)) return broken;
+  const gone = new Set<string>();
   let { seq, head } = was;
   while (seq < info.seq) {
     const { entries } = await api.history(user, seq, conv);
@@ -61,8 +66,8 @@ export async function checkHistory(api: SecureApi, user: string, c: Contact | un
       seq = e.seq;
       head = hash;
       if (e.event === "reset") { out.reset = true; out.live?.clear(); }
-      if (e.event === "removed") out.live?.delete(e.fingerprint); else out.live?.add(e.fingerprint);
-      if (await endorsedBy(e, c)) out.endorsed.add(e.fingerprint);
+      if (e.event === "removed") { out.live?.delete(e.fingerprint); gone.add(e.fingerprint); } else out.live?.add(e.fingerprint);
+      if (await endorsedBy(e, c, gone)) out.endorsed.add(e.fingerprint);
       if (seq === info.seq) break;
     }
   }

@@ -10,6 +10,7 @@ const WHY: Record<HeldItem["reason"], string> = {
   refused_key: "Written on a device you chose not to accept.",
   unknown_sender: "Agora no longer lists this person's devices for you, for example because you are not connected any more. This browser never knew the key, so it cannot tell whether the message is really from them.",
   group: "For a group you are not in here, or from someone in it you have not accepted.",
+  clock: "Its date does not fit this device's clock. Check that the date and time here are right. If they are, the sender's clock is wrong. It opens by itself once the time fits.",
 };
 
 /** Messages kept aside, still encrypted, until the member decides. Nothing in here has been opened. */
@@ -36,7 +37,7 @@ export function HeldPanel({ device, onBack, onOpen, onNote }: { device: SecureDe
   return (
     <section className="stack" aria-label="Messages kept aside">
       <PaneHead title="Kept aside" onBack={onBack} />
-      <p className="small muted">These messages are here, still locked, because their key is not one you accepted. Nobody was told that they are waiting.</p>
+      <p className="small muted">These messages are in this browser, still locked, each for the reason below. Nobody was told that they are waiting.</p>
       <Problem error={error} />
       {rows?.length === 0 && <p className="small">Nothing is waiting.</p>}
       <ul className="sm-devices">

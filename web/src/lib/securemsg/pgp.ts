@@ -14,8 +14,13 @@ const MIN_DAYS_LEFT = 7;
 const DAY = 86_400_000;
 
 type Lib = typeof OpenPGP;
+const load = (): Promise<Lib> => import("openpgp");
+let loader = load;
+/** Tests only: what happens when that part of the app does not arrive. */
+export function setPgpLoaderForTests(f: (() => Promise<Lib>) | null): void { loader = f ?? load; }
 async function lib(): Promise<{ o: Lib; config: Partial<OpenPGP.Config> }> {
-  const o = await import("openpgp");
+  // "offline" is never taken for a bad key or a bad message: callers pass it on and nothing is deleted.
+  const o = await loader().catch(() => { throw new SecureError("offline", "A part of Agora did not load. Check your connection and reload the page."); });
   return { o, config: { v6Keys: true, aeadProtect: true, preferredAEADAlgorithm: o.enums.aead.ocb,
     preferredCompressionAlgorithm: o.enums.compression.uncompressed, maxDecompressedMessageSize: 300_000, showVersion: false, showComment: false } };
 }
@@ -170,13 +175,15 @@ export async function sealTo(data: Bytes, publicKeys: string[], privateKey: stri
     format: "armored", date, config })) as string;
 }
 
-/** Open a message and require exactly one signature, valid by exactly this pinned key. Anything else shows nothing. */
+/** Open a message and require exactly one signature, valid by exactly this pinned key. Anything else shows nothing.
+ * The key must have been valid when it signed. Whether that time is plausible is decided from the signed `sent` time
+ * (envelope.ts `checkReceived`), so a clock that is off is told apart from a forgery. */
 export async function openFrom(armored: string, senderKey: string, privateKey: string): Promise<Uint8Array> {
   const { o, config } = await lib();
   let r: OpenPGP.DecryptMessageResult & { data: unknown };
   try {
     r = (await o.decrypt({ message: await o.readMessage({ armoredMessage: armored, config }), decryptionKeys: await o.readPrivateKey({ armoredKey: privateKey }),
-      verificationKeys: await o.readKey({ armoredKey: senderKey }), format: "binary", date: new Date(Date.now() + MAX_FUTURE), config })) as typeof r;
+      verificationKeys: await o.readKey({ armoredKey: senderKey }), format: "binary", date: null as unknown as Date, config })) as typeof r;
   } catch {
     throw new E2EError("cannot decrypt");
   }

@@ -122,7 +122,7 @@ describe("Secure messages: the whole screen", () => {
     setSession(devSession("u_ada"));
     const user = userEvent.setup();
     render(<AuthProvider><SecureMessagesPage /></AuthProvider>);
-    expect(screen.getByText(/Agora cannot read/)).toBeInTheDocument();
+    expect(screen.getByText(/encrypted on your device before they reach Agora/)).toBeInTheDocument();
     expect(screen.getByText(/not yet checked by outside security experts/)).toBeInTheDocument();
     await chooseOption(await screen.findByLabelText("Encryption"), PQ, user);
     await user.type(screen.getByLabelText(/^Passphrase \(at least/), PASS);

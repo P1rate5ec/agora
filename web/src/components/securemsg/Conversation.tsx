@@ -80,7 +80,7 @@ export function Conversation({ device, thread, ttlChoices = EXPIRY_CHOICES, onBa
       <Problem error={loadError} />
       <div className="sm-scroll" ref={box}>
         {!msgs ? <Skeleton variant="line" count={3} label="Loading messages" /> : msgs.items.length === 0
-          ? <EmptyState k="key" compact text={c.left ? "No messages." : `No messages yet. Only you and ${c.kind === "group" ? "the people in this group" : title} can read what you write here.`} />
+          ? <EmptyState k="key" compact text={c.left ? "No messages." : `No messages yet. What you write here is encrypted in this browser, for ${c.kind === "group" ? "the people in this group" : title}.`} />
           : (
             <>
               {msgs.more && <p style={{ textAlign: "center", paddingTop: 8 }}><button type="button" className="btn btn-sm btn-ghost" onClick={() => setLimit((n) => n + PAGE)}>Show earlier messages</button></p>}
@@ -109,6 +109,21 @@ function Messages({ device, items, group }: { device: SecureDevice; items: Loade
   );
 }
 
+const LONG = 3000;
+const LINES = 40;
+/** Always plain text. A very long one is folded, so nobody can bury a conversation under a single message. */
+function Body({ text }: { text: string }) {
+  const [all, setAll] = useState(false);
+  const cut = text.split("\n", LINES + 1).slice(0, LINES).join("\n").slice(0, LONG);
+  const long = cut.length < text.length;
+  return (
+    <>
+      <p className="sm-msg-body" dir="auto">{long && !all ? `${cut.replace(/[\uD800-\uDBFF]$/, "").trimEnd()} …` : text}</p>
+      {long && <button type="button" className="btn btn-sm btn-ghost" aria-expanded={all} onClick={() => setAll((v) => !v)}>{all ? "Show less" : "Show the whole message"}</button>}
+    </>
+  );
+}
+
 function Message({ device, m, group }: { device: SecureDevice; m: Loaded; group: boolean }) {
   const { busy, error, run } = useAction();
   const missing = error instanceof SecureError && error.code === "no_devices" && error.info.users?.length;
@@ -116,7 +131,7 @@ function Message({ device, m, group }: { device: SecureDevice; m: Loaded; group:
   return (
     <li className={`sm-msg${m.outgoing ? " is-mine" : ""}${m.status === "failed" ? " is-failed" : ""}`}>
       {(group || m.outgoing) && <p className="sm-msg-who">{m.outgoing ? "You" : device.name(m.from_user)}</p>}
-      <p className="sm-msg-body" dir="auto">{m.body}</p>
+      <Body text={m.body} />
       <p className="sm-msg-meta">
         <span>{formatClock(m.received)}</span>
         {m.expires_at && <span>{expiryText(m.expires_at)}</span>}
@@ -140,11 +155,15 @@ function Message({ device, m, group }: { device: SecureDevice; m: Loaded; group:
 }
 
 function Composer({ device, thread, ttl, choices, blocked }: { device: SecureDevice; thread: string; ttl: number; choices: [number, string][]; blocked: boolean }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => device.conversation(thread)?.draft ?? "");
+  // Unsent text is kept, sealed: a moment after typing stops, and when this closes or the page locks.
+  const latest = useRef(text);
+  useEffect(() => { latest.current = text; const t = setTimeout(() => void device.saveDraft(thread, text).catch(() => undefined), 1500); return () => clearTimeout(t); }, [device, thread, text]);
+  useEffect(() => () => void device.saveDraft(thread, latest.current).catch(() => undefined), [device, thread]);
   const { busy, error, run, setError } = useAction();
   const some = device.conversation(thread)?.kind === "group" && error instanceof SecureError && error.code === "no_devices" && (error.info.users?.length ?? 0) > 0
     && error.info.users!.length < device.conversation(thread)!.members.length;
-  const send = useCallback((skipMissing: boolean) => run(async () => { await device.send(thread, text, { skipMissing }); setText(""); }), [device, thread, text, run]);
+  const send = useCallback((skipMissing: boolean) => run(async () => { await device.send(thread, text, { skipMissing }); latest.current = ""; setText(""); }), [device, thread, text, run]);
   return (
     <form className="sm-compose" aria-label="Write a secure message" onSubmit={(e: FormEvent) => { e.preventDefault(); void send(false); }}>
       <label htmlFor="sm-body" className="sr-only">Message</label>

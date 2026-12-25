@@ -4,6 +4,7 @@
  * says yes. People who left simply stop getting messages.
  */
 import type { SecureGroup } from "@/lib/api/securemsg";
+import { oneLine } from "./base";
 import type { Conversation, VaultState } from "./types";
 import { contactOf } from "./trust";
 
@@ -13,7 +14,7 @@ export const groupThread = (conv: string) => `g:${conv}`;
 export function foldGroups(s: VaultState, groups: SecureGroup[]): void {
   const listed = new Map(groups.map((g) => [g.conv, g]));
   for (const g of groups) {
-    for (const m of g.members) if (m.user_id !== s.user_id && m.display_name) contactOf(s, m.user_id).name = m.display_name;
+    for (const m of g.members) if (m.user_id !== s.user_id && m.display_name) contactOf(s, m.user_id).name = oneLine(m.display_name) || "Agora member";
     if (g.my_state !== "joined") continue;
     const others = g.members.map((m) => m.user_id).filter((u) => u !== s.user_id);
     const known = s.convs[g.conv];
