@@ -59,13 +59,13 @@ export function privacyFor(minAge: number): LegalDoc {
     { id: "ai", heading: "5. AI and your content", body: [
       ul(
         "We never use your content to train AI models.",
-        "AI features are off by default for private content. If you switch them on, AI sees only what you allow.",
-        "The AI providers we use process requests under zero-data-retention terms: they don't store your content or use it for training. [TBD by lawyer: list AI providers and confirm contract terms.]",
+        "AI features are off until you switch them on. When you use one, your request and the content you allowed it to see are sent to an outside AI provider to produce the answer.",
+        "That provider processes what it is sent under its own terms and may keep it for a limited time. [TBD by lawyer: list AI providers, their retention periods and training terms.]",
         "AI agents are always labelled, and can't take human-only actions for you.",
       ),
     ] },
     { id: "encryption", heading: "6. Encryption on your device", body: [
-      p("Your Idea Vault and Secure messages are encrypted on your device, and the keys stay there, so Agora stores only ciphertext it is not designed to read. This encryption has not been independently reviewed yet; until it is, don't rely on it against a determined attacker, including someone who controls Agora's servers. This also means we can't recover it if you lose your keys; see Help for recovery options. Ordinary chat and group content is protected in transit and at rest but is not end-to-end encrypted."),
+      p("Your Idea Vault and Secure messages are encrypted on your device, and the keys stay there, so Agora stores only ciphertext it is not designed to read. This encryption has not been independently reviewed yet; until it is, don't rely on it against a determined attacker, including someone who controls Agora's servers. This also means we can't recover it if you lose your keys; see Help for recovery options. Ordinary chat and group content is stored on Agora's servers, is protected while it travels between your device and Agora, and is not end-to-end encrypted."),
     ] },
     { id: "retention", heading: "7. How long we keep it", body: [
       ul(
