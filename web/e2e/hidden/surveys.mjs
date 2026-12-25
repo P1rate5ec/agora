@@ -104,32 +104,30 @@ export default async function surveys(w) {
     await sees(ada, /Members can answer/);
     await sees(ada, /Paid CAD 5\.00/);
   });
-  await step("surveys: only members who opted in are offered it; five answers open the totals", async () => {
+  await step("surveys: only members who opted in are offered it; with five answers the totals stay shut until she closes it", async () => {
     helper("sql", "UPDATE users SET created_at = created_at - interval '10 days'");
     await open(oskar, "/surveys");
     check(!(await text(oskar)).includes(STUDY), "it is offered to somebody who never opted in");
-    for (const [i, m] of everyone.entries()) {
+    for (const m of everyone) {
       await open(m, "/surveys");
       await m.page.getByLabel("Show me Agora-wide surveys I could answer").check();
       await press(m, "Save");
       await settle(m);
       await take(m, STUDY, ["Yes"], true);
-      if (i === 3) {
-        await open(ada, `/surveys/${st.study}`);
-        await sees(ada, /Results appear in groups of 5/);
-      }
     }
     await open(ada, `/surveys/${st.study}`);
-    await sees(ada, /Totals from 5 answers/);
-    const shown = await text(ada);
-    for (const m of everyone) check(!shown.includes(m.name) && !shown.includes(m.id), `the owner's page names ${m.name}`);
+    await sees(ada, /Results appear in groups of 5/);  // the newest five are held back while it is open
   });
-  await step("surveys: comments carry pen names", async () => {
+  await step("surveys: comments carry pen names; closed, the totals of five answers show and name nobody", async () => {
     const f = bea.page.getByRole("form", { name: "Add a comment" });
     await f.getByLabel("Comment").fill("We post samples in padded bags.");
     await press(bea, "Post comment", f);
     await open(ada, `/surveys/${st.study}`);
     await sees(ada, "We post samples in padded bags.");
+    await confirm(ada, "Close now", "Close it");
+    await sees(ada, /Totals from 5 answers/);
+    const totals = await ada.page.getByRole("region", { name: "Results" }).innerText();
+    for (const m of everyone) check(!totals.includes(m.name) && !totals.includes(m.id), `the totals name ${m.name}`);
   });
   await step("surveys: a sponsored survey waits for staff; refused, the price comes back", async () => {
     await open(ada, "/surveys");
