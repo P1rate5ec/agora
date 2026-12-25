@@ -29,7 +29,6 @@
 			<string>$(AGORA_BUNDLE_ID)</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>zulip</string>
 				<string>org.agora.app</string>
 			</array>
 		</dict>
@@ -43,9 +42,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>By allowing camera access, you can take photos and send them in Agora messages.</string>
+	<string>Agora uses the camera when you take a photo for a message, a post or your profile picture.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>Choose photos from your library and send them in Agora messages.</string>
+	<string>Agora opens your photos when you choose one for a message, a post or your profile picture.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

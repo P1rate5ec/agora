@@ -1,8 +1,11 @@
 import 'dart:async';
 
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../notifications/open.dart';
+import '../../notifications/receive.dart';
 import '../api/agora_client.dart';
 
 /// Tabs of the Agora shell, in bottom-bar order.
@@ -81,21 +84,40 @@ class NoPushTokenSource extends PushTokenSource {
 class FirebasePushTokenSource extends PushTokenSource {
   FirebaseMessaging get _fm => FirebaseMessaging.instance;
 
+  static bool get _ios => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// Firebase is started beside the app, not before it: wait for it instead of taking "not yet" for "no push".
+  Future<void> _ready() async {
+    for (var i = 0; i < 40 && Firebase.apps.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+  }
+
   @override
-  String get platform => defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android';
+  String get platform => _ios ? 'ios' : 'android';
 
   @override
   Future<String?> token() async {
     try {
-      return platform == 'ios' ? await _fm.getAPNSToken() : await _fm.getToken();
+      await _ready();
+      if (!_ios) return await _fm.getToken();
+      // Apple hands its token over a moment after the start.
+      for (var i = 0; i < 5; i++) {
+        if (await _fm.getAPNSToken() case final String t) return t;
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+      return null;
     } on Object catch (e) {
       debugPrint('Agora push: no token ($e)');
       return null;
     }
   }
 
+  /// The chat side's own copy of the token (`NotificationService`): Apple's on iOS, Google's on Android, set once the
+  /// member allowed notifications and again whenever it changes. Never `onTokenRefresh` here: on iOS that is Google's
+  /// token, which our server would hand to Apple in vain.
   @override
-  Stream<String> get tokenRefresh => _fm.onTokenRefresh;
+  Stream<String> get tokenRefresh => _changes(NotificationService.instance.token);
 
   @override
   Future<void> deleteToken() async {
@@ -107,13 +129,24 @@ class FirebasePushTokenSource extends PushTokenSource {
   }
 
   @override
-  Stream<PushTap> get taps => FirebaseMessaging.onMessageOpenedApp
-    .where((m) => m.data.containsKey('kind'))
-    .map((m) => PushTap.fromData(m.data.cast<String, Object?>()));
+  Stream<PushTap> get taps => _ios
+    ? _changes(NotificationOpenService.agoraTap).map((data) {
+        NotificationOpenService.agoraTap.value = null;
+        return PushTap.fromData(data);
+      })
+    : FirebaseMessaging.onMessageOpenedApp
+        .where((m) => m.data.containsKey('kind'))
+        .map((m) => PushTap.fromData(m.data.cast<String, Object?>()));
 
   @override
   Future<PushTap?> initialTap() async {
+    if (_ios) {
+      final data = NotificationOpenService.agoraTap.value;
+      NotificationOpenService.agoraTap.value = null;
+      return data == null ? null : PushTap.fromData(data);
+    }
     try {
+      await _ready();
       final m = await _fm.getInitialMessage();
       if (m == null || !m.data.containsKey('kind')) return null;
       return PushTap.fromData(m.data.cast<String, Object?>());
@@ -121,6 +154,16 @@ class FirebasePushTokenSource extends PushTokenSource {
       return null;
     }
   }
+}
+
+/// The values [source] takes from now on, without the empty ones.
+Stream<T> _changes<T extends Object>(ValueListenable<T?> source) {
+  late final StreamController<T> out;
+  void tell() {
+    if (source.value case final T v) out.add(v);
+  }
+  out = StreamController<T>(onListen: () => source.addListener(tell), onCancel: () => source.removeListener(tell));
+  return out.stream;
 }
 
 /// Registers this device with `POST /v1/notifications/devices` after sign-in,
@@ -140,16 +183,22 @@ class PushService {
   StreamSubscription<String>? _refreshSub;
   StreamSubscription<PushTap>? _tapSub;
 
+  /// Which sign-in this is: a start still waiting for its token after the member left must not register it.
+  int _run = 0;
+
   Future<void> start() async {
+    final run = _run;
     _tapSub ??= source.taps.listen((t) => lastTap.value = t);
     final initial = await source.initialTap();
+    if (run != _run) return;
     if (initial != null) lastTap.value = initial;
     _refreshSub ??= source.tokenRefresh.listen(_register);
     final t = await source.token();
-    if (t != null) await _register(t);
+    if (t != null && run == _run) await _register(t);
   }
 
   Future<void> _register(String token) async {
+    if (token == registeredToken) return;
     try {
       await agora.registerDevice(platform: source.platform, token: token, appVersion: appVersion);
       registeredToken = token;
@@ -171,6 +220,7 @@ class PushService {
   /// platform token, so a registration from an earlier app run is removed too), then
   /// deletes the platform token and forgets any pending tap.
   Future<void> stop() async {
+    _run++;
     await _refreshSub?.cancel();
     await _tapSub?.cancel();
     _refreshSub = null;

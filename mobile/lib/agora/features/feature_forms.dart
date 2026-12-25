@@ -178,7 +178,8 @@ class Field extends StatelessWidget {
 List<String> commaList(String text, {int max = 20}) => {
   for (final s in text.split(',')) if (s.trim().isNotEmpty) s.trim()}.take(max).toList();
 
-const _reasons = {'spam': 'Spam', 'harassment': 'Harassment', 'hate': 'Hate', 'sexual': 'Sexual content',
+/// Why something is reported (moderation's reasons), in words.
+const reportReasonWords = {'spam': 'Spam', 'harassment': 'Harassment', 'hate': 'Hate', 'sexual': 'Sexual content',
   'violence': 'Violence', 'self_harm': 'Self-harm', 'impersonation': 'Pretending to be someone else', 'scam': 'Scam',
   'minor': 'A child may be at risk', 'other': 'Something else'};
 
@@ -218,7 +219,7 @@ class _ReportPageState extends State<_ReportPage> {
       return true;
     },
     children: [
-      Choice<String>(label: 'What is wrong?', value: _reason, options: _reasons,
+      Choice<String>(label: 'What is wrong?', value: _reason, options: reportReasonWords,
         onChanged: (v) => setState(() => _reason = v)),
       Field(label: 'Details (optional)', controller: _details, maxLength: widget.maxDetails, lines: 3),
     ]);

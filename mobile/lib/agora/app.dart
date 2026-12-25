@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../widgets/app.dart' show ZulipApp;
 import 'app_links.dart';
+import 'appearance.dart';
 import 'auth/device_wipe.dart';
 import 'auth/sign_in_screen.dart';
 import 'auth/token_provider.dart' show KeycloakTokenProvider;
@@ -73,12 +74,14 @@ class _AgoraAppState extends State<AgoraApp> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) => AgoraScope(
     services: _services,
-    child: MaterialApp(
-      title: AgoraBrand.name,
-      debugShowCheckedModeBanner: false,
-      theme: AgoraBrand.theme(Brightness.light),
-      darkTheme: AgoraBrand.theme(Brightness.dark),
-      home: AgoraGate(chats: widget.chats ?? _chats, webBase: widget.webBase)));
+    child: ValueListenableBuilder<AgoraLook>(valueListenable: _services.appearance, builder: (context, look, _) =>
+      MaterialApp(
+        title: AgoraBrand.name,
+        debugShowCheckedModeBanner: false,
+        theme: AgoraBrand.theme(Brightness.light),
+        darkTheme: AgoraBrand.theme(Brightness.dark, look == AgoraLook.sumi ? AgoraPalette.sumi : null),
+        themeMode: look.mode,
+        home: AgoraGate(chats: widget.chats ?? _chats, webBase: widget.webBase))));
 }
 
 /// Shows onboarding until the account has passed the age check and the member has finished the profile

@@ -16,6 +16,7 @@ import '../widgets/safety_menu.dart';
 import 'group_assistant.dart';
 import 'group_manage.dart';
 import 'group_members.dart';
+import 'group_rules.dart';
 import 'group_share.dart';
 import 'support.dart' show agoraWebUrl, webPage;
 
@@ -108,6 +109,9 @@ class GroupDetailScreen extends StatelessWidget {
           await Clipboard.setData(ClipboardData(text: '$link'));
           if (context.mounted) showAgoraSnack(context, 'Group link copied');
         }),
+      ListTile(key: const Key('group-rules'), leading: const AgoraGlyph('govern'), title: const Text('Rules and votes'),
+        subtitle: const Text('How this group decides, and what it is deciding now'),
+        onTap: () => go(GroupRulesScreen(groupId: g.id))),
       if (on.isOn('ledger')) ipGroupTile(context, g.id),
       // AI is not mentioned at all while AI agents are switched off (as on the web).
       if (on.isOn(Feature.agents)) ...[

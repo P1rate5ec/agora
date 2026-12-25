@@ -289,3 +289,25 @@ Reached from Tools, the group page (ledger) and notifications (`ip.dart`).
 - Attaching a Clean Title report to a deal and the printable seal certificate are web only.
 - Tests: `ip_screens_test.dart` (states, guidelines, 320 px at 200%), `ip_flows_test.dart`, `ip_api_test.dart`
   (requests against the web's OpenAPI fixture), `ip_proof_test.dart`.
+
+## Added 2026-12-25 (the web's core actions the phone still lacked)
+
+- `screens/papers.dart` (`api/papers.dart`): bring in one's papers, from a verified researcher id or an unverified
+  author page. Settings > Your papers, and a page of onboarding.
+- `screens/reputation.dart` (`api/reputation.dart`), `widgets/cosmic_badge.dart`: rank card on profiles, the own page with
+  the ladder, who sees it (also Settings > Privacy).
+- `screens/group_rules.dart`, `screens/group_disputes.dart` (`api/governance.dart`): a group's rules, votes and disputes,
+  from the group's page and from `governance.*` notifications.
+- `screens/dead_ends.dart`, `screens/feedback.dart`, `screens/profile_preview.dart` ("What others see"),
+  `screens/profile_edit.dart` (every field, who sees it, asks before losing changes).
+- `screens/discover_empty.dart`: why nobody is left and what helps, in the server's words; Undo after Skip and Save; the
+  saved people. "New people who fit my work" is in Settings > Notifications when the server offers it.
+- `appearance.dart`: System, Dusk, Light or Sumi, kept on the phone also after signing out. The chat follows (Sumi: dark).
+- `unread.dart`: the numbers on Chats and Alerts.
+- `features/web_tools.dart`: a tool the server switches on that has no screen here opens its page of the website in the
+  system's browser view inside the app (`launchModeFor`: Agora's own address only). Give a tool its own screen: add the
+  tile to `features_hub.dart` and take its row out of `webTools`. The website's sign-in is its own: Android shares it with
+  the app's sign-in page, an iPhone asks once.
+
+Pictures of every screen: `AGORA_SHOTS=/tmp/shots flutter test test/agora/shots_test.dart` (small and big phone, dark and
+light, large text). A new screen goes in `test/agora/every_screen.dart`, which the accessibility checks use too.

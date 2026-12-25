@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app_links.dart' show PendingLinks;
@@ -52,7 +54,7 @@ class AgoraShell extends StatefulWidget {
   State<AgoraShell> createState() => _AgoraShellState();
 }
 
-class _AgoraShellState extends State<AgoraShell> {
+class _AgoraShellState extends State<AgoraShell> with WidgetsBindingObserver {
   late AgoraTab _tab = widget.initialTab;
   ValueNotifier<PushTap?>? _taps;
   PendingLinks? _links;
@@ -89,6 +91,7 @@ class _AgoraShellState extends State<AgoraShell> {
     _taps?.removeListener(_onTap);
     _links?.removeListener(_onLink);
     ChatOpenedObserver.opened.removeListener(_onChatOpened);
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -142,6 +145,17 @@ class _AgoraShellState extends State<AgoraShell> {
   void initState() {
     super.initState();
     ChatOpenedObserver.opened.addListener(_onChatOpened);
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _count());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _count();
+  }
+
+  void _count() {
+    if (mounted) unawaited(AgoraScope.of(context).unread.refresh());
   }
 
   void _push(Widget screen) =>
@@ -164,6 +178,11 @@ class _AgoraShellState extends State<AgoraShell> {
     (AgoraTab.notifications, 'bell', 'Alerts'),
     (AgoraTab.profile, 'person', 'Profile'),
   ];
+
+  int _unreadOn(AgoraTab tab) => switch (tab) {
+    AgoraTab.chats => AgoraScope.of(context).unread.chats,
+    AgoraTab.notifications => AgoraScope.of(context).unread.alerts,
+    _ => 0};
 
   @override
   Widget build(BuildContext context) {
@@ -210,18 +229,34 @@ class _AgoraShellState extends State<AgoraShell> {
       ])),
       // Tab labels stay one line: short words, not scaled with the text size (iOS tab bars behave the
       // same way); the screen itself still follows the member's text size.
-      bottomNavigationBar: MediaQuery.withNoTextScaling(child: NavigationBar(
+      bottomNavigationBar: MediaQuery.withNoTextScaling(child: ListenableBuilder(
+        listenable: AgoraScope.of(context).unread, builder: (context, _) => NavigationBar(
         selectedIndex: _tab.index,
-        onDestinationSelected: (i) => setState(() => _tab = AgoraTab.values[i]),
+        onDestinationSelected: (i) {
+          setState(() => _tab = AgoraTab.values[i]);
+          _count();
+        },
         destinations: [
           for (final (tab, glyph, label) in _destinations)
             NavigationDestination(
-              icon: AgoraGlyph(glyph, outlined: true),
-              selectedIcon: AgoraGlyph(glyph),
+              icon: _Counted(_unreadOn(tab), child: AgoraGlyph(glyph, outlined: true)),
+              selectedIcon: _Counted(_unreadOn(tab), child: AgoraGlyph(glyph)),
               label: label,
               tooltip: _titles[tab] ?? label),
-        ])));
+        ]))));
   }
+}
+
+/// A tab's icon with the number that waits behind it.
+class _Counted extends StatelessWidget {
+  const _Counted(this.count, {required this.child});
+
+  final int count;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => count < 1 ? child : Badge(
+    label: Text(count > 99 ? '99+' : '$count', semanticsLabel: '$count unread'), child: child);
 }
 
 /// After "I'll finish this later", in the web's words.

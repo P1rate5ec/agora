@@ -3,6 +3,7 @@ import 'package:flutter/painting.dart';
 
 import 'package:drift/drift.dart' show Value;
 
+import '../appearance.dart';
 import '../../model/actions.dart' show logOutAccount;
 import '../../model/binding.dart';
 import '../../model/database.dart' show AccountsCompanion, AccountAlreadyExistsException;
@@ -209,7 +210,7 @@ Future<void> migrateLegacyVaultSeed(AgoraServices s, String owner) async {
 
 Future<void> wipeStore(AgoraServices s, {Set<String> keep = const {}}) async {
   for (final k in await s.store.keys()) {
-    if (!keep.contains(k)) await s.store.delete(k);
+    if (!keep.contains(k) && k != Appearance.storeKey) await s.store.delete(k); // the look is the phone's, not a member's
   }
 }
 
@@ -217,6 +218,7 @@ void _clearMemory(AgoraServices s) {
   s.secure.close();
   s.launchFeatures.reset();
   s.avatars.clear();
+  s.unread.clear();
   final images = PaintingBinding.instance.imageCache;
   images.clear();
   images.clearLiveImages();

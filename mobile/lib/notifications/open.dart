@@ -30,6 +30,9 @@ class NotificationOpenService {
 
   NotificationOpenService._();
 
+  /// AGORA: the last tapped push of Agora's own service on iOS, until the shell takes it.
+  static final ValueNotifier<Map<String, Object?>?> agoraTap = ValueNotifier(null);
+
   /// Reset the state of the [NotificationNavigationService], for testing.
   static void debugReset() {
     _instance = null;
@@ -136,6 +139,14 @@ class NotificationOpenService {
   static Future<void> _navigateForNotificationIos(IosNotificationTapEvent event) async {
     assert(defaultTargetPlatform == TargetPlatform.iOS);
     assert(debugLog('opened notif: ${jsonEncode(event.payload)}'));
+
+    // AGORA: a push from Agora's own service (`kind`, `item_id`), not from the chat server: the shell opens it
+    // (lib/agora/push/push.dart). It never reaches firebase_messaging's streams, which take only FCM messages.
+    if (event.payload['kind'] is String && event.payload[NotificationOpenPayload.kIosNotificationUrlKey] == null
+        && event.payload['zulip'] == null) {
+      agoraTap.value = {for (final e in event.payload.entries) if (e.key case final String k) k: e.value};
+      return;
+    }
 
     NavigatorState navigator = await ZulipApp.navigator;
     final context = navigator.context;

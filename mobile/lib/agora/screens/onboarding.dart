@@ -10,15 +10,13 @@ import '../widgets/errors.dart';
 import '../widgets/match_answers.dart';
 import '../widgets/parts.dart';
 import 'age_step.dart';
-import 'profile.dart' show splitList;
+import 'papers.dart' show PapersImport;
+import 'privacy.dart' show VisibilityScreen;
+import 'profile_edit.dart' show capital, goalOptions, splitList;
+import 'profile_preview.dart';
 import 'recognition.dart';
 
 export 'age_step.dart' show agoraMinimumAge, longDate;
-
-const goalOptions = ['collaborator', 'co-author', 'mentor', 'mentee', 'study group'];
-
-/// Career stage as the server keeps it, and its words (the same as on the web).
-// TODO(reconcile): pull goal/career-stage options from GET /v1/profile/taxonomy.
 
 /// Multi-step onboarding: a one-time date-of-birth check (18+, age_step.dart), then the profile steps defined in
 /// profile/service.py (basics, research, goals, open questions), with the optional matching questions among them and
@@ -59,16 +57,19 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
   Set<String> _goals = {}, _keptGoals = {};
 
   static const _titles = ['Confirm your age', 'About you', 'Your research', 'What you are looking for',
-    'Open questions', 'Better matches (optional)'];
+    'Open questions', 'Better matches (optional)', 'Your papers (optional)', 'Who sees what (optional)'];
   static const _stepNames = ['', 'basics', 'research', 'goals', 'open'];
 
   /// The matching questions, when the server offers them: not one of its profile steps, so passing them by saves
   /// nothing and nothing is asked again.
   static const _matchPage = 5;
+
+  /// Papers and privacy: each saves for itself, like the matching questions.
+  static const _papersPage = 6, _privacyPage = 7;
   MatchDraft? _match;
 
   /// The pages after the age check, in order.
-  List<int> get _pages => [1, 2, 3, if (_match != null) _matchPage, 4];
+  List<int> get _pages => [1, 2, _papersPage, 3, if (_match != null) _matchPage, _privacyPage, 4];
   int get _at => _pages.indexOf(_index);
   bool get _last => _index == _pages.last;
 
@@ -160,6 +161,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
       if (!skip && _match!.dirty) await _match!.save(AgoraScope.of(context).agora.matching);
       return;
     }
+    if (step == _papersPage || step == _privacyPage) return;
     // As sent: what is typed while the call runs is not saved yet.
     final sent = {for (final k in _boxes[step]) k: _now(k)};
     final stage = _stage, goals = {..._goals};
@@ -257,8 +259,23 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         onChanged: (v) => setState(() => _stage = v)),
       const SizedBox(height: 8),
       Wrap(spacing: 6, children: [for (final g in {...goalOptions, ..._profile!.goals}) FilterChip(
-        label: Text(g), selected: _goals.contains(g),
+        label: Text(capital(g)), selected: _goals.contains(g),
         onSelected: (on) => setState(() => on ? _goals.add(g) : _goals.remove(g)))]),
+    ],
+    _papersPage => const [
+      HelpText('Your papers say best what you work on. You can also do this later under Settings.',
+        padding: EdgeInsets.only(bottom: 12)),
+      PapersImport(),
+    ],
+    _privacyPage => [
+      const HelpText('Your name is visible to members. Most other parts start with your connections only. Look at it as '
+        'somebody else, and change what you like.', padding: EdgeInsets.only(bottom: 12)),
+      ListTile(contentPadding: EdgeInsets.zero, key: const Key('ob-visibility'), title: const Text('Who sees each field'),
+        trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const VisibilityScreen()))),
+      ListTile(contentPadding: EdgeInsets.zero, key: const Key('ob-preview'), title: const Text('What others see'),
+        trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const ProfilePreviewScreen()))),
     ],
     _matchPage => [MatchAnswersFields(draft: _match!, busy: _busy)],
     _ => [

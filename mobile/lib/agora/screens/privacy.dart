@@ -7,7 +7,9 @@ import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
 import '../widgets/parts.dart';
+import 'profile_preview.dart';
 import 'recognition.dart';
+import 'reputation.dart' show RankPrivacy;
 
 String fieldLabel(String f) => f.replaceAll('_', ' ').replaceFirstMapped(
   RegExp('^.'), (m) => m[0]!.toUpperCase());
@@ -86,6 +88,7 @@ class _SwitchesState extends State<_Switches> {
       ...some(const ['show_online_status', 'read_receipts']),
       const OverlapSection(),
       const RecognitionSection(),
+      const RankPrivacy(),
       const SectionTitle('Your profile'),
       ListTile(key: const Key('privacy-fields'), title: const Text('Who sees each field'),
         subtitle: const Text('Public, followers, connections or only you'),
@@ -113,6 +116,10 @@ class VisibilityScreen extends StatelessWidget {
           const Padding(padding: EdgeInsets.all(16), child: Text(
             'Public: anyone. Followers: people who follow you. Connections: people you are connected with. '
             'Only me: nobody else.')),
+          ListTile(key: const Key('what-others-see'), title: const Text('What others see'),
+            subtitle: const Text('Your profile through somebody else’s eyes'), trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ProfilePreviewScreen()))),
+          const Divider(),
           for (final f in profileContentFields) ActionRow(
             title: Text(fieldLabel(f)),
             actions: [Semantics(label: 'Who sees ${fieldLabel(f).toLowerCase()}', child: DropdownButton<String>(

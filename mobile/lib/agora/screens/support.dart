@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../api/care.dart';
+import '../features/feature_parts.dart' show openAddress, openScreen;
+import 'feedback.dart';
 import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
@@ -16,7 +17,8 @@ Uri? webPage(String path, {String base = agoraWebUrl}) {
   if (b.isEmpty) return null;
   final u = Uri.tryParse(b.endsWith('/') ? b.substring(0, b.length - 1) : b);
   if (u == null || !u.hasScheme || u.host.isEmpty) return null;
-  return u.replace(path: '${u.path}$path');
+  final q = path.indexOf('?'); // "/folklore?tab=mine": the part after it stays a query
+  return u.replace(path: '${u.path}${q < 0 ? path : path.substring(0, q)}', query: q < 0 ? null : path.substring(q + 1));
 }
 
 const _statusText = {'open': 'With Agora', 'waiting': 'Agora replied', 'closed': 'Closed'};
@@ -36,7 +38,7 @@ class _SupportScreenState extends State<SupportScreen> {
   int _version = 0;
 
   static const _pages = [('Help centre', '/help'), ('Terms of Service', '/terms'), ('Privacy policy', '/privacy'),
-    ('Community rules', '/rules')];
+    ('Community rules', '/rules'), ('System status', '/status')];
 
   @override
   Widget build(BuildContext context) {
@@ -57,9 +59,15 @@ class _SupportScreenState extends State<SupportScreen> {
         load: care.tickets,
         builder: (context, tickets, reload) => ListView(padding: const EdgeInsets.only(bottom: 88), children: [
           for (final (label, url) in links) ListTile(title: Text(label),
-            trailing: const Icon(Icons.open_in_new_rounded, size: 18),
-            onTap: () => launchUrl(url, mode: LaunchMode.externalApplication)),
-          if (links.isNotEmpty) const Divider(),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => openAddress(context, '$url')),
+          ListTile(key: const Key('give-feedback'), title: const Text('How is Agora for you?'),
+            subtitle: const Text('Rate it and tell us what to change. The team reads every answer.'),
+            trailing: const Icon(Icons.chevron_right), onTap: () async {
+              final sent = await openScreen<Object?>(context, const FeedbackScreen());
+              if (sent != null && context.mounted) showAgoraSnack(context, 'Thank you. The team will read it.');
+            }),
+          const Divider(),
           Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: Text('Your messages to support', style: Theme.of(context).textTheme.titleSmall)),
           if (tickets.isEmpty) const Padding(padding: EdgeInsets.all(16),

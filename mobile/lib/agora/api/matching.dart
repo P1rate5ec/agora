@@ -65,6 +65,43 @@ class OverlapChoice {
   final bool shown;
 }
 
+/// "Tell me when new people fit my work" (`GET|PUT /v1/matching/new-fit`).
+class NewFitNotice {
+  const NewFitNotice({this.enabled = false, this.wanted = false});
+
+  factory NewFitNotice.fromJson(Json j) => NewFitNotice(enabled: boolean(j['enabled']), wanted: boolean(j['wanted']));
+
+  /// False when the server does not offer it.
+  final bool enabled;
+  final bool wanted;
+}
+
+/// One thing that helps when nobody is left to suggest.
+class EmptyStep {
+  const EmptyStep({required this.kind, required this.label, this.hint = '', this.path});
+
+  factory EmptyStep.fromJson(Json j) => EmptyStep(kind: str(j['kind']), label: str(j['label']), hint: str(j['hint']),
+    path: strOrNull(j['path']));
+
+  final String kind, label, hint;
+
+  /// A page of the website; null for an action.
+  final String? path;
+}
+
+/// Why the suggestion list is empty, in the server's words (`GET /v1/matching/empty-state`).
+class MatchEmptyState {
+  const MatchEmptyState({required this.title, required this.text, this.facts = const [], this.steps = const []});
+
+  factory MatchEmptyState.fromJson(Json j) => MatchEmptyState(title: str(j['title']), text: str(j['text']),
+    facts: [for (final f in objList(j['facts'])) str(f['text'])],
+    steps: [for (final s in objList(j['steps'])) EmptyStep.fromJson(s)]);
+
+  final String title, text;
+  final List<String> facts;
+  final List<EmptyStep> steps;
+}
+
 class MatchingClient {
   const MatchingClient(this.http);
 
@@ -81,6 +118,31 @@ class MatchingClient {
   /// People the member already publishes with and is not connected to; empty unless the server looks for them.
   Future<List<MatchSuggestion>> colleagues() async =>
     [for (final i in objList(obj(await http.get('$_m/colleagues'))['items'])) MatchSuggestion.fromJson(i)];
+
+  Future<MatchEmptyState> emptyState() async {
+    final j = obj(await http.get('$_m/empty-state', query: {'lang': 'en'}));
+    if (str(j['title']).isEmpty) throw const FormatException('no reason given');
+    return MatchEmptyState.fromJson(j);
+  }
+
+  Future<NewFitNotice> newFit() async {
+    try {
+      return NewFitNotice.fromJson(obj(await http.get('$_m/new-fit')));
+    } on AgoraApiException catch (e) {
+      if (e.statusCode == 404) return const NewFitNotice(); // a server from before the notice
+      rethrow;
+    }
+  }
+
+  Future<NewFitNotice> setNewFit(bool wanted) async =>
+    NewFitNotice.fromJson(obj(await http.put('$_m/new-fit', body: {'wanted': wanted})));
+
+  /// Undo one skip or save; the other person is never told.
+  Future<void> unskip(String userId) => http.delete('$_m/suggestions/${Uri.encodeComponent(userId)}/skip');
+  Future<void> unsave(String userId) => http.delete('$_m/suggestions/${Uri.encodeComponent(userId)}/save');
+
+  /// Brings back everyone the member skipped.
+  Future<void> unskipAll() => http.delete('$_m/skips');
 
   Future<CoauthorRecognition> recognition() async {
     try {

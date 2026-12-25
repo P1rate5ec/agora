@@ -56,7 +56,7 @@ Update the commit hash and Flutter pin above.
 | `ios/Flutter/Zulip.xcconfig` | `AGORA_BUNDLE_ID=org.agora.app` (one place); `ZULIP_APP_GROUP_IDENTIFIER=group.org.agora.app`; `DEVELOPMENT_TEAM` blanked (was Zulip's team) | Bundle id placeholder |
 | `ios/Runner.xcodeproj/project.pbxproj` | All `PRODUCT_BUNDLE_IDENTIFIER = org.zulip.Zulip...` -> `"$(AGORA_BUNDLE_ID)..."`, in quotes (CocoaPods cannot read the file without them; a test checks) | Single definition of the bundle id |
 | `ios/Runner/Info.plist` | `CFBundleURLName` -> `$(AGORA_BUNDLE_ID)`; camera/photo permission prompts say "Agora messages" | Member-visible permission text |
-| `ios/Runner/Info.plist` | URL scheme `org.agora.app` added next to `zulip` in `CFBundleURLSchemes` | flutter_appauth's iOS setup asks for the redirect scheme (`org.agora.app:/oauth2redirect`) to be registered |
+| `ios/Runner/Info.plist` | URL scheme `org.agora.app` instead of `zulip` in `CFBundleURLSchemes` (Android: the `zulip://login` intent filter is gone); camera and photo texts | flutter_appauth's iOS setup asks for the redirect scheme (`org.agora.app:/oauth2redirect`) to be registered |
 | `lib/model/store.dart` | `iosAppGroupIdentifier` -> `group.org.agora.app` | Must match the xcconfig |
 | `android/app/src/main/res/mipmap-anydpi/ic_launcher.xml`, `drawable/ic_launcher_foreground.xml`, `drawable/ic_launcher_monochrome.xml`, `values*/colors.xml`, `drawable-*/zulip_notification.webp` (name kept: used from Dart and `keep.xml`); `mipmap-*/ic_launcher_background.webp` and `ic_launcher_monochrome.webp` removed | Agora's mark, made by `tools/agora-icons.py` from `infra/branding/logo/agora-mark.svg` | Branding |
 | `ios/Runner/Assets.xcassets/AppIcon.appiconset/` | One 1024 px icon each for light, dark and tinted (Xcode makes the sizes), from the same script | Branding |
@@ -73,6 +73,7 @@ Update the commit hash and Flutter pin above.
 | `lib/agora/screens/about.dart` | Mastodon notice removed (no Mastodon code is used); Apache attribution for Zulip kept (required) | Member-visible text |
 | `lib/widgets/chat_host.dart`, `lib/widgets/app.dart`, `lib/widgets/home.dart` | Hosted (`AGORA:`): the menu header and "try another account" lead to the host's account settings, the account list is replaced by the host's own page, the unsupported-server banner is not shown | Members only ever see Agora |
 | `lib/model/emoji.dart`, `lib/model/store.dart` | Two top-level flags (`agoraOfferEngineEmoji`, `agoraOfferServerSupportLink`), true unless the host turns them off | Same: no engine emoji in the picker, no link to the engine's documentation |
+| `lib/notifications/open.dart` | `NotificationOpenService.agoraTap`: a tapped push of Agora's own service on iOS goes to the shell | Those pushes come straight from Apple, so firebase_messaging never reports them, and the chat side showed an error for them |
 | `lib/notifications/android_display.dart` | Notification sound names "Zulip - ..." -> "Agora - ..." | Seen in Android's sound settings |
 
 ## Branding TODOs (remaining; need the founder's decisions, see `docs/NEEDS_HUMAN.md`)

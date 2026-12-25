@@ -28,6 +28,7 @@ import 'second_opinion.dart';
 import 'oms_screen.dart';
 import 'private/tiles.dart';
 import 'vault_screen.dart';
+import 'web_tools.dart';
 
 export 'oms_screen.dart' show OverMyShoulderScreen;
 import '../widgets/agora_glyph.dart';
@@ -92,12 +93,11 @@ class FeaturesHub extends StatelessWidget {
           'Files that are checked before the seller is paid', () => const LookThenPayScreen()),
         if (on.isOn(Feature.ideaMarket)) tile(Feature.ideaMarket, 'imagine', 'Idea Market',
           'Sealed ideas looking for someone to build them', () => const IdeaMarketScreen()),
-        if (on.isOn(Feature.workspaces))
-          const ListTile(leading: AgoraGlyph('place'), title: Text('Workspaces'),
-            subtitle: Text('Opened and managed on the Agora website.')),
         ...ipTiles(context, on),
         ...socialTiles(on, tile),
         ...privateTiles(tile, on.isOn),
+        // Tools with no screen here open their page of the website inside the app.
+        if (hasUnknownTools(on) || webTools.any((t) => on.isOn(t.module))) const WebToolTiles(),
       ];
       return Scaffold(
         appBar: AppBar(title: const Text('Tools')),

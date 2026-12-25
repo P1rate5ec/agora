@@ -102,170 +102,7 @@ import 'fake_http.dart';
 import 'money/money_fixtures.dart' show wallet;
 import 'screen_helpers.dart';
 
-const _web = 'https://app.example';
-final _group = AgoraGroup.fromJson(groupOf());
-final _community = QuestionCommunity.fromJson(community());
-
-/// Every Agora screen with something on it. A tab is given the Scaffold it has in the app.
-final Map<String, Widget Function()> _screens = {
-  'sign in': () => SignInScreen(onSignedIn: () {}),
-  'contact, signed out': () => const SignedOutContactScreen(),
-  'onboarding, age': () => OnboardingFlow(onDone: () {}),
-  'onboarding, first step': () => OnboardingFlow(needsAdultConfirm: false, onDone: () {}),
-  'account paused': () => AccountPausedScreen(onKept: () {}, onSignOut: () {}, account: AgoraAccount.fromJson(const {
-    'user_id': 'u1', 'status': 'deactivated', 'deletion_scheduled_at': '2027-01-18T10:00:00+00:00'})),
-  'the tabs': () => AgoraShell(chats: const SizedBox(), onFinishProfile: () {}, webBase: _web),
-  'the tabs, new terms': () => const AgoraShell(chats: SizedBox(), webBase: _web,
-    terms: TermsState(version: 'v2', needed: true)),
-  'home': () => const Scaffold(body: HomeFeedScreen()),
-  'post': () => const PostThreadScreen(postId: 's1'),
-  'new post': () => const ComposePostScreen(),
-  'reply': () => ComposePostScreen(replyTo: somePost()),
-  'feed settings': () => const FeedSettingsScreen(),
-  'member posts': () => const MemberPostsScreen(userId: 'u2', name: 'Bob Reyes'),
-  'discover': () => const Scaffold(body: DiscoverScreen()),
-  'match questions': () => MatchQuestionsScreen(answers: MatchAnswers.fromJson(const {'enabled': true,
-    'offers': ['MCMC'], 'wants': ['Cryo-EM'], 'importance': {'Cryo-EM': 'high'}, 'distance': 2,
-    'levels': {'offers': 'shown', 'wants': 'matching', 'importance': 'matching', 'distance': 'off'}})),
-  for (final (i, name) in const ['incoming', 'sent', 'interviews', 'connections'].indexed)
-    'requests, $name': () => Scaffold(body: RequestsScreen(initialTab: i)),
-  'questions': () => const Scaffold(body: QuestionsScreen()),
-  'question': () => const QuestionDetailScreen(questionId: 'q1'),
-  'ask': () => const AskQuestionScreen(),
-  'request a community': () => const RequestCommunityScreen(),
-  'manage community': () => const ManageCommunityScreen(slug: 'soil'),
-  'edit community': () => EditCommunityScreen(community: _community),
-  'community admin': () => AddCommunityAdminScreen(community: _community),
-  'community bans': () => CommunityBansScreen(community: _community),
-  'notifications': () => const Scaffold(body: NotificationsScreen()),
-  'own profile': () => const Scaffold(body: ProfileScreen()),
-  'profile': () => const ProfileScreen(userId: 'u5'),
-  'edit profile': () => const EditProfileScreen(profile: AgoraProfile(userId: 'u1', displayName: 'Ada')),
-  'avatar': () => const AvatarScreen(),
-  'groups': () => const GroupsScreen(),
-  'new group': () => const NewGroupScreen(),
-  'find groups': () => const FindGroupsScreen(),
-  'group': () => const GroupDetailScreen(groupId: 'g1', webBase: _web),
-  'manage group': () => const ManageGroupScreen(groupId: 'g1'),
-  'group members': () => const GroupMembersScreen(groupId: 'g1', canManage: true),
-  'group requests': () => const JoinRequestsScreen(groupId: 'g1'),
-  'group links': () => const InviteLinksScreen(groupId: 'g1', webBase: _web),
-  'join by link': () => const JoinByLinkScreen(link: '$_web/join/$groupToken'),
-  'invite a connection': () => const InviteConnectionScreen(groupId: 'g1'),
-  'group bans': () => const GroupBansScreen(groupId: 'g1'),
-  'group name': () => EditGroupScreen(group: _group),
-  'group visibility': () => GroupVisibilityScreen(group: _group),
-  'group limit': () => GroupLimitScreen(group: _group),
-  'share an update': () => ShareUpdateScreen(group: _group),
-  'group assistant': () => const GroupAssistantScreen(groupId: 'g1', groupName: 'Bayes club'),
-  'settings': () => const SettingsScreen(),
-  'my AI': () => const MyAiScreen(),
-  'my AI, a brief': () => const MyAiScreen(briefId: 'br1'),
-  'AI drafts': () => const ApprovalsScreen(),
-  'study rooms': () => const RoomsScreen(),
-  'study room': () => RoomScreen(roomId: roomId),
-  'compare notes': () => const PrescreenScreen(id: 'ps1'),
-  'connected AIs': () => const ConnectedAiScreen(),
-  'app permissions': () => PermissionsScreen(app: Connection.fromJson((shape('connections') as List).first
-    as Map<String, Object?>)),
-  'app groups': () => AppGroupsScreen(app: Connection.fromJson((shape('connections') as List).first
-    as Map<String, Object?>)),
-  'app activity': () => AppActivityScreen(app: Connection.fromJson((shape('connections') as List).first
-    as Map<String, Object?>)),
-  'signed skills': () => const SignedSkillsScreen(webBase: _web),
-  'installed skills': () => const SignedSkillsScreen(initialTab: 1),
-  'my skills': () => const SignedSkillsScreen(initialTab: 2, webBase: _web),
-  'skill': () => SkillScreen(versionId: skillVersionId),
-  'bot': () => BotScreen(groupId: 'g1', botId: botId, admin: true),
-  'add a bot': () => const AddBotScreen(groupId: 'g1', installed: {}),
-  'privacy': () => const PrivacyScreen(),
-  'visibility': () => const VisibilityScreen(),
-  'notification settings': () => const NotificationPrefsScreen(),
-  'notification kind': () => KindPrefsScreen(kind: 'connect_request', prefs: NotificationPrefs.fromJson(const {
-    'kinds': <String, Object?>{}, 'defaults': {'push': true, 'email': false}, 'email_kinds': ['connect_request']})),
-  'notification delivery': () => const DeliveryScreen(),
-  'security': () => const SecurityScreen(),
-  'sessions': () => const SessionsScreen(),
-  for (final (i, name) in const ['blocked', 'words', 'reports'].indexed)
-    'safety, $name': () => SafetyScreen(initialTab: i),
-  'filtered requests': () => const FilteredRequestsScreen(),
-  'support': () => const SupportScreen(webBase: _web),
-  'contact support': () => const NewTicketScreen(),
-  'support ticket': () => const TicketScreen(ticketId: 't1'),
-  'search': () => const SearchScreen(),
-  'rules': () => const ModerationPolicyScreen(),
-  'about': () => const AboutAgoraScreen(),
-  'tools': () => const FeaturesHub(),
-  'over my shoulder': () => const OverMyShoulderScreen(),
-  for (final (i, name) in const ['mine', 'for me', 'expert'].indexed)
-    'second opinion, $name': () => SecondOpinionScreen(initialTab: i),
-  'ask for an opinion': () => const AskOpinionScreen(),
-  'an answered opinion': () => const OpinionScreen(opinionId: 'o1'),
-  'an opinion to take': () => const OpinionScreen(opinionId: 'o2'),
-  'an opinion taken': () => const OpinionScreen(opinionId: 'o3'),
-  'an opinion nobody took': () => const OpinionScreen(opinionId: 'o4'),
-  'answer an opinion': () => AnswerOpinionScreen(opinion: Opinion.fromJson(opinionJson('o3', 'helper', 'claimed', []))),
-  'expert form': () => ExpertFormScreen(expert: ExpertProfile.fromJson(expertJson)),
-  for (final (i, name) in const ['inbox', 'mine', 'board', 'teams', 'settings'].indexed)
-    'missing piece, $name': () => MissingPieceScreen(initialTab: i),
-  'post a missing piece': () => const PostPieceScreen(),
-  'a request to answer': () => const PieceRequestScreen(requestId: 'm1'),
-  'a request offered on': () => const PieceRequestScreen(requestId: 'm2'),
-  'my request': () => const PieceRequestScreen(requestId: 'm3'),
-  'close a request': () => ClosePieceScreen(request: PieceRequest.fromJson(myPieceJson('m3')),
-    helpers: [for (final h in helpersJson) PieceHelper.fromJson(h)]),
-  'cold read': () => const ColdReadScreen(),
-  'cold read, mine': () => const ColdReadScreen(initialTab: 1),
-  'cold read, reading': () => ColdReadReader(read: ColdReadOpen.fromJson(readJson('a2'))),
-  'cold read, questions': () => ColdReadReader(read: ColdReadOpen.fromJson(readJson('a2', left: 0))),
-  'hand in an abstract': () => const SubmitAbstractScreen(),
-  'my abstract': () => const SubmissionScreen(submissionId: 'cs1'),
-  'front desk': () => const FrontDeskScreen(),
-  'front desk, asked': () => const FrontDeskScreen(initialTab: FrontDeskScreen.askedTab),
-  'open a desk': () => const OpenDeskScreen(),
-  'a desk': () => const DeskScreen(deskId: 'd1'),
-  'a desk, its settings': () => const DeskScreen(deskId: 'd1', initialTab: 1),
-  'a desk question': () => const DeskQuestionScreen(deskId: 'd1', questionId: 'fq1'),
-  'answer at a desk': () => AnswerDeskScreen(desk: Desk.fromJson(deskJson('d1')),
-    question: DeskQuestion.fromJson(deskQuestionJson('fq1', 'escalated'))),
-  'keep a note': () => KeepNoteScreen(desk: Desk.fromJson(deskJson('d1')),
-    question: DeskQuestion.fromJson(deskQuestionJson('fq3', 'resolved'))),
-  for (final (i, name) in const ['mine', 'open', 'clubs'].indexed)
-    'paper rooms, $name': () => PaperRoomsScreen(initialTab: i),
-  'open a paper room': () => const OpenRoomScreen(),
-  'a paper room': () => const PaperRoomScreen(roomId: 'pr1'),
-  'a paper room, outside': () => const PaperRoomScreen(roomId: 'pr2'),
-  'a journal club': () => const ClubScreen(clubId: 'pc1'),
-  'suggest a paper': () => const SuggestPaperScreen(clubId: 'pc1'),
-  'set a meeting': () => MeetingFormScreen(club: PaperClub.fromJson(clubJson())),
-  for (final (i, name) in const ['search', 'mine', 'groups'].indexed)
-    'data finder, $name': () => DataFinderScreen(initialTab: i),
-  'vault': () => const VaultScreen(),
-  'secure messages, not set up': () => const SecureMessagesScreen(),
-  'secure messages, about': () => const AboutSecureMessages(),
-  'wallet': () => const WalletScreen(),
-  'statement': () => StatementScreen(name: 'My wallet', wallet: Wallet(wallet())),
-  'group money': () => const GroupMoneyScreen(groupId: 'g1'),
-  'deals': () => const DealsScreen(),
-  for (final id in const ['d1', 'review', 'deliver', 'dispute', 'decide']) 'deal $id': () => DealScreen(dealId: id),
-  'look then pay': () => const LookThenPayScreen(),
-  for (final id in const ['l1', 'l2']) 'listing $id': () => ListingScreen(listingId: id),
-  for (final id in const ['b1', 'b2']) 'purchase $id': () => PurchaseScreen(purchaseId: id),
-  'idea market': () => const IdeaMarketScreen(),
-  for (final id in const ['i1', 'i2']) 'idea $id': () => IdeaScreen(ideaId: id),
-  for (final id in const ['k1', 'k2']) 'match $id': () => IdeaMatchScreen(matchId: id),
-  'post an idea': () => const IdeaFormScreen(),
-};
-
-/// Dialogs and sheets: the screen they are on and what opens them.
-final Map<String, (Widget Function(), Finder)> _dialogs = {
-  'report a member': (() => Scaffold(body: Builder(builder: (context) => TextButton(child: const Text('open'),
-    onPressed: () => showDialog<Object>(context: context, builder: (_) => const ReportDialog())))), find.text('open')),
-  'connect': (() => const Scaffold(body: DiscoverScreen()), find.byKey(const Key('discover-connect'))),
-  'delete the picture': (() => const AvatarScreen(), find.byKey(const Key('photo-delete'))),
-  'archive a group': (() => const ManageGroupScreen(groupId: 'g1'), find.byKey(const Key('manage-archive'))),
-  'repost': (() => const Scaffold(body: HomeFeedScreen()), find.byTooltip('Repost')),
-};
+import 'every_screen.dart';
 
 void main() {
   /// Narrow as a small phone and tall enough that everything on the screen is there to be measured.
@@ -287,7 +124,7 @@ void main() {
   }
 
   for (final b in Brightness.values) {
-    for (final MapEntry(key: name, value: build) in _screens.entries) {
+    for (final MapEntry(key: name, value: build) in everyScreen.entries) {
       testWidgets('${b.name}: $name', (tester) async {
         final semantics = tester.ensureSemantics();
         final fake = everything();
@@ -300,14 +137,14 @@ void main() {
     }
 
     if (b == Brightness.dark) {
-      for (final MapEntry(key: name, value: build) in _screens.entries) {
+      for (final MapEntry(key: name, value: build) in everyScreen.entries) {
         // Overflow fails the test by itself.
         testWidgets('twice the text size: $name', (tester) async =>
           show(tester, everything().services(tokenProvider: BrowserTokens()), build(), b, textScale: 2));
       }
     }
 
-    for (final MapEntry(key: name, value: (build, opener)) in _dialogs.entries) {
+    for (final MapEntry(key: name, value: (build, opener)) in everyDialog.entries) {
       testWidgets('${b.name}, dialog: $name', (tester) async {
         final semantics = tester.ensureSemantics();
         await show(tester, everything().services(), build(), b);

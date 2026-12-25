@@ -37,6 +37,17 @@ class AgoraPalette {
     danger: Color(0xFFB3261E), warning: Color(0xFF8A5A00),
     focus: Color(0xFF6B3FC6), onAccent: Color(0xFFFFFFFF));
 
+  /// Ink on black: the web's third theme (globals.css, data-theme="sumi"). A look the member picks, never the default.
+  static const sumi = AgoraPalette(
+    bg: Color(0xFF000000), surface: Color(0xFF000000), surface2: Color(0xFF0A0A0A),
+    border: Color(0xFF3A3632), borderStrong: Color(0xFF8A837B),
+    text: Color(0xFFCDC4BA), muted: Color(0xFFB0A9A0),
+    primary: Color(0xFFCDC4BA), primaryStrong: Color(0xFFE2DBD2), onPrimary: Color(0xFF000000),
+    pink: Color(0xFFD98AA8), magenta: Color(0xFFC99AD6),
+    orange: Color(0xFFE07040), green: Color(0xFF8FBF8A),
+    danger: Color(0xFFEF8A7A), warning: Color(0xFFD9B26A),
+    focus: Color(0xFF8FBF8A), onAccent: Color(0xFF000000));
+
   static AgoraPalette of(Brightness b) => b == Brightness.dark ? dark : light;
 }
 
@@ -94,8 +105,8 @@ abstract final class AgoraBrand {
   static const primary = Color(0xFFBB9AF7);
   static const accent = Color(0xFFFF9E64);
 
-  static ColorScheme colorScheme(Brightness b) {
-    final p = AgoraPalette.of(b);
+  static ColorScheme colorScheme(Brightness b, [AgoraPalette? palette]) {
+    final p = palette ?? AgoraPalette.of(b);
     return ColorScheme(
       brightness: b,
       primary: p.primary, onPrimary: p.onPrimary,
@@ -116,9 +127,9 @@ abstract final class AgoraBrand {
       surfaceTint: p.primary);
   }
 
-  static ThemeData theme(Brightness b) {
-    final p = AgoraPalette.of(b);
-    final scheme = colorScheme(b);
+  static ThemeData theme(Brightness b, [AgoraPalette? palette]) {
+    final p = palette ?? AgoraPalette.of(b);
+    final scheme = colorScheme(b, p);
     final sm = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radiusSm));
     final md = BorderRadius.circular(radiusMd);
     OutlineInputBorder inputBorder(Color c, [double w = 1]) => OutlineInputBorder(

@@ -9,6 +9,7 @@ import '../widgets/member_avatar.dart';
 import '../widgets/errors.dart';
 import '../widgets/parts.dart';
 import 'connect_dialog.dart';
+import 'discover_empty.dart';
 import 'match_questions.dart';
 import 'profile.dart';
 
@@ -77,11 +78,14 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   }
 
   Future<void> _act(MatchSuggestion card, Future<void> Function() call, String done,
-      {void Function(BuildContext, Object) failed = showAgoraError}) async {
+      {void Function(BuildContext, Object) failed = showAgoraError, Future<void> Function()? undo}) async {
     _pop(card);
     try {
       await call();
-      if (mounted) showAgoraSnack(context, done);
+      if (!mounted) return;
+      if (undo == null) return showAgoraSnack(context, done);
+      ScaffoldMessenger.of(context)..hideCurrentSnackBar()..showSnackBar(SnackBar(content: Text(done), persist: false,
+        action: SnackBarAction(label: 'Undo', onPressed: () => _undo(card, undo))));
     } catch (e) {
       if (!mounted) return;
       failed(context, e);
@@ -89,11 +93,22 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     }
   }
 
-  Future<void> skip(MatchSuggestion c) =>
-    _act(c, () => _api.skipSuggestion(c.userId), 'Skipped ${c.displayName}');
+  /// The card comes back once the server took the skip or save back.
+  Future<void> _undo(MatchSuggestion card, Future<void> Function() call) async {
+    if (!mounted) return;
+    try {
+      await call();
+      if (mounted) setState(() => _cards = [card, for (final c in _cards ?? const <MatchSuggestion>[]) if (c.userId != card.userId) c]);
+    } catch (e) {
+      if (mounted) showAgoraError(context, e, doing: 'undo that');
+    }
+  }
 
-  Future<void> save(MatchSuggestion c) =>
-    _act(c, () => _api.saveSuggestion(c.userId), 'Saved ${c.displayName}');
+  Future<void> skip(MatchSuggestion c) => _act(c, () => _api.skipSuggestion(c.userId), 'Skipped ${c.displayName}',
+    undo: () => _api.matching.unskip(c.userId));
+
+  Future<void> save(MatchSuggestion c) => _act(c, () => _api.saveSuggestion(c.userId), 'Saved ${c.displayName}',
+    undo: () => _api.matching.unsave(c.userId));
 
   Future<void> connect(MatchSuggestion c) async {
     final draft = await showDialog<ConnectDraft>(context: context,
@@ -114,7 +129,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       Expanded(child: RefreshIndicator(onRefresh: _refresh, child: ListView(controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 24), children: [
-          if (card == null) _none() else Padding(
+          if (card == null) DiscoverEmpty(onReload: _load) else Padding(
             padding: const EdgeInsets.all(16),
             child: Dismissible(
               key: ValueKey('match-${card.userId}'),
@@ -130,8 +145,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               title: Text(c.displayName), subtitle: c.headline.isEmpty ? null : Text(c.headline),
               trailing: const Icon(Icons.chevron_right), onTap: () => _openProfile(c.userId)),
           ],
+          const Divider(),
+          ListTile(key: const Key('saved-people'), title: const Text('Saved people'),
+            subtitle: const Text('The suggestions you kept for later'), trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SavedPeopleScreen(
+              onOpen: (context, id) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ProfileScreen(userId: id))))))),
           if (_answers case final answers? when answers.enabled) ...[
-            const Divider(),
             ListTile(key: const Key('match-questions'), title: const Text(matchQuestionsTitle),
               subtitle: const Text('Optional questions. You choose, for each one, whether anybody can see your answer.'),
               trailing: const Icon(Icons.chevron_right), onTap: _questions),
@@ -161,12 +180,6 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     showAgoraSnack(context, 'Saved. Your suggestions will take it into account.');
     await _load();
   }
-
-  Widget _none() => Padding(padding: const EdgeInsets.all(32), child: Column(children: [
-    const Text('No more suggestions right now. Adding papers or topics to '
-      'your profile gives matching more to work with.', textAlign: TextAlign.center),
-    TextButton(onPressed: _refresh, child: const Text('Refresh')),
-  ]));
 }
 
 class MatchCard extends StatelessWidget {

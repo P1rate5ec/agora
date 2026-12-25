@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../api/mvp_models.dart';
+import '../api/matching.dart' show NewFitNotice;
 import '../services.dart';
 import '../widgets/errors.dart';
 import '../widgets/loader.dart';
@@ -68,6 +69,7 @@ class NotificationPrefsScreen extends StatelessWidget {
             for (final e in _kinds.entries) ListTile(key: Key('kind-${e.key}'), title: Text(e.value),
               subtitle: Text(summary(e.key)), trailing: const Icon(Icons.chevron_right),
               onTap: () => go(KindPrefsScreen(kind: e.key, prefs: prefs))),
+            const NewFitSwitch(),
             const Divider(),
             SwitchListTile(value: prefs.pushIncludeBody,
               title: const Text('Show previews in push notifications'),
@@ -135,4 +137,44 @@ class _KindPrefsScreenState extends State<KindPrefsScreen> {
         subtitle: _help(c) == null ? null : Text(_help(c)!),
         onChanged: _saving != null ? null : (v) => _set(c, v)),
     ]));
+}
+
+/// "Tell me when new people fit my work": shown only when the server offers it.
+class NewFitSwitch extends StatefulWidget {
+  const NewFitSwitch({super.key});
+
+  @override
+  State<NewFitSwitch> createState() => _NewFitSwitchState();
+}
+
+class _NewFitSwitchState extends State<NewFitSwitch> {
+  NewFitNotice? _notice;
+  bool _asked = false, _saving = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_asked) return;
+    _asked = true;
+    AgoraScope.of(context).agora.matching.newFit().then((n) {
+      if (mounted) setState(() => _notice = n);
+    }, onError: (Object _) {}); // The other settings stand on their own.
+  }
+
+  Future<void> _set(bool on) async {
+    setState(() => _saving = true);
+    try {
+      final now = await AgoraScope.of(context).agora.matching.setNewFit(on);
+      if (mounted) setState(() => _notice = now);
+    } catch (e) {
+      if (mounted) showAgoraError(context, e, doing: 'save');
+    }
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => _notice?.enabled != true ? const SizedBox.shrink() : SwitchListTile(
+    key: const Key('new-fit'), value: _notice!.wanted != _saving, onChanged: _saving ? null : _set,
+    title: const Text('New people who fit my work'),
+    subtitle: const Text('Once a week at most, and only when there are several'));
 }

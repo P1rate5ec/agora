@@ -40,6 +40,16 @@ void main() {
     }
   });
 
+  test('the app claims no other app\'s links, and says why it wants the camera and photos', () {
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    check(plist).contains('<string>org.agora.app</string>');
+    check(plist.toLowerCase().contains('>zulip<')).isFalse();
+    check(File('android/app/src/main/AndroidManifest.xml').readAsStringSync()).not((it) => it.contains('scheme="zulip"'));
+    for (final use in ['NSCameraUsageDescription', 'NSPhotoLibraryUsageDescription']) {
+      check(plist).contains('<key>$use</key>\n\t<string>Agora ');
+    }
+  });
+
   test('privacy manifests: no tracking, everything linked and with a purpose, both in their target', () {
     final app = File('ios/Runner/PrivacyInfo.xcprivacy').readAsStringSync();
     final extension = File('ios/NotificationService/PrivacyInfo.xcprivacy').readAsStringSync();

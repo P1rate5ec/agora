@@ -207,3 +207,18 @@ class AnonymousChoice extends StatelessWidget {
     Wrap(alignment: WrapAlignment.end, spacing: 8, runSpacing: 4, children: actions),
   ]);
 }
+
+/// Words that fold away: a line to open, and what is behind it.
+class MoreWords extends StatelessWidget {
+  const MoreWords({super.key, required this.title, required this.text, this.child});
+
+  final String title;
+  final String text;
+  final Widget? child;
+
+  @override
+  Widget build(BuildContext context) => Theme(data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+    child: ExpansionTile(tilePadding: EdgeInsets.zero, childrenPadding: const EdgeInsets.only(bottom: 8),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start, title: Text(title, style: Theme.of(context).textTheme.bodyMedium),
+      children: [if (text.isNotEmpty) Text(text), ?child]));
+}

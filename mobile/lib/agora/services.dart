@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 
 import 'app_links.dart' show PendingLinks;
+import 'appearance.dart';
 import 'api/agora_client.dart';
 import 'api/json_http.dart';
 import 'api/mastodon.dart';
@@ -17,6 +18,7 @@ import 'features/launch_features.dart';
 import '../notifications/receive.dart';
 import 'push/push.dart';
 import 'securemsg/session.dart' show SecureMessages;
+import 'unread.dart';
 import 'widgets/member_avatar.dart' show MemberAvatars;
 
 /// The Agora-side clients, made available to Agora screens.
@@ -84,6 +86,12 @@ class AgoraServices {
 
   /// Secure messages on this phone: keys in the keychain, messages in an encrypted file (securemsg/session.dart).
   late final SecureMessages secure;
+
+  /// The numbers on the Chats and Alerts tabs.
+  late final Unread unread = Unread(agora);
+
+  /// The look chosen on this phone (Settings > Appearance).
+  late final Appearance appearance = Appearance(store);
 
   /// Links to Agora's website that opened the app and are not dealt with yet.
   late final PendingLinks links = PendingLinks(store);

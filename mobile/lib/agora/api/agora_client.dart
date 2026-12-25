@@ -2,12 +2,16 @@ import 'account_controls.dart';
 import 'agora_models.dart';
 import 'avatars.dart';
 import 'care.dart';
+import 'dead_ends.dart';
 import 'feed.dart';
+import 'governance.dart';
 import 'group_admin.dart';
 import 'json_http.dart';
 import 'matching.dart';
 import 'mvp_models.dart';
+import 'papers.dart';
 import 'questions.dart';
+import 'reputation.dart';
 
 /// Client for our FastAPI services, mounted under `/v1`.
 ///
@@ -39,6 +43,18 @@ class AgoraClient {
 
   /// Built avatars and profile pictures (api/avatars.dart).
   late final AvatarsClient avatars = AvatarsClient(http);
+
+  /// A member's published papers and their researcher id (api/papers.dart).
+  late final PapersClient papers = PapersClient(http);
+
+  /// Standing earned by real work, and who may see it (api/reputation.dart).
+  late final ReputationClient reputation = ReputationClient(http);
+
+  /// Group rules, votes and disputes (api/governance.dart).
+  late final GovernanceClient governance = GovernanceClient(http);
+
+  /// Ideas that did not work out (api/dead_ends.dart).
+  late final DeadEndsClient deadEnds = DeadEndsClient(http);
 
   // ---- account ----------------------------------------------------------
 
@@ -104,6 +120,11 @@ class AgoraClient {
     OnboardingState.fromJson(obj(await http.get('$_v/profile/onboarding')));
 
   /// Saves one onboarding step (`basics`, `research`, `goals`, `open`, `links`).
+  /// The member's saved profile as each kind of viewer sees it; null for one who sees nothing.
+  Future<Map<String, AgoraProfile?>> profilePreview() async => {
+    for (final a in objList(obj(await http.post('$_v/profile/onboarding/preview', body: const <String, Object?>{}))['audiences']))
+      str(a['audience']): a['profile'] is Map ? AgoraProfile.fromJson(obj(a['profile'])) : null};
+
   Future<OnboardingState> saveOnboardingStep(String step, ProfileUpdate data,
       {bool skip = false}) async {
     final j = obj(await http.put('$_v/profile/onboarding',
@@ -186,6 +207,9 @@ class AgoraClient {
       String? before}) async =>
     NotificationPage.fromJson(obj(await http.get('$_v/notifications', query: {
       'unread_only': unreadOnly, 'limit': limit, 'before': before})));
+
+  /// Unread messages in all chats together.
+  Future<int> unreadChats() async => integer(obj(await http.get('$_v/chat/unread'))['total']);
 
   Future<int> unreadCount() async =>
     integer(obj(await http.get('$_v/notifications/unread-count'))['unread_count']);

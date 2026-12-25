@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/agora_models.dart';
 import '../career_stages.dart';
+import '../features/feature_forms.dart' show reportReasonWords;
+import '../features/feature_parts.dart' show openAddress;
 import '../features/features_hub.dart' show AssistsBadge;
 import '../features/launch_features.dart';
 import '../services.dart';
@@ -10,7 +12,12 @@ import '../widgets/errors.dart';
 import '../widgets/member_avatar.dart';
 import '../widgets/post_list.dart';
 import 'avatar_builder.dart';
+import 'dead_ends.dart';
 import 'profile_actions.dart';
+import 'profile_edit.dart';
+import 'reputation.dart' show RankCard;
+
+export 'profile_edit.dart' show EditProfileScreen, splitList;
 
 /// Profile: own profile (view + edit) when [userId] is null, otherwise
 /// another person's visible profile with Block and Report.
@@ -30,6 +37,7 @@ class ProfileScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           ProfileDetails(profile: p),
+          RankCard(userId: p.userId, own: isMe),
           if (AgoraScope.of(context).launchFeatures.isOn(Feature.assists)) AssistsBadge(userId: p.userId),
           const SizedBox(height: 16),
           if (isMe)
@@ -51,6 +59,9 @@ class ProfileScreen extends StatelessWidget {
             trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
               builder: (_) => MemberPostsScreen(userId: p.userId, own: isMe,
                 name: p.displayName.isEmpty ? 'this member' : p.displayName)))),
+          if (isMe) ListTile(key: const Key('profile-dead-ends'), contentPadding: EdgeInsets.zero, title: const Text('Dead ends'),
+            subtitle: const Text('What did not work, so others need not repeat it'), trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const DeadEndsScreen()))),
         ]));
     if (isMe) return body;
     return Scaffold(appBar: AppBar(title: const Text('Profile')), body: body);
@@ -86,7 +97,7 @@ class ProfileDetails extends StatelessWidget {
       section('Fields', p.fields),
       section('Methods', p.methods),
       section('Topics', p.topics),
-      section('Looking for', p.goals),
+      section('Looking for', [for (final g in p.goals) capital(g)]),
       section('Languages', p.languages),
       if (p.openQuestions.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -95,6 +106,12 @@ class ProfileDetails extends StatelessWidget {
         ])),
       if (p.availability != null && p.availability!.isNotEmpty) Padding(
         padding: const EdgeInsets.only(top: 12), child: Text('Availability: ${p.availability}')),
+      if (p.timezone case final zone? when zone.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 12),
+        child: Text('Time zone: ${zone.replaceAll('_', ' ')}')),
+      if (p.links.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 8, children: [
+        for (final e in p.links.entries) if (e.value.isNotEmpty) TextButton(onPressed: () => openAddress(context, e.value),
+          child: Text(const {'orcid': 'ORCID', 'github': 'GitHub', 'scholar': 'Google Scholar', 'linkedin': 'LinkedIn'}[e.key]
+            ?? capital(e.key)))])),
       if (p.onboarding != null && !p.onboarding!.completed) Padding(
         padding: const EdgeInsets.only(top: 12),
         child: Text('Profile ${(p.onboarding!.completeness * 100).round()}% complete')),
@@ -123,79 +140,17 @@ class _ReportDialogState extends State<ReportDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Report'),
-    content: Column(mainAxisSize: MainAxisSize.min, children: [
+    content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
       DropdownButton<String>(value: _reason, isExpanded: true,
         items: [for (final r in reportReasons)
-          DropdownMenuItem(value: r, child: Text(r.replaceAll('_', ' ')))],
+          DropdownMenuItem(value: r, child: Text(reportReasonWords[r] ?? r))],
         onChanged: (v) => setState(() => _reason = v ?? _reason)),
       TextField(controller: _details, maxLength: 2000, maxLines: 3,
-        decoration: const InputDecoration(hintText: 'Details (optional)')),
-    ]),
+        decoration: const InputDecoration(labelText: 'Details (optional)')),
+    ])),
     actions: [
       TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
       FilledButton(onPressed: () => Navigator.pop(context, (_reason, _details.text.trim())),
         child: const Text('Send report')),
     ]);
-}
-
-List<String> splitList(String text) =>
-  [for (final s in text.split(',')) if (s.trim().isNotEmpty) s.trim()];
-
-class EditProfileScreen extends StatefulWidget {
-  const EditProfileScreen({super.key, required this.profile});
-
-  final AgoraProfile profile;
-
-  @override
-  State<EditProfileScreen> createState() => _EditProfileScreenState();
-}
-
-class _EditProfileScreenState extends State<EditProfileScreen> {
-  late final _name = TextEditingController(text: widget.profile.displayName);
-  late final _bio = TextEditingController(text: widget.profile.bio);
-  late final _fields = TextEditingController(text: widget.profile.fields.join(', '));
-  late final _methods = TextEditingController(text: widget.profile.methods.join(', '));
-  late final _topics = TextEditingController(text: widget.profile.topics.join(', '));
-  late final _availability = TextEditingController(text: widget.profile.availability ?? '');
-  bool _saving = false;
-
-  @override
-  void dispose() {
-    for (final c in [_name, _bio, _fields, _methods, _topics, _availability]) {
-      c.dispose();
-    }
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    setState(() => _saving = true);
-    try {
-      await AgoraScope.of(context).agora.updateProfile(ProfileUpdate(
-        displayName: _name.text.trim(), bio: _bio.text.trim(),
-        fields: splitList(_fields.text), methods: splitList(_methods.text),
-        topics: splitList(_topics.text), availability: _availability.text.trim()));
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (mounted) showAgoraError(context, e, doing: 'save');
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Edit profile'), actions: [
-      TextButton(onPressed: _saving ? null : _save, child: const Text('Save')),
-    ]),
-    body: ListView(padding: const EdgeInsets.all(16), children: [
-      TextField(controller: _name, decoration: const InputDecoration(labelText: 'Display name')),
-      TextField(controller: _bio, maxLines: 4, maxLength: 3000,
-        decoration: const InputDecoration(labelText: 'Bio')),
-      TextField(controller: _fields, decoration: const InputDecoration(labelText: 'Fields (comma separated)')),
-      TextField(controller: _methods, decoration: const InputDecoration(labelText: 'Methods (comma separated)')),
-      TextField(controller: _topics, decoration: const InputDecoration(labelText: 'Topics (comma separated)')),
-      TextField(controller: _availability, decoration: const InputDecoration(labelText: 'Availability')),
-      const SizedBox(height: 8),
-      const Text('Who sees each field: Settings > Profile visibility.'),
-    ]));
 }

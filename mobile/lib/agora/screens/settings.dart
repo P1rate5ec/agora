@@ -11,8 +11,10 @@ import '../auth/device_wipe.dart';
 import '../auth/reauth.dart';
 import '../services.dart';
 import 'about.dart';
+import 'appearance.dart';
 import 'feed_settings.dart';
 import 'notification_settings.dart';
+import 'papers.dart';
 import 'policy.dart';
 import 'privacy.dart';
 import 'safety.dart';
@@ -53,6 +55,11 @@ class SettingsScreen extends StatelessWidget {
           : ListTile(key: const Key('ai-features'), leading: const AgoraGlyph('know'), title: const Text('AI features'),
               subtitle: const Text('Turn AI on or off, and what it may do'),
               onTap: () => _go(context, const MyAiScreen()))),
+        ListTile(key: const Key('appearance'), leading: const AgoraGlyph('colour'), title: const Text('Appearance'),
+          subtitle: const Text('Dark, light or like your phone'), onTap: () => _go(context, const AppearanceScreen())),
+        ListTile(key: const Key('papers'), leading: const AgoraGlyph('publish'), title: const Text('Your papers'),
+          subtitle: const Text('Bring in your publications for better suggestions'),
+          onTap: () => _go(context, const PapersScreen())),
         ListTile(leading: const AgoraGlyph('bell'), title: const Text('Notifications'),
           subtitle: const Text('What reaches you, quiet hours, pause and e-mail'),
           onTap: () => _go(context, const NotificationPrefsScreen())),

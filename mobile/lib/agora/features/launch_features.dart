@@ -6,9 +6,9 @@ import '../api/json_http.dart';
 /// request -> connection -> group + feed + chat). Mirrors the server's core list
 /// (services/agora/core/release.py CORE_FALLBACK).
 const coreFeatures = <String>{
-  'account', 'bridge', 'chat', 'chatfilter', 'feed', 'governance', 'groups', 'integrations', 'matching', 'meet',
-  'moderation', 'notifications', 'profile', 'requests', 'search', 'security', 'staffaudit',
-  'reconcile', 'support', 'tripwire',
+  'account', 'avatars', 'bridge', 'chat', 'chatfilter', 'feed', 'governance', 'groups', 'integrations', 'matching', 'meet',
+  'moderation', 'notifications', 'profile', 'questions', 'reputation', 'requests', 'search', 'security', 'staffaudit',
+  'reconcile', 'support', 'tripwire', 'waitlist',
 };
 
 /// Non-core modules the phone has screens for (names = server module names, as in
@@ -38,7 +38,12 @@ abstract final class Feature {
   static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, assists, paperRooms,
     dataFinder, vault, workspaces, payments, escrow, lookThenPay, ideaMarket, 'seal', 'ipregistry', 'cleantitle',
     'ledger', tickles, settleit, surveys, business, agents, byoagent, signedSkills, secureMessages,
-    'outsideear', 'anomaly', 'handover', 'humanhand', 'ftlabs'};
+    'outsideear', 'anomaly', 'handover', 'humanhand', 'ftlabs',
+    // Pages of the website, opened inside the app (web_tools.dart).
+    'publishing', 'makingof', 'rosetta', 'tally', 'favorloops', 'grantshelf', 'manyhands', 'proam', 'labrefs',
+    'folklore', 'raceradar', 'blindvalidation', 'neutralground', 'referee', 'travelinganalysis', 'rulebooks',
+    'ifwevanish', 'houseexam', 'score', 'fieldverdict', 'coopmodel', 'nearmiss', 'outsidetesters', 'passport',
+    'pilotmatch'};
 }
 
 /// Release-state label for a module's channel (Kimi V1 plan Phase 2 item 10): none for core and ga.

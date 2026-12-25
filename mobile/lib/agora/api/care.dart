@@ -225,6 +225,10 @@ class CareClient {
     http.post('$_v/support/contact',
       body: {'email': email, 'subject': subject, 'body': body, 'category': 'account'});
 
+  /// "How is Agora for you?": 1 (very poor) to 5 (very good), and a few words.
+  Future<void> sendFeedback(int rating, String text) =>
+    http.post('$_v/support/feedback', body: {'rating': rating, 'text': text});
+
   Future<void> replyToTicket(String id, String body) => http.post('$_v/support/tickets/$id/reply', body: {'body': body});
 
   Future<void> closeTicket(String id) => http.post('$_v/support/tickets/$id/close');

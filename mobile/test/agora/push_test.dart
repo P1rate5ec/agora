@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:checks/checks.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/push/push.dart';
 import 'package:zulip/agora/services.dart';
 import 'package:zulip/agora/shell.dart';
+import 'package:zulip/notifications/open.dart';
+import 'package:zulip/notifications/receive.dart';
 
 import 'fake_http.dart';
 
@@ -33,6 +36,19 @@ class FakePushSource extends PushTokenSource {
   Future<PushTap?> initialTap() async => initial;
 }
 
+/// Answers [token] once [later] completes (the first question, at the start), then with [answer].
+class SlowPushSource extends FakePushSource {
+  final later = Completer<String?>(), answer = Completer<String?>();
+  bool _asked = false;
+
+  @override
+  Future<String?> token() {
+    if (_asked) return answer.future;
+    _asked = true;
+    return later.future;
+  }
+}
+
 void main() {
   test('kind to tab mapping', () {
     check(tabForNotificationKind('chat.message')).equals(AgoraTab.chats);
@@ -58,6 +74,50 @@ void main() {
     check(fake.lastBody('POST /v1/notifications/devices')['token']).equals('apns-2');
     await push.stop();
     check(fake.last('DELETE /v1/notifications/devices').url.queryParameters['token']).equals('apns-2');
+  });
+
+  test('a start still waiting for its token when the member signs out registers nothing', () async {
+    final fake = FakeBackend()..on('DELETE /v1/notifications/devices', {'ok': true});
+    final src = SlowPushSource();
+    final push = PushService(agora: fake.services().agora, source: src);
+    final started = push.start();
+    await Future<void>.delayed(Duration.zero);
+    src.answer.complete(null);
+    await push.stop();
+    src.later.complete('apns-late');
+    await started;
+    check(fake.requests.where((r) => r.method == 'POST')).isEmpty();
+  });
+
+  test('on iPhone a tapped Agora push reaches the shell, before and after it listens', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    addTearDown(() => NotificationOpenService.agoraTap.value = null);
+    final source = FirebasePushTokenSource();
+    NotificationOpenService.agoraTap.value = {'kind': 'question.answer', 'item_id': 'n1', 'aps': <String, Object?>{}};
+    check((await source.initialTap())!.itemId).equals('n1');
+    check(await source.initialTap()).isNull();
+    final got = <String?>[];
+    final sub = source.taps.listen((t) => got.add(t.itemId));
+    addTearDown(sub.cancel);
+    await Future<void>.delayed(Duration.zero);
+    NotificationOpenService.agoraTap.value = {'kind': 'chat.message', 'item_id': 'n2'};
+    await Future<void>.delayed(Duration.zero);
+    check(got).deepEquals(['n2']);
+    check(NotificationOpenService.agoraTap.value).isNull();
+  });
+
+  test('on iPhone the refreshed token is the one Apple gave, from the notification service', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    addTearDown(() => NotificationService.instance.token.value = null);
+    final got = <String>[];
+    final sub = FirebasePushTokenSource().tokenRefresh.listen(got.add);
+    addTearDown(sub.cancel);
+    await Future<void>.delayed(Duration.zero);
+    NotificationService.instance.token.value = 'apns-9';
+    await Future<void>.delayed(Duration.zero);
+    check(got).deepEquals(['apns-9']);
   });
 
   test('no token: nothing registered, no crash', () async {

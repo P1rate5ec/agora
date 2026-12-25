@@ -35,11 +35,14 @@ A person has to confirm this table against the servers as they really run before
 | 1.2 block a person | Chat: hold a message > Block, or the person's profile. Everywhere else: the profile or the menu. Settings > Safety lists and undoes blocks |
 | 1.2 rules and a contact | Settings > Community rules and safety contact; Settings > Help and support |
 | 5.1.1(v) delete the account | Settings > Delete my account. It is switched off at once and deleted after 30 days; signing in before that offers to keep it |
+| 1.2 filter | Settings > Safety > Muted words; the server checks posts and messages |
 | 5.1.1 privacy policy | Settings > Help and support (when the build has `AGORA_WEB_URL`) |
 
 ## Needs a person
 
 - An Apple Developer membership, the final bundle id, and the push key (`lib/agora/push/README.md`).
 - The age rating questions, the store texts and screenshots, and a sign-in for the reviewer.
-- The encryption question. `Info.plist` says `ITSAppUsesNonExemptEncryption = false`; the Vault has end-to-end
-  encryption, so check that answer first.
+- The encryption question. `Info.plist` says `ITSAppUsesNonExemptEncryption = false`; the app encrypts
+  content itself with published, standard algorithms (secure messages, the Vault, encrypted chat notifications), besides
+  HTTPS and the phone's own keychain. Check that answer before the first upload: with `false` in the file App Store
+  Connect does not ask.

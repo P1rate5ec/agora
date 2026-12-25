@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -359,11 +360,25 @@ class WebNote extends StatelessWidget {
   }
 }
 
-/// Opens a web address in the browser. Only http(s): addresses here can come from other members.
+/// Agora's own pages stay inside the app, in the system's browser view (it has its own Done button and keeps the
+/// website's sign-in); every other address goes to the member's browser.
+LaunchMode launchModeFor(Uri url, {String webBase = agoraWebUrl}) {
+  final own = webPage('', base: webBase);
+  return own != null && url.scheme == own.scheme && url.host == own.host && url.port == own.port
+    ? LaunchMode.inAppBrowserView : LaunchMode.externalApplication;
+}
+
+/// Opens a web address. Only http(s): addresses here can come from other members.
 Future<void> openAddress(BuildContext context, String url) async {
   final u = Uri.tryParse(url);
-  final ok = u != null && (u.scheme == 'https' || u.scheme == 'http') && u.host.isNotEmpty
-    && await launchUrl(u, mode: LaunchMode.externalApplication);
+  var ok = false;
+  if (u != null && (u.scheme == 'https' || u.scheme == 'http') && u.host.isNotEmpty) {
+    try {
+      ok = await launchUrl(u, mode: launchModeFor(u));
+    } on PlatformException {
+      ok = false; // No browser on this phone can open it.
+    }
+  }
   if (!ok && context.mounted) showAgoraSnack(context, 'Could not open that link.');
 }
 

@@ -11,7 +11,6 @@ import 'api/agora_models.dart';
 import 'features/cold_read.dart';
 import 'features/cold_read_mine.dart';
 import 'features/data_finder.dart';
-import 'features/feature_parts.dart' show openAddress;
 import 'features/front_desk.dart';
 import 'features/front_desk_question.dart';
 import 'features/launch_features.dart';
@@ -22,16 +21,20 @@ import 'features/paper_rooms.dart';
 import 'features/second_opinion.dart';
 import 'features/second_opinion_detail.dart';
 import 'features/vault_screen.dart';
+import 'features/web_tools.dart' show openWebPage, webToolPage;
 import 'features/assists_screen.dart';
 import 'features/private/links.dart';
 import 'money/money_links.dart';
 import 'ip/ip.dart' show ipLink;
 import 'notifications_merge.dart' show notificationSource;
 import 'push/push.dart' show AgoraTab;
+import 'screens/group_disputes.dart' show DisputeScreen;
 import 'screens/group_requests.dart';
+import 'screens/group_rules.dart';
 import 'screens/groups.dart';
 import 'screens/post_thread.dart';
 import 'screens/questions_detail.dart';
+import 'screens/reputation.dart';
 import 'screens/requests.dart';
 import 'screens/safety.dart';
 import 'screens/safety_people.dart' show FilteredRequestsScreen;
@@ -80,6 +83,7 @@ AppLink? linkFor(AgoraNotification n) {
   if (private != null) return AppLink(screen: private);
   if (moneyLink(n) case final AppLink money) return money;
   if (ipLink(n) case final AppLink link) return link;
+  if (webToolPage(n.kind, d) case (:final module, :final path)) return AppLink(feature: module, webPath: path);
   final group = _id(d['group_id']);
   final prefix = n.kind.split('.').first;
   switch (n.kind) {
@@ -104,7 +108,13 @@ AppLink? linkFor(AgoraNotification n) {
         || 'group_interview_decision':
       return AppLink(screen: () => RequestsPage(initialTab: n.kind == 'connect_request' ? 0 : 2));
   }
-  if (group != null && (n.kind.startsWith('group') || prefix == 'governance')) {
+  if (prefix == 'governance') {
+    final dispute = _id(d['dispute_id']);
+    if (dispute != null) return AppLink(screen: () => DisputeScreen(disputeId: dispute));
+    if (group != null) return AppLink(screen: () => GroupRulesScreen(groupId: group, initialTab: GroupRulesScreen.votesTab));
+    return const AppLink(tab: AgoraTab.chats);
+  }
+  if (group != null && n.kind.startsWith('group')) {
     return AppLink(screen: () => GroupDetailScreen(groupId: group));
   }
   switch (prefix) {
@@ -122,6 +132,8 @@ AppLink? linkFor(AgoraNotification n) {
       return AppLink(screen: () => TicketScreen(ticketId: _id(d['ticket_id'])!));
     case 'support':
       return AppLink(screen: () => const SupportScreen());
+    case 'reputation':
+      return AppLink(screen: () => const ReputationScreen());
     case 'security':
       return AppLink(screen: () => const SecurityScreen());
     case 'securemsg': // Says only that something waits; what it is, is decided there.
@@ -197,10 +209,7 @@ Future<void> openLink(BuildContext context, AppLink? link) async {
     }
   }
   if (link.webPath case final String path) {
-    final url = webPage(path);
-    if (url != null) return openAddress(context, '$url');
-    showAgoraSnack(context, "Open this on Agora's website.");
-    return;
+    return openWebPage(context, path);
   }
   final screen = link.screen;
   if (screen != null) {

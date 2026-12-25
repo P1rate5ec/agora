@@ -47,7 +47,8 @@ Both files are secrets: they live on the server only, never in this repository, 
 
 The app: `PushService.start()` after sign-in sends the platform token to `POST /v1/notifications/devices`
 (iOS: the APNs token, Android: the FCM token), again when it changes; `stop()` (sign-out, account deletion) removes it.
-A push carries a title, `kind` and `item_id`; a tap becomes a `PushTap` and opens the exact chat, message or screen
+On iOS Apple delivers these itself, so firebase_messaging never reports a tap on them: the app's own delegate does
+(`NotificationOpenService.agoraTap`). A push carries a title, `kind` and `item_id`; a tap becomes a `PushTap` and opens the exact chat, message or screen
 (`links.dart`, `chat/open_chat.dart`).
 
 ## Path 2: the chat server and its relay

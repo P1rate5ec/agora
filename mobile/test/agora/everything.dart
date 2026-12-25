@@ -1,6 +1,7 @@
 import 'package:http/http.dart' as http;
 import 'package:zulip/agora/api/feed_models.dart';
 
+import 'everything_more.dart';
 import 'everything_tools.dart';
 import 'ai/shapes.dart';
 import 'fake_http.dart';
@@ -190,6 +191,7 @@ FakeBackend everything() {
   on('/v1/overmyshoulder/helper', {'skills_text': 'confocal', 'languages': ['en'], 'timezone': 'Europe/Paris',
     'windows': [{'days': [0, 1], 'start': '09:00', 'end': '17:00'}], 'active': true, 'on_call': false, 'sessions': 2});
   onTools(fake);
+  onMore(fake);
   fake.on('PUT /v1/vault/keys/me', {'ok': true});
   on('/v1/vault/entries', [{'id': 'v1', 'kind': 'idea', 'sha256': 'ab' * 32, 'timestamp': _when}]);
   return fake;
