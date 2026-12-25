@@ -148,7 +148,7 @@ def decide(db: Session, interview_id: str, user_id: str, approve: bool, version:
         if uid != user_id and uid not in hidden:
             notify(db, uid, "handover.ready",
                    "A handover document is ready" if first else "A handover document was updated",
-                   "A member filed a handover for your group.", {"interview_id": iv.id})
+                   "A member filed a handover for your group.", {"interview_id": iv.id, "group_id": iv.group_id})
     return interview.out(db, iv)
 
 

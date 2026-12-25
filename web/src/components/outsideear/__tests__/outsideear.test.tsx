@@ -102,6 +102,14 @@ describe("questions and conversations", () => {
     expect(mine).toHaveTextContent(/You · [A-Z][a-z]{2} \d{1,2}, \d{4}/);
   });
 
+  it("marks a message of yours that has not reached the other person yet", async () => {
+    const c = await outsideear.conversation("ec_1");
+    const mine = c.messages.find((m) => m.author === c.you.pid)!;
+    vi.spyOn(outsideear, "conversation").mockResolvedValue({ ...c, messages: [{ ...mine, on_its_way: true }] });
+    render(<OutsideEarConversation id="ec_1" />);
+    expect((await screen.findByText(mine.body)).closest("li")).toHaveTextContent(/· on its way/);
+  });
+
   it("the asker reads, answers and is warned about a name in a message", async () => {
     const user = userEvent.setup();
     const send = vi.spyOn(outsideear, "send");

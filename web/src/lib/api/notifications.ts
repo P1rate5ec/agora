@@ -53,12 +53,12 @@ const CUSTOM: Record<string, string> = {
   reputation: "/reputation",
 };
 
-/** Handover kinds open the matching tab; a request to write one opens that handover. */
-function handoverLink(kind: string, interviewId: string | null): string {
+/** Handover kinds open the matching tab, on the group they are about; a request to write one opens that handover. */
+function handoverLink(kind: string, interviewId: string | null, groupId: string | null): string {
   if (kind === "handover.interview" && interviewId) return `/unfinished-business/interviews/${e(interviewId)}`;
   const tab = kind === "handover.ready" ? "documents" : kind === "handover.interest" ? "projects"
     : kind === "handover.agreed" ? "projects" : "offers";
-  return `/unfinished-business?tab=${tab}`;
+  return `/unfinished-business?tab=${tab}${groupId && tab !== "offers" ? `&group=${e(groupId)}` : ""}`;
 }
 
 /** In-app link for a notification (review 736d350 #14: no notifier sets `data.link`, so derive it from the kind and
@@ -100,7 +100,7 @@ export function notificationLink(n: Notification): string | null {
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
-  if (prefix === "handover") return handoverLink(n.kind, str(d.interview_id));
+  if (prefix === "handover") return handoverLink(n.kind, str(d.interview_id), str(d.group_id));
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;
   if (CUSTOM[prefix]) return CUSTOM[prefix]!;
   const f = prefix ? FEATURES.find((x) => x.module === prefix) : undefined;

@@ -23,7 +23,7 @@ export function OfferCard({ o, onDone }: { o: Offer; onDone: () => void }) {
         <span className="tag">{STATUS[o.status]}</span>
       </div>
       {o.summary && <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{o.summary}</p>}
-      <p className="small muted" style={{ margin: 0 }}>Credit offered: {o.credit_offered}{o.group_name ? ` · ${o.group_name}` : ""}</p>
+      <p className="small muted" style={{ margin: 0 }}>{[o.status !== "agreed" && `Credit offered: ${o.credit_offered}`, o.group_name].filter(Boolean).join(" · ")}</p>
       {o.terms && (
         <div role="group" aria-label="Credit terms">
           <p className="small muted" style={{ margin: 0 }}>{o.status === "agreed" ? "Agreed terms" : "Terms offered to you"}</p>
@@ -32,6 +32,9 @@ export function OfferCard({ o, onDone }: { o: Offer; onDone: () => void }) {
       )}
       {o.status === "terms_proposed" && (
         <p className="small muted" style={{ margin: 0 }}>Accepting records these terms and shows you the project. It is not a legal contract or legal advice.</p>
+      )}
+      {o.status === "offered" && (
+        <p className="small muted" style={{ margin: 0 }}>If you say you are interested, the group sees your name and can send you credit terms. You see who they are once you agree.</p>
       )}
       {o.status === "agreed" && o.contact && (
         <p style={{ margin: 0 }}>Next step: get in touch with <Link href={`/profile/${o.contact.user_id}`}>{o.contact.display_name}</Link>.</p>

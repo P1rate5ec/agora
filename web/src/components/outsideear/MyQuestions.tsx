@@ -52,7 +52,7 @@ export function ConversationList({ items }: { items: EarConversationRow[] }) {
                 <span className="small muted">{c.role === "requester" ? "advises you" : "asked you"}</span></span>
               <span className="row">{c.unread && <span className="tag tag-accent">New</span>}<span className="tag tag-status">{c.status === "open" ? "Open" : "Closed"}</span></span>
             </div>
-            <p className="small muted">{c.topics}{c.status === "open" && ` · ends ${dayOf(c.ends_on)}`}</p>
+            <p className="small muted">{[c.topics, c.status === "open" ? `ends ${dayOf(c.ends_on)}` : ""].filter(Boolean).join(" · ")}</p>
           </li>
         ))}
       </ul>

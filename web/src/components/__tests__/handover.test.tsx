@@ -99,5 +99,7 @@ describe("handover notifications", () => {
     expect(n("handover.interview", { interview_id: "h1" })).toBe("/unfinished-business/interviews/h1");
     expect(n("handover.terms")).toBe("/unfinished-business?tab=offers");
     expect(n("handover.ready", { interview_id: "h1" })).toBe("/unfinished-business?tab=documents");
+    expect(n("handover.ready", { interview_id: "h1", group_id: "g 1" })).toBe("/unfinished-business?tab=documents&group=g%201");
+    expect(n("handover.interest", { group_id: "g1" })).toBe("/unfinished-business?tab=projects&group=g1");
   });
 });

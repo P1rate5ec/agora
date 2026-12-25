@@ -154,8 +154,8 @@ function GroupProjects({ groupId }: { groupId: string }) {
   );
 }
 
-export function Projects() {
-  const [gid, setGid] = useState("");
+export function Projects({ group = "" }: { group?: string }) {
+  const [gid, setGid] = useState(group);
   return (
     <section className="card stack" aria-label="Our stalled projects">
       <h2>Our stalled projects</h2>

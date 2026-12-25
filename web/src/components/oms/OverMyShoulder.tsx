@@ -94,6 +94,15 @@ export function OverMyShoulder() {
     document.getElementById("oms-ask")?.scrollIntoView?.({ block: "start" });
   }
 
+  // An open request comes before the form, so nobody has to look for the person who is ready to help.
+  const live = !!mine.data?.some((r) => r.state === "dispatching" || r.state === "matched");
+  const requests = (
+    <section aria-label="My help requests" style={{ margin: "16px 0" }}>
+      <h2>My help requests</h2>
+      <List state={mine} label="my help requests" empty="You have not asked for help yet." onChanged={changed} onAskAgain={askAgain} />
+    </section>
+  );
+
   return (
     <>
       {!!pings.data?.length && (
@@ -102,14 +111,12 @@ export function OverMyShoulder() {
           <List state={pings} label="requests asking for your help" empty="" onChanged={changed} />
         </section>
       )}
+      {live && requests}
       <section className="card" aria-label="Ask for help" id="oms-ask">
         <h2>Ask for help</h2>
         <AskForm key={draft.n} draft={draft.from} onSent={changed} />
       </section>
-      <section aria-label="My help requests" style={{ marginTop: 16 }}>
-        <h2>My help requests</h2>
-        <List state={mine} label="my help requests" empty="You have not asked for help yet." onChanged={changed} onAskAgain={askAgain} />
-      </section>
+      {!live && requests}
       <section className="card" aria-label="Helping others" style={{ marginTop: 16 }}>
         <h2>Helping others</h2>
         <HelperSetup />
