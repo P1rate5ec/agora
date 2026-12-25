@@ -54,7 +54,8 @@ def run_overlap_check(db: Session, now: datetime | None = None) -> dict:
             _seal(db, ov, "expired", now)
             expired += 1
     rows = db.execute(select(RadarFingerprint).where(RadarFingerprint.active.is_(True), RadarFingerprint.blind.is_(True),
-                                                     RadarFingerprint.scheme == 2)
+                                                     RadarFingerprint.scheme == 2,
+                                                     RadarFingerprint.key_name == (keyed.usable_key_name(db) or ""))
                       .order_by(RadarFingerprint.created_at, RadarFingerprint.id)).scalars()
     usable: dict[str, bool] = {}
     fps = [f for f in rows if aware(f.created_at) <= now - MATURITY
@@ -67,17 +68,16 @@ def run_overlap_check(db: Session, now: datetime | None = None) -> dict:
         if ov.status == "pending":
             for gid in (ov.group_a, ov.group_b):
                 pending[gid] = pending.get(gid, 0) + 1
-    sets = {f.id: (set(f.keyword_hashes or []), set(f.phrase_hashes or [])) for f in fps}
     found = 0
-    for i, a in enumerate(fps):
-        for b in fps[i + 1:]:
+    for i, close in scoring.close_pairs([(set(f.keyword_hashes or []), set(f.phrase_hashes or [])) for f in fps]):
+        a = fps[i]
+        for b in (fps[j] for j in close):
             pair = frozenset((a.group_id, b.group_id))
             if (len(pair) < 2 or pair in quiet or pending.get(a.group_id, 0) >= MAX_PENDING
                     or pending.get(b.group_id, 0) >= MAX_PENDING):
                 continue
-            if not scoring.close(*sets[a.id], *sets[b.id], scoring.OVERLAP_THRESHOLD, scoring.OVERLAP_MIN_SHARED):
-                continue
             if not people.may_meet(db, a.group_id, b.group_id):
+                quiet.add(pair)  # for this run
                 continue
             ov = RadarOverlap(fingerprint_a=a.id, fingerprint_b=b.id, group_a=a.group_id, group_b=b.group_id,
                               detected_at=now, window_ends_at=now + CONSENT_WINDOW, status="pending")

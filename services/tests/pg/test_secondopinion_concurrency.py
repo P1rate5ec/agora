@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 
 import pytest
 
@@ -11,7 +12,7 @@ from agora.core import groups as cg
 from agora.modules.datafinder import cards, search
 from agora.modules.datafinder import service as finder
 from agora.modules.datafinder.models import DataRequest
-from agora.modules.secondopinion import api
+from agora.modules.secondopinion import api, privacy
 from agora.modules.secondopinion.models import Candidate, Escalation
 from tests.secondopinion.test_ladder import Q, _expert
 
@@ -110,3 +111,33 @@ def test_double_tap_on_send_request_makes_one_request(db, make_user):
     uid = searcher.id
     results = _race(*[lambda s: finder.request(s, ref, uid, "hello")["id"]] * 3)
     assert _ok(results) == 1, results
+
+
+def test_listing_my_questions_and_the_job_never_deadlock(db, make_user, monkeypatch):
+    """Both used to lock several overdue questions, in opposite orders."""
+    from datetime import timedelta
+
+    from agora.core.auth import Principal
+    from agora.core.ids import utcnow
+    from agora.modules.secondopinion import router, service
+
+    alice, now = make_user("Alice"), utcnow()
+    for i in range(6):
+        e = Escalation(requester_id=alice.id, question=Q, state="experts", step_deadline=now - timedelta(minutes=1))
+        e.created_at = now - timedelta(hours=6 - i)
+        db.add(e)
+    db.commit()
+    real = service.lock
+
+    def slow(s, eid):
+        out = real(s, eid)
+        time.sleep(0.05)
+        return out
+
+    monkeypatch.setattr(service, "lock", slow)
+    me = Principal(user_id=alice.id, roles=set(), is_agent=False)
+    results = _race(service.advance_due, lambda s: router.mine(50, 0, me, s), lambda s: router.inbox(50, 0, me, s),
+                    lambda s: privacy.withdraw_user(s, alice.id), service.advance_due)
+    assert _ok(results) == 5, results
+    db.expire_all()
+    assert db.query(Escalation).filter(Escalation.state.in_(service.OPEN_STATES)).count() == 0

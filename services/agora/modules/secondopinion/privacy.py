@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from . import payment, service, views
@@ -37,20 +37,42 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
 def withdraw_user(db: Session, user_id: str) -> None:
     """Banned, deactivated or deleted: their open questions end, and anything they were asked or had taken moves on.
     State-based, so running it twice does nothing the second time."""
-    for e in db.execute(select(Escalation).where(Escalation.requester_id == user_id,
-                                                 Escalation.state.in_(service.OPEN_STATES))).scalars().all():
-        e = service.lock(db, e.id)
-        if e.state in service.OPEN_STATES:
-            service._cancel(db, e, None)
-    for e in db.execute(select(Escalation).where(Escalation.claimed_by == user_id,
-                                                 Escalation.state == "claimed")).scalars().all():
-        service.release(db, e.id, user_id)
-    rows = db.execute(select(Candidate).where(Candidate.user_id == user_id, Candidate.status == "notified")).scalars().all()
-    for c in rows:
-        e = service.lock(db, c.escalation_id)
-        c.status = "closed"
-        db.flush()
-        service.settle(db, e)
+    open_ = Escalation.state.in_(service.OPEN_STATES)
+    ids = set(db.execute(select(Escalation.id).where(open_, or_(
+        Escalation.requester_id == user_id, Escalation.claimed_by == user_id))).scalars())
+    ids |= set(db.execute(select(Candidate.escalation_id).where(
+        Candidate.user_id == user_id, Candidate.status.in_(("notified", "waiting")))).scalars())
+    for eid in sorted(ids):  # one order for everyone who locks several questions
+        e = service.lock(db, eid)
+        if e.requester_id == user_id:
+            if e.state in service.OPEN_STATES:
+                service._cancel(db, e, None)
+            continue
+        cand = service.candidate_row(db, e, user_id)
+        if cand is not None and cand.status in ("notified", "waiting"):
+            cand.status = "closed"
+            db.flush()
+            service.settle(db, e)
+        elif e.claimed_by == user_id and e.state == "claimed":
+            service.release(db, e.id, user_id)
+
+
+def asker_blocked(db: Session, asker_id: str, blocked_id: str) -> None:
+    """The asker blocked someone: that person is out of the asker's open questions at once. The other way round nothing
+    moves on the screen (a helper could find the asker by blocking suspects); claiming and answering check again."""
+    ids = db.execute(select(Escalation.id).join(Candidate, Candidate.escalation_id == Escalation.id).where(
+        Escalation.requester_id == asker_id, Escalation.state.in_(service.OPEN_STATES), Candidate.user_id == blocked_id)
+        .distinct()).scalars().all()
+    for eid in sorted(ids):
+        esc = service.lock(db, eid)
+        if esc.state == "claimed" and esc.claimed_by == blocked_id:
+            service._back_out(db, esc, "released")
+            continue
+        cand = service.candidate_row(db, esc, blocked_id)
+        if cand is not None and cand.status in ("notified", "waiting"):
+            cand.status = "closed"
+            db.flush()
+            service.settle(db, esc)
 
 
 def delete_user_data(db: Session, user_id: str) -> None:

@@ -14,6 +14,7 @@ import json
 import secrets
 from typing import Any
 
+from cryptography.fernet import InvalidToken
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
@@ -25,25 +26,46 @@ from .models import RadarAlert, RadarFingerprint, RadarKey
 _KEY_NAME = "tags"
 
 
-def _load(db: Session) -> bytes | None:
-    stored = db.execute(select(RadarKey.sealed).where(RadarKey.name == _KEY_NAME)).scalar_one_or_none()
-    return None if stored is None else bytes.fromhex(open_secret(stored) or "")
+def _open(stored: str | None) -> str | None:
+    """None when it cannot be read any more: `AGORA_SECRETS_KEY` was changed since it was sealed."""
+    try:
+        return open_secret(stored)
+    except (InvalidToken, ValueError):
+        return None
 
 
-def tag_key(db: Session) -> bytes:
-    key = _load(db)
-    if key is not None:
-        return key
-    fresh = secrets.token_bytes(32)
+def _load(db: Session) -> tuple[tuple[str, bytes] | None, int]:
+    """(the newest tagging key that can still be opened, how many there are)."""
+    rows = db.execute(select(RadarKey).order_by(RadarKey.created_at.desc(), RadarKey.name.desc())).scalars().all()
+    for row in rows:
+        value = _open(row.sealed)
+        if value:
+            return (row.name, bytes.fromhex(value)), len(rows)
+    return None, len(rows)
+
+
+def usable_key_name(db: Session) -> str | None:
+    """Drafts tagged under another key cannot be compared any more: their group is asked to add them again."""
+    found, _ = _load(db)
+    return found[0] if found else None
+
+
+def tag_key(db: Session) -> tuple[str, bytes]:
+    """(name, key). When the server's secret was changed, a new key is made; the old one stays, so that putting the old
+    secret back also brings the old drafts back."""
+    found, count = _load(db)
+    if found is not None:
+        return found
+    fresh, name = secrets.token_bytes(32), _KEY_NAME if not count else f"{_KEY_NAME}-{count + 1}"
     try:
         with db.begin_nested():
-            db.add(RadarKey(name=_KEY_NAME, sealed=seal_secret(fresh.hex())))
+            db.add(RadarKey(name=name, sealed=seal_secret(fresh.hex())))
     except IntegrityError:  # another process made it first
-        stored = _load(db)
-        if stored is None:
+        found, _ = _load(db)
+        if found is None:
             raise
-        return stored
-    return fresh
+        return found
+    return name, fresh
 
 
 def tag(key: bytes, value: str) -> str:
@@ -62,7 +84,7 @@ def open_json(stored: str | None, default: Any) -> Any:
     if not stored:
         return default
     try:
-        return json.loads(open_secret(stored) or "")
+        return json.loads(_open(stored) or "")
     except ValueError:
         return default
 
@@ -77,8 +99,12 @@ def open_paper(stored: dict | None) -> dict:
     return dict(stored or {})  # written before sealing
 
 
+def is_unreadable(stored: dict | None) -> bool:
+    return bool(stored and "sealed" in stored) and _open(stored["sealed"]) is None
+
+
 def open_label(stored: str | None) -> str:
-    return open_secret(stored or "") or ""
+    return _open(stored or "") or ""
 
 
 def rekey_legacy(db: Session, limit: int = 500) -> int:
@@ -87,14 +113,14 @@ def rekey_legacy(db: Session, limit: int = 500) -> int:
                            .with_for_update()).scalars())
     if not rows:
         return 0
-    key = tag_key(db)
+    name, key = tag_key(db)
     for fp in rows:
         fp.keyword_hashes = tags(key, fp.keyword_hashes or [])
         fp.phrase_hashes = tags(key, fp.phrase_hashes or [])
         fp.vector = None  # an embedding of public wording can be inverted by dictionary: not kept
         if fp.label and not is_sealed(fp.label):
             fp.label = seal_secret(fp.label)
-        fp.scheme = 2
+        fp.scheme, fp.key_name = 2, name
     for a in db.execute(select(RadarAlert).where(RadarAlert.fingerprint_id.in_([f.id for f in rows]))).scalars():
         if "sealed" not in (a.paper or {}):
             a.paper = seal_paper(a.paper or {})

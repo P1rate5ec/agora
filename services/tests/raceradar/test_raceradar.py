@@ -186,7 +186,7 @@ def test_source_down_keeps_its_place_and_retries(client, db, make_user, _source)
     _source.down = True
     out = api.run_preprint_watch(db)
     db.commit()
-    assert out == {"checked": 0, "alerts": 0, "failed": ["cs.LG"]}
+    assert out == {"checked": 0, "alerts": 0, "failed": ["cs.LG"], "cut_short": []}
     cursor = db.execute(select(RadarCursor)).scalar_one()
     assert cursor.failed and cursor.fetched_at is None
     _source.down, _source.papers = False, {"cs.LG": [_paper(SAME_IDEA)]}

@@ -40,9 +40,10 @@ def aware(dt: datetime) -> datetime:
     return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
-def fingerprint_out(fp: RadarFingerprint) -> dict:
+def fingerprint_out(fp: RadarFingerprint, usable_key: str | None) -> dict:
     return {"id": fp.id, "group_id": fp.group_id, "label": keyed.open_label(fp.label), "categories": fp.categories,
-            "blind": fp.blind, "active": fp.active, "keyword_count": len(fp.keyword_hashes or []),
+            "blind": fp.blind, "active": fp.active,
+            "needs_adding_again": fp.active and fp.scheme == 2 and fp.key_name != usable_key, "keyword_count": len(fp.keyword_hashes or []),
             "created_at": aware(fp.created_at).isoformat() if fp.created_at else None}
 
 
@@ -86,19 +87,21 @@ def register(db: Session, group_id: str, user_id: str, words: list[str], pairs: 
         _check_blind_limits(db, group_id, user_id, now)
     if not moderation.allow_action(db, user_id, "raceradar.fingerprint", USER_SUBMISSIONS_PER_DAY, 86400):
         raise HTTPException(429, "you have added too many drafts today")
-    key = keyed.tag_key(db)
+    name, key = keyed.tag_key(db)
     fp = RadarFingerprint(group_id=group_id, created_by=user_id, label=seal_secret(label.strip()[:80]), vector=None,
                           keyword_hashes=keyed.tags(key, words), phrase_hashes=keyed.tags(key, pairs), scheme=2,
-                          categories=cats, blind=blind, active=True)
+                          key_name=name, categories=cats, blind=blind, active=True)
     fp.created_at = now
     db.add(fp)
     db.flush()
-    return fingerprint_out(fp)
+    return fingerprint_out(fp, name)
 
 
 def _check_blind_limits(db: Session, group_id: str, user_id: str, now: datetime) -> None:
     mine = RadarFingerprint.group_id == group_id
-    blind = RadarFingerprint.blind.is_(True)
+    # drafts whose tags can no longer be read guess nothing: adding them again is not a new try
+    usable = keyed.usable_key_name(db) or ""
+    blind = RadarFingerprint.blind.is_(True) & (RadarFingerprint.key_name == usable)
     if _count(db, mine, blind, RadarFingerprint.active.is_(True)) >= MAX_ACTIVE_BLIND:
         raise Conflict(f"a group can match at most {MAX_ACTIVE_BLIND} drafts with other groups at a time")
     if _count(db, mine, blind, RadarFingerprint.created_at >= now - timedelta(days=30)) >= BLIND_PER_30_DAYS:
@@ -119,7 +122,8 @@ def list_fingerprints(db: Session, group_id: str, user_id: str) -> list[dict]:
     rows = db.execute(select(RadarFingerprint).where(
         RadarFingerprint.group_id == group_id, RadarFingerprint.active.is_(True))
         .order_by(RadarFingerprint.created_at.desc())).scalars()
-    return [fingerprint_out(f) for f in rows]
+    usable = keyed.usable_key_name(db)
+    return [fingerprint_out(f, usable) for f in rows]
 
 
 def delete_fingerprint(db: Session, fingerprint_id: str, user_id: str) -> dict:
@@ -130,7 +134,7 @@ def delete_fingerprint(db: Session, fingerprint_id: str, user_id: str) -> dict:
     people.require_admin(db, fp.group_id, user_id)
     forget(db, fp)
     db.flush()
-    return fingerprint_out(fp)
+    return fingerprint_out(fp, None)
 
 
 def forget(db: Session, fp: RadarFingerprint) -> None:
@@ -159,10 +163,12 @@ def alerts(db: Session, group_id: str, user_id: str, dismissed: bool = False, li
 
 def alert_out(a: RadarAlert, draft_label: str) -> dict:
     paper = keyed.open_paper(a.paper)
+    unreadable = keyed.is_unreadable(a.paper)
     url = str(paper.get("url") or "")
     paper["url"] = url if url.startswith(("https://", "http://")) else None
     return {"id": a.id, "fingerprint_id": a.fingerprint_id, "draft_label": draft_label, "paper": paper,
-            "label": str(paper.get("title") or paper.get("doi") or "Possible overlap"),
+            "label": "An alert that can no longer be read" if unreadable
+            else str(paper.get("title") or paper.get("doi") or "Possible overlap"), "unreadable": unreadable,
             "why": keyed.open_json(a.why, []), "dismissed": a.dismissed_at is not None,
             "created_at": aware(a.created_at).isoformat() if a.created_at else None}
 

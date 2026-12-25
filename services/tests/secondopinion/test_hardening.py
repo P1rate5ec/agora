@@ -54,8 +54,7 @@ def test_a_block_after_asking_closes_the_door(client, db, make_user):
     create_group(db, "Lab", alice.id, [bob.id])
     db.commit()
     eid = _post(client, alice, confidential=False).json()["id"]
-    db.add(Block(blocker_id=alice.id, blocked_id=bob.id))
-    db.commit()
+    client.post(f"/v1/moderation/blocks/{bob.id}", headers=auth(alice))
     row = _inbox(client, bob)[0]
     assert row["question"] is None and row["actions"] == [] and row["state"] == "closed"
     r = client.post(f"/v1/secondopinion/escalations/{eid}/claim", headers=auth(bob), json={})

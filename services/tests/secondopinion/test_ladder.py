@@ -174,7 +174,7 @@ def test_helpful_gives_assist_when_available(db, make_user, monkeypatch):
     st = api.escalate(db, alice.id, Q, "other", None)
     api.claim(db, st["id"], ex1.id, agree_confidentiality=True)
     api.answer(db, st["id"], ex1.id, "answer")
-    res = api.mark_helpful(db, st["id"], alice.id, True)  # real assists module
+    res = api.mark_helpful(db, st["id"], alice.id, True, show_name=True)  # real assists module
     assert res["helpful"] is True and res["assist_id"]
     from agora.modules.assists import api as assists
 

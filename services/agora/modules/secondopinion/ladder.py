@@ -4,17 +4,19 @@ Every pick passes the contact rule (moderation.may_reach: standing, blocks, youn
 or restricted the asker. Experts are also filtered for conflicts of interest (co-authors, same institution)."""
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core_groups
+from agora.core.config import get_settings
 from agora.core.db import cosine
-from agora.core.embeddings import embed_one
+from agora.core.embeddings import embed_one, get_embedder
 from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.modules.moderation import api as moderation
@@ -30,6 +32,11 @@ _STOP = {"the", "and", "for", "with", "that", "this", "from", "how", "what", "wh
 _PUBLIC_MAIL = {"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com",
                 "me.com", "proton.me", "protonmail.com", "aol.com", "gmx.com", "gmx.de", "mail.com", "qq.com",
                 "163.com", "126.com", "yandex.com", "zoho.com", "example.org", "example.com"}
+# the same providers' other endings: yahoo.co.uk, gmx.at, hotmail.fr
+_PUBLIC_NAMES = {d.partition(".")[0] for d in _PUBLIC_MAIL} - {"example", "me", "mail"}
+# second-level labels that registries sell or hand out under a country ending: x.ac.uk, x.edu.au, x.co.jp
+_SHARED_SECOND = {"ac", "co", "com", "edu", "go", "gob", "gouv", "gov", "govt", "gv", "mil", "ne", "net", "nhs", "nom", "or",
+                  "org", "re", "res", "sch", "school", "uni", "univ"}
 _KEY_PREFIXES = ("https://orcid.org/", "http://orcid.org/", "https://openalex.org/", "http://openalex.org/")
 WEEK = timedelta(days=7)
 # groups anyone can walk into, or that only pair two strangers: their members are not "teammates"
@@ -66,23 +73,23 @@ def _active_humans(db: Session, ids: set[str]) -> set[str]:
 
 
 def team_group_ids(db: Session, esc: Escalation) -> list[str]:
-    """The groups step 1 draws from. Self-join discussion groups are not "teammates"."""
-    mine = core_groups.groups_of(db, esc.requester_id)
+    """The groups step 1 draws from. Discussion groups anyone can join are not "teammates", even when asked from one."""
+    mine = [g for g in core_groups.groups_of(db, esc.requester_id) if g.kind not in NOT_TEAMS]
     if esc.group_id:
         return [esc.group_id] if any(g.id == esc.group_id for g in mine) else []
-    return [g.id for g in mine if g.kind not in NOT_TEAMS]
+    return [g.id for g in mine]
 
 
 def is_teammate(db: Session, esc: Escalation, user_id: str) -> bool:
     return any(core_groups.is_member(db, gid, user_id) for gid in team_group_ids(db, esc))
 
 
-def teammates(db: Session, esc: Escalation, limit: int = 5) -> list[dict[str, Any]]:
+def teammates(db: Session, esc: Escalation, limit: int = 5, exclude: set[str] | None = None) -> list[dict[str, Any]]:
     """Members of the asker's group (or all their groups), ranked by fingerprint relevance to the question."""
     ids: set[str] = set()
     for gid in team_group_ids(db, esc):
         ids.update(core_groups.member_ids(db, gid, humans_only=True))
-    exclude = {esc.requester_id, esc.agent_id or ""}
+    exclude = {esc.requester_id, esc.agent_id or ""} | (exclude or set())
     ids = _active_humans(db, ids - exclude)
     scores = _search_scores(db, esc.question, exclude)
     ranked = sorted(ids, key=lambda u: (-scores.get(u, 0.0), u))
@@ -124,6 +131,25 @@ def compute_evidence(db: Session, user_id: str, fields: list[str]) -> dict[str, 
         hits.sort(reverse=True)
         per_field[f] = {"n": len(hits), "titles": [h[2][:300] for h in hits[:3]]}
     return {"n_works": len(works), "fields": per_field}
+
+
+def _vector_text(ex: Expert) -> str:
+    titles = [t for ev in ((ex.evidence or {}).get("fields") or {}).values() for t in ev.get("titles", [])]
+    return " ".join([*(ex.fields or []), *dict.fromkeys(titles)])
+
+
+def embed_experts(rows: list[Expert]) -> None:
+    """Fill in the vectors that are missing or were made from other text or by another model."""
+    e = get_embedder()
+    model = f"{type(e).__name__}:{e.dim}:{get_settings().embedding_model or ''}\n"
+    due = []
+    for ex in rows:
+        text = _vector_text(ex)
+        key = hashlib.sha256((model + text).encode()).hexdigest()
+        if ex.vector is None or ex.vector_key != key:
+            due.append((ex, text, key))
+    for (ex, _, key), vec in zip(due, e.embed([t for _, t, _ in due]) if due else [], strict=True):
+        ex.vector, ex.vector_key = vec, key
 
 
 def is_verified_expert(ex: Expert) -> bool:
@@ -173,9 +199,16 @@ def norm_institution(name: str) -> str:
     return " ".join(w for w in words if w not in ("the", "of", "at"))
 
 
+def registrable(domain: str) -> str:
+    """The part an institution registers: cs.x.edu -> x.edu, mail.x.ac.uk -> x.ac.uk."""
+    labels = [x for x in domain.lower().split(".") if x]
+    shared = len(labels) > 2 and len(labels[-1]) == 2 and labels[-2] in _SHARED_SECOND
+    return ".".join(labels[-3 if shared else -2:])
+
+
 def _mail_domain(user: User | None) -> str:
-    domain = ((user.email or "") if user else "").rpartition("@")[2].lower()
-    return "" if not domain or domain in _PUBLIC_MAIL else domain
+    domain = registrable(((user.email or "") if user else "").rpartition("@")[2])
+    return "" if domain in _PUBLIC_MAIL or domain.partition(".")[0] in _PUBLIC_NAMES else domain
 
 
 def _key(k: str) -> str:
@@ -215,30 +248,33 @@ def conflicted(db: Session, esc: Escalation, ex: Expert) -> bool:
 
 
 def claims_this_week(db: Session, user_id: str) -> int:
-    return db.execute(select(func.count()).select_from(AuditEvent).where(
+    """Outside questions taken; helping one's own team does not use up the weekly number."""
+    rows = db.execute(select(AuditEvent.details).where(
         AuditEvent.actor_id == user_id, AuditEvent.action == "claimed",
-        AuditEvent.created_at >= utcnow() - WEEK)).scalar_one()
+        AuditEvent.created_at >= utcnow() - WEEK)).scalars()
+    return sum((d or {}).get("step") != "team" for d in rows)
 
 
 def experts(db: Session, esc: Escalation, limit: int = 5, exclude: set[str] | None = None) -> list[dict[str, Any]]:
     """Verified outside experts, ranked by relevance, verification strength, acceptance rate and response time."""
     skip = {esc.requester_id, esc.agent_id or ""} | (exclude or set())
+    for gid in team_group_ids(db, esc):  # a teammate who was not among the first asked is still not an outsider
+        skip.update(core_groups.member_ids(db, gid, humans_only=True))
     paid = payment.paid_enabled()
     rows = db.execute(select(Expert).where(Expert.available.is_(True))).scalars().all()
     active = _active_humans(db, {r.user_id for r in rows})
+    rows = [ex for ex in rows if ex.user_id not in skip and ex.user_id in active and is_verified_expert(ex)]
+    embed_experts(rows)
     qv = embed_one(esc.question)
     search = _search_scores(db, esc.question, skip)
     scored: list[tuple[float, str, Expert, dict[str, Any]]] = []
     for ex in rows:
-        if ex.user_id in skip or ex.user_id not in active or not is_verified_expert(ex):
-            continue
         if paid and ex.price_minor > esc.max_price_minor:  # with paid answers off every expert answers free
             continue
         if esc.confidential and not ex.accepts_confidential:
             continue
         ev = question_evidence(ex, esc.question)
-        relevance = max(cosine(qv, embed_one(" ".join(ex.fields or []) + " " + " ".join(ev["titles"]))),
-                        search.get(ex.user_id, 0.0))
+        relevance = max(cosine(qv, ex.vector or []) if ex.vector is not None else 0.0, search.get(ex.user_id, 0.0))
         verification = min(ev["relevant_works"], 10) / 10
         q = quality(ex)
         acc = q["acceptance_rate"] if q["acceptance_rate"] is not None else 0.5

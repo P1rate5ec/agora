@@ -15,7 +15,10 @@ from .models import AuditEvent
 REPORT_LIMIT = 5  # per day
 
 
-def mark_helpful(db: Session, escalation_id: str, requester_id: str, helpful: bool, note: str = "") -> dict[str, Any]:
+def mark_helpful(db: Session, escalation_id: str, requester_id: str, helpful: bool, note: str = "",
+                 show_name: bool = False) -> dict[str, Any]:
+    """The rating alone names nobody: the helper was promised not to learn who asked, and an assist is signed. So the
+    signed thanks (and the note in it) goes out only when the asker chose to show their name."""
     esc = service.lock(db, escalation_id)
     if esc.requester_id != requester_id:
         raise NotFound("escalation not found")
@@ -28,19 +31,19 @@ def mark_helpful(db: Session, escalation_id: str, requester_id: str, helpful: bo
         service._check_text(note)
     esc.helpful = helpful
     assist_id = None
-    if helpful and ladder.can_contact(db, requester_id, esc.claimed_by):
-        text = f"Answered my Second Opinion question and unblocked my work. {note}".strip()
-        assist_id = _give_assist(db, requester_id, esc.claimed_by, text, esc.id)
+    if helpful and show_name and ladder.can_contact(db, requester_id, esc.claimed_by):
+        text = f"Answered a Second Opinion question of mine and unblocked my work. {note}".strip()
+        assist_id = _give_assist(db, requester_id, esc.claimed_by, text)
     service.audit(db, esc, requester_id, "rated", {"helpful": helpful, "assist": bool(assist_id)})
     return {"helpful": helpful, "assist_id": assist_id}
 
 
-def _give_assist(db: Session, giver: str, receiver: str, text: str, context_id: str) -> str | None:
+def _give_assist(db: Session, giver: str, receiver: str, text: str) -> str | None:
     try:
         from agora.modules.assists import api as assists
 
         with db.begin_nested():
-            res = assists.give(db, giver, receiver, text, context_kind="secondopinion", context_id=context_id)
+            res = assists.give(db, giver, receiver, text, context_kind="secondopinion")  # not which one
     except Exception:  # noqa: BLE001 - assists is off or refused: the rating still counts
         return None
     return res.get("id") if isinstance(res, dict) else (str(res) if res else None)

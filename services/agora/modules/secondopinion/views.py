@@ -8,7 +8,9 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from agora.core.ids import utcnow
 from agora.core.models import User
+from agora.modules.moderation import api as moderation
 
 from . import ladder, payment
 from .models import Answer, AuditEvent, Candidate, Escalation
@@ -82,8 +84,11 @@ def status(db: Session, esc: Escalation) -> dict[str, Any]:
 
 
 def _open_to(db: Session, esc: Escalation, cand: Candidate) -> bool:
-    """Still asked, still open, and the contact rule still holds (blocks, standing, team membership)."""
-    return (cand.status == "notified" and esc.state == cand.step and ladder.can_contact(db, esc.requester_id, cand.user_id)
+    """Still asked, still open, asker and team still there. Blocks and mutes are NOT looked at: the helper would see the
+    question close after blocking the person who asked it (privacy.asker_blocked and claim apply them)."""
+    due = aware(esc.step_deadline)
+    return (cand.status == "notified" and esc.state == cand.step and (due is None or due > utcnow())
+            and moderation.is_reachable(db, esc.requester_id)
             and (cand.step != "team" or ladder.is_teammate(db, esc, cand.user_id)))
 
 
@@ -105,10 +110,11 @@ def teaser_view(db: Session, esc: Escalation, cand: Candidate) -> dict[str, Any]
 
 def responder_view(db: Session, esc: Escalation) -> dict[str, Any]:
     """What the claimer sees: the full question (after agreeing to confidentiality), not the payment internals."""
-    gone = esc.state == "cancelled" or (esc.state == "claimed" and not ladder.can_contact(db, esc.requester_id, esc.claimed_by or ""))
+    gone = esc.state == "cancelled"
     actions = ["answer", "release", "report"] if esc.state == "claimed" and not gone else ["report"]
     return {"id": esc.id, "state": esc.state, "question": None if gone else esc.question,
             "confidential": esc.confidential, "confidentiality_agreed": esc.confidentiality_agreed,
+            "closed_note": "The person who asked cancelled this question, so it is no longer shown." if gone else None,
             "price_minor": esc.price_minor, "currency": esc.currency, "payment_state": esc.payment_state,
             "step_deadline": _iso(esc.step_deadline), "accepted": esc.accepted, "helpful": esc.helpful,
             "answered_at": _iso(esc.answered_at), "created_at": _iso(esc.created_at),

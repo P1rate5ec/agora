@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, EmbeddingType, IdMixin, JSONType, TimestampMixin
@@ -20,6 +20,7 @@ class RadarFingerprint(Base, IdMixin, TimestampMixin):
     keyword_hashes: Mapped[list] = mapped_column(JSONType, default=list)  # word tags
     phrase_hashes: Mapped[list | None] = mapped_column(JSONType, nullable=True)  # word-pair tags
     scheme: Mapped[int] = mapped_column(Integer, default=1, server_default="1")  # 1 = unkeyed (legacy), 2 = keyed
+    key_name: Mapped[str] = mapped_column(String(32), default="tags", server_default="tags")  # the RadarKey of the tags
     categories: Mapped[list] = mapped_column(JSONType, default=list)  # public arXiv categories to watch
     blind: Mapped[bool] = mapped_column(Boolean, default=False)  # opted in to double-blind overlap (v2)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
@@ -77,6 +78,8 @@ class RadarCursor(Base, IdMixin):
     category: Mapped[str] = mapped_column(String(40), unique=True)
     fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     failed: Mapped[bool] = mapped_column(Boolean, default=False)
+    # the last fetch hit the page limit: older papers of that stretch were never looked at (staff numbers show it)
+    cut_short: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 
 class RadarKey(Base, IdMixin, TimestampMixin):

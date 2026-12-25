@@ -66,9 +66,11 @@ def claim(db: Session, escalation_id: str, user_id: str, agree_confidentiality: 
     return views.responder_view(db, esc)
 
 
-def mark_helpful(db: Session, escalation_id: str, requester_id: str, helpful: bool, note: str = "") -> dict[str, Any]:
-    """Rate the answer; helpful=True gives the responder an assist (assists.api.give when that module exists)."""
-    return feedback.mark_helpful(db, escalation_id, requester_id, helpful, note)
+def mark_helpful(db: Session, escalation_id: str, requester_id: str, helpful: bool, note: str = "",
+                 show_name: bool = False) -> dict[str, Any]:
+    """Rate the answer. Only with show_name=True (the asker's own choice) is the responder thanked by name, as an assist
+    (assists.api.give when that module exists)."""
+    return feedback.mark_helpful(db, escalation_id, requester_id, helpful, note, show_name)
 
 
 def advance_due(db: Session, now: datetime | None = None) -> int:
