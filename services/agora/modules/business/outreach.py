@@ -142,8 +142,11 @@ def briefs_for_me(db: Session, user_id: str, category: str | None = None, limit:
     mine = _member_fields(db, user_id)
     raised = set(db.scalars(select(BusinessInterest.brief_id).where(BusinessInterest.user_id == user_id,
                                                                     BusinessInterest.status != "withdrawn")))
+    seated: set[str] = set()
     scored = []
     for org in db.scalars(select(BusinessOrg).where(BusinessOrg.status == "active")):
+        if S.seat_of(db, org.id, user_id) is not None:
+            seated.add(org.id)
         for b in briefs.shown_briefs(db, org):
             if category and b.category != category:
                 continue
@@ -152,7 +155,7 @@ def briefs_for_me(db: Session, user_id: str, category: str | None = None, limit:
     scored.sort(key=lambda t: t[:3], reverse=True)
     return [{**briefs.brief_view(b),
              "org": {"slug": org.slug, "name": org.name, "kind": org.kind, "verified": billing.verified_badge(org)},
-             "matches_my_fields": overlap > 0, "raised": b.id in raised}
+             "matches_my_fields": overlap > 0, "raised": b.id in raised, "yours": org.id in seated}
             for overlap, _, _, b, org in scored[offset:offset + limit]]
 
 

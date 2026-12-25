@@ -104,14 +104,18 @@ def set_plan(db: Session, org: BusinessOrg, plan: str, cycle: str | None = None)
         raise BadRequest("that plan is not available for this kind of organisation")
     pending = _pending(db, org.id)
     match = next((r for r in pending if r.plan == plan), None)
-    cycle = cycle or (match.billing_cycle if match else "monthly")
+    asked = cycle is not None or match is not None
+    cycle = cycle or (match.billing_cycle if match else org.plan_cycle if org.plan == plan and org.plan_cycle else "monthly")
     if cycle not in CYCLES:
         raise BadRequest("cycle must be monthly or annual")
     now = utcnow()
     if plan in P.PAID_PLANS:
         until = aware(org.plan_until)
         renewing = org.plan == plan and until is not None and until > now
-        org.plan_until, org.plan_cycle = add_months(until if renewing else now, CYCLES[cycle]), cycle
+        # Setting the same running plan again without a cycle or a request (e.g. turning another request down)
+        # changes nothing about the term.
+        if asked or not renewing:
+            org.plan_until, org.plan_cycle = add_months(until if renewing else now, CYCLES[cycle]), cycle
     else:
         org.plan_until, org.plan_cycle = None, ""
     org.plan = plan

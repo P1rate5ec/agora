@@ -193,7 +193,7 @@ def usage(slug: str, p: Principal = Depends(get_principal), db: Session = Depend
     return {"plan": billing.effective_plan(org), "label": plan["label"], "intros_used": intros.used(db, org.id),
             "intros_quota": plan["contacts_per_month"], "open_briefs": briefs.open_count(db, org.id),
             "open_briefs_quota": plan["open_briefs"], "seats_quota": plan["seats"], "cycle": org.plan_cycle,
-            "renews_at": org.plan_until.isoformat() if org.plan_until else None,
+            "renews_at": billing.aware(org.plan_until).isoformat() if org.plan_until else None,
             "pending_request": billing.pending_request(db, org.id)}
 
 

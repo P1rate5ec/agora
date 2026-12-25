@@ -236,3 +236,21 @@ def test_plan_of_answers_while_the_module_is_off(db, make_user, monkeypatch):
     finally:
         monkeypatch.undo()
         release.reload()
+
+
+def test_brief_list_marks_your_own_organisation(client, make_user):
+    owner, reader = make_user(), make_user()
+    make_org(client, owner)
+    admin = make_user()
+    set_plan(client, admin, "fold-labs", "startup_plus")
+    post_brief(client, owner)
+    assert client.get("/v1/business/briefs", headers=auth(owner)).json()[0]["yours"] is True
+    assert client.get("/v1/business/briefs", headers=auth(reader)).json()[0]["yours"] is False
+
+
+def test_turning_a_request_down_does_not_add_paid_time(client, make_user):
+    owner, admin = make_user(), make_user()
+    make_org(client, owner)
+    first = set_plan(client, admin, "fold-labs", "startup_plus")["renews_at"]
+    assert set_plan(client, admin, "fold-labs", "startup_plus")["renews_at"] == first
+    assert set_plan(client, admin, "fold-labs", "startup_plus", "monthly")["renews_at"] > first

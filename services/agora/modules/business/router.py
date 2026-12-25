@@ -245,4 +245,4 @@ def staff_plan(slug: str, body: PlanSetIn, p: Principal = Depends(staffaudit.adm
     org = billing.set_plan(db, S.get_org(db, slug, active_only=False), body.plan, body.cycle)
     staffaudit.record(db, p, "business.set_plan", [org.created_by], ("business_org", org.slug), body.reason or body.plan)
     return {"slug": org.slug, "plan": org.plan, "cycle": org.plan_cycle,
-            "renews_at": org.plan_until.isoformat() if org.plan_until else None}
+            "renews_at": billing.aware(org.plan_until).isoformat() if org.plan_until else None}

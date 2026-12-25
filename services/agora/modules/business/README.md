@@ -3,43 +3,57 @@
 Business and startup accounts: organisation pages, a startup directory, briefs (what an org is looking for),
 member-controlled intros, and the business plans. Members are always free; only organisations pay.
 
+State: switched off in the release manifest until the owner turns it on. No billing is wired; staff set plans.
+
 ## Privacy rules (enforced in code)
-- No route lists, searches or exports members. An org learns about a member only after the member acts first
-  (raises a hand on a brief, or accepts an intro request).
-- Orgs see pen name + badges (`profile.api.persona_for`), never the real name. Fallback label: "Agora member".
-- Intro requests need a paid plan, a monthly quota, and the member's opt-in for that category. Refusals use one
-  message for every reason (no opt-in, wrong category, paused, blocked, inactive), so opt-in status cannot be probed.
-- Brief ranking for a member happens on the member's side; the org never learns who viewed a brief.
-- Every intro notification names the org and links one-tap "stop all" (`POST /me/stop-all`). In-app only; no email.
-- Agents may read and may stop contact for their owner; creating orgs, raising hands, intros and accepts need an adult human.
+- No route lists, searches or exports members. An organisation learns about a member only after the member acts first
+  (raises a hand on a brief, or accepts an intro request), and then sees a pen name and badges, never the real name.
+  Accepting opens a direct chat, which shows the member's chat name; the screens say so before the member accepts.
+- Intro requests need a paid plan, a monthly quota and the member's opt-in for that category (off by default).
+  Every reason for refusal gives the same message and status. Refused attempts keep no member id and are capped per day.
+- A repeat to the same person, or one sent soon after they declined, looks sent and counts against quota but is never
+  delivered. The sender only ever sees "sent" or "accepted".
+- Opting out, muting one organisation and "stop all" take effect at once, including on pending requests.
+- Invitations to a team by account need an accepted connection; anyone else joins by a one-time link (14 days; only a
+  hash of the code is stored). Joining a team withdraws your own raised hands there.
+- Names that look like another organisation's (or claim to be Agora) are refused; changing a name or website clears
+  verification; websites must be public http(s) addresses.
+- Intro notifications are in-app only. Agents may read and may stop contact for their owner; creating organisations,
+  raising hands, intros and accepts need an adult human.
 
 ## Tables
-`business_orgs`, `business_seats` (invite needs acceptance), `business_briefs`, `business_optins`,
-`business_interests` (raised hands), `business_intros`, `business_plan_requests`.
+`business_orgs`, `business_seats`, `business_briefs`, `business_optins`, `business_interests` (raised hands),
+`business_intros`, `business_plan_requests`.
 
 ## Routes (/v1/business)
-- Any signed-in user: `GET /plans`, `GET /directory?kind&field&looking_for&q`, `GET /orgs/{slug}`, `GET /briefs?category`, `GET /me`.
-- Member: `PUT /me/optin {categories, paused}`, `POST /me/stop-all`, `POST /briefs/{id}/hands {note}`, `DELETE /hands/{id}`,
-  `POST /intros/{id}/answer {accept}`, `POST /seats/{id}/answer {accept}`.
-- Seat holders: `POST /orgs`, `PATCH /orgs/{slug}`, `POST /orgs/{slug}/seats` (admin), `POST /orgs/{slug}/briefs`,
-  `POST /briefs/{id}/close`, `GET /orgs/{slug}/hands`, `POST /hands/{id}/answer`, `POST /orgs/{slug}/intros`,
-  `GET /orgs/{slug}/usage`, `POST /orgs/{slug}/plan-requests` (admin).
-- Staff: `POST /admin/orgs/{slug}/status {verified?, status?}` (moderator), `POST /admin/orgs/{slug}/plan {plan}` (admin).
-  `GET /admin/orgs?show=unverified|suspended|all` (moderator), `GET /admin/plan-requests` (admin). Decisions take an optional `reason` and are audited.
+- Signed in: `GET /plans`, `GET /directory?kind&field&looking_for&q&limit&offset`, `GET /orgs/{slug}`,
+  `GET /briefs?category&limit&offset`, `GET /me`, `POST /orgs/{slug}/report {reason, details}`.
+- Member: `PUT /me/optin`, `POST /me/muted {slug, muted}`, `POST /me/stop-all`, `POST /briefs/{id}/hands`,
+  `DELETE /hands/{id}`, `POST /intros/{id}/answer`, `POST /seats/{id}/answer`, `POST /invites/peek`, `POST /invites/redeem`.
+- Team: `POST /orgs`, `PATCH|DELETE /orgs/{slug}` (delete: owner), `GET|POST /orgs/{slug}/seats`,
+  `POST /orgs/{slug}/invite-links`, `PATCH|DELETE /orgs/{slug}/seats/{seat_id}`, `POST /orgs/{slug}/transfer`.
+- Briefs and contact: `GET|POST /orgs/{slug}/briefs`, `PATCH|DELETE /briefs/{id}`, `POST /briefs/{id}/close|reopen`,
+  `GET /orgs/{slug}/hands`, `POST /hands/{id}/answer`, `GET|POST /orgs/{slug}/intros` (`user_id` or `hand_id`).
+- Plan: `GET /orgs/{slug}/usage`, `POST|DELETE /orgs/{slug}/plan-requests`.
+- Staff: `POST /admin/orgs/{slug}/status`, `GET /admin/orgs`, `GET /admin/plan-requests`,
+  `POST /admin/plan-requests/{id}/reject`, `POST /admin/orgs/{slug}/plan {plan, cycle?, reason?}`. All audited.
 
 ## Plans
-`plans.py` (approved for now 2026-12-06, CAD/month): Startup listing free, Startup 49, Business 349, Partner custom from 2,000.
-No automatic billing yet: orgs request a plan and staff set it after invoicing. Wire `payments` subscriptions later.
+Prices and limits are in `plans.py`. A startup starts on the free listing; a business starts on "page only" (no briefs,
+no intros, no badge) until staff set a plan. A paid plan runs one month or one year (yearly costs ten months). Setting
+the same plan again with a cycle, or approving a matching request, adds a term. When a term ends the organisation
+falls back to its base plan (limits apply at once; a daily job records it and tells the owner).
 
 ## api.py
-`orgs_of(db, user_id)`, `is_business_seat(db, user_id)`, `accepts_intros(db, user_id, category)` (member's own UI only),
-`export_user_data(db, user_id)`, `erase_user(db, user_id)`.
+`orgs_of`, `is_business_seat`, `plan_of(db, user_id) -> "business" | "individual"` (answers "individual" while the
+module is off), `accepts_intros` (member's own UI only), `export_user_data`, `erase_user`. Daily job: `business.lapse_expired`.
 
 ## Events
-Publishes `business.org_created {org_id, kind}`, `business.brief_opened {brief_id, org_id, category}`,
-`business.hand_raised {brief_id, org_id}` (no user id), `business.plan_requested {org_id, plan, cycle}`.
-Consumes `user.deleted` (erase consent, hands, intros, seats; suspend orgs left without an owner).
+Publishes `business.org_created`, `business.brief_opened`, `business.hand_raised` (no user id),
+`business.plan_requested`. Consumes `user.deleted` (erase consent, hands and seats, anonymise intros; the oldest
+admin takes over an organisation left without an owner, otherwise it is suspended).
 
-## Not done
-Migration: `5798ffc6024f_business_accounts`. Billing not wired; org verification is a manual staff flag; how an org gets
-a member id for an intro is from public pages only (no lookup route, on purpose).
+## Web
+`/business` (directory, briefs, your intros and settings, plans, create), `/business/{slug}` (public page and team
+tools), `/business/join#code`, and an "intro request" action on member profiles for paid teams. No phone screens yet.
+Migrations: `5798ffc6024f`, `d4a7c1e9b2f6`.
