@@ -27,6 +27,7 @@ import { resetTally, tallyMock } from "./tally";
 import { coopmodelMock, resetCoopmodel } from "./coopmodel";
 import { favorloopsMock, resetFavorloops } from "./favorloops";
 import { proamMock, resetProam } from "./proam";
+import { neutralgroundMock, resetNeutralground } from "./neutralground";
 import { resetSecuremsg, securemsgMock } from "./securemsg";
 import { reputationMock, resetReputation } from "./reputation";
 import { avatarsMock, resetAvatars } from "./avatars";
@@ -88,6 +89,7 @@ export function resetMock(): void {
   resetCoopmodel();
   resetFavorloops();
   resetProam();
+  resetNeutralground();
   resetSecuremsg();
   resetReputation();
   resetAvatars();
@@ -449,6 +451,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
     return structuredClone(iwv.out) as T;
   }
   for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
+  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, neutralgroundMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

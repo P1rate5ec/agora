@@ -444,7 +444,7 @@ const WAVE1_FEATURES: Feature[] = [
     sections: [{ title: "Your report", list: "/rosetta/report", single: true, create: { label: "Regenerate", path: "/rosetta/report/regenerate", fields: [] } }],
   },
   {
-    slug: "neutral-ground", label: "Neutral Ground", group: "Trust and deals", module: "neutralground", flagged: true,
+    slug: "neutral-ground", label: "Neutral Ground", group: "Trust and deals", module: "neutralground", custom: true, flagged: true,
     description: "A sealed room where two groups compare data; only signed exports leave.",
     sections: [{
       title: "Sessions", list: "/neutralground/sessions", titleKeys: ["purpose", "id"], metaKeys: ["status", "expires_at"],

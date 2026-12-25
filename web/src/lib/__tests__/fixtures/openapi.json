@@ -3601,6 +3601,11 @@
       "title": "Name",
       "type": "string"
      },
+     "name_shared": {
+      "default": false,
+      "title": "Name Shared",
+      "type": "boolean"
+     },
      "sha256": {
       "maxLength": 64,
       "minLength": 64,
@@ -11483,6 +11488,24 @@
     "title": "ResultIn",
     "type": "object"
    },
+   "agora__modules__neutralground__router__AcceptIn": {
+    "properties": {
+     "group_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group Id"
+     }
+    },
+    "title": "AcceptIn",
+    "type": "object"
+   },
    "agora__modules__neutralground__router__ManifestIn": {
     "properties": {
      "group_id": {
@@ -11515,9 +11538,28 @@
       "type": "string"
      },
      "group_b_id": {
-      "maxLength": 128,
-      "title": "Group B Id",
-      "type": "string"
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Group B Id"
+     },
+     "invite_user_id": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Invite User Id"
      },
      "meta": {
       "additionalProperties": true,
@@ -11530,6 +11572,11 @@
       "title": "Purpose",
       "type": "string"
      },
+     "run_approval": {
+      "default": true,
+      "title": "Run Approval",
+      "type": "boolean"
+     },
      "ttl_days": {
       "default": 30,
       "maximum": 30.0,
@@ -11539,22 +11586,59 @@
      }
     },
     "required": [
-     "group_a_id",
-     "group_b_id"
+     "group_a_id"
     ],
     "title": "OpenIn",
     "type": "object"
    },
    "agora__modules__neutralground__router__RunIn": {
+    "description": "`program` (Python source both groups can read) with `args`, or a `command`.",
     "properties": {
+     "args": {
+      "items": {
+       "maxLength": 4096,
+       "type": "string"
+      },
+      "maxItems": 60,
+      "title": "Args",
+      "type": "array"
+     },
      "command": {
       "items": {
+       "maxLength": 4096,
        "type": "string"
       },
       "maxItems": 64,
-      "minItems": 1,
       "title": "Command",
       "type": "array"
+     },
+     "output_files": {
+      "anyOf": [
+       {
+        "items": {
+         "maxLength": 256,
+         "type": "string"
+        },
+        "maxItems": 50,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Output Files"
+     },
+     "program": {
+      "anyOf": [
+       {
+        "maxLength": 60000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Program"
      },
      "summary": {
       "default": "",
@@ -11576,9 +11660,6 @@
       "title": "Timeout S"
      }
     },
-    "required": [
-     "command"
-    ],
     "title": "RunIn",
     "type": "object"
    },
@@ -59553,6 +59634,66 @@
     ]
    }
   },
+  "/v1/neutralground/exports/{export_id}/decline": {
+   "post": {
+    "operationId": "decline_export_v1_neutralground_exports__export_id__decline_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "export_id",
+      "required": true,
+      "schema": {
+       "title": "Export Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Decline Export V1 Neutralground Exports  Export Id  Decline Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decline Export",
+    "tags": [
+     "neutralground"
+    ]
+   }
+  },
   "/v1/neutralground/exports/{export_id}/sign": {
    "post": {
     "operationId": "sign_v1_neutralground_exports__export_id__sign_post",
@@ -59613,10 +59754,154 @@
     ]
    }
   },
+  "/v1/neutralground/runs/{run_id}/approve": {
+   "post": {
+    "operationId": "approve_run_v1_neutralground_runs__run_id__approve_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Approve Run V1 Neutralground Runs  Run Id  Approve Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Approve Run",
+    "tags": [
+     "neutralground"
+    ]
+   }
+  },
+  "/v1/neutralground/runs/{run_id}/decline": {
+   "post": {
+    "operationId": "decline_run_v1_neutralground_runs__run_id__decline_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "run_id",
+      "required": true,
+      "schema": {
+       "title": "Run Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Decline Run V1 Neutralground Runs  Run Id  Decline Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Decline Run",
+    "tags": [
+     "neutralground"
+    ]
+   }
+  },
   "/v1/neutralground/sessions": {
    "get": {
+    "description": "Newest first: sessions of my groups, and proposals addressed to me.",
     "operationId": "my_sessions_v1_neutralground_sessions_get",
     "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
      {
       "in": "header",
       "name": "authorization",
@@ -59816,6 +60101,23 @@
       }
      }
     ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "anyOf": [
+         {
+          "$ref": "#/components/schemas/agora__modules__neutralground__router__AcceptIn"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "title": "Body"
+       }
+      }
+     }
+    },
     "responses": {
      "200": {
       "content": {
@@ -59857,6 +60159,39 @@
       "schema": {
        "title": "Session Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "maximum": 500,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "newest_first",
+      "required": false,
+      "schema": {
+       "default": false,
+       "title": "Newest First",
+       "type": "boolean"
       }
      },
      {
@@ -60058,6 +60393,7 @@
       "name": "group_id",
       "required": true,
       "schema": {
+       "maxLength": 128,
        "title": "Group Id",
        "type": "string"
       }
@@ -60189,6 +60525,75 @@
     ]
    }
   },
+  "/v1/neutralground/sessions/{session_id}/manifest/{item_id}": {
+   "delete": {
+    "operationId": "remove_file_v1_neutralground_sessions__session_id__manifest__item_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "session_id",
+      "required": true,
+      "schema": {
+       "title": "Session Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "item_id",
+      "required": true,
+      "schema": {
+       "title": "Item Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Remove File V1 Neutralground Sessions  Session Id  Manifest  Item Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove File",
+    "tags": [
+     "neutralground"
+    ]
+   }
+  },
   "/v1/neutralground/sessions/{session_id}/runs": {
    "get": {
     "operationId": "list_runs_v1_neutralground_sessions__session_id__runs_get",
@@ -60200,6 +60605,29 @@
       "schema": {
        "title": "Session Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 200,
+       "maximum": 200,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -60252,7 +60680,8 @@
     ]
    },
    "post": {
-    "operationId": "run_job_v1_neutralground_sessions__session_id__runs_post",
+    "description": "Propose a program. It runs once an admin of the other group approved it (at once when the session was agreed\nwithout approvals); follow it with `GET .../runs`.",
+    "operationId": "propose_run_v1_neutralground_sessions__session_id__runs_post",
     "parameters": [
      {
       "in": "path",
@@ -60296,7 +60725,7 @@
        "application/json": {
         "schema": {
          "additionalProperties": true,
-         "title": "Response Run Job V1 Neutralground Sessions  Session Id  Runs Post",
+         "title": "Response Propose Run V1 Neutralground Sessions  Session Id  Runs Post",
          "type": "object"
         }
        }
@@ -60314,7 +60743,7 @@
       "description": "Validation Error"
      }
     },
-    "summary": "Run Job",
+    "summary": "Propose Run",
     "tags": [
      "neutralground"
     ]

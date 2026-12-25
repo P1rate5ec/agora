@@ -34,11 +34,9 @@ export const TRUST: Record<string, Extension> = {
 
 const L = "/lookthenpay";
 const H = "/humanhand/records/{pid}";
-const N = "/neutralground/sessions/{pid}";
 const R = "/referee/sessions/{pid}";
 const T = "/travelinganalysis/packages/{pid}";
 const S = "/settleit/disputes/{pid}";
-const SHA = (name: string, label: string): Field => ({ name, label, type: "text", required: true, hint: "64 hexadecimal characters.", example: "a".repeat(64) });
 
 Object.assign(TRUST, {
   "look-then-pay": {
@@ -92,34 +90,6 @@ Object.assign(TRUST, {
           act("Seal the record", "Seal", `${H}/seal`, [], { show: true, hint: "A sealed record can no longer be edited; its timestamp proves when it existed." }),
           view("Export: inventorship summary", `${H}/export/inventorship`),
           view("Export: journal AI-use statement", `${H}/export/journal`),
-        ],
-      },
-    },
-  },
-  "neutral-ground": {
-    patch: {
-      Sessions: {
-        hint: "Open a session to stage data, run the agreed job and sign what may leave the room.",
-        detail: [
-          view("Session", N),
-          act("List what we will bring", "Save manifest", `${N}/manifest`, [
-            req(myGroup("group_id", "Your group")),
-            req(json("items", "Files", { initial: "[{\"name\": \"\", \"sha256\": \"\", \"size\": 0}]", example: [{ name: "data.csv", sha256: "a".repeat(64), size: 10 }] })),
-          ]),
-          act("Stage a file in the room", "Upload", `${N}/inputs`, [
-            req(myGroup("group_id", "Your group")), req(text("name", "File name, as in your manifest", { example: "data.csv" })),
-            { name: "file", label: "File", type: "upload-raw", required: true },
-          ], { show: true, hint: "The file goes into the sealed room. The other group never sees it." }),
-          { ...list("Runs", `${N}/runs`, { titleKeys: ["summary", "id"], metaKeys: ["status", "exit_code", "created_at"] }), create: { label: "Run a job", path: `${N}/runs`, fields: [
-            req(tags("command", "Command", { hint: "Program and arguments, separated by commas.", example: ["python", "compare.py"] })), text("summary", "What it does"), num("timeout_s", "Time limit (seconds)", { initial: "600" }),
-          ] } },
-          act("Ask to take a result out", "Request export", `${N}/exports`, [req(text("artifact_name", "File name in the room")), SHA("sha256", "Its SHA-256"), area("summary", "What it contains")],
-            { show: true, hint: "Both groups must sign before anything leaves." }),
-          act("Sign an export", "Sign", "/neutralground/exports/{export_id}/sign", [idInPath("export_id", "Export id")], { show: true }),
-          act("See an export request", "Open request", "/neutralground/exports/{export_id}", [idInPath("export_id", "Export id")], { method: "GET", show: true }),
-          act("Read a signed export", "Open export", "/neutralground/exports/{export_id}/content", [idInPath("export_id", "Export id")], { method: "GET", show: true }),
-          view("Audit trail", `${N}/audit`),
-          act("Wipe the room", "Wipe now", `${N}/wipe`, [], { hint: "Erases everything staged in the room. Rooms are also wiped when they expire." }),
         ],
       },
     },
