@@ -74,7 +74,7 @@ export function PayAndPublish({ survey: s, price, cardAvailable, off, onChange }
   return (
     <div className="stack" role="group" aria-label="Payment">
       {cardAvailable && !off && <SegmentedControl label="How to pay" value={way} onChange={(v) => { setWay(v as PayWay); setNeed(null); setErr(null); }}
-        options={[{ value: "card", label: "By card, this survey only" }, { value: "wallet", label: s.group_id ? "From the group's wallet" : "From my wallet" }]} />}
+        options={[{ value: "card", label: "Card" }, { value: "wallet", label: s.group_id ? "Group wallet" : "My wallet" }]} />}
       {!off && <p className="small muted" style={{ margin: 0 }}>{way === "card"
         ? `You pay ${price ?? "the posting price"} once, on the payment partner's page. If the survey is not published, the payment goes back to your card.`
         : `${price ?? "The posting price"} is taken from ${from}. If there is not enough in it, you are asked to top it up first.`}</p>}

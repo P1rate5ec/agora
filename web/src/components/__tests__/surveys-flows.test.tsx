@@ -51,7 +51,7 @@ describe("Paying by card for one survey", () => {
   it("opens the payment page, waits on the draft, and is live once the payment arrived", async () => {
     const user = userEvent.setup(), first = await paid();
     render(<Manage first={first} />);
-    expect(await screen.findByRole("radio", { name: "By card, this survey only" })).toBeChecked();
+    expect(await screen.findByRole("radio", { name: "Card" })).toBeChecked();
     await user.click(screen.getByRole("button", { name: "Pay and publish" }));
     await user.click(screen.getByRole("button", { name: "Pay CAD 5.00" }));
     await vi.waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/payments\/practice\/fake_cs_/)));

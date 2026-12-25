@@ -8,8 +8,10 @@ export default function EscrowStaffPage() {
   return (
     <>
       <PageHeader title="Escrow decisions" topBarTitle="Escrow" subtitle="Decisions about members' money. Staff only; every decision is logged." />
-      <EscrowStaff />
-      <EscrowFees />
+      <div className="stack">
+        <EscrowStaff />
+        <EscrowFees />
+      </div>
     </>
   );
 }
