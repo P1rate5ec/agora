@@ -14,18 +14,15 @@ from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
+from . import cohorts
 from . import service as svc
 from .models import Survey, SurveyReport, SurveyResponse, SurveyStart
+from .validation import check_answer, check_text
 
 MIN_ACCOUNT_AGE_DAYS = 7
 MIN_SECONDS_PER_QUESTION = 2
 MAX_ANSWERS_PER_DAY = 20
 REPORTS_TO_PAUSE = 3
-
-
-def _aware(dt):
-    from datetime import UTC
-    return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
 def _count(db: Session, survey_id: str) -> int:
@@ -37,14 +34,16 @@ def eligible(db: Session, s: Survey, user_id: str) -> bool:
     """True if this person may see and answer `s` now. Never tells the owner anything."""
     if s.status != "live" or s.owner_id == user_id:
         return False
-    if s.closes_at and _aware(s.closes_at) <= utcnow():
+    if s.closes_at and svc.aware(s.closes_at) <= utcnow():
         return False
     user = db.get(User, user_id)
     if user is None or user.is_agent or user.status != "active" or not age_passed(user):
         return False
+    if svc.blocked(db, s.owner_id, user_id):
+        return False
     if s.audience == "group":
         return cg.is_member(db, s.group_id, user_id)
-    created = _aware(user.created_at)
+    created = svc.aware(user.created_at)
     if created and utcnow() - created < timedelta(days=MIN_ACCOUNT_AGE_DAYS):
         return False
     pref = svc.prefs_row(db, user_id)
@@ -52,13 +51,18 @@ def eligible(db: Session, s: Survey, user_id: str) -> bool:
         return False
     if _count(db, s.id) >= s.max_responses:
         return False
-    try:
-        from agora.modules.moderation import api as mod
-        if mod.is_blocked(db, s.owner_id, user_id):
-            return False
-    except ImportError:  # the block check cannot run: not offered, rather than ignoring blocks
-        return False
     return svc.matches(db, s, user_id)
+
+
+def _response(db: Session, s: Survey, tag: str) -> SurveyResponse | None:
+    return db.scalars(select(SurveyResponse).where(SurveyResponse.survey_id == s.id,
+                                                   SurveyResponse.respondent_tag == tag)).first()
+
+
+def _start(db: Session, s: Survey, tag: str) -> SurveyStart | None:
+    return db.scalars(select(SurveyStart).where(SurveyStart.survey_id == s.id,
+                                                SurveyStart.respondent_tag == tag)
+                      .order_by(SurveyStart.started_at)).first()
 
 
 def answered(db: Session, s: Survey, tag: str) -> bool:
@@ -110,110 +114,97 @@ def available(db: Session, user_id: str) -> list[dict]:
     return out
 
 
+def answered_by(db: Session, user_id: str) -> list[dict]:
+    """The surveys this person answered, so they can withdraw later. Worked out from their keyed tag per survey."""
+    out = []
+    for s in db.scalars(select(Survey).where(Survey.status.in_(("live", "paused", "closed")))
+                        .order_by(Survey.closes_at.desc())):
+        if answered(db, s, svc.tag_for(s, user_id)):
+            svc.settle(db, s)
+            out.append({"id": s.id, "title": s.title, "audience": s.audience,
+                        "by": s.sponsor_name if s.sponsored else byline(db, s), "sponsored": s.sponsored,
+                        "closes_at": s.closes_at.isoformat() if s.closes_at else None,
+                        "can_withdraw": s.status in ("live", "paused")})
+    return out
+
+
 def open_for(db: Session, survey_id: str, user_id: str) -> dict:
     s = svc.get_survey(db, survey_id)
-    if not eligible(db, s, user_id):
-        raise NotFound("survey not found")
     tag = svc.tag_for(s, user_id)
     if answered(db, s, tag):
         raise Conflict("you already answered this survey")
-    start = db.execute(select(SurveyStart).where(SurveyStart.survey_id == s.id,
-                                                 SurveyStart.respondent_tag == tag)).scalar_one_or_none()
-    if start is None:
+    if not eligible(db, s, user_id):
+        raise NotFound("survey not found")
+    if _start(db, s, tag) is None:
         db.add(SurveyStart(survey_id=s.id, respondent_tag=tag, started_at=utcnow()))
         db.flush()
     return public_view(db, s)
 
 
-def _check_answer(q: dict, a: Any) -> Any:
-    t = q["type"]
-    if t in ("single", "attention"):
-        if a not in q["options"]:
-            raise BadRequest(f"{q['id']}: pick one of the options")
-        return a
-    if t == "multi":
-        if not isinstance(a, list) or not a or any(x not in q["options"] for x in a):
-            raise BadRequest(f"{q['id']}: pick from the options")
-        return sorted(set(a), key=q["options"].index)
-    if t == "scale":
-        if not isinstance(a, int) or isinstance(a, bool) or not q["min"] <= a <= q["max"]:
-            raise BadRequest(f"{q['id']}: choose {q['min']} to {q['max']}")
-        return a
-    if t == "number":
-        if not isinstance(a, int | float) or isinstance(a, bool):
-            raise BadRequest(f"{q['id']}: a number is required")
-        if (q.get("min") is not None and a < q["min"]) or (q.get("max") is not None and a > q["max"]):
-            raise BadRequest(f"{q['id']}: out of range")
-        return a
-    text = str(a).strip()[:2000]
-    svc._check_text(text)
-    return text
-
-
 def submit(db: Session, survey_id: str, user_id: str, consent: bool, answers: dict) -> dict:
-    s = svc.get_survey(db, survey_id)
+    s = svc.get_survey(db, survey_id, lock=True)  # one at a time: the cap, the numbering and one answer each
+    tag = svc.tag_for(s, user_id)
+    if answered(db, s, tag):
+        raise Conflict("you already answered this survey")
     if not eligible(db, s, user_id):
         raise NotFound("survey not found")
     if s.audience == "agora" and not consent:
         raise BadRequest("please read and accept the consent text first")
-    tag = svc.tag_for(s, user_id)
-    if answered(db, s, tag):
-        raise Conflict("you already answered this survey")
-    start = db.execute(select(SurveyStart).where(SurveyStart.survey_id == s.id,
-                                                 SurveyStart.respondent_tag == tag)).scalar_one_or_none()
+    start = _start(db, s, tag)
     if start is None:
         raise BadRequest("open the survey before submitting")
-    if (utcnow() - _aware(start.started_at)).total_seconds() < MIN_SECONDS_PER_QUESTION * len(s.questions):
+    if (utcnow() - svc.aware(start.started_at)).total_seconds() < MIN_SECONDS_PER_QUESTION * len(s.questions):
         raise BadRequest("that was too fast; please take a moment to read each question")
+    clean, excluded = {}, False
+    for q in s.questions:
+        if q["id"] not in answers or answers[q["id"]] in (None, "", []):
+            if q["required"]:
+                raise BadRequest(f"\u201c{q['text']}\u201d needs an answer")
+            continue
+        clean[q["id"]] = check_answer(q, answers[q["id"]])
+        if q["type"] == "attention" and clean[q["id"]] != q["expected"]:
+            excluded = True
     try:
         from agora.modules.moderation import api as mod
         if not mod.allow_action(db, user_id, "surveys.answer", MAX_ANSWERS_PER_DAY, 86400):
             raise Conflict("daily survey limit reached; try again tomorrow")
     except ImportError:
         pass
-    clean, excluded = {}, False
-    for q in s.questions:
-        if q["id"] not in answers or answers[q["id"]] in (None, "", []):
-            if q["required"]:
-                raise BadRequest(f"{q['id']} is required")
-            continue
-        clean[q["id"]] = _check_answer(q, answers[q["id"]])
-        if q["type"] == "attention" and clean[q["id"]] != q["expected"]:
-            excluded = True
-    s.response_seq += 1
-    db.add(SurveyResponse(survey_id=s.id, respondent_tag=tag, seq=s.response_seq, answers=clean, excluded=excluded))
+    seq = 0  # failed attention checks are kept out of the numbering (cohorts.py)
+    if not excluded:
+        s.response_seq += 1
+        seq = s.response_seq
+    db.add(SurveyResponse(survey_id=s.id, respondent_tag=tag, seq=seq, answers=clean, excluded=excluded))
     db.delete(start)
     db.flush()
     return {"status": "recorded", "can_withdraw_until": s.closes_at.isoformat() if s.closes_at else None}
 
 
 def withdraw(db: Session, survey_id: str, user_id: str) -> dict:
-    s = svc.get_survey(db, survey_id)
-    if s.status not in ("live", "paused"):
-        raise Conflict("this survey has closed; answers can no longer be withdrawn")
-    tag = svc.tag_for(s, user_id)
-    row = db.execute(select(SurveyResponse).where(SurveyResponse.survey_id == s.id,
-                                                  SurveyResponse.respondent_tag == tag)).scalar_one_or_none()
+    s = svc.get_survey(db, survey_id, lock=True)
+    row = _response(db, s, svc.tag_for(s, user_id))
     if row is None:
         raise NotFound("no answers to withdraw")
-    db.delete(row)
-    db.flush()
+    if s.status not in ("live", "paused"):
+        raise Conflict("this survey has closed; answers can no longer be withdrawn")
+    cohorts.remove(db, s, row)
     return {"status": "withdrawn"}
 
 
 def report(db: Session, survey_id: str, user_id: str, reason: str) -> dict:
-    s = svc.get_survey(db, survey_id)
+    s = svc.get_survey(db, survey_id, lock=True)
     if not (eligible(db, s, user_id) or answered(db, s, svc.tag_for(s, user_id))):
         raise NotFound("survey not found")
     tag = svc.tag_for(s, user_id)
     if db.execute(select(SurveyReport.id).where(SurveyReport.survey_id == s.id,
                                                 SurveyReport.reporter_tag == tag)).first():
         return {"status": "already_reported"}
+    check_text(reason)
     db.add(SurveyReport(survey_id=s.id, reporter_tag=tag, reason=reason[:200]))
     s.reports += 1
     try:
         from agora.modules.moderation import api as mod
-        mod.report(db, user_id, "other", f"survey:{s.id}", reason[:200] or "survey")
+        mod.report(db, user_id, "other", f"survey:{s.id}", "other", reason[:200])
     except ImportError:
         pass
     if s.reports >= REPORTS_TO_PAUSE and s.status == "live":
@@ -231,9 +222,9 @@ def reported(db: Session, limit: int = 100) -> list[dict]:
 
 
 def moderate(db: Session, survey_id: str, action: str) -> dict:
-    s = svc.get_survey(db, survey_id)
+    s = svc.get_survey(db, survey_id, lock=True)
     if action == "restore" and s.status == "paused":
-        s.status = "live"
+        s.status, s.reports = "live", 0  # the same people cannot report twice; new reports count afresh
     elif action == "remove":
         s.status = "removed"
     else:

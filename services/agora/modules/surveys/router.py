@@ -5,13 +5,11 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core.auth import (
     Principal,
     get_principal,
-    require_adult_human,
     require_human,
     require_member_human,
 )
@@ -20,7 +18,7 @@ from agora.fieldlimits import CODE, ID, ITEMS, LINE, TEXT
 from agora.modules.staffaudit import api as staffaudit
 from agora.modules.tripwire.api import exports_open
 
-from . import ads, social, taking
+from . import ads, billing, social, taking
 from . import results as res
 from . import service as svc
 from .models import Survey
@@ -47,6 +45,10 @@ class SurveyIn(BaseModel):
 class AnswerIn(BaseModel):
     consent: bool = False
     answers: dict[str, Any]
+
+
+class ExtendIn(BaseModel):
+    days: int = Field(ge=1, le=60)
 
 
 class PrefsIn(BaseModel):
@@ -94,22 +96,28 @@ def _data(body: SurveyIn) -> dict:
 
 
 @router.get("/pricing")
-def pricing() -> dict:
+def pricing(db: Session = Depends(get_db)) -> dict:
     return {"group_polls": "free", "currency": svc.price_currency(),
+            "paid_available": billing.paid_available(db),
             "agora_survey": {"price_minor": svc.price_minor(), "max_responses": 300, "duration_days": 30},
             "sponsored_survey": {"price_minor": svc.ad_price_minor(), "max_responses": 300, "duration_days": 30,
                                  "review": "reviewed by Agora before it goes live; refunded if refused"}}
 
 
 @router.post("", status_code=201)
-def create(body: SurveyIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def create(body: SurveyIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return owner_view(svc.create(db, p.user_id, _data(body)))
 
 
 @router.get("/mine")
 def mine(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
-    rows = db.execute(select(Survey).where(Survey.owner_id == p.user_id).order_by(Survey.created_at.desc())).scalars()
-    return [owner_view(s) for s in rows]
+    return [owner_view(s) for s in svc.mine(db, p.user_id)]
+
+
+@router.get("/answered")
+def answered(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> list[dict]:
+    """Surveys I answered (so I can still withdraw)."""
+    return taking.answered_by(db, p.user_id)
 
 
 @router.get("/available")
@@ -153,6 +161,11 @@ def react(survey_id: str, body: ReactIn, p: Principal = Depends(require_human), 
     return social.react(db, survey_id, p.user_id, body.value)
 
 
+@router.get("/{survey_id}/reaction")
+def reaction(survey_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+    return social.reaction_of(db, survey_id, p.user_id)
+
+
 @router.get("/{survey_id}/comments")
 def comments(survey_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
     return social.comments(db, survey_id, p.user_id)
@@ -192,7 +205,7 @@ def reach(survey_id: str, p: Principal = Depends(get_principal), db: Session = D
 
 
 @router.post("/{survey_id}/publish")
-def publish(survey_id: str, response: Response, p: Principal = Depends(require_adult_human),  # paid: 18+
+def publish(survey_id: str, response: Response, p: Principal = Depends(require_member_human),  # paid: 18+ inside
             db: Session = Depends(get_db)) -> dict:
     out = svc.publish(db, survey_id, p.user_id)
     if out.get("status") == "payment_required":
@@ -203,6 +216,17 @@ def publish(survey_id: str, response: Response, p: Principal = Depends(require_a
 @router.post("/{survey_id}/close")
 def close(survey_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
     return owner_view(svc.close(db, survey_id, p.user_id))
+
+
+@router.post("/{survey_id}/duplicate", status_code=201)
+def duplicate(survey_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    return owner_view(svc.duplicate(db, survey_id, p.user_id))
+
+
+@router.post("/{survey_id}/extend")
+def extend(survey_id: str, body: ExtendIn, p: Principal = Depends(require_member_human),
+           db: Session = Depends(get_db)) -> dict:
+    return owner_view(svc.extend(db, survey_id, p.user_id, body.days))
 
 
 @router.delete("/{survey_id}", status_code=204)

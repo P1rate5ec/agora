@@ -1,21 +1,22 @@
 """Functions other modules may call, plus periodic jobs. See README.md."""
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from typing import Any
 
+from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core.ids import utcnow
+from agora.core.notify import notify
 
+from . import billing, cohorts
 from . import service as svc
 from .models import Survey, SurveyComment, SurveyReaction, SurveyReport, SurveyResponse, SurveyStart
 
-
-def _aware(dt):
-    from datetime import UTC
-    return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=UTC)
+log = logging.getLogger("agora.surveys")
 
 
 def is_opted_in(db: Session, user_id: str) -> bool:
@@ -28,8 +29,9 @@ def close_due(db: Session, now=None) -> int:
     now = now or utcnow()
     n = 0
     for s in db.execute(select(Survey).where(Survey.status.in_(("live", "paused")))).scalars():
-        if s.closes_at and _aware(s.closes_at) <= now:
+        if s.closes_at and svc.aware(s.closes_at) <= now:
             s.status = "closed"
+            notify(db, s.owner_id, "surveys.closed", "Your survey has closed", s.title, {"survey_id": s.id})
             n += 1
     db.flush()
     return n
@@ -39,8 +41,8 @@ def purge_expired(db: Session, now=None) -> int:
     """Erase surveys (and all answers) whose retention period after closing has passed."""
     now = now or utcnow()
     n = 0
-    for s in db.execute(select(Survey).where(Survey.status.in_(("closed", "removed")))).scalars().all():
-        if s.closes_at and _aware(s.closes_at) + timedelta(days=s.retention_days) <= now:
+    for s in db.execute(select(Survey).where(Survey.status.in_(("closed", "removed", "rejected")))).scalars().all():
+        if s.closes_at and svc.aware(s.closes_at) + timedelta(days=s.retention_days) <= now:
             svc.erase(db, s)
             n += 1
     return n
@@ -76,7 +78,7 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
 def delete_user_data(db: Session, user_id: str) -> None:
     """Account deletion: erase the person's surveys (with their answers), their answers elsewhere, starts, reports, prefs."""
     for s, r in _answered_surveys(db, user_id):
-        db.delete(r)
+        cohorts.remove(db, s, r)
     for s in db.execute(select(Survey)).scalars().all():
         tag = svc.tag_for(s, user_id)
         for model, col in ((SurveyStart, SurveyStart.respondent_tag), (SurveyReport, SurveyReport.reporter_tag),
@@ -89,6 +91,11 @@ def delete_user_data(db: Session, user_id: str) -> None:
     for c in db.execute(select(SurveyComment).where(SurveyComment.author_id == user_id)).scalars().all():
         db.delete(c)
     for s in db.execute(select(Survey).where(Survey.owner_id == user_id)).scalars().all():
+        if s.status == "in_review":
+            try:
+                billing.refund(db, s, "account deleted before review")
+            except HTTPException:  # billing off: the charge stays in the ledger; deletion must still happen
+                log.warning("surveys: refund not recorded for a deleted account (survey %s)", s.id)
         svc.erase(db, s)
     pref = svc.prefs_row(db, user_id)
     if pref is not None:
