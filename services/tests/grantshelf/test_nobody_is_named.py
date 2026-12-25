@@ -98,16 +98,18 @@ def test_a_running_loan_does_not_depend_on_the_connection(w, monkeypatch):  # no
     w.read(lid)
 
 
-def test_keys_of_loans_that_ran_out_are_forgotten(w):  # noqa: F811
+def test_keys_of_loans_that_ran_out_are_forgotten(w, monkeypatch):  # noqa: F811
     lid = w.lend()
     assert loans.forget_expired_keys(w.db) == 0
     w.db.get(GrantLoan, lid).expires_at = utcnow() - timedelta(minutes=1)
     w.db.commit()
     mine = [x for x in api.export_user_data(w.db, w.borrower.id)["loans"] if x["id"] == lid]
     assert mine[0]["state"] == "expired" and mine[0]["wrapped_key"] is None  # even before the job ran
+    monkeypatch.setenv("AGORA_FLAG_GRANTSHELF", "0")  # it only erases: also while the feature is off
     assert loans.forget_expired_keys(w.db) == 1 and loans.forget_expired_keys(w.db) == 0
     w.db.commit()
     w.db.expire_all()
+    monkeypatch.setenv("AGORA_FLAG_GRANTSHELF", "1")
     assert w.db.get(GrantLoan, lid).wrapped_key is None
     assert w.call("get", "/loans/mine", w.borrower)[0]["state"] == "expired"
 

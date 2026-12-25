@@ -255,3 +255,13 @@ def test_off_with_the_vault(w, monkeypatch):
     from agora.core import release
 
     assert release.channel("grantshelf") == "off"
+
+
+def test_the_same_approval_sent_twice_is_one_approval(w):
+    lid = w.ask()["id"]
+    body = {"wrapped_key": proto.wrap_key(w.k, w.bpub), "recipient_fingerprint": keys.fingerprint(w.bpub)}
+    first = w.call("post", f"/loans/{lid}/approve", w.lender, body)
+    assert w.call("post", f"/loans/{lid}/approve", w.lender, body)["expires_at"] == first["expires_at"]
+    w.approve(lid, 409)  # another key is not a retry
+    w.call("post", f"/loans/{lid}/revoke", w.lender)
+    w.call("post", f"/loans/{lid}/approve", w.lender, body, 409)  # and it does not undo taking back

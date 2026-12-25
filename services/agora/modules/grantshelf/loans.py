@@ -123,6 +123,8 @@ def borrower_key(db: Session, loan: GrantLoan) -> dict:
 
 def approve(db: Session, loan: GrantLoan, wrapped_key: dict, hours: int, fingerprint: str | None,
             acknowledge_key_change: bool, doc_sha256: str | None) -> GrantLoan:
+    if state_of(loan) == "active" and loan.wrapped_key == wrapped_key:
+        return loan  # the same approval sent twice, because Agora's reply to the first one got lost
     if loan.status != "requested":
         raise Conflict("request is not pending")
     v = service.vault()
@@ -189,9 +191,8 @@ def end_for_part(db: Session, app_id: str, part: str, requests_too: bool = False
 
 
 def forget_expired_keys(db: Session) -> int:
-    """Job: the text's key, wrapped to the borrower, is of no use once a loan ran out, so it is not kept."""
-    if not service.flag_enabled():
-        return 0
+    """Job: the text's key, wrapped to the borrower, is of no use once a loan ran out, so it is not kept.
+    It only erases, so it works whether or not the feature is switched on."""
     done = db.execute(update(GrantLoan).where(GrantLoan.expires_at <= utcnow(), cast(GrantLoan.wrapped_key, String) != "null")
                       .values(wrapped_key=None).execution_options(synchronize_session=False))
     return done.rowcount  # type: ignore[attr-defined]
