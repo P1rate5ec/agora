@@ -4,23 +4,25 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human
+from agora.core.auth import Principal, get_principal, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import NotFound
-from agora.core.groups import groups_of
 from agora.fieldlimits import CODE
 
 from . import service
-from .models import RefereeAudit, RefereeSession
-from .screening import screen_questions
+from .models import RefereeSession
+from .runner import availability
+from .screening import MAX_LEN, MAX_QUESTIONS, notes, screen_questions
 
 router = APIRouter(prefix="/referee", tags=["referee"])
 DB = Annotated[Session, Depends(get_db)]
 Me = Annotated[Principal, Depends(get_principal)]
-Human = Annotated[Principal, Depends(require_human)]
+Human = Annotated[Principal, Depends(require_member_human)]
+
+
+Question = Annotated[str, Field(max_length=800)]
 
 
 class Party(BaseModel):
@@ -31,16 +33,16 @@ class Party(BaseModel):
 class ProposeIn(BaseModel):
     party_a: Party
     party_b: Party
-    questions: list[str] = Field(min_length=1, max_length=5)
+    questions: list[Question] = Field(min_length=1, max_length=5)
     purpose: str = Field(default="", max_length=1000)
 
 
 class QuestionsIn(BaseModel):
-    questions: list[str] = Field(min_length=1, max_length=5)
+    questions: list[Question] = Field(min_length=1, max_length=5)
 
 
 class ApproveIn(BaseModel):
-    version: int
+    version: int = Field(ge=1, le=1_000_000)
 
 
 class SecretIn(BaseModel):
@@ -51,13 +53,21 @@ def _view(db: Session, s: RefereeSession, user_id: str) -> dict:
     side = service.viewing_side(db, s, user_id)
     if side is None:
         raise NotFound("session not found")
-    return service.to_dict(db, s, side)
+    return service.to_dict(db, s, side, user_id)
+
+
+@router.get("/info")
+def info(me: Me) -> dict:
+    """Is a referee set up here, where does it read the texts, and what are the limits?"""
+    return {**availability(), "max_questions": MAX_QUESTIONS, "max_question_chars": MAX_LEN,
+            "cooldown_days": service.cooldown_days()}
 
 
 @router.post("/screen")
 def screen(body: QuestionsIn, me: Me) -> dict:
     qs, problems = screen_questions(body.questions)
-    return {"ok": not problems, "questions": qs, "problems": {str(k): v for k, v in problems.items()}}
+    return {"ok": not problems, "questions": qs, "problems": {str(k): v for k, v in problems.items()},
+            "notes": notes(qs, availability()["overlap_only"])}
 
 
 @router.post("/sessions")
@@ -69,11 +79,7 @@ def propose(body: ProposeIn, db: DB, me: Human) -> dict:
 
 @router.get("/sessions")
 def mine(db: DB, me: Me) -> list[dict]:
-    ids = {me.user_id, *(g.id for g in groups_of(db, me.user_id))}
-    rows = db.execute(select(RefereeSession).where(
-        RefereeSession.a_id.in_(ids) | RefereeSession.b_id.in_(ids))).scalars().all()
-    return [service.to_dict(db, s, service.viewing_side(db, s, me.user_id)) for s in rows
-            if service.viewing_side(db, s, me.user_id)]
+    return service.list_for(db, me.user_id)
 
 
 @router.get("/sessions/{session_id}")
@@ -104,7 +110,7 @@ def cancel(session_id: str, db: DB, me: Human) -> dict:
 @router.get("/sessions/{session_id}/audit")
 def audit(session_id: str, db: DB, me: Me) -> list[dict]:
     s = service.get_session(db, session_id)
-    _view(db, s, me.user_id)
-    rows = db.execute(select(RefereeAudit).where(RefereeAudit.session_id == s.id)
-                      .order_by(RefereeAudit.created_at)).scalars().all()
-    return [{"actor_id": a.actor_id, "action": a.action, "data": a.data, "at": service.iso(a.created_at)} for a in rows]
+    side = service.viewing_side(db, s, me.user_id)
+    if side is None:
+        raise NotFound("session not found")
+    return service.audit_view(db, s, side, me.user_id)
