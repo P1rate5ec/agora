@@ -13,7 +13,8 @@ function ActionButton({ a, primary }: { a: StateAction; primary: boolean }) {
 }
 
 /** Designed empty state (redesign 5.1): a faint icon, a short title, one or two lines of guidance and up to two
- * actions (the first is primary). `compact` for inside cards and lists. */
+ * actions (the first is primary). `compact` for inside cards and lists: a left-aligned line with outlined buttons, so a
+ * screen shows one centred empty state at most. */
 export function EmptyState({ glyph = "empty", title, text, actions = [], compact = false, children }: {
   glyph?: GlyphName; title?: ReactNode; text?: ReactNode; actions?: StateAction[]; compact?: boolean; children?: ReactNode;
 }) {
@@ -24,7 +25,7 @@ export function EmptyState({ glyph = "empty", title, text, actions = [], compact
       {text && <p className="kit-empty-text">{text}</p>}
       {actions.length > 0 && (
         <div className="kit-empty-acts">
-          {actions.slice(0, 2).map((a, i) => <ActionButton key={a.label} a={a} primary={i === 0} />)}
+          {actions.slice(0, 2).map((a, i) => <ActionButton key={a.label} a={a} primary={i === 0 && !compact} />)}
         </div>
       )}
       {children}
