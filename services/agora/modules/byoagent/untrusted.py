@@ -50,7 +50,7 @@ def result(payload: dict[str, Any]) -> dict[str, Any]:
 
 # ---------------------------------------------------------------- text an AI puts into a group chat
 
-_MASS = re.compile(r"@(?=[_*]*\s*(?:\*{0,2}(?:all|everyone|channel|stream|topic|here)\b|\*(?!\*)))", re.IGNORECASE)
+_MASS = re.compile(r"@(?=[_*]*\s*(?:all|everyone|channel|stream|topic|here)\b|_?\*(?!\*))", re.IGNORECASE)
 
 
 def quiet(text: str) -> str:
