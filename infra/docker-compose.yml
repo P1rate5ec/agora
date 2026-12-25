@@ -337,6 +337,7 @@ services:
       AGORA_IOS_APP_ID: ${AGORA_IOS_APP_ID:-}
       NEXT_PUBLIC_ORCID_SIGNIN: ${ORCID_SIGNIN:-0}  # 1 once ORCID_CLIENT_ID is a real registered client
       NEXT_PUBLIC_AGORA_MIN_AGE: ${AGORA_MIN_AGE:-18}  # same value as the API's (Terms, Privacy and in-app wording)
+      NEXT_PUBLIC_CHAT_EMBED: ${AGORA_CHAT_EMBED:-0}  # 1 = chats open inside Agora, 0 = in their own tab
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     healthcheck:
@@ -768,11 +769,15 @@ services:
       # The only peer the sign-in edge accepts, and the only one whose X-Forwarded-For it believes.
       AGORA_CADDY_IP: ${AGORA_CADDY_IP:-172.30.0.10}
       NGINX_ENVSUBST_FILTER: "^AGORA_"  # nginx's own $variables stay as they are
+      # Chat inside the web app: 1 lets that one origin (and no other) show the chat pages in a frame. Same switch as web.
+      AGORA_CHAT_EMBED: ${AGORA_CHAT_EMBED:-0}
+      AGORA_APP_ORIGIN: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}app.${DOMAIN}
     volumes:
       - ./engine-brand/edge/production.conf:/etc/nginx/conf.d/default.conf:ro
       - ./branding/edge/zulip-brand.conf:/etc/nginx/agora/zulip-brand.conf:ro
       - ./engine-brand/edge/chat-engine.conf:/etc/nginx/agora/chat-engine.conf:ro
       - ./engine-brand/edge/feed-engine.conf:/etc/nginx/agora/feed-engine.conf:ro
+      - ./engine-brand/edge/embed.conf.template:/etc/nginx/templates/embed.conf.template:ro
       # Sign-in edge (:8083, id.<domain>): per-address limits in front of Keycloak. The image's entrypoint fills in the
       # template; recreate the container after a change (`up -d --force-recreate engine-edge`).
       - ./engine-brand/edge/identity.conf.template:/etc/nginx/templates/identity.conf.template:ro
