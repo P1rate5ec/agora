@@ -150,8 +150,7 @@ def close_coop(db: Session, coop: CMCoop) -> None:
         d.status, d.outcome = "withdrawn", "The co-op closed."
     for m in access.members(db, coop.id, "pending"):
         m.status = "declined"
-        access.notify(db, m.rep_user_id, "coopmodel.application_declined", "The co-op you applied to has closed", coop.name,
-                      {"coop_id": coop.id})
+        access.tell(db, m.rep_user_id, coop, "application_declined", "The co-op you applied to has closed")
     for i in db.execute(select(CMInvite).where(CMInvite.coop_id == coop.id, CMInvite.status == "pending")).scalars():
         i.status = "withdrawn"
     for m in access.members(db, coop.id):
@@ -192,8 +191,7 @@ def set_representative(db: Session, user_id: str, coop_id: str, group_id: str, n
     if old and old != new_user_id:
         groups.remove_member(db, coop.council_group_id, old)
     if new_user_id != user_id:
-        access.notify(db, new_user_id, "coopmodel.representative", "You now represent your group in a co-op", coop.name,
-                      {"coop_id": coop.id})
+        access.tell(db, new_user_id, coop, "representative", "You now represent your group in a co-op")
     db.flush()
     return m
 

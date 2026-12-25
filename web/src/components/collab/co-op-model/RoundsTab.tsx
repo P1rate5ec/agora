@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useId, useState, type FormEvent } from "react";
 import { AskButton } from "@/components/Confirm";
 import { Select } from "@/components/kit/Select";
@@ -83,6 +84,7 @@ function RoundCard({ r, coop, after }: { r: Round; coop: TabProps["coop"]; after
   const { busy, error, act } = useAction(after);
   const [form, setForm] = useState<"record" | "check" | null>(null);
   const seat = mySeat(coop);
+  const mine = coop.my_groups.some((g) => g.group_id in r.weights);
   const running = coop.status === "active" && (r.status === "planned" || r.status === "reported");
   const mayRecord = running && r.status === "planned" && !!seat && seat.group_id in r.weights;
   const mayCheck = running && coop.todo.some((t) => t.kind === "check_model" && t.id === r.id);
@@ -97,7 +99,12 @@ function RoundCard({ r, coop, after }: { r: Round; coop: TabProps["coop"]; after
         <div><dt>Data used</dt><dd>{Object.entries(r.weights).map(([g, n]) => `${groupName(coop, g)}: ${records(n)}`).join("; ") || "None"}</dd></div>
       </dl>
       {r.location.simulated && <p className="notice" role="note">Test mode: this place is a stand-in and trains nothing.</p>}
-      {r.status === "planned" && <p className="small">Next: a group with data in this round trains the model and records the result.</p>}
+      {r.location.kind === "neutral_ground" && r.job_ref && mine && (
+        <p className="small"><Link href={`/neutral-ground?room=${encodeURIComponent(r.job_ref)}`}>Open the room of this round</Link>{r.status === "planned" ? ". An admin of the other group accepts it there first; then both groups bring their files and approve the training program." : ""}</p>
+      )}
+      {r.status === "planned" && <p className="small">{r.location.kind === "neutral_ground"
+        ? "Next: when both groups have signed the trained model in the room, download it and record it here."
+        : "Next: a group with data in this round trains the model and records the result."}</p>}
       {r.status === "reported" && <p className="small">{groupName(coop, r.reported_group_id)} recorded a result. Next: {others.length ? others.join(" or ") : "another group"} checks that it holds the same file.</p>}
       {r.note && <p className="small" style={{ overflowWrap: "anywhere" }}><strong>How it was trained:</strong> {r.note}</p>}
       {r.reported_sha256 && <Fingerprint value={r.reported_sha256} label="Fingerprint of the model" />}

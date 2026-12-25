@@ -16,9 +16,10 @@ import { money, percent } from "./words";
 const OFF = "feature not enabled";
 export const coopHref = (id: string) => `/co-op-model?coop=${encodeURIComponent(id)}`;
 
-/** Co-op Model: `coopId` comes from the address (`?coop=`), so a co-op can be linked to and Back works. */
-export function CoopModel({ coopId, onOpen }: { coopId: string | null; onOpen: (id: string) => void }) {
-  return coopId ? <CoopView key={coopId} coopId={coopId} /> : <Home onOpen={onOpen} />;
+/** Co-op Model: `coopId` comes from the address (`?coop=`), so a co-op can be linked to and Back works;
+ * `tab` (`&tab=`) is the part an alert points at. */
+export function CoopModel({ coopId, tab = null, onOpen }: { coopId: string | null; tab?: string | null; onOpen: (id: string) => void }) {
+  return coopId ? <CoopView key={`${coopId} ${tab}`} coopId={coopId} start={tab} /> : <Home onOpen={onOpen} />;
 }
 
 function Home({ onOpen }: { onOpen: (id: string) => void }) {

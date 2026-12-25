@@ -45,7 +45,7 @@ function InvitationCard({ i, onChange, onApplied }: { i: Invitation; onChange: (
       <h3 style={{ overflowWrap: "anywhere" }}>{i.coop.name}</h3>
       <p className="small muted">{i.invited_by ? `${i.invited_by} invited you. ` : ""}Answer by {formatDay(i.expires_at)}.</p>
       {i.coop.purpose && <p style={{ overflowWrap: "anywhere" }}>{i.coop.purpose}</p>}
-      <p className="small">{n} {n === 1 ? "group is" : "groups are"} in it{known.length ? `, among them ${known.join(", ")}` : ""}.{known.length < n ? " Private groups are not named here." : ""}</p>
+      <p className="small">{n} {n === 1 ? "group is" : "groups are"} in it{known.length ? `${known.length < n ? ", among them" : ":"} ${known.join(", ")}` : ""}.{known.length < n ? " Private groups are not named here." : ""}</p>
       <details><summary>Read the rules</summary><RulesView rules={i.coop.rulebook} /></details>
       <p className="notice" role="note">{i.coop.statement}</p>
       {groups.data && !admin.length

@@ -15,7 +15,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
-from agora.core.notify import notify
 
 from . import access
 from .models import CMContribution, CMCoop, CMDecision, CMMember
@@ -161,8 +160,7 @@ def close_rejected(db: Session, d: CMDecision) -> None:
         if m is not None and m.status == "pending":
             m.status = "declined"
             coop = access.get_coop(db, d.coop_id)
-            notify(db, m.rep_user_id, "coopmodel.application_declined", "The co-op did not accept your group", coop.name,
-                   {"coop_id": coop.id})
+            access.tell(db, m.rep_user_id, coop, "application_declined", "The co-op did not accept your group")
     db.flush()
 
 

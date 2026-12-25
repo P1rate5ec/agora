@@ -71,4 +71,4 @@ confirm that it deleted its copies (a promise; Agora cannot check). A group that
 
 `api.py`: `ownership(db, version_id)`, `revenue_statement(db, version_id, amount_minor)`, `export_user_data`, `delete_user_data`; job `coopmodel.finish_due` (hourly).
 Events: publishes `coopmodel.member_admitted|released|member_left`; consumes `user.deleted`, `group.member_left`, `group.archived`, `governance.vote_closed`. Notifications: `coopmodel.*`.
-Limits: a taken-back vote stays open in governance's own list (it has no cancel) but has no effect; `governance.models` is read for votes. `tests/coopmodel/test_concurrency.py` needs Postgres.
+Alerts link to the part of the co-op where they are dealt with (`access.tell`). A taken-back vote is closed in governance too. Limits: `governance.models` is read for votes. `tests/coopmodel/test_concurrency.py` needs Postgres.

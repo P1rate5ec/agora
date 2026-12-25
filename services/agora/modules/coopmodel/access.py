@@ -120,14 +120,31 @@ def group_admins(db: Session, group_id: str) -> list[str]:
         GroupMember.group_id == group_id, GroupMember.role == "admin", GroupMember.left_at.is_(None))).scalars())
 
 
+# The part of the co-op where each alert is dealt with. The people of `_HOME` may not open the co-op.
+_TABS = {"check_data": "data", "data_checked": "data", "data_withdrawn": "data", "delete_copies": "data",
+         "check_model": "rounds", "result_sent_back": "rounds", "round_cancelled": "rounds", "round_changed": "rounds",
+         "model_recorded": "models", "decided": "votes", "not_applied": "votes", "vote_withdrawn": "votes",
+         "application": "members", "notice_given": "members", "notice_taken_back": "members", "member_left": "members",
+         "seat_empty": "members"}
+_HOME = {"invited", "application_declined", "rules_changed", "copies_deleted"}
+
+
+def tell(db: Session, user_id: str, coop: CMCoop, kind: str, title: str, data: dict | None = None) -> None:
+    """One alert, with a link to where it is dealt with. The body is the co-op's name, nothing about people."""
+    link = "/co-op-model" if kind in _HOME else f"/co-op-model?coop={coop.id}"
+    if kind in _TABS:
+        link += f"&tab={_TABS[kind]}"
+    notify(db, user_id, f"coopmodel.{kind}", title, coop.name, {"coop_id": coop.id, **(data or {}), "link": link})
+
+
 def tell_reps(db: Session, coop: CMCoop, kind: str, title: str, data: dict | None = None,
               skip: set[str] | None = None) -> None:
-    """Notify every representative except the groups in `skip`. The body is the co-op's name, nothing about people."""
+    """Notify every representative except the groups in `skip`."""
     for m in members(db, coop.id):
         if m.rep_user_id and m.group_id not in (skip or set()):
-            notify(db, m.rep_user_id, f"coopmodel.{kind}", title, coop.name, {"coop_id": coop.id, **(data or {})})
+            tell(db, m.rep_user_id, coop, kind, title, data)
 
 
 def tell_admins(db: Session, group_id: str, coop: CMCoop, kind: str, title: str) -> None:
     for uid in group_admins(db, group_id):
-        notify(db, uid, f"coopmodel.{kind}", title, coop.name, {"coop_id": coop.id, "group_id": group_id})
+        tell(db, uid, coop, kind, title, {"group_id": group_id})

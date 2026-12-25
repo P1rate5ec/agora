@@ -14,7 +14,6 @@ from agora.core import events, groups
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import Group
-from agora.core.notify import notify
 
 from . import access, calc, exits, location, rounds, rules, votes
 from .access import get_coop, members
@@ -82,7 +81,7 @@ def invite(db: Session, user_id: str, coop_id: str, target_id: str) -> CMInvite:
         db.add(i)
     i.invited_by, i.status, i.expires_at = user_id, "pending", utcnow() + timedelta(days=INVITE_DAYS)
     db.flush()
-    notify(db, target_id, "coopmodel.invited", "You are invited to look at a model co-op", coop.name, {"coop_id": coop.id})
+    access.tell(db, target_id, coop, "invited", "You are invited to look at a model co-op")
     return i
 
 
@@ -239,7 +238,7 @@ def h_admit_member(db: Session, p: dict[str, Any]) -> dict[str, Any]:
 
     m.status = "active"  # undone with the rest when the representative may not join (a savepoint)
     gapi.admit(db, coop.council_group_id, m.rep_user_id, via="request", by_user_id=p["proposer_id"])
-    notify(db, m.rep_user_id, "coopmodel.admitted", "Your group is now a member of the co-op", coop.name, {"coop_id": coop.id})
+    access.tell(db, m.rep_user_id, coop, "admitted", "Your group is now a member of the co-op")
     events.publish(db, "coopmodel.member_admitted", {"coop_id": coop.id, "group_id": m.group_id})
     return {"admitted_group": m.group_id}
 
@@ -344,8 +343,7 @@ def h_change_rulebook(db: Session, p: dict[str, Any]) -> dict[str, Any]:
     for m in members(db, coop.id):
         m.agreed_version = coop.rulebook_version  # each of them voted yes
     for m in members(db, coop.id, "pending"):
-        notify(db, m.rep_user_id, "coopmodel.rules_changed", "The rulebook changed: read it and apply again", coop.name,
-               {"coop_id": coop.id})
+        access.tell(db, m.rep_user_id, coop, "rules_changed", "The rulebook changed: read it and apply again")
         m.status = "withdrawn"
     db.flush()
     return {"rulebook_version": coop.rulebook_version}

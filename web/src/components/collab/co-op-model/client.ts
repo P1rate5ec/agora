@@ -67,6 +67,8 @@ export interface Round {
   location: { kind: PlaceKind; host_group_id?: string; simulated?: boolean };
   weights: Record<string, number>; contribution_ids: string[]; changes: RoundChange[]; opened_by_group: string;
   reported_sha256: string | null; reported_group_id: string | null; note: string; created_at: string;
+  /** Where it runs: for a Neutral Ground round the room. */
+  job_ref?: string | null;
 }
 export interface Version {
   id: string; version: number; sha256: string; status: "trained" | "released" | "withdrawn"; shares_bps: Record<string, number>;

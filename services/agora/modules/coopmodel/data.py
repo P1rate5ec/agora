@@ -10,7 +10,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
-from agora.core.notify import notify
 
 from . import access, exits, rounds, rules
 from .access import get_coop, members
@@ -88,8 +87,8 @@ def check_contribution(db: Session, user_id: str, contribution_id: str, accept: 
     c.note = rules.clean(note, "the reason", 500, required=not accept)
     owner = exits.member_of(db, coop.id, c.group_id)
     if owner.rep_user_id:
-        notify(db, owner.rep_user_id, "coopmodel.data_checked", "Your data entry was accepted" if accept else
-               "Your data entry was sent back", coop.name, {"coop_id": coop.id, "contribution_id": c.id})
+        access.tell(db, owner.rep_user_id, coop, "data_checked", "Your data entry was accepted" if accept else
+                    "Your data entry was refused", {"contribution_id": c.id})
     db.flush()
     return c
 

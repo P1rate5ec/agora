@@ -5,7 +5,8 @@ import { CoopModel, coopHref } from "@/components/collab/co-op-model/CoopModel";
 
 function FromQuery() {
   const router = useRouter();
-  return <CoopModel coopId={useSearchParams().get("coop")} onOpen={(id) => router.push(coopHref(id))} />;
+  const query = useSearchParams();
+  return <CoopModel coopId={query.get("coop")} tab={query.get("tab")} onOpen={(id) => router.push(coopHref(id))} />;
 }
 
 export default function CoopModelPage() {

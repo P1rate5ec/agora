@@ -43,6 +43,16 @@ describe("numbers", () => {
   });
 });
 
+describe("links from alerts", () => {
+  it("opens at the part an alert points at, and at the overview for an unknown one", async () => {
+    const { unmount } = render(<CoopModel coopId="co_tide" tab="votes" onOpen={vi.fn()} />);
+    expect(await screen.findByRole("tab", { name: /^Votes/ })).toHaveAttribute("aria-selected", "true");
+    unmount();
+    render(<CoopModel coopId="co_tide" tab="nonsense" onOpen={vi.fn()} />);
+    expect(await screen.findByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+  });
+});
+
 describe("start page", () => {
   it("starts a co-op from questions, without ids or code", async () => {
     const found = vi.spyOn(coops, "found");

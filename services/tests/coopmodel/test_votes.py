@@ -1,6 +1,7 @@
 """Votes: what is frozen when one opens, how it is counted, and what happens when it cannot be carried out."""
 import pytest
 
+from agora.core.errors import Conflict
 from agora.modules.coopmodel import votes
 from agora.modules.coopmodel.models import CMCoop, CMDecision, CMRound
 from agora.modules.governance import service as govsvc
@@ -90,8 +91,10 @@ def test_one_open_vote_per_subject(pool):
     pool.propose(1, "start_round", 409)
     pool.post(1, f"/coops/{pool.id}/decisions/{p['decision_id']}/withdraw", code=403)
     pool.post(0, f"/coops/{pool.id}/decisions/{p['decision_id']}/withdraw", code=200)
-    d = pool.cast(p, {0: "yes", 1: "yes", 2: "yes"})  # still open in governance, but it no longer does anything
-    assert d.status == "withdrawn" and pool.get(0, f"/coops/{pool.id}/rounds") == []
+    with pytest.raises(Conflict, match="voting is closed"):  # governance closed it too
+        pool.cast(p, {0: "yes", 1: "yes", 2: "yes"})
+    pool.db.rollback()
+    assert pool.decision(p["decision_id"]).status == "withdrawn" and pool.get(0, f"/coops/{pool.id}/rounds") == []
     pool.propose(1, "start_round")
 
 
@@ -164,3 +167,25 @@ def test_votes_that_ended_while_the_flag_was_off_are_answered(pool, monkeypatch)
     pool.view()
     assert pool.decision(p["decision_id"]).status == "not_applied"
     pool.propose(0, "start_round")
+
+
+def test_alerts_open_the_part_of_the_co_op_where_they_are_dealt_with(coop, db):
+    from sqlalchemy import select
+
+    from agora.modules.notifications.models import NotificationItem
+    from agora.modules.requests.models import Connection
+
+    coop.found()
+    x, y = sorted(u.id for u in coop.users[:2])
+    db.add(Connection(user_a=x, user_b=y))
+    coop.post(0, f"/coops/{coop.id}/invites", {"user_id": coop.users[1].id}, 201)
+    coop.join(1)
+
+    def links(i):
+        rows = db.execute(select(NotificationItem).where(NotificationItem.user_id == coop.users[i].id)).scalars()
+        return {n.kind: n.data.get("link") for n in rows if n.kind.startswith("coopmodel.")}
+
+    assert links(1)["coopmodel.invited"] == "/co-op-model"  # may not open the co-op yet
+    assert links(1)["coopmodel.admitted"] == f"/co-op-model?coop={coop.id}"
+    assert links(0)["coopmodel.application"] == f"/co-op-model?coop={coop.id}&tab=members"
+    assert links(0)["coopmodel.decided"] == f"/co-op-model?coop={coop.id}&tab=votes"

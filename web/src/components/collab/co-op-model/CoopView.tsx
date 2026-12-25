@@ -18,9 +18,9 @@ const BASE = "coop";
 
 export interface TabProps { coop: Coop; changed: () => void; go: (t: Tab) => void }
 
-export function CoopView({ coopId }: { coopId: string }) {
+export function CoopView({ coopId, start = null }: { coopId: string; start?: string | null }) {
   const state = useApi(() => coops.get(coopId), [coopId]);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(() => TABS.find(([t]) => t === start)?.[0] ?? "overview");
   const reload = state.reload;
   const changed = useCallback(() => reload(), [reload]);
   const gone = state.error === "feature not enabled";

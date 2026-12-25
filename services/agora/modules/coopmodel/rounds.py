@@ -142,8 +142,7 @@ def report(db: Session, user_id: str, round_id: str, model_sha256: str, note: st
         r.status = "reported"
         for m in access.members(db, coop.id):
             if m.group_id in checkers(db, coop, r, rep.group_id) and m.rep_user_id:
-                access.notify(db, m.rep_user_id, "coopmodel.check_model", "A trained model needs your check", coop.name,
-                              {"coop_id": coop.id, "round_id": r.id})
+                access.tell(db, m.rep_user_id, coop, "check_model", "A trained model needs your check", {"round_id": r.id})
         db.flush()
         return r, None
     return r, _finish(db, coop, r, proof or {"kind": "single_group"})
