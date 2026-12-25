@@ -23,9 +23,10 @@ class MatcherBot(BuiltinBot):
         db = ctx.db
         group = core.get_group(db, ctx.group_id)
         query = ctx.args.strip() or f"{group.name}. {group.description}"
+        from agora.modules.moderation.api import blocked_ids  # always present: never optional
+
         try:
             from agora.modules.matching.api import search_people
-            from agora.modules.moderation.api import blocked_ids
 
             exclude = {*core.member_ids(db, ctx.group_id), ctx.user_id, *blocked_ids(db, ctx.user_id)}
             hits = search_people(db, query[:500], exclude_user_ids=tuple(exclude), limit=5, viewer_id=ctx.user_id,

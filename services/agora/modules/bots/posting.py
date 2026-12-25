@@ -46,9 +46,9 @@ def label(bot: Bot, text: str, note: bool = False) -> str:
 
 def text_allowed(text: str) -> bool:
     """The content filter for third-party text. Closed when the filter cannot be asked."""
-    try:
-        from agora.modules.moderation.api import check_text
+    from agora.modules.moderation.api import check_text
 
+    try:
         return bool(check_text(text)[0])
     except Exception:  # noqa: BLE001 - "cannot check" is never "allowed"
         return False
