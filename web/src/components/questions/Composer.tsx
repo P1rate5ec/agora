@@ -4,12 +4,26 @@
 import { useState, type FormEvent } from "react";
 import { BottomSheet, SwitchRow } from "@/components/kit";
 import { errText } from "./parts";
+import type { AnonStanding } from "@/lib/api/questions";
 
 /** What "anonymous" means, said the same way everywhere a member can post anonymously. */
 export const ANON_HINT = "Your name is hidden from everyone. Moderators can still see it if the post is reported.";
 
+/** Shown while an anonymous draft carries something that points back to its writer. Checked in the browser only. */
+export const IDENTIFYING_HINT = "This has a link or an e-mail address. Check that it does not show who you are.";
+export const mayIdentify = (text: string) => /https?:\/\/|[^\s@]+@[^\s@]+\.[a-z]{2,}/i.test(text);
+
+/** Said beside the post button when this member is already unnamed on the thread (server: `reply_anonymous`). */
+export function choiceLine(standing: AnonStanding, anonymous: boolean): string | null {
+  if (!standing) return null;
+  if (anonymous) return "Posting anonymously.";
+  return standing === "asker" ? "Posting with your name. This may show that you asked this."
+    : "Posting with your name. This may show which anonymous posts here are yours.";
+}
+
 export function Composer({ placeholder, submitLabel, maxLength, allowAnonymous, initial = "", initialAnon = false, initialError = null,
-  onSubmit, onCancel, autoFocus, formId }: {
+  onSubmit, onCancel, autoFocus, formId, standing = null }: {
+  standing?: AnonStanding;
   placeholder: string; submitLabel: string; maxLength: number; allowAnonymous?: boolean; initial?: string; initialAnon?: boolean;
   initialError?: string | null; onSubmit: (body: string, anonymous: boolean) => Promise<void> | void; onCancel?: () => void;
   autoFocus?: boolean; formId?: string;
@@ -48,8 +62,12 @@ export function Composer({ placeholder, submitLabel, maxLength, allowAnonymous, 
       {allowAnonymous && (
         <SwitchRow className="q-anon-row" label="Post anonymously" hint={ANON_HINT} checked={anon} onChange={(e) => setAnon(e.target.checked)} />
       )}
+      {allowAnonymous && anon && mayIdentify(body) && <p className="q-warn small" role="status">{IDENTIFYING_HINT}</p>}
       {err && <p role="alert" className="alert alert-error small">{err}</p>}
       <div className="q-composer-acts">
+        {allowAnonymous && choiceLine(standing, anon) && (
+          <p className={`q-anon-choice small ${anon ? "muted" : "q-warn"}`} role="status">{choiceLine(standing, anon)}</p>
+        )}
         {onCancel && <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>}
         <button type="submit" className="btn btn-primary" disabled={busy || !body.trim()}>{busy ? "Posting…" : submitLabel}</button>
       </div>
@@ -64,7 +82,7 @@ const drafts = new Map<string, string>();
 export function ComposerSheet({ open, onClose, title, description, draftKey, error, anonymous, ...rest }: {
   open: boolean; onClose: () => void; title: string; description?: string; draftKey: string; error?: string | null; anonymous?: boolean;
   placeholder: string; submitLabel: string; maxLength: number; allowAnonymous?: boolean; initial?: string;
-  onSubmit: (body: string, anonymous: boolean) => Promise<void> | void;
+  onSubmit: (body: string, anonymous: boolean) => Promise<void> | void; standing?: AnonStanding;
 }) {
   const close = () => { onClose(); };
   // Every opening gets its own composer. The key used to be the draft key plus "open", which a sheet re-opened while

@@ -14,7 +14,7 @@ from agora.core.ids import utcnow
 
 from . import notices, ranking
 from .models import Question, QuestionFollow, QuestionPost, QuestionVote
-from .rules import Viewer, shadow_for
+from .rules import Viewer, anonymous_standing, shadow_for
 from .staffops import set_removed, staff_set_removed, staff_view  # noqa: F401 - re-exported (routes, communities)
 
 AUDIENCES = ("members", "connections", "group")
@@ -203,7 +203,7 @@ def delete_question(db: Session, user_id: str | None, question_id: str) -> None:
 
 # ---------------------------------------------------------------- answers and replies
 def write_post(db: Session, user_id: str, question_id: str, body: str, parent_id: str | None, kind: str,
-               anonymous: bool) -> QuestionPost:
+               anonymous: bool | None = None) -> QuestionPost:
     v = Viewer.load(db, user_id)
     q = visible_question(db, v, question_id)
     if q.status != "open":
@@ -219,6 +219,8 @@ def write_post(db: Session, user_id: str, question_id: str, body: str, parent_id
     elif kind not in ("answer", "reply"):
         raise BadRequest("kind must be answer or reply")
     _not_banned(db, q, user_id)
+    if anonymous is None:  # not said: an unnamed member of this thread stays unnamed (rules.anonymous_standing)
+        anonymous = anonymous_standing(db, q, user_id) is not None
     shadow = shadow_for(db, user_id, q, parent, anonymous)
     body = body.strip()
     if not body:
