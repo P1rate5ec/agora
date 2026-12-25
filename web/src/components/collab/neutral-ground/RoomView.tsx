@@ -48,7 +48,7 @@ export function RoomView({ id, onGone }: { id: string; onGone: () => void }) {
         {(started || room.managed) && <p className="small muted">
           {room.status === "open" && room.expires_at && <>Everything in the room is wiped on <strong>{formatDay(room.expires_at)}</strong>. Download signed results before. </>}
           {room.status === "wiped" && room.wiped_at && <>Wiped: <When at={room.wiped_at} />{room.wipe_reason === "expired" ? " because it reached its end date" : ""}. </>}
-          {room.managed && "Another Agora tool opened this room and runs its own agreed program in it."}
+          {room.managed && "Another part of Agora opened this room for these two groups, as they agreed there."}
         </p>}
         <div className={next.mine ? "alert" : "notice"} role="status" style={next.mine ? { borderColor: "var(--primary)" } : undefined}>
           <strong>{next.mine ? "Next, you: " : ""}{next.title}</strong><br />{next.text}

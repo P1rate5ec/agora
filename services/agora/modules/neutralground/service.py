@@ -120,7 +120,7 @@ def _limit_proposals(db: Session, group_id: str, user_id: str) -> None:
     if waiting >= MAX_OPEN_PROPOSALS:
         raise Conflict(f"your group already has {MAX_OPEN_PROPOSALS} proposals waiting for an answer; cancel one first")
     if not mod_api.allow_action(db, user_id, "neutralground.propose", PROPOSALS_PER_DAY, 86_400):
-        raise Conflict("you proposed many sessions today; try again tomorrow")
+        raise Conflict("you proposed many rooms today; try again tomorrow")
 
 
 def accept_session(db: Session, session_id: str, user_id: str, group_id: str | None = None) -> GroundSession:

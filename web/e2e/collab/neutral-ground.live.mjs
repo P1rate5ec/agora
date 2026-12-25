@@ -1,7 +1,7 @@
 // Neutral Ground, live: two groups open a room, both bring files, a real program runs on both, both sign, the result is
 // downloaded, the room is wiped. Then the refusals: decline, withdraw, a stranger, a plain member.
 import { readFile } from "node:fs/promises";
-import { API, PHONE, RUN, WEB, fits, start } from "./lib.mjs";
+import { PHONE, RUN, fits, start } from "./lib.mjs";
 
 const { member, step, finish } = await start("neutral-ground");
 const SHOTS = process.env.AGORA_LIVE_SHOTS;
