@@ -8,6 +8,7 @@ import '../widgets/loader.dart';
 import 'features_client.dart';
 import 'launch_features.dart';
 import 'oms_screen.dart';
+import 'private/tiles.dart';
 import 'vault_screen.dart';
 
 export 'oms_screen.dart' show OverMyShoulderScreen;
@@ -46,6 +47,7 @@ class FeaturesHub extends StatelessWidget {
           'Answer questions about your papers', () => const FrontDeskScreen()),
         if (on.isOn(Feature.vault)) tile(Feature.vault, 'storehouse', 'Idea Vault',
           'Encrypted notes with a timestamp', () => const VaultScreen()),
+        ...privateTiles(tile, on.isOn),
         if (on.anyOn(const [Feature.workspaces, Feature.payments, Feature.escrow]))
           const ListTile(leading: AgoraGlyph('place'), title: Text('Workspaces and payments'),
             subtitle: Text('View-only on the phone; purchases and deals are made on the web.')),
