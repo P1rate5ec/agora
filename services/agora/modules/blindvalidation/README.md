@@ -35,7 +35,7 @@ or size; protocol and result are encrypted on the server.
 `GET lab-candidates?q=`, `POST lab`, `lab/accept`, `lab/decline`, `lab/withdraw-invitation`, `lab/withdraw`, `cancel`,
 `deadline`, `POST|GET protocol`, `POST protocol/agree`, `protocol/request-changes`, `fund`, `result`, `open`,
 `GET opened`, `POST reading`, `publish`. Published records: `GET /public`, `GET /public/{id}` (no price or payment).
-Each study carries `your_role`, `waiting_on` and `actions` (exactly what the viewer can do now).
+`protocol/agree` names the text and the date the lab read, and is refused when either changed. Each study carries `your_role`, `waiting_on` and `actions` (exactly what the viewer can do now).
 
 ## Independence (`people.py`)
 A lab may not be connected to the team, share or have shared a group with it, or share co-authors. A block, a closed

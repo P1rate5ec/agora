@@ -44,8 +44,13 @@ def is_gone(user_id: str | None) -> bool:
     return not user_id or user_id.startswith("deleted")
 
 
+def plain(text: str) -> str:
+    """Trimmed, without U+0000, which Postgres cannot store."""
+    return text.replace("\x00", "").strip()
+
+
 def required(text: str, what: str, max_len: int) -> str:
-    out = text.strip()[:max_len]
+    out = plain(text)[:max_len]
     if not out:
         raise BadRequest(f"{what} cannot be empty")
     return out

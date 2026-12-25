@@ -214,6 +214,19 @@
       "maxLength": 512,
       "title": "Protocol Sha256",
       "type": "string"
+     },
+     "result_deadline": {
+      "anyOf": [
+       {
+        "format": "date-time",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "description": "The date the lab read; refused when it changed since",
+      "title": "Result Deadline"
      }
     },
     "required": [

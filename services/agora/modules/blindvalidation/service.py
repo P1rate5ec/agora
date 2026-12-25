@@ -173,9 +173,14 @@ def set_deadline(db: Session, study_id: str, team_id: str, when: datetime) -> Bv
     return s
 
 
-def agree_protocol(db: Session, study_id: str, lab_id: str, protocol_sha256: str | None = None) -> BvStudy:
+_ANY = object()
+
+
+def agree_protocol(db: Session, study_id: str, lab_id: str, protocol_sha256: str | None = None,
+                   seen_deadline: object = _ANY) -> BvStudy:
     """Lab agrees to the sealed protocol. Paid: the escrow deal (team pays lab) is created and the lab signs it.
-    Unpaid: the experiment can start at once."""
+    Unpaid: the experiment can start at once. `seen_deadline` is the date on the lab's screen: the team can still move
+    it until the lab agrees, so a date that changed meanwhile is refused."""
     s = as_role(db, study_id, lab_id, "lab", "only the lab agrees the protocol")
     if protocol_sha256 is not None and protocol_sha256.lower() != s.protocol_sha256:
         raise Conflict("the team sent a newer protocol; read it before you agree")
@@ -183,6 +188,8 @@ def agree_protocol(db: Session, study_id: str, lab_id: str, protocol_sha256: str
         return s
     expect(s, "protocol_sealed")
     deadline = aware(s.result_deadline)
+    if seen_deadline is not _ANY and deadline != seen_deadline:
+        raise Conflict("the team changed the date for the result; reload the page and read it before you agree")
     if deadline is None:
         s.result_deadline = utcnow() + timedelta(days=DEFAULT_RESULT_DAYS)
     elif deadline < utcnow() + timedelta(hours=MIN_RESULT_HOURS):

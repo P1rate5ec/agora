@@ -40,7 +40,7 @@ function View({ p, onChange, reload }: Props) {
   return (
     <>
       <PageHeader title={p.title} subtitle={[p.owner_group_name ?? "A group", p.model_label, statusLine(p)].join(" · ")} topBarTitle="Programme" showTitleOnPhone showSubtitleOnPhone back={BACK}
-        actions={can("submit_finding") ? <button type="button" className="btn btn-primary" onClick={() => setWriting(true)}>Report a finding</button> : undefined} />
+        actions={can("submit_finding") ? <button type="button" className={`btn btn-primary ${css.headAction}`} onClick={() => setWriting(true)}>Report a finding</button> : undefined} />
       {tabs.length > 1 && <Tabs label="Parts of this programme" base="ot" value={tab} onChange={setPicked} items={tabs} />}
       <TabPanel base="ot" id={tab}>
         {tab === "about" && <About p={p} onChange={onChange} reload={reload} go={setPicked} />}

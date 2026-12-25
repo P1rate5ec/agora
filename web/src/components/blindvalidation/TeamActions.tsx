@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { blindValidation, type Custody, type Study } from "@/lib/api/blindvalidation";
 import { keyFile, pack, readKeyFile, savedKeys, saveKey, sealForTeam, type Package } from "@/lib/blindvalidation/seal";
+import type { FundOut } from "@/lib/api/escrow";
 import { b64e } from "@/lib/vault/crypto";
 import { download } from "@/lib/browserCrypto";
 import { useApi } from "@/lib/useApi";
@@ -72,15 +73,22 @@ export function SendProtocol({ study, onChange }: Props) {
   );
 }
 
+/** Signing starts the payment; the money itself is paid on the card partner's page, so its link must stay on screen. */
 export function FundStudy({ study, onDone }: { study: Study; onDone: () => void }) {
-  const act = useAct(onDone);
+  const act = useAct();
+  const [started, setStarted] = useState<FundOut | null>(null);
   return (
     <>
       <p>{study.payment_rule}</p>
       <p>The price is {priceText(study)}. It stays in escrow until the lab sends its result, and goes back to you if the study ends without one.</p>
+      {started && <p role="status">{started.checkout_url ? "You signed. Now pay on the page of the card partner. The lab can start as soon as the partner confirms the payment."
+        : "You signed and the payment has started. The lab can start as soon as the card partner confirms it."}</p>}
       <div className="row">
-        <ConfirmButton label="Sign and pay into escrow" question={`Pay ${priceText(study)} into escrow?`} yesLabel="Sign and pay" danger={false} className="btn-primary"
-          onConfirm={async () => { await act.run(() => blindValidation.fund(study.id)); }} />
+        {started ? <>
+          {started.checkout_url && <a className="btn btn-primary" href={started.checkout_url} target="_blank" rel="noopener noreferrer">Open the payment page</a>}
+          <button type="button" className="btn" onClick={onDone}>Check the payment</button>
+        </> : <ConfirmButton label="Sign and pay into escrow" question={`Pay ${priceText(study)} into escrow?`} yesLabel="Sign and pay" danger={false} className="btn-primary"
+          onConfirm={async () => { await act.run(async () => setStarted(await blindValidation.fund(study.id))); }} />}
         {study.deal_id && <Link className="btn" href={`/escrow/${encodeURIComponent(study.deal_id)}`}>See the agreement</Link>}
       </div>
       <ErrorLine error={act.error} />

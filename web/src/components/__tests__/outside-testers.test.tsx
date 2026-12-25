@@ -7,6 +7,7 @@ import { outsideTesters } from "@/lib/api/outsidetesters";
 import { packTarget } from "@/lib/outsidetesters";
 import { NewProgramme } from "../outsidetesters/NewProgramme";
 import { MyProgrammes, OpenProgrammes } from "../outsidetesters/ProgrammeLists";
+import { evidenceLine } from "../outsidetesters/words";
 import { ProgrammePage } from "../outsidetesters/ProgrammePage";
 
 const push = vi.fn();
@@ -16,6 +17,11 @@ const button = (name: string | RegExp) => screen.findByRole("button", { name });
 const id = async (role: "owned" | "testing" | "arbitrating") => (await outsideTesters.mine())[role][0]!.id;
 
 describe("Outside Testers", () => {
+  it("names what Agora checked about a tester in words", () => {
+    expect(evidenceLine("paper:10.5555/x.1")).toEqual({ text: "Published work 10.5555/x.1", doi: "10.5555/x.1" });
+    expect(evidenceLine("paper:Rain gauges")).toEqual({ text: "Published work: Rain gauges" });
+    expect(evidenceLine("badge:field:hydrology").text).toBe("Verified skills in hydrology");
+  });
   it("shows each role's programmes with what waits for me", async () => {
     render(<MyProgrammes onBrowse={() => {}} />);
     expect(await screen.findByRole("list", { name: "I decide" })).toHaveTextContent("You are asked to be the arbiter");

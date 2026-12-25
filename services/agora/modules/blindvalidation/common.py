@@ -63,7 +63,7 @@ def clean(text: str, what: str, max_len: int, required: bool = True) -> str:
     """Trimmed text that passed the content check; members' words are shown to others."""
     from agora.modules.moderation import api as moderation
 
-    out = text.strip()[:max_len]
+    out = text.replace("\x00", "").strip()[:max_len]  # Postgres cannot store U+0000
     if required and not out:
         raise BadRequest(f"{what} cannot be empty")
     if out and not moderation.check_text(out)[0]:
@@ -102,7 +102,7 @@ def role_of(s: BvStudy, user_id: str) -> str:
 
 def expect(s: BvStudy, *states: str) -> None:
     if s.state not in states:
-        raise Conflict(f"study is {s.state}; expected {' or '.join(states)}")
+        raise Conflict("this step is not possible now: the study has moved on. Reload the page to see what is next")
 
 
 def emit(db: Session, s: BvStudy, fact: str) -> None:

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.groups import groups_of
 from agora.core.ids import utcnow
-from agora.core.models import Group
+from agora.core.models import Group, User
 
 from . import room
 from .common import (
@@ -22,6 +22,7 @@ from .common import (
     iso,
     owner_admin,
     paid_available,
+    plain,
 )
 from .findings import disclosures, public_at
 from .models import Enrollment, Finding, Programme, RoomSession
@@ -40,10 +41,13 @@ def options() -> dict[str, Any]:
 
 
 def _names(db: Session, ids: set[str], viewer_id: str) -> dict[str, str]:
+    """Names as the viewer may see them, their own included (`visible_names` leaves the viewer out)."""
     from agora.modules.profile import api as profile
 
     ids = {i for i in ids if not is_gone(i)}
-    return profile.visible_names(db, ids, viewer_id) if ids else {}
+    out = profile.visible_names(db, ids, viewer_id) if ids else {}
+    me = db.get(User, viewer_id) if viewer_id in ids else None
+    return {**out, viewer_id: me.display_name} if me is not None else out
 
 
 def programme(p: Programme, group_name: str | None = None, names: dict[str, str] | None = None) -> dict[str, Any]:
@@ -74,8 +78,8 @@ def browse(db: Session, viewer_id: str, q: str = "", domain: str = "", before: s
         stmt = stmt.where(Programme.created_by.not_in(blocked))
     if domain:
         stmt = stmt.where(Programme.domain == domain)
-    if q.strip():
-        pat = "%" + q.strip().lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    if plain(q):
+        pat = "%" + plain(q).lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         stmt = stmt.where(or_(*[func.lower(c).like(pat, escape="\\") for c in (Programme.title, Programme.field, Programme.model_label)]))
     if before:
         at = db.execute(select(Programme.created_at).where(Programme.id == before)).scalar_one_or_none()
@@ -111,9 +115,9 @@ def mine(db: Session, user_id: str) -> dict[str, Any]:
     disputes = _counts(db, [p.id for p in judged], Finding.programme_id, "disputed")
     silent = _counts(db, [p.id for p in testing], Finding.programme_id, "submitted", Finding.tester_id == user_id,
                      Finding.triage_due_at <= now)
-    refused = {pid: a + b for pid in enr for a, b in [(
-        _counts(db, [pid], Finding.programme_id, "rejected", Finding.tester_id == user_id, Finding.decided_at.is_(None)).get(pid, 0),
-        _counts(db, [pid], Finding.programme_id, "duplicate", Finding.tester_id == user_id, Finding.decided_at.is_(None)).get(pid, 0))]}
+    no, dup = (_counts(db, list(enr), Finding.programme_id, st, Finding.tester_id == user_id, Finding.decided_at.is_(None))
+               for st in ("rejected", "duplicate"))
+    refused = {pid: no.get(pid, 0) + dup.get(pid, 0) for pid in enr}
 
     def todo(**kw: int) -> dict[str, int]:
         return {k: v for k, v in kw.items() if v}
@@ -181,7 +185,8 @@ def enrollments(db: Session, p: Programme, viewer_id: str) -> list[dict[str, Any
              "evidence": e.evidence, "note": e.note, "asked_at": iso(e.agreed_rules_at)} for e in rows]
 
 
-def finding(p: Programme, f: Finding, role: str, names: dict[str, str] | None = None, admin: bool = False) -> dict[str, Any]:
+def finding(p: Programme, f: Finding, role: str, names: dict[str, str] | None = None, admin: bool = False,
+            viewer_id: str | None = None) -> dict[str, Any]:
     now = utcnow()
     public = public_at(p, f)
     due = aware(f.triage_due_at)
@@ -195,7 +200,7 @@ def finding(p: Programme, f: Finding, role: str, names: dict[str, str] | None = 
         if now >= public and not f.details_public and f.status in ("submitted", "accepted", "rejected", "disputed"):
             can.append("publish_details")
     elif role == "owner" and admin:
-        if f.status == "submitted":
+        if f.status == "submitted" and f.tester_id != viewer_id:
             can.append("triage")
         if f.status == "accepted" and now < public:
             can.append("publish_early")
@@ -237,7 +242,7 @@ def findings(db: Session, pid: str, viewer_id: str) -> list[dict[str, Any]]:
     rows = list(db.execute(q).scalars())
     names = _names(db, {f.tester_id for f in rows}, viewer_id) if role != "tester" else {}
     admin = owner and owner_admin(db, p, viewer_id)
-    return [finding(p, f, role, names, admin) for f in rows]
+    return [finding(p, f, role, names, admin, viewer_id) for f in rows]
 
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:

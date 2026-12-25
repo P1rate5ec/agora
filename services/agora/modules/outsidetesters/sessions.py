@@ -5,6 +5,7 @@ import hashlib
 from datetime import timedelta
 
 from sqlalchemy import select
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, Conflict, NotFound
@@ -47,9 +48,16 @@ def live(s: RoomSession, now=None) -> bool:
     return s.status == "open" and exp is not None and (now or utcnow()) < exp
 
 
-def _mine(db: Session, pid: str, user_id: str, session_id: str) -> RoomSession:
+def _mine(db: Session, pid: str, user_id: str, session_id: str, wait: bool = True) -> RoomSession:
+    """The caller's session under a row lock. `wait=False`: refuse at once while another question is still running (a
+    run takes up to a minute, and every waiting request would hold a database connection for that long)."""
     db.flush()
-    s = db.get(RoomSession, session_id, with_for_update=True, populate_existing=True)
+    try:
+        s = db.get(RoomSession, session_id, with_for_update={"nowait": not wait}, populate_existing=True)
+    except OperationalError as exc:
+        if getattr(exc.orig, "sqlstate", None) != "55P03":  # lock_not_available
+            raise
+        raise Conflict("the system is still answering your last question; wait for that answer first") from exc
     if s is None or s.programme_id != pid or s.tester_id != user_id:
         raise NotFound("session not found")
     return s
@@ -67,8 +75,9 @@ def ask(db: Session, pid: str, user_id: str, session_id: str, question: str) -> 
     tester can attach both to a finding later and Agora can then confirm that this is what the system said."""
     p = get_programme(db, pid, user_id)
     require_approved(db, p, user_id)
-    s = _mine(db, pid, user_id, session_id)
+    s = _mine(db, pid, user_id, session_id, wait=False)
     require_open(p)
+    question = question.replace("\x00", "")
     if not live(s):
         raise Conflict("this session is over; start a new one")
     if s.room_ref != p.target_sha256:
@@ -101,6 +110,7 @@ def checked_evidence(db: Session, pid: str, user_id: str, items: list[dict]) -> 
     """Attached room answers, each compared with what the room recorded. One that does not match is refused."""
     out = []
     for it in items:
+        it = {**it, "question": it["question"].replace("\x00", "")}
         pr = db.get(Probe, it["probe_id"])
         if (pr is None or pr.programme_id != pid or pr.tester_id != user_id or pr.input_sha256 != sha(it["question"])
                 or pr.output_sha256 != sha(it["answer"])):

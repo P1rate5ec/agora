@@ -262,6 +262,10 @@ def test_without_a_real_room(w, monkeypatch):
     assert w.get(w.t1, f"/programmes/{pid}/badge")["verified_testers"] == 0  # practice never counts
     monkeypatch.setenv("AGORA_FEATURE_NEUTRALGROUND", "off")
     release.reload()
+    w.post(w.t2, f"/programmes/{pid}/sessions", None, 404)  # the manifest: requires neutralground
+    monkeypatch.setenv("AGORA_FEATURE_NEUTRALGROUND", "ga")
+    release.reload()
+    monkeypatch.setattr(room, "state", lambda: "unavailable")  # production without a provider
     r = w.post(w.t2, f"/programmes/{pid}/sessions", None, 503)
     assert "Nothing was run" in r["detail"] and "open_room" not in w.get(w.t2, f"/programmes/{pid}")["can"]
 

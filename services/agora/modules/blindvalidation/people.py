@@ -92,10 +92,21 @@ def candidates(db: Session, s: BvStudy, q: str) -> dict[str, Any]:
 
 
 def names(db: Session, s: BvStudy, viewer_id: str) -> dict[str, str]:
+    return names_of(db, {i for i in (s.team_id, s.lab_id) if i}, viewer_id)
+
+
+def names_of(db: Session, ids: set[str], viewer_id: str) -> dict[str, str]:
+    """Names as the viewer may see them. `visible_names` leaves the viewer out, so their own is added here: a party
+    must read its own name on its study and on the published record."""
+    from agora.core.models import User
     from agora.modules.profile import api as profile
 
-    ids = [i for i in (s.team_id, s.lab_id) if i and i != "deleted"]
-    return profile.visible_names(db, ids, viewer_id)
+    ids = ids - {"deleted"}
+    if not ids:
+        return {}
+    out = profile.visible_names(db, ids, viewer_id)
+    me = db.get(User, viewer_id) if viewer_id in ids else None
+    return {**out, viewer_id: me.display_name} if me is not None else out
 
 
 def require_known_lab(db: Session, lab_id: str) -> None:

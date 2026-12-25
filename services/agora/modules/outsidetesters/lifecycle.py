@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.ids import utcnow
 
-from .common import admin_ids, aware, get_finding, notify
+from .common import admin_ids, aware, get_finding, get_programme, notify
 from .findings import erase, public_at
 from .models import Enrollment, Finding, Probe, Programme, RoomSession
 from .service import lose_arbiter
@@ -43,9 +43,12 @@ def advance_due(db: Session, now: datetime | None = None) -> dict[str, int]:
 
 
 def _close_request(db: Session, eid: str, now: datetime) -> None:
-    e = db.get(Enrollment, eid)
-    p = db.get(Programme, e.programme_id) if e else None
-    if e is None or p is None:
+    row = db.get(Enrollment, eid)
+    if row is None or db.get(Programme, row.programme_id) is None:
+        return
+    p = get_programme(db, row.programme_id, lock=True)  # the lock the owner's answer takes too
+    e = db.get(Enrollment, eid, populate_existing=True)
+    if e is None or e.status != "pending":  # answered or taken back since the job listed it
         return
     # "withdrawn": the owner did not decide, so the person may ask again
     e.status, e.decided_at, e.note = "withdrawn", now, "The owner did not answer in time."

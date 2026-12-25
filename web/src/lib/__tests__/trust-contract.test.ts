@@ -47,7 +47,7 @@ describe("the trust screens match the API", () => {
     void [bv.options(), bv.mine(), bv.create({ title: "t", field: "", price_minor: 0, currency: "USD", agree_publication: true, result_deadline: "2027-01-31T23:59:00.000Z" }),
       bv.get("s"), bv.sealPrediction("s", { payload_b64: "eA==", custody: "team", commitment: "a".repeat(64) }), bv.labCandidates("s", "x"), bv.inviteLab("s", "u"),
       bv.accept("s"), bv.decline("s"), bv.withdrawInvitation("s"), bv.withdraw("s", "n"), bv.cancel("s"), bv.setDeadline("s", "2027-01-31T23:59:00.000Z"),
-      bv.sendProtocol("s", "eA=="), bv.protocol("s"), bv.agreeProtocol("s", "a".repeat(64)), bv.requestChanges("s", "n"), bv.fund("s"),
+      bv.sendProtocol("s", "eA=="), bv.protocol("s"), bv.agreeProtocol("s", "a".repeat(64), null), bv.requestChanges("s", "n"), bv.fund("s"),
       bv.submitResult("s", "eA==", "a".repeat(64)), bv.openPrediction("s", "eA=="), bv.opened("s"), bv.addReading("s", "held", ""), bv.publish("s"),
       bv.published("x"), bv.record("s")];
     checkAll("blindvalidation", 25);

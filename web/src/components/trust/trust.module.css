@@ -37,8 +37,11 @@
 .choice input { margin-top: 4px; flex: none; width: 18px; height: 18px; }
 .choice strong { display: block; font-weight: 500; }
 .choice span span { font-size: 13px; color: var(--muted); }
-.grid { display: grid; gap: var(--space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid { align-items: end; display: grid; gap: var(--space-3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .err { color: var(--danger, var(--pink)); }
+@media (max-width: 680px) {
+  .headAction { margin-top: var(--space-3); }
+}
 @media (min-width: 900px) {
   .pair { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .grid4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }

@@ -98,12 +98,11 @@ def detail(db: Session, s: BvStudy, viewer_id: str) -> dict[str, Any]:
 
 
 def my_studies(db: Session, user_id: str) -> list[dict[str, Any]]:
-    from agora.modules.profile import api as profile
+    from .people import names_of
 
     rows = db.execute(select(BvStudy).where(or_(BvStudy.team_id == user_id, BvStudy.lab_id == user_id))
                       .order_by(BvStudy.updated_at.desc(), BvStudy.id).limit(LIST_LIMIT)).scalars().all()
-    ids = {i for s in rows for i in (s.team_id, s.lab_id) if i and i != "deleted"}
-    names = profile.visible_names(db, ids, user_id) if ids else {}
+    names = names_of(db, {i for s in rows for i in (s.team_id, s.lab_id) if i}, user_id)
     out = [to_dict(s, user_id, names) for s in rows]
     # my turn first, then what the other side is doing, then what is over
     return sorted(out, key=lambda d: 0 if d["waiting_on"] == d["your_role"] else
@@ -127,7 +126,7 @@ def _public(s: BvStudy, names: dict[str, str]) -> dict[str, Any]:
 
 
 def public_list(db: Session, viewer_id: str, before: str | None = None) -> dict[str, Any]:
-    from agora.modules.profile import api as profile
+    from .people import names_of
 
     q = select(BvStudy).where(BvStudy.published.is_(True))
     if before:
@@ -136,8 +135,7 @@ def public_list(db: Session, viewer_id: str, before: str | None = None) -> dict[
             q = q.where(or_(BvStudy.published_at < at, (BvStudy.published_at == at) & (BvStudy.id < before)))
     rows = list(db.execute(q.order_by(BvStudy.published_at.desc(), BvStudy.id.desc()).limit(PAGE + 1)).scalars())
     more, rows = len(rows) > PAGE, rows[:PAGE]
-    ids = {i for s in rows for i in (s.team_id, s.lab_id) if i and i != "deleted"}
-    names = profile.visible_names(db, ids, viewer_id) if ids else {}
+    names = names_of(db, {i for s in rows for i in (s.team_id, s.lab_id) if i}, viewer_id)
     return {"items": [_public(s, names) for s in rows], "next_before": rows[-1].id if more else None}
 
 

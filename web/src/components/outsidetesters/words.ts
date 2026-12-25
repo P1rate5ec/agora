@@ -38,6 +38,15 @@ export function statusLine(p: Programme): string {
 export const ENROLLMENT: Record<string, string> = {
   pending: "Waiting for an answer", approved: "Can test", rejected: "Not accepted", revoked: "Access ended", withdrawn: "Left",
 };
+/** What Agora could check about a tester ("paper:10.1/x", "badge:security:verified"), in words. */
+export function evidenceLine(e: string): { text: string; doi?: string } {
+  if (e.startsWith("paper:")) {
+    const what = e.slice(6);
+    return /^10\.\d+\//.test(what) ? { text: `Published work ${what}`, doi: what } : { text: `Published work: ${what}` };
+  }
+  if (e === "badge:security:verified") return { text: "Verified security skills" };
+  return e.startsWith("badge:field:") ? { text: `Verified skills in ${e.slice(12)}` } : { text: e };
+}
 export function findingStatus(f: Finding): string {
   switch (f.status) {
     case "submitted": return "Waiting for the owner";
@@ -55,8 +64,8 @@ export const bountyLine = (p: Programme) => {
   return lo === hi ? money(lo, p.currency) : `${money(lo, p.currency)} to ${money(hi, p.currency)}`;
 };
 export const payoutLine = (f: Finding): string | null => (!f.payout_minor ? null
-  : f.payout_state === "deal" ? `Bounty: ${money(f.payout_minor, f.currency)}, through an escrow agreement`
-  : `Bounty: ${money(f.payout_minor, f.currency)}, not arranged yet`);
+  : f.payout_state === "deal" ? `${money(f.payout_minor, f.currency)}, through an escrow agreement`
+  : `${money(f.payout_minor, f.currency)}, not arranged yet`);
 export const publicLine = (f: Finding): string => (f.details_public ? "The details are public"
   : f.public ? "The title is public, the details are not" : `Private until ${day(f.disclose_at)}`);
 

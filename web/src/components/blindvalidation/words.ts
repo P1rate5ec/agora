@@ -24,7 +24,7 @@ export function nowTitle(s: Study): string {
     case "protocol_agreed": return team ? (funded ? `${cap(other)} is running the experiment` : "Pay into escrow so the lab can start")
       : funded ? "Run the experiment and send your result" : `Waiting for ${other} to pay into escrow`;
     case "result_in": return team ? "The result is in: open your prediction" : `Waiting for ${other} to open the prediction`;
-    case "opened": return s.published ? "Published" : s.publish_at ? `Opened. Published on ${day(s.publish_at)} at the latest` : "Opened";
+    case "opened": return s.published ? "Published" : s.publish_at ? `Opened. It becomes public on ${day(s.publish_at)} at the latest` : "Opened";
     case "cancelled": return "This study was cancelled";
     case "withdrawn": return "The lab left this study";
     case "expired": return "This study ended without a result";

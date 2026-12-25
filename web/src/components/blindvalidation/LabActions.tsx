@@ -5,9 +5,9 @@ import { blindValidation, type Study } from "@/lib/api/blindvalidation";
 import { hashB64, pack, type Package } from "@/lib/blindvalidation/seal";
 import { b64e } from "@/lib/vault/crypto";
 import { useApi } from "@/lib/useApi";
-import { AskButton, ConfirmButton } from "@/components/Confirm";
+import { ConfirmButton } from "@/components/Confirm";
 import { Async } from "@/components/ui";
-import { Check, ErrorLine, SendForm, useAct } from "@/components/trust/parts";
+import { Check, ErrorLine, SendForm, TextField, useAct } from "@/components/trust/parts";
 import { PackageFields, PackageView } from "./PackageParts";
 import { priceText } from "./words";
 
@@ -35,6 +35,8 @@ export function AnswerInvitation({ study, onChange, onLeft }: Props) {
 /** The lab agrees to exactly the text on screen: its hash is worked out here and must be the one the study names. */
 export function AnswerProtocol({ study, onChange }: Omit<Props, "onLeft">) {
   const act = useAct();
+  const [asking, setAsking] = useState(false);
+  const [note, setNote] = useState("");
   const state = useApi(async () => {
     const { protocol_b64 } = await blindValidation.protocol(study.id);
     return { b64: protocol_b64, sha: await hashB64(protocol_b64) };
@@ -47,9 +49,12 @@ export function AnswerProtocol({ study, onChange }: Omit<Props, "onLeft">) {
           <p>After you agree, neither side can change it. Ask for a change if something is missing or cannot be done.</p>
           <div className="row">
             <ConfirmButton label="Agree to the protocol" question="Agree to this protocol as it is?" yesLabel="Agree" danger={false} className="btn-primary"
-              onConfirm={async () => { await act.run(async () => onChange(await blindValidation.agreeProtocol(study.id, sha)), "You agreed to the protocol"); }} />
-            <AskButton label="Ask for a change" prompt="What should change?" required className="" onSubmit={async (note) => { await act.run(async () => onChange(await blindValidation.requestChanges(study.id, note)), "Your request is with the team"); }} />
+              onConfirm={async () => { await act.run(async () => onChange(await blindValidation.agreeProtocol(study.id, sha, study.result_deadline)), "You agreed to the protocol"); }} />
+            {!asking && <button type="button" className="btn" onClick={() => setAsking(true)}>Ask for a change</button>}
           </div>
+          {asking && <SendForm label="Ask for a change" submit="Send the request" done="Your request is with the team" onSend={async () => onChange(await blindValidation.requestChanges(study.id, note))}>
+            <TextField label="What should change?" value={note} onChange={setNote} rows={4} max={2000} hint="The team reads this and sends you a new protocol." />
+          </SendForm>}
           <ErrorLine error={act.error} />
         </div>)}
     </Async>
