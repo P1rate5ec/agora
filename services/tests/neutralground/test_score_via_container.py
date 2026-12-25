@@ -52,12 +52,14 @@ def test_score_runs_on_container_provider(db, make_user, client, tmp_path):
                 {"name": "x", "sha256": H}]}, headers=auth(u))
         r = client.post(f"/v1/score/proposals/{pid}/run", headers=auth(ma))
         assert r.status_code == 200, r.text
-        assert r.json()["sheet"] == {"accuracy": 0.91}
+        assert r.json()["status"] == "scored" and r.json()["sheet"] is None  # no numbers before both groups signed
         spec = fake.started[0]
         assert "--network" in spec.args() and spec.args()[spec.args().index("--network") + 1] == "none"
-        client.post(f"/v1/score/proposals/{pid}/sign", headers=auth(ma))
+        one = client.post(f"/v1/score/proposals/{pid}/sign", headers=auth(ma)).json()
+        assert one["status"] == "scored" and one["sheet"] is None
         r = client.post(f"/v1/score/proposals/{pid}/sign", headers=auth(da)).json()
         assert r["status"] == "wiped" and r["released"]
+        assert r["sheet"] == {"accuracy": 0.91}
         assert not fake.running and not any(Path(prov.settings.work_dir).iterdir())
     finally:
         scorer.set_scorer(None)

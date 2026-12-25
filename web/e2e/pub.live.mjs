@@ -4,6 +4,7 @@
 // How to run (a throwaway Postgres; nothing here touches the network, archives or real accounts):
 //   1. createdb walk_pub; in services/: export AGORA_ENV=dev AGORA_DEV_AUTH=1 AGORA_FEATURES_ENABLED=all AGORA_FLAG_JOURNALS=1
 //      AGORA_DATABASE_URL=postgresql+psycopg://...@127.0.0.1:.../walk_pub AGORA_CORS_ORIGINS=http://localhost:3111
+//      AGORA_IP_RATE_LIMIT_PER_MINUTE=6000 (everybody in this walk shares one address)
 //      then: alembic upgrade head; uvicorn agora.main:app --port 8111
 //   2. in web/: NEXT_PUBLIC_DEV_AUTH=1 NEXT_PUBLIC_API_MOCK=0 NEXT_PUBLIC_API_URL=http://localhost:8111 npx next dev -p 3111
 //   3. with the same AGORA_* variables: PUB_LIVE=1 node e2e/pub.live.mjs
