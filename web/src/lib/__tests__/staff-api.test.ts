@@ -59,7 +59,7 @@ afterEach(() => { resetFeatures(); setMockMode(null); vi.restoreAllMocks(); });
 
 describe("staff API calls", () => {
   it.each(ALL)("%s matches the API", async (_name, call) => {
-    const spies = (["get", "post", "put", "del"] as const).map((m) => [m, vi.spyOn(http, m).mockResolvedValue({ tasks: [] })] as const);
+    const spies = (["get", "post", "put", "patch", "del"] as const).map((m) => [m, vi.spyOn(http, m).mockResolvedValue({ tasks: [] })] as const);
     await call();
     const hit = spies.find(([, s]) => s.mock.calls.length);
     expect(hit).toBeDefined();

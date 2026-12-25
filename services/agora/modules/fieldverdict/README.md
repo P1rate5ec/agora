@@ -32,7 +32,7 @@ their own work. Screen: `/field-verdict`. Questions are never published and rota
 `PATCH /admin/models/{id}`, `POST /admin/fields/{field}/collect`, `POST /admin/rotate`.
 
 ## api.py
-`leaderboard`, `retire_due`, `collect_due` (job, 60 s), `refresh_boards` (job, hourly), `fit_bradley_terry`,
+`leaderboard`, `retire_due`, `collect_due` (job `verdict.collect_due`, 60 s, general worker), `refresh_boards` (job `verdict.refresh_boards`, hourly), `fit_bradley_terry`,
 `export_user_data`, `delete_user_data` (questions erased; votes stay under a random name).
 
 ## Events and notifications

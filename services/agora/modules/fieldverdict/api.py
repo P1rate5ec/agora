@@ -34,7 +34,9 @@ def refresh_boards(db: Session, now: datetime | None = None) -> int:
     return boards.refresh(db, now)
 
 
-PERIODIC_JOBS = [("fieldverdict.collect_due", collect_due, 60), ("fieldverdict.refresh_boards", refresh_boards, 3600)]
+# Not named "fieldverdict.*": that pattern belongs to the payments worker (agora.jobs.JOB_GROUPS), and nothing that
+# talks to AI models may run beside payment credentials.
+PERIODIC_JOBS = [("verdict.collect_due", collect_due, 60), ("verdict.refresh_boards", refresh_boards, 3600)]
 
 
 def export_user_data(db: Session, user_id: str) -> dict:
