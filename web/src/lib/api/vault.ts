@@ -78,6 +78,8 @@ export interface ShareContent {
 }
 export interface AccessEvent { user_id: string; name?: string; share_id: string | null; action: string; at: string }
 export interface VaultLimits { max_content_bytes: number; max_share_days: number }
+export interface StampRef { seal_id: string; sha256: string; at: string; entry_hash: string }
+export interface StampRecord { recorded: boolean; at: string | null; outside: "complete" | "pending" | "none" }
 export const ENTRY_PAGE = 50;
 const e = encodeURIComponent;
 
@@ -101,6 +103,8 @@ export const vault = {
   /** After a key change: my copy of the entry key, locked to my current key. */
   rewrap: (id: string, owner_wrapped_key: Envelope) => http.put<VaultEntry>(`/vault/entries/${e(id)}/owner-key`, { owner_wrapped_key }),
   proof: (id: string) => http.get<Record<string, unknown>>(`/vault/entries/${e(id)}/proof`),
+  /** Does Agora's own record say what this proof file says? */
+  checkProof: (stamp: StampRef) => http.post<StampRecord>("/vault/proofs/check", stamp),
   share: (id: string, recipient_id: string, wrapped_key: Envelope, expires_in_hours: number,
     opts: { recipient_fingerprint?: string; acknowledge_key_change?: boolean } = {}) =>
     http.post<VaultShare>(`/vault/entries/${e(id)}/shares`, { recipient_id, wrapped_key, expires_in_hours, ...opts }),

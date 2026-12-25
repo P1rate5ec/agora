@@ -3,8 +3,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth/AuthProvider";
 import {
-  exportIdentity, forgetWrappedIdentity, generateIdentity, importIdentity, loadWrappedIdentity, parseWrappedIdentity,
-  saveWrappedIdentity, toNonExtractable, type Identity, type WrappedIdentity,
+  exportIdentity, forgetWrappedIdentity, generateIdentity, importIdentity, KDF_ITERATIONS, loadOldIdentities, loadWrappedIdentity, MIN_PASSPHRASE,
+  parseWrappedIdentity, rewrapIdentity, saveWrappedIdentity, toNonExtractable, type Identity, type WrappedIdentity,
 } from "@/lib/vault/crypto";
 import { ApiError } from "@/lib/api/http";
 import type { VaultKey } from "@/lib/api/vault";
@@ -13,12 +13,15 @@ import { isReauthRequired, myRegisteredKey, REAUTH_TEXT, registerKey, startReaut
 import { ConfirmButton } from "@/components/Confirm";
 import { Skeleton } from "@/components/kit";
 import { BackupNudge } from "./BackupNudge";
+import { ChangePassphrase } from "./ChangePassphrase";
 import { chosenFile, downloadJson } from "./download";
 import { CreateForm, RestoreForm, UnlockForm } from "./VaultKeyForms";
 
 /** Shown with "Remove from this browser" (review R2): the key stays across sign-out unless the member removes it. */
 export const REMOVE_KEY_QUESTION = "Remove your vault key from this browser? Only do this if you have it elsewhere (your key "
   + "backup file, another device or your recovery key): without it, entries locked to this key can never be opened again.";
+const alsoEarlier = (n: number) => n === 0 ? "" : ` This also removes ${n === 1 ? "an earlier key" : `${n} earlier keys`} of yours kept here. `
+  + `Entries still locked with ${n === 1 ? "it" : "them"} need that key too.`;
 
 /** Set up, unlock, restore and register the member's vault key. Also the lock on the Grant Shelf. */
 export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | null; onIdentity: (id: Identity | null) => void }) {
@@ -32,6 +35,14 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
   // undefined: not known (loading, or the request failed); null: no key registered for this account
   const [registered, setRegistered] = useState<VaultKey | null | undefined>(undefined);
   const [ack, setAck] = useState(false);
+  const [earlier, setEarlier] = useState(0);
+  const [shortPass, setShortPass] = useState(false); // unlocked with a passphrase that would be refused today
+
+  useEffect(() => {
+    let live = true;
+    loadOldIdentities(userId).then((o) => { if (live) setEarlier(o.length); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [userId, stored]);
 
   useEffect(() => {
     let live = true;
@@ -98,7 +109,19 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
   function unlock(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const pass = String(new FormData(e.currentTarget).get("pass") ?? "");
-    void guard(async () => onIdentity(await importIdentity(stored!, pass)));
+    void guard(async () => {
+      const id = await importIdentity(stored!, pass);
+      setShortPass(pass.length < MIN_PASSPHRASE);
+      if (stored!.iterations < KDF_ITERATIONS && pass.length >= MIN_PASSPHRASE) {
+        // Saved by an older version: the same passphrase, now with as many rounds as a new key gets. If that fails, the old copy still works.
+        try {
+          const w = await rewrapIdentity(stored!, pass, pass);
+          await saveWrappedIdentity(userId, w);
+          setStored(w);
+        } catch { /* tried again at the next unlock */ }
+      }
+      onIdentity(id);
+    });
   }
   function restore(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -129,7 +152,7 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
   const removeBox = stored && (
     <div className="row small">
       <span className="muted">Your key stays in this browser when you sign out.</span>
-      <ConfirmButton label="Remove from this browser" question={REMOVE_KEY_QUESTION} yesLabel="Remove key"
+      <ConfirmButton label="Remove from this browser" question={REMOVE_KEY_QUESTION + alsoEarlier(earlier)} yesLabel="Remove key"
         onConfirm={async () => {
           await forgetWrappedIdentity(userId);
           setStored(null);
@@ -176,7 +199,13 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
             <div><button type="button" className="btn btn-sm" disabled={busy || !ack} onClick={registerThis}>Register this browser&apos;s key</button></div>
           </div>
         )}
-        {!mismatch && <BackupNudge keyChangedAt={registered?.changed_at ?? null} />}
+        {!mismatch && <BackupNudge publicKey={identity.publicKeyB64} />}
+        {shortPass && stored && (
+          <div role="note" className="alert alert-warning stack">
+            <span><strong>Your passphrase is short.</strong> Anyone who copies the key from this browser could guess it. Choose one with at least {MIN_PASSPHRASE} characters.</span>
+            <ChangePassphrase userId={userId} stored={stored} onStored={(w) => { setStored(w); setShortPass(false); }} />
+          </div>
+        )}
         <details>
           <summary>Key and backups</summary>
           <div className="stack" style={{ marginTop: 8 }}>
@@ -186,6 +215,7 @@ export function VaultKeyPanel({ identity, onIdentity }: { identity: Identity | n
               {stored && <button type="button" className="btn btn-sm" onClick={() => downloadJson("agora-vault-key.json", stored)}>Download key backup</button>}
               <Link className="btn btn-sm" href="/settings/account#vault-recovery">Recovery options</Link>
             </div>
+            {stored && !shortPass && <details><summary className="small">Change passphrase</summary><ChangePassphrase userId={userId} stored={stored} onStored={setStored} /></details>}
             {removeBox}
           </div>
         </details>

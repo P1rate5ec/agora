@@ -35,7 +35,7 @@ afterEach(async () => { vi.restoreAllMocks(); await closeKeystore(); });
 
 const page = () => render(<AuthProvider><VaultPage /></AuthProvider>);
 async function setUp(user: ReturnType<typeof userEvent.setup>, button = "Set up my vault") {
-  await user.type(await screen.findByLabelText(/Passphrase \(8\+/), PASS);
+  await user.type(await screen.findByLabelText(/Passphrase \(12\+/), PASS);
   await user.type(screen.getByLabelText("Repeat passphrase"), PASS);
   await user.click(screen.getByRole("button", { name: button }));
   expect(await screen.findByText(/vault key is unlocked/, {}, { timeout: 15_000 })).toBeInTheDocument();
@@ -205,7 +205,7 @@ describe("Idea Vault", () => {
     const put = vi.spyOn(vault, "putMyKey");
     const user = userEvent.setup();
     page();
-    await user.type(await screen.findByLabelText(/Passphrase \(8\+/), PASS);
+    await user.type(await screen.findByLabelText(/Passphrase \(12\+/), PASS);
     await user.type(screen.getByLabelText("Repeat passphrase"), PASS);
     await user.click(screen.getByRole("button", { name: "Set up my vault" }));
     expect(await screen.findByText(/tick the box if you want to replace it/)).toBeInTheDocument();

@@ -39,7 +39,7 @@ export function OpenRoom() {
   const [found, setFound] = useState<Lookup | null>(null);
   const [typing, setTyping] = useState(false);
   const [audience, setAudience] = useState<Audience>("mine");
-  const [ai, setAi] = useState(true);
+  const [ai, setAi] = useState<boolean | null>(null); // null: not chosen
   const identifier = text.trim();
 
   async function look(ev: FormEvent) {
@@ -47,17 +47,19 @@ export function OpenRoom() {
     setFound(null); setTyping(false);
     await act.run(async () => setFound(await paperrooms.lookup(identifier)));
   }
+  const typed = typing || (found !== null && !found.found);
+  // A published abstract is summarised unless switched off. Text somebody typed in may be unpublished: only if asked for.
+  const summary = ai ?? !typed;
   const open = (details?: PaperDetails) => act.run(async () => {
-    const room = await paperrooms.create({ ...(identifier ? { identifier } : {}), audience, ...(details ? { details } : {}), ai_summary: ai });
+    const room = await paperrooms.create({ ...(identifier ? { identifier } : {}), audience, ...(details ? { details } : {}), ai_summary: summary });
     router.push(roomHref(room.id));
   });
-  const typed = typing || (found !== null && !found.found);
   const options = (
     <>
       <div className="field"><span className="lbl lbl-ink" aria-hidden="true">Who can join</span>
         <SegmentedControl label="Who can join" value={audience} onChange={(v) => setAudience(v as Audience)} options={AUDIENCE_OPTIONS} />
         <span className="hint small muted">{AUDIENCE_HINT[audience]}</span></div>
-      <SwitchRow label="AI summary" hint="Written from the abstract and always labelled as AI. Anyone can hide it." checked={ai} onChange={(e) => setAi(e.target.checked)} />
+      <SwitchRow label="AI summary" hint={typed ? "Off, because what you type in may not be public. Switch it on to have the abstract sent to an AI model." : "Written from the abstract and always labelled as AI. Anyone can hide it."} checked={summary} onChange={(e) => setAi(e.target.checked)} />
     </>
   );
 

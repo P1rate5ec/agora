@@ -71,6 +71,7 @@ export function LoanRequests({ identity }: { identity: Identity | null }) {
             </ul>
           )}
         </Async>
+        {!!list.data?.length && <p className="small muted">Blocking somebody does not end a loan, because that would show who is behind the pen name. End the loan here instead. You get no new requests from people you blocked.</p>}
       </section>
     </div>
   );

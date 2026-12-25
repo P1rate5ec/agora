@@ -828,10 +828,34 @@
       "title": "Ciphertext",
       "type": "string"
      },
+     "expected_key_check": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expected Key Check"
+     },
      "key_check": {
       "maxLength": 64,
       "title": "Key Check",
       "type": "string"
+     },
+     "key_fingerprint": {
+      "anyOf": [
+       {
+        "pattern": "^[0-9a-fA-F]{64}$",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Key Fingerprint"
      },
      "nonce": {
       "maxLength": 32,
@@ -5872,6 +5896,40 @@
      "credit_offered"
     ],
     "title": "ProjectIn",
+    "type": "object"
+   },
+   "ProofCheckIn": {
+    "properties": {
+     "at": {
+      "maxLength": 40,
+      "title": "At",
+      "type": "string"
+     },
+     "entry_hash": {
+      "maxLength": 64,
+      "minLength": 64,
+      "title": "Entry Hash",
+      "type": "string"
+     },
+     "seal_id": {
+      "maxLength": 128,
+      "title": "Seal Id",
+      "type": "string"
+     },
+     "sha256": {
+      "maxLength": 64,
+      "minLength": 64,
+      "title": "Sha256",
+      "type": "string"
+     }
+    },
+    "required": [
+     "seal_id",
+     "sha256",
+     "at",
+     "entry_hash"
+    ],
+    "title": "ProofCheckIn",
     "type": "object"
    },
    "ProvidersIn": {
@@ -14489,6 +14547,11 @@
    },
    "agora__modules__vault__recovery_router__ShareIn": {
     "properties": {
+     "acknowledge_key_change": {
+      "default": false,
+      "title": "Acknowledge Key Change",
+      "type": "boolean"
+     },
      "contact_id": {
       "maxLength": 64,
       "title": "Contact Id",
@@ -14498,11 +14561,18 @@
       "additionalProperties": true,
       "title": "Envelope",
       "type": "object"
+     },
+     "recipient_fingerprint": {
+      "maxLength": 64,
+      "minLength": 64,
+      "title": "Recipient Fingerprint",
+      "type": "string"
      }
     },
     "required": [
      "contact_id",
-     "envelope"
+     "envelope",
+     "recipient_fingerprint"
     ],
     "title": "ShareIn",
     "type": "object"
@@ -90649,6 +90719,7 @@
   },
   "/v1/vault/keys/me/backup": {
    "delete": {
+    "description": "Turns recovery off: also deletes backups of earlier vault keys and the trusted contacts.",
     "operationId": "delete_backup_v1_vault_keys_me_backup_delete",
     "parameters": [
      {
@@ -90747,6 +90818,7 @@
     ]
    },
    "put": {
+    "description": "The first backup, or a replacement: that one needs `expected_key_check` and a recent sign-in.",
     "operationId": "put_backup_v1_vault_keys_me_backup_put",
     "parameters": [
      {
@@ -90801,6 +90873,58 @@
      }
     },
     "summary": "Put Backup",
+    "tags": [
+     "vault"
+    ]
+   }
+  },
+  "/v1/vault/keys/me/backup/previous": {
+   "delete": {
+    "description": "Only the backups of earlier vault keys.",
+    "operationId": "delete_previous_backups_v1_vault_keys_me_backup_previous_delete",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Previous Backups V1 Vault Keys Me Backup Previous Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Previous Backups",
     "tags": [
      "vault"
     ]
@@ -91217,6 +91341,68 @@
      }
     },
     "summary": "Limits",
+    "tags": [
+     "vault"
+    ]
+   }
+  },
+  "/v1/vault/proofs/check": {
+   "post": {
+    "description": "Is the time stamp in a proof file the one in Agora's record? The content and its salt are never sent here.",
+    "operationId": "check_proof_v1_vault_proofs_check_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProofCheckIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Check Proof V1 Vault Proofs Check Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Check Proof",
     "tags": [
      "vault"
     ]

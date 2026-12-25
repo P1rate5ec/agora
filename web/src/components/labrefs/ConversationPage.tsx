@@ -53,10 +53,11 @@ function Conversation({ t, back, reload }: { t: Thread; back: { href: string; la
         {!asker && t.answers_editable && <AnswerForm t={t} onSaved={reload} />}
         {(t.free_text_open || t.messages.length > 0) && <Messages t={t} reload={reload} />}
         <div className="row">
-          {open && <ConfirmButton label="End the conversation" question={asker ? "End it? They cannot write to you any more." : "End it? The asker keeps what was passed on."} yesLabel="End it" onConfirm={() => end(false)} />}
-          {!asker && t.answers && <ConfirmButton label="Take back my answers" question="Delete everything you wrote here? The asker may have read it already." yesLabel="Take back" onConfirm={() => end(true)} />}
+          {open && <ConfirmButton label="End the conversation" question={asker ? "End it? They cannot write to you any more." : "End it? It is over for you at once. The asker keeps what was passed on, and sees the end one to three days later, so the moment does not point to you."} yesLabel="End it" onConfirm={() => end(false)} />}
+          {!asker && t.answers && <ConfirmButton label="Take back my answers" question="Take back everything you wrote here? It disappears for the asker one to three days from now, so the moment does not point to you. They may have read it already." yesLabel="Take back" onConfirm={() => end(true)} />}
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => setReporting(true)}>Report</button>
         </div>
+        {open && <p className="small muted">Blocking somebody does not end a conversation here, because that would show who is behind the name. To stop, end it.</p>}
         <Said err={act.err} />
       </div>
       <BottomSheet open={reporting} onClose={() => setReporting(false)} title="Report this conversation" description="Agora staff can then read it. They do not see who either of you is."><Report t={t} onDone={() => { setReporting(false); reload(); }} /></BottomSheet>

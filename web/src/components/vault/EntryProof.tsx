@@ -1,6 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
-import { vault, type VaultEntry } from "@/lib/api/vault";
+import { vault, type StampRecord, type VaultEntry } from "@/lib/api/vault";
 import { formatAbsolute } from "@/lib/format";
 import { decryptMeta, type Identity, unwrapKey } from "@/lib/vault/crypto";
 import { checkProof, makeProof, readMeta, type ProofResult } from "@/lib/vault/entries";
@@ -47,40 +47,51 @@ export function EntryProof({ entry, identity }: { entry: VaultEntry; identity: I
   );
 }
 
-/** Anyone can check content against a proof file; nothing leaves the browser. */
+type Checked = ProofResult & { record: StampRecord | null };
+
+/** What was really checked, and by whom. A file proves only that it belongs to the content: its date counts once Agora's
+ * record says the same. */
+function verdict({ content, stamp, ref, record }: Checked): { ok: boolean; text: string } {
+  if (!content) return { ok: false, text: "No match. This is not the content the proof was made for, or one of the files was changed." };
+  if (!stamp || !ref) return { ok: false, text: "The content matches, but the time record in the file is damaged or missing, so it proves no time." };
+  if (!record) return { ok: false, text: "The content belongs to this file, but its date is unverified: Agora's record could not be asked just now. Anyone can write a file like this with any date, so try again before you rely on it." };
+  if (!record.recorded) return { ok: false, text: "The content belongs to this file, but Agora's record does not have this time stamp. Do not rely on its date: the file was changed or made up." };
+  return { ok: true, text: `It matches, and Agora's record confirms the time: this content existed by ${formatAbsolute(record.at ?? ref.at)}. ${record.outside === "complete"
+    ? "The record also has a confirmation from a time service that Agora does not run." : "No outside time service has confirmed it yet, so the time rests on Agora's own record."}` };
+}
+
+/** Anyone can check content against a proof file. The files stay here; the stamp's number and hash are looked up. */
 export function ProofCheck() {
-  const [res, setRes] = useState<ProofResult | null>(null);
+  const [res, setRes] = useState<Checked | null>(null);
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   async function check(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const [proof, content] = [chosenFile(e.currentTarget, "proof"), chosenFile(e.currentTarget, "content")];
     setRes(null);
     setErr(null);
+    setBusy(true);
     try {
       if (!proof || !content) throw new Error("Choose both files");
-      setRes(await checkProof(await proof.text(), new Uint8Array(await content.arrayBuffer())));
+      const r = await checkProof(await proof.text(), new Uint8Array(await content.arrayBuffer()));
+      setRes({ ...r, record: r.content && r.ref ? await vault.checkProof(r.ref).catch(() => null) : null });
     } catch (x) {
       setErr(x instanceof Error ? x.message : "Could not check it");
+    } finally {
+      setBusy(false);
     }
   }
+  const said = res && verdict(res);
   return (
     <details className="card">
       <summary>Check a proof file</summary>
       <form className="stack" aria-label="Check a proof file" onSubmit={check} style={{ marginTop: 12 }}>
-        <p className="small muted">For a proof file you made, or one that someone gave you with the original content. Both files stay on your device.</p>
+        <p className="small muted">For a proof file you made, or one that someone gave you with the original content. Both files stay on your device; only the stamp&apos;s number and hash are looked up in Agora&apos;s record.</p>
         <div className="field"><label htmlFor="pc-proof">Proof file</label><input id="pc-proof" name="proof" type="file" accept="application/json,.json" /></div>
         <div className="field"><label htmlFor="pc-content">Original content</label><input id="pc-content" name="content" type="file" /></div>
         {err && <p role="alert" className="alert alert-error">{err}</p>}
-        {res && (
-          <p role="status" className={`alert ${res.content && res.stamp ? "" : "alert-error"}`}>
-            {!res.content ? "No match. This is not the content the proof was made for, or one of the files was changed."
-              : !res.stamp ? "The content matches, but the time record in the file is damaged or missing, so it proves no time."
-              : <>It matches. The file says this content existed by {formatAbsolute(res.at!)}. {res.outside
-                ? "It also carries a confirmation from an outside time service, which an expert can check with standard tools."
-                : "The time rests on Agora's own record; no outside time service has confirmed it."}</>}
-          </p>
-        )}
-        <div><button className="btn btn-sm">Check</button></div>
+        {said && <p role="status" className={`alert ${said.ok ? "" : "alert-error"}`}>{said.text}</p>}
+        <div><button className="btn btn-sm" disabled={busy}>{busy ? "Checking…" : "Check"}</button></div>
       </form>
     </details>
   );

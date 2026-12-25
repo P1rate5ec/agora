@@ -216,7 +216,9 @@ export interface WrappedIdentity {
 }
 
 /** For new exports (OWASP 2023 for PBKDF2-SHA256). The count is stored in each blob, so older 310,000 ones still open. */
-const KDF_ITERATIONS = 600_000;
+export const KDF_ITERATIONS = 600_000;
+/** For a passphrase that is being chosen. Older, shorter ones still open their key. */
+export const MIN_PASSPHRASE = 12;
 const KDF_MAX = 10_000_000; // a damaged or hostile key file must not freeze the page
 
 /** A key backup file as chosen by the member: throws a plain message for anything that is not one. */
@@ -235,7 +237,7 @@ async function passKey(passphrase: string, salt: Bytes, iterations: number): Pro
 }
 
 export async function exportIdentity(id: Identity, passphrase: string, iterations = KDF_ITERATIONS): Promise<WrappedIdentity> {
-  if (passphrase.length < 8) throw new Error("Use a passphrase of at least 8 characters");
+  if (passphrase.length < MIN_PASSPHRASE) throw new Error(`Use a passphrase of at least ${MIN_PASSPHRASE} characters`);
   const jwk = await subtle().exportKey("jwk", id.privateKey);
   const salt = randomBytes(16);
   const nonce = randomBytes(12);
@@ -276,6 +278,15 @@ export async function loadOldIdentities(userId: string): Promise<WrappedIdentity
   return (await getSecretJson<WrappedIdentity[]>(oldName(userId))) ?? [];
 }
 
+/** The same key under another passphrase or more rounds (`iterations` only in tests). */
+export async function rewrapIdentity(w: WrappedIdentity, oldPass: string, newPass: string, iterations?: number): Promise<WrappedIdentity> {
+  const jwkBytes = await gcmDecrypt(await passKey(oldPass, b64d(w.salt), w.iterations), b64d(w.nonce), b64d(w.ct), enc.encode("agora-vault/v1|identity"))
+    .catch(() => { throw new Error("Wrong passphrase"); });
+  const jwk = JSON.parse(new TextDecoder().decode(jwkBytes)) as JsonWebKey;
+  const privateKey = await subtle().importKey("jwk", { ...jwk, ext: true }, { name: "X25519" }, true, ["deriveBits"]);
+  return exportIdentity({ privateKey, publicKeyB64: w.public_key }, newPass, iterations);
+}
+
 /** Store the member's wrapped key. A different key already here is kept as an earlier key, never overwritten.
  * Returns an undo that puts back exactly what was there (used when the server refuses the new key). */
 export async function saveWrappedIdentity(userId: string, w: WrappedIdentity): Promise<() => Promise<void>> {
@@ -291,6 +302,11 @@ export async function saveWrappedIdentity(userId: string, w: WrappedIdentity): P
     else await deleteSecret(secretName(userId));
     await putSecretJson(oldName(userId), old);
   };
+}
+/** Keep a key the member had before beside the current one (EarlierKey.tsx opens entries with it). */
+export async function keepOldIdentity(userId: string, w: WrappedIdentity): Promise<void> {
+  const old = await loadOldIdentities(userId);
+  await putSecretJson(oldName(userId), [w, ...old.filter((x) => x.public_key !== w.public_key)]);
 }
 /** Remove this browser's copies of the member's keys (review R2: only on the member's explicit request or on account
  * deletion; a normal sign-out keeps them, as on the phone). The registered public key on the server is untouched. */

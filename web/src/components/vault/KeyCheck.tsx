@@ -20,7 +20,12 @@ export interface KeyState {
  * Safety number and verification for one contact's vault key. The number is computed here from my key and the
  * key the server returned; the contact sees the same number on their device. Compare it by call or in person.
  */
-export function KeyCheck({ userId, name, myPublicKey, onState }: { userId: string; name: string; myPublicKey: string; onState: (s: KeyState | null) => void }) {
+export function KeyCheck({ userId, name, myPublicKey, onState, purpose = "share" }: {
+  userId: string; name: string; myPublicKey: string; onState: (s: KeyState | null) => void;
+  /** "recovery": choosing a trusted contact, who gets a piece of the recovery key instead of an entry. */
+  purpose?: "share" | "recovery";
+}) {
+  const go = purpose === "share" ? "share" : "choose them";
   const [tick, setTick] = useState(0);
   const key = `${userId}:${tick}`;
   const [res, setRes] = useState<{ key: string; info?: KeyFingerprint; err?: string } | null>(null);
@@ -40,7 +45,7 @@ export function KeyCheck({ userId, name, myPublicKey, onState }: { userId: strin
       })
       .catch((e: unknown) => {
         if (!live) return;
-        setRes({ key, err: e instanceof ApiError && e.status === 404 ? `${name} has not set up their vault yet. Ask them to open the Idea Vault once, then share again.`
+        setRes({ key, err: e instanceof ApiError && e.status === 404 ? `${name} has not set up their vault yet. Ask them to open the Idea Vault once, then ${purpose === "share" ? "share again" : "come back, or choose someone else"}.`
           : `${name}'s key could not be loaded. Try again in a moment.` });
         onState(null);
       });
@@ -68,26 +73,26 @@ export function KeyCheck({ userId, name, myPublicKey, onState }: { userId: strin
   return (
     <div className="stack" style={{ gap: 6 }} role="group" aria-label={`${name}'s vault key`}>
       {info.fingerprint && info.fingerprint !== local && (
-        <p role="alert" className="alert alert-error">The key Agora sent for {name} does not match its reported fingerprint. Do not share; tell support.</p>
+        <p role="alert" className="alert alert-error">The key Agora sent for {name} does not match its reported fingerprint. Do not {go}; tell support.</p>
       )}
       {changed && (
         <p role="alert" className="alert alert-error">
-          <strong>{name}&apos;s vault key changed since you checked it.</strong> Before you share, call them or meet and compare the safety number below.
-          If they did not change their key, do not share.
+          <strong>{name}&apos;s vault key changed since you checked it.</strong> Before you {go}, call them or meet and compare the safety number below.
+          If they did not change their key, do not {go}.
         </p>
       )}
       {!changed && info.recently_changed && (
-        <p role="alert" className="alert alert-warning">{name} changed their vault key {info.changed_at ? `on ${formatDay(info.changed_at)}` : "recently"}. Compare the safety number with them before sharing.</p>
+        <p role="alert" className="alert alert-warning">{name} changed their vault key {info.changed_at ? `on ${formatDay(info.changed_at)}` : "recently"}. Compare the safety number with them first.</p>
       )}
       {verified ? <p className="small">You checked {name}&apos;s key{info.verified_at ? ` on ${formatDay(info.verified_at)}` : ""}, and it has not changed.</p>
         : !changed && !info.recently_changed && (
-          <p className="small muted">You have not checked {name}&apos;s key. For anything sensitive, compare the safety number first: it shows that nobody, not even Agora, put another key in between.</p>
+          <p className="small muted">You have not checked {name}&apos;s key. {purpose === "share" ? "For anything sensitive, compare" : "Compare"} the safety number first: it shows that nobody, not even Agora, put another key in between.</p>
         )}
       <details open={open || changed || !!info.recently_changed} onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary className="small">Safety number with {name}</summary>
         <div className="stack small" style={{ marginTop: 8 }}>
           <p><code aria-label="Safety number" style={{ fontSize: "1.1em", overflowWrap: "anywhere" }}>{safetyNumber(myPublicKey, info.public_key)}</code></p>
-          <p className="muted">Call {name} or meet them, and read it to each other. {name} sees the same number when choosing you under Share. If the numbers differ, do not share. Do not
+          <p className="muted">Call {name} or meet them, and read it to each other. {name} sees the same number when choosing you under Share. If the numbers differ, do not {go}. Do not
             send the number by message.</p>
           {!verified && <div><button type="button" className="btn btn-sm" onClick={() => void markVerified()}>We compared it and it matches</button></div>}
         </div>

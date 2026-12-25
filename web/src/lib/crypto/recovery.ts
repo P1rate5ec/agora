@@ -5,6 +5,7 @@
  */
 import { getCryptoKey, getSecretJson, putCryptoKey, putSecretJson, deleteCryptoKey, deleteSecret } from "@/lib/keystore/keystore";
 import { b64d, b64e, importIdentityRaw, randomBytes, unwrapKey, wrapKey, type Envelope, type Identity, type WrappedIdentity } from "@/lib/vault/crypto";
+import { fingerprint } from "@/lib/vault/fingerprint";
 import { combine, split } from "./shamir";
 
 type Bytes = Uint8Array<ArrayBuffer>;
@@ -134,13 +135,13 @@ export async function identityFromBundle(bundle: RecoveryBundle): Promise<Identi
 
 export interface SharePayload { v: 1; owner_id: string; x: number; t: number; y: string; key_check: string }
 
-export async function makeShareEnvelopes(key: Uint8Array, ownerId: string, t: number, contacts: { id: string; publicKeyB64: string }[]): Promise<{ contact_id: string; envelope: Envelope }[]> {
+export async function makeShareEnvelopes(key: Uint8Array, ownerId: string, t: number, contacts: { id: string; publicKeyB64: string }[]): Promise<{ contact_id: string; envelope: Envelope; recipient_fingerprint: string }[]> {
   const check = await keyCheck(key);
   const shares = split(key, contacts.length, t);
   return Promise.all(contacts.map(async (c, i) => {
     const s = shares[i]!;
     const payload: SharePayload = { v: 1, owner_id: ownerId, x: s[0]!, t, y: b64e(s.subarray(1)), key_check: check };
-    return { contact_id: c.id, envelope: await wrapKey(enc.encode(JSON.stringify(payload)), c.publicKeyB64) };
+    return { contact_id: c.id, envelope: await wrapKey(enc.encode(JSON.stringify(payload)), c.publicKeyB64), recipient_fingerprint: fingerprint(c.publicKeyB64) };
   }));
 }
 
@@ -193,12 +194,15 @@ export async function safetyCode(tempPublicKeyB64: string): Promise<string> {
 
 const tempName = (userId: string) => `vault/recovery-temp/${userId}`;
 
-export async function newTempIdentity(userId: string): Promise<Identity> {
+export async function newTempIdentity(): Promise<Identity> {
   const kp = (await subtle().generateKey({ name: "X25519" }, false, ["deriveBits"])) as CryptoKeyPair;
-  const id = { privateKey: kp.privateKey, publicKeyB64: b64e(new Uint8Array(await subtle().exportKey("raw", kp.publicKey))) };
+  return { privateKey: kp.privateKey, publicKeyB64: b64e(new Uint8Array(await subtle().exportKey("raw", kp.publicKey))) };
+}
+/** Replaces the one kept here, so only once the request it belongs to exists: the pieces for an open request can be
+ * opened with nothing else. */
+export async function saveTempIdentity(userId: string, id: Identity): Promise<void> {
   await putCryptoKey(tempName(userId), id.privateKey);
   await putSecretJson(tempName(userId), { public_key: id.publicKeyB64 });
-  return id;
 }
 export async function loadTempIdentity(userId: string): Promise<Identity | null> {
   const privateKey = await getCryptoKey(tempName(userId));

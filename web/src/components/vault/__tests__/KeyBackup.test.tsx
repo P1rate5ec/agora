@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { mockHandle, resetMock } from "@/lib/api/mock/router";
@@ -91,7 +91,10 @@ describe("Vault recovery settings", () => {
 
     for (const name of ["Contact 0", "Contact 1", "Contact 2"]) await user.click(await screen.findByLabelText(name));
     expect(screen.getByLabelText("How many must approve")).toHaveValue("2");
-    await user.click(screen.getByRole("button", { name: "Save trusted contacts" }));
+    const give = screen.getByRole("button", { name: "Save trusted contacts" });
+    await waitFor(() => expect(give).toBeEnabled()); // every key was looked at
+    expect(screen.getAllByLabelText("Safety number")).toHaveLength(3);
+    await user.click(give);
     expect(await screen.findByText(/Any 2 of these 3 people/)).toBeInTheDocument();
 
     // Nothing the browser sent contains the recovery key (any form) or the identity private key.
@@ -131,7 +134,8 @@ describe("Vault recovery settings", () => {
     vaultMock("PUT", "/vault/keys/me", { public_key: old.publicKeyB64 }, "u_ada");
     for (const boundTo of ["u_ada", "signin-id-1"]) {
       await forgetWrappedIdentity("signin-id-1");
-      vaultBackupMock("PUT", "/vault/keys/me/backup", await encryptBackup(key, boundTo, bundle), "u_ada");
+      const last = (vaultBackupMock("GET", "/vault/keys/me/backup", undefined, "u_ada").out as { key_check?: string } | undefined)?.key_check;
+      vaultBackupMock("PUT", "/vault/keys/me/backup", { ...(await encryptBackup(key, boundTo, bundle)), expected_key_check: last }, "u_ada");
       const user = userEvent.setup();
       const view = renderSection();
       await user.click(await screen.findByText("Restore with my recovery key"));
@@ -159,7 +163,7 @@ describe("Vault recovery settings", () => {
     const user = userEvent.setup();
     renderSection();
     await user.click(await screen.findByText("Restore with help from my trusted contacts"));
-    await user.click(screen.getByRole("button", { name: "Ask my trusted contacts" }));
+    await user.click(await screen.findByRole("button", { name: "Ask my trusted contacts" }));
     await user.click(screen.getByRole("button", { name: "Start" }));
     const code = (await screen.findByTestId("safety-code")).textContent!;
     const req = vaultBackupMock("GET", "/vault/recovery/requests/mine", undefined, "u_ada").out as { id: string; temp_public_key: string };
