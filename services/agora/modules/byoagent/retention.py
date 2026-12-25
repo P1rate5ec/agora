@@ -96,4 +96,6 @@ def erase_owner(db: Session, owner_id: str) -> None:
         if (u := db.get(User, a.user_id)) is not None:
             u.display_name = ERASED_NAME
     db.flush()
-    db.expire_all()
+    for row in list(db.identity_map.values()):  # only this module's rows: other modules may be mid-erasure
+        if type(row).__module__.startswith("agora.modules.byoagent."):
+            db.expire(row)

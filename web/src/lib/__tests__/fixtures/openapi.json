@@ -215,6 +215,7 @@
    "AgreeIn": {
     "properties": {
      "terms_sha256": {
+      "maxLength": 64,
       "pattern": "^[0-9a-fA-F]{64}$",
       "title": "Terms Sha256",
       "type": "string"
@@ -999,6 +1000,7 @@
      "daily_tokens": {
       "anyOf": [
        {
+        "maximum": 2000000000.0,
         "minimum": 0.0,
         "type": "integer"
        },
@@ -1011,6 +1013,7 @@
      "daily_usd": {
       "anyOf": [
        {
+        "maximum": 100000.0,
         "minimum": 0.0,
         "type": "number"
        },
@@ -1023,6 +1026,7 @@
      "monthly_tokens": {
       "anyOf": [
        {
+        "maximum": 2000000000.0,
         "minimum": 0.0,
         "type": "integer"
        },
@@ -1035,6 +1039,7 @@
      "monthly_usd": {
       "anyOf": [
        {
+        "maximum": 100000.0,
         "minimum": 0.0,
         "type": "number"
        },
@@ -3416,6 +3421,7 @@
      },
      "weights_sha256": {
       "default": "",
+      "maxLength": 64,
       "pattern": "^([0-9a-fA-F]{64})?$",
       "title": "Weights Sha256",
       "type": "string"
@@ -5421,6 +5427,28 @@
     "title": "PolicyIn",
     "type": "object"
    },
+   "PostingIn": {
+    "properties": {
+     "after_reading": {
+      "enum": [
+       "ask",
+       "direct"
+      ],
+      "title": "After Reading",
+      "type": "string"
+     },
+     "understood": {
+      "default": false,
+      "title": "Understood",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "after_reading"
+    ],
+    "title": "PostingIn",
+    "type": "object"
+   },
    "PreferencesIn": {
     "properties": {
      "home_default": {
@@ -6876,6 +6904,7 @@
      "sha256": {
       "anyOf": [
        {
+        "maxLength": 64,
         "pattern": "^[0-9a-fA-F]{64}$",
         "type": "string"
        },
@@ -9982,6 +10011,7 @@
       "type": "string"
      },
      "weights_sha256": {
+      "maxLength": 64,
       "pattern": "^[0-9a-fA-F]{64}$",
       "title": "Weights Sha256",
       "type": "string"
@@ -17434,7 +17464,7 @@
   },
   "/v1/agents/budgets/{scope_type}/{scope_id}": {
    "get": {
-    "description": "Admin: the AI limits of one member, group or the whole system, and what was used today and this month.",
+    "description": "Admin: the AI limits of one member, one group, Agora's own jobs (\"system/system\") or everything together\n(\"global/all\"), and what was used today and this month.",
     "operationId": "read_budget_v1_agents_budgets__scope_type___scope_id__get",
     "parameters": [
      {
@@ -17445,7 +17475,8 @@
        "enum": [
         "owner",
         "group",
-        "system"
+        "system",
+        "global"
        ],
        "title": "Scope Type",
        "type": "string"
@@ -17513,7 +17544,8 @@
        "enum": [
         "owner",
         "group",
-        "system"
+        "system",
+        "global"
        ],
        "title": "Scope Type",
        "type": "string"
@@ -17763,6 +17795,150 @@
      }
     },
     "summary": "Set Assistant",
+    "tags": [
+     "agents"
+    ]
+   }
+  },
+  "/v1/agents/memory": {
+   "delete": {
+    "operationId": "clear_memory_v1_agents_memory_delete",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Clear Memory",
+    "tags": [
+     "agents"
+    ]
+   },
+   "get": {
+    "description": "What group assistants remember of my own questions to them, by group.",
+    "operationId": "my_memory_v1_agents_memory_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Memory",
+    "tags": [
+     "agents"
+    ]
+   }
+  },
+  "/v1/agents/memory/{memory_id}": {
+   "delete": {
+    "operationId": "clear_one_memory_v1_agents_memory__memory_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "memory_id",
+      "required": true,
+      "schema": {
+       "title": "Memory Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Clear One Memory",
     "tags": [
      "agents"
     ]
@@ -25790,6 +25966,77 @@
     ]
    }
   },
+  "/v1/byoagent/agents/{agent_id}/posting": {
+   "put": {
+    "description": "What happens when this AI wants to post within an hour of reading text by other members: I approve it, or it goes out.",
+    "operationId": "set_posting_v1_byoagent_agents__agent_id__posting_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "agent_id",
+      "required": true,
+      "schema": {
+       "title": "Agent Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PostingIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Set Posting V1 Byoagent Agents  Agent Id  Posting Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Posting",
+    "tags": [
+     "byoagent"
+    ]
+   }
+  },
   "/v1/byoagent/agents/{agent_id}/tokens": {
    "get": {
     "operationId": "list_tokens_v1_byoagent_agents__agent_id__tokens_get",
@@ -25993,7 +26240,7 @@
   },
   "/v1/byoagent/approvals/{approval_id}/{decision}": {
    "post": {
-    "description": "Third-pass audit N5: the owner must have passed the age check. Every approval action (post, connect request,\nquestion, answer, Home post) is member tier; none is a paid action, so 18+ is not needed.",
+    "description": "Third-pass audit N5: the owner must have passed the age check. Spending money needs an adult (18+), as on the agents\nroute: both lists show the same drafts.",
     "operationId": "decide_v1_byoagent_approvals__approval_id___decision__post",
     "parameters": [
      {
@@ -27005,6 +27252,57 @@
      }
     },
     "summary": "Token",
+    "tags": [
+     "byoagent"
+    ]
+   }
+  },
+  "/v1/byoagent/posting-warning": {
+   "get": {
+    "operationId": "posting_warning_v1_byoagent_posting_warning_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Posting Warning V1 Byoagent Posting Warning Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Posting Warning",
     "tags": [
      "byoagent"
     ]
@@ -38996,6 +39294,99 @@
      }
     },
     "summary": "Record Eval",
+    "tags": [
+     "ftlabs"
+    ]
+   }
+  },
+  "/v1/ftlabs/engagements/{eid}/evals/{link_id}/{answer}": {
+   "post": {
+    "description": "The other side (group or lab) says whether the linked exam run really tested this model.",
+    "operationId": "answer_eval_v1_ftlabs_engagements__eid__evals__link_id___answer__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "eid",
+      "required": true,
+      "schema": {
+       "title": "Eid",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "link_id",
+      "required": true,
+      "schema": {
+       "title": "Link Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "answer",
+      "required": true,
+      "schema": {
+       "enum": [
+        "confirm",
+        "refuse"
+       ],
+       "title": "Answer",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__ftlabs__router__NoteIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Answer Eval V1 Ftlabs Engagements  Eid  Evals  Link Id   Answer  Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Answer Eval",
     "tags": [
      "ftlabs"
     ]

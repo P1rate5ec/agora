@@ -71,7 +71,7 @@ class ScopeIn(BaseModel):
 
 
 class AgreeIn(BaseModel):
-    terms_sha256: str = Field(pattern=SHA)
+    terms_sha256: str = Field(pattern=SHA, max_length=64)
 
 
 class NoteIn(BaseModel):
@@ -83,7 +83,7 @@ class SourceIn(BaseModel):
     licence: str = Field(max_length=CODE)
     licence_note: str = Field("", max_length=1000)
     consent_basis: str = Field(max_length=TEXT)
-    sha256: str | None = Field(default=None, pattern=SHA)
+    sha256: str | None = Field(default=None, pattern=SHA, max_length=64)
 
 
 class ConfirmIn(BaseModel):
@@ -106,12 +106,12 @@ class EvalIn(BaseModel):
 
 class AcceptIn(BaseModel):
     job_id: str = Field(max_length=ID)
-    weights_sha256: str = Field(pattern=SHA)
+    weights_sha256: str = Field(pattern=SHA, max_length=64)
     note: str = Field("", max_length=2000)
 
 
 class HandoverIn(BaseModel):
-    weights_sha256: str = Field("", pattern=r"^([0-9a-fA-F]{64})?$")
+    weights_sha256: str = Field("", pattern=r"^([0-9a-fA-F]{64})?$", max_length=64)
     note: str = Field("", max_length=2000)
 
 

@@ -83,7 +83,9 @@ def erase_user(db: Session, user_id: str) -> None:
     db.execute(update(AuditLog).where(AuditLog.owner_id == user_id).values(owner_id=None))
     db.execute(update(AuditLog).where(AuditLog.actor_id == user_id).values(actor_id=None))
     db.flush()
-    db.expire_all()
+    for row in list(db.identity_map.values()):  # only this module's rows: other modules may be mid-erasure
+        if type(row).__module__.startswith("agora.modules.agents."):
+            db.expire(row)
 
 
 def purge_expired(db: Session, now: datetime | None = None) -> dict[str, int]:

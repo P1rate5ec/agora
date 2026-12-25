@@ -1,14 +1,14 @@
 """ftlabs: an exam result linked to a model is confirmed by the other side
 
 Revision ID: b4e8a1d6c3f9
-Revises: c7a3d9e1f4b6
+Revises: d1f4b8c2a6e9
 Create Date: 2026-12-25 22:00:00
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "b4e8a1d6c3f9"
-down_revision = "c7a3d9e1f4b6"
+down_revision = "d1f4b8c2a6e9"
 branch_labels = None
 depends_on = None
 

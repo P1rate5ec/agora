@@ -15,9 +15,9 @@ def test_retention_jobs_of_off_modules_run(launch, db):
     from agora.modules.securemsg.models import SecuremsgDelivery
 
     past, later = datetime.now(UTC) - timedelta(days=1), datetime.now(UTC) + timedelta(days=5)
-    for when in (past, later):
+    for n, when in enumerate((past, later)):
         db.add(SecuremsgDelivery(message_id="m", recipient_user_id="u", recipient_device_id="d", expires_at=when))
-        c = Conversation(request_id="r", requester_id="a", adviser_id="b", requester_pid="p1", adviser_pid="p2",
+        c = Conversation(request_id=f"r{n}", requester_id="a", adviser_id="b", requester_pid="p1", adviser_pid="p2",
                          month="2026-01", expires_at=when)
         db.add(c)
         db.flush()

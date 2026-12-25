@@ -6,11 +6,12 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human, require_member_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.savedroute import SavedRoute
 from agora.fieldlimits import CODE, ID, LINE, Name
+from agora.modules.staffaudit.api import staff_human
 
 from . import access, deliveries, dm, registry, views
 from . import service as svc
@@ -87,22 +88,22 @@ def my_dms(p: Principal = Depends(require_human), db: Session = Depends(get_db))
 
 # ---- staff
 @router.get("/review")
-def review_queue(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)):
+def review_queue(p: Principal = Depends(staff_human), db: Session = Depends(get_db)):
     return [views.staff_view(db, b) for b in registry.review_list(db)]
 
 
 @router.post("/{bot_id}/review")
-def review(bot_id: str, body: ReviewIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)):
+def review(bot_id: str, body: ReviewIn, p: Principal = Depends(staff_human), db: Session = Depends(get_db)):
     return views.staff_view(db, registry.review(db, bot_id, body.decision, body.note, p.user_id))
 
 
 @router.post("/{bot_id}/suspend")
-def suspend(bot_id: str, body: SuspendIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)):
+def suspend(bot_id: str, body: SuspendIn, p: Principal = Depends(staff_human), db: Session = Depends(get_db)):
     return views.staff_view(db, registry.suspend(db, bot_id, body.reason, p.user_id))
 
 
 @router.post("/{bot_id}/unsuspend")
-def unsuspend(bot_id: str, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)):
+def unsuspend(bot_id: str, p: Principal = Depends(staff_human), db: Session = Depends(get_db)):
     return views.staff_view(db, registry.unsuspend(db, bot_id, p.user_id))
 
 

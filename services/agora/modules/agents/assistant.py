@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from agora.core import groups as core_groups
 from agora.core import sideeffects
-from agora.core.errors import BadRequest, Forbidden, NotFound
+from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import Group, User
 
@@ -61,7 +61,7 @@ def set_assistant(db: Session, group_id: str, actor_id: str, enabled: bool) -> d
         if group.ai_policy == "humans_only":
             raise Forbidden("this group is humans-only; AI agents cannot be installed")
         if group.status != "open":
-            raise Forbidden("this group is archived")
+            raise Conflict("this group is archived")
         if agent is None:
             agent = rt.create_agent(db, "group_assistant", "Group Assistant", owner_user_id=None, group_id=group_id)
         elif not agent.bot_email:
