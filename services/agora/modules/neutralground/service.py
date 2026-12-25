@@ -28,6 +28,7 @@ from .common import (
     lock_session,
     notify_admins,
     require_human_user,
+    room_link,
     seal_record,
     side_of,
     sides,
@@ -90,7 +91,8 @@ def open_session(db: Session, group_a_id: str, group_b_id: str, opened_by: str, 
                                                   "group_b_id": group_b_id or None})
     title = "A group proposes a Neutral Ground session"
     if invite_user_id:
-        notify(db, invite_user_id, "neutralground.proposed", title, "", {"session_id": s.id})
+        notify(db, invite_user_id, "neutralground.proposed", title, "",
+               {"session_id": s.id, **room_link(s.id)})
     else:
         from agora.modules.moderation import api as mod_api
 

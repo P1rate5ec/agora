@@ -184,8 +184,13 @@ def admin_ids(db: Session, group_id: str) -> list[str]:
         User.is_agent.is_(False), User.status == "active")).scalars())
 
 
+def room_link(session_id: str) -> dict:
+    return {"link": f"/neutral-ground?room={session_id}"}
+
+
 def notify_admins(db: Session, group_ids: list[str], kind: str, title: str, data: dict,
                   skip: set[str] | None = None) -> None:
     """No names in the text: a notification may show on a locked phone."""
+    data = {**data, **room_link(data["session_id"])}
     for uid in sorted({u for g in group_ids for u in admin_ids(db, g)} - (skip or set())):
         notify(db, uid, kind, title, "", data)
