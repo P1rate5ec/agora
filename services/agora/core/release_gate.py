@@ -6,6 +6,9 @@
    (not even that the feature exists or which cohort would open it), clients already treat 404 as "absent", and a
    403 would invite retries with other credentials. The middleware runs before validation, so malformed bodies
    get the same 404. Clients learn what they may use from `GET /v1/features`, never by probing.
+   A cohort module (labs/alpha/beta) may have callers that are not signed-in members: `OPEN_ROUTES` pass (the
+   module checks them itself) and on `AGENT_ROUTES` the cohort is checked for the OWNER of the presented agent token.
+   While the module is `off` they are 404 like everything else.
 2. `guard_api(module)`: the public functions of an `off` module's `api.py` raise `FeatureUnavailable`
    (403, `{"code": "feature_unavailable", "feature": m}`) when another module calls them. The calling feature is
    already known to the caller, so naming the missing dependency is safe and lets the UI explain it. Export,
@@ -20,6 +23,7 @@ import importlib
 import inspect
 import json
 import logging
+import re
 from typing import Any
 
 from fastapi import HTTPException
@@ -45,6 +49,28 @@ def module_for_path(path: str) -> str | None:
         return None
     seg = path[idx + 4:].split("/", 1)[0]
     return seg if seg in release.state().modules else None
+
+
+# Cohort channels only (point 1 of the module docstring). method -> path, matched from "/v1/" on.
+# byoagent: an AI app finds Agora's sign-in (discovery, registration, authorize, token, revoke) before any member is
+# known; consent itself (oauth/requests/...) is an ordinary member route and stays cohort-gated.
+OPEN_ROUTES: dict[str, dict[str, re.Pattern[str]]] = {
+    "byoagent": {
+        "GET": re.compile(r"/v1/byoagent/(mcp|a2a/[^/]+/agent-card\.json|oauth/(protected-resource|metadata|authorize"
+                          r"|\.well-known/(oauth-authorization-server|openid-configuration))"
+                          r"|\.well-known/oauth-protected-resource(/mcp)?)"),
+        "POST": re.compile(r"/v1/byoagent/oauth/(register|token|revoke)"),
+    },
+}
+AGENT_ROUTES: dict[str, dict[str, re.Pattern[str]]] = {
+    "byoagent": {"POST": re.compile(r"/v1/byoagent/(mcp|a2a/[^/]+)")},
+}
+
+
+def _listed(routes: dict[str, dict[str, re.Pattern[str]]], module: str, scope: dict[str, Any]) -> bool:
+    rx = routes.get(module, {}).get(scope.get("method", ""))
+    path = scope.get("path", "")
+    return rx is not None and rx.fullmatch(path[path.find("/v1/"):]) is not None
 
 
 RATE_LIMITED = object()  # _principal_for: the caller is over the per-member rate limit
@@ -92,11 +118,39 @@ def _principal_for(scope: dict[str, Any]) -> Any | None:
     return principal
 
 
+def _agent_may_use(module: str, scope: dict[str, Any]) -> bool:
+    """A cohort module's agent route: is the owner of the presented agent token in the cohort? A request without a
+    valid agent token goes on to the route, whose 401 tells an AI app where to sign in. The owner's realm roles are
+    not known here, so the cohort is the id lists (manifest, AGORA_RELEASE_COHORT_*, AGORA_FEATURE_COHORT_*) and
+    `is_admin`. Any failure denies."""
+    from .auth import Principal
+    from .db import get_db
+    from .models import User
+
+    app = scope.get("app")
+    gen = getattr(app, "dependency_overrides", {}).get(get_db, get_db)()
+    try:
+        db = next(gen)
+        agent = importlib.import_module(f"agora.modules.{module}.api").authenticate_agent_token(db, _bearer(scope))
+        if agent is None:
+            return True
+        owner = db.get(User, agent.owner_id)
+        return owner is not None and release.may_use(
+            module, Principal(user_id=owner.id, roles={"admin"} if owner.is_admin else set(), is_agent=False))
+    except Exception:
+        log.exception("release gate: could not check an agent token")
+        return False
+    finally:
+        gen.close()  # nothing to keep: the route authenticates (and records the use) itself
+
+
 class ReleaseGateMiddleware:
     def __init__(self, app: Any):
         self.app = app
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        from starlette.concurrency import run_in_threadpool
+
         if scope.get("type") not in ("http", "websocket"):
             await self.app(scope, receive, send)
             return
@@ -105,9 +159,13 @@ class ReleaseGateMiddleware:
             await self.app(scope, receive, send)
             return
         allowed = False
-        if release.channel(module) != "off":
-            from starlette.concurrency import run_in_threadpool
-
+        if release.channel(module) == "off":
+            pass
+        elif _listed(OPEN_ROUTES, module, scope):
+            allowed = True
+        elif _listed(AGENT_ROUTES, module, scope):
+            allowed = await run_in_threadpool(_agent_may_use, module, scope)
+        else:
             principal = await run_in_threadpool(_principal_for, scope)
             if principal is RATE_LIMITED:
                 await _too_many(scope, send)
@@ -117,8 +175,6 @@ class ReleaseGateMiddleware:
             await self.app(scope, receive, send)
             return
         if _bearer(scope):  # a decoy credential tried on a switched-off feature still trips the alarm
-            from starlette.concurrency import run_in_threadpool
-
             await run_in_threadpool(_tripwire, scope)
         await _deny(scope, send)
 
