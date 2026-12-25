@@ -27,10 +27,12 @@ abstract final class Feature {
   static const payments = 'payments';
   static const escrow = 'escrow';
   static const lookThenPay = 'lookthenpay', ideaMarket = 'ideamarket';
+  static const tickles = 'tickles', settleit = 'settleit', surveys = 'surveys', business = 'business';
 
   /// Tiles in the Tools screen; the Tools button is hidden when none is enabled.
   static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, vault,
-    workspaces, payments, escrow, lookThenPay, ideaMarket, 'seal', 'ipregistry', 'cleantitle', 'ledger'};
+    workspaces, payments, escrow, lookThenPay, ideaMarket, 'seal', 'ipregistry', 'cleantitle', 'ledger',
+    tickles, settleit, surveys, business};
 }
 
 /// Release-state label for a module's channel (Kimi V1 plan Phase 2 item 10): none for core and ga.

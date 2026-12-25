@@ -1,7 +1,7 @@
 """tickles: reported items for the staff queue; settleit: reports and take-down of published records
 
 Revision ID: a4e7c2d91f36
-Revises: d5a7c3e91b42
+Revises: e6b8d4fa2c53
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision = "a4e7c2d91f36"
-down_revision = "d5a7c3e91b42"
+down_revision = "e6b8d4fa2c53"
 branch_labels = None
 depends_on = None
 

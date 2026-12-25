@@ -10,6 +10,7 @@ import '../screens/requests.dart' show openJitsi;
 import '../ip/ip.dart' show ipTiles;
 import '../screens/profile.dart';
 import '../services.dart';
+import '../social/hub.dart';
 import '../widgets/loader.dart';
 import 'features_client.dart';
 import 'launch_features.dart';
@@ -62,6 +63,7 @@ class FeaturesHub extends StatelessWidget {
           const ListTile(leading: AgoraGlyph('place'), title: Text('Workspaces'),
             subtitle: Text('Opened and managed on the Agora website.')),
         ...ipTiles(context, on),
+        ...socialTiles(on, tile),
       ];
       return Scaffold(
         appBar: AppBar(title: const Text('Tools')),
