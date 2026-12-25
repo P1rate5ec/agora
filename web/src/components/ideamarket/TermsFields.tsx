@@ -1,6 +1,8 @@
 "use client";
 import { useState } from "react";
 import { TERM_LIMITS, type IdeaTerms } from "@/lib/api/ideamarket";
+import { isEnabled } from "@/lib/release";
+import { useFeatures } from "@/lib/useFeatures";
 import { amountText, money, MoneyField, parseMoney } from "@/components/deals/parts";
 
 /** Terms as typed. `read` turns them into terms, or says what is wrong. */
@@ -53,6 +55,7 @@ export function useTerms(t?: IdeaTerms | null) {
 }
 
 export function TermsFields({ draft: d, set, idp = "tm" }: { draft: TermsDraft; set: (p: Partial<TermsDraft>) => void; idp?: string }) {
+  const deals = isEnabled(useFeatures().data, "escrow");
   return (
     <div className="stack">
       <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -73,7 +76,7 @@ export function TermsFields({ draft: d, set, idp = "tm" }: { draft: TermsDraft; 
         <div className="field"><label htmlFor={`${idp}-share`}>Originator&apos;s share of the credit, in %</label><input id={`${idp}-share`} inputMode="numeric" value={d.share} onChange={(e) => set({ share: e.target.value })} />
           <span className="hint">When everyone&apos;s credit for the result adds up to 100.</span></div>)}
       <MoneyField id={`${idp}-amount`} label="One-off payment from the builder (optional)" value={d.amount} onChange={(amount) => set({ amount })} currency={d.currency} onCurrency={(currency) => set({ currency })}
-        currencies={TERM_LIMITS.currencies} hint="Paid once through a Deal Card after both have signed. Leave it empty for none." />
+        currencies={TERM_LIMITS.currencies} hint={deals ? "Paid once through a Deal Card after both have signed. Leave it empty for none." : "Payments are not open on Agora yet. What you agree here can be paid later. Leave it empty for none."} />
       <div className="field"><label htmlFor={`${idp}-note`}>Anything else you agree (optional)</label><textarea id={`${idp}-note`} rows={2} maxLength={500} value={d.note} onChange={(e) => set({ note: e.target.value })} />
         <span className="hint">Both sides read this before signing, so do not describe the sealed idea here. Equity and shares are not possible.</span></div>
     </div>

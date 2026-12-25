@@ -52,7 +52,7 @@
   "outsidetesters": {"channel": "off", "disposition": "Postpone/legal-payment-compute gate", "providers": ["outsidetesters"], "requires": ["neutralground", "seal"]},
   "overmyshoulder": {"channel": "off", "disposition": "Later contextual differentiator"},
   "paperrooms": {"channel": "off", "disposition": "R4 gated differentiator"},
-  "passport": {"channel": "off", "disposition": "AI labs/supporting feature"},
+  "passport": {"channel": "off", "disposition": "AI labs/supporting feature", "requires": ["byoagent"]},
   "payments": {"channel": "off", "disposition": "Disabled/payment-security gate", "money": true, "providers": ["payments_card", "payments_crypto"]},
   "pilotmatch": {"channel": "off", "disposition": "Later network experiment"},
   "proam": {"channel": "off", "disposition": "Postpone/safety-operations gate"},

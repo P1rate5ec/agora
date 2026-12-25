@@ -1,6 +1,6 @@
 // Favor Loops live walk: three members whose offers and needs close a circle, the nightly search, accept by all,
 // notes, every part confirmed, thank-yous in Assists; then a decline and a step-out. See lib.mjs for env.
-import { PHONE, RUN, fits, start } from "./lib.mjs";
+import { PHONE, RUN, fits, isOn, start } from "./lib.mjs";
 
 const { member, step, finish } = await start("favor-loops");
 const SHOTS = process.env.AGORA_LIVE_WEB_SHOTS;
@@ -113,7 +113,7 @@ await step("each receiver confirms their part; the loop finishes", async () => {
   await c.getByText("Finished", { exact: true }).waitFor();
   await shot(ada, "4-finished");
 });
-await step("the thank-yous arrive in Assists and the link leads there", async () => {
+if (isOn("assists")) await step("the thank-yous arrive in Assists and the link leads there", async () => {
   const c = await open(ada, 1);
   if (await c.getByText("Your thank-you was sent").count()) {
     await c.getByRole("link", { name: "See your thank-yous" }).click();

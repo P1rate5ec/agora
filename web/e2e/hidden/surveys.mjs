@@ -1,6 +1,6 @@
 // surveys: a free group poll whose totals stay closed below three answers, one with three answers, an Agora-wide survey
 // paid from the wallet with its results threshold, withdrawing, a sponsored one that staff refuses and refunds.
-import { check, choose, confirm, download, expectStatus, fits, helper, must, open, outsiderSees, press, sees, settle, step, tab, text } from "./lib.mjs";
+import { check, choose, confirm, download, expectStatus, fits, helper, isOn, must, open, outsiderSees, press, sees, settle, step, tab, text } from "./lib.mjs";
 
 const POLL = "Where shall we dig next", STUDY = "How labs share soil samples";
 
@@ -77,6 +77,22 @@ export default async function surveys(w) {
   });
   await step("surveys: an outsider sees no group poll", () =>
     outsiderSees(oskar, ["/surveys", `/surveys/${st.poll}`, `/surveys/${st.poll}/take`, `/surveys/${st.small}/take`], [POLL, "Which day suits the lab", "North field"], [st.poll, st.small]));
+  if (!isOn("payments")) {
+    await step("surveys: with payments off an Agora-wide survey can be drafted, and says why it cannot be posted", async () => {
+      await open(ada, "/surveys");
+      await tab(ada, "New survey");
+      await choose(ada, form().getByRole("combobox", { name: "Who answers" }), /Agora-wide/);
+      await form().getByLabel("Title").fill(STUDY);
+      await question(1, "Do you share samples?", ["Yes", "No"]);
+      await form().getByLabel(/^Consent text/).fill("For a paper on sharing. We see totals only. You can withdraw while it is open.");
+      await press(ada, "Save draft", form());
+      await ada.page.waitForURL(/\/surveys\/[^/]+$/);
+      await sees(ada, /not (available|open)|switched off/i);
+      check(await ada.page.getByRole("button", { name: "Pay and publish" }).isDisabled(), "it offers to pay");
+    });
+    await step("surveys: nothing sticks out at 390", () => fits(ada, ["/surveys", `/surveys/${st.poll}`]));
+    return;
+  }
   await step("surveys: an Agora-wide survey without money in the wallet offers a top-up and stays a draft", async () => {
     await open(ada, "/surveys");
     await tab(ada, "New survey");

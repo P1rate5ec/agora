@@ -43,7 +43,7 @@ export const WALKS = {
   rosetta: { kind: "story", only: "rosetta" }, makingof: { kind: "story", only: "makingof" },
   favorloops: collab("favor-loops"), manyhands: collab("many-hands"), proam: collab("pro-am"), rulebooks: collab("rulebooks"),
   passport: collab("agent-passport"), coopmodel: collab("co-op-model"), ifwevanish: collab("if-we-vanish"),
-  neutralground: collab("neutral-ground"), workspaces: collab("workspaces", "workspaces-own"),
+  neutralground: collab("neutral-ground"), workspaces: collab("workspaces-own"),
   business: hidden("business"), cleantitle: hidden("cleantitle"), escrow: hidden("escrow"), ideamarket: hidden("ideamarket"),
   ipregistry: hidden("ipregistry"), ledger: hidden("ledger"), lookthenpay: hidden("lookthenpay"), payments: hidden("payments"),
   settleit: hidden("settleit"), tickles: hidden("tickles"),

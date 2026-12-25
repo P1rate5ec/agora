@@ -1,6 +1,6 @@
 // ideamarket: ada seals and posts an idea, bea offers to build it, they change the terms, both sign, the idea opens to
 // bea, and the one-off payment gets its Deal Card.
-import { check, fits, open, outsiderSees, press, sees, settle, step, text } from "./lib.mjs";
+import { check, fits, isOn, open, outsiderSees, press, sees, settle, step, text } from "./lib.mjs";
 
 const SECRET = "Bury ceramic capillary plugs at three depths and read the potential drop between them every hour.";
 const last = (m) => decodeURIComponent(new URL(m.page.url()).pathname.split("/").pop());
@@ -64,7 +64,7 @@ export default async function ideamarket({ ada, bea, oskar }) {
     await open(ada, `/idea-market/matches/${st.match}`);
     await sees(ada, /1 time/);
   });
-  await step("ideamarket: the one-off payment gets a Deal Card with the signed amount", async () => {
+  if (isOn("escrow")) await step("ideamarket: the one-off payment gets a Deal Card with the signed amount", async () => {
     await open(bea, `/idea-market/matches/${st.match}`);
     await press(bea, "Open a Deal Card");
     await press(bea, "Open the Deal Card", bea.page, "link");

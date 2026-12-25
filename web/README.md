@@ -259,3 +259,18 @@ with the same `AGORA_DATABASE_URL` (`scripts/discovery_seed.py` seeds and runs w
 three variables, exits with the number of failed checks, takes about 15 minutes, and writes screenshots and
 `results.json` to `AGORA_LIVE_WEB_SHOTS` (default `/tmp/agora-discovery`). `AGORA_DISCOVERY_FLOWS=missing,desk` and
 `AGORA_DISCOVERY_WIDTHS=phone` narrow a run.
+
+### One feature alone (`scripts/feature_alone.sh <module>`)
+
+Features are released one at a time, so each must work with every other hidden feature off. The script starts a
+throwaway Postgres (Docker), one production build (used again until a source file changes) and, per module, the API with
+the launch core, that module and what the manifest says it `requires`. `web/e2e/alone.live.mjs` (parts in
+`web/e2e/alone/`) then checks: only this feature is added to navigation, All tools and search; its screens with nothing
+in them and the core screens; its main action, done by the feature's own live walk (table `WALKS` in `registry.mjs`);
+its screens again with that data, at 1280 px and 390 px; every background job once; and, switched off again, "Not
+available yet", 404 from the API and no trace in the core screens. A screen fails on a 4xx or 5xx answer, a console
+error, raw error text, a dead link, a link to or the name of a feature that is off, an empty state with no next step, a
+button without a name or sideways scrolling. No accounts, keys or network; money features use the practice provider.
+`scripts/feature_alone.sh all` walks every switched-off module and takes hours; `launch` checks the core with nothing
+added. Settings are listed at the top of the script; `/tmp/agora-alone` has screenshots, server logs and
+`results/<module>.json`. A new module needs a line in `WALKS`.

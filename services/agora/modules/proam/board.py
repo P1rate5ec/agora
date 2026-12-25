@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from agora.core import events, groups
+from agora.core import events, groups, release
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import Group
@@ -24,6 +24,8 @@ def _prepare(db: Session, requester_id: str, data: dict) -> dict:
     credit = data["credit_type"]
     if credit not in rules.CREDIT_TYPES:
         raise BadRequest(f"credit_type must be one of {rules.CREDIT_TYPES}")
+    if (needs := rules.CREDIT_NEEDS.get(credit)) and not release.is_running(needs):  # never promise what cannot be given
+        raise BadRequest("that kind of credit is not available on Agora yet: choose another one")
     if credit == "paid":
         common.require_adult(db, requester_id)
         if not data.get("pay_amount_minor"):
