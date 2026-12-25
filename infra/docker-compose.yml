@@ -41,8 +41,8 @@ x-agora-base: &agora-base
   AGORA_ENV: ${AGORA_ENV}
   AGORA_DEV_AUTH: ${AGORA_DEV_AUTH}
   AGORA_REDIS_URL: redis://:${AGORA_REDIS_PASSWORD}@agora-redis:6379/0
-  AGORA_PUBLIC_BASE_URL: ${PUBLIC_SCHEME}://api.${DOMAIN}
-  AGORA_OIDC_ISSUER: ${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora
+  AGORA_PUBLIC_BASE_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}api.${DOMAIN}
+  AGORA_OIDC_ISSUER: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}id.${DOMAIN}/realms/agora
   AGORA_OIDC_AUDIENCE: agora-api
   # Server-side JWKS fetch stays on the internal network.
   AGORA_OIDC_JWKS_URL: http://keycloak:8080/realms/agora/protocol/openid-connect/certs
@@ -80,17 +80,17 @@ x-agora-bridges: &agora-bridges
   # checks Host and redirects plain http to https), so the bridges use those names. Caddy carries them as network
   # aliases (service caddy), so this traffic stays on the Docker network (found on first bring-up 2026-12-06: bot
   # calls to http://zulip:80 got 400, feed token exchange failed).
-  AGORA_ZULIP_URL: ${PUBLIC_SCHEME}://chat.${DOMAIN}
+  AGORA_ZULIP_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}chat.${DOMAIN}
   AGORA_ZULIP_BOT_EMAIL: ${ZULIP_BOT_EMAIL}
   AGORA_ZULIP_BOT_API_KEY: ${ZULIP_BOT_API_KEY}
-  AGORA_MASTODON_URL: ${PUBLIC_SCHEME}://social.${DOMAIN}
+  AGORA_MASTODON_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}social.${DOMAIN}
   AGORA_MASTODON_ADMIN_TOKEN: ${MASTODON_ADMIN_TOKEN}
   # Members' browsers open the feed engine here; Agora's OAuth app on it links their accounts (infra/mastodon/README.md).
-  AGORA_MASTODON_PUBLIC_URL: ${PUBLIC_SCHEME}://social.${DOMAIN}
+  AGORA_MASTODON_PUBLIC_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}social.${DOMAIN}
   AGORA_MASTODON_OAUTH_CLIENT_ID: ${MASTODON_OAUTH_CLIENT_ID}
   AGORA_MASTODON_OAUTH_CLIENT_SECRET: ${MASTODON_OAUTH_CLIENT_SECRET}
-  AGORA_FEED_LINK_DONE_URL: ${PUBLIC_SCHEME}://app.${DOMAIN}/  # gets ?feed=linked or ?feed=error&reason=...
-  AGORA_JITSI_BASE_URL: ${PUBLIC_SCHEME}://meet.${DOMAIN}
+  AGORA_FEED_LINK_DONE_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}app.${DOMAIN}/  # gets ?feed=linked or ?feed=error&reason=...
+  AGORA_JITSI_BASE_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}meet.${DOMAIN}
   AGORA_ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
   # Human Zulip realm admin for the endpoints Zulip refuses to bots (creating bots).
   AGORA_ZULIP_ADMIN_EMAIL: ${AGORA_ZULIP_ADMIN_EMAIL:-}
@@ -133,7 +133,7 @@ x-agora-bridges: &agora-bridges
   AGORA_ZULIP_REALM_APPLY: ${AGORA_ZULIP_REALM_APPLY:-1}
   AGORA_CHAT_SAFETY_ENFORCE: ${AGORA_CHAT_SAFETY_ENFORCE:-strict}
   # The chat web app as members' browsers reach it (chat/links.py deep links), also the phone app's chat address.
-  AGORA_CHAT_PUBLIC_URL: ${AGORA_CHAT_PUBLIC_URL:-${PUBLIC_SCHEME}://chat.${DOMAIN}}
+  AGORA_CHAT_PUBLIC_URL: ${AGORA_CHAT_PUBLIC_URL:-${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}chat.${DOMAIN}}
   # Signs the short-lived token the chat engine trades for a member's own chat key (chat/session.py,
   # bridge/zulip_member_keys.py); the same value is the engine's JWT_AUTH_KEYS entry below. Empty = the phone app
   # cannot open Chats (503 with a plain message).
@@ -208,7 +208,7 @@ services:
       AGORA_JITSI_APP_ID: ${AGORA_JITSI_APP_ID:-agora}
       AGORA_JITSI_APP_SECRET: ${AGORA_JITSI_APP_SECRET}
       # The web app calls the API from app.<domain>; without this the browser blocks every call (found 2026-12-06).
-      AGORA_CORS_ORIGINS: ${PUBLIC_SCHEME}://app.${DOMAIN}
+      AGORA_CORS_ORIGINS: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}app.${DOMAIN}
       # uvicorn trusts X-Forwarded-For/-Proto only from Caddy's fixed edge address (audit M7), not from every peer.
       FORWARDED_ALLOW_IPS: ${AGORA_CADDY_IP:-172.30.0.10}
     # No Docker socket is mounted here, ever. Payment/hosting/signing credentials only via the transitional file.
@@ -308,7 +308,7 @@ services:
       DOCKER_HOST: ${AGORA_EXEC_DOCKER_HOST:-}
       # Not in agora-base, but the production settings check refuses to start without Agora's own Jitsi (found on
       # the test server 2026-12-10: exec-worker restarted forever with the meet.jit.si default).
-      AGORA_JITSI_BASE_URL: ${PUBLIC_SCHEME}://meet.${DOMAIN}
+      AGORA_JITSI_BASE_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}meet.${DOMAIN}
     command: ["python", "-m", "agora.worker", "--poll", "30", "--only", "@exec"]
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -321,14 +321,14 @@ services:
       context: ../web
     profiles: [core, all]
     environment:
-      NEXT_PUBLIC_API_URL: ${PUBLIC_SCHEME}://api.${DOMAIN}
-      NEXT_PUBLIC_OIDC_ISSUER: ${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora
-      NEXT_PUBLIC_ZULIP_URL: ${PUBLIC_SCHEME}://chat.${DOMAIN}
-      NEXT_PUBLIC_MASTODON_URL: ${PUBLIC_SCHEME}://social.${DOMAIN}
+      NEXT_PUBLIC_API_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}api.${DOMAIN}
+      NEXT_PUBLIC_OIDC_ISSUER: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}id.${DOMAIN}/realms/agora
+      NEXT_PUBLIC_ZULIP_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}chat.${DOMAIN}
+      NEXT_PUBLIC_MASTODON_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}social.${DOMAIN}
       # Post photos load from the media host (CSP img-src/media-src); without it photos are blocked in the browser.
-      NEXT_PUBLIC_FEED_MEDIA_URL: ${PUBLIC_SCHEME}://media.${DOMAIN}
+      NEXT_PUBLIC_FEED_MEDIA_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}media.${DOMAIN}
       # Link previews and the sitemap name this address (web/src/lib/seo.ts).
-      AGORA_WEB_URL: ${AGORA_WEB_URL:-${PUBLIC_SCHEME}://app.${DOMAIN}}
+      AGORA_WEB_URL: ${AGORA_WEB_URL:-${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}app.${DOMAIN}}
       # 1 = search engines may list the landing, help, privacy, terms and rules pages (nothing else, ever). Off: noindex.
       AGORA_WEB_INDEXING: ${AGORA_WEB_INDEXING:-0}
       # Invite and group links open the phone app once its (public) ids are set (web/src/lib/appLinks.ts, docs/RUNBOOK.md).
@@ -369,7 +369,7 @@ services:
       KC_DB_URL: jdbc:postgresql://agora-db:5432/${KC_DB_NAME}
       KC_DB_USERNAME: ${KC_DB_USER}
       KC_DB_PASSWORD: ${KC_DB_PASSWORD}
-      KC_HOSTNAME: ${PUBLIC_SCHEME}://id.${DOMAIN}
+      KC_HOSTNAME: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}id.${DOMAIN}
       KC_HTTP_ENABLED: "true"
       KC_PROXY_HEADERS: xforwarded
       KC_HEALTH_ENABLED: "true"
@@ -385,6 +385,8 @@ services:
       APPLE_CLIENT_ID: ${APPLE_CLIENT_ID}
       APPLE_CLIENT_SECRET: ${APPLE_CLIENT_SECRET}
       AGORA_DOMAIN: ${DOMAIN}
+      # Public names are <AGORA_HOST_PREFIX><service>.<DOMAIN> (empty prefix: app.DOMAIN, api.DOMAIN, ...).
+      AGORA_HOST_PREFIX: ${AGORA_HOST_PREFIX:-}
       SMTP_HOST: ${SMTP_HOST}
       SMTP_PORT: ${SMTP_PORT}
       SMTP_USER: ${SMTP_USER}
@@ -461,7 +463,7 @@ services:
     environment:
       # Hostnames of the sidecars (names follow docker-zulip; the SETTING_/SECRETS_ prefix mechanism is documented at
       # https://zulip.readthedocs.io/projects/docker/en/latest/how-to/compose-settings.html [UNVERIFIED: not re-read])
-      SETTING_EXTERNAL_HOST: chat.${DOMAIN}
+      SETTING_EXTERNAL_HOST: ${AGORA_HOST_PREFIX:-}chat.${DOMAIN}
       SETTING_ZULIP_ADMINISTRATOR: ${ZULIP_ADMIN_EMAIL}
       SETTING_REMOTE_POSTGRES_HOST: zulip-db
       SETTING_MEMCACHED_LOCATION: zulip-memcached:11211
@@ -490,7 +492,7 @@ services:
       # auto sign-up. EmailAuthBackend stays only for the bootstrap admin (docs/RUNBOOK.md).
       ZULIP_AUTH_BACKENDS: GenericOpenIdConnectBackend,EmailAuthBackend
       SETTING_SOCIAL_AUTH_OIDC_ENABLED_IDPS: >-
-        {"agora": {"oidc_url": "${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora", "display_name": "Agora",
+        {"agora": {"oidc_url": "${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}id.${DOMAIN}/realms/agora", "display_name": "Agora",
         "display_icon": None, "client_id": "zulip", "secret": get_secret("social_auth_oidc_secret"), "auto_signup": False}}
       SETTING_SOCIAL_AUTH_OIDC_FULL_NAME_VALIDATED: "True"
       SECRETS_email_password: ${SMTP_PASSWORD}
@@ -511,7 +513,7 @@ services:
       # link instead: the button makes https://app.<DOMAIN>/meet/chat/<random 15 digits>; that page signs the member in
       # and the meet module (kind "chat") hands out a short-lived JWT for Agora's Jitsi. The organization-level value is
       # pinned to the same URL and checked at API start by services/agora/modules/bridge/realm_policy.py.
-      SETTING_JITSI_SERVER_URL: ${PUBLIC_SCHEME}://app.${DOMAIN}/meet/chat
+      SETTING_JITSI_SERVER_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}app.${DOMAIN}/meet/chat
       # Server-side link previews stay off (engine default for an organization; pinned by realm_policy too).
       SETTING_INLINE_URL_EMBED_PREVIEW: "False"
       # Zulip-side values used by zulip/settings.snippet.py
@@ -602,16 +604,16 @@ services:
       ACTIVE_RECORD_ENCRYPTION_KEY_DERIVATION_SALT: ${MASTODON_AR_ENC_KEY_DERIVATION_SALT}
       VAPID_PRIVATE_KEY: ${MASTODON_VAPID_PRIVATE_KEY}
       VAPID_PUBLIC_KEY: ${MASTODON_VAPID_PUBLIC_KEY}
-      LOCAL_DOMAIN: social.${DOMAIN}
+      LOCAL_DOMAIN: ${AGORA_HOST_PREFIX:-}social.${DOMAIN}
       OIDC_CLIENT_SECRET: ${KC_MASTODON_CLIENT_SECRET}
-      OIDC_ISSUER: ${PUBLIC_SCHEME}://id.${DOMAIN}/realms/agora
-      OIDC_REDIRECT_URI: ${PUBLIC_SCHEME}://social.${DOMAIN}/auth/auth/openid_connect/callback
+      OIDC_ISSUER: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}id.${DOMAIN}/realms/agora
+      OIDC_REDIRECT_URI: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}social.${DOMAIN}/auth/auth/openid_connect/callback
       # AGPL-3.0 section 13 (third-pass N20): the engine's own "View source code" link points at Agora's source page,
       # which names the exact upstream release and offers every file Agora mounts over the engine (below).
       # Mastodon appends /tree/<SOURCE_TAG> when that is set; the web app redirects /licences/feed/* to /licences.
-      SOURCE_BASE_URL: ${PUBLIC_SCHEME}://app.${DOMAIN}/licences/feed
+      SOURCE_BASE_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}app.${DOMAIN}/licences/feed
       # Neutral public path: Caddy maps media.<domain>/feed/<key> to this bucket (members never see the engine's name).
-      S3_ALIAS_HOST: media.${DOMAIN}/feed
+      S3_ALIAS_HOST: ${AGORA_HOST_PREFIX:-}media.${DOMAIN}/feed
       AWS_ACCESS_KEY_ID: ${MINIO_APP_ACCESS_KEY}
       AWS_SECRET_ACCESS_KEY: ${MINIO_APP_SECRET_KEY}
       S3_BUCKET: ${MINIO_MASTODON_BUCKET}
@@ -668,7 +670,7 @@ services:
     # for it; its container output is not kept. Caddy's filtered access log still records requests without IPs.
     logging: {driver: none}
     environment: &jitsi-env
-      PUBLIC_URL: ${PUBLIC_SCHEME}://meet.${DOMAIN}
+      PUBLIC_URL: ${PUBLIC_SCHEME}://${AGORA_HOST_PREFIX:-}meet.${DOMAIN}
       XMPP_DOMAIN: meet.jitsi
       XMPP_AUTH_DOMAIN: auth.meet.jitsi
       XMPP_BOSH_URL_BASE: http://jitsi-prosody:5280
@@ -795,6 +797,7 @@ services:
       - "443:443/udp"
     environment:
       DOMAIN: ${DOMAIN}
+      AGORA_HOST_PREFIX: ${AGORA_HOST_PREFIX:-}
       ACME_EMAIL: ${ACME_EMAIL}
       MINIO_MASTODON_BUCKET: ${MINIO_MASTODON_BUCKET:?set MINIO_MASTODON_BUCKET (feed photo bucket behind media./feed/)}
     volumes:
@@ -812,7 +815,7 @@ services:
         # Fixed address: the API (FORWARDED_ALLOW_IPS above) and the sign-in edge (engine-edge :8083) trust forwarded
         # client addresses from this IP only.
         ipv4_address: ${AGORA_CADDY_IP:-172.30.0.10}
-        aliases: ["chat.${DOMAIN}", "social.${DOMAIN}", "id.${DOMAIN}", "api.${DOMAIN}", "media.${DOMAIN}"]
+        aliases: ["${AGORA_HOST_PREFIX:-}chat.${DOMAIN}", "${AGORA_HOST_PREFIX:-}social.${DOMAIN}", "${AGORA_HOST_PREFIX:-}id.${DOMAIN}", "${AGORA_HOST_PREFIX:-}api.${DOMAIN}", "${AGORA_HOST_PREFIX:-}media.${DOMAIN}"]
 
 # edge: Caddy, engine-edge and every service Caddy proxies. app: service-to-service traffic (bridges, OIDC, S3).
 # data: databases and cache, internal (no route out, nothing public). exec: sandboxed execution, internal.
