@@ -26,9 +26,11 @@ abstract final class Feature {
   static const workspaces = 'workspaces';
   static const payments = 'payments';
   static const escrow = 'escrow';
+  static const tickles = 'tickles', settleit = 'settleit', surveys = 'surveys', business = 'business';
 
   /// Tiles in the Tools screen; the Tools button is hidden when none is enabled.
   static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, vault,
+    tickles, settleit, surveys, business,
     workspaces, payments, escrow};
 }
 

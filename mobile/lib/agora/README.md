@@ -29,6 +29,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | `vault/` | `vault_crypto.dart` (`agora-vault/v1`: X25519 + HKDF-SHA256 + AES-256-GCM with the `cryptography` package, byte-exact against `test/agora/fixtures/vault_v1.json` from the Python reference), `vault_keys.dart` (identity seed in secure storage) |
 | `widgets/safety_menu.dart` | `SafetyMenu`, `reportContent`, `confirmBlock` |
 | `widgets/loader.dart` | Future loader with retry and pull-to-refresh |
+| `social/` | Tickles, Settle It, Surveys & polls, Startups & business, each shown only when the server lists the module: see `social/README.md` |
 
 ## Tabs (spec: "How the apps deliver it as one experience")
 
