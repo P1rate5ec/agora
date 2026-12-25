@@ -7,20 +7,11 @@ kc() { sudo docker exec agora-keycloak-1 /opt/keycloak/bin/kcadm.sh "$@"; }
 envset() { grep -q "^$1=" .env && sudo sed -i "s|^$1=.*|$1=$2|" .env || echo "$1=$2" | sudo tee -a .env >/dev/null; }
 kc config credentials --server http://localhost:8080 --realm master \
   --user "$(sudo sed -n 's/^KC_ADMIN_USER=//p' .env)" --password "$(sudo sed -n 's/^KC_ADMIN_PASSWORD=//p' .env)" >/dev/null
-R=agora; F=authentication/flows/agora-member-otp/executions
-exid() { kc get $F -r $R | python3 -c "import sys,json;print(next((e['id'] for e in json.load(sys.stdin) if e.get('providerId')=='$1'),''))"; }
-kc update $F -r $R -b "{\"id\":\"$(exid auth-otp-form)\",\"requirement\":\"ALTERNATIVE\"}"
-for P in webauthn-authenticator auth-recovery-authn-code-form; do
-  [ -z "$(exid $P)" ] && kc create $F/execution -r $R -s provider=$P >/dev/null
-  kc update $F -r $R -b "{\"id\":\"$(exid $P)\",\"requirement\":\"ALTERNATIVE\"}"
-done
-# conditions first, then the three alternatives (raise each condition to the top)
-for i in 1 2 3 4 5 6; do
-  first="$(kc get $F -r $R | python3 -c 'import sys,json;e=json.load(sys.stdin);bad=[x["id"] for i,x in enumerate(e) if x.get("providerId","").startswith("conditional-") and any(not y.get("providerId","").startswith("conditional-") for y in e[:i])];print(bad[0] if bad else "")')"
-  [ -z "$first" ] && break
-  kc create "authentication/executions/$first/raise-priority" -r $R >/dev/null 2>&1 || break
-done
-echo "member subflow: $(kc get $F -r $R | python3 -c 'import sys,json;print([(e.get("providerId") or e.get("displayName"),e["requirement"]) for e in json.load(sys.stdin)])')"
+R=agora
+# Second step on every way in (password, Google/Apple/ORCID, password reset), authenticator-app and passkey policy, session
+# lengths: from infra/keycloak/agora-realm.json. Changes nothing when the realm already matches.
+KC_ADMIN_USER="$(sudo sed -n 's/^KC_ADMIN_USER=//p' .env)" KC_ADMIN_PASSWORD="$(sudo sed -n 's/^KC_ADMIN_PASSWORD=//p' .env)" \
+  python3 keycloak/apply_signin.py --container agora-keycloak-1 --realm "$R"
 # Realm mail: the import reads SMTP_AUTH only once; keep the running realm in step with .env (a relay without a
 # login, like the mail catcher, fails every password-reset mail with "Password based SMTP connect failed").
 # The founder 2026-12-10: two-step sign-in is REQUIRED for every member. New accounts get "set up an authenticator app"

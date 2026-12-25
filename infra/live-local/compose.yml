@@ -87,6 +87,7 @@ services:
       KC_HOSTNAME: http://localhost:${LIVE_LOCAL_KC_PORT:-58080}
       # The realm file's ${VAR} placeholders; identity providers get dummy values (never contacted here).
       AGORA_DOMAIN: localhost
+      AGORA_HOST_PREFIX: ""
       KC_ZULIP_CLIENT_SECRET: zulip-test-only
       KC_MASTODON_CLIENT_SECRET: mastodon-test-only
       ORCID_CLIENT_ID: dummy
