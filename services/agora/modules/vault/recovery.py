@@ -16,7 +16,7 @@ from agora.core.models import User
 from agora.core.notify import notify
 
 from . import keys
-from .backups import SETTINGS_LINK, backup_dict, delete_backup, get_backup
+from .backups import SETTINGS_LINK, backup_dict, delete_backup, get_backup, tell_owner
 from .models import (
     VaultRecoveryRequest,
     VaultRecoveryResponse,
@@ -61,6 +61,15 @@ def delete_recovery_set(db: Session, owner_id: str) -> None:
     db.execute(delete(VaultRecoveryShare).where(VaultRecoveryShare.set_id == s.id))
     db.delete(s)
     db.flush()
+
+
+def remove_contacts(db: Session, owner_id: str) -> None:
+    """The member's own wish, or somebody's with their session: they are told."""
+    lock_member(db, owner_id)
+    if get_set(db, owner_id) is None:
+        return
+    delete_recovery_set(db, owner_id)
+    tell_owner(db, owner_id, "Your trusted contacts were removed", "They can no longer help you back into your vault.")
 
 
 def can_be_contact(db: Session, owner_id: str, contact_id: str) -> bool:
@@ -110,6 +119,8 @@ def put_contacts(db: Session, owner_id: str, threshold: int, shares: list[dict])
             notify(db, cid, "vault.recovery_contact", "You are a trusted contact",
                    "A connection chose you to help them get back into their vault if they lose their device.",
                    {"owner_id": owner_id, "link": SETTINGS_LINK})
+    tell_owner(db, owner_id, "Your trusted contacts were changed" if old else "Trusted contacts were chosen",
+               "The people chosen now can help you back into your vault.")
     return rs
 
 
@@ -240,7 +251,7 @@ def _responses(db: Session, request_id: str) -> list[VaultRecoveryResponse]:
 
 
 def released(r: VaultRecoveryRequest) -> bool:
-    return r.status == "open" and utcnow() >= aware(r.release_at)
+    return r.status == "open" and aware(r.release_at) <= utcnow() < aware(r.expires_at)
 
 
 def request_dict(db: Session, r: VaultRecoveryRequest) -> dict:
@@ -276,7 +287,9 @@ def own_request(db: Session, owner_id: str, request_id: str) -> VaultRecoveryReq
 
 def cancel(db: Session, r: VaultRecoveryRequest) -> None:
     _locked(db, r.id)
-    if refresh(db, r) != "open":
+    if refresh(db, r) == "cancelled":
+        return  # sent twice: the first answer got lost
+    if r.status != "open":
         raise RecoveryConflict(f"request is {r.status}")
     _close(db, r, "cancelled")
     for s in _shares(db, r.set_id):
@@ -289,6 +302,8 @@ def cancel(db: Session, r: VaultRecoveryRequest) -> None:
 
 def complete(db: Session, r: VaultRecoveryRequest) -> None:
     _locked(db, r.id)
+    if r.status == "completed":
+        return  # sent twice
     if not released(r):
         raise RecoveryConflict("shares are not released yet")
     _close(db, r, "completed")
@@ -320,11 +335,14 @@ def respond(db: Session, request_id: str, contact_id: str, decision: str, envelo
     share = _my_share(db, r, contact_id) if r else None
     if r is None or share is None:
         raise LookupError("recovery request not found")
+    given = next((x for x in _responses(db, r.id) if x.contact_id == contact_id), None)
+    if given and given.decision == decision and (decision == "declined" or given.envelope == envelope):
+        return given  # the same answer sent twice, because Agora's reply to the first one got lost
     if refresh(db, r) != "open":
         raise RecoveryConflict(f"request is {r.status}")
     if not can_be_contact(db, r.owner_id, contact_id):
         raise PermissionError("you cannot respond to this request")
-    if any(x.contact_id == contact_id for x in _responses(db, r.id)):
+    if given:
         raise RecoveryConflict("you already answered this request")
     if decision == "approved":
         check_envelope(envelope)

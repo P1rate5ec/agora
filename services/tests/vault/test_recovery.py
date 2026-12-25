@@ -303,6 +303,7 @@ def test_contact_can_step_down_and_owner_is_told(client, make_user, env):
 def test_owner_is_told_when_the_way_back_in_changes(client, make_user, env):
     owner, contacts, key, bundle, payload = _setup(client, make_user, env)
     client.put("/v1/vault/recovery/contacts", json=payload, headers=auth(owner))
+    env["notes"][:] = [n for n in env["notes"] if n[1] != "security.vault_recovery_changed"]  # test_retries.py has these
 
     def told() -> int:
         return sum(k == "security.vault_recovery_changed" and u == owner.id for u, k, _ in env["notes"])
@@ -313,6 +314,6 @@ def test_owner_is_told_when_the_way_back_in_changes(client, make_user, env):
     client.put("/v1/vault/recovery/contacts", json=payload, headers=auth(owner))
     assert sum(k == "vault.recovery_contact" for _, k, _ in env["notes"]) == len(contacts)
     _replace_backup(client, owner, rp.encrypt_backup(os.urandom(32), owner.id, bundle))
-    assert told() == 1
+    assert told() == 2  # the contacts, saved again, and the key
     client.delete("/v1/vault/keys/me/backup", headers=auth(owner))
-    assert told() == 2
+    assert told() == 3

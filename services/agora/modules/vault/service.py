@@ -236,22 +236,26 @@ def create_share(db: Session, entry: VaultEntry, recipient_id: str, wrapped_key:
         raise ValueError("cannot share with yourself")
     if not may_share(db, entry.owner_id, recipient_id):
         raise PermissionError("you can only share with a connection")
+    now = utcnow()
     # locked: a key replacement running at the same moment either sees this share (and marks it) or is seen here
     rkey = lock_key(db, recipient_id)
     if rkey is None:
         raise ValueError("recipient has not registered a vault key")
     fp = keys.check_share_target(rkey, recipient_fingerprint, acknowledge_key_change)
+    live = [s for s in db.execute(select(VaultShare).where(
+        VaultShare.entry_id == entry.id, VaultShare.recipient_id == recipient_id, VaultShare.revoked_at.is_(None))).scalars()
+        if share_state(s, now) == "active"]
+    for s in live:
+        if s.wrapped_key == wrapped_key:  # wrapping is random: only the same request sent twice looks the same
+            return s
     wire.check_envelope(wrapped_key)
-    now = utcnow()
     exp = aware(expires_at) if expires_at else now + timedelta(hours=expires_in_hours or 72)
     if exp <= now or exp > now + timedelta(days=MAX_SHARE_DAYS, minutes=1):  # type: ignore[operator]
         raise ValueError(f"expiry must be in the future and within {MAX_SHARE_DAYS} days")
     allow(db, entry.owner_id, "vault.share", SHARES_PER_DAY)
     # one live share per person and entry: sharing again replaces the earlier one (its time limit and key)
-    for old in db.execute(select(VaultShare).where(VaultShare.entry_id == entry.id, VaultShare.revoked_at.is_(None),
-                                                   VaultShare.recipient_id == recipient_id)).scalars():
-        if share_state(old, now) == "active":
-            old.revoked_at = now
+    for old in live:
+        old.revoked_at = now
     share = VaultShare(entry_id=entry.id, owner_id=entry.owner_id, recipient_id=recipient_id, wrapped_key=wrapped_key,
                        expires_at=exp, watermark_id=new_id("wm"), view_only=True, recipient_fingerprint=fp)
     db.add(share)

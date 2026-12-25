@@ -128153,6 +128153,7 @@
     ]
    },
    "get": {
+    "description": "`can_change`: signed in recently enough to choose or remove them, so the page can ask first.",
     "operationId": "get_contacts_v1_vault_recovery_contacts_get",
     "parameters": [
      {
@@ -128202,6 +128203,7 @@
     ]
    },
    "put": {
+    "description": "Needs a recent sign-in: the server cannot see whether the pieces are any good, so a stolen session could replace\nthem with useless ones. Comparing safety numbers takes a while, hence SAVE_WITHIN.",
     "operationId": "put_contacts_v1_vault_recovery_contacts_put",
     "parameters": [
      {

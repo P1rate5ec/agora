@@ -17,8 +17,9 @@ from sqlalchemy.orm import Session
 from agora.core.ids import utcnow
 from agora.core.notify import notify
 
+from .keys import fingerprint
 from .models import VaultBackup, VaultKeyHistory
-from .service import aware, lock_member
+from .service import aware, get_key, lock_member
 from .wire import check_b64
 
 BACKUP_VERSION = 1
@@ -42,10 +43,14 @@ def get_backup(db: Session, user_id: str) -> VaultBackup | None:
 def _key_at(db: Session, user_id: str, when: datetime) -> str | None:
     """Fingerprint of the key registered at `when` (backups made before clients said which key they hold)."""
     rows = db.execute(select(VaultKeyHistory).where(VaultKeyHistory.user_id == user_id)
-                      .order_by(VaultKeyHistory.created_at.desc())).scalars()
+                      .order_by(VaultKeyHistory.created_at.desc())).scalars().all()
     for h in rows:
         if aware(h.created_at) <= when and (h.retired_at is None or aware(h.retired_at) > when):  # type: ignore[operator]
             return h.fingerprint
+    if not rows:  # registered before the history was kept. A later replacement would show in updated_at: then unknown.
+        k = get_key(db, user_id)
+        if k is not None and aware(k.updated_at) <= when:  # type: ignore[operator]
+            return fingerprint(k.public_key)
     return None
 
 
@@ -89,7 +94,7 @@ def put_backup(db: Session, user_id: str, ciphertext: str, nonce: str, key_check
         raise BackupConflict("Backups of several earlier vault keys are kept already. Delete those first.")
     if row.key_check != key_check:  # pieces of the old recovery key do not open the new backup
         delete_recovery_set(db, user_id)
-        _tell(db, user_id, "Your vault recovery key was replaced", "Your trusted contacts were cleared. "
+        tell_owner(db, user_id, "Your vault recovery key was replaced", "Your trusted contacts were cleared. "
               + ("The backup of your earlier vault key was kept." if len(kept) else "The old recovery key no longer works."))
     row.ciphertext, row.nonce, row.key_check, row.version = ciphertext, nonce, key_check, version
     row.key_fingerprint, row.previous = holds, kept
@@ -108,7 +113,7 @@ def delete_backup(db: Session, user_id: str, tell: bool = True) -> bool:
     db.delete(row)
     db.flush()
     if tell:
-        _tell(db, user_id, "Vault recovery was turned off", "Your recovery key and trusted contacts no longer work.")
+        tell_owner(db, user_id, "Vault recovery was turned off", "Your recovery key and trusted contacts no longer work.")
     return True
 
 
@@ -121,11 +126,11 @@ def delete_previous(db: Session, user_id: str) -> bool:
     row.key_fingerprint = key_in(db, row)  # before updated_at moves
     row.previous = []
     db.flush()
-    _tell(db, user_id, "An earlier vault backup was deleted", "The recovery key of your earlier vault key no longer works.")
+    tell_owner(db, user_id, "An earlier vault backup was deleted", "The recovery key of your earlier vault key no longer works.")
     return True
 
 
-def _tell(db: Session, user_id: str, title: str, body: str) -> None:
+def tell_owner(db: Session, user_id: str, title: str, body: str) -> None:
     """Someone with a stolen session could take the way back in away quietly: the member is always told."""
     notify(db, user_id, "security.vault_recovery_changed", title,
            f"{body} If this was not you, change your password and sign out other sessions.", {"link": SETTINGS_LINK})
