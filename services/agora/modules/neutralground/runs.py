@@ -244,7 +244,7 @@ def _finished_title(r: GroundRun) -> str:
 
 def _finish(db: Session, s: GroundSession, r: GroundRun, res: dict) -> None:
     r.status, r.exit_code, r.duration_ms = res["status"], res.get("exit_code"), res.get("duration_ms")
-    r.info = {k: res[k] for k in ("image", "limits") if k in res}
+    r.info = {k: res[k] for k in ("image", "limits", "container") if k in res}
     if not is_open(s):  # wiped or expired while it ran: whatever came out is gone with the room
         r.status, r.info = "error", {"note": "room_closed"}
         res = {}
