@@ -35,7 +35,8 @@ Staff: `GET /admin/threads` (reported only) · `GET /admin/threads/{id}?reason=`
 - `flag_enabled()`, `orcid_provider() -> "real"|"fake"`, `verified_labs_of(db, user_id)` (for that member only),
   `export_user_data`, `delete_user_data`.
 - Job `labrefs.tick`, hourly (`cleanup.py`): passes on what is due, closes what members left, checks evidence again, publishes the weekly yes/no,
-  forgets conversations 30 days after they end (reported ones after 180) and inquiries after 90.
+  forgets conversations 30 days after they end (reported ones after 180) and inquiries after 90. While the feature is off it
+  only closes and forgets. Readers apply both rules themselves (`conversations.kept`), so a late job never shows more.
 - Publishes `labrefs.inquiry_opened {}`. Consumes `user.deleted`. One notification kind, `labrefs.update`.
 
 ## ORCID (`orcid.py`)

@@ -1,5 +1,6 @@
 """The hourly job: pass on what is due, look at evidence again, publish the weekly yes/no, forget old conversations.
-While the feature is off it only finishes what members took back."""
+While the feature is off it only erases: what members took back, and old conversations.
+Readers do not depend on it: conversations.py applies both rules itself."""
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -13,11 +14,9 @@ from agora.jobs import each_item
 
 from . import pool, service
 from .asking import THREAD_DAYS, tell
-from .conversations import finish_leaving
+from .conversations import finish_leaving, forgotten
 from .models import Inquiry, Invite, Message, Thread
 
-KEEP_THREAD = timedelta(days=30)  # after it ended
-KEEP_REPORTED = timedelta(days=180)
 KEEP_INQUIRY = timedelta(days=90)  # also what "you can ask again after 90 days" looks at
 
 
@@ -61,9 +60,7 @@ def finish_closing(db: Session, now: datetime, limit: int = 500) -> int:
 
 
 def purge(db: Session, now: datetime, limit: int = 500) -> int:
-    old = or_(Thread.expires_at < now - KEEP_THREAD, (Thread.status == "closed") & (Thread.updated_at < now - KEEP_THREAD))
-    keep = Thread.reported_at.is_(None) | (Thread.reported_at < now - KEEP_REPORTED)
-    ids = list(db.execute(select(Thread.id).where(old, keep).order_by(Thread.id).limit(limit)).scalars())
+    ids = list(db.execute(select(Thread.id).where(forgotten(now)).order_by(Thread.id).limit(limit)).scalars())
     db.execute(delete(Message).where(Message.thread_id.in_(ids)))
     db.execute(delete(Thread).where(Thread.id.in_(ids)))
     done = list(db.execute(select(Inquiry.id).where(Inquiry.created_at < now - KEEP_INQUIRY, Inquiry.id.not_in(select(Thread.inquiry_id)))
@@ -76,8 +73,8 @@ def purge(db: Session, now: datetime, limit: int = 500) -> int:
 
 def tick(db: Session, now: datetime | None = None) -> dict[str, Any]:
     now = now or utcnow()
-    closed = finish_closing(db, now)  # also while the feature is off: what somebody took back must go
+    # Also while the feature is off: what somebody took back must go, and so must old conversations.
+    erased = {"closed": finish_closing(db, now), "forgotten": purge(db, now)}
     if not service.flag_enabled():
-        return {"skipped": "off"}
-    return {"closed": closed, "passed_on": release_due(db, now), "checked": service.recheck_evidence(db), "published": service.publish_pools(db),
-            "forgotten": purge(db, now)}
+        return {"skipped": "off", **erased}
+    return {**erased, "passed_on": release_due(db, now), "checked": service.recheck_evidence(db), "published": service.publish_pools(db)}

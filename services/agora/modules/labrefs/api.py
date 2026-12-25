@@ -7,7 +7,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from . import cleanup, orcid, service
-from .conversations import member_left
+from .conversations import kept, member_left
 from .models import Affiliation, Barred, Inquiry, Invite, Lab, Message, Thread
 
 PERIODIC_JOBS = [("labrefs.tick", cleanup.tick, 3600)]
@@ -29,7 +29,7 @@ def verified_labs_of(db: Session, user_id: str) -> list[dict[str, Any]]:
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     """Own claims, inquiries, asks and conversations. Only the user's OWN words; nothing about the other person."""
-    threads = db.execute(select(Thread).where((Thread.candidate_id == user_id) | (Thread.member_id == user_id))).scalars().all()
+    threads = kept(db, (Thread.candidate_id == user_id) | (Thread.member_id == user_id))
     out_threads = []
     for t in threads:
         candidate = t.candidate_id == user_id
