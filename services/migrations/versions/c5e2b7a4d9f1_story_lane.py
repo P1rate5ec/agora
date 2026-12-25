@@ -11,6 +11,8 @@ from __future__ import annotations
 import sqlalchemy as sa
 from alembic import op
 
+from agora.core.db import JSONType
+
 revision = "c5e2b7a4d9f1"
 down_revision = "c7a1d4e9f3b6"
 branch_labels = None
@@ -34,11 +36,11 @@ def upgrade() -> None:
     op.create_index("ix_rosetta_consents_user_id", "rosetta_consents", ["user_id"], unique=True)
     op.add_column("rosetta_reports", sa.Column("state", sa.String(length=16), nullable=False, server_default="ok"))
     op.add_column("rosetta_reports", sa.Column("generating_at", sa.DateTime(timezone=True), nullable=True))
-    op.add_column("rosetta_reports", sa.Column("sent_queries", sa.JSON(), nullable=True))
+    op.add_column("rosetta_reports", sa.Column("sent_queries", JSONType(), nullable=True))
     op.add_column("makingof_stories", sa.Column("published_by", sa.String(length=64), nullable=False, server_default=""))
     op.add_column("makingof_stories", sa.Column("title", sa.String(length=300), nullable=False, server_default=""))
-    op.add_column("makingof_stories", sa.Column("declined", sa.JSON(), nullable=True))
-    op.add_column("makingof_stories", sa.Column("meta", sa.JSON(), nullable=True))
+    op.add_column("makingof_stories", sa.Column("declined", JSONType(), nullable=True))
+    op.add_column("makingof_stories", sa.Column("meta", JSONType(), nullable=True))
     op.add_column("folklore_statements", sa.Column("prior_status", sa.String(length=16), nullable=False,
                                                    server_default=""))
     op.add_column("folklore_reports", sa.Column("resolved_at", sa.DateTime(timezone=True), nullable=True))
