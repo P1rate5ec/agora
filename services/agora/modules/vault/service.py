@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import String, cast, delete, func, or_, select, update
 from sqlalchemy.orm import Session, defer
 
 from agora.core import events
@@ -21,6 +21,7 @@ MAX_ENTRIES = 2000  # per member
 MAX_STORAGE_B64 = 300_000_000  # per member, all ciphertext together
 ENTRIES_PER_DAY = 200
 SHARES_PER_DAY = 50
+PROOF_CHECKS_PER_DAY = 200
 KINDS = ("idea", "data", "method", "draft", "file", "other")  # the only thing about the content the server can read
 COMMIT_V2 = "hmac-sha256-salted/v2"  # keyed, salted commitment: no dictionary test without the secret salt
 COMMIT_LEGACY = "sha256"  # unkeyed SHA-256 of the plaintext: old entries stay readable and flagged legacy
@@ -162,6 +163,14 @@ def seal_pending(db: Session, limit: int = 100) -> int:
             break  # sealing is still unavailable: try again at the next run
         n += 1
     return n
+
+
+def forget_dead_keys(db: Session) -> int:
+    """Job: entry keys wrapped for shares that ended or were stopped open nothing any more, so they are not kept."""
+    dead = or_(VaultShare.revoked_at.is_not(None), VaultShare.expires_at <= utcnow())
+    done = db.execute(update(VaultShare).where(dead, cast(VaultShare.wrapped_key, String) != "{}")
+                      .values(wrapped_key={}).execution_options(synchronize_session=False))
+    return done.rowcount  # type: ignore[attr-defined]
 
 
 def list_entries(db: Session, owner_id: str, limit: int, offset: int) -> list[dict]:

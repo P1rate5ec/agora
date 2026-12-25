@@ -108,6 +108,9 @@ Python reference implementation: `protocol.py` (used by the tests).
   keeps its unkeyed hash (the append-only chain and external timestamps commit to it)
 - `PUT /vault/entries/{id}/owner-key {owner_wrapped_key}` re-wrap my own copy of the key to my current vault key
 - `GET /vault/entries/{id}/proof` seal proof bundle (offline-verifiable, see seal README)
+- `POST /vault/proofs/check {seal_id, sha256, at, entry_hash}` does Agora's record say what this proof file says? Answers
+  `{recorded, at, outside: complete|pending|none}` and nothing about whose it is. A file alone proves only that it fits
+  itself: anybody can compute the same hashes for any date
 - `POST /vault/entries/{id}/shares` (human) share with a connection; max 90 days, default 72 h; optional
   `recipient_fingerprint`, `acknowledge_key_change` (needed for 72 h after the recipient changed key)
 - `GET /vault/entries/{id}/shares` (recipient name, state, views), `GET /vault/entries/{id}/access-log` owner only
@@ -135,12 +138,20 @@ Client reference: `recovery_protocol.py` (Python, used by tests and to make web 
    The web client reads the private key from the passphrase-wrapped copy (asks the vault passphrase), because the
    unlocked key is non-extractable. Restore: decrypt, re-wrap under a new passphrase into the same IndexedDB storage
    the vault uses; if the registered public key differs, the restored key is registered again.
-   Server stores `{version, ciphertext, nonce, key_check, created_at, updated_at}` only. Replacing the backup with a
-   different `key_check` deletes the trusted-contact shares (they belong to the old key).
+   Server (`backups.py`) stores `{version, ciphertext, nonce, key_check, key_fingerprint, created_at, updated_at}` only.
+   `key_fingerprint` says which vault key the backup holds, so "out of date" is a comparison, not a guess from dates.
+   Replacing the backup with a different `key_check` deletes the trusted-contact shares (they belong to the old key).
+   **An earlier backup is not lost by accident:** replacing needs `expected_key_check` (the backup the member was shown,
+   else 409) and a sign-in within the last 20 minutes; a backup of a *different* vault key is kept in `previous` (newest
+   first, at most 5), because entries may still be locked to that key and only its own recovery key opens it.
 4. **Trusted contacts**: RK is split with Shamir over GF(2^8) (AES polynomial 0x11B; share = `[x] || y`, x = 1..n),
    n = 3..5, t = 2..n (UI default 2 of 3, 3 of 4, 3 of 5). Each share is wrapped (agora-vault/v1 wrap, step 4 above)
    to the contact's vault key as utf8 JSON `{"v":1,"owner_id","x","t","y": b64,"key_check"}`. `owner_id` stops a
    server from getting a contact to re-wrap someone else's share. Contacts must be connections, not blocked, with a vault key.
+   Setting this up shows each contact's key with the same check as sharing (safety number, warning after a change): a
+   server that swapped in keys of its own could otherwise collect enough pieces. Each piece carries the
+   `recipient_fingerprint` it was made for, checked by the server like a share (409; `acknowledge_key_change` within
+   72 h of a change). A piece made for a key the contact no longer uses shows `key_changed` and does not count as `can_help`.
 5. **Recovery request** (new device, signed in): the device makes a temporary X25519 key (non-extractable, kept in
    IndexedDB) and sends its public key. The owner gets `security.vault_recovery_started` (emailed at once) and each
    contact `vault.recovery_request`. The requester's screen shows a **safety code**: 5 groups of
@@ -159,8 +170,9 @@ keep old shares of the same key: replace the recovery key to fully revoke them).
 put in the bundle, but the web UI does not add them yet.
 
 ### Recovery routes (under /v1, all `require_member_human`: AI agents never)
-- `PUT|GET|DELETE /vault/keys/me/backup` store/read/delete my backup (DELETE also removes my trusted contacts)
-- `PUT /vault/recovery/contacts {threshold, shares: [{contact_id, envelope}]}`, `GET` (metadata), `DELETE`
+- `PUT|GET|DELETE /vault/keys/me/backup` store/read/delete my backup (DELETE also removes my trusted contacts and needs a
+  recent sign-in; GET says so beforehand with `can_change`); `DELETE /vault/keys/me/backup/previous` forgets earlier backups
+- `PUT /vault/recovery/contacts {threshold, shares: [{contact_id, envelope, recipient_fingerprint, acknowledge_key_change?}]}`, `GET` (metadata), `DELETE`
 - `GET /vault/recovery/held` whose shares I hold (owner id, name, threshold; no envelopes); `DELETE /vault/recovery/held/{owner_id}`
   stop helping (deletes my share and tells the owner)
 - `POST /vault/recovery/requests {temp_public_key}` (409 if one is open or no contacts, 429 over the weekly limit)
@@ -196,7 +208,11 @@ shares to/from the user, the key, the recovery backup, requests and shares held 
 `public_key(db, user_id)`, `key_info(db, user_id)` (key, fingerprint, changed_at, recently_changed), `check_recipient(...)` (the
 fingerprint / cool-down rules above), `check_sealed_content(...)`, `check_envelope(...)`, `seal_commitment(...)`,
 `max_content_bytes(...)`, `export_user_data`, `delete_user_data`, `outcomes(db, days)` (counts), `PERIODIC_JOBS`
-(`vault.seal_pending`, `vault.close_expired_recovery`).
+(`vault.seal_pending`, `vault.close_expired_recovery`, `vault.forget_dead_keys`: hourly, erases the wrapped keys of shares
+that ended or ran out).
+
+The passphrase for the key in a browser or on a phone has at least 12 characters when it is chosen (PBKDF2, 600,000
+rounds); keys saved earlier with a shorter one still open, and the member is offered a new passphrase then.
 
 ## Events
 Publishes `vault.entry_created`, `vault.shared`, `vault.key_changed`. Consumes `user.deleted`, `moderation.blocked` (shares between the two are revoked).

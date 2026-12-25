@@ -1,4 +1,4 @@
-"""Vault key recovery: recovery-key backup, trusted contacts (Shamir shares) and recovery requests.
+"""Vault key recovery: trusted contacts (Shamir shares) and recovery requests. The backup itself: backups.py.
 
 The server only stores and relays opaque client-made data: the backup ciphertext, shares wrapped to each contact's
 vault public key, and shares re-wrapped to a requester's temporary key. It never sees the recovery key, a share or
@@ -15,24 +15,22 @@ from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
+from . import keys
+from .backups import SETTINGS_LINK, backup_dict, delete_backup, get_backup
 from .models import (
-    VaultBackup,
     VaultRecoveryRequest,
     VaultRecoveryResponse,
     VaultRecoverySet,
     VaultRecoveryShare,
 )
 from .protocol import is_valid_public_key
-from .service import aware, get_key, lock_member, may_share
-from .wire import check_b64, check_envelope
+from .service import aware, get_key, lock_key, lock_member, may_share
+from .wire import check_envelope
 
-BACKUP_VERSION = 1
-MAX_BACKUP_B64 = 64_000  # an identity key plus a few device seeds is a few KB
 MIN_CONTACTS, MAX_CONTACTS = 3, 5
 WAITING_PERIOD = timedelta(hours=24)
 REQUEST_TTL = timedelta(days=7)
 MAX_REQUESTS_PER_WEEK = 3
-SETTINGS_LINK = "/settings/account#vault-recovery"  # where the owner and the trusted contacts answer
 
 
 class RecoveryConflict(Exception):
@@ -41,58 +39,6 @@ class RecoveryConflict(Exception):
 
 class RateLimited(Exception):
     """429."""
-
-
-# ---------- backup ----------
-
-def get_backup(db: Session, user_id: str) -> VaultBackup | None:
-    return db.execute(select(VaultBackup).where(VaultBackup.user_id == user_id)).scalar_one_or_none()
-
-
-def put_backup(db: Session, user_id: str, ciphertext: str, nonce: str, key_check: str, version: int) -> VaultBackup:
-    if version != BACKUP_VERSION:
-        raise ValueError(f"unsupported backup version {version}")
-    if len(ciphertext) > MAX_BACKUP_B64:
-        raise ValueError("backup too large")
-    for value, field in ((ciphertext, "ciphertext"), (nonce, "nonce"), (key_check, "key_check")):
-        check_b64(value, field)
-    lock_member(db, user_id)
-    row = get_backup(db, user_id)
-    if row is None:
-        row = VaultBackup(user_id=user_id, ciphertext=ciphertext, nonce=nonce, key_check=key_check, version=version)
-        db.add(row)
-    else:
-        if row.key_check != key_check:  # a new recovery key: shares of the old one are useless now
-            delete_recovery_set(db, user_id)
-            _backup_notice(db, user_id, "Your vault recovery key was replaced", "The old recovery key no longer works "
-                           "and your trusted contacts were cleared.")
-        row.ciphertext, row.nonce, row.key_check, row.version = ciphertext, nonce, key_check, version
-    db.flush()
-    return row
-
-
-def delete_backup(db: Session, user_id: str, tell: bool = True) -> bool:
-    row = get_backup(db, user_id)
-    delete_recovery_set(db, user_id)
-    if row is None:
-        return False
-    db.delete(row)
-    db.flush()
-    if tell:
-        _backup_notice(db, user_id, "Vault recovery was turned off", "Your recovery key and trusted contacts no longer "
-                       "work.")
-    return True
-
-
-def _backup_notice(db: Session, user_id: str, title: str, body: str) -> None:
-    """Someone with a stolen session could take the way back in away quietly: the member is always told."""
-    notify(db, user_id, "security.vault_recovery_changed", title,
-           f"{body} If this was not you, change your password and sign out other sessions.", {"link": SETTINGS_LINK})
-
-
-def backup_dict(b: VaultBackup) -> dict:
-    return {"version": b.version, "ciphertext": b.ciphertext, "nonce": b.nonce, "key_check": b.key_check,
-            "created_at": aware(b.created_at).isoformat(), "updated_at": aware(b.updated_at).isoformat()}
 
 
 # ---------- trusted contacts ----------
@@ -136,13 +82,20 @@ def put_contacts(db: Session, owner_id: str, threshold: int, shares: list[dict])
     ids = [str(s.get("contact_id", "")) for s in shares]
     if len(set(ids)) != n:
         raise ValueError("each contact may hold only one share")
-    for s in shares:
+    wrapped_to: dict[str, str] = {}
+    for s in sorted(shares, key=lambda s: str(s["contact_id"])):  # one lock order for everybody
         check_envelope(s.get("envelope"))
         cid = str(s["contact_id"])
         if not can_be_contact(db, owner_id, cid):
             raise PermissionError("trusted contacts must be your connections")
-        if get_key(db, cid) is None:
+        # locked: a key replacement at the same moment is either seen here or sees (and reports) this piece
+        k = lock_key(db, cid)
+        if k is None:
             raise ValueError("every trusted contact needs a vault key")
+        try:
+            wrapped_to[cid] = keys.check_share_target(k, s["recipient_fingerprint"], bool(s.get("acknowledge_key_change")))
+        except keys.KeyConflict as exc:
+            raise RecoveryConflict(f"{_name(db, cid) or 'A contact'}: {exc}") from exc
     before = {s.contact_id for s in _shares(db, old.id)} if (old := get_set(db, owner_id)) else set()
     delete_recovery_set(db, owner_id)
     rs = VaultRecoverySet(owner_id=owner_id, threshold=threshold, key_check=backup.key_check)
@@ -150,7 +103,7 @@ def put_contacts(db: Session, owner_id: str, threshold: int, shares: list[dict])
     db.flush()
     for s in shares:
         db.add(VaultRecoveryShare(set_id=rs.id, owner_id=owner_id, contact_id=str(s["contact_id"]),
-                                  envelope=s["envelope"]))
+                                  envelope=s["envelope"], recipient_fingerprint=wrapped_to[str(s["contact_id"])]))
     db.flush()
     for cid in ids:
         if cid not in before:  # saving the same people again must not ping them again
@@ -160,14 +113,25 @@ def put_contacts(db: Session, owner_id: str, threshold: int, shares: list[dict])
     return rs
 
 
+def key_retired(db: Session, s: VaultRecoveryShare) -> bool:
+    """The contact uses another vault key now than the one this piece is locked to, so they may not be able to open it."""
+    k = get_key(db, s.contact_id)
+    if k is None:
+        return True
+    if s.recipient_fingerprint:
+        return s.recipient_fingerprint != keys.fingerprint(k.public_key)
+    return bool(k.changed_at) and aware(k.changed_at) > aware(s.created_at)  # pieces from before the fingerprint was kept
+
+
 def set_dict(db: Session, rs: VaultRecoverySet) -> dict:
     backup = get_backup(db, rs.owner_id)
+    shares = [(s, key_retired(db, s)) for s in _shares(db, rs.id)]
     return {"threshold": rs.threshold, "updated_at": aware(rs.updated_at).isoformat(),
             "matches_backup": bool(backup and backup.key_check == rs.key_check),
-            "contacts": [{"contact_id": s.contact_id, "display_name": _name(db, s.contact_id),
-                          # False: no longer connected (or blocked, or gone), so they could not help any more
-                          "can_help": can_be_contact(db, rs.owner_id, s.contact_id)}
-                         for s in _shares(db, rs.id)]}
+            "contacts": [{"contact_id": s.contact_id, "display_name": _name(db, s.contact_id), "key_changed": retired,
+                          # False: another vault key now, or no longer connected (or blocked, or gone)
+                          "can_help": not retired and can_be_contact(db, rs.owner_id, s.contact_id)}
+                         for s, retired in shares]}
 
 
 def held_for_others(db: Session, contact_id: str) -> list[dict]:
@@ -382,7 +346,7 @@ def export_user_data(db: Session, user_id: str) -> dict:
     b = get_backup(db, user_id)
     rs = get_set(db, user_id)
     reqs = db.execute(select(VaultRecoveryRequest).where(VaultRecoveryRequest.owner_id == user_id)).scalars()
-    return {"backup": backup_dict(b) if b else None, "trusted_contacts": set_dict(db, rs) if rs else None,
+    return {"backup": backup_dict(db, b) if b else None, "trusted_contacts": set_dict(db, rs) if rs else None,
             "held_for_others": held_for_others(db, user_id),
             "recovery_requests": [{"id": r.id, "status": r.status, "created_at": aware(r.created_at).isoformat()}
                                   for r in reqs]}

@@ -23,7 +23,7 @@ from agora.core.errors import Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.fieldlimits import BLOB, ID
 
-from . import keys, service, stats, wire
+from . import keys, sealing, service, stats, wire
 from .models import VaultEntry, VaultKey, VaultShare
 
 router = APIRouter(prefix="/vault", tags=["vault"])
@@ -65,6 +65,13 @@ class ShareIn(BaseModel):
     expires_in_hours: int | None = Field(default=None, ge=1, le=24 * 90)
     recipient_fingerprint: str | None = Field(default=None, max_length=64)  # fingerprint of the key wrapped to
     acknowledge_key_change: bool = False  # needed while the recipient's key changed recently
+
+
+class ProofCheckIn(BaseModel):
+    seal_id: str = Field(max_length=ID)
+    sha256: str = Field(min_length=64, max_length=64)
+    at: str = Field(max_length=40)
+    entry_hash: str = Field(min_length=64, max_length=64)
 
 
 class RewrapIn(BaseModel):
@@ -200,6 +207,19 @@ def rewrap_entry(entry_id: str, body: RewrapIn, p: Member, db: DB) -> dict:
 def delete_entry(entry_id: str, p: Human, db: DB) -> dict:
     service.delete_entry(db, service.lock_entry(db, entry_id, p.user_id))
     return {"deleted": True}
+
+
+@router.post("/proofs/check")
+def check_proof(body: ProofCheckIn, p: Me, db: DB) -> dict:
+    """Is the time stamp in a proof file the one in Agora's record? The content and its salt are never sent here."""
+    try:
+        service.allow(db, p.user_id, "vault.proof_check", service.PROOF_CHECKS_PER_DAY)
+    except service.RateLimited as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    try:
+        return sealing.check_record(db, body.seal_id, body.sha256, body.at, body.entry_hash)
+    except ImportError as exc:
+        raise NotFound("sealing unavailable") from exc
 
 
 @router.get("/entries/{entry_id}/proof")

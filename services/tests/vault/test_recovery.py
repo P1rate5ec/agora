@@ -8,7 +8,7 @@ from datetime import timedelta
 import pytest
 
 from agora.core.ids import utcnow
-from agora.modules.vault import protocol, recovery
+from agora.modules.vault import backups, keys, protocol, recovery
 from agora.modules.vault import recovery_protocol as rp
 from tests.conftest import auth
 
@@ -22,8 +22,9 @@ def env(monkeypatch):
     state: dict = {"pairs": set(), "blocked": set(), "notes": [], "shift": timedelta(0)}
     monkeypatch.setattr(requests_api, "are_connected", lambda db, a, b: frozenset((a, b)) in state["pairs"])
     monkeypatch.setattr(mod_api, "is_blocked", lambda db, a, b: frozenset((a, b)) in state["blocked"])
-    monkeypatch.setattr(recovery, "notify", lambda db, uid, kind, title, body="", data=None:
-                        state["notes"].append((uid, kind, data or {})))
+    for mod in (recovery, backups):
+        monkeypatch.setattr(mod, "notify", lambda db, uid, kind, title, body="", data=None:
+                            state["notes"].append((uid, kind, data or {})))
     monkeypatch.setattr(recovery, "utcnow", lambda: utcnow() + state["shift"])
     return state
 
@@ -47,9 +48,16 @@ def _setup(client, make_user, env, n=3, t=2):
     check = body["key_check"]
     shares = rp.split(key, n, t)
     payload = {"threshold": t, "shares": [
-        {"contact_id": c.id, "envelope": protocol.wrap_key(rp.share_payload(s, owner.id, t, check), cpub)}
+        {"contact_id": c.id, "envelope": protocol.wrap_key(rp.share_payload(s, owner.id, t, check), cpub),
+         "recipient_fingerprint": keys.fingerprint(cpub)}
         for (c, _, cpub), s in zip(contacts, shares, strict=True)]}
     return owner, contacts, key, bundle, payload
+
+
+def _replace_backup(client, owner, body):
+    old = client.get("/v1/vault/keys/me/backup", headers=auth(owner)).json()["key_check"]
+    r = client.put("/v1/vault/keys/me/backup", json={**body, "expected_key_check": old}, headers=auth(owner))
+    assert r.status_code == 200, r.text
 
 
 def test_recovery_key_text_roundtrip_and_typos():
@@ -79,7 +87,8 @@ def test_shamir_known_vectors_and_thresholds():
 def test_backup_routes_store_only_ciphertext(client, make_user, env):
     owner, _, _, _bundle, _ = _setup(client, make_user, env)
     got = client.get("/v1/vault/keys/me/backup", headers=auth(owner)).json()
-    assert set(got) == {"version", "ciphertext", "nonce", "key_check", "created_at", "updated_at"}
+    assert set(got) == {"version", "ciphertext", "nonce", "key_check", "created_at", "updated_at", "key_fingerprint",
+                        "previous", "can_change"}
     assert "secret-private-key" not in json.dumps(got)
     other = make_user()
     assert client.get("/v1/vault/keys/me/backup", headers=auth(other)).status_code == 404
@@ -117,8 +126,7 @@ def test_contacts_validation_blocked_and_unconnected(client, make_user, env):
     assert held == [{"owner_id": owner.id, "display_name": owner.display_name, "threshold": 2,
                      "since": held[0]["since"]}]
     # a new recovery key invalidates the old shares
-    client.put("/v1/vault/keys/me/backup", json=rp.encrypt_backup(os.urandom(32), owner.id, {"v": 1}),
-               headers=auth(owner))
+    _replace_backup(client, owner, rp.encrypt_backup(os.urandom(32), owner.id, {"v": 1}))
     assert client.get("/v1/vault/recovery/contacts", headers=auth(owner)).json()["contacts"] == []
 
 
@@ -299,12 +307,12 @@ def test_owner_is_told_when_the_way_back_in_changes(client, make_user, env):
     def told() -> int:
         return sum(k == "security.vault_recovery_changed" and u == owner.id for u, k, _ in env["notes"])
 
-    client.put("/v1/vault/keys/me/backup", json=rp.encrypt_backup(key, owner.id, bundle), headers=auth(owner))
+    _replace_backup(client, owner, rp.encrypt_backup(key, owner.id, bundle))
     assert told() == 0  # the same recovery key, encrypted again
     # saving the same people again does not ping them again
     client.put("/v1/vault/recovery/contacts", json=payload, headers=auth(owner))
     assert sum(k == "vault.recovery_contact" for _, k, _ in env["notes"]) == len(contacts)
-    client.put("/v1/vault/keys/me/backup", json=rp.encrypt_backup(os.urandom(32), owner.id, bundle), headers=auth(owner))
+    _replace_backup(client, owner, rp.encrypt_backup(os.urandom(32), owner.id, bundle))
     assert told() == 1
     client.delete("/v1/vault/keys/me/backup", headers=auth(owner))
     assert told() == 2

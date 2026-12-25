@@ -110,4 +110,5 @@ def has_recovery_backup(db: Session, user_id: str) -> bool:
 
 
 PERIODIC_JOBS = [("vault.seal_pending", service.seal_pending, 600),
-                 ("vault.close_expired_recovery", recovery.close_expired, 3600)]
+                 ("vault.close_expired_recovery", recovery.close_expired, 3600),
+                 ("vault.forget_dead_keys", service.forget_dead_keys, 3600)]
