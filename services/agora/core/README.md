@@ -16,6 +16,9 @@ Short, stable building blocks every module uses. Changes are additive only (neve
 - `http.py` middleware: request id (`X-Request-Id`) + access log with path/status/latency only (no query, no bodies),
   security headers, CORS from settings, per-IP limit for requests without Authorization (in-process; behind a proxy
   all clients share the proxy IP, so set the real limit at the proxy and configure forwarded IPs).
+- `savedroute.py` `APIRouter(route_class=SavedRoute)`: every plain (not async) changing route with a `db` parameter commits
+  before it answers, so a secret or id can be used at once; its side effects still run after the answer
+  (`sideeffects.commit_first`).
 - `groups.py` core groups; new `erase_user` (runs on `user.deleted`).
 - `events.py`, `notify.py`, `llm.py`, `embeddings.py`, `ids.py`, `errors.py`, `models.py` (`User`, `Group`,
   `GroupMember`, `EventLog`, new `JobRun`).

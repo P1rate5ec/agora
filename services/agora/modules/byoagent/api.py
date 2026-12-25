@@ -50,6 +50,13 @@ def agent_name(db: Session, agent_id: str, owner_id: str | None = None) -> str |
     return None if agent is None or (owner_id is not None and agent.owner_id != owner_id) else agent.name
 
 
+def why_not_done(db: Session, approval_id: str) -> str | None:
+    """After approving an outside AI's draft in this request: why it could not be carried out, or None when it was."""
+    from . import approvals
+
+    return approvals.failure(db, approval_id)
+
+
 def revoke_agent(db: Session, agent_id: str, reason: str = "", actor_id: str | None = None) -> bool:
     """Staff/system-level revoke (no owner check; callers are staff routes or the tripwire). `agent_id` is a
     byoagent_agents.id or the agent's users.id. Revokes the agent (its user row can no longer authenticate), every

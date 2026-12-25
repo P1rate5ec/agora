@@ -44,6 +44,7 @@ from .oauth_urls import (  # noqa: F401
 )
 from .redirects import is_loopback, is_native, redirect_matches, valid_redirect  # noqa: F401
 
+MAX_STATE = 500
 REQUEST_TTL = timedelta(minutes=20)  # long enough for a member who still has to sign in to Agora
 CODE_TTL = timedelta(minutes=5)
 ACCESS_TTL = timedelta(hours=1)
@@ -65,7 +66,7 @@ def start_authorization(db: Session, q: dict[str, str]) -> tuple[OAuthClient, OA
     redirect = q.get("redirect_uri") or (client.redirect_uris[0] if len(client.redirect_uris) == 1 else "")
     if not redirect or not redirect_matches(client.redirect_uris, redirect):
         raise OAuthError("invalid_request", "redirect_uri is not registered for this client")
-    req = OAuthRequest(client_id=client.client_id, redirect_uri=redirect, state=q.get("state", "")[:500],
+    req = OAuthRequest(client_id=client.client_id, redirect_uri=redirect, state=q.get("state", "")[:MAX_STATE],
                        code_challenge="", expires_at=utcnow() + REQUEST_TTL)
 
     def bounce(error: str, desc: str) -> OAuthError:
@@ -73,6 +74,8 @@ def start_authorization(db: Session, q: dict[str, str]) -> tuple[OAuthClient, OA
         e.redirect = error_redirect(req, error, desc)
         return e
 
+    if len(q.get("state", "")) > MAX_STATE:  # never handed back changed: the app compares it with what it sent
+        raise OAuthError("invalid_request", f"state may be at most {MAX_STATE} characters")
     if q.get("response_type") != "code":
         raise bounce("unsupported_response_type", "response_type must be code")
     if q.get("code_challenge_method") != "S256" or not 43 <= len(q.get("code_challenge", "")) <= 128:

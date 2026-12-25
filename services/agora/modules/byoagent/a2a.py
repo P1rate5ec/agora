@@ -7,10 +7,12 @@ No connect request is ever sent. No streaming and no push notifications.
 """
 from __future__ import annotations
 
+import logging
+from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import or_, select
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_, select
+from sqlalchemy.orm import Session, aliased
 
 from agora.core import release
 from agora.core.ids import utcnow
@@ -21,10 +23,17 @@ from .a2a_shapes import METHODS, V1, A2AError, context_id, error, task_view, ver
 from .models import A2ATask, ByoAgent
 from .service import AgentPrincipal
 
+log = logging.getLogger("agora.byoagent")
 MAX_TURNS = 4
 KEYS = ("fields", "topics", "methods", "goals")
 ALLOWED_KEYS = (*KEYS, "offers", "asks")
 NOT_AVAILABLE = "target agent not available"
+TOO_MANY = "rate limit: too many new comparisons today; try again tomorrow"
+
+
+def _line(x: Any, limit: int) -> str:
+    """Printable characters only (control characters cannot be stored, and nobody can see them)."""
+    return "".join(ch for ch in str(x) if ch.isprintable()).strip()[:limit]
 
 
 def _lists(data: dict[str, Any], keys: tuple[str, ...]) -> dict[str, list[str]]:
@@ -34,7 +43,8 @@ def _lists(data: dict[str, Any], keys: tuple[str, ...]) -> dict[str, list[str]]:
         if isinstance(v, str):
             v = [v]
         if isinstance(v, list):
-            out[k] = [str(x).strip()[:200] for x in v[:10] if isinstance(x, str | int | float) and str(x).strip()]
+            words = [_line(x, 200) for x in v[:10] if isinstance(x, str | int | float)]
+            out[k] = [w for w in words if w]
     return out
 
 
@@ -82,6 +92,23 @@ def _reachable(db: Session, mine: ByoAgent | None, target: ByoAgent | None) -> b
             and prescreen_allowed(db, target.owner_id))
 
 
+def _room_for_one_more(db: Session, mine: ByoAgent) -> None:
+    """New handshakes count against the same daily number as drafts, whichever way they are started."""
+    service._one_at_a_time(db, mine.id)
+    n = db.scalar(select(func.count(A2ATask.id)).where(A2ATask.initiator_agent_id == mine.id,
+                                                       A2ATask.created_at >= utcnow() - timedelta(days=1))) or 0
+    if n >= service.limits_for(db, mine.owner_id)["drafts_per_day"]:
+        raise A2AError(-32000, TOO_MANY)
+
+
+def _told_today(db: Session, task: A2ATask, mine: ByoAgent, target: ByoAgent) -> bool:
+    """The target owner already heard about a comparison with this same member in the last day."""
+    asking, asked = aliased(ByoAgent), aliased(ByoAgent)
+    return db.scalar(select(A2ATask.id).join(asking, asking.id == A2ATask.initiator_agent_id).join(asked, asked.id == A2ATask.target_agent_id)
+                     .where(asking.owner_id == mine.owner_id, asked.owner_id == target.owner_id, A2ATask.state == "completed",
+                            A2ATask.id != task.id, A2ATask.updated_at >= utcnow() - timedelta(days=1)).limit(1)) is not None
+
+
 def take_turn(db: Session, p: AgentPrincipal, target_agent_id: str, data: dict[str, Any], task: A2ATask | None = None,
               message_id: str = "", final: bool = False) -> A2ATask:
     """One turn: what our caller says, then the answer for the target owner."""
@@ -90,6 +117,7 @@ def take_turn(db: Session, p: AgentPrincipal, target_agent_id: str, data: dict[s
         raise A2AError(-32001, NOT_AVAILABLE)
     assert mine is not None and target is not None
     if task is None:
+        _room_for_one_more(db, mine)
         task = A2ATask(initiator_agent_id=mine.id, target_agent_id=target.id, turns=[], max_turns=MAX_TURNS)
         db.add(task)
         db.flush()
@@ -111,7 +139,8 @@ def _finish(db: Session, task: A2ATask, mine: ByoAgent, target: ByoAgent) -> Non
     service.audit(db, mine.id, mine.owner_id, "a2a.completed", detail={"task_id": task.id, "overlap": bool(overlap)})
     # Each owner is told privately and only about their own side; no connect request is created.
     notify(db, mine.owner_id, "byoagent.prescreen", "Your AI compared interests with another member's AI", note, {"task_id": task.id, "overlap": overlap})
-    notify(db, target.owner_id, "byoagent.prescreen", "Another member's AI compared interests with yours", note, {"task_id": task.id})
+    if not _told_today(db, task, mine, target):
+        notify(db, target.owner_id, "byoagent.prescreen", "Another member's AI compared interests with yours", note, {"task_id": task.id})
 
 
 def _send(db: Session, p: AgentPrincipal, target_agent_id: str, params: dict[str, Any]) -> A2ATask:
@@ -125,7 +154,7 @@ def _send(db: Session, p: AgentPrincipal, target_agent_id: str, params: dict[str
         raise A2AError(-32005, f"send one data part, an object with any of: {', '.join(ALLOWED_KEYS)}")
     task: A2ATask | None = None
     if tid := msg.get("taskId"):
-        task = db.execute(select(A2ATask).where(A2ATask.id == str(tid)).with_for_update()).scalar_one_or_none()
+        task = db.execute(select(A2ATask).where(A2ATask.id == _line(tid, 64)).with_for_update()).scalar_one_or_none()
         if task is None or task.initiator_agent_id != p.agent_id or task.target_agent_id != target_agent_id:
             raise A2AError(-32001, "task not found")
         if task.state != "working":
@@ -134,11 +163,11 @@ def _send(db: Session, p: AgentPrincipal, target_agent_id: str, params: dict[str
         raise A2AError(-32602, "contextId is not one this agent gave out; leave it out to start a new handshake")
     meta = msg.get("metadata")
     final = msg.get("final") is True or (isinstance(meta, dict) and meta.get("final") is True)
-    return take_turn(db, p, target_agent_id, data, task, str(msg.get("messageId") or "")[:100], final)
+    return take_turn(db, p, target_agent_id, data, task, _line(msg.get("messageId") or "", 100), final)
 
 
 def _mine(db: Session, p: AgentPrincipal, params: dict[str, Any]) -> A2ATask:
-    t = db.get(A2ATask, str(params.get("id", "")))
+    t = db.get(A2ATask, _line(params.get("id", ""), 64))
     if t is None or p.agent_id not in (t.initiator_agent_id, t.target_agent_id):
         raise A2AError(-32001, "task not found")
     return t
@@ -174,7 +203,7 @@ def handle(db: Session, p: AgentPrincipal, target_agent_id: str, body: Any, vers
     if switch_on(db, "agents"):
         return error(rid, -32000, PAUSED)
     reason = service.check_limits(db, p, "a2a")
-    service.audit(db, p.agent_id, p.owner_id, "call", "limited" if reason else "ok", {"a2a": method[:30]})
+    service.audit(db, p.agent_id, p.owner_id, "call", "limited" if reason else "ok", {"a2a": _line(method, 30)})
     if reason:
         return error(rid, -32000, reason)
     try:
@@ -186,6 +215,9 @@ def handle(db: Session, p: AgentPrincipal, target_agent_id: str, body: Any, vers
             task = _send(db, p, target_agent_id, params) if what == "send" else (_mine if what == "get" else _cancel)(db, p, params)
     except A2AError as exc:
         return error(rid, exc.code, exc.message)
+    except Exception:
+        log.exception("a2a call failed")
+        return error(rid, -32603, "internal error")
     view = task_view(task, p.agent_id, ver, overlap_of(task), _history(params))
     return {"jsonrpc": "2.0", "id": rid, "result": {"task": view} if what == "send" and ver == V1 else view}
 

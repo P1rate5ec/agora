@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import ipaddress
 import json
+import logging
 import queue
 import re
 import socket
@@ -19,6 +20,7 @@ from agora.core.config import get_settings
 from agora.core.errors import BadRequest
 
 MAX_REPLY_CHARS = 4000
+log = logging.getLogger("agora.bots")
 
 
 def sign(secret: str, timestamp: str, body: bytes) -> str:
@@ -39,7 +41,8 @@ def verify(secret: str, timestamp: str, body: bytes, signature: str) -> bool:
 
 _BLOCKED_NETS = tuple(ipaddress.ip_network(n) for n in (
     "100.64.0.0/10", "192.0.0.0/24", "198.18.0.0/15", "240.0.0.0/4", "64:ff9b::/96", "64:ff9b:1::/48",
-    "0.0.0.0/8", "169.254.0.0/16", "2001:db8::/32", "fec0::/10"))
+    "0.0.0.0/8", "169.254.0.0/16", "2001:db8::/32", "fec0::/10",
+    "2002::/16", "2001::/32"))
 _HOST = re.compile(r"^(?=.{4,253}$)([a-z0-9_]([a-z0-9_-]{0,61}[a-z0-9_])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]\.?$")
 
 
@@ -49,7 +52,7 @@ def _is_public_ip(ip: str) -> bool:
         a = a.ipv4_mapped
     if any(a in n for n in _BLOCKED_NETS if n.version == a.version):
         return False
-    return not (a.is_private or a.is_loopback or a.is_link_local or a.is_reserved or a.is_multicast
+    return a.is_global and not (a.is_private or a.is_loopback or a.is_link_local or a.is_reserved or a.is_multicast
                 or a.is_unspecified)
 
 
@@ -139,6 +142,7 @@ class WebhookClient(Protocol):
 
 MAX_RESPONSE_BYTES = 64_000
 TOTAL_TIMEOUT = 5.0
+MAX_IN_FLIGHT = 32  # exchanges running at once in one process, abandoned slow ones included
 RETRY_STATUS = frozenset({408, 425, 429, 500, 502, 503, 504})
 
 
@@ -151,6 +155,7 @@ class HttpWebhookClient:
         self.resolver = resolver
         self.transport = transport
         self.allowed_ports = allowed_ports
+        self._slots = threading.BoundedSemaphore(MAX_IN_FLIGHT)
 
     def post(self, url: str, body: bytes, headers: dict[str, str]) -> dict[str, Any] | None:
         return self.send(url, body, headers).reply
@@ -172,8 +177,6 @@ class HttpWebhookClient:
         return f"https://{ip_host}:{port}{u.path or '/'}" + (f"?{u.query}" if u.query else ""), host, port
 
     def send(self, url: str, body: bytes, headers: dict[str, str]) -> Result:
-        import httpx
-
         try:
             target = self._target(url)
         except Exception:  # noqa: BLE001 - an address that does not parse
@@ -183,11 +186,41 @@ class HttpWebhookClient:
         address, host, port = target
         hdrs = {**headers, "Content-Type": "application/json", "Accept-Encoding": "identity",
                 "Host": host if port == 443 else f"{host}:{port}"}
+        return self._bounded(address, host, body, hdrs)
+
+    def _bounded(self, address: str, host: str, body: bytes, hdrs: dict[str, str]) -> Result:
+        """The exchange on its own thread with a wall-clock deadline: a server that sends its answer a byte at a time
+        (headers included) can hold a slot for a while, never the caller."""
+        import httpx
+
+        if not self._slots.acquire(blocking=False):
+            return Result(False, problem="timeout", retry=True)
+        box: queue.Queue[Result] = queue.Queue(1)
+        client = httpx.Client(transport=self.transport, timeout=TOTAL_TIMEOUT, follow_redirects=False, trust_env=False)
+
+        def run() -> None:
+            try:
+                box.put(self._exchange(client, address, host, body, hdrs))
+            finally:
+                self._slots.release()
+
+        threading.Thread(target=run, name="agora-bot-webhook", daemon=True).start()
+        try:
+            return box.get(timeout=TOTAL_TIMEOUT)
+        except queue.Empty:
+            try:
+                client.close()  # ends the abandoned exchange at its next read
+            except Exception:
+                log.debug("closing a timed-out bot request failed", exc_info=True)
+            return Result(False, problem="timeout", retry=True)
+
+    @staticmethod
+    def _exchange(client: Any, address: str, host: str, body: bytes, hdrs: dict[str, str]) -> Result:
+        import httpx
+
         deadline = time.monotonic() + TOTAL_TIMEOUT
         try:
-            with httpx.Client(transport=self.transport, timeout=TOTAL_TIMEOUT, follow_redirects=False,
-                              trust_env=False) as c, c.stream("POST", address, content=body, headers=hdrs,
-                                                              extensions={"sni_hostname": host}) as r:
+            with client as c, c.stream("POST", address, content=body, headers=hdrs, extensions={"sni_hostname": host}) as r:
                 code = r.status_code
                 if 300 <= code < 400:
                     return Result(False, code, problem="redirect")

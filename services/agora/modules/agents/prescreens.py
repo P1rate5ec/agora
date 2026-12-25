@@ -108,8 +108,15 @@ def _compare(db: Session, ps: Prescreen, turns: int) -> None:
     ps.turns, ps.report_a, ps.report_b, ps.status, ps.error = said, reports[owner_id], reports[other_id], "done", ""
     db.flush()
     for agent, me in ((a, owner_id), (b, other_id)):
-        notify(db, me, "agents.prescreen", "Your AI agent pre-screened a possible connection", "", {"prescreen_id": ps.id})
+        if me == owner_id or not _told_today(db, ps):
+            notify(db, me, "agents.prescreen", "Your AI agent pre-screened a possible connection", "", {"prescreen_id": ps.id})
         rt.audit(db, agent, "prescreen.done", actor_id=owner_id, detail={"prescreen_id": ps.id, "turns": len(said)})
+
+
+def _told_today(db: Session, ps: Prescreen) -> bool:
+    """The other person already heard about a comparison with this same member in the last day (the list has them all)."""
+    return db.scalar(select(Prescreen.id).where(Prescreen.user_a == ps.user_a, Prescreen.user_b == ps.user_b, Prescreen.id != ps.id,
+                                                Prescreen.status == "done", Prescreen.created_at > utcnow() - timedelta(days=1)).limit(1)) is not None
 
 
 def verdict(text: str) -> bool | None:

@@ -13,6 +13,7 @@ from agora.core.auth import Principal, get_principal, require_adult_human, requi
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
+from agora.core.savedroute import SavedRoute
 from agora.fieldlimits import ID, ITEMS, TEXT, Text
 from agora.modules.staffaudit import api as staffaudit
 
@@ -22,7 +23,7 @@ from . import runtime as rt
 from .approval_view import iso
 from .models import Approval, Brief, RoomSeat
 
-router = APIRouter(prefix="/agents", tags=["agents"])
+router = APIRouter(prefix="/agents", tags=["agents"], route_class=SavedRoute)  # saves before it answers
 
 
 # What a member can choose a stronger or cheaper AI for (settings `tiers`), with the default.
@@ -260,7 +261,10 @@ def approve(approval_id: str, body: DecideIn | None = None, p: Principal = Depen
     row = db.get(Approval, approval_id)
     if row is not None and row.owner_id == p.user_id and row.action == "spend":
         require_adult_human(p, db)
-    return _approval_out(db, personal.decide(db, p.user_id, approval_id, True, body.text if body else None))
+    done = personal.decide(db, p.user_id, approval_id, True, body.text if body else None)
+    if (why := approval_rules.not_done(db, approval_id)) is not None:
+        raise BadRequest(why)  # rolls back: the draft stays waiting instead of being used up
+    return _approval_out(db, done)
 
 
 @router.post("/approvals/{approval_id}/reject")

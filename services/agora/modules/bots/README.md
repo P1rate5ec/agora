@@ -51,7 +51,8 @@ Headers: `X-Agora-Timestamp`, `X-Agora-Signature` (`sha256=` HMAC of `timestamp.
 failures and 408, 425, 429, 5xx; nothing is sent after one hour. After repeated failures a bot gets one probe at a time
 and its owner is told. The body is sealed while it waits and erased when the delivery ends. The log is kept 14 days and never holds message text.
 Addresses: https on port 443, public hosts only, none of Agora's own. Checked at registration, on every edit and after the name
-lookup at each delivery. No redirects, 5 s limit, 64 KB answers.
+lookup at each delivery. No redirects, 5 s limit for the whole exchange (headers included), 64 KB answers,
+at most 32 exchanges at once per process.
 A reply (`{"reply": "text"}`) is checked by moderation, mentions are neutralised, and it is posted with a third-party label.
 
 ## Chat accounts (`identity.py`, `posting.py`)

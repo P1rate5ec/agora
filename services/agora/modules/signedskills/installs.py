@@ -4,7 +4,7 @@ from __future__ import annotations
 import contextlib
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -64,6 +64,8 @@ def install(db: Session, user_id: str, version_id: str, kind: str, target_id: st
     v = service.visible_version(db, user_id, version_id)
     _require_manage(db, user_id, kind, target_id)
     _require_ok(db, v)
+    if db.get_bind().dialect.name == "postgresql":  # one at a time per place, so parallel installs cannot pass the limit
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"signedskills.install:{kind}:{target_id}"})
     row = db.execute(select(SSInstall).where(SSInstall.skill_id == v.skill_id, SSInstall.target_kind == kind,
                                              SSInstall.target_id == target_id)).scalar_one_or_none()
     if row is None:

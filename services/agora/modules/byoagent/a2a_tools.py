@@ -42,10 +42,10 @@ def prescreen_person(db: Session, p: AgentPrincipal, a: dict) -> dict:
             raise a2a.A2AError(-32001, a2a.NOT_AVAILABLE)
         task = a2a.take_turn(db, p, target.id, a2a.shareable(db, p.owner_id), final=True)
     except a2a.A2AError as exc:
-        raise ToolError("that person's AI is not available for this") from exc
+        raise ToolError(exc.message if exc.message == a2a.TOO_MANY else "that person's AI is not available for this") from exc
     return result({"task_id": task.id, "in_common": mark("other-agent", a2a.overlap_of(task)),
                    "they_shared": mark("other-agent", task.turns[-1]["data"]),
-                   "note": "Both people were told in Agora. To get in touch, draft a connect request for your owner."})
+                   "note": "The other person can see in Agora that a comparison was made. To get in touch, draft a connect request for your owner."})
 
 
 _LISTS = obj({}, extra=True)

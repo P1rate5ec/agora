@@ -9,13 +9,14 @@ from sqlalchemy.orm import Session
 from agora.core.auth import Principal, get_principal, require_human, require_member_human, require_moderator
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
+from agora.core.savedroute import SavedRoute
 from agora.fieldlimits import CODE, ID, LINE, Name
 
 from . import access, deliveries, dm, registry, views
 from . import service as svc
 from .models import Bot
 
-router = APIRouter(prefix="/bots", tags=["bots"])
+router = APIRouter(prefix="/bots", tags=["bots"], route_class=SavedRoute)  # saves before it answers
 
 
 class BotIn(BaseModel):

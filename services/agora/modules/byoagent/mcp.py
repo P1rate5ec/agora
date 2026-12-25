@@ -55,7 +55,7 @@ def tool_list(p: AgentPrincipal) -> list[dict[str, Any]]:
     """What this connection may call, always in the same order."""
     return [{"name": t.name, "title": t.title, "description": t.description, "inputSchema": t.schema, "outputSchema": t.output,
              "annotations": t.annotations(), "securitySchemes": _security(t), "_meta": {"securitySchemes": _security(t)}}
-            for t in TOOLS if (not t.scope or t.scope in p.scopes) and t.available()]
+            for t in TOOLS if (not t.scope or t.scope in p.scopes) and t.available(p)]
 
 
 def _missing_scope(rid: Any, version: str, p: AgentPrincipal, tool: Tool) -> Reply:
@@ -99,7 +99,7 @@ def _call_tool(db: Session, p: AgentPrincipal, rid: Any, version: str, params: d
     out, problem, outcome = None, "", "denied"
     if switch_on(db, "agents"):
         problem = PAUSED
-    elif not tool.available():
+    elif not tool.available(p):
         problem = NOT_ON
     elif tool.scope and tool.scope not in p.scopes:
         service.audit(db, p.agent_id, p.owner_id, "call", "denied", {"tool": tool.name})

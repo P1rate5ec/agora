@@ -181,6 +181,18 @@ def _external_agent_active(db: Session, agent_id: str, owner_id: str) -> bool:
         return False
 
 
+def not_done(db: Session, approval_id: str) -> str | None:
+    """Why an approved draft of an outside AI could not be carried out by the module that owns it, or None."""
+    try:
+        from agora.modules.byoagent.api import why_not_done
+    except ImportError:
+        return None
+    try:
+        return why_not_done(db, approval_id)
+    except FeatureUnavailable:
+        return None
+
+
 def reauthorize(db: Session, appr: Approval) -> None:
     """Re-check, at execution time, everything the approval relied on. Raises 403/409 when anything changed."""
     if appr.policy_version != APPROVAL_POLICY_VERSION:

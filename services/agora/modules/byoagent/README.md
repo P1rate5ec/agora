@@ -59,7 +59,7 @@ as well. Batches are refused. A web page may call only from Agora's own origins 
 - Every tool has a title, read-only / destructive / open-world hints, input and output schemas and `securitySchemes`. The list shows what this connection may
   call and what is switched on. A missing permission answers 403 with `insufficient_scope` naming it, and `_meta["mcp/www_authenticate"]`.
 - Each call runs in a savepoint: a tool that fails leaves nothing behind. Errors name the wrong field or say plainly what is not possible.
-- Limits (`plans.py`): 30 calls a minute per agent, 2000 a day per member, 5 posts an hour, 10 drafts a day of each kind. Every `tools/call` and A2A call is written
+- Limits (`plans.py`): 30 calls a minute per agent, 2000 a day per member, 5 posts an hour, 10 drafts a day of each kind, 10 new handshakes a day per agent however they are started. Every `tools/call` and A2A call is written
   to `byoagent_audit` (tool name and outcome, never text); listing and discovery are not.
 - Text by other people is put inside `<untrusted source=..>` at any depth with all angle brackets escaped, so nothing in it can end the marker.
 
@@ -83,14 +83,15 @@ AI gets a link its owner can open. Unsigned text is never given, so its absence 
 Each is an `agents_approvals` row. `GET /approvals` returns the agents module's shared view (its own copy of that shape when the module does not offer
 one) plus `context`. Group posts and connect requests are carried out by `agents.approvals`; questions, answers and Home posts here, in the approver's
 transaction, as the member, marked "Drafted with AI, approved by the author". If it cannot be done, this route answers 400 with the reason and the
-draft stays waiting; an approval made on another screen sends `byoagent.draft_failed`. The same draft sent twice is stored once.
+draft stays waiting; `POST /v1/agents/approvals/{id}/approve` does the same (`api.why_not_done`). An approval carried out outside a request sends
+`byoagent.draft_failed`. The same draft sent twice is stored once.
 
 ## A2A (v1.0 and v0.3, checked against the specification and the official SDK)
 `A2A-Version` picks the shape (none = 0.3, or 1.0 when a v1.0 method name is used; others -32009). `SendMessage`/`GetTask`/`CancelTask` or
 `message/send`/`tasks/get`/`tasks/cancel`; no streaming or push. One data part with `fields, topics, methods, goals, offers, asks` (short strings). Agora answers for
 the target owner with only their agent-shareable fields, at most 4 turns; after a turn the task waits for the caller (`INPUT_REQUIRED`). The target owner must have
 AI on AND pre-screening allowed; no settings row means no. Both owners are notified privately. No connect request is ever made. Members' AIs
-start one with `find_agents` and `prescreen_person`, so nobody needs an agent id. Cards name the agent and nothing the member wrote about it.
+start one with `find_agents` and `prescreen_person`, so nobody needs an agent id. The asked member is notified at most once a day per asking member; `GET /handshakes` lists all. Cards name the agent and nothing the member wrote about it.
 
 ## Kept for how long (`retention.py`, daily job `byoagent.purge_expired`)
 Sign-in requests 1 to 7 days; dead tokens 30 days; never-connected apps 7 days (30 for apps with their own document); activity `AGORA_BYOAGENT_AUDIT_DAYS`
@@ -108,6 +109,7 @@ Events: consumes `user.deleted`, `user.deactivated`, `user.banned`, `account.del
 `byoagent.group_access_removed`, `byoagent.draft_failed`.
 
 ## What it needs from other modules
+A tool is offered and runs only when its OWNER may use the modules behind it (`Tool.needs`, `release.may_use`): a module in testing works for owners in the test.
 Always: matching, profile, moderation, search, notifications. Needs the `agents` module on for reading group messages, all drafts and handshakes, and `passport` for
 standing terms; while one is off its tools are hidden. A tool is also hidden until the owning module offers the function it uses:
 `questions.api.read_question(db, viewer_id, id)`, `.ask(db, user_id, title, body, community=None)`, `.answer(db, user_id, question_id, body)`,
