@@ -36,14 +36,15 @@ def test_accepted_finding_is_paid_through_escrow(client, db, make_user, monkeypa
     # the tester's evidence is a paper in the programme's field (imported works are the external-data seam)
     monkeypatch.setattr(integ, "works_for", lambda db, uid: [
         {"title": "Stoichiometry errors", "abstract": "", "doi": "10.1/chem", "year": 2024,
-         "topics": [{"name": "stoichiometry", "field": "chemistry"}], "coauthor_keys": []}] if uid == tester.id else [])
+         "topics": [{"name": "stoichiometry", "field": "chemistry"}], "coauthor_keys": [], "unverified": False}] if uid == tester.id else [])
     gid = client.post("/v1/groups", json={"name": "ModelCo"}, headers=ho).json()["id"]
     base = "/v1/outsidetesters/programmes"
     r = client.post(base, json={**PROG, "owner_group_id": gid, "arbiter_id": arbiter.id}, headers=ho)
     assert r.status_code == 200, r.text
     pid = r.json()["id"]
-    assert client.post(f"{base}/{pid}/enroll", json={"agree_to_rules": True}, headers=auth(rando)).status_code == 403  # no evidence
-    e = client.post(f"{base}/{pid}/enroll", json={"agree_to_rules": True}, headers=ht)
+    assert client.post(f"{base}/{pid}/arbiter/respond", json={"accept": True}, headers=auth(arbiter)).status_code == 200
+    assert client.post(f"{base}/{pid}/enroll", json={"agree_to_rules": True, "independent": True}, headers=auth(rando)).status_code == 403  # no evidence
+    e = client.post(f"{base}/{pid}/enroll", json={"agree_to_rules": True, "independent": True}, headers=ht)
     assert e.status_code == 200, e.text
     assert client.post(f"{base}/{pid}/enrollments/{e.json()['id']}/vet", json={"approve": True}, headers=ht).status_code in (403, 404)
     assert client.post(f"{base}/{pid}/enrollments/{e.json()['id']}/vet", json={"approve": True}, headers=ho).status_code == 200

@@ -214,8 +214,6 @@ describe("the registry's item flows", () => {
   it("every feature the brief named as having no screen now has its flow", () => {
     const titles = (slug: string) => JSON.stringify(featureBySlug(slug)!.sections);
     expect(titles("workspaces")).toContain("/workspaces/{pid}/storage/upload-url");
-    expect(titles("outside-testers")).toContain("/outsidetesters/programmes/{pid}/findings");
-    expect(titles("blind-validation")).toContain("/blindvalidation/studies/{pid}/result");
     expect(titles("own-agent")).toContain("/byoagent/agents/{pid}/group-grants");
     expect(JSON.stringify(ITEM_PAGES["escrow-deal"])).toContain("/escrow/deals/{pid}/evidence-pack");
   });

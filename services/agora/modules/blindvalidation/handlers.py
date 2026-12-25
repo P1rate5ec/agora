@@ -14,3 +14,17 @@ def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
         from .api import delete_user_data
 
         delete_user_data(db, uid)
+
+
+@subscribe("escrow.funded")
+def on_funded(db: Session, payload: dict[str, Any]) -> None:
+    from .lifecycle import on_deal_event
+
+    on_deal_event(db, str(payload.get("deal_id") or ""), "funded")
+
+
+@subscribe("escrow.cancelled")
+def on_deal_cancelled(db: Session, payload: dict[str, Any]) -> None:
+    from .lifecycle import on_deal_event
+
+    on_deal_event(db, str(payload.get("deal_id") or ""), "cancelled")

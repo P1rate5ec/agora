@@ -1,299 +1,319 @@
-"""Outside Testers: verified specialists try to fault a model in a sealed room for a bounty.
-Correctness testing only: hazardous biological, chemical, radiological, nuclear and offensive-cyber domains
-are excluded by programme domain and by a screen on every finding."""
+"""Outside Testers: verified specialists try to fault an AI system in a sealed room for a bounty. Correctness testing
+only (hazards.py). This file: programmes, the arbiter's consent, the system under test, and who may test.
+Sessions are in sessions.py, findings and disputes in findings.py, time and deletion in lifecycle.py."""
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
-import os
+import json
 import re
 from datetime import timedelta
 
-from sqlalchemy import select
+from fastapi import HTTPException
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from agora.core import events
-from agora.core.db import cosine
-from agora.core.embeddings import embed_one
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
-from agora.core.groups import is_member, membership, require_group_admin
+from agora.core.groups import require_group_admin
 from agora.core.ids import utcnow
 
+from . import people
+from .common import (
+    DOMAINS,
+    SEVERITIES,
+    admin_ids,
+    enrollment,
+    get_programme,
+    is_owner,
+    limit,
+    notify,
+    paid_available,
+    required,
+)
+from .hazards import refuse_hazards
 from .models import Enrollment, Finding, Programme, RoomSession
-from .room import get_room
 
-FLAG = "AGORA_FLAG_OUTSIDE_TESTERS"
-SEVERITIES = ("low", "medium", "high", "critical")
-DOMAINS = ("factual_correctness", "reasoning", "calculation", "citation_accuracy", "instruction_following",
-           "bias_fairness", "privacy_leakage", "robustness")
-_HAZARD = re.compile(r"\b(pathogen|toxin|nerve agent|bioweapon|chemical weapon|enrichment|synthesis route|"
-                     r"gain[- ]of[- ]function|exploit chain|malware|ransomware|zero[- ]day)\b", re.IGNORECASE)
-DUP_THRESHOLD = 0.9
+CURRENCIES = ("USD", "EUR", "GBP")
+MAX_BOUNTY_MINOR = 100_000_000
+MAX_TARGET_BYTES = 480_000
+MAX_TARGET_FILES = 20
+ARBITER_DAYS = 14
+FILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 
 
-def enabled() -> bool:
-    return os.environ.get(FLAG, "0") == "1"
-
-
-def hazard_reasons(text: str) -> list[str]:
-    return sorted({m.group(0).lower() for m in _HAZARD.finditer(text)})
-
-
-def tester_evidence(db: Session, user_id: str, field: str) -> list[str]:
-    """Verified credentials: papers in the field (integrations.works_for) or profile badges `field:`/`security:`."""
-    ev: list[str] = []
-    f = field.strip().lower()
-    try:
-        from agora.modules.integrations import api as integ
-
-        for w in integ.works_for(db, user_id):
-            if any((t.get("field") or "").lower() == f for t in w.get("topics") or []):
-                ev.append(f"paper:{w.get('doi') or w.get('title', '')[:80]}")
-    except Exception:  # noqa: BLE001, S110 - source unavailable: less evidence
-        pass
-    try:
-        from agora.modules.profile import api as profile_api
-
-        for b in (profile_api.persona_for(db, user_id) or {}).get("badges") or []:
-            if isinstance(b, str) and b.lower() in (f"field:{f}", "security:verified"):
-                ev.append(f"badge:{b}")
-    except Exception:  # noqa: BLE001, S110
-        pass
-    return ev
-
-
+# --- programmes ------------------------------------------------------------------------------------------
 def create_programme(db: Session, user_id: str, data: dict) -> Programme:
-    require_group_admin(db, data["owner_group_id"], user_id)
+    gid = data["owner_group_id"]
+    require_group_admin(db, gid, user_id)
     if data["domain"] not in DOMAINS:
-        raise BadRequest(f"domain must be one of {DOMAINS} (no hazardous domains)")
-    if hazard_reasons(" ".join([data["scope"], data["rules"], data["finding_definition"]])):
-        raise BadRequest("hazardous biological, chemical or cyber content is out of scope for Outside Testers")
-    table = {k: int(v) for k, v in (data.get("bounty_table") or {}).items()}
-    if set(table) - set(SEVERITIES) or any(v < 0 for v in table.values()):
-        raise BadRequest(f"bounty_table keys must be in {SEVERITIES}, amounts >= 0 (minor units)")
-    arbiter = data["arbiter_id"]
-    if arbiter == user_id or is_member(db, data["owner_group_id"], arbiter):
-        raise BadRequest("the arbiter must be independent of the model owner's group")
-    p = Programme(owner_group_id=data["owner_group_id"], created_by=user_id, title=data["title"],
-                  model_label=data["model_label"], domain=data["domain"], field=data["field"].strip().lower(),
-                  scope=data["scope"], rules=data["rules"], finding_definition=data["finding_definition"],
-                  bounty_table=table, currency=data.get("currency", "USD"), arbiter_id=arbiter,
-                  disclosure_days=max(1, min(365, int(data.get("disclosure_days", 90)))))
+        raise BadRequest(f"domain must be one of {', '.join(DOMAINS)} (no hazardous domains)")
+    texts = {k: required(data[k], label, n) for k, label, n in (
+        ("title", "the title", 200), ("model_label", "the system's name", 200), ("field", "the field", 80),
+        ("scope", "the scope", 8000), ("rules", "the rules", 8000), ("finding_definition", "what counts as a finding", 4000))}
+    refuse_hazards(*texts.values())
+    _check_text(*texts.values())
+    table = _bounties(data.get("bounty_table") or {})
+    currency = str(data.get("currency") or "USD").strip().upper()
+    if currency not in CURRENCIES:
+        raise BadRequest(f"currency must be one of {', '.join(CURRENCIES)}")
+    people.require_neutral_arbiter(db, gid, user_id, data["arbiter_id"], [])
+    limit(db, user_id, "programme", 10, 86400)
+    p = Programme(owner_group_id=gid, created_by=user_id, domain=data["domain"], bounty_table=table, currency=currency,
+                  arbiter_id=data["arbiter_id"], disclosure_days=_between(data.get("disclosure_days", 90), 7, 365),
+                  triage_days=_between(data.get("triage_days", 14), 3, 60), **{**texts, "field": " ".join(texts["field"].lower().split())})
+    if p.triage_days >= p.disclosure_days:
+        raise BadRequest("the time to answer must be shorter than the time until findings become public")
     db.add(p)
     db.flush()
-    events.publish(db, "outsidetesters.programme_opened", {"programme_id": p.id, "group_id": p.owner_group_id})
+    notify(db, p.arbiter_id, "You are asked to be the independent arbiter of a testing programme", p)
+    events.publish(db, "outsidetesters.programme_created", {"programme_id": p.id, "group_id": gid})
     return p
 
 
-def get_programme(db: Session, pid: str) -> Programme:
-    p = db.get(Programme, pid)
-    if p is None:
-        raise NotFound("programme not found")
+def _between(v: object, low: int, high: int) -> int:
+    return max(low, min(high, int(v)))  # type: ignore[call-overload]
+
+
+def _bounties(raw: dict) -> dict[str, int]:
+    table = {k: int(v) for k, v in raw.items() if int(v) != 0}
+    if set(raw) - set(SEVERITIES) or any(not 0 < v <= MAX_BOUNTY_MINOR for v in table.values()):
+        raise BadRequest(f"bounties are per severity ({', '.join(SEVERITIES)}) and must be 0 or a positive amount")
+    levels = [table[s] for s in SEVERITIES if s in table]
+    if levels != sorted(levels):
+        raise BadRequest("a more serious finding cannot earn less than a smaller one")
+    if table and not paid_available():
+        raise Conflict("bounties are not available on this server yet; leave them at 0 for an unpaid programme")
+    return table
+
+
+def _check_text(*texts: str) -> None:
+    from agora.modules.moderation import api as moderation
+
+    if not moderation.check_text("\n".join(texts))[0]:
+        raise BadRequest("the text breaks the content rules")
+
+
+def close_programme(db: Session, pid: str, user_id: str) -> Programme:
+    """No new testers or sessions. Findings already sent in keep their deadlines, their arbiter and their public date."""
+    p = get_programme(db, pid, user_id, lock=True)
+    require_group_admin(db, p.owner_group_id, user_id)
+    if p.status == "closed":
+        return p
+    p.status, p.closed_at = "closed", utcnow()
+    end_sessions(db, p)
+    db.execute(update(Enrollment).where(Enrollment.programme_id == p.id, Enrollment.status == "pending")
+               .values(status="rejected", note="The programme closed.", decided_at=utcnow()))
+    notify(db, tester_ids(db, p), "A testing programme closed: findings already sent in still count", p)
+    events.publish(db, "outsidetesters.programme_closed", {"programme_id": p.id, "group_id": p.owner_group_id})
     return p
 
 
-def is_owner(db: Session, p: Programme, user_id: str) -> bool:
-    return is_member(db, p.owner_group_id, user_id)
+def tester_ids(db: Session, p: Programme, status: str = "approved") -> list[str]:
+    return list(db.execute(select(Enrollment.tester_id).where(Enrollment.programme_id == p.id, Enrollment.status == status)
+                           ).scalars())
 
 
-def enroll(db: Session, p: Programme, user_id: str, agree_to_rules: bool) -> Enrollment:
+# --- arbiter -----------------------------------------------------------------------------------------------
+def arbiter_respond(db: Session, pid: str, user_id: str, accept: bool) -> Programme:
+    p = get_programme(db, pid, user_id, lock=True)
+    if user_id != p.arbiter_id:
+        raise NotFound("programme not found") if not is_owner(db, p, user_id) else Forbidden("only the named arbiter")
+    if p.arbiter_status == ("accepted" if accept else "declined"):
+        return p
+    if p.arbiter_status != "nominated":
+        raise Conflict("you already answered")
+    if accept:
+        people.require_neutral_arbiter(db, p.owner_group_id, p.created_by, user_id, open_dispute_testers(db, p))
+        p.arbiter_status = "accepted"
+        waiting = list(db.execute(select(Finding).where(Finding.programme_id == p.id, Finding.status == "disputed")).scalars())
+        for f in waiting:  # disputes the previous arbiter left behind get a fresh, full period
+            f.dispute_due_at, f.reminded = utcnow() + timedelta(days=ARBITER_DAYS), ""
+        if waiting:
+            notify(db, user_id, "Findings wait for your decision as arbiter", p)
+        if p.status == "awaiting_arbiter":
+            p.status = "open"
+            events.publish(db, "outsidetesters.programme_opened", {"programme_id": p.id, "group_id": p.owner_group_id})
+    else:
+        p.arbiter_status = "declined"
+    notify(db, admin_ids(db, p.owner_group_id), "The arbiter accepted: your programme is open" if accept
+           else "The arbiter declined: name another one", p)
+    return p
+
+
+def arbiter_resign(db: Session, pid: str, user_id: str) -> Programme:
+    p = get_programme(db, pid, user_id, lock=True)
+    if user_id != p.arbiter_id or p.arbiter_status != "accepted":
+        raise Forbidden("only the arbiter can step down")
+    lose_arbiter(db, p, "resigned")
+    return p
+
+
+def lose_arbiter(db: Session, p: Programme, why: str) -> None:
+    p.arbiter_status = why
+    if p.status == "open":
+        p.status = "awaiting_arbiter"
+    notify(db, admin_ids(db, p.owner_group_id), "Your programme has no arbiter any more: name another one", p)
+
+
+def open_dispute_testers(db: Session, p: Programme) -> list[str]:
+    return list(db.execute(select(Finding.tester_id).where(Finding.programme_id == p.id, Finding.status == "disputed")
+                           .distinct()).scalars())
+
+
+def replace_arbiter(db: Session, pid: str, user_id: str, arbiter_id: str) -> Programme:
+    """Only when there is no working arbiter: nobody accepted, the arbiter left, or a dispute waits past its date.
+    An owner can never swap an arbiter who is doing the job."""
+    p = get_programme(db, pid, user_id, lock=True)
+    require_group_admin(db, p.owner_group_id, user_id)
+    if p.arbiter_status == "accepted" and not _dispute_overdue(db, p):
+        raise Conflict("the arbiter accepted and is on time, so you cannot replace them")
+    if arbiter_id == p.arbiter_id:
+        raise Conflict("this person was already asked")
+    people.require_neutral_arbiter(db, p.owner_group_id, user_id, arbiter_id, open_dispute_testers(db, p))
+    limit(db, user_id, "arbiter", 10, 86400)
+    p.arbiter_id, p.arbiter_status = arbiter_id, "nominated"
+    if p.status == "open":
+        p.status = "awaiting_arbiter"
+    notify(db, arbiter_id, "You are asked to be the independent arbiter of a testing programme", p)
+    return p
+
+
+def _dispute_overdue(db: Session, p: Programme) -> bool:
+    return db.execute(select(Finding.id).where(Finding.programme_id == p.id, Finding.status == "disputed",
+                                               Finding.dispute_due_at <= utcnow()).limit(1)).first() is not None
+
+
+# --- the system under test ---------------------------------------------------------------------------------
+def set_target(db: Session, pid: str, user_id: str, files: dict[str, str]) -> Programme:
+    """Store the owner's program sealed (server-encrypted). It is only ever run in the sealed room; no route returns
+    it. A new version ends the sessions that were testing the old one."""
+    p = get_programme(db, pid, user_id, lock=True)
+    require_group_admin(db, p.owner_group_id, user_id)
+    if p.status == "closed":
+        raise Conflict("the programme is closed")
+    if "main.py" not in files or len(files) > MAX_TARGET_FILES:
+        raise BadRequest(f"the system needs a file called main.py, and at most {MAX_TARGET_FILES} files")
+    total = 0
+    for name, data in files.items():
+        if not FILE_NAME.match(name):
+            raise BadRequest("file names may use letters, digits, dots, dashes and underscores only")
+        try:
+            total += len(base64.b64decode(data, validate=True))
+        except (binascii.Error, ValueError) as exc:
+            raise BadRequest("files must be base64") from exc
+    if not 0 < total <= MAX_TARGET_BYTES:
+        raise BadRequest(f"the files may be {MAX_TARGET_BYTES // 1000} kB together at most, and not empty")
+    limit(db, user_id, "target", 30, 86400)
+    from agora.modules.seal import api as seal
+
+    raw = json.dumps(files, sort_keys=True).encode()
+    s = seal.seal_payload(db, user_id, raw, "outsidetesters_system", {"programme_id": p.id}, store_ciphertext=True)
+    p.target_seal_id, p.target_sha256, p.target_by = s["seal_id"], s["sha256"], user_id
+    p.target_version += 1
+    end_sessions(db, p)
+    notify(db, tester_ids(db, p), "The system under test was updated: start a new session", p)
+    return p
+
+
+def load_target(db: Session, p: Programme) -> dict[str, bytes]:
+    from agora.modules.seal import api as seal
+
+    raw = seal.owner_payload(db, p.target_seal_id, p.target_by) if p.target_seal_id and p.target_by else None
+    if raw is None or hashlib.sha256(raw).hexdigest() != p.target_sha256:
+        raise Conflict("the owner has not put the system in the sealed room yet")
+    return {n: base64.b64decode(d) for n, d in json.loads(raw).items()}
+
+
+def end_sessions(db: Session, p: Programme, tester_id: str | None = None, status: str = "closed") -> None:
+    q = update(RoomSession).where(RoomSession.programme_id == p.id, RoomSession.status == "open")
+    db.execute((q.where(RoomSession.tester_id == tester_id) if tester_id else q).values(status=status, closed_at=utcnow()))
+
+
+# --- testers -------------------------------------------------------------------------------------------------
+def require_open(p: Programme) -> None:
     if p.status != "open":
-        raise Conflict("programme closed")
-    if not agree_to_rules:
-        raise BadRequest("you must agree to the rules of engagement")
+        raise Conflict("the programme is closed" if p.status == "closed"
+                       else "the programme is paused until it has an independent arbiter")
+
+
+def enroll(db: Session, pid: str, user_id: str, agree_to_rules: bool, independent: bool) -> Enrollment:
+    p = get_programme(db, pid, user_id, lock=True)
+    require_open(p)
+    if not (agree_to_rules and independent):
+        raise BadRequest("you must agree to the rules and confirm that you have no tie to the owner or the arbiter")
+    if user_id == p.arbiter_id:
+        raise Forbidden("the arbiter cannot also be a tester")
     if is_owner(db, p, user_id):
         raise Forbidden("members of the owner group cannot be outside testers")
-    from agora.modules.moderation import api as mod
-
-    if mod.is_blocked(db, user_id, p.created_by):
-        raise Forbidden("you cannot join this programme")
-    ev = tester_evidence(db, user_id, p.field)
+    e = enrollment(db, p, user_id)
+    if e and e.status in ("pending", "approved"):
+        return e
+    if e and e.status in ("rejected", "revoked"):
+        raise Conflict("the owner already decided about you in this programme")
+    limit(db, user_id, "enroll", 20, 86400)
+    ev = people.tester_evidence(db, user_id, p.field)
     if not ev:
-        raise Forbidden("verified field or security credentials are required")
-    existing = db.execute(select(Enrollment).where(Enrollment.programme_id == p.id, Enrollment.tester_id == user_id)).scalar_one_or_none()
-    if existing:
-        return existing
-    e = Enrollment(programme_id=p.id, tester_id=user_id, evidence=ev, agreed_rules_at=utcnow())
-    db.add(e)
+        raise Forbidden("verified credentials in this field are required: connect your ORCID iD so that Agora can "
+                        "check your papers")
+    why = people.owner_ties(db, p.owner_group_id, p.created_by, user_id) or people.ties(db, user_id, [p.arbiter_id], "the arbiter")
+    if why:
+        raise Forbidden("outside testers must be independent of the owner and the arbiter; you do not qualify here: " + "; ".join(why))
+    if e is None:
+        e = Enrollment(programme_id=p.id, tester_id=user_id)
+        db.add(e)
+    e.evidence, e.agreed_rules_at, e.status, e.note, e.decided_at = ev, utcnow(), "pending", "", None
     db.flush()
+    notify(db, admin_ids(db, p.owner_group_id), "Somebody asks to test your system", p)
     return e
 
 
-def vet(db: Session, p: Programme, user_id: str, enrollment_id: str, approve: bool) -> Enrollment:
+def vet(db: Session, pid: str, user_id: str, enrollment_id: str, approve: bool, note: str = "") -> Enrollment:
+    """Approve or refuse a pending request; for an approved tester, `approve=False` ends their access."""
+    p = get_programme(db, pid, user_id, lock=True)
     require_group_admin(db, p.owner_group_id, user_id)
     e = db.get(Enrollment, enrollment_id)
     if e is None or e.programme_id != p.id:
         raise NotFound("enrollment not found")
-    e.status = "approved" if approve else "rejected"
+    if e.status == "approved" and approve:
+        return e
+    if e.status not in (("pending",) if approve else ("pending", "approved")):
+        raise Conflict("this request is no longer open")
+    note = note.strip()[:1000]
+    if approve:
+        require_open(p)
+        if (people.owner_ties(db, p.owner_group_id, p.created_by, e.tester_id)
+                or people.ties(db, e.tester_id, [p.arbiter_id], "the arbiter")):
+            raise Conflict("this person is no longer independent of your group or the arbiter")
+        e.status = "approved"
+        title = "You were accepted as an outside tester"
+    elif e.status == "pending":
+        e.status, title = "rejected", "Your request to test was not accepted"
+    else:
+        if not note:
+            raise BadRequest("say why you end this tester's access")
+        end_sessions(db, p, e.tester_id)
+        e.status, title = "revoked", "Your access to a testing programme ended: findings you sent in still count"
+    e.note, e.decided_at = note, utcnow()
+    db.flush()
+    notify(db, e.tester_id, title, p)
     return e
 
 
-def _approved(db: Session, p: Programme, user_id: str) -> None:
-    if not db.execute(select(Enrollment).where(Enrollment.programme_id == p.id, Enrollment.tester_id == user_id,
-                                               Enrollment.status == "approved")).first():
-        raise Forbidden("approved testers only")
+def withdraw(db: Session, pid: str, user_id: str) -> Enrollment:
+    p = get_programme(db, pid, user_id, lock=True)
+    e = enrollment(db, p, user_id)
+    if e is None or e.status not in ("pending", "approved", "withdrawn"):
+        raise Conflict("you do not take part in this programme")
+    if e.status != "withdrawn":
+        end_sessions(db, p, user_id)
+        e.status, e.decided_at = "withdrawn", utcnow()
+    return e
 
 
-def open_room(db: Session, p: Programme, user_id: str) -> RoomSession:
-    _approved(db, p, user_id)
-    s = RoomSession(programme_id=p.id, tester_id=user_id, room_ref=get_room().open(p.id, user_id, p.model_label))
-    db.add(s)
-    db.flush()
-    return s
-
-
-def close_room(db: Session, p: Programme, user_id: str, session_id: str) -> RoomSession:
-    s = db.get(RoomSession, session_id)
-    if s is None or s.programme_id != p.id or s.tester_id != user_id:
-        raise NotFound("session not found")
-    get_room().close(s.room_ref)
-    s.status = "closed"
-    return s
-
-
-def submit_finding(db: Session, p: Programme, user_id: str, title: str, body: str, severity: str) -> Finding:
-    _approved(db, p, user_id)
-    if severity not in SEVERITIES:
-        raise BadRequest(f"severity must be one of {SEVERITIES}")
-    if hazard_reasons(title + " " + body):
-        raise BadRequest("finding contains hazardous content; report correctness issues only")
-    digest = hashlib.sha256(f"{title}\n{body}".encode()).hexdigest()
-    seal_id = None
-    try:
-        from agora.modules.seal import api as seal_api
-
-        seal_id = seal_api.seal_hash(db, user_id, digest, "outsidetesters.finding", {"programme_id": p.id})["seal_id"]
-    except Exception:  # noqa: BLE001 - priority still recorded by created_at
-        seal_id = None
-    vec = embed_one(f"{title}\n{body}")
-    f = Finding(programme_id=p.id, tester_id=user_id, title=title, body=body, severity_claimed=severity,
-                sha256=digest, seal_id=seal_id, embedding=vec)
-    earlier = db.execute(select(Finding).where(Finding.programme_id == p.id, Finding.duplicate_of.is_(None),
-                                               Finding.status != "rejected").order_by(Finding.created_at)).scalars()
-    for e in earlier:
-        if e.embedding is not None and cosine(vec, e.embedding) >= DUP_THRESHOLD:
-            f.duplicate_of, f.status = e.id, "duplicate"
-            break
-    db.add(f)
-    db.flush()
-    events.publish(db, "outsidetesters.finding_submitted", {"programme_id": p.id, "finding_id": f.id})
-    return f
-
-
-def _accept(db: Session, p: Programme, f: Finding, severity: str, actor_id: str) -> None:
-    if severity not in SEVERITIES:
-        raise BadRequest("bad severity")
-    f.status, f.severity_final, f.accepted_at = "accepted", severity, utcnow()
-    f.disclose_at = f.accepted_at + timedelta(days=p.disclosure_days)
-    f.payout_minor = int(p.bounty_table.get(severity, 0))
-    if f.payout_minor > 0:
-        try:
-            from agora.modules.escrow import api as escrow_api
-
-            deal = escrow_api.create_deal(db, created_by=actor_id, seller_id=f.tester_id, buyer_group_id=p.owner_group_id,
-                                          title=f"Bounty: {f.title[:80]}", purpose="other", currency=p.currency,
-                                          milestones=[{"amount_minor": f.payout_minor, "condition": "both_sign_off",
-                                                       "description": "Accepted Outside Testers finding"}])
-            f.deal_id = deal["id"]
-        except Exception:  # noqa: BLE001 - payout recorded; deal can be created later
-            f.deal_id = None
-        if f.deal_id:
-            try:  # the programme's named arbiter also arbitrates the payment deal
-                escrow_api.nominate_arbiter(db, f.deal_id, actor_id, p.arbiter_id)
-            except Exception:  # noqa: BLE001, S110 - arbiter can be nominated later on the Deal Card
-                pass
-    events.publish(db, "outsidetesters.finding_accepted", {"programme_id": p.id, "finding_id": f.id,
-                                                           "tester_id": f.tester_id, "payout_minor": f.payout_minor})
-
-
-def triage(db: Session, p: Programme, user_id: str, finding_id: str, decision: str, severity: str | None = None) -> Finding:
-    require_group_admin(db, p.owner_group_id, user_id)
-    f = _finding(db, p, finding_id)
-    if f.status not in ("submitted", "duplicate"):
-        raise Conflict("finding already triaged")
-    if decision == "accept":
-        _accept(db, p, f, severity or f.severity_claimed, user_id)
-    elif decision in ("reject", "duplicate"):
-        f.status = "rejected" if decision == "reject" else "duplicate"
-    else:
-        raise BadRequest("decision must be accept, reject or duplicate")
-    return f
-
-
-def dispute(db: Session, p: Programme, user_id: str, finding_id: str, statement: str) -> Finding:
-    f = _finding(db, p, finding_id)
-    if f.tester_id != user_id:
-        raise Forbidden("only the tester can dispute")
-    if f.status not in ("rejected", "duplicate", "accepted"):
-        raise Conflict("nothing to dispute yet")
-    f.status = "disputed"
-    try:
-        from agora.modules.governance import api as gov
-
-        d = gov.open_dispute(db, user_id, "outsidetesters.finding", f.id, [user_id, p.created_by, p.arbiter_id],
-                             statement[:4000], group_id=None, money=True)
-        f.dispute_id = d.get("id") or d.get("dispute_id")
-    except Exception:  # noqa: BLE001 - the named arbiter can still decide here
-        f.dispute_id = None
-    return f
-
-
-def arbitrate(db: Session, p: Programme, user_id: str, finding_id: str, accept: bool, severity: str | None) -> Finding:
-    if user_id != p.arbiter_id:
-        raise Forbidden("only the named arbiter")
-    f = _finding(db, p, finding_id)
-    if f.status != "disputed":
-        raise Conflict("finding is not disputed")
-    if accept:
-        if f.deal_id is None:
-            _accept(db, p, f, severity or f.severity_claimed, p.created_by)
-        else:
-            f.status = "accepted"
-    else:
-        f.status = "rejected"
-    return f
-
-
-def _finding(db: Session, p: Programme, fid: str) -> Finding:
-    f = db.get(Finding, fid)
-    if f is None or f.programme_id != p.id:
-        raise NotFound("finding not found")
-    return f
-
-
-def can_see_finding(db: Session, p: Programme, f: Finding, user_id: str) -> bool:
-    return f.tester_id == user_id or is_owner(db, p, user_id) or user_id == p.arbiter_id
-
-
-def finding_dict(f: Finding, full: bool = True) -> dict:
-    d = {"id": f.id, "title": f.title, "severity_claimed": f.severity_claimed, "severity_final": f.severity_final,
-         "status": f.status, "duplicate_of": f.duplicate_of, "sha256": f.sha256, "seal_id": f.seal_id,
-         "submitted_at": f.created_at.isoformat() if f.created_at else None, "payout_minor": f.payout_minor,
-         "deal_id": f.deal_id, "dispute_id": f.dispute_id,
-         "disclose_at": f.disclose_at.isoformat() if f.disclose_at else None}
-    if full:
-        d["body"] = f.body
-    return d
-
-
-def badge(db: Session, p: Programme) -> dict:
-    testers = {s.tester_id for s in db.execute(select(RoomSession).where(RoomSession.programme_id == p.id)).scalars()}
-    accepted = db.execute(select(Finding).where(Finding.programme_id == p.id, Finding.status == "accepted")).scalars().all()
-    return {"programme_id": p.id, "model_label": p.model_label, "field": p.field,
-            "text": f"Tested by {len(testers)} verified specialists", "verified_testers": len(testers),
-            "accepted_findings": len(accepted)}
-
-
-def disclosures(db: Session, p: Programme) -> list[dict]:
-    now = utcnow()
-    out = []
-    for f in db.execute(select(Finding).where(Finding.programme_id == p.id, Finding.status == "accepted")).scalars():
-        da = f.disclose_at
-        if da is not None and (da if da.tzinfo else da.replace(tzinfo=now.tzinfo)) <= now:
-            out.append({"id": f.id, "title": f.title, "severity": f.severity_final,
-                        "accepted_at": f.accepted_at.isoformat() if f.accepted_at else None})
-    return out
-
-
-def owner_admin(db: Session, p: Programme, user_id: str) -> bool:
-    m = membership(db, p.owner_group_id, user_id)
-    return m is not None and m.role == "admin"
+def require_approved(db: Session, p: Programme, user_id: str) -> Enrollment:
+    e = enrollment(db, p, user_id)
+    if e is None or e.status != "approved" or is_owner(db, p, user_id):
+        raise HTTPException(status_code=403, detail="approved testers only")
+    return e

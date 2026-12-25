@@ -44,7 +44,7 @@ const PLAIN: Record<string, string> = {
   connect_request: "/requests", request_accepted: "/requests", interview_rating_due: "/requests",
   group_interview: "/requests", group_interview_decision: "/requests", group_invite: "/chats",
   group_join_request: "/chats", group_join_approved: "/chats", club_session_reminder: "/chats",
-  club_session_scheduled: "/chats", blindvalidation: "/blind-validation", ifwevanish: "/if-we-vanish",
+  club_session_scheduled: "/chats", blindvalidation: "/blind-validation", outsidetesters: "/outside-testers", ifwevanish: "/if-we-vanish",
 };
 /** Module prefixes whose screen is not the registry entry of the same module. */
 const CUSTOM: Record<string, string> = {
@@ -88,6 +88,8 @@ export function notificationLink(n: Notification): string | null {
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
   if (prefix === "houseexam" && str(d.exam_id)) return `/house-exam/${e(str(d.exam_id)!)}${str(d.run_id) ? `?run=${e(str(d.run_id)!)}` : ""}`;
   if (n.kind === "fieldverdict.question_paused") return "/field-verdict?tab=questions";
+  if (n.kind === "blindvalidation" && str(d.study_id)) return `/blind-validation/${e(str(d.study_id)!)}`;
+  if (n.kind === "outsidetesters" && str(d.programme_id)) return `/outside-testers/${e(str(d.programme_id)!)}`;
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
   if (prefix === "publishing") return publishingLink(n.kind, d);
   const item = ITEM[prefix];

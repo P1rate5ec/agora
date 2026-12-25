@@ -1,181 +1,210 @@
-"""Blind Validation: an AI team pays a real lab to test its prediction; prediction and result stay sealed from
-each other until both are in, then open together.
+"""Blind Validation: an AI team asks a real lab to test its prediction; prediction and result stay sealed from each
+other until both are in, then open together. This file: from the first draft to the signed protocol and the money.
+The result, opening and publishing are in opening.py; leaving, deadlines and deletion in lifecycle.py.
 
 Payment rule (stated everywhere): the lab is paid on VALID SUBMISSION of a result that follows the agreed protocol,
 never on whether the prediction was right. Mechanically the escrow milestone's check is "the prediction seal is
-released", which happens exactly when a valid result arrives and both seals open together.
+released", which this module does only when a valid result arrives. A price of 0 is an unpaid study: no deal at all.
 """
 from __future__ import annotations
 
-import base64
-import binascii
-import json
-import logging
-from datetime import UTC, datetime
-from typing import Any
+import re
+from datetime import datetime, timedelta
 
-from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from agora.core import events
-from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
+from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.ids import utcnow
 
+from .common import (
+    PAYMENT_RULE,
+    as_role,
+    aware,
+    clean,
+    decode,
+    emit,
+    escrow_api,
+    expect,
+    get_study,
+    limit,
+    notify,
+    paid_available,
+    seal_api,
+)
 from .models import BvStudy
+from .people import lab_conflicts as lab_conflicts  # noqa: PLC0414 - re-export
+from .people import require_independent, require_known_lab
 
-log = logging.getLogger("agora.blindvalidation")
-PAYMENT_RULE = ("The lab is paid when it submits a valid result that follows the agreed protocol, never on whether "
-                "the prediction was right.")
-
-
-def _seal():
-    from agora.modules.seal import api as seal
-
-    return seal
-
-
-def _escrow():
-    from agora.modules.escrow import api as escrow
-
-    return escrow
+CURRENCIES = ("USD", "EUR", "GBP")
+MAX_PRICE_MINOR = 100_000_000
+DEFAULT_RESULT_DAYS = 60
+MAX_RESULT_DAYS = 730
+MIN_RESULT_HOURS = 1
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
 
-def _b64(data: str) -> bytes:
-    try:
-        raw = base64.b64decode(data, validate=True)
-    except (binascii.Error, ValueError) as exc:
-        raise BadRequest("payload must be base64") from exc
-    if not 1 <= len(raw) <= 1_000_000:
-        raise BadRequest("payload must be 1 byte to 1 MB")
-    return raw
-
-
-def get_study(db: Session, study_id: str, user_id: str | None = None) -> BvStudy:
-    s = db.get(BvStudy, study_id)
-    if s is None or (user_id is not None and user_id not in (s.team_id, s.lab_id)):
-        raise NotFound("study not found")
-    return s
-
-
-def _role(s: BvStudy, user_id: str) -> str:
-    return "team" if user_id == s.team_id else "lab"
-
-
-def _expect(s: BvStudy, *states: str) -> None:
-    if s.state not in states:
-        raise Conflict(f"study is {s.state}; expected {' or '.join(states)}")
+def check_deadline(when: datetime | None) -> datetime | None:
+    when = aware(when)
+    if when is None:
+        return None
+    now = utcnow()
+    if when < now + timedelta(hours=MIN_RESULT_HOURS):
+        raise BadRequest("the result deadline must be in the future")
+    if when > now + timedelta(days=MAX_RESULT_DAYS):
+        raise BadRequest("the result deadline can be at most two years away")
+    return when
 
 
 def create(db: Session, team_id: str, title: str, field: str, price_minor: int, currency: str = "USD",
-           result_deadline: datetime | None = None) -> BvStudy:
-    if price_minor <= 0:
-        raise BadRequest("price must be positive")
-    dl = result_deadline if (result_deadline is None or result_deadline.tzinfo) else result_deadline.replace(tzinfo=UTC)
-    s = BvStudy(team_id=team_id, title=title[:200], field=field[:100], price_minor=price_minor,
-                currency=currency.upper(), result_deadline=dl)
+           result_deadline: datetime | None = None, agree_publication: bool = False) -> BvStudy:
+    if not 0 <= price_minor <= MAX_PRICE_MINOR:
+        raise BadRequest("the price must be 0 (unpaid) or a positive amount up to 1,000,000")
+    currency = currency.strip().upper()
+    if currency not in CURRENCIES:
+        raise BadRequest(f"currency must be one of {', '.join(CURRENCIES)}")
+    if price_minor and not paid_available():
+        raise Conflict("paid studies are not available on this server yet; set the price to 0 for an unpaid study")
+    title, field = clean(title, "the title", 200), clean(field, "the field", 100, required=False)
+    deadline = check_deadline(result_deadline)
+    limit(db, team_id, "create", 20, 86400)
+    s = BvStudy(team_id=team_id, title=title, field=field, price_minor=price_minor, currency=currency,
+                result_deadline=deadline, team_terms_at=utcnow() if agree_publication else None)
     db.add(s)
     db.flush()
-    _emit(db, s, "created")
+    emit(db, s, "created")
     return s
 
 
-def seal_prediction(db: Session, study_id: str, team_id: str, payload_b64: str) -> BvStudy:
-    s = get_study(db, study_id, team_id)
-    if team_id != s.team_id:
-        raise Forbidden("only the team seals the prediction")
-    _expect(s, "draft")
-    seal = _seal().seal_payload(db, team_id, _b64(payload_b64), "blindvalidation_prediction", {"study_id": s.id},
-                                store_ciphertext=True, release_policy={"type": "all_of", "approvers": [team_id]})
-    s.prediction_seal_id, s.state = seal["seal_id"], "prediction_sealed"
-    _emit(db, s, "prediction_sealed")
+def seal_prediction(db: Session, study_id: str, team_id: str, payload_b64: str, custody: str = "agora",
+                    commitment: str | None = None) -> BvStudy:
+    """Seal (or, before any lab was asked, replace) the prediction. custody "team": `payload_b64` is ciphertext made in
+    the browser and `commitment` binds the team to one plaintext (opening.py checks it)."""
+    s = as_role(db, study_id, team_id, "team", "only the team seals the prediction")
+    expect(s, "draft", "prediction_sealed")
+    if custody not in ("agora", "team"):
+        raise BadRequest("custody must be agora or team")
+    if custody == "team" and not HEX64.match(commitment or ""):
+        raise BadRequest("a prediction only the team can open needs its commitment (64 hex characters)")
+    if s.past_lab_ids:
+        raise Conflict("a lab was already invited, so the sealed prediction can no longer be replaced")
+    seal = seal_api().seal_payload(db, team_id, decode(payload_b64), "blindvalidation_prediction",
+                                   {"study_id": s.id, "custody": custody}, store_ciphertext=True,
+                                   release_policy={"type": "all_of", "approvers": [team_id]})
+    s.prediction_seal_id, s.state, s.custody = seal["seal_id"], "prediction_sealed", custody
+    s.commitment, s.prediction_sealed_at = commitment if custody == "team" else None, utcnow()
+    emit(db, s, "prediction_sealed")
     return s
-
-
-def lab_conflicts(db: Session, team_id: str, lab_id: str) -> list[str]:
-    if lab_id == team_id:
-        return ["is the team"]
-    out: list[str] = []
-    from agora.modules.moderation import api as moderation
-
-    if moderation.is_blocked(db, team_id, lab_id):
-        out.append("blocked relationship")
-    from agora.modules.requests import api as requests_api
-
-    if requests_api.are_connected(db, team_id, lab_id):
-        out.append("connected to the team")
-    from agora.core.models import GroupMember
-
-    def groups(uid: str) -> set[str]:
-        return set(db.execute(select(GroupMember.group_id).where(GroupMember.user_id == uid)).scalars())
-
-    if groups(team_id) & groups(lab_id):
-        out.append("shares a group with the team")
-    # words the reason for members who opted out; fails closed
-    from agora.modules.matching import api as matching
-
-    tie = matching.coauthor_conflict(db, lab_id, [team_id], "the team")
-    return [*out, tie] if tie else out
 
 
 def invite_lab(db: Session, study_id: str, team_id: str, lab_id: str) -> BvStudy:
-    s = get_study(db, study_id, team_id)
-    if team_id != s.team_id:
-        raise Forbidden("only the team invites a lab")
-    _expect(s, "prediction_sealed", "lab_invited")
-    ties = lab_conflicts(db, team_id, lab_id)
-    if ties:
-        raise BadRequest("this lab is not at arm's length: " + "; ".join(ties))
-    s.lab_id, s.state = lab_id, "lab_invited"
-    _notify(db, lab_id, "Invitation to run a blind validation", s)
-    _emit(db, s, "lab_invited")
+    s = as_role(db, study_id, team_id, "team", "only the team invites a lab")
+    expect(s, "prediction_sealed")
+    if lab_id in (s.past_lab_ids or []):
+        raise Conflict("this lab was already asked about this study")
+    if lab_id != team_id:
+        require_known_lab(db, lab_id)
+    require_independent(db, team_id, lab_id)
+    limit(db, team_id, "invite", 20, 86400)
+    s.lab_id, s.state, s.invited_at = lab_id, "lab_invited", utcnow()
+    s.past_lab_ids = [*(s.past_lab_ids or []), lab_id]
+    db.flush()
+    notify(db, lab_id, "Invitation to run a blind validation", s)
+    emit(db, s, "lab_invited")
     return s
 
 
-def lab_accept(db: Session, study_id: str, lab_id: str) -> BvStudy:
-    s = get_study(db, study_id, lab_id)
-    if lab_id != s.lab_id:
-        raise Forbidden("only the invited lab accepts")
+def lab_accept(db: Session, study_id: str, lab_id: str, agree_publication: bool = False) -> BvStudy:
+    s = as_role(db, study_id, lab_id, "lab", "only the invited lab accepts")
     if s.state == "lab_accepted":
         return s
-    _expect(s, "lab_invited")
-    s.state = "lab_accepted"
-    _emit(db, s, "lab_accepted")
+    expect(s, "lab_invited")
+    require_independent(db, s.team_id, lab_id)  # a tie may have formed since the invitation
+    s.state, s.lab_terms_at = "lab_accepted", utcnow() if agree_publication else None
+    notify(db, s.team_id, "The lab accepted: send it the protocol", s)
+    emit(db, s, "lab_accepted")
     return s
 
 
 def seal_protocol(db: Session, study_id: str, team_id: str, payload_b64: str) -> BvStudy:
-    s = get_study(db, study_id, team_id)
-    if team_id != s.team_id:
-        raise Forbidden("only the team proposes the protocol")
-    _expect(s, "lab_accepted", "protocol_sealed")
-    seal = _seal().seal_payload(db, team_id, _b64(payload_b64), "blindvalidation_protocol", {"study_id": s.id},
-                                store_ciphertext=True)
+    s = as_role(db, study_id, team_id, "team", "only the team proposes the protocol")
+    expect(s, "lab_accepted", "protocol_sealed")
+    seal = seal_api().seal_payload(db, team_id, decode(payload_b64), "blindvalidation_protocol", {"study_id": s.id},
+                                   store_ciphertext=True)
     s.protocol_seal_id, s.protocol_sha256, s.state = seal["seal_id"], seal["sha256"], "protocol_sealed"
-    _emit(db, s, "protocol_sealed")
+    s.protocol_version, s.change_request = s.protocol_version + 1, ""
+    notify(db, s.lab_id, "The protocol is ready for you to read", s)
+    emit(db, s, "protocol_sealed")
     return s
 
 
 def protocol_text(db: Session, study_id: str, user_id: str) -> bytes:
     """Both parties read the protocol (never the prediction)."""
     s = get_study(db, study_id, user_id)
-    if not s.protocol_seal_id:
-        raise NotFound("no protocol yet")
-    return _seal().owner_payload(db, s.protocol_seal_id, s.team_id) or b""
+    raw = seal_api().owner_payload(db, s.protocol_seal_id, s.team_id) if s.protocol_seal_id else None
+    if raw is None:
+        raise NotFound("no protocol yet" if s.protocol_seal_id is None else "the protocol is no longer available")
+    return raw
 
 
-def agree_protocol(db: Session, study_id: str, lab_id: str) -> BvStudy:
-    """Lab agrees to the sealed protocol; the escrow deal (team pays lab) is created and the lab signs it."""
-    s = get_study(db, study_id, lab_id)
-    if lab_id != s.lab_id:
-        raise Forbidden("only the lab agrees the protocol")
+def request_changes(db: Session, study_id: str, lab_id: str, note: str) -> BvStudy:
+    s = as_role(db, study_id, lab_id, "lab", "only the lab asks for changes to the protocol")
+    expect(s, "protocol_sealed")
+    s.change_request, s.state = clean(note, "the request", 2000), "lab_accepted"
+    notify(db, s.team_id, "The lab asked for changes to the protocol", s)
+    emit(db, s, "protocol_changes_requested")
+    return s
+
+
+def set_deadline(db: Session, study_id: str, team_id: str, when: datetime) -> BvStudy:
+    """Before the protocol is agreed: any future date. After: only later than now set, and only for an unpaid study
+    (a paid study's date is part of the signed payment agreement)."""
+    s = as_role(db, study_id, team_id, "team", "only the team sets the deadline")
+    expect(s, "draft", "prediction_sealed", "lab_invited", "lab_accepted", "protocol_sealed", "protocol_agreed")
+    new = check_deadline(when)
+    if s.state == "protocol_agreed":
+        if s.price_minor:
+            raise Conflict("the date is part of the signed payment agreement and can no longer change")
+        old = aware(s.result_deadline)
+        if old and new and new <= old:
+            raise BadRequest("once the protocol is agreed the deadline can only move later")
+    s.result_deadline = new
+    if s.state in ("lab_accepted", "protocol_sealed", "protocol_agreed", "lab_invited"):
+        notify(db, s.lab_id, "The deadline for the result changed", s)
+    return s
+
+
+def agree_protocol(db: Session, study_id: str, lab_id: str, protocol_sha256: str | None = None) -> BvStudy:
+    """Lab agrees to the sealed protocol. Paid: the escrow deal (team pays lab) is created and the lab signs it.
+    Unpaid: the experiment can start at once."""
+    s = as_role(db, study_id, lab_id, "lab", "only the lab agrees the protocol")
+    if protocol_sha256 is not None and protocol_sha256.lower() != s.protocol_sha256:
+        raise Conflict("the team sent a newer protocol; read it before you agree")
     if s.state == "protocol_agreed":
         return s
-    _expect(s, "protocol_sealed")
-    escrow = _escrow()
+    expect(s, "protocol_sealed")
+    deadline = aware(s.result_deadline)
+    if deadline is None:
+        s.result_deadline = utcnow() + timedelta(days=DEFAULT_RESULT_DAYS)
+    elif deadline < utcnow() + timedelta(hours=MIN_RESULT_HOURS):
+        raise Conflict("the deadline for the result has passed; ask the team to set a later one first")
+    if s.price_minor:
+        _create_deal(db, s, lab_id)
+    s.state = "protocol_agreed"
+    db.flush()
+    notify(db, s.team_id, "The lab agreed to the protocol" + (": fund the study to start it" if s.price_minor else ""), s)
+    emit(db, s, "protocol_agreed")
+    return s
+
+
+def _create_deal(db: Session, s: BvStudy, lab_id: str) -> None:
+    if not paid_available():
+        raise Conflict("payments are switched off on this server, so a paid study cannot go ahead now")
+    escrow = escrow_api()
+    deadline = aware(s.result_deadline)
+    assert deadline is not None
     card = {"deliverable": f"Result of the experiment run under protocol sha256 {s.protocol_sha256}",
-            "check": {"kind": "valid_result_submitted", "rule": PAYMENT_RULE}}
-    if s.result_deadline:
-        card["delivery_deadline"] = s.result_deadline.isoformat()
+            "check": {"kind": "valid_result_submitted", "rule": PAYMENT_RULE},
+            "delivery_deadline": deadline.isoformat()}
     deal = escrow.create_deal(db, s.team_id, lab_id, f"Blind Validation: {s.title}",
                               [{"amount_minor": s.price_minor, "description": PAYMENT_RULE,
                                 "condition": "seal_unsealed", "params": {"seal_id": s.prediction_seal_id}}],
@@ -183,129 +212,13 @@ def agree_protocol(db: Session, study_id: str, lab_id: str) -> BvStudy:
     s.deal_id, s.milestone_id = deal["id"], deal["milestones"][0]["id"]
     escrow.propose(db, s.deal_id, s.team_id)
     escrow.sign(db, s.deal_id, lab_id)
-    s.state = "protocol_agreed"
-    _emit(db, s, "protocol_agreed")
-    return s
 
 
 def fund(db: Session, study_id: str, team_id: str) -> dict:
-    s = get_study(db, study_id, team_id)
-    if team_id != s.team_id:
-        raise Forbidden("only the team funds")
-    _expect(s, "protocol_agreed")
-    escrow = _escrow()
+    s = as_role(db, study_id, team_id, "team", "only the team funds")
+    expect(s, "protocol_agreed")
+    if not s.price_minor or not s.deal_id:
+        raise Conflict("this study is unpaid: there is nothing to fund")
+    escrow = escrow_api()
     escrow.sign(db, s.deal_id, team_id)
     return escrow.fund(db, s.deal_id, team_id, idem_key=f"bv:{s.id}")
-
-
-def submit_result(db: Session, study_id: str, lab_id: str, payload_b64: str, protocol_sha256: str) -> BvStudy:
-    """Lab submits its sealed result without having seen the prediction. A valid submission opens both seals
-    together and releases payment, whatever the result says."""
-    s = get_study(db, study_id, lab_id)
-    if lab_id != s.lab_id:
-        raise Forbidden("only the lab submits the result")
-    if s.state == "opened":
-        return s
-    _expect(s, "protocol_agreed")
-    escrow = _escrow()
-    if escrow.deal_status(db, s.deal_id)["state"] not in ("funded", "in_progress"):
-        raise Conflict("the study must be funded before the result is submitted")
-    if protocol_sha256.lower() != s.protocol_sha256:
-        raise BadRequest("the result must name the agreed protocol's sha256")
-    if s.result_deadline and utcnow() > (s.result_deadline if s.result_deadline.tzinfo
-                                         else s.result_deadline.replace(tzinfo=UTC)):
-        raise Conflict("the result deadline has passed")
-    seal = _seal().seal_payload(db, lab_id, _b64(payload_b64), "blindvalidation_result", {"study_id": s.id},
-                                store_ciphertext=True,
-                                release_policy={"type": "all_of", "approvers": [lab_id, s.team_id]})
-    s.result_seal_id = seal["seal_id"]
-    escrow.deliver(db, s.deal_id, s.milestone_id, lab_id, [seal["sha256"]], s.result_seal_id, "sealed result")
-    _open_together(db, s)
-    return s
-
-
-def _open_together(db: Session, s: BvStudy) -> None:
-    seal, escrow = _seal(), _escrow()
-    sp = db.begin_nested()
-    try:
-        seal.approve_release(db, s.prediction_seal_id, s.team_id)
-        seal.approve_release(db, s.result_seal_id, s.lab_id)
-        seal.approve_release(db, s.result_seal_id, s.team_id)
-        if not (seal.is_released(db, s.prediction_seal_id) and seal.is_released(db, s.result_seal_id)):
-            raise RuntimeError("seals did not both release")
-        sp.commit()
-    except Exception:
-        sp.rollback()
-        raise
-    s.opened_at, s.state = utcnow(), "opened"
-    escrow.release_on_check(db, s.deal_id, s.milestone_id, None)  # paid for a valid submission
-    outcome = {"study_id": s.id, "prediction_seal_id": s.prediction_seal_id, "result_seal_id": s.result_seal_id,
-               "protocol_sha256": s.protocol_sha256, "deal_id": s.deal_id, "opened_at": s.opened_at.isoformat(),
-               "payment_rule": PAYMENT_RULE}
-    rec = seal.seal_payload(db, s.team_id, json.dumps(outcome, sort_keys=True).encode(), "blindvalidation_outcome",
-                            {"study_id": s.id}, store_ciphertext=True)
-    s.outcome_seal_id = rec["seal_id"]
-    db.flush()
-    for uid in (s.team_id, s.lab_id):
-        _notify(db, uid, "Blind validation opened: prediction and result are both visible", s)
-    _emit(db, s, "opened")
-
-
-def opened_payloads(db: Session, study_id: str, user_id: str) -> dict:
-    s = get_study(db, study_id, user_id)
-    if s.state != "opened":
-        raise Conflict("nothing opens until both the prediction and the result are in")
-    seal = _seal()
-    return {"prediction_b64": base64.b64encode(seal.release_payload(db, s.prediction_seal_id) or b"").decode(),
-            "result_b64": base64.b64encode(seal.release_payload(db, s.result_seal_id) or b"").decode()}
-
-
-def consent_publish(db: Session, study_id: str, user_id: str) -> BvStudy:
-    s = get_study(db, study_id, user_id)
-    _expect(s, "opened")
-    s.publish_consent = {**(s.publish_consent or {}), _role(s, user_id): True}
-    if s.publish_consent.get("team") and s.publish_consent.get("lab") and not s.published:
-        s.published = True
-        _emit(db, s, "published")
-    return s
-
-
-def public_record(db: Session, study_id: str) -> dict:
-    s = db.get(BvStudy, study_id)
-    if s is None or not s.published:
-        raise NotFound("not published")
-    return {**to_dict(s, None), **opened_payloads(db, study_id, s.team_id)}
-
-
-def to_dict(s: BvStudy, viewer_id: str | None) -> dict[str, Any]:
-    return {"id": s.id, "title": s.title, "field": s.field, "state": s.state, "team_id": s.team_id,
-            "lab_id": s.lab_id, "price_minor": s.price_minor, "currency": s.currency, "deal_id": s.deal_id,
-            "prediction_seal_id": s.prediction_seal_id, "protocol_seal_id": s.protocol_seal_id,
-            "protocol_sha256": s.protocol_sha256, "result_seal_id": s.result_seal_id,
-            "outcome_seal_id": s.outcome_seal_id, "opened_at": s.opened_at.isoformat() if s.opened_at else None,
-            "published": s.published, "your_role": _role(s, viewer_id) if viewer_id else None,
-            "payment_rule": PAYMENT_RULE}
-
-
-def _emit(db: Session, s: BvStudy, fact: str) -> None:
-    events.publish(db, f"blindvalidation.{fact}", {"study_id": s.id, "team_id": s.team_id, "lab_id": s.lab_id,
-                                                   "state": s.state})
-
-
-def _notify(db: Session, user_id: str | None, title: str, s: BvStudy) -> None:
-    if not user_id:
-        return
-    try:
-        from agora.core.notify import notify
-
-        notify(db, user_id, "blindvalidation", title, s.title, {"study_id": s.id})
-    except Exception:
-        log.exception("notify failed")
-
-
-def delete_user_data(db: Session, user_id: str) -> None:
-    for s in db.execute(select(BvStudy).where(or_(BvStudy.team_id == user_id, BvStudy.lab_id == user_id))).scalars():
-        if s.state not in ("opened",) and s.team_id == user_id:
-            s.state = "cancelled"
-        s.title = "[deleted]"
-    db.flush()
