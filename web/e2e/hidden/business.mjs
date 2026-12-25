@@ -19,7 +19,7 @@ export default async function business({ ada, bea, cyrus, dana, oskar, stella })
     await settle(stella);
   };
   await step("business: ada makes a startup page", async () => {
-    await open(ada, "/business");
+    await open(ada, "/business?tab=orgs");
     const f = ada.page.getByRole("form", { name: "Create an organisation page" });
     await f.getByLabel("Name", { exact: true }).fill(ORG);
     await f.getByLabel("One line about you").fill("Cheap probes for thirsty fields.");
@@ -43,6 +43,7 @@ export default async function business({ ada, bea, cyrus, dana, oskar, stella })
     await region(ada, "Team").getByText(bea.name).waitFor();
   });
   await step("business: a brief finds a member, who raises a hand under a pen name", async () => {
+    await ada.page.getByText("Post a new brief", { exact: true }).click();
     const f = ada.page.getByRole("form", { name: "Post a brief" });
     await f.getByLabel("Title").fill(BRIEF);
     await f.getByLabel(/^What you need/).fill("We send you a probe, you tell us where it lies.");
@@ -62,12 +63,13 @@ export default async function business({ ada, bea, cyrus, dana, oskar, stella })
   await step("business: ada accepts, a direct chat opens; cyrus sees the answer", async () => {
     await confirm(ada, "Accept", "Accept and open a chat");
     await region(ada, "Raised hands").getByRole("link", { name: "Open the chat" }).waitFor();
-    await open(cyrus, "/business");
+    await open(cyrus, "/business?tab=you");
     await region(cyrus, "Intros and your settings").getByText(/accepted/).first().waitFor();
     await region(cyrus, "Intros and your settings").getByRole("link", { name: "Open the chat" }).first().waitFor();
   });
   await step("business: ada asks for the paid plan, staff sets it", async () => {
     await open(ada, org());
+    await ada.page.getByText("Compare and change plan", { exact: true }).click();
     await confirm(ada, /^Request Startup/, "Send request");
     await sees(ada, /Agora will reply/);
     await staff(`Set plan of ${ORG}`, "", "Set plan", "Invoice 12 paid by transfer.");
@@ -75,7 +77,7 @@ export default async function business({ ada, bea, cyrus, dana, oskar, stella })
     await region(ada, "Plan and usage").getByText(/0 of [1-9]/).first().waitFor();
   });
   await step("business: an intro request reaches only somebody who said yes to that kind", async () => {
-    await open(dana, "/business");
+    await open(dana, "/business?tab=you");
     const s = region(dana, "Intros and your settings");
     await s.getByLabel("Research partnership").check();
     await press(dana, "Save", s);
@@ -89,10 +91,10 @@ export default async function business({ ada, bea, cyrus, dana, oskar, stella })
       await press(ada, "Send intro request", f);
       await sees(ada, m === oskar ? /not taking intro requests/i : /You will be told if they accept/);
     }
-    await open(dana, "/business");
+    await open(dana, "/business?tab=you");
     const intro = dana.page.getByRole("article", { name: `Intro from ${ORG}` });
     await intro.getByText("Would you test a probe with us on your slope this spring?").waitFor();
-    await open(oskar, "/business");
+    await open(oskar, "/business?tab=you");
     check(!(await text(oskar)).includes("Would you join our panel"), "a member who never opted in got the request");
     await confirm(dana, "Accept", "Accept and open a chat", undefined, intro);
     await open(ada, org());
@@ -111,20 +113,20 @@ export default async function business({ ada, bea, cyrus, dana, oskar, stella })
     await sees(oskar, "Cheap probes for thirsty fields.");
   });
   await step("business: an outsider reads the page but no team, hands, intros or plan", async () => {
-    await outsiderSees(oskar, [org(), "/business"], [ada.name, bea.name, "twelve plots", "Would you test a probe", ada.id, bea.id]);
+    await outsiderSees(oskar, [org(), "/business", "/business?tab=you", "/business?tab=orgs"], [ada.name, bea.name, "twelve plots", "Would you test a probe", ada.id, bea.id]);
     check(!(await oskar.page.getByRole("region", { name: "Raised hands" }).count()), "an outsider sees the raised hands");
     await open(oskar, org());
     check(!(await oskar.page.getByRole("region", { name: /Team|Plan and usage|Page settings/ }).count()), "an outsider sees the team tools");
   });
   await step("business: dana stops all business intros with one tap; bea leaves the team", async () => {
-    await open(dana, "/business");
+    await open(dana, "/business?tab=you");
     await press(dana, "Stop all business intros");
     await sees(dana, "All business intros stopped.");
     await open(bea, org());
     await confirm(bea, "Leave", "Leave");
     await bea.page.waitForURL(/\/business$/);
   });
-  await step("business: nothing sticks out at 390", () => fits(ada, ["/business", org(), "/business/join"]));
+  await step("business: nothing sticks out at 390", () => fits(ada, ["/business", "/business?tab=you", "/business?tab=orgs", org(), "/business/join"]));
   await step("business: ada closes the organisation; the page is gone for everyone", async () => {
     await open(ada, org());
     await confirm(ada, "Close this organisation", "Close for good");

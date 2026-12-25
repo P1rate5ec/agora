@@ -9,13 +9,18 @@ export default async function ideamarket({ ada, bea, oskar }) {
   const st = {};
   await step("ideamarket: ada posts an idea; its teaser may not repeat the sealed text unnoticed", async () => {
     await open(ada, "/idea-market/new");
-    const f = ada.page.getByRole("form", { name: "Post an idea" });
+    const f = ada.page.getByRole("form", { name: "New idea" });
     await f.getByLabel("Title").fill("Cheap drought early warning");
     await f.getByLabel("Teaser (public)").fill("Bury ceramic capillary plugs at three depths and warn farmers early.");
     await f.getByLabel("Fields, separated by commas").fill("Ecology, Soil science");
     await f.getByLabel("Full idea (sealed)").fill(SECRET);
     await f.locator("#id-pct, [id$=-pct]").first().fill("5").catch(() => {});
     await f.getByLabel(/^One-off payment/).first().fill("50.00");
+    await sees(ada, "Seal and keep private");  // nothing is public unless she says so
+    await f.getByLabel(/^Post it on the Idea Market/).check();
+    await press(ada, "Seal and post", f);
+    await sees(ada, "Read the note about patents and tick the box first.");
+    await f.getByRole("checkbox", { name: /I have read this/ }).check();
     await press(ada, "Seal and post", f);
     await sees(ada, /public part repeats words of your sealed idea/);
     await f.getByLabel("Teaser (public)").fill("A sensor that costs less than a meal and warns farmers a week before a dry spell bites.");
