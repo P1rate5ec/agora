@@ -12,7 +12,6 @@ const LEGAL = "Not legal advice.";
 const COLD_READ_EXAMPLE = "We measured how quickly soil microbes recover after a drought in three grassland sites. "
   + "Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. "
   + "This suggests that diversity alone does not guarantee resilience in dry years.";
-const MANY_HANDS_SCHEMA = JSON.stringify({ fields: { effect_size: { type: "number", required: true }, n: { type: "integer", required: true, min: 1 } } }, null, 1);
 const PRO_AM_FORMAT = JSON.stringify({ fields: { region: { type: "string" }, observed_at: { type: "string" }, value: { type: "number" } } }, null, 1);
 const TRAVEL_MANIFEST = JSON.stringify({ language: "python", entrypoint: "main.py", output_schema: { columns: [{ name: "group", type: "category" }, { name: "n", type: "count" }] } }, null, 1);
 const SCORE_SHEET = JSON.stringify({ fields: [{ name: "accuracy", min: 0, max: 1, decimals: 3 }] }, null, 1);
@@ -108,23 +107,9 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "many-hands", label: "Many Hands", group: "Research tools", module: "manyhands",
+    slug: "many-hands", label: "Many Hands", group: "Research tools", module: "manyhands", custom: true,
     description: "Multi-lab studies: one protocol, many labs, shared authorship rules.",
-    sections: [
-      { title: "Open studies", list: "/manyhands/studies", titleKeys: T2(), metaKeys: ["status", "target_labs", "deadline"] },
-      {
-        title: "Mine", list: "/manyhands/mine", titleKeys: T2(), metaKeys: ["status"],
-        create: { label: "Propose a study", path: "/manyhands/studies", fields: [
-          { name: "title", label: "Title", required: true },
-          { name: "summary", label: "Summary", type: "textarea", required: true },
-          { name: "protocol", label: "Protocol", type: "textarea", required: true },
-          { name: "required_methods", label: "Required methods (comma separated)", type: "list" },
-          { name: "target_labs", label: "Target labs (2 to 200)", type: "number", initial: "20" },
-          { name: "data_schema", label: "Data each lab returns (JSON)", type: "json", required: true, initial: MANY_HANDS_SCHEMA,
-            hint: "fields: name -> {type: number|integer|string|boolean|enum, required, min, max, values}" },
-        ] },
-      },
-    ],
+    sections: [],
   },
   {
     slug: "settle-it", label: "Settle It", group: "Trust and deals", module: "settleit",
@@ -463,6 +448,3 @@ export const WAVE2_FEATURES: Feature[] = [
   { slug: "idea-market", label: "Idea Market", group: "Trust and deals", module: "ideamarket", custom: true, flagged: true, description: "Post a sealed idea with a public teaser and match it with a builder.", notices: [LEGAL], sections: [] },
 ];
 
-function T2(): string[] {
-  return ["title", "name"];
-}

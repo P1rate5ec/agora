@@ -1,15 +1,14 @@
 // Research tools, Discover and AI features: Front Desk (owner side), fine-tuning labs, Grant Shelf loans, Unfinished
-// Business, the ledger's agreements, Making Of, Many Hands, Missing Piece, Near-Miss, Co-op Model, data finder,
+// Business, the ledger's agreements, Making Of, Missing Piece, Near-Miss, Co-op Model, data finder,
 // Favor Loops, Field Verdict, Folklore, agents, bots, assists and the anomaly drawer.
 import type { Extension } from "./index";
-import { act, area, button, check, choice, date, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
+import { act, area, button, check, choice, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
 
 const F = "/frontdesk/desks/{pid}";
 const FT = "/ftlabs/engagements/{pid}";
 const HI = "/handover/interviews/{pid}";
 const LA = "/ledger/agreements/{pid}";
 const MS = "/makingof/stories/{pid}";
-const MH = "/manyhands/studies/{pid}";
 const C = "/coopmodel/coops/{pid}";
 const sha = (name: string, label: string) => req(text(name, label, { hint: "64 hexadecimal characters.", example: "a".repeat(64) }));
 
@@ -164,34 +163,6 @@ export const RESEARCH: Record<string, Extension> = {
     sections: [
       act("Take an item back", "Revoke opt-in", "/makingof/optins/revoke", [{ name: "group_id", label: "Group", type: "text", fixed: "{group_id}" }, req(text("item_kind", "Kind of item", { example: "post" })), req(text("item_id", "Item id"))]),
     ],
-  },
-  "many-hands": {
-    patch: {
-      "Open studies": {
-        detail: [
-          view("Study", MH), view("Participating labs", `${MH}/labs`), view("Progress", `${MH}/progress`),
-          act("Join with my group", "Join", `${MH}/join`, [req(myGroup("group_id", "Group")), req(text("signed_name", "Sign with your name")), req(text("terms_hash", "Terms hash", { hint: "Shown on the study: it proves which terms you signed." }))]),
-          act("Decline the invitation", "Decline", `${MH}/decline`),
-          act("Submit our data", "Submit", `${MH}/submissions`, [
-            req(num("protocol_version", "Protocol version you followed", { initial: "1" })), req(json("data", "Rows", { initial: "[]", example: [{ n: 20 }] })),
-            req(tags("deviations", "Deviations from the protocol", { hint: "Write none if there were none.", example: ["none"] })),
-          ], { show: true }),
-          view("Our submissions", `${MH}/submissions/mine`),
-          act("Leave the study", "Drop out", `${MH}/dropout`, [text("reason", "Reason")]),
-          view("Results", `${MH}/results`, "Released to everyone at once, after the freeze."),
-        ],
-      },
-      Mine: {
-        detail: [
-          view("Study", MH),
-          act("Edit the plan", "Save", MH, [area("summary", "Summary"), area("protocol", "Protocol"), area("authorship_terms", "Authorship terms"), date("deadline", "Deadline", { example: "2027-06-30T00:00:00Z" })], { method: "PATCH" }),
-          act("Invite labs", "Find and invite", `${MH}/recruit`, [text("query", "Who to look for"), num("limit", "How many", { initial: "20" })], { show: true }),
-          act("Freeze the protocol", "Freeze", `${MH}/freeze`, [], { hint: "After the freeze the protocol cannot change and labs can start." }),
-          act("Release the results", "Release", `${MH}/release`, [], { show: true }),
-        ],
-      },
-    },
-    sections: [view("Terms template", "/manyhands/terms-template")],
   },
   "missing-piece": {
     patch: {

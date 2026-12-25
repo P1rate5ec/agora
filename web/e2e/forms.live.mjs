@@ -237,7 +237,6 @@ const cases = [
   ["workspaces: create (catalog options, X25519 key made in the browser)", ada, { slug: "workspaces", group: G.ada, form: "Create workspace", click: ["Generate in this browser"] }],
   ["assists: give an assist", ada, { slug: "assists", form: "Give an assist", values: { receiver_id: () => bea.id, text: "Checked my priors and found the bug that blocked the drought model." } }],
   ["neutral-ground: open a session", ada, { slug: "neutral-ground", form: "Open a session", values: { group_a_id: G.ada, group_b_id: () => st.beaGroup } }],
-  ["many-hands: propose a study (data schema)", ada, { slug: "many-hands", form: "Propose a study", values: { title: `Drought many labs ${RUN}`, summary: "Same drought protocol in many labs.", protocol: "Water stress for 21 days, then measure." } }],
   ["settle-it: start one (source kind from the API)", ada, { slug: "settle-it", form: "Start one", values: { other_user_id: () => bea.id, topic: "Whether fungal networks buffer drought" } }],
   ["pro-am: post a request (specs, data format)", ada, { slug: "pro-am", form: "Post a request", values: { title: `Night sky photos ${RUN}`, specs: "Photos of the night sky every hour for a week.", region: "CA-ON" } }],
   ["over-my-shoulder: request help (urgency)", ada, { slug: "over-my-shoulder", form: "Request help", values: { instrument: "Confocal microscope", problem: "Laser will not align" } }],
