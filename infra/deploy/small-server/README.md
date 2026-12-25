@@ -223,10 +223,13 @@ Run it in `tmux` or `screen`, so that a lost connection does not end it. In orde
 backup, new code and images while Agora keeps running, stop, a copy of the data on this server, start with the database
 migrations, health check. **If anything fails it puts the old version, settings and data back by itself** and says so.
 Members cannot reach Agora for about 3 to 10 minutes near the end; pick a quiet hour.
+The shell tests of this folder need no Docker: `test/rollback-test.sh` and `test/mail-test.sh`.
 
 If a problem shows up later, `update.sh --rollback` goes back within a week; everything written since the update is then
 lost, so for a small problem wait for a fixed version instead. The copy (`/var/lib/agora-rollback`, readable by root
-only) is not encrypted, like the live databases, and is removed after a week.
+only) is not encrypted, like the live databases. It stays until another update has passed its checks and its backup,
+and is removed after a week by a daily job (`agora-rollback-expire`), with or without backups. An update that stopped
+half way is inside that week too: run `--rollback` soon.
 
 ## Settings
 
@@ -239,6 +242,9 @@ Names only; `install.sh` and `infra/scripts/gen-secrets.sh` write them. Every `*
 - **Owner enters, for backups**: `BACKUP_AGE_RECIPIENTS`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`,
   `BACKUP_S3_SECRET_ACCESS_KEY`; optional `BACKUP_S3_PREFIX`, `BACKUP_S3_REGION`, `BACKUP_PING_URL` (Backups, above).
 - Plain settings: `AGORA_TEST_LOGINS` (space-separated usernames), `DOMAIN`, `PUBLIC_SCHEME`, `AGORA_INGRESS`, `AGORA_SIGNUP`, `AGORA_MIN_AGE=18`, `AGORA_OPS_ALLOW_IP`.
+
+`install.sh` sets `SMTP_AUTH` from whether `SMTP_USER` is filled in. Turning confirmation on applies to existing
+members too: those with an unconfirmed address are asked at their next sign-in. The test logins count as confirmed.
 
 Until real mail is set up, mail stays on the server (mail catcher) and e-mail confirmation is off, so people can still
 sign up with e-mail and password. Password-reset mails land in the catcher, readable at `http://127.0.0.1:8025` on

@@ -211,6 +211,9 @@ The unit expects the checkout at `/opt/agora` and the volume `agora_caddy-data`;
 `Environment=CADDY_VOLUME=<name>` with `systemctl edit agora-log-cleanup.service`.
 
 ## Backups
+Small server: `sudo infra/deploy/small-server/backup.sh setup` does all of the below, and `restore.sh` brings a server
+back; follow [its README](../infra/deploy/small-server/README.md). The rest of this section is for other set-ups.
+
 `infra/backup/` (design: docs/security/BACKUP_AND_RESTORE.md): pg_dump of the Agora and Keycloak databases (plus the
 chat and feed databases when their containers run) -> age -> restic, nightly systemd timers, weekly repository check
 with a freshness limit (`BACKUP_MAX_AGE_HOURS`, 26h), failures leave a metric file and a syslog line.
@@ -229,6 +232,7 @@ with a freshness limit (`BACKUP_MAX_AGE_HOURS`, 26h), failures leave a metric fi
   mistakes, not against losing the VM); set `BACKUP_REPO` for an off-VM repository.
 - Volumes: `zulip-data` (settings, secrets, uploads if local), `minio-data`, `caddy-data` (certificates; its access logs are left out).
 - Keep `.env` in a password manager: without `SECRET_KEY_BASE`, OTP and encryption keys, a Mastodon restore is unreadable.
+  The small server also stores it, encrypted, in every backup.
 - Manual fallback: `docker compose exec agora-db pg_dump -U $AGORA_DB_USER -Fc $AGORA_DB_NAME > agora.dump`; Zulip's own
   tooling: https://zulip.readthedocs.io/en/latest/production/export-and-import.html
 

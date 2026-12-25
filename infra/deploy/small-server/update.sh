@@ -10,7 +10,9 @@
 # minutes, after the new version is up but before the check fails, is lost if it goes back.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; INFRA="$(cd "$HERE/../.." && pwd)"; REPO="$(cd "$INFRA/.." && pwd)"
-BASE=/var/lib/agora-rollback; ROLL="$BASE/last"
+BASE="${AGORA_ROLLBACK_DIR:-/var/lib/agora-rollback}"; ROLL="$BASE/last"
+WORK="$BASE/work"   # the checks before an update write here: the copy of the last update stays until they pass
+HLOG="$ROLL/health.log"
 # What belongs to this server, not to a version of the code.
 KEEP=(infra/.env infra/env infra/deploy/small-server/accounts.txt infra/deploy/small-server/.images-loaded infra/deploy/small-server/Caddyfile.small)
 IMAGES="agora/api agora/web"
@@ -39,8 +41,8 @@ volumes() {
 healthy() {  # healthy <minutes>: every service answers within that time
   local until=$(($(date +%s) + $1 * 60))
   while :; do
-    "$HERE/health.sh" --services >"$ROLL/health.log" 2>&1 && return 0
-    [ "$(date +%s)" -lt "$until" ] || { grep FAIL "$ROLL/health.log" || true; return 1; }
+    "$HERE/health.sh" --services >"$HLOG" 2>&1 && return 0
+    [ "$(date +%s)" -lt "$until" ] || { grep FAIL "$HLOG" || true; return 1; }
     sleep 10
   done
 }
@@ -168,8 +170,8 @@ main() {
   if [ -s "$ROLL/step" ]; then
     case "$(cat "$ROLL/step")" in done|went-back|prepared) ;; *) die "An earlier update stopped half way. First run: sudo $HERE/update.sh --rollback" ;; esac
   fi
-  rm -rf /var/lib/agora-rollback/last
-  mkdir -p "$ROLL/settings" "$ROLL/volumes"; step prepared
+  # Nothing of the last update's copy is touched until this one is sure to go ahead: it may be the only way back.
+  rm -rf "$WORK"; mkdir "$WORK"; HLOG="$WORK/health.log"; trap 'rm -rf "$WORK/unpacked"' EXIT
 
   say "checks"
   if [ "$force" = 0 ] && ! healthy 1; then die "Agora is not healthy now, so an update could not be judged. Repair it first, or add --force."; fi
@@ -177,7 +179,7 @@ main() {
     [ -e "$from" ] || die "no such file or folder: $from"
     if [ -f "$from" ]; then
       command -v unzip >/dev/null || die "install unzip first"
-      mkdir "$ROLL/unpacked"; unzip -q "$from" -d "$ROLL/unpacked"; from="$ROLL/unpacked"
+      mkdir "$WORK/unpacked"; unzip -q "$from" -d "$WORK/unpacked"; from="$WORK/unpacked"
     fi
     new_code="$(find "$from" -maxdepth 6 -path '*/infra/deploy/small-server/install.sh' | head -1)"
     [ -n "$new_code" ] || die "no Agora server package in $from"
@@ -190,17 +192,22 @@ main() {
   need_kb=8000000
   for v in $(volumes); do need_kb=$((need_kb + $(du -sk "$(mount_of "$v")" | cut -f1))); done
   free_kb="$(df -Pk "$BASE" | awk 'NR==2 {print $4}')"
+  # The copy of the last update makes room for the new one.
+  [ ! -d "$ROLL" ] || free_kb=$((free_kb + $(du -sk "$ROLL" | cut -f1)))
   [ "$free_kb" -gt "$need_kb" ] || die "not enough free disk: $((free_kb / 1048576)) GiB, needs about $((need_kb / 1048576 + 1)) GiB"
   echo "ok"
 
   say "backup"
-  if "$HERE/backup.sh" run >"$ROLL/backup.log" 2>&1; then tail -1 "$ROLL/backup.log"
+  if "$HERE/backup.sh" run >"$WORK/backup.log" 2>&1; then tail -1 "$WORK/backup.log"
   else
-    tail -3 "$ROLL/backup.log"
+    tail -3 "$WORK/backup.log"
     [ "$backup" = 0 ] || die "no backup, no update (README.md, Backups; --no-backup goes on without one)"
   fi
 
   say "new code and images (Agora keeps running)"
+  rm -rf "$ROLL"; mkdir -p "$ROLL/settings" "$ROLL/volumes"; touch "$ROLL/since"; step prepared
+  cp "$WORK"/*.log "$ROLL/"; HLOG="$ROLL/health.log"
+  "$HERE/backup.sh" expire-timer || echo "WARNING: the daily removal of old copies could not be set up (above)"
   for k in "${KEEP[@]}"; do
     [ -e "$REPO/$k" ] || continue
     mkdir -p "$ROLL/settings/$(dirname "$k")"; cp -a "$REPO/$k" "$ROLL/settings/$k"

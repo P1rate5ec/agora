@@ -65,6 +65,10 @@ smtp="$(get SMTP_HOST)"
 if [ -z "$smtp" ] || [ "$smtp" = mailpit ] || [ "$smtp" = "$(get SMTP_HOST .env.example)" ]; then
   for kv in SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_USER= SMTP_PASSWORD= SMTP_AUTH=false "SMTP_FROM=no-reply@$maildom"; do
     set_kv .env "${kv%%=*}" "${kv#*=}"; done
+else
+  # The catcher's "no login" must not stay once the owner sets a relay with one: every mail would be refused, and with
+  # e-mail confirmation on nobody could finish signing up.
+  set_kv .env SMTP_AUTH "$([ -n "$(get SMTP_USER)" ] && echo true || echo false)"
 fi
 mkdir -p env
 for f in env/api-transitional.env env/worker-transitional.env; do
@@ -152,6 +156,10 @@ if [ -z "${AGORA_SKIP_BACKUP_SETUP:-}" ]; then
     echo "         README.md, Backups (a recovery key, a bucket, five lines in infra/.env, then run this again)."
   fi
 fi
+
+# Also on a server without backups: the unencrypted copy an update keeps for going back is not there for ever.
+root=(); [ "$(id -u)" = 0 ] || root=(sudo)
+${root[@]+"${root[@]}"} "$HERE/backup.sh" expire-timer || echo "WARNING: old update copies are not removed by themselves (above)."
 
 say "health"
 "$HERE/health.sh" "$domain" || true
