@@ -397,8 +397,8 @@ const WAVE1_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "workspaces", label: "Workspaces", group: "Groups", module: "workspaces", needsGroup: true,
-    description: "A private server the group rents (or already owns): create, lifecycle status, upload rules and keys.",
+    slug: "workspaces", label: "Workspaces", group: "Groups", module: "workspaces", needsGroup: true, custom: true,
+    description: "A private server for your group, rented or your own: files, notebooks, code, people and costs in one place.",
     notices: [
       "Sandbox provider in this environment: no real servers are created or billed.",
       "Keys: the group owns the server and the keys. Each admin registers an X25519 (age) public key; Agora stores public keys only and has no access to the server. Optionally the recovery secret is split k-of-n among members (Agora stores only the policy). Lose the keys and Agora cannot recover the data.",
