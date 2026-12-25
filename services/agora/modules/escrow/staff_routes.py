@@ -3,9 +3,9 @@
 Every route needs a person with a staff role, refuses staff who are part of the deal, and writes the staff audit log."""
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -13,10 +13,12 @@ from agora.core.auth import Principal
 from agora.core.db import get_db
 from agora.modules.staffaudit import api as staffaudit
 
-from . import service, settlement, staffqueue, webhooks
+from . import fees, service, settlement, staffqueue, webhooks
+from .models import EscrowDispute
 
 router = APIRouter()
 Moderator = Annotated[Principal, Depends(staffaudit.staff_human)]
+Admin = Annotated[Principal, Depends(staffaudit.admin_human)]
 DB = Annotated[Session, Depends(get_db)]
 
 
@@ -62,8 +64,11 @@ def apply_split(dispute_id: str, body: ResolutionIn, p: Moderator,
     """Staff apply the money split decided through the governance ladder (mediation/arbitration outcome)."""
     staffqueue.refuse_party(db, staffqueue.deal_of_dispute(db, dispute_id), p.user_id)
     split = {"buyer_bps": body.buyer_bps, "seller_bps": body.seller_bps}
-    out = staffaudit.audited(db, p, "escrow.apply_split", settlement.apply_resolution(db, dispute_id, split,
-                             actor=p.user_id), ("escrow_dispute", dispute_id), body.reason)
+    if db.get(EscrowDispute, dispute_id) is not None:  # kept by escrow itself: same rules as /resolve, decided once
+        done = settlement.resolve_local(db, dispute_id, p.user_id, True, body.buyer_bps, body.seller_bps)
+    else:
+        done = settlement.apply_resolution(db, dispute_id, split, actor=p.user_id)
+    out = staffaudit.audited(db, p, "escrow.apply_split", done, ("escrow_dispute", dispute_id), body.reason)
     commit_payouts(db)
     return settled(db, out)
 
@@ -95,3 +100,23 @@ def staff_dispute(dispute_id: str, p: Moderator, db: DB) -> dict:
     """Staff: one dispute with the statement its opener wrote for whoever decides it. Logged each time."""
     return staffaudit.audited(db, p, "escrow.dispute_view", staffqueue.dispute_detail(db, dispute_id, p.user_id),
                               ("escrow_dispute", dispute_id))
+
+
+class FeeIn(BaseModel):
+    status: Literal["invoiced", "paid", "waived", "settled"]
+    invoice_ref: str = Field(default="", max_length=64)
+    note: str = Field(default="", max_length=500)
+
+
+@router.get("/staff/fees")
+def staff_fees(p: Admin, db: DB, status: Annotated[str | None, Query(max_length=16)] = None) -> dict:
+    """Admins: Agora's fees on card deals: totals per currency and state, and the lines (oldest first)."""
+    return staffaudit.audited(db, p, "escrow.fees_view", fees.staff_list(db, status), ("escrow_fees", None))
+
+
+@router.post("/staff/fees/{fee_id}")
+def staff_fee(fee_id: str, body: FeeIn, p: Admin, db: DB) -> dict:
+    """Admins: record what happened to one fee outside Agora: invoiced (with the invoice number), paid, waived."""
+    return staffaudit.audited(db, p, "escrow.fee_" + body.status,
+                              fees.move(db, fee_id, body.status, p.user_id, body.invoice_ref, body.note),
+                              ("escrow_fee", fee_id), body.note)

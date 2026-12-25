@@ -11,7 +11,10 @@ export interface FolkloreStatement { id: string; scope_kind: string; scope_name:
 export interface StaffDesk { id: string; slug: string; title: string; authors: unknown[]; doi: string | null; arxiv_id: string | null; owner_id: string; status: string; verified: boolean; report_count: number; takedown_reason: string }
 export interface DeskReportedQuestion { id: string; desk_id: string; desk_title: string; text: string; answer: string; report_count: number }
 export interface ProamRequest { id: string; title: string; kind: string; specs: string; safety_notes: string | null; requester_id: string; review_reasons: string[] | null; region: string; required_equipment: string[]; required_skills?: string[]; data_format?: { fields: Record<string, { unit?: string; values?: string[] }> } }
-export interface PaymentWebhook { id: string; provider: string; kind: string; raw_type: string; checkout_id: string | null; amount_minor: number | null; currency: string | null; status: string; attempts: number; last_error: string | null; received_at: string }
+export interface PoolRequest { contribution_id: string; group_id: string; group_name: string; user_id: string; period: string; amount_minor: number; currency?: string; plan_name?: string; requested_by: string | null; requested_at: string | null; pool_balance_minor: number }
+type LedgerNote = { wallet_id: string; owner_kind: string; currency: string; balance_minor: number };
+export interface LedgerCheck { ok: boolean; problems: Record<string, string[]>; currency_totals: Record<string, number>; notes: Record<string, LedgerNote[]> }
+export interface PaymentWebhook { id: string; provider: string; kind: string; raw_type: string; checkout_id: string | null; amount_minor: number | null; currency: string | null; status: string; attempts: number; last_error: string | null; received_at: string; detail?: string }
 export interface StaffJournal { id: string; name: string; field: string; issn: string; status: string; activation_problems: string[]; board: { user_id: string; role: string }[] }
 /** `problem`: why the model cannot answer right now, in plain words ("" when it can). */
 export interface VerdictModel { id: string; label: string; vendor: string; zero_retention: boolean; active: boolean; provider?: string; has_key?: boolean; problem?: string }
@@ -19,6 +22,8 @@ export interface VerdictCollection { id: string; field: string; status: "queued"
 export interface VerdictModels { models: VerdictModel[]; fields: { field: string; active_questions: number }[]; collections?: VerdictCollection[] }
 export interface NewVerdictModel { label: string; vendor: string; provider: string; zero_retention: boolean; vendor_domains?: string[]; api_style?: "openai" | "anthropic"; base_url?: string; model_name?: string; api_key?: string }
 export interface ReportedSurvey { id: string; title: string; description: string; status: string; reports: number; questions: unknown[]; sponsored: boolean }
+export interface ReportedTickle { target: "tickle" | "proposal" | "canon" | "evidence"; target_id: string; reports: number; reason: string; text: string; visibility: "public" | "private"; author_id: string; created_at: string }
+export interface ReportedRecord { id: string; topic: string; reports: number; words: string[] }
 export interface SkillVersion { version_id: string; name: string; version: string; description: string; installs: number; status: string }
 export interface OperatorTask { id: string; workspace_id: string; action: string; details: Record<string, unknown> }
 /** A server that may need a person: ids and states only. */
@@ -31,7 +36,12 @@ export const staffQueues = {
   orgs: (show: "unverified" | "suspended" | "all") => http.get<StaffOrg[]>("/business/admin/orgs", { show }),
   setOrg: (slug: string, change: { verified?: boolean; status?: "active" | "suspended" }, reason: string) => http.post<unknown>(`/business/admin/orgs/${e(slug)}/status`, { ...change, reason }),
   planRequests: () => http.get<PlanRequest[]>("/business/admin/plan-requests"),
-  setPlan: (slug: string, plan: string, reason: string) => http.post<unknown>(`/business/admin/orgs/${e(slug)}/plan`, { plan, reason }),
+  setPlan: (slug: string, plan: string, cycle: string, reason: string) => http.post<unknown>(`/business/admin/orgs/${e(slug)}/plan`, { plan, cycle, reason }),
+  rejectPlan: (requestId: string, reason: string) => http.post<unknown>(`/business/admin/plan-requests/${e(requestId)}/reject`, { reason }),
+  reportedTickles: () => http.get<ReportedTickle[]>("/tickles/moderation/queue"),
+  moderateTickle: (target: string, target_id: string, action: "keep" | "remove", reason: string) => http.post<unknown>(`/tickles/moderation/${action}`, { target, target_id, reason }),
+  reportedRecords: () => http.get<ReportedRecord[]>("/settleit/moderation/reported"),
+  moderateRecord: (id: string, action: "keep" | "take_down", reason: string) => http.post<unknown>(`/settleit/moderation/${e(id)}`, { action, reason }),
   favors: () => http.get<FavorItem[]>("/favorloops/review"),
   reviewFavor: (id: string, approve: boolean) => http.post<unknown>(`/favorloops/review/${e(id)}`, { approve }),
   folklore: (status: "hidden" | "taken_down") => http.get<FolkloreStatement[]>("/folklore/admin/statements", { status }),
@@ -46,6 +56,10 @@ export const staffQueues = {
   reviewProam: (id: string, accept: boolean, note: string) => http.post<unknown>(`/proam/review-queue/${e(id)}`, { accept, note }),
   webhooks: (status: "dead" | "held") => http.get<PaymentWebhook[]>("/payments/admin/webhooks", { status }),
   retryWebhook: (id: string) => http.post<PaymentWebhook>(`/payments/admin/webhooks/${e(id)}/retry`),
+  resolveWebhook: (id: string, action: "credit_reported" | "dismiss", note: string) => http.post<PaymentWebhook>(`/payments/admin/webhooks/${e(id)}/resolve`, { action, note }),
+  poolRequests: () => http.get<PoolRequest[]>("/payments/admin/pool-requests"),
+  decidePool: (id: string, approve: boolean, note: string) => http.post<unknown>(`/payments/admin/pool-requests/${e(id)}/decide`, { approve, note }),
+  ledgerCheck: () => http.get<LedgerCheck>("/payments/admin/ledger-check"),
   journals: () => http.get<StaffJournal[]>("/publishing/admin/journals"),
   createJournal: (name: string, field: string) => http.post<StaffJournal>("/publishing/journals", { name, field }),
   addBoard: (id: string, user_id: string, role: string) => http.post<StaffJournal>(`/publishing/journals/${e(id)}/board`, { user_id, role }),

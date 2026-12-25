@@ -31,10 +31,13 @@ abstract final class Feature {
   static const payments = 'payments';
   static const escrow = 'escrow';
   static const secureMessages = 'securemsg';
+  static const lookThenPay = 'lookthenpay', ideaMarket = 'ideamarket';
+  static const tickles = 'tickles', settleit = 'settleit', surveys = 'surveys', business = 'business';
 
   /// Tiles in the Tools screen; the Tools button is hidden when none is enabled.
   static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, assists, paperRooms,
-    dataFinder, vault, workspaces, payments, escrow, agents, byoagent, signedSkills, secureMessages,
+    dataFinder, vault, workspaces, payments, escrow, lookThenPay, ideaMarket, 'seal', 'ipregistry', 'cleantitle',
+    'ledger', tickles, settleit, surveys, business, agents, byoagent, signedSkills, secureMessages,
     'outsideear', 'anomaly', 'handover', 'humanhand', 'ftlabs'};
 }
 

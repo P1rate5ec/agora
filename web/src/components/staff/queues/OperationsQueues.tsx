@@ -1,42 +1,15 @@
 "use client";
-// Staff queues that keep a feature running: payment messages, journals, model comparisons, AI limits, servers for
+// Staff queues that keep a feature running: journals, model comparisons, AI limits, servers for
 // workspaces, and jobs that can be started by hand. Mostly for admins; the server refuses everyone else.
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { staffQueues, STAFF_JOBS, runStaffJob, type BudgetScope, type BudgetView } from "@/lib/api/staffQueues";
-import { money } from "@/components/escrow/DealCard";
 import { timeAgo } from "@/components/ui";
 import { useApi } from "@/lib/useApi";
 import { canSearch, search } from "@/lib/api/search";
-import { SegmentedControl, Select } from "@/components/kit";
+import { Select } from "@/components/kit";
 import { StaffStepUp } from "@/components/StaffStepUp";
 import { Id, refusalOf, StaffAction, staffErrorText, StaffPanel, StaffRow, StaffRows, useStaffList, words } from "../staffKit";
-
-export function PaymentQueue() {
-  const [show, setShow] = useState<"dead" | "held">("dead");
-  const q = useStaffList(() => staffQueues.webhooks(show), [show]);
-  return (
-    <StaffPanel title="Payment messages" role="admin" state={q} isEmpty={(d) => d.length === 0} empty={show === "dead" ? "No payment message failed." : "No payment message is held."}
-      note="Messages from the payment partner that Agora could not book. Fix the cause first, then try again."
-      filter={<SegmentedControl label="Show" value={show} onChange={(x) => setShow(x as typeof show)} options={[{ value: "dead", label: "Failed" }, { value: "held", label: "Held" }]} />}>
-      {(d) => (
-        <StaffRows label="Payment messages">
-          {d.map((w) => {
-            const amount = w.amount_minor !== null && w.currency ? money(w.amount_minor, w.currency.toUpperCase()) : "no amount";
-            return (
-              <StaffRow key={w.id} label={`Message ${w.id}`} title={<><strong>{amount}</strong> · {words(w.raw_type || w.kind)}</>} meta={<>{w.provider} · checkout <Id>{w.checkout_id}</Id> · {timeAgo(w.received_at)} · {w.attempts} {w.attempts === 1 ? "try" : "tries"}</>}
-                actions={<StaffAction label="Try again" name={`Try again: message ${w.id}`} title="Book this payment message again?" confirm="Try again" danger
-                  effect={<p>Agora reads this message again. If it now matches a payment, <strong>{amount}</strong> is booked to the wallet it belongs to. The same payment is never booked twice.</p>}
-                  run={async () => { const r = await staffQueues.retryWebhook(w.id); return r.status === "processed" ? "Booked." : `Tried again: it is now ${words(r.status)}.`; }} onDone={q.reload} />}>
-                {w.last_error && <p className="small staff-row-text">{w.last_error}</p>}
-              </StaffRow>
-            );
-          })}
-        </StaffRows>
-      )}
-    </StaffPanel>
-  );
-}
 
 const BOARD = [{ value: "board_member", label: "Board member" }, { value: "handling_editor", label: "Handling editor" }, { value: "editor_in_chief", label: "Editor in chief" }];
 

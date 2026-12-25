@@ -1,129 +1,100 @@
 "use client";
-import { Select } from "@/components/kit/Select";
 import { useState } from "react";
+import Link from "next/link";
 import { Async } from "@/components/ui";
-import { business, CATEGORY_LABEL, STAGE_LABEL, type Category, type Org } from "@/lib/api/business";
+import { AskButton } from "@/components/Confirm";
+import { business, CATEGORY_LABEL, STAGE_LABEL, type Org } from "@/lib/api/business";
 import { useApi } from "@/lib/useApi";
 import { BriefItem } from "./Briefs";
-import { PlanCards } from "./Plans";
+import { OrgBriefs } from "./OrgBriefs";
+import { OrgHands, SentIntros } from "./OrgHands";
+import { OrgPlan } from "./OrgPlan";
+import { OrgSettings } from "./OrgSettings";
+import { OrgTeam } from "./OrgTeam";
 import { Section } from "./Section";
+import { ActionNote, useAction } from "./useAction";
 import s from "./business.module.css";
 import { Glyph } from "@/components/Glyph";
 
-function NewBrief({ slug, onDone }: { slug: string; onDone: () => void }) {
-  const [category, setCategory] = useState<Category>("beta_testing");
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [compensation, setCompensation] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await business.createBrief(slug, { category, title, body, compensation });
-      setTitle(""); setBody(""); setCompensation(""); setError(null);
-      onDone();
-    } catch (err) { setError(err instanceof Error ? err.message : "Could not post the brief"); }
-  };
+function OwnerTools({ org, reload }: { org: Org; reload: () => void }) {
+  const [version, setVersion] = useState(0);
+  const usage = useApi(() => business.usage(org.slug), [org.slug, version]);
+  const bump = () => setVersion((v) => v + 1);
+  const role = org.my_role!;
+  const active = org.status !== "suspended";
   return (
-    <form className="stack" onSubmit={submit} aria-label="Post a brief">
-      <div className="field"><label htmlFor="brief-cat">Kind</label>
-        <Select id="brief-cat" value={category} onChange={(v) => setCategory(v as Category)} options={(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => ({ value: String(c), label: CATEGORY_LABEL[c] }))} /></div>
-      <div className="field"><label htmlFor="brief-title">Title</label>
-        <input id="brief-title" type="text" required minLength={4} maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} /></div>
-      <div className="field"><label htmlFor="brief-body">What you need</label>
-        <textarea id="brief-body" required minLength={20} maxLength={6000} value={body} onChange={(e) => setBody(e.target.value)} /></div>
-      <div className="field"><label htmlFor="brief-comp">Compensation (optional)</label>
-        <input id="brief-comp" type="text" maxLength={200} value={compensation} onChange={(e) => setCompensation(e.target.value)} /></div>
-      {error && <p role="alert" className="alert alert-error">{error}</p>}
-      <div><button className="btn btn-primary btn-sm" type="submit">Post brief</button></div>
-    </form>
+    <>
+      {!active && <p className="alert alert-error" role="alert">Agora has suspended this organisation. Members cannot see it. Contact support to sort it out.</p>}
+      {active && (
+        <>
+          <Section num="03" glyph="hand" title="Raised hands" id="hands" lede="Members who said they are interested. You see their pen name, badges and note. Accepting opens a direct chat.">
+            <OrgHands slug={org.slug} paid={!!usage.data?.intros_quota} onSent={bump} />
+          </Section>
+          <Section num="04" glyph="bond" title="Intro requests" id="sent" lede="A repeat to the same person is counted but not delivered again. You are only told when someone accepts.">
+            <SentIntros slug={org.slug} version={version} />
+          </Section>
+          <Section num="05" glyph="write" title="Your briefs" id="new-brief">
+            <OrgBriefs slug={org.slug} role={role} onChange={() => { reload(); bump(); }} />
+          </Section>
+        </>
+      )}
+      <Section num="06" glyph="person" title="Team" id="team">
+        <OrgTeam slug={org.slug} role={role} />
+      </Section>
+      <Section num="07" glyph="money" title="Plan and usage" id="usage">
+        <OrgPlan slug={org.slug} kind={org.kind} role={role} version={version} />
+      </Section>
+      {role !== "member" && (
+        <Section num="08" glyph="make" title="Page settings" id="settings">
+          <OrgSettings org={org} onChange={reload} />
+        </Section>
+      )}
+    </>
   );
 }
 
-function OwnerTools({ org, reload }: { org: Org; reload: () => void }) {
-  const hands = useApi(() => business.hands(org.slug), [org.slug]);
-  const usage = useApi(() => business.usage(org.slug), [org.slug]);
-  const plans = useApi(() => business.plans());
-  const [planMsg, setPlanMsg] = useState<string | null>(null);
+function ReportOrg({ slug }: { slug: string }) {
+  const act = useAction();
   return (
-    <>
-      <Section num="03" glyph="hand" title="Raised hands" id="hands" lede="Members who said they are interested. You see their pen name, badges and note. Accepting opens a direct chat.">
-        <Async state={hands} empty={(d) => d.length === 0}>
-          {(items) => (
-            <div className="stack">
-              {items.map((h) => (
-                <article key={h.id} className={s.brief} aria-label={`Raised hand from ${h.member.pen_name}`}>
-                  <div className={s.meta}>{h.member.pen_name}{h.member.badges.length ? ` · ${h.member.badges.join(", ")}` : ""} · {h.status}</div>
-                  {h.note && <p className="small" style={{ margin: "var(--space-1) 0" }}>{h.note}</p>}
-                  {h.status === "pending" && (
-                    <div className="row">
-                      <button className="btn btn-primary btn-sm" onClick={async () => { await business.answerHand(h.id, true); hands.reload(); }}>Accept</button>
-                      <button className="btn btn-sm" onClick={async () => { await business.answerHand(h.id, false); hands.reload(); }}>Decline</button>
-                    </div>
-                  )}
-                </article>
-              ))}
-            </div>
-          )}
-        </Async>
-      </Section>
-      <Section num="04" glyph="write" title="Post a brief" id="new-brief">
-        <NewBrief slug={org.slug} onDone={() => { reload(); usage.reload(); }} />
-      </Section>
-      <Section num="05" glyph="money" title="Plan and usage" id="usage">
-        <Async state={usage}>
-          {(u) => (
-            <p className="small">
-              {u.label}: {u.open_briefs}/{u.open_briefs_quota} open briefs · {u.intros_used}/{u.intros_quota} intro requests this month · {u.seats_quota} seats
-            </p>
-          )}
-        </Async>
-        <Async state={plans}>
-          {(info) => (
-            <div className="stack">
-              <PlanCards info={{ ...info, plans: info.plans.filter((p) => p.kinds.includes(org.kind)) }} />
-              <div className="row">
-                {info.plans.filter((p) => p.kinds.includes(org.kind) && p.label !== org.plan_label).map((p) => (
-                  <button key={p.id} className="btn btn-sm" onClick={async () => setPlanMsg((await business.requestPlan(org.slug, p.id, "monthly")).note)}>
-                    Request {p.label}
-                  </button>
-                ))}
-              </div>
-              {planMsg && <p className="small" role="status">{planMsg}</p>}
-            </div>
-          )}
-        </Async>
-      </Section>
-    </>
+    <div>
+      <AskButton label="Report this page" className="btn-sm btn-ghost" required prompt="What is wrong? (for example, it pretends to be someone else)" submitLabel="Send report"
+        onSubmit={async (text) => { await act.run(async () => { await business.report(slug, "other", text); }, "Thank you. Agora staff will look."); }} />
+      <ActionNote error={act.error} note={act.note} />
+    </div>
   );
 }
 
 export function OrgDetail({ slug }: { slug: string }) {
   const st = useApi(() => business.org(slug), [slug]);
   return (
-    <Async state={st}>
-      {(org) => (
-        <>
-          <header className={s.hero}>
-            <div>
-              <p className={s.eyebrow}>{org.kind === "startup" ? "Startup" : "Business"} · {STAGE_LABEL[org.stage] ?? org.stage}{org.location ? ` · ${org.location}` : ""}</p>
-              <h1 className={s.title}>{org.name}{org.verified && <span className={s.verified} title="Verified by Agora staff"> ✓</span>}</h1>
-              {org.tagline && <p className={s.lede}>{org.tagline}</p>}
-            </div>
-            <Glyph k={org.kind === "startup" ? "make" : "market"} className={s.mark} />
-          </header>
-          <Section num="01" glyph="read" title="About" id="about">
-            {org.about && <p>{org.about}</p>}
-            <p className={s.meta}>{org.fields.join(" · ")}{org.team_size ? ` · team of ${org.team_size}` : ""}{org.founded_year ? ` · since ${org.founded_year}` : ""}</p>
-            {org.looking_for.length > 0 && <p className="small">Looking for: {org.looking_for.map((c) => CATEGORY_LABEL[c]).join(", ")}</p>}
-            {org.website && <p className="small"><a href={org.website} rel="noopener noreferrer nofollow" target="_blank">{org.website}</a></p>}
-          </Section>
-          <Section num="02" glyph="chance" title="Open briefs" id="org-briefs">
-            {org.open_briefs.length === 0 ? <p className="muted small">No open briefs.</p> : org.open_briefs.map((b) => <BriefItem key={b.id} brief={b} showOrg={false} canRaise={!org.my_role} />)}
-          </Section>
-          {org.my_role && <OwnerTools org={org} reload={st.reload} />}
-        </>
-      )}
-    </Async>
+    <>
+      <p><Link href="/business">← Business</Link></p>
+      {st.error && !st.data && <h1>Organisation</h1>}
+      <Async state={st}>
+        {(org) => (
+          <>
+            <header className={s.hero}>
+              <div>
+                <p className={s.eyebrow}>{org.kind === "startup" ? "Startup" : "Business"} · {STAGE_LABEL[org.stage] ?? org.stage}{org.location ? ` · ${org.location}` : ""}</p>
+                <h1 className={s.title}>{org.name}{org.verified && <span className={s.verified} title="Verified by Agora staff"> ✓ verified</span>}</h1>
+                {org.tagline && <p className={s.lede}>{org.tagline}</p>}
+              </div>
+              <Glyph k={org.kind === "startup" ? "make" : "market"} className={s.mark} />
+            </header>
+            <Section num="01" glyph="read" title="About" id="about">
+              {org.about && <p>{org.about}</p>}
+              <p className={s.meta}>{org.fields.join(" · ")}{org.team_size ? ` · team of ${org.team_size}` : ""}{org.founded_year ? ` · since ${org.founded_year}` : ""}</p>
+              {org.looking_for.length > 0 && <p className="small">Looking for: {org.looking_for.map((c) => CATEGORY_LABEL[c]).join(", ")}</p>}
+              {/^https?:\/\//i.test(org.website) && <p className="small"><a href={org.website} rel="noopener noreferrer nofollow" target="_blank">{org.website}</a></p>}
+              {!org.my_role && <ReportOrg slug={org.slug} />}
+            </Section>
+            <Section num="02" glyph="chance" title="Open briefs" id="org-briefs">
+              {org.open_briefs.length === 0 ? <p className="muted small">No open briefs.</p> : org.open_briefs.map((b) => <BriefItem key={b.id} brief={b} showOrg={false} canRaise={!org.my_role} />)}
+            </Section>
+            {org.my_role && <OwnerTools org={org} reload={st.reload} />}
+          </>
+        )}
+      </Async>
+    </>
   );
 }

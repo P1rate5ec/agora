@@ -63,7 +63,8 @@ def _ask(db: Session, c: Checkout) -> WebhookEvent | None | str:
     return ev
 
 
-def _store(db: Session, c: Checkout, kind: str, amount_minor: int | None, currency: str, now: datetime) -> WebhookInbox:
+def _store(db: Session, c: Checkout, kind: str, amount_minor: int | None, currency: str, now: datetime,
+           ev: WebhookEvent | None = None) -> WebhookInbox:
     """The inbox row for this checkout and kind (one each). A row nobody applied yet takes the provider's newest figures."""
     eid = _event_id(c.id, kind)
     q = select(WebhookInbox).where(WebhookInbox.provider == c.provider, WebhookInbox.event_id == eid)
@@ -72,6 +73,7 @@ def _store(db: Session, c: Checkout, kind: str, amount_minor: int | None, curren
     if row is None:
         row = WebhookInbox(provider=c.provider, event_id=eid, kind=kind, raw_type=RAW_TYPE, checkout_id=c.id,
                            provider_ref=c.provider_ref[:200], amount_minor=amount, currency=(currency or "")[:8],
+                           payment_ref=(ev.payment_ref if ev else "")[:200], detail=(ev.detail if ev else "")[:128],
                            status="pending", result="", attempts=0, received_at=now)
         try:
             with db.begin_nested():
@@ -96,7 +98,7 @@ def _hold(row: WebhookInbox, reason: str) -> None:
 def _settle(db: Session, c: Checkout, ev: WebhookEvent, now: datetime, release: bool = False) -> WebhookInbox:
     """Store the provider's answer and apply it: the payment first, then whatever of it was already refunded.
     `release` (a staff retry) gives held and dead rows another go with the new answer."""
-    row = _store(db, c, ev.kind, ev.amount_minor, ev.currency, now)
+    row = _store(db, c, ev.kind, ev.amount_minor, ev.currency, now, ev)
     # Stored together with the payment: if applying either fails now, the inbox worker still applies both.
     refund = _store(db, c, "refunded", ev.refunded_minor, ev.currency, now) if ev.refunded_minor else None
     if release:
@@ -190,4 +192,22 @@ def reconcile_pending(db: Session, now: datetime | None = None, limit: int = BAT
         with each_item(db, f"payments reconcile {cid}"):
             outcome[0] = reconcile_one(db, cid, now)
         counts[outcome[0]] = counts.get(outcome[0], 0) + 1
-    return {"checked": checked, **counts}
+    return {"checked": checked, **counts, **_close_stale(db, now, limit)}
+
+
+def _close_stale(db: Session, now: datetime, limit: int) -> dict[str, int]:
+    """A checkout still open after MAX_AGE is asked about one last time and then shown as not completed, instead of
+    "waiting" for ever. A payment that turns up later is still credited; a provider error leaves it for the next run."""
+    from agora.jobs import each_item
+
+    held = select(WebhookInbox.checkout_id).where(WebhookInbox.status == "held", WebhookInbox.checkout_id != "")
+    ids = db.execute(select(Checkout.id).where(
+        Checkout.status == "pending", Checkout.created_at < now - MAX_AGE, Checkout.id.not_in(held))
+        .order_by(Checkout.created_at).limit(limit)).scalars().all()
+    closed = 0
+    for cid in ids:
+        with each_item(db, f"payments stale {cid}"):
+            if reconcile_one(db, cid, now) in ("open", "skipped"):
+                closed += db.execute(update(Checkout).where(Checkout.id == cid, Checkout.status == "pending")
+                                     .values(status="expired").execution_options(synchronize_session="fetch")).rowcount
+    return {"closed_stale": closed} if closed else {}

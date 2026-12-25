@@ -1,4 +1,5 @@
 // Matches services/agora/modules/notifications/router.py (merged list: source agora | chat | feed).
+import { evidenceLink } from "@/lib/evidence/links";
 import { http } from "./http";
 import { FEATURES } from "../features";
 import { chatsHref } from "../chatLinks";
@@ -115,6 +116,8 @@ export function notificationLink(n: Notification): string | null {
   const prefix = n.kind.includes(".") ? n.kind.split(".")[0]! : n.kind.startsWith("escrow_") ? "escrow" : "";
   const ai = aiLink(n.kind, d);
   if (ai) return ai;
+  const evidence = evidenceLink(n.kind, d);
+  if (evidence) return evidence;
   const deal = str(d.deal_id);
   if (deal) return `/escrow/${e(deal)}`;
   // A member's own AI: admins see it on the group, the member on Connect your AI.
@@ -127,6 +130,9 @@ export function notificationLink(n: Notification): string | null {
   if (group && (n.source === "chat" || prefix === "groups" || n.kind.startsWith("group_") || n.kind.startsWith("club_"))) {
     return `/chats/${e(group)}`;
   }
+  if (prefix === "payments" && group) return `/payments?group=${e(group)}`;
+  if (prefix === "lookthenpay" && str(d.purchase_id)) return `/look-then-pay/purchases/${e(str(d.purchase_id)!)}`;
+  if (prefix === "ideamarket" && str(d.match_id)) return `/idea-market/matches/${e(str(d.match_id)!)}`;
   if (prefix === "ideamarket" && str(d.idea_id)) return `/idea-market/${e(str(d.idea_id)!)}`;
   if (prefix === "houseexam" && str(d.exam_id)) return `/house-exam/${e(str(d.exam_id)!)}${str(d.run_id) ? `?run=${e(str(d.run_id)!)}` : ""}`;
   if (n.kind === "fieldverdict.question_paused") return "/field-verdict?tab=questions";
@@ -148,6 +154,7 @@ export function notificationLink(n: Notification): string | null {
     return desk ? `/front-desk?desk=${e(desk)}${question ? `&q=${e(question)}` : ""}` : "/front-desk";
   }
   if (n.kind === "coldread.reading" && str(d.submission_id)) return `/cold-read?abstract=${e(str(d.submission_id)!)}`;
+  if (prefix === "settleit" && str(d.dispute_id)) return `/settle-it/${e(str(d.dispute_id)!)}`;
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
   if (prefix === "handover") return handoverLink(n.kind, str(d.interview_id), str(d.group_id));

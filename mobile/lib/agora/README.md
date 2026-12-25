@@ -31,6 +31,7 @@ at a live backend, Keycloak, Zulip, Mastodon, APNs or FCM; all tests use fakes.
 | `securemsg/` | Secure messages (module `securemsg`, behind its launch switch): `openpgp/` (keys, messages and signatures), the client logic, and `ui/` (screens). See "Secure messages" below |
 | `widgets/safety_menu.dart` | `SafetyMenu`, `reportContent`, `confirmBlock` |
 | `widgets/loader.dart` | Future loader with retry and pull-to-refresh |
+| `social/` | Tickles, Settle It, Surveys & polls, Startups & business, each shown only when the server lists the module: see `social/README.md` |
 
 ## Tabs (spec: "How the apps deliver it as one experience")
 
@@ -159,7 +160,14 @@ Joining a group always waits for the member's tap. Android and iOS open the app 
 - Vault: notes and files, sharing with a safety-number check, opening what others share (watermark, no copy), proof files,
   one key per member (brought to another device with the key backup file or recovery), recovery key and trusted contacts.
   A date in a proof file counts only when Agora's record confirms it. Needs external security review.
-- Workspaces and payments: view-only notice only (purchases on the web by design).
+- Workspaces: a notice only (opened on the web).
+- `money/`: Wallet (`/v1/payments`), Deals (`/v1/escrow`), Look Then Pay (`/v1/lookthenpay`) and Idea Market
+  (`/v1/ideamarket`). Each screen sits in a `FeatureGate` and shows only while `GET /v1/features` lists its module.
+  Store rules: nothing here starts, funds or completes a payment, and no text about paying is a link; that is said in
+  plain words (`OnTheWebsite`) and guarded by `test/agora/money/every_screen_test.dart`. Also on the web only: writing or
+  changing deal terms, listing or handing over a file, payout accounts, Bitcoin keys and signing. Signatures carry the
+  fingerprint of the text on the screen. Files of a deal stay on the phone (only SHA-256 is sent); a bought file is
+  decrypted and compared on the phone (`lookthenpay_open.dart`, up to 50 MB). `money_links.dart` maps notifications.
 - Onboarding goal/career-stage options are hardcoded; should come from `/profile/taxonomy`.
 - Nested `MaterialApp` (Agora root + `ZulipApp` in Chats): chats are opened through `chat/open_chat.dart`.
 - Launcher icons, splash and store ids are still Zulip's (see `../../UPSTREAM.md`).
@@ -267,3 +275,16 @@ It is the ONE feature-switch client (the gating lane's `FeaturesClient.enabledMo
 server's `{"modules": {name: channel}, "staff": bool}` answer and exposes `isOn`/`anyOn`, `channels`, `labelOf`
 (Labs / Alpha / Beta chip on Tools tiles; none for core and ga) and `staff`. `AgoraScope.of(context).launchFeatures`
 is a `ChangeNotifier`: wrap UI in a `ListenableBuilder`.
+
+## Seals, IP registry, Clean Title, contribution ledger (`ip/`)
+
+Off until `GET /v1/features` lists `seal`, `ipregistry`, `cleantitle` or `ledger`; every screen is behind `IpGate`.
+Reached from Tools, the group page (ledger) and notifications (`ip.dart`).
+
+- Files and text are hashed (and blinded) on the phone as on the web (`ip/proof.dart`); test vectors are in
+  `test/agora/fixtures/seal_*.json`. Content is only sent when the member turns on "Keep the content with Agora".
+- Members choose people and items by name; no screen asks for an id or a fingerprint.
+- Anything that would become public shows the patent warning with a box to tick.
+- Attaching a Clean Title report to a deal and the printable seal certificate are web only.
+- Tests: `ip_screens_test.dart` (states, guidelines, 320 px at 200%), `ip_flows_test.dart`, `ip_api_test.dart`
+  (requests against the web's OpenAPI fixture), `ip_proof_test.dart`.

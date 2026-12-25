@@ -1,79 +1,102 @@
-"""Payments routes. Anything that pays uses require_adult_human (18+, the founder 2026-12-06); every route checks membership/ownership."""
+"""Payments routes: wallets, top-ups and provider webhooks. Plans and shares are in plan_routes.py, staff work in
+staff_routes.py. Anything that pays uses require_adult_human; every route checks membership/ownership (access.py)."""
 from __future__ import annotations
 
+from datetime import date, timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+import httpx
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, Response
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from agora.core import groups
 from agora.core.auth import Principal, get_principal, require_adult_human
 from agora.core.db import get_db
-from agora.core.errors import BadRequest, Forbidden
-from agora.fieldlimits import CODE, ID, NAME
-from agora.modules.staffaudit import api as staffaudit
+from agora.core.errors import BadRequest, Conflict, NotFound
+from agora.core.ids import utcnow
 
 from . import checkout as co
-from . import inbox, ledger, splits
+from . import currencies, inbox, ledger, orders, plan_routes, staff_routes, statement
+from .access import manageable, payable, viewable
+from .checkout import NOT_CUSTODY
+from .killswitch import payments_paused
 from .ledger import POOL_OWNER_ID
-from .models import Wallet
-from .providers import WebhookError
+from .models import Checkout, Wallet
+from .providers import WebhookError, get_provider, method_mode
+from .schemas import CheckoutIn, LowBalanceIn, SimulateIn
+from .webonly import web_only
 
 router = APIRouter(prefix="/payments", tags=["payments"])
-NOT_CUSTODY = ("Funds are held by the licensed payment partner (Stripe) or by the group's own BTCPay store, "
-               "not by Agora. Top-ups happen on the web.")
+# The routes themselves, not a nested router: checks that walk every route (age gates, module switch) must see them all.
+router.routes.extend([*plan_routes.router.routes, *staff_routes.router.routes])
+MODE_TEXT = {
+    "simulated": "Practice payments: nothing is charged and no real money moves.",
+    "test": "Test payments: the payment partner is in test mode, so no real money moves.",
+    "live": "",
+    "unavailable": "Top-ups are not set up on this server yet.",
+}
+RECHECK_AFTER = timedelta(seconds=20)
 
 
-class CheckoutIn(BaseModel):
-    amount_minor: int = Field(gt=0, strict=True)
-    method: Literal["card", "crypto"] = "card"
+def _mode() -> dict:
+    """The mode of the whole feature is the most serious one any method has: real money anywhere means "live"."""
+    methods = [{"id": m, "mode": method_mode(m)} for m in ("card", "crypto")]
+    found = {m["mode"] for m in methods}
+    mode = next(m for m in ("live", "test", "simulated", "unavailable") if m in found)
+    return {"mode": mode, "mode_text": MODE_TEXT[mode],
+            "methods": [{**m, "available": m["mode"] != "unavailable", "mode_text": MODE_TEXT[m["mode"]]} for m in methods]}
 
 
-class ContributionCheckoutIn(BaseModel):
-    method: Literal["card", "crypto"] = "card"
-
-
-class PlanIn(BaseModel):
-    mode: Literal["single", "equal", "custom"]
-    monthly_amount_minor: int = Field(gt=0, strict=True)
-    payer_user_id: str | None = Field(None, max_length=ID)
-    shares_bps: dict[str, int] | None = None
-    name: str = Field("Monthly contribution", max_length=NAME)
-    currency: str = Field("USD", max_length=CODE)
-
-
-class PlanPatch(BaseModel):
-    mode: Literal["single", "equal", "custom"] | None = None
-    monthly_amount_minor: int | None = Field(default=None, gt=0, strict=True)
-    payer_user_id: str | None = Field(None, max_length=ID)
-    shares_bps: dict[str, int] | None = None
-    name: str | None = Field(None, max_length=NAME)
-    active: bool | None = None
-
-
-def _can_view(db: Session, w: Wallet, p: Principal) -> bool:
-    if w.owner_kind == "group":
-        return groups.is_member(db, w.owner_id, p.user_id)
-    if w.owner_kind == "user":
-        return w.owner_id == p.user_id
-    return p.is_admin
+@router.get("/config")
+def config(db: Session = Depends(get_db), p: Principal = Depends(get_principal)) -> dict:
+    """What the money screens need to know about this server: real or practice, paused, methods, limits, currencies."""
+    paused = payments_paused(db)
+    return {**_mode(), "paused": paused, "notice": NOT_CUSTODY, "max_topup_minor": currencies.MAX_TOPUP_MINOR,
+            "currencies": [{"code": c, "exponent": currencies.EXPONENT[c], "min_topup_minor": currencies.min_topup(c),
+                            "offered": c in currencies.OFFERED} for c in currencies.EXPONENT]}
 
 
 def _view(db: Session, w: Wallet) -> dict:
     return {**ledger.wallet_dict(db, w), "notice": NOT_CUSTODY}
 
 
+def _wallets(db: Session, kind: str, owner_id: str) -> list[dict]:
+    """Every currency the owner has a wallet in; the USD one is made on first look."""
+    ledger.get_or_create(db, kind, owner_id)
+    rows = db.execute(select(Wallet).where(Wallet.owner_kind == kind, Wallet.owner_id == owner_id)).scalars().all()
+    out = [_view(db, w) for w in rows]
+    return sorted(out, key=lambda w: (w["balance_minor"] == 0, w["currency"] != "USD", w["currency"]))
+
+
 @router.get("/groups/{group_id}/wallet")
-def group_wallet(group_id: str, db: Session = Depends(get_db), p: Principal = Depends(get_principal)) -> dict:
+def group_wallet(group_id: str, currency: str = Query("USD", max_length=8), db: Session = Depends(get_db),
+                 p: Principal = Depends(get_principal)) -> dict:
     groups.require_member(db, group_id, p.user_id)
-    return _view(db, ledger.get_or_create(db, "group", group_id))
+    return _view(db, ledger.get_or_create(db, "group", group_id, currencies.clean(currency)))
+
+
+@router.get("/groups/{group_id}/wallets")
+def group_wallets(group_id: str, db: Session = Depends(get_db), p: Principal = Depends(get_principal)) -> dict:
+    """Every wallet of the group (one per currency), and what the caller may do with them."""
+    m = groups.require_member(db, group_id, p.user_id)
+    g = groups.get_group(db, group_id)
+    return {"group_id": group_id, "group_name": g.name, "archived": g.status == "archived",
+            "can_manage": m.role == "admin" and not p.is_agent,
+            "changes_need_vote": plan_routes.charter_requires_vote(db, group_id),
+            "wallets": _wallets(db, "group", group_id)}
 
 
 @router.get("/me/wallet")
-def my_wallet(db: Session = Depends(get_db), p: Principal = Depends(get_principal)) -> dict:
-    return _view(db, ledger.get_or_create(db, "user", p.user_id))
+def my_wallet(currency: str = Query("USD", max_length=8), db: Session = Depends(get_db),
+              p: Principal = Depends(get_principal)) -> dict:
+    return _view(db, ledger.get_or_create(db, "user", p.user_id, currencies.clean(currency)))
+
+
+@router.get("/me/wallets")
+def my_wallets(db: Session = Depends(get_db), p: Principal = Depends(get_principal)) -> list[dict]:
+    return _wallets(db, "user", p.user_id)
 
 
 @router.get("/pool")
@@ -85,137 +108,159 @@ def pool(db: Session = Depends(get_db), p: Principal = Depends(get_principal)) -
 @router.get("/wallets/{wallet_id}/ledger")
 def wallet_ledger(wallet_id: str, limit: int = 100, db: Session = Depends(get_db),
                   p: Principal = Depends(get_principal)) -> dict:
-    w = db.get(Wallet, wallet_id)
-    if w is None or not _can_view(db, w, p):
-        raise Forbidden("no access to this wallet")
+    w = viewable(db, wallet_id, p)
     return {"wallet": _view(db, w), "entries": ledger.history(db, w.id, limit)}
 
 
-@router.post("/wallets/{wallet_id}/checkout")
+Kind = Literal["credit", "charge", "transfer", "refund", "chargeback"]
+
+
+@router.get("/wallets/{wallet_id}/statement")
+def wallet_statement(wallet_id: str, kind: Kind | None = None, direction: Literal["in", "out"] | None = None,
+                     since: date | None = None, until: date | None = None, cursor: str | None = Query(None, max_length=64),
+                     limit: int = 50, db: Session = Depends(get_db), p: Principal = Depends(get_principal)) -> dict:
+    """Newest first, each entry with the balance after it. Days are UTC, both ends included."""
+    w = viewable(db, wallet_id, p)
+    return {"wallet": _view(db, w), **statement.page(db, w.id, kind, direction, since, until, cursor, limit)}
+
+
+@router.get("/wallets/{wallet_id}/statement.csv")
+def wallet_statement_csv(wallet_id: str, kind: Kind | None = None, direction: Literal["in", "out"] | None = None,
+                         since: date | None = None, until: date | None = None, db: Session = Depends(get_db),
+                         p: Principal = Depends(get_principal)) -> Response:
+    w = viewable(db, wallet_id, p)
+    return Response(statement.as_csv(db, w, kind, direction, since, until), media_type="text/csv; charset=utf-8", headers={
+        "Content-Disposition": f'attachment; filename="agora-wallet-{w.currency.lower()}-{utcnow():%Y-%m-%d}.csv"',
+        "Cache-Control": "no-store"})
+
+
+@router.get("/wallets/{wallet_id}/topups")
+def wallet_topups(wallet_id: str, limit: int = 50, db: Session = Depends(get_db),
+                  p: Principal = Depends(get_principal)) -> list[dict]:
+    w = db.get(Wallet, wallet_id)
+    if w is not None and w.owner_kind == "pool" and w.owner_id == POOL_OWNER_ID:
+        return statement.topups(db, w.id, p.user_id, limit, only_mine=True)  # one's own donations
+    w = viewable(db, wallet_id, p)
+    return statement.topups(db, w.id, p.user_id, limit)
+
+
+@router.put("/wallets/{wallet_id}/low-balance")
+def low_balance(wallet_id: str, body: LowBalanceIn, db: Session = Depends(get_db),
+                p: Principal = Depends(require_adult_human)) -> dict:
+    """Warn when the balance falls below this amount (0 turns the warning off)."""
+    from .service import set_low_balance
+
+    w = manageable(db, wallet_id, p)
+    set_low_balance(db, w.id, body.threshold_minor, body.grace_days)
+    return _view(db, w)
+
+
+@router.post("/wallets/{wallet_id}/checkout", dependencies=[Depends(web_only)])
 def wallet_checkout(wallet_id: str, body: CheckoutIn, db: Session = Depends(get_db),
                     p: Principal = Depends(require_adult_human)) -> dict:
-    w = db.get(Wallet, wallet_id)
-    # card top-ups go to the user's own/group wallets or the pay-it-forward pool only: never into a deal's escrow
-    # wallet or the escrow fee pool (money there must come from a ledger transfer)
-    if w is None or (w.owner_kind == "pool" and w.owner_id != POOL_OWNER_ID) or \
-            (w.owner_kind != "pool" and not _can_view(db, w, p)):
-        raise Forbidden("no access to this wallet")
+    w = payable(db, wallet_id, p)
+    if w.owner_kind == "group" and groups.get_group(db, w.owner_id).status == "archived":
+        raise Conflict("this group is archived")
+    if body.amount_minor < currencies.min_topup(w.currency):
+        raise BadRequest(f"the smallest top-up is {currencies.format_minor(currencies.min_topup(w.currency), w.currency)}")
+    co.limit_open_checkouts(db, p.user_id)
     return {**co.create_checkout(db, w.id, p.user_id, body.amount_minor, body.method), "notice": NOT_CUSTODY}
 
 
-def charter_requires_vote(db: Session, group_id: str) -> bool:
-    """True when the group's charter money rule asks for a vote/agreement (governance module, lazily)."""
+# ---- one checkout, for the person who started it
+
+def _mine(db: Session, checkout_id: str, p: Principal, lock: bool = False) -> Checkout:
+    q = select(Checkout).where(Checkout.id == checkout_id)
+    c = db.execute(q.with_for_update() if lock else q).scalar_one_or_none()
+    if c is None or c.payer_user_id != p.user_id:
+        raise NotFound("checkout not found")
+    return c
+
+
+def _checkout_view(db: Session, c: Checkout, p: Principal) -> dict:
+    w = ledger.get_wallet(db, c.wallet_id)
+    return {**statement.topup_dict(c, p.user_id, bool(statement.held_checkouts(db, [c.id]))), "owner_kind": w.owner_kind,
+            "group_id": w.owner_id if w.owner_kind == "group" else None, "mode": method_mode(c.method),
+            "purpose": orders.purpose_of(w)}
+
+
+@router.get("/checkouts/{checkout_id}")
+def get_checkout(checkout_id: str, db: Session = Depends(get_db), p: Principal = Depends(get_principal)) -> dict:
+    return _checkout_view(db, _mine(db, checkout_id, p), p)
+
+
+@router.post("/checkouts/{checkout_id}/check")
+def check_checkout(checkout_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)) -> dict:
+    """Ask the payment partner now, instead of waiting for its message (at most every 20 seconds)."""
+    from . import reconcile
+
+    c = _mine(db, checkout_id, p)
+    last = c.reconciled_at
+    if last is not None and last.tzinfo is None:
+        last = last.replace(tzinfo=utcnow().tzinfo)
+    if c.status == "pending" and (last is None or utcnow() - last >= RECHECK_AFTER):
+        c.reconciled_at = utcnow()
+        db.commit()  # durable, and no row lock held during the slow provider call
+        try:
+            reconcile.reconcile_one(db, c.id)
+        except httpx.HTTPError as exc:
+            raise HTTPException(status_code=503, detail="The payment partner did not answer. Try again soon.") from exc
+    db.refresh(c)
+    return _checkout_view(db, c, p)
+
+
+@router.post("/checkouts/{checkout_id}/cancel")
+def cancel_checkout(checkout_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)) -> dict:
+    """Close an unpaid checkout at the partner. If it was paid in the meantime the partner refuses, and it is credited."""
+    c = _mine(db, checkout_id, p)
+    if c.status != "pending":
+        raise Conflict("this payment is no longer open")
     try:
-        from agora.modules.governance import api as gov
-        rule = str(gov.charter_rules(db, group_id).get("money", "")).lower()
-    except (ImportError, AttributeError):
-        return False
-    return any(w in rule for w in ("vote", "agree", "consent"))
+        get_provider(c.provider).expire_checkout(c.provider_ref)
+    except (httpx.HTTPError, LookupError, ValueError, AttributeError) as exc:
+        raise HTTPException(status_code=409, detail="The payment partner could not cancel this payment. It may just have "
+                                                    "been paid: check again in a minute.") from exc
+    c = _mine(db, checkout_id, p, lock=True)
+    db.refresh(c)
+    if c.status == "pending":
+        c.status = "expired"
+        db.flush()
+    return _checkout_view(db, c, p)
 
 
-def _governed(db: Session, group_id: str, p: Principal, action: str, payload: dict) -> JSONResponse | None:
-    """If the group's charter puts money rules to a vote, open a proposal instead of applying the change."""
-    if not charter_requires_vote(db, group_id):
-        return None
-    from agora.modules.governance import api as gov
+def _dev_only() -> None:
+    from agora.core.config import get_settings
 
-    from .handlers import GOV_ACTION
-
-    proposal = gov.propose(db, group_id, p.user_id, GOV_ACTION, {"action": action, **payload},
-                           title=f"Change the group's payment split ({action})")
-    pid = proposal.get("id") or proposal.get("proposal_id")
-    return JSONResponse(status_code=202, content={"status": "proposed", "proposal_id": pid})
+    if get_settings().env not in ("dev", "test"):
+        raise HTTPException(status_code=404, detail="Not Found")
 
 
-@router.get("/groups/{group_id}/plans")
-def list_plans(group_id: str, db: Session = Depends(get_db), p: Principal = Depends(get_principal)) -> list[dict]:
-    from sqlalchemy import select
+@router.post("/checkouts/{checkout_id}/simulate")
+def simulate_checkout(checkout_id: str, body: SimulateIn, db: Session = Depends(get_db),
+                      p: Principal = Depends(require_adult_human)) -> dict:
+    """The practice payment page (dev/test only, stand-in provider only): send the event the provider would send."""
+    import json
 
-    from .models import SplitPlan
-
-    groups.require_member(db, group_id, p.user_id)
-    rows = db.execute(select(SplitPlan).where(SplitPlan.group_id == group_id)).scalars().all()
-    return [splits.plan_dict(db, r) for r in rows]
-
-
-@router.post("/groups/{group_id}/plans", status_code=201)
-def create_plan(group_id: str, body: PlanIn, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)):
-    groups.require_group_admin(db, group_id, p.user_id)
-    data = body.model_dump()
-    splits.validate_plan(body.mode, body.monthly_amount_minor, body.payer_user_id, body.shares_bps,
-                         groups.member_ids(db, group_id, humans_only=True))
-    gov = _governed(db, group_id, p, "create", {"group_id": group_id, "plan": data})
-    if gov is not None:
-        return gov
-    return splits.plan_dict(db, splits.create_plan(db, group_id, p.user_id, **data))
+    _dev_only()
+    c = _mine(db, checkout_id, p)
+    if c.provider != "fake":
+        raise NotFound("checkout not found")
+    fake = get_provider("fake")
+    raw = json.dumps({"id": f"evt_{body.outcome}_{c.provider_ref}", "kind": body.outcome, "ref": c.provider_ref,
+                      "checkout_id": c.id, "amount_minor": c.amount_minor, "currency": c.currency}).encode()
+    _receive(db, "fake", raw, {"x-fake-signature": fake.sign(raw)})  # type: ignore[attr-defined]
+    db.refresh(c)
+    return _checkout_view(db, c, p)
 
 
-@router.patch("/plans/{plan_id}")
-def patch_plan(plan_id: str, body: PlanPatch, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)):
-    plan = splits.get_plan(db, plan_id)
-    groups.require_group_admin(db, plan.group_id, p.user_id)
-    changes = body.model_dump(exclude_unset=True)
-    gov = _governed(db, plan.group_id, p, "update", {"plan_id": plan_id, "changes": changes})
-    if gov is not None:
-        return gov
-    return splits.plan_dict(db, splits.update_plan(db, plan, changes))
+# ---- provider webhooks
 
-
-@router.delete("/plans/{plan_id}")
-def delete_plan(plan_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)):
-    plan = splits.get_plan(db, plan_id)
-    groups.require_group_admin(db, plan.group_id, p.user_id)
-    gov = _governed(db, plan.group_id, p, "update", {"plan_id": plan_id, "changes": {"active": False}})
-    if gov is not None:
-        return gov
-    splits.update_plan(db, plan, {"active": False})
-    return {"status": "deactivated"}
-
-
-@router.get("/groups/{group_id}/contributions")
-def list_contributions(group_id: str, period: str | None = None, db: Session = Depends(get_db),
-                       p: Principal = Depends(get_principal)) -> list[dict]:
-    groups.require_member(db, group_id, p.user_id)
-    return [splits.contribution_dict(r) for r in splits.contributions(db, group_id, period)]
-
-
-@router.post("/groups/{group_id}/contributions/open")
-def open_contributions(group_id: str, period: str | None = None, db: Session = Depends(get_db),
-                       p: Principal = Depends(require_adult_human)) -> dict:
-    from sqlalchemy import select
-
-    from agora.core.ids import utcnow
-
-    from .models import SplitPlan
-
-    groups.require_group_admin(db, group_id, p.user_id)
-    period = period or utcnow().strftime("%Y-%m")
-    if len(period) != 7 or period[4] != "-" or not (period[:4] + period[5:]).isdigit():
-        raise BadRequest("period must be YYYY-MM")
-    plans = db.execute(select(SplitPlan).where(SplitPlan.group_id == group_id, SplitPlan.active.is_(True))).scalars().all()
-    return {"opened": sum(splits.open_period(db, pl, period) for pl in plans), "period": period}
-
-
-@router.post("/contributions/{contribution_id}/checkout")
-def contribution_checkout(contribution_id: str, body: ContributionCheckoutIn, db: Session = Depends(get_db),
-                          p: Principal = Depends(require_adult_human)) -> dict:
-    r = splits.get_contribution(db, contribution_id)
-    # The member themselves, or any member of the group as a sponsor ("anyone may pay someone else's share").
-    groups.require_member(db, r.group_id, p.user_id)
-    if r.status != "open":
-        raise BadRequest("contribution is already settled")
-    out = co.create_checkout(db, r.wallet_id, p.user_id, r.amount_minor, body.method, contribution_id=r.id)
-    return {**out, "notice": NOT_CUSTODY}
-
-
-@router.post("/contributions/{contribution_id}/cover-from-pool")
-def cover_from_pool(contribution_id: str, db: Session = Depends(get_db), p: Principal = Depends(require_adult_human)) -> dict:
-    r = splits.get_contribution(db, contribution_id)
-    groups.require_group_admin(db, r.group_id, p.user_id)
-    pool_w = ledger.get_or_create(db, "pool", POOL_OWNER_ID, ledger.get_wallet(db, r.wallet_id).currency)
-    if not splits.cover_from_pool(db, r.id, pool_w.id):
-        raise BadRequest("the pay-it-forward pool cannot cover this share right now")
-    return splits.contribution_dict(r)
+def _receive(db: Session, provider: str, body: bytes, headers: dict[str, str]):
+    row = inbox.store(db, provider, body, headers)
+    db.commit()  # audit C5: the verified event is durable before anything else happens (and before any 2xx)
+    row = inbox.process(db, row.id)
+    db.commit()  # commit the outcome before answering, so a 2xx is never sent for an unsaved result
+    return row
 
 
 @router.post("/webhooks/{provider}")
@@ -226,32 +271,8 @@ async def webhook(provider: Literal["fake", "stripe", "btcpay"], request: Reques
         return JSONResponse(status_code=404, content={"detail": "not found"})  # SEC-001: fake provider is dev/test only
     body = await request.body()
     try:
-        row = inbox.store(db, provider, body, dict(request.headers))
+        row = _receive(db, provider, body, dict(request.headers))
     except WebhookError as exc:
         return JSONResponse(status_code=400, content={"detail": f"webhook rejected: {exc}"})
-    db.commit()  # audit C5: the verified event is durable before anything else happens (and before any 2xx)
-    row = inbox.process(db, row.id)
-    db.commit()  # commit the outcome before answering, so a 2xx is never sent for an unsaved result
     code, content = inbox.response(row)
     return JSONResponse(status_code=code, content=content)
-
-
-@router.get("/admin/webhooks")
-def list_webhooks(status: Literal["pending", "processed", "ignored", "held", "dead"] = "dead", limit: int = 100,
-                  db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)) -> list[dict]:
-    """Staff: the webhook inbox, dead letters by default (unknown checkouts, amount mismatches, failures)."""
-    from sqlalchemy import select
-
-    from .models import WebhookInbox
-
-    rows = db.execute(select(WebhookInbox).where(WebhookInbox.status == status)
-                      .order_by(WebhookInbox.received_at.desc()).limit(min(max(limit, 1), 500))).scalars().all()
-    staffaudit.record(db, p, "payments.webhooks_view", (), ("payments_webhooks", status))
-    return [inbox.inbox_dict(r) for r in rows]
-
-
-@router.post("/admin/webhooks/{row_id}/retry")
-def retry_webhook(row_id: str, db: Session = Depends(get_db), p: Principal = Depends(staffaudit.admin_human)) -> dict:
-    """Staff: retry a dead-lettered or held webhook after fixing its cause (its credit is applied at most once)."""
-    staffaudit.record(db, p, "payments.webhook_retry", (), ("payments_webhook", row_id))
-    return inbox.inbox_dict(inbox.retry_dead(db, row_id))

@@ -15,14 +15,15 @@ security reviewer yet; mainnet use is blocked on that and on the payments lawyer
 Policy choices (docs/ASSUMPTIONS.md): the miner fee comes out of the largest party output; party outputs below
 the dust limit are dropped into the miner fee and reported in `summary()["dropped_dust"]`; any amount left at
 the escrow address after the requested outputs is returned to the same address as change.
-PSBTs live in memory (`self.spends`): after a restart a pending spend is rebuilt and re-signed (no money is lost,
-signatures are). Persisting them is listed in the README.
+Persistence: `spends.py` keeps every spend in the `escrow_spends` table (`export`/`restore`/`forget` below), so a
+restart or a second server process loses neither the transaction nor the signatures collected so far. Only public
+data is stored: the PSBT, public keys, signatures, amounts. `self.spends` holds a spend only while it is worked on.
 """
 from __future__ import annotations
 
 import logging
 import math
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from agora.core.ids import new_id
@@ -52,24 +53,12 @@ def _embit() -> Any:
 
 def address_script(address: str, network: str) -> bytes:
     """scriptPubKey for `address`, refusing addresses of another network."""
-    from embit import base58, networks
-    from embit.script import address_to_scriptpubkey
+    from .addresses import InvalidAddress, output_script
 
-    net = networks.NETWORKS[_NET[network]]
-    a = address.strip()
-    if a.lower().startswith(net["bech32"] + "1"):
-        pass
-    else:
-        try:
-            ver = base58.decode_check(a)[:1]
-        except Exception as exc:
-            raise SpendError("not a Bitcoin address") from exc
-        if ver not in (net["p2pkh"], net["p2sh"]):
-            raise SpendError(f"address is not for {network}")
     try:
-        return address_to_scriptpubkey(a).data
-    except Exception as exc:
-        raise SpendError("not a Bitcoin address") from exc
+        return output_script(address, network)
+    except InvalidAddress as exc:
+        raise SpendError(str(exc)) from exc
 
 
 def _out_vbytes(spk: bytes) -> int:
@@ -114,7 +103,10 @@ class MultisigPsbtCoordinator:
 
     def build(self, descriptor: str, outputs: dict[str, int], *, keys: dict[str, str | None] | None = None,
               witness_script: str | None = None, address: str | None = None,
-              addresses: dict[str, str | None] | None = None, **_: Any) -> str:
+              addresses: dict[str, str | None] | None = None, reserved: set[tuple[str, int]] | None = None,
+              **_: Any) -> str:
+        """`reserved`: coins other pending spends of this deal already use, as the database knows them (spends.py).
+        Only without it does this process's memory count: a spend looked at earlier may have been replaced since."""
         _, psbt_m, script_m, tx_m = _embit()
         keys = {r: k for r, k in (keys or {}).items() if k}
         if len(keys) != 3 or not witness_script or not address:
@@ -129,7 +121,7 @@ class MultisigPsbtCoordinator:
             if not dest:
                 raise SpendError(f"no payout address registered for {role}")
             spks[role] = address_script(dest, self.network)
-        reserved = self._reserved()
+        reserved = self._reserved() if reserved is None else reserved
         utxos = [u for u in self.watcher.utxos(address, self.min_conf) if (u["txid"], u["vout"]) not in reserved]
         total_in = sum(u["amount_sat"] for u in utxos)
         need = sum(wanted.values())
@@ -165,6 +157,20 @@ class MultisigPsbtCoordinator:
         pid = new_id("psbt")
         self.spends[pid] = Spend(p.to_string(), dict(keys), ws.hex(), address, pay, fee, dropped)
         return pid
+
+    # --- persistence (spends.py) --------------------------------------------------------------------
+    def export(self, psbt_id: str) -> dict[str, Any]:
+        """Everything needed to carry on with this spend elsewhere: public data only, JSON-safe."""
+        _, psbt_m, _, _ = _embit()
+        s = self._get(psbt_id)
+        vin = psbt_m.PSBT.from_string(s.psbt_b64).tx.vin
+        return {**asdict(s), "sigs": sorted(s.sigs), "inputs": [[v.txid.hex(), v.vout] for v in vin]}
+
+    def restore(self, psbt_id: str, data: dict[str, Any]) -> None:
+        self.spends[psbt_id] = Spend(**{**{k: v for k, v in data.items() if k != "inputs"}, "sigs": set(data["sigs"])})
+
+    def forget(self, psbt_id: str) -> None:
+        self.spends.pop(psbt_id, None)
 
     # --- signatures ---------------------------------------------------------------------------------
     def psbt(self, psbt_id: str) -> str:

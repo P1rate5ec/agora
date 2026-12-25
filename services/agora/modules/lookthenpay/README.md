@@ -1,58 +1,71 @@
-# lookthenpay — Look, Then Pay
+# lookthenpay (Look, Then Pay)
 
-A seller places a dataset or model **sealed** on Neutral Ground; a fixed script checks it is what was promised;
-on a pass the decryption key and the money change hands **at the same moment**; on a fail the buyer is refunded
-and the ground is wiped. Source: `docs/spec/locked-ideas.md` → "Features built on escrow and IP" #1.
-Cheap first version: scripts only, card "payment on acceptance" (Agora never holds the money).
+A seller lists a file (a dataset or a model) with claims a machine can check. A buyer asks for it, the seller hands
+over the encrypted file and its key, the buyer pays by card, a fixed script checks the claims in a sealed room, and on
+a pass the key and the payment are released **together**. If a claim fails the buyer is refunded and the file is wiped.
+Card "payment on acceptance" only: Agora never holds the money.
 
-**Feature flag:** `AGORA_FLAG_LOOKTHENPAY=1` (off by default; routes 404 `feature not enabled`). Needs the
-payments-lawyer and Stripe approvals listed for escrow, plus a review of the rights warranty wording.
+**Feature flag:** `AGORA_FLAG_LOOKTHENPAY=1` (off by default: every route answers 404 `feature not enabled`).
+**What it is not.** A pass confirms the listed claims only, not rights in the file or anything the claims do not say.
 
-**What it is not.** A passed check confirms the listed, machine-checkable properties only. It does not prove the
-seller owns the rights (the licence and `ipregistry` records travel on the Deal Card as claims). Not legal advice.
+## Files
+`claims.py` kinds of claim, validation, plain-language text. `check_job.py` the fixed script (standard library only;
+runs alone in the sealed room). `checker.py` / `sealed.py` where it runs. `listings.py` listings. `service.py` a
+purchase up to the exchange. `endings.py` cancel, refund, time limits, account deletion. `held.py` the encrypted file on
+disk. `views.py` what the two sides see.
 
 ## Flow
-1. Seller `POST /listings` — descriptor, promised properties as assertions
-   (`row_count_at_least{min}`, `columns_include{columns}`, `sha256_equals{sha256}`, `metric_at_least{metric,min}`,
-   `format_is{format}`), artifact SHA-256, price.
-2. Buyer `POST /listings/{id}/purchase`.
-3. Seller `POST /purchases/{id}/deposit {key_b64, ciphertext_location, arbiter_id?}` — key sealed with
-   `seal.api.seal_payload(store_ciphertext=True, release_policy all_of [seller])`, encrypted artifact loaded on the
-   ground, escrow deal created via `escrow.api.create_deal` with one `seal_unsealed` milestone on the key seal;
-   seller signs.
-4. Buyer `POST /purchases/{id}/fund` — signs and starts card checkout; funded on the processor webhook.
-4b. With the sealed ground: seller `POST /purchases/{id}/artifact` (raw body; must hash to the listing's sha256).
-5. Anyone of the two `POST /purchases/{id}/check` — **pass/fail per assertion only**: `Checker.evaluate` on the fake
-   ground, or `SealedGround.check` (the whole check runs sealed; below).
-   - all pass → atomic exchange: inside one SAVEPOINT, key seal released first (DB), then
-     `escrow.api.release_on_check` pays the seller. Any failure rolls the savepoint back: the key stays sealed,
-     state `exchange_failed`. Re-running `/check` retries (processor calls are idempotent per milestone, so a
-     retry never pays twice); `/abandon` refunds and wipes.
-   - any fail → `escrow.api.refund_milestone` + ground wipe (`wipe pending` noted if the wipe failed).
-6. Buyer `GET /purchases/{id}/key` once exchanged.
+| State | What is true | Next |
+|---|---|---|
+| `awaiting_deposit` | the buyer asked; the terms are copied from the listing and no longer change | seller: `deposit`, `file` pieces, `file/finish` |
+| `deposited` | the file is held and **proven to open to the listed checksum**; the deal exists, the seller has signed | buyer: `fund`, then either side: `check` |
+| `exchanged` | every claim passed; key and payment released in one step | buyer: `file`, `key`, `received` (30 days) |
+| `exchange_failed` | the claims passed, the payment could not be released; neither moved | `check` again, or `abandon` |
+| `refunded` / `cancelled` / `expired` | a claim failed or a side stopped after paying / before paying / time ran out | the file is gone |
 
-Routes check ownership (buyer/seller only; outsiders get 404). Money and signing steps need a human.
+- **The buyer gets what was checked.** The package is accepted only if the sealed key opens it to exactly the listed
+  SHA-256. The check opens that same package and the buyer downloads that same package.
+- **Neither side can go around the check.** The key's seal belongs to the purchase (`key_owner`), not to a member.
+- **Time limits:** 14 days for each step (a reminder 5 days before), 30 days to download; `sweep` refunds or closes.
+- **The file on disk** is AES-256-GCM ciphertext only (`AGORA_LTP_HELD_DIR`, up to `AGORA_LTP_MAX_MB`, 200 at most). It is
+  removed in every ending, when an account is deleted, and by `sweep` when no purchase owns it. With several API or
+  worker hosts the folder must be on storage they share.
+- The default folder is in the computer's shared temporary directory: a link or somebody else's folder waiting there is refused, and
+  it is opened to this user only. Set `AGORA_LTP_HELD_DIR` to a private folder on a real server.
+- The script limits its own CPU and memory, a row to 8 MiB and 10,000 cells, reads tables as a stream, never follows links or archives, and writes only
+  `{claim id: true|false}`. Anything else counts as every claim failing.
+  A claim about a column whose name appears twice fails, an object with the same name twice is unreadable, and a formula in the
+  first line counts. Binary file types are judged by their first bytes only, and the claim says so.
+
+## Routes (`/v1/lookthenpay`)
+| Route | Who |
+|---|---|
+| `GET /claims` | any: claim kinds, file types, currencies, price limit |
+| `GET /listings?q=&kind=&mine=&sort=new\|price_low\|price_high&cursor=&limit=` | any: `{items, next_cursor}`; blocked sellers hidden |
+| `POST /listings`, `GET\|PATCH\|DELETE /listings/{id}` | seller edits; delete only while nobody has asked |
+| `POST /listings/{id}/withdraw`, `/relist`, `/report` | seller, seller, others |
+| `POST /listings/{id}/purchase {revision?}` | buyer; 409 if the listing changed since that revision; a second tap returns the same purchase |
+| `GET /purchases?role=&listing_id=&cursor=`, `GET /purchases/{id}` | the two sides (others: 404) |
+| `POST /purchases/{id}/deposit {key_b64, arbiter_id?}` | seller; 32-byte key |
+| `POST /purchases/{id}/file?offset=N` (raw), `/file/finish` | seller; pieces of at most `upload.chunk_bytes` |
+| `POST /purchases/{id}/artifact` (raw) | seller; the plain file in one request, for small files and scripts |
+| `POST /purchases/{id}/fund` | buyer |
+| `POST /purchases/{id}/check`, `/abandon` | either side |
+| `GET /purchases/{id}/file`, `/key`; `POST /purchases/{id}/received` | buyer, after the exchange |
+
+A purchase carries `money` (none, waiting, held, sending, paid_out, refunded, disputed, stopped), `turn`, `next`
+(hand_over, wait_for_file, pay, wait_for_payment, check, wait_for_decision, retry, download, done), `can_stop`,
+`history` and `expires_at`, so every app can say what happens next.
 
 ## api.py
-- `create_listing(db, seller_id, title, descriptor, assertions, artifact_sha256, price_minor, currency="USD") -> dict`
-- `purchase_status(db, purchase_id) -> dict` (no permission check)
-- `run_check(db, purchase_id) -> dict` (system trigger)
-- `delete_user_data(db, user_id)`
+`create_listing(...)`, `purchase_status(db, purchase_id)`, `run_check(db, purchase_id)`, `sweep(db, now=None)`,
+`export_user_data(db, user_id)`, `delete_user_data(db, user_id)`, `PERIODIC_JOBS` (`lookthenpay.sweep`, 15 min).
 
 ## Events
-Publishes `lookthenpay.listed|requested|deposited|exchanged|exchange_failed|refunded`. Consumes `user.deleted`.
+Publishes `lookthenpay.listed|requested|deposited|exchanged|exchange_failed|refunded|cancelled|expired`. Consumes
+`user.deleted`, `escrow.funded`, `escrow.cancelled`. Notifications `lookthenpay.*` carry `{purchase_id}` only.
 
-## Sealed check (phase 1C)
-`AGORA_LTP_GROUND=sealed` (or auto when `AGORA_NEUTRALGROUND_PROVIDER=container`) selects `sealed.SealedGround`:
-the artifact is held outside the DB (`AGORA_LTP_HELD_DIR`) after its hash matched; `check_job.py` (the fixed
-script: sha256, format csv/json, rows, columns, metrics) runs as a one-shot sealed job
-(`neutralground.api.sealed_job`: artifact read-only at `/in/a`, no network, read-only root, non-root, limits) and
-writes only `results.json` ({id: bool}); anything else counts as every assertion failing. A check without a placed
-artifact is refused (409, nothing moves). Wipe deletes the held artifact. Tested end to end with the fake Docker
-client and with real Docker (`tests/lookthenpay/test_sealed_check.py`); escrow stays on its fakes.
-
-## Stubbed
-The default ground/checker are fakes (`checker.py`). The held artifact is plaintext on the Agora host (the operator
-can read it; no confidential computing); the seller's encrypted copy and key flow are unchanged. Group-to-group
-Neutral Ground sessions are not used (listings are user-to-user). The Referee (`referee.api.run_check`) can replace the fixed script
-later. Crypto rails are not offered here yet.
+## Where the check runs
+`AGORA_LTP_GROUND=sealed` (or `AGORA_NEUTRALGROUND_PROVIDER=container`) selects `sealed.SealedGround`
+(`neutralground.api.sealed_job`: read-only input, no network, non-root). The default runs the same script in-process.
+The operator of the host can still read a file while it is being checked (no confidential computing).

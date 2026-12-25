@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.errors import Forbidden, NotFound
 
-from . import payout, service
+from . import disputes, divide, payout, service, views
 from .models import EscrowDeal, EscrowDispute, EscrowEvent, EscrowMilestone
 
 LIMIT = 100
@@ -43,7 +43,8 @@ def _last(db: Session, deal_id: str, action: str) -> EscrowEvent | None:
 def _head(db: Session, deal: EscrowDeal, viewer_id: str) -> dict[str, Any]:
     part = service.role_of(db, deal, viewer_id) is not None or viewer_id in (deal.created_by, deal.arbiter_id)
     return {"deal_id": deal.id, "rail": deal.rail, "currency": deal.currency, "total_minor": deal.total_minor,
-            "fee_bps": deal.fee_bps, "buyer_id": deal.buyer_id, "seller_id": deal.seller_id, "you_are_part": part}
+            "fee_bps": deal.fee_bps, "buyer_id": deal.buyer_id, "seller_id": deal.seller_id, "you_are_part": part,
+            "people": views.people(db, deal)}
 
 
 def _held(db: Session, deal: EscrowDeal, viewer_id: str) -> dict[str, Any]:
@@ -54,28 +55,21 @@ def _held(db: Session, deal: EscrowDeal, viewer_id: str) -> dict[str, Any]:
             "held_at": _iso(evt.created_at) if evt else None}
 
 
-def _undecided_minor(db: Session, deal: EscrowDeal) -> int:
-    """The part of the deal a split would divide (the same milestones `settlement.apply_resolution` touches)."""
-    from .settlement import SETTLED
-
-    card, total = payout.is_card(deal), 0
-    for ms in service.milestones(db, deal.id):
-        done = ms.state in SETTLED or str((ms.payout or {}).get("outcome", "")).startswith("dispute")
-        if not done and not (card and ms.state in ("releasing", "payout_failed")):
-            total += ms.amount_minor
-    return total
-
-
 def _dispute(db: Session, deal: EscrowDeal, viewer_id: str) -> dict[str, Any]:
     local = db.get(EscrowDispute, deal.dispute_id) if deal.dispute_id else None
     opened = _last(db, deal.id, "disputed")
     asked = _last(db, deal.id, "resolution_needs_split")
     needs = asked is not None and (asked.data or {}).get("dispute_id") == deal.dispute_id
     via = (opened.data or {}).get("via") if opened else None
+    waits = via == "arbiter" and disputes.arbiter_decides(db, deal)
+    if via == "arbiter" and ((deal.meta or {}).get("arbiter") or {}).get("status") != "accepted":
+        via = "local"  # the arbiter stepped down: staff decide
     return {**_head(db, deal, viewer_id), "dispute_id": deal.dispute_id,
             "via": via or ("local" if local else "governance"), "local": local is not None,
             "mediator_id": local.mediator_id if local else None, "needs_split": needs,
-            "undecided_minor": _undecided_minor(db, deal), "opened_at": _iso(opened.created_at) if opened else None}
+            "undecided_minor": divide.open_minor(db, deal), "arbiter_waits": waits,
+            "decide_by": _iso(disputes.decide_by(db, deal)) if via == "arbiter" else None,
+            "opened_at": _iso(opened.created_at) if opened else None}
 
 
 def _payouts(db: Session, viewer_id: str) -> list[dict[str, Any]]:
@@ -119,5 +113,8 @@ def dispute_detail(db: Session, dispute_id: str, viewer_id: str) -> dict[str, An
     local = db.get(EscrowDispute, dispute_id)
     return {**_dispute(db, deal, viewer_id), "title": deal.title,
             "statement": local.statement if local else None, "opened_by": local.opened_by if local else None,
+            "notes": disputes.notes(db, deal, viewer_id),
+            "deliverable": ((deal.meta or {}).get("card") or {}).get("deliverable") or deal.description,
             "milestones": [{"position": m.position, "description": m.description, "amount_minor": m.amount_minor,
-                            "state": m.state} for m in service.milestones(db, deal.id)]}
+                            "state": m.state, "delivery_note": (m.evidence or {}).get("note") or "",
+                            "files": (m.evidence or {}).get("sha256") or []} for m in service.milestones(db, deal.id)]}

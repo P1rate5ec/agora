@@ -11,7 +11,10 @@ import { privacyMock, resetPrivacy } from "./privacy";
 import { resetVault, vaultMock } from "./vault";
 import { resetVaultBackup, vaultBackupMock } from "./vaultbackup";
 import { escrowMock, resetEscrow } from "./escrow";
-import { resetWave3, wave3Mock } from "./wave3";
+import { ideaMarketMock, resetIdeaMarket } from "./ideamarket";
+import { lookThenPayMock, resetLookThenPay } from "./lookthenpay";
+import { resetSettleit, settleitMock } from "./settleit";
+import { resetTickles, ticklesMock } from "./tickles";
 import { passportMock, resetPassport } from "./passport";
 import { resetRulebooks, rulebooksMock } from "./rulebooks";
 import { resetSignedSkills, signedskillsMock } from "./signedskills";
@@ -31,6 +34,7 @@ import { handoverMock, resetHandover } from "./handover";
 import { agentsMock, resetAgents } from "./agents";
 import { botsMock, resetBots } from "./bots";
 import { resetSurveys, surveysMock } from "./surveys";
+import { paymentsMock, resetPayments } from "./payments";
 import { resetSecuremsg, securemsgMock, setSecuremsgPeople } from "./securemsg";
 import { humanhandMock, resetHumanhand } from "./humanhand";
 import { publishingMock, resetPublishing } from "./publishing";
@@ -76,6 +80,10 @@ import { chatMock, resetChat } from "./chat";
 import * as ob from "./onboarding";
 import { groupsJoinMock, resetGroupsJoin } from "./groupsjoin";
 import * as idn from "./identity";
+import { ledgerMock, resetLedger } from "./ledger";
+import { ipregistryMock, resetIpregistry } from "./ipregistry";
+import { cleantitleMock, resetCleantitle } from "./cleantitle";
+import { resetSeals, sealsMock } from "./seals";
 import { QA_SLOW_MS, emptied, qaApplies, qaState } from "./qaState";
 
 /** The fixture world; `?mock=new` (see ./onboarding) starts as a brand-new member and survives reloads. */
@@ -109,7 +117,11 @@ export function resetMock(): void {
   resetVault();
   resetVaultBackup();
   resetEscrow();
-  resetWave3(); resetSignedSkills();
+  resetIdeaMarket();
+  resetLookThenPay();
+  resetSettleit();
+  resetTickles();
+  resetSignedSkills();
   resetPassport();
   resetRulebooks();
   resetStaffops();
@@ -144,6 +156,7 @@ export function resetMock(): void {
   resetNeutralground();
   setSecuremsgPeople({ names: (u) => db.profiles[u]?.display_name ?? u, people: (m) => (m === me() ? db.connections : null) });
   resetHumanhand();
+  resetPayments();
   resetSecuremsg();
   resetReputation();
   resetAvatars();
@@ -164,6 +177,10 @@ export function resetMock(): void {
   resetFrontdesk();
   resetColdread();
   resetOutsideEar();
+  resetSeals();
+  resetLedger();
+  resetIpregistry();
+  resetCleantitle();
   idn.resetIdentity();
   resetIfwevanish();
 }
@@ -508,10 +525,10 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
     if (iwv.status) throw new ApiError(iwv.status, iwv.error ?? "Error");
     return structuredClone(iwv.out) as T;
   }
-  for (const special of [launchMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, missingpieceMock, pilotmatchMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, frontdeskMock, coldreadMock, paperroomsMock, labrefsMock, grantshelfMock, secondOpinionMock, datafinderMock, raceradarMock, nearmissMock, tallyMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock, assistsMock, neutralgroundMock, workspacesMock, ftlabsMock, signedskillsMock, humanhandMock, outsideEarMock, overmyshoulderMock, handoverMock, anomalyMock, botsMock]) {
+  for (const special of [launchMock, staffopsMock, publishingMock, rosettaMock, makingofMock, folkloreMock, blindValidationMock, outsideTestersMock, houseExamMock, fieldVerdictMock, refereeMock, scoreMock, travelingMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, feedlinkMock, businessMock, surveysMock, missingpieceMock, pilotmatchMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, frontdeskMock, coldreadMock, paperroomsMock, labrefsMock, grantshelfMock, secondOpinionMock, datafinderMock, raceradarMock, nearmissMock, tallyMock, coopmodelMock, passportMock, favorloopsMock, proamMock, manyhandsMock, rulebooksMock, assistsMock, neutralgroundMock, workspacesMock, ftlabsMock, signedskillsMock, humanhandMock, outsideEarMock, overmyshoulderMock, handoverMock, anomalyMock, botsMock, paymentsMock, sealsMock, ledgerMock, ipregistryMock, cleantitleMock, ideaMarketMock, lookThenPayMock, settleitMock, ticklesMock]) {
     const r = await special(method, path, body, me(), query ?? {});
     if (r.hit) {
-      if (r.status) throw new ApiError(r.status, r.error ?? "Error");
+      if (r.status) throw new ApiError(r.status, r.error ?? "Error", "detail" in r ? r.detail : undefined);
       return structuredClone(r.out) as T;
     }
   }

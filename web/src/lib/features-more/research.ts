@@ -7,7 +7,6 @@
 import type { Extension } from "./index";
 import { act, area, button, check, choice, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
 
-const LA = "/ledger/agreements/{pid}";
 const sha = (name: string, label: string) => req(text(name, label, { hint: "64 hexadecimal characters.", example: "a".repeat(64) }));
 
 export const RESEARCH: Record<string, Extension> = {
@@ -29,24 +28,6 @@ export const RESEARCH: Record<string, Extension> = {
         button("Accept the lending terms", "/grantshelf/loans/{id}/accept-terms"),
         button("Say thanks", "/grantshelf/loans/{id}/thanks", { prompt: { key: "text", label: "Thank-you note" } }),
       ] }),
-    ],
-  },
-  ledger: {
-    patch: {
-      "Collaboration agreements": {
-        detail: [
-          view("Agreement", LA),
-          act("Start an amendment", "Amend", `${LA}/amend`, [text("change_note", "What changes")], { show: true }),
-          act("Edit the draft", "Save", LA, [text("change_note", "What changed"), tags("authorship_order", "Authorship order (member ids)", { example: ["$me"] }), json("sections", "Sections", { initial: "{}" })], { method: "PATCH" }),
-          act("Withdraw my signature", "Withdraw", `${LA}/withdraw`), act("End the agreement", "End", `${LA}/end`),
-        ],
-      },
-    },
-    sections: [
-      view("Agreement template", "/ledger/agreements/template"),
-      view("How contribution kinds map to credit roles", "/ledger/groups/{group_id}/credit-mapping"),
-      act("Change a mapping", "Save mapping", "/ledger/groups/{group_id}/credit-mapping/{kind}", [idInPath("kind", "Contribution kind"), req(tags("roles", "Credit roles", { example: ["Investigation"] }))], { method: "PUT" }),
-      act("Credit for one piece of work", "Show credit", "/ledger/groups/{group_id}/credit/{subject_id}", [idInPath("subject_id", "Subject id")], { method: "GET", show: true }),
     ],
   },
   "missing-piece": {

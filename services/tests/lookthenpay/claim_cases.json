@@ -1,0 +1,520 @@
+{
+ "claims": [
+  {
+   "id": "a1",
+   "kind": "row_count_at_least",
+   "params": {
+    "min": 3
+   },
+   "text": "Has at least 3 rows"
+  },
+  {
+   "id": "a2",
+   "kind": "row_count_at_most",
+   "params": {
+    "max": 3
+   },
+   "text": "Has at most 3 rows"
+  },
+  {
+   "id": "a3",
+   "kind": "columns_include",
+   "params": {
+    "columns": [
+     "id"
+    ]
+   },
+   "text": "Contains the columns “id”"
+  },
+  {
+   "id": "a4",
+   "kind": "rows_complete",
+   "params": {},
+   "text": "Every row has every column"
+  },
+  {
+   "id": "a5",
+   "kind": "no_missing_values",
+   "params": {},
+   "text": "No missing values anywhere"
+  },
+  {
+   "id": "a6",
+   "kind": "no_missing_values",
+   "params": {
+    "columns": [
+     "id"
+    ]
+   },
+   "text": "No missing values in “id”"
+  },
+  {
+   "id": "a7",
+   "kind": "column_range",
+   "params": {
+    "column": "age",
+    "min": 20,
+    "max": 40
+   },
+   "text": "Every value in “age” is between 20 and 40"
+  },
+  {
+   "id": "a8",
+   "kind": "column_range",
+   "params": {
+    "column": "id",
+    "min": 1
+   },
+   "text": "Every value in “id” is 1 or higher"
+  },
+  {
+   "id": "a9",
+   "kind": "column_type",
+   "params": {
+    "column": "age",
+    "type": "integer"
+   },
+   "text": "Every value in “age” is a whole number"
+  },
+  {
+   "id": "a10",
+   "kind": "column_type",
+   "params": {
+    "column": "b",
+    "type": "date"
+   },
+   "text": "Every value in “b” is a date (YYYY-MM-DD)"
+  },
+  {
+   "id": "a11",
+   "kind": "column_type",
+   "params": {
+    "column": "a",
+    "type": "number"
+   },
+   "text": "Every value in “a” is a number"
+  },
+  {
+   "id": "a12",
+   "kind": "allowed_values",
+   "params": {
+    "column": "dx",
+    "values": [
+     "a",
+     "b"
+    ]
+   },
+   "text": "“dx” holds only “a”, “b”"
+  },
+  {
+   "id": "a13",
+   "kind": "unique_values",
+   "params": {
+    "column": "id"
+   },
+   "text": "No repeated values in “id”"
+  },
+  {
+   "id": "a14",
+   "kind": "no_formulas",
+   "params": {},
+   "text": "No spreadsheet formulas in the cells"
+  },
+  {
+   "id": "a15",
+   "kind": "format_is",
+   "params": {
+    "format": "csv"
+   },
+   "text": "The file is a CSV table"
+  },
+  {
+   "id": "a16",
+   "kind": "format_is",
+   "params": {
+    "format": "json"
+   },
+   "text": "The file is a JSON"
+  },
+  {
+   "id": "a17",
+   "kind": "metric_at_least",
+   "params": {
+    "metric": "accuracy",
+    "min": 0.9
+   },
+   "text": "The result “accuracy” in the file is at least 0.9"
+  },
+  {
+   "id": "a18",
+   "kind": "metric_at_most",
+   "params": {
+    "metric": "accuracy",
+    "max": 0.9
+   },
+   "text": "The result “accuracy” in the file is at most 0.9"
+  },
+  {
+   "id": "a19",
+   "kind": "column_range",
+   "params": {
+    "column": "pop",
+    "min": 1234567,
+    "max": 98765432.5
+   },
+   "text": "Every value in “pop” is between 1,234,567 and 98765432.5"
+  }
+ ],
+ "files": [
+  {
+   "name": "plain",
+   "content": "id,age,dx\n1,20,a\n2,30,b\n3,40,a\n",
+   "kept": {
+    "a1": true,
+    "a2": true,
+    "a3": true,
+    "a4": true,
+    "a5": true,
+    "a6": true,
+    "a7": true,
+    "a8": true,
+    "a9": true,
+    "a10": false,
+    "a11": false,
+    "a12": true,
+    "a13": true,
+    "a14": true,
+    "a15": true,
+    "a16": false,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "crlf_quotes",
+   "content": "id,name\r\n1,\"Doe, \"\"J\"\"\"\r\n2,\"two\nlines\"\r\n\r\n",
+   "kept": {
+    "a1": false,
+    "a2": true,
+    "a3": true,
+    "a4": true,
+    "a5": true,
+    "a6": true,
+    "a7": false,
+    "a8": true,
+    "a9": false,
+    "a10": false,
+    "a11": false,
+    "a12": false,
+    "a13": true,
+    "a14": true,
+    "a15": true,
+    "a16": false,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "gaps",
+   "content": "id,age\n1,\n2,NA\n2,abc\n4\n",
+   "kept": {
+    "a1": true,
+    "a2": false,
+    "a3": true,
+    "a4": false,
+    "a5": false,
+    "a6": true,
+    "a7": false,
+    "a8": true,
+    "a9": false,
+    "a10": false,
+    "a11": false,
+    "a12": false,
+    "a13": false,
+    "a14": true,
+    "a15": true,
+    "a16": false,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "tsv",
+   "content": "a\tb\n1\t2026-01-05\n-3.5\t2026-13-01\n",
+   "kept": {
+    "a1": false,
+    "a2": true,
+    "a3": false,
+    "a4": true,
+    "a5": true,
+    "a6": false,
+    "a7": false,
+    "a8": false,
+    "a9": false,
+    "a10": false,
+    "a11": true,
+    "a12": false,
+    "a13": false,
+    "a14": true,
+    "a15": false,
+    "a16": false,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "formula",
+   "content": "a,b\n=1+1,x\n-5,-\n",
+   "kept": {
+    "a1": false,
+    "a2": true,
+    "a3": false,
+    "a4": true,
+    "a5": false,
+    "a6": false,
+    "a7": false,
+    "a8": false,
+    "a9": false,
+    "a10": false,
+    "a11": false,
+    "a12": false,
+    "a13": false,
+    "a14": false,
+    "a15": true,
+    "a16": false,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "bad_quote",
+   "content": "a,b\n\"x\"y,2\n",
+   "kept": {
+    "a1": false,
+    "a2": false,
+    "a3": false,
+    "a4": false,
+    "a5": false,
+    "a6": false,
+    "a7": false,
+    "a8": false,
+    "a9": false,
+    "a10": false,
+    "a11": false,
+    "a12": false,
+    "a13": false,
+    "a14": false,
+    "a15": false,
+    "a16": false,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "open_quote",
+   "content": "a,b\n\"x,2\n",
+   "kept": {
+    "a1": false,
+    "a2": false,
+    "a3": false,
+    "a4": false,
+    "a5": false,
+    "a6": false,
+    "a7": false,
+    "a8": false,
+    "a9": false,
+    "a10": false,
+    "a11": false,
+    "a12": false,
+    "a13": false,
+    "a14": false,
+    "a15": false,
+    "a16": false,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "header_only",
+   "content": "a,b\n",
+   "kept": {
+    "a1": false,
+    "a2": true,
+    "a3": false,
+    "a4": false,
+    "a5": false,
+    "a6": false,
+    "a7": false,
+    "a8": false,
+    "a9": false,
+    "a10": false,
+    "a11": false,
+    "a12": false,
+    "a13": false,
+    "a14": false,
+    "a15": true,
+    "a16": false,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "empty",
+   "content": "",
+   "kept": {
+    "a1": false,
+    "a2": false,
+    "a3": false,
+    "a4": false,
+    "a5": false,
+    "a6": false,
+    "a7": false,
+    "a8": false,
+    "a9": false,
+    "a10": false,
+    "a11": false,
+    "a12": false,
+    "a13": false,
+    "a14": false,
+    "a15": false,
+    "a16": false,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "bom",
+   "content": "﻿id,v\n1,1e3\n",
+   "kept": {
+    "a1": false,
+    "a2": true,
+    "a3": true,
+    "a4": true,
+    "a5": true,
+    "a6": true,
+    "a7": false,
+    "a8": true,
+    "a9": false,
+    "a10": false,
+    "a11": false,
+    "a12": false,
+    "a13": true,
+    "a14": true,
+    "a15": true,
+    "a16": false,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "json_rows",
+   "content": "[{\"id\": 1, \"ok\": true, \"x\": null}, {\"id\": 2, \"ok\": false, \"x\": 7}]",
+   "kept": {
+    "a1": false,
+    "a2": true,
+    "a3": true,
+    "a4": true,
+    "a5": false,
+    "a6": true,
+    "a7": false,
+    "a8": true,
+    "a9": false,
+    "a10": false,
+    "a11": false,
+    "a12": false,
+    "a13": true,
+    "a14": true,
+    "a15": false,
+    "a16": true,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "json_metrics",
+   "content": "{\"metrics\": {\"accuracy\": 0.93, \"name\": \"m\"}}",
+   "kept": {
+    "a1": false,
+    "a2": true,
+    "a3": false,
+    "a4": false,
+    "a5": false,
+    "a6": false,
+    "a7": false,
+    "a8": false,
+    "a9": false,
+    "a10": false,
+    "a11": false,
+    "a12": false,
+    "a13": false,
+    "a14": false,
+    "a15": false,
+    "a16": true,
+    "a17": true,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "jsonl",
+   "content": "{\"id\":1,\"v\":2.5}\n{\"id\":2}\n",
+   "kept": {
+    "a1": false,
+    "a2": true,
+    "a3": true,
+    "a4": false,
+    "a5": false,
+    "a6": true,
+    "a7": false,
+    "a8": true,
+    "a9": false,
+    "a10": false,
+    "a11": false,
+    "a12": false,
+    "a13": true,
+    "a14": true,
+    "a15": false,
+    "a16": false,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  },
+  {
+   "name": "text",
+   "content": "just some words",
+   "kept": {
+    "a1": false,
+    "a2": true,
+    "a3": false,
+    "a4": false,
+    "a5": false,
+    "a6": false,
+    "a7": false,
+    "a8": false,
+    "a9": false,
+    "a10": false,
+    "a11": false,
+    "a12": false,
+    "a13": false,
+    "a14": false,
+    "a15": true,
+    "a16": false,
+    "a17": false,
+    "a18": false,
+    "a19": false
+   }
+  }
+ ]
+}

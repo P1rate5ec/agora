@@ -226,28 +226,67 @@ await step("groups: cy asks to join Ada lab, ada approves on the group page", as
 });
 
 const FILE = "agora live forms check " + RUN;
+// Features with a screen of their own instead of the generic forms (their whole flows: web/e2e/hidden-features.live.mjs).
+/** Press `go` on an own screen; the first answer to a POST must be 2xx. */
+async function posts(m, go) {
+  const resp = m.page.waitForResponse((r) => r.url().startsWith(API) && r.request().method() === "POST", { timeout: 30000 });
+  await go();
+  const r = await resp;
+  check(r.status() >= 200 && r.status() < 300, `POST ${r.url().slice(API.length)} -> ${r.status()} ${(await r.text().catch(() => "")).slice(0, 300)}`);
+}
+/** A kit Select by its label, by the words of the option. */
+const pickIn = async (m, scope, label, option) => {
+  await scope.getByRole("combobox", { name: label }).click();
+  await m.page.getByRole("option", { name: option }).first().click();
+};
+const own = [
+  ["ip-registry: a record (file fingerprint made in the browser)", "ip-registry", async (m) => {
+    await m.page.goto(`${WEB}/ip-registry`);
+    await m.page.getByRole("tab", { name: "Register" }).click();
+    const f = m.page.getByRole("form", { name: "Register something" });
+    await f.getByLabel("Name", { exact: true }).fill(`Soil model ${RUN}`);
+    await f.locator("input[type=file]").setInputFiles({ name: "model.bin", mimeType: "application/octet-stream", buffer: Buffer.from(FILE) });
+    await f.getByText("fingerprint ready").waitFor();
+    await posts(m, () => f.getByRole("button", { name: "Register", exact: true }).click());
+    await m.page.waitForURL(/\/ip-registry\/records\//);
+  }],
+  ["ledger: add work with credit roles", "ledger", async (m) => {
+    await m.page.goto(`${WEB}/ledger?group=${st.adaGroup}`);
+    await m.page.getByRole("button", { name: "Add work" }).first().click();
+    const f = m.page.getByRole("form", { name: "Add work" });
+    await f.getByLabel("Its name").fill("paper-1");
+    await f.getByLabel("What did you do?").fill("Wrote the analysis.");
+    await f.getByText("Credit roles", { exact: true }).click();
+    for (const role of ["Software", "Formal analysis"]) await f.getByRole("checkbox", { name: role }).check();
+    await posts(m, () => f.getByRole("button", { name: "Add to the ledger" }).click());
+    await m.page.getByText("Nobody has confirmed it yet").waitFor();
+  }],
+  ["settle-it: invite somebody", "settle-it", async (m) => {
+    await m.page.goto(`${WEB}/settle-it`);
+    const f = m.page.getByRole("form", { name: "Start a disagreement" });
+    await pickIn(m, f, "With", new RegExp(`${BEA_U} ${RUN}`));
+    await f.getByLabel("What do you disagree about?").fill("Whether fungal networks buffer drought");
+    await posts(m, () => f.getByRole("button", { name: "Send invitation" }).click());
+    await m.page.waitForURL(/\/settle-it\/[^/]+$/);
+  }],
+];
 const cases = [
-  ["ip-registry: new record (file SHA-256 in the browser)", ada, { slug: "ip-registry", form: "New record", values: { title: `Soil model ${RUN}` }, files: { sha256: FILE } }],
   ["opportunities: share an opportunity", ada, { slug: "opportunities", path: "opportunities?tab=share", form: "Share an opportunity", values: { title: `Drought grant ${RUN}`, url: "https://example.org/call" } }],
   ["replicate: new challenge", ada, { slug: "replicate", path: "replicate?tab=new", form: "Ask for a replication", values: { subject_id: "10.1234/soil.2026", title: `Replicate soil result ${RUN}` } }],
-  ["ledger: log a contribution", ada, { slug: "ledger", group: G.ada, form: "Log a contribution", values: { subject_id: "paper-1", credit_roles: "Software, Formal analysis" } }],
   ["governance: adopt a charter", ada, { slug: "governance", group: G.ada, form: "Adopt a charter" }],
   ["governance: new proposal (registered action)", ada, { slug: "governance", group: G.ada, form: "New proposal", values: { title: `Buy a microscope ${RUN}` } }],
-  ["settle-it: start one (source kind from the API)", ada, { slug: "settle-it", form: "Start one", values: { other_user_id: () => bea.id, topic: "Whether fungal networks buffer drought" } }],
   ["over-my-shoulder: request help (urgency)", ada, { slug: "over-my-shoulder", form: "Request help", values: { instrument: "Confocal microscope", problem: "Laser will not align" } }],
   ["over-my-shoulder: be a helper (PUT)", bea, { slug: "over-my-shoulder", form: "Become a helper", method: "PUT", values: { skills_text: "Microscopes, confocal" } }],
-  ["look-then-pay: create listing (file hash, assertions)", ada, { slug: "look-then-pay", form: "Create listing", values: { title: `Soil data ${RUN}`, price_minor: 5000 }, files: { artifact_sha256: FILE } }],
   ["cold-read: submit an abstract", ada, { slug: "cold-read", form: "Submit for a cold read", values: { title: `Soil ${RUN}`, abstract: "We measured how quickly soil microbes recover after a drought in three grassland sites. Recovery took weeks rather than days, and the slowest communities were the ones that had been most diverse before. This suggests diversity alone does not guarantee resilience." } }],
   ["missing-piece: post a missing piece", ada, { slug: "missing-piece", path: "missing-piece/new", form: "Post a missing piece", values: { title: `Need a crystallographer ${RUN}`, description: "To solve one structure." } }],
-  ["payments: new split plan", ada, { slug: "payments", group: G.ada, form: "New split plan", values: { monthly_amount_minor: 2000 } }],
 ];
-const MODULE = { "ip-registry": "ipregistry", opportunities: "missingpiece", replicate: "missingpiece", ledger: "ledger",
-  governance: "governance", "paper-rooms": "paperrooms", 
-  "settle-it": "settleit", "over-my-shoulder": "overmyshoulder", "outside-ear": "outsideear",
-  "cold-read": "coldread", "missing-piece": "missingpiece", payments: "payments", "near-miss": "nearmiss",
-  "signed-skills": "signedskills" };
-  "look-then-pay": "lookthenpay", "anomaly-drawer": "anomaly",
-  "making-of": "makingof" };
+const MODULE = {
+  "ip-registry": "ipregistry", opportunities: "missingpiece", replicate: "missingpiece", ledger: "ledger",
+  governance: "governance", "paper-rooms": "paperrooms", "settle-it": "settleit", "over-my-shoulder":
+  "overmyshoulder", "outside-ear": "outsideear", "cold-read": "coldread", "missing-piece": "missingpiece", payments:
+  "payments", "near-miss": "nearmiss", "signed-skills": "signedskills", "look-then-pay": "lookthenpay",
+  "anomaly-drawer": "anomaly", "making-of": "makingof", "if-we-vanish": "ifwevanish", "favor-loops": "favorloops",
+  publishing: "publishing" };
 const isOn = (slug) => !!FEATURES?.modules?.[MODULE[slug]];
 const skipped = [];
 async function offOrRun(name, slug, run) {
@@ -262,6 +301,7 @@ for (const [name, who, spec] of cases) {
   const values = Object.fromEntries(Object.entries(spec.values ?? {}).map(([k, v]) => [k, typeof v === "function" ? v() : v]));
   await offOrRun(name, spec.slug, () => submit(who, { ...spec, values }));
 }
+for (const [name, slug, run] of own) await offOrRun(name, slug, () => run(ada));
 await offOrRun("over-my-shoulder: go on call", "over-my-shoulder", async () => {
   const { page } = bea;
   await page.goto(`${WEB}/over-my-shoulder`);
@@ -284,7 +324,6 @@ await offOrRun("anomaly-drawer: log a result", "anomaly-drawer", async () => {
   const r = await resp;
   check(r.status() === 201, `POST ${r.url().slice(API.length)} -> ${r.status()}`);
 });
-for (const slug of ["near-miss", "publishing", "making-of"])
 // Features with their own screens (no generic form): hidden while off, and the page opens without an error while on.
 const OWN_SCREEN = { publishing: "publishing", "making-of": "makingof", rosetta: "rosetta", folklore: "folklore", "forgetful-referee": "referee",
   score: "score", "traveling-analysis": "travelinganalysis", "house-exam": "houseexam", "field-verdict": "fieldverdict",
@@ -301,8 +340,6 @@ for (const slug of Object.keys(OWN_SCREEN))
     ada.page.off("response", on);
     check(bad.length === 0, bad.join(", "));
   });
-for (const slug of ["near-miss", "signed-skills"])
-  await offOrRun(`${slug}: group lists load (group_id / target query)`, slug, () => lists(ada, slug, G.ada));
 
 await browser.close();
 const failed = results.filter((r) => !r.ok);

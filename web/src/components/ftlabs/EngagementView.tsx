@@ -6,7 +6,7 @@ import { AskButton, ConfirmButton } from "@/components/Confirm";
 import { PreviewTag } from "@/components/FeatureScreen";
 import { Async, PageHeader, StatusTag, timeAgo } from "@/components/ui";
 import { CardTitle } from "@/components/kit";
-import { ApiProblem } from "@/components/wave3/NotEnabled";
+import { ApiProblem } from "@/components/NotEnabled";
 import { ENDED, STATUS, STEPS, historyText, nextStep, stepOf } from "./labels";
 import { HandoverPanel } from "./HandoverPanel";
 import { NotesPanel } from "./NotesPanel";

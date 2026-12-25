@@ -1,11 +1,14 @@
 import pytest
 
 from agora.core import groups
+from agora.core.ids import utcnow
 from agora.core.models import EventLog, User
 from agora.modules.payments import api
-from agora.modules.payments import router as prouter
+from agora.modules.payments import plan_routes as prouter
 from agora.modules.payments.providers import get_provider
 from tests.conftest import auth
+
+THIS = utcnow().strftime("%Y-%m")
 
 
 @pytest.fixture
@@ -46,7 +49,7 @@ def test_topup_checkout_and_webhook_flow(client, world, db):
     for bad in [0, -100, 1.5, "100"]:
         assert client.post(f"/v1/payments/wallets/{wid}/checkout", json={"amount_minor": bad}, headers=auth(a)).status_code == 422
     r = client.post(f"/v1/payments/wallets/{wid}/checkout", json={"amount_minor": 2500, "method": "crypto"}, headers=auth(a))
-    assert r.status_code == 200 and r.json()["url"].startswith("https://") and r.json()["status"] == "pending"
+    assert r.status_code == 200 and "/payments/practice/" in r.json()["url"] and r.json()["status"] == "pending"
     assert api.wallet_balance(db, wid) == 0  # nothing credited before the webhook
     assert _pay(client, r.json()["url"]).json()["status"] == "paid"
     assert _pay(client, r.json()["url"]).json()["status"] == "paid"  # replay
@@ -92,15 +95,15 @@ def test_plan_crud_contributions_and_sponsor(client, world, db):
     r = client.patch(f"/v1/payments/plans/{plan['plan_id']}", json={"mode": "equal"}, headers=auth(a))
     assert r.status_code == 200 and sum(r.json()["amounts"].values()) == 1000
     assert client.get(f"/v1/payments/groups/{g.id}/plans", headers=auth(out)).status_code == 403
-    assert client.post(f"/v1/payments/groups/{g.id}/contributions/open?period=2026-12", headers=auth(a)).json()["opened"] == 3
-    rows = client.get(f"/v1/payments/groups/{g.id}/contributions?period=2026-12", headers=auth(b)).json()
+    assert client.post(f"/v1/payments/groups/{g.id}/contributions/open?period={THIS}", headers=auth(a)).json()["opened"] == 3
+    rows = client.get(f"/v1/payments/groups/{g.id}/contributions?period={THIS}", headers=auth(b)).json()
     c_row = next(x for x in rows if x["user_id"] == c.id)
     # b sponsors c's share
-    assert client.post(f"/v1/payments/contributions/{c_row['contribution_id']}/checkout", json={}, headers=auth(out)).status_code == 403
+    assert client.post(f"/v1/payments/contributions/{c_row['contribution_id']}/checkout", json={}, headers=auth(out)).status_code == 404
     r = client.post(f"/v1/payments/contributions/{c_row['contribution_id']}/checkout", json={}, headers=auth(b))
     assert r.status_code == 200
     _pay(client, r.json()["url"])
-    rows = client.get(f"/v1/payments/groups/{g.id}/contributions?period=2026-12", headers=auth(c)).json()
+    rows = client.get(f"/v1/payments/groups/{g.id}/contributions?period={THIS}", headers=auth(c)).json()
     c_row = next(x for x in rows if x["user_id"] == c.id)
     assert c_row["status"] == "paid" and c_row["paid_by"] == b.id
     assert client.delete(f"/v1/payments/plans/{plan['plan_id']}", headers=auth(a)).json()["status"] == "deactivated"
@@ -135,19 +138,33 @@ def test_plan_change_goes_to_vote_when_charter_says_so(client, world, db, monkey
     assert out and out["plan_id"]
 
 
-def test_pool_cover_route(client, world, db):
+def test_pool_cover_needs_staff(client, world, db, make_user):
     g, a, b, _c, out = world
     client.post(f"/v1/payments/groups/{g.id}/plans", json={"mode": "single", "monthly_amount_minor": 700,
                                                          "payer_user_id": b.id}, headers=auth(a))
-    client.post(f"/v1/payments/groups/{g.id}/contributions/open?period=2026-12", headers=auth(a))
+    client.post(f"/v1/payments/groups/{g.id}/contributions/open?period={THIS}", headers=auth(a))
     cid = client.get(f"/v1/payments/groups/{g.id}/contributions", headers=auth(a)).json()[0]["contribution_id"]
-    assert client.post(f"/v1/payments/contributions/{cid}/cover-from-pool", headers=auth(a)).status_code == 400
     pool = client.get("/v1/payments/pool", headers=auth(out)).json()["wallet_id"]
     r = client.post(f"/v1/payments/wallets/{pool}/checkout", json={"amount_minor": 1000}, headers=auth(out))
     assert r.status_code == 200
-    _pay(client, r.json()["url"])
+    url = r.json()["url"]
     assert client.post(f"/v1/payments/contributions/{cid}/cover-from-pool", headers=auth(b)).status_code == 403
+    # a group admin asks; the donors' money moves only when staff (outside the group) say yes
     r = client.post(f"/v1/payments/contributions/{cid}/cover-from-pool", headers=auth(a))
+    assert r.status_code == 202 and r.json()["status"] == "open" and r.json()["pool_requested"] is True
+    decide = f"/v1/payments/admin/pool-requests/{cid}/decide"
+    staff = make_user("Staff", is_admin=True)
+    a.is_admin = True
+    db.commit()
+    assert client.post(decide, json={"approve": True}, headers=auth(b)).status_code == 403
+    assert client.post(decide, json={"approve": True}, headers=auth(a)).status_code == 403  # their own group
+    assert client.post(decide, json={"approve": True}, headers=auth(staff)).status_code == 400  # empty pool
+    _pay(client, url)
+    listed = client.get("/v1/payments/admin/pool-requests", headers=auth(staff)).json()
+    assert [(x["contribution_id"], x["group_name"], x["pool_balance_minor"]) for x in listed] == [(cid, "G", 1000)]
+    r = client.post(decide, json={"approve": True}, headers=auth(staff))
     assert r.status_code == 200 and r.json()["paid_by"] == "pool"
+    assert client.post(decide, json={"approve": True}, headers=auth(staff)).status_code == 409
     db.expire_all()
+    assert api.wallet_balance(db, pool) == 300
     assert db.query(EventLog).filter(EventLog.type == "payments.topup_paid").count() == 1

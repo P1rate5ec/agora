@@ -95,12 +95,12 @@ def test_public_item_does_not_publish_the_group_ledger_to_non_members(client, db
     c = ledger_api.log_contribution(db, g.id, "proj1", owner.id, "code", "secret method", hashes=["f" * 64])
     db.commit()
     rec = client.post("/v1/ipregistry/records", headers=auth(owner),
-                      json={"kind": "code", "title": "S", "sha256": H, "license": "MIT", "visibility": "public",
+                      json={"kind": "code", "title": "S", "sha256": H, "license": "MIT", "visibility": "public", "acknowledge_disclosure": True,
                             "ledger_subject_id": "proj1"}).json()
     assert [e["id"] for e in rec["ledger_contributions"]] == [c["id"]]  # the creator sees their group's lines
     title = client.post("/v1/ipregistry/titles", headers=auth(owner),
                         json={"item_kind": "code", "title": "T", "sha256": H, "ledger_subject_id": "proj1",
-                              "visibility": "public"}).json()
+                              "visibility": "public", "acknowledge_disclosure": True}).json()
 
     def view(u):
         r = client.get(f"/v1/ipregistry/records/{rec['id']}", headers=auth(u))

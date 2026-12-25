@@ -33,9 +33,18 @@ class FakeEscrow:
 
 
 def _idea(client, owner, **over):
-    r = client.post(f"{P}/ideas", json={**BODY, **over}, headers=auth(owner))
+    r = client.post(f"{P}/ideas", json={**BODY, "publish": True, "acknowledge_disclosure": True, **over}, headers=auth(owner))
     assert r.status_code == 200, r.text
     return r.json()
+
+
+def _sign(client, mid, user):
+    """Read the agreement, then sign exactly that text."""
+    sha = client.get(f"{P}/matches/{mid}", headers=auth(user)).json().get("agreement_sha256", "")
+    return client.post(f"{P}/matches/{mid}/sign", json={"agreement_sha256": sha}, headers=auth(user))
+
+
+PAID = {"revenue_share_pct": 5, "years": 5, "amount_minor": 250_000}
 
 
 def _no_leak(resp):
@@ -48,7 +57,8 @@ def test_create_seals_with_default_terms(client, make_user):
     owner = make_user()
     idea = _idea(client, owner)
     assert idea["status"] == "sealed" and idea["seal_id"] and idea["full_text"] == SECRET
-    assert idea["terms"] == {"revenue_share_pct": 5.0, "years": 5, "cap_minor": None, "credit": True, "note": ""}
+    assert idea["terms"] == {"revenue_share_pct": 5.0, "years": 5, "cap_minor": None, "credit": True, "note": "",
+                             "amount_minor": None, "currency": "USD", "credit_share_pct": None}
     assert "not legally protectable" in idea["notice"] and "not legal advice" in idea["notice"]
 
 
@@ -151,7 +161,7 @@ def test_happy_path_no_leak_until_both_sign(client, db, make_user, monkeypatch):
     monkeypatch.setattr(service, "_escrow", lambda: escrow)
     seen = []
     handler = subscribe("ideamarket.agreement_signed")(lambda db, payload: seen.append(payload))
-    idea = _idea(client, owner)
+    idea = _idea(client, owner, terms=PAID)
     iid = idea["id"]
     hb, ho = auth(builder), auth(owner)
 
@@ -183,12 +193,12 @@ def test_happy_path_no_leak_until_both_sign(client, db, make_user, monkeypatch):
         _no_leak(client.get(f"{P}/matches/{mid}", headers=hb))
 
     _check_hidden()
-    one = _no_leak(client.post(f"{P}/matches/{mid}/sign", headers=hb))  # builder alone: still hidden
+    one = _no_leak(_sign(client, mid, builder))  # builder alone: still hidden
     assert one["status"] == "accepted" and one["builder_signed"] and not one["owner_signed"]
     _check_hidden()
     assert seen == [] and db.query(IdeaReveal).count() == 0
 
-    both = _no_leak(client.post(f"{P}/matches/{mid}/sign", headers=ho))
+    both = _no_leak(_sign(client, mid, owner))
     assert both["status"] == "signed" and both["can_read_full_text"]
     assert len(seen) == 1 and seen[0]["match_id"] == mid and "ZEBRA" not in json.dumps(seen, default=str)
     got = client.get(f"{P}/ideas/{iid}", headers=hb).json()
@@ -200,8 +210,8 @@ def test_happy_path_no_leak_until_both_sign(client, db, make_user, monkeypatch):
     _no_leak(client.get(f"{P}/ideas", headers=hb))
     _no_leak(client.get(f"{P}/matches?mine=1", headers=hb))
 
-    assert client.post(f"{P}/matches/{mid}/deal", headers=hb).status_code == 422
-    d = _no_leak(client.post(f"{P}/matches/{mid}/deal", json={"amount_minor": 250_000}, headers=hb))
+    assert client.post(f"{P}/matches/{mid}/deal", json={"amount_minor": 1}, headers=hb).status_code == 409  # not signed
+    d = _no_leak(client.post(f"{P}/matches/{mid}/deal", headers=hb))
     assert d["deal_id"] == "deal_1"
     call = escrow.calls[0]
     assert call["created_by"] == builder.id and call["buyer_id"] == builder.id and call["seller_id"] == owner.id
@@ -214,27 +224,27 @@ def test_happy_path_no_leak_until_both_sign(client, db, make_user, monkeypatch):
 def test_deal_degrades_without_escrow_and_decline(client, make_user, monkeypatch):
     owner, builder, b2 = make_user(), make_user(), make_user()
     monkeypatch.setattr(service, "_escrow", lambda: None)
-    iid = _idea(client, owner)["id"]
+    iid = _idea(client, owner, terms=PAID)["id"]
     m2 = client.post(f"{P}/ideas/{iid}/interest", json={"pitch": "p"}, headers=auth(b2)).json()
     assert client.post(f"{P}/matches/{m2['id']}/decline", headers=auth(owner)).json()["status"] == "declined"
     assert client.post(f"{P}/matches/{m2['id']}/sign", headers=auth(b2)).status_code == 409
     mid = client.post(f"{P}/ideas/{iid}/interest", json={"pitch": "p"}, headers=auth(builder)).json()["id"]
     client.post(f"{P}/matches/{mid}/accept", headers=auth(owner))
-    client.post(f"{P}/matches/{mid}/sign", headers=auth(owner))
-    client.post(f"{P}/matches/{mid}/sign", headers=auth(builder))
-    r = client.post(f"{P}/matches/{mid}/deal", json={"amount_minor": 100}, headers=auth(builder))
+    _sign(client, mid, owner)
+    _sign(client, mid, builder)
+    r = client.post(f"{P}/matches/{mid}/deal", json={"amount_minor": 250_000}, headers=auth(builder))
     assert r.status_code == 200 and r.json()["deal_id"] is None
     assert client.get(f"{P}/ideas/{iid}", headers=auth(b2)).json()["full_text"] is None
 
 
 def test_real_escrow_deal_card(client, make_user):
-    """Unpatched escrow: the Deal Card is a draft deal with the builder as buyer."""
+    """Unpatched escrow: the Deal Card is proposed (nobody can edit it any more) with the builder as buyer."""
     owner, builder = make_user(), make_user()
-    iid = _idea(client, owner)["id"]
+    iid = _idea(client, owner, terms={"amount_minor": 10_000})["id"]
     mid = client.post(f"{P}/ideas/{iid}/interest", json={"pitch": "p"}, headers=auth(builder)).json()["id"]
     client.post(f"{P}/matches/{mid}/accept", headers=auth(owner))
     for u in (owner, builder):
-        client.post(f"{P}/matches/{mid}/sign", headers=auth(u))
+        _sign(client, mid, u)
     r = client.post(f"{P}/matches/{mid}/deal", json={"amount_minor": 10_000}, headers=auth(builder))
     assert r.status_code == 200 and r.json()["deal_id"], r.text
     assert "ZEBRA-QUARTZ" not in r.text
@@ -267,7 +277,7 @@ def test_overlap_check_through_referee_keeps_answers_only(client, make_user, mon
         assert client.post(f"{P}/matches/{mid}/overlap", json={"existing_work": "x"},
                            headers=auth(b)).status_code == 409
         for u in (owner, b):
-            assert client.post(f"{P}/matches/{mid}/sign", headers=auth(u)).status_code == 200
+            assert _sign(client, mid, u).status_code == 200
         return mid
 
     mid = signed_match(builder)

@@ -10,6 +10,7 @@ import { ProfileActions } from "@/components/profile/ProfileActions";
 import { ProfileAssists } from "@/components/Wave2Cards";
 import { RankBadge } from "@/components/Reputation";
 import { WhenEnabled } from "@/components/WhenEnabled";
+import { IntroFromProfile } from "@/components/business/IntroFromProfile";
 
 export default function UserProfilePage() {
   const { userId } = useParams<{ userId: string }>();
@@ -38,6 +39,7 @@ export default function UserProfilePage() {
       <div className="pv-extras">
         <WhenEnabled module="reputation"><RankBadge userId={prof.user_id} own={own} /></WhenEnabled>
         <WhenEnabled module="assists"><ProfileAssists userId={prof.user_id} /></WhenEnabled>
+        <WhenEnabled module="business">{!own && <IntroFromProfile userId={prof.user_id} />}</WhenEnabled>
       </div>
     </>
   );

@@ -22,7 +22,17 @@ class CardEscrowProvider(Protocol):
     name: str
 
     def create_hold(self, deal_id: str, amount_minor: int, currency: str, idempotency_key: str,
-                    seller_account: str | None = None) -> dict: ...
+                    seller_account: str | None = None, *, fee_minor: int = 0, return_url: str | None = None) -> dict:
+        """Open the buyer's payment. `fee_minor`: Agora's part, split off by the partner (fees.py; 0 = invoiced).
+        `return_url`: where a hosted payment page sends the buyer afterwards."""
+        ...
+    def refund_fee(self, hold_ref: str, amount_minor: int, idempotency_key: str,
+                   seller_account: str | None = None) -> dict:
+        """Give exactly this much of the split-off fee back to the seller's account."""
+        ...
+    def hold_event(self, hold_ref: str, seller_account: str | None = None) -> dict | None:
+        """The "funded" event of a payment that was made, in the shape `parse_webhook` returns; None while it is not."""
+        ...
     def release(self, hold_ref: str, seller_account: str, amount_minor: int, fee_minor: int,
                 idempotency_key: str, currency: str = "usd") -> dict: ...
     def refund(self, hold_ref: str, amount_minor: int, idempotency_key: str,
@@ -58,9 +68,10 @@ class FakeCardEscrow:
             self.calls.append((op, self._done[key]))
         return self._done[key]
 
-    def create_hold(self, deal_id, amount_minor, currency, idempotency_key, seller_account=None):
+    def create_hold(self, deal_id, amount_minor, currency, idempotency_key, seller_account=None, *, fee_minor=0,
+                    return_url=None):
         return self._once("create_hold", idempotency_key, lambda: {
-            "ref": new_id("hold"), "deal_id": deal_id, "amount_minor": amount_minor, "currency": currency,
+            "ref": new_id("hold"), "fee_minor": fee_minor, "deal_id": deal_id, "amount_minor": amount_minor, "currency": currency,
             "seller_account": seller_account,
             "checkout_url": f"https://checkout.example.invalid/{deal_id}", "status": "requires_payment"})
 
@@ -74,9 +85,33 @@ class FakeCardEscrow:
             "ref": new_id("re"), "hold_ref": hold_ref, "amount_minor": amount_minor,
             "status": self.refund_status_default})
 
+    def refund_fee(self, hold_ref, amount_minor, idempotency_key, seller_account=None):
+        """Refuses, like the real partner, to give back more than was split off."""
+        taken = (self._lookup(hold_ref) or {}).get("fee_minor", 0)
+        back = sum(r["amount_minor"] for op, r in self.calls if op == "fee_refund" and r["hold_ref"] == hold_ref)
+        if idempotency_key not in self._done and back + amount_minor > taken:
+            raise ValueError("the fee refund is larger than what is left of the fee")
+        return self._once("fee_refund", idempotency_key, lambda: {
+            "ref": new_id("fr"), "hold_ref": hold_ref, "amount_minor": amount_minor, "status": "paid"})
+
+    def hold_event(self, hold_ref, seller_account=None):
+        """Tests: `set_status(hold, "paid")` models a payment whose webhook never came."""
+        h = self._lookup(hold_ref) or {}
+        if self.statuses.get(hold_ref) != "paid":
+            return None
+        return {"type": "funded", "hold_ref": hold_ref, "deal_id": h.get("deal_id"), "amount_minor": h.get("amount_minor"),
+                "currency": h.get("currency"), "account": h.get("seller_account"), "event_id": f"asked:{hold_ref}"}
+
     def find_by_key(self, op, idempotency_key, *, hold_ref="", seller_account=None, since=None):
         r = self._done.get(idempotency_key)
         return dict(r) if r is not None and any(o == op and c is r for o, c in self.calls) else None
+
+    def get_hold(self, hold_ref, seller_account=None):
+        return next(({**r, "status": self.statuses.get(hold_ref, r["status"])} for op, r in self.calls
+                     if op == "create_hold" and r.get("ref") == hold_ref), None)
+
+    def cancel_hold(self, hold_ref, seller_account=None):
+        self.calls.append(("cancel_hold", {"hold_ref": hold_ref}))
 
     def _lookup(self, ref):
         return next((r for _, r in self.calls if r.get("ref") == ref), None)
@@ -128,6 +163,10 @@ class PsbtCoordinator(Protocol):
     def add_signature(self, psbt_id: str, signer_role: str, signed_psbt: str | None = None) -> None: ...
     def signers(self, psbt_id: str) -> set[str]: ...
     def finalize(self, psbt_id: str) -> str: ...
+    # spends.py keeps spends in the database between calls: a coordinator is only a workbench
+    def export(self, psbt_id: str) -> dict[str, Any]: ...
+    def restore(self, psbt_id: str, data: dict[str, Any]) -> None: ...
+    def forget(self, psbt_id: str) -> None: ...
 
 
 @dataclass
@@ -155,6 +194,20 @@ class FakePsbtCoordinator:
 
     def psbt(self, psbt_id):
         return ""
+
+    def export(self, psbt_id):
+        p = self.psbts[psbt_id]
+        return {"descriptor": p["descriptor"], "outputs": dict(p["outputs"]), "sigs": sorted(p["sigs"]), "inputs": []}
+
+    def restore(self, psbt_id, data):
+        self.psbts.setdefault(psbt_id, {"descriptor": data["descriptor"], "outputs": dict(data["outputs"]),
+                                        "context": {}, "sigs": set(data["sigs"])})
+
+    def forget(self, psbt_id):
+        """The fake keeps its spends in memory too: tests look at them."""
+
+    def summary(self, psbt_id):
+        return {"outputs": dict(self.psbts[psbt_id]["outputs"]), "miner_fee": 0, "dropped_dust": {}}
 
     def add_signature(self, psbt_id, signer_role, signed_psbt=None):
         self.psbts[psbt_id]["sigs"].add(signer_role)
@@ -192,6 +245,9 @@ def required_cosigners(outcome: str, mode: str = "legacy_agora") -> set[str]:
         "dispute_seller_wins": {third, "seller"},
         "dispute_buyer_wins": {third, "buyer"},
         "mutual_refund": {"buyer", "seller"},
+        "mutual_split": {"buyer", "seller"},  # both sides agreed how to divide it (agreement.py)
+        # coins left at the address of a finished or cancelled deal go back to the buyer: the buyer and any second key
+        "deposit_refund": {"buyer"},
         # release rules (arbiter mode): a passed automatic check or a time-out is countersigned by the arbiter
         "check_release": {third, "seller"},
         "timeout_release": {third, "seller"},
@@ -200,7 +256,13 @@ def required_cosigners(outcome: str, mode: str = "legacy_agora") -> set[str]:
     return table[outcome]
 
 
-def build_spend(deal: Any, outputs: dict[str, int]) -> str:
+def may_sign(outcome: str, role: str, mode: str = "legacy_agora") -> bool:
+    if outcome == "deposit_refund":
+        return role in (ARBITER_ROLES if mode == "arbiter" else ROLES)
+    return role in required_cosigners(outcome, mode)
+
+
+def build_spend(deal: Any, outputs: dict[str, int], reserved: set[tuple[str, int]] | None = None) -> str:
     """Build a crypto spend for `deal` with everything a real coordinator needs: the three role keys, the
     escrow script and address, and payout addresses (buyer/seller from `deal.meta["payout_addresses"]`, the
     platform fee address from `EscrowConfig.btc_fee_address`)."""
@@ -211,7 +273,7 @@ def build_spend(deal: Any, outputs: dict[str, int]) -> str:
     payout = dict((deal.meta or {}).get("payout_addresses") or {})
     ctx = {"keys": {"buyer": deal.buyer_pubkey, "seller": deal.seller_pubkey, third: third_pubkey(deal)},
            "witness_script": deal.witness_script, "address": deal.address,
-           "addresses": {**payout, "agora_fee": get_config().btc_fee_address}}
+           "addresses": {**payout, "agora_fee": get_config().btc_fee_address}, "reserved": reserved or set()}
     return get_psbt_coordinator().build(deal.descriptor or "", outputs, **ctx)
 
 

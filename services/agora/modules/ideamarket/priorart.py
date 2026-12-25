@@ -30,7 +30,7 @@ class LocalPriorArtClient:
         self.calls: list[str] = []
 
     def similar(self, text: str, limit: int = 5) -> list[dict]:
-        self.calls.append(text[:80])
+        self.calls.append(text[:80])  # the public text only
         if not self.corpus:
             return []
         vecs = embeddings.get_embedder().embed([text] + [c.get("text") or c.get("title", "") for c in self.corpus])

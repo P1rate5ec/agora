@@ -6,6 +6,7 @@ import '../ai/group_ai.dart';
 import '../api/mvp_models.dart';
 import '../features/second_opinion.dart' show askSecondOpinion;
 import '../features/launch_features.dart';
+import '../ip/ip.dart' show ipGroupTile;
 import '../services.dart';
 import '../widgets/agora_glyph.dart';
 import '../widgets/errors.dart';
@@ -107,6 +108,7 @@ class GroupDetailScreen extends StatelessWidget {
           await Clipboard.setData(ClipboardData(text: '$link'));
           if (context.mounted) showAgoraSnack(context, 'Group link copied');
         }),
+      if (on.isOn('ledger')) ipGroupTile(context, g.id),
       // AI is not mentioned at all while AI agents are switched off (as on the web).
       if (on.isOn(Feature.agents)) ...[
         ListTile(leading: const AgoraGlyph('rule'), title: const Text('AI policy'),

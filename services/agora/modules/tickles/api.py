@@ -4,22 +4,22 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import service
-from .models import Tickle, TickleReality, TickleVote
+from . import canon, privacy, service, views
+from .models import Tickle
 
 
 def canon_of(db: Session, tickle_id: str) -> list[dict[str, Any]]:
     """Accepted entries of a tickle in page order. NO access check: the caller must have checked visibility."""
-    return [service.canon_view(c) for c in service.canon(db, tickle_id)]
+    return [views.canon_view(c) for c in canon.entries(db, tickle_id)]
 
 
 def tickles_of_group(db: Session, group_id: str) -> list[dict[str, Any]]:
     """Brief rows for every tickle of a group (public and private). NO access check."""
     rows = db.execute(select(Tickle).where(Tickle.group_id == group_id).order_by(Tickle.created_at)).scalars().all()
-    return [service.tickle_view(db, t) for t in rows]
+    return [views.tickle_view(db, t) for t in rows]
 
 
 def threshold_for(member_count: int) -> int:
@@ -36,8 +36,9 @@ def expire_due(db: Session, now: datetime | None = None) -> int:
 PERIODIC_JOBS = [("tickles.expire_due", expire_due, 3600)]
 
 
+def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
+    return privacy.export_for(db, user_id)
+
+
 def delete_user_data(db: Session, user_id: str) -> None:
-    """Account deletion: drop the user's votes and reality ratings. Accepted canon text stays (group work)."""
-    db.execute(delete(TickleVote).where(TickleVote.user_id == user_id))
-    db.execute(delete(TickleReality).where(TickleReality.user_id == user_id))
-    db.flush()
+    privacy.delete_for(db, user_id)

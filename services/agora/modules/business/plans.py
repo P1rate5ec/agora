@@ -34,8 +34,16 @@ PLANS: dict[str, dict[str, Any]] = {
     },
 }
 
-DEFAULT_PLAN = {"startup": "startup_free", "business": "business"}
+# The plan an organisation has before staff set one, and returns to when a paid plan ends. Businesses pay from day
+# one (docs: OFFERING), so theirs is a page only: no briefs, no intros, no badge. Not listed for sale.
+PLANS["business_unpaid"] = {
+    "label": "Page only (no plan yet)", "price_minor": 0, "currency": "CAD", "kinds": ("business",),
+    "seats": 2, "open_briefs": 0, "contacts_per_month": 0, "verified_badge": False, "hidden": True,
+    "summary": "Your page is in the directory. Ask for a plan to post briefs.",
+}
+DEFAULT_PLAN = {"startup": "startup_free", "business": "business_unpaid"}
 ANNUAL_MONTHS_CHARGED = 10  # pay 10, get 12
+PAID_PLANS = ("startup_plus", "business", "partner")
 
 NEVER_FOR_SALE = (
     "Searching or browsing members",
@@ -53,5 +61,9 @@ def plan(name: str) -> dict[str, Any]:
 def public_plans() -> list[dict[str, Any]]:
     out = []
     for key, p in PLANS.items():
-        out.append({"id": key, **{k: (list(v) if isinstance(v, tuple) else v) for k, v in p.items()}})
+        if p.get("hidden"):
+            continue
+        price = p["price_minor"]
+        out.append({"id": key, **{k: (list(v) if isinstance(v, tuple) else v) for k, v in p.items()},
+                    "annual_price_minor": None if price is None else price * ANNUAL_MONTHS_CHARGED})
     return out

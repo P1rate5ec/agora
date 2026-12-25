@@ -67,6 +67,24 @@ def test_stripe_checkout_request_shape_with_mock_transport():
     assert "unit_amount%5D=500" in seen["body"] and seen["auth"] == "Bearer sk_test_x"
 
 
+def test_stripe_refund_of_a_checkout_page_names_its_payment_and_is_keyed():
+    seen = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        if request.method == "GET":
+            return httpx.Response(200, json={"id": "cs_test_1", "payment_intent": "pi_9"})
+        return httpx.Response(200, json={"id": "re_1", "status": "pending"})
+
+    p = StripeProvider("sk_test_x", SECRET, client=httpx.Client(transport=httpx.MockTransport(handler)))
+    assert p.refund(provider_ref="cs_test_1", amount_minor=500, idempotency_key="order-refund:1") == "re_1"
+    page, refund = seen
+    assert str(page.url).endswith("/v1/checkout/sessions/cs_test_1") and str(refund.url).endswith("/v1/refunds")
+    assert refund.content.decode() == "payment_intent=pi_9&amount=500" and refund.headers["idempotency-key"] == "order-refund:1"
+    with pytest.raises(ValueError):
+        p.refund(provider_ref="fake_1")
+
+
 def test_btcpay_webhook_verification():
     p = BTCPayProvider("https://btcpay.invalid", "key", "store1", SECRET)
     body = json.dumps({"type": "InvoiceSettled", "invoiceId": "inv1", "storeId": "store1",

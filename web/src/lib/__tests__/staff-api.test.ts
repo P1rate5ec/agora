@@ -35,12 +35,16 @@ const OPS: Calls<typeof staffOps> = {
 const ESCROW: Calls<typeof staffEscrow> = {
   queue: () => staffEscrow.queue(), dispute: () => staffEscrow.dispute("dis_1"), reviewFunding: () => staffEscrow.reviewFunding("deal_h1", true, WHY), assignMediator: () => staffEscrow.assignMediator("dis_1", "u_x", WHY),
   applySplit: () => staffEscrow.applySplit("dis_2", SPLIT), resolve: () => staffEscrow.resolve("dis_1", SPLIT), retryPayout: () => staffEscrow.retryPayout("deal_p1", "ms_p1", WHY),
+  fees: () => staffEscrow.fees("due"), setFee: () => staffEscrow.setFee("fee_1", "invoiced", "A-1"),
 };
 const QUEUES: Calls<typeof staffQueues> = {
-  orgs: () => staffQueues.orgs("all"), setOrg: () => staffQueues.setOrg("mycelia-labs", { status: "suspended" }, WHY), planRequests: () => staffQueues.planRequests(), setPlan: () => staffQueues.setPlan("mycelia-labs", "business", WHY),
+  orgs: () => staffQueues.orgs("all"), setOrg: () => staffQueues.setOrg("mycelia-labs", { status: "suspended" }, WHY), planRequests: () => staffQueues.planRequests(), setPlan: () => staffQueues.setPlan("mycelia-labs", "business", "annual", WHY),
+  rejectPlan: () => staffQueues.rejectPlan("pr_1", WHY), reportedTickles: () => staffQueues.reportedTickles(), moderateTickle: () => staffQueues.moderateTickle("canon", "c_r1", "remove", WHY),
+  reportedRecords: () => staffQueues.reportedRecords(), moderateRecord: () => staffQueues.moderateRecord("si_r1", "take_down", WHY),
   favors: () => staffQueues.favors(), reviewFavor: () => staffQueues.reviewFavor("fv_1", true), folklore: () => staffQueues.folklore("hidden"), moderateFolklore: () => staffQueues.moderateFolklore("fo_1", "takedown"),
   desks: () => staffQueues.desks("unverified"), deskQuestions: () => staffQueues.deskQuestions(), hideDeskQuestion: () => staffQueues.hideDeskQuestion("fd_1", "dq_1"), verifyDesk: () => staffQueues.verifyDesk("fd_1"),
   takeDownDesk: () => staffQueues.takeDownDesk("fd_1", WHY), restoreDesk: () => staffQueues.restoreDesk("fd_1"), proam: () => staffQueues.proam(), reviewProam: () => staffQueues.reviewProam("pa_1", false, WHY),
+  resolveWebhook: () => staffQueues.resolveWebhook("wh_2", "credit_reported", WHY), poolRequests: () => staffQueues.poolRequests(), decidePool: () => staffQueues.decidePool("ct_ask", true, WHY), ledgerCheck: () => staffQueues.ledgerCheck(),
   webhooks: () => staffQueues.webhooks("dead"), retryWebhook: () => staffQueues.retryWebhook("wh_1"), journals: () => staffQueues.journals(), createJournal: () => staffQueues.createJournal("Agora Notes", "Ecology"),
   addBoard: () => staffQueues.addBoard("jo_1", "u_lin", "editor_in_chief"), activateJournal: () => staffQueues.activateJournal("jo_1", "1234-5678"), verdictModels: () => staffQueues.verdictModels(),
   addVerdictModel: () => staffQueues.addVerdictModel({ label: "B", vendor: "Lab", provider: "builtin:standard", zero_retention: false }), changeVerdictModel: () => staffQueues.changeVerdictModel("vm_1", { active: false }), collectVerdicts: () => staffQueues.collectVerdicts("Ecology"), rotateVerdicts: () => staffQueues.rotateVerdicts(),

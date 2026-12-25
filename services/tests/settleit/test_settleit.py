@@ -36,14 +36,16 @@ def sealed(client, a, b):
     return did
 
 
-def test_claims_locked_after_signature_and_ownership(client, trio, make_user):
+def test_edit_voids_signatures_and_ownership(client, trio, make_user):
     a, b, _ = trio
     did = start(client, a, b)
     client.post(f"/v1/settleit/disputes/{did}/tests", json=TEST, headers=auth(a))
     client.post(f"/v1/settleit/disputes/{did}/sign", json={"version": 1}, headers=auth(a))
+    # an edit after a signature is allowed and voids it
     r = client.put(f"/v1/settleit/disputes/{did}/claim", json={"prediction": "changed"}, headers=auth(b))
-    assert r.status_code == 409
-    # a new version resets signatures; claims editable again
+    assert r.status_code == 200
+    page = client.get(f"/v1/settleit/disputes/{did}", headers=auth(a)).json()["page"]
+    assert page["proposed_test"]["signed_by"] == [] and page["claims_and_predictions"]["B"]["revised"]
     client.post(f"/v1/settleit/disputes/{did}/tests", json=TEST, headers=auth(b))
     assert client.put(f"/v1/settleit/disputes/{did}/claim", json={"prediction": "changed"}, headers=auth(b)).status_code == 200
     assert client.post(f"/v1/settleit/disputes/{did}/sign", json={"version": 1}, headers=auth(b)).status_code == 409
@@ -112,7 +114,11 @@ def test_conflicts_block_lab(client, trio, make_user, db, monkeypatch):
     from agora.modules.requests import api as req
     monkeypatch.setattr(req, "are_connected", lambda db, x, y: {x, y} == {a.id, other.id})
     monkeypatch.setattr(integ, "coauthor_keys", lambda db, uid: set())
-    assert "connected" in client.post(f"/v1/settleit/disputes/{did}/lab", json={"lab_user_id": other.id}, headers=auth(b)).json()["detail"]
+    # B is told only that the person is not independent: A's connections are A's private business
+    detail = client.post(f"/v1/settleit/disputes/{did}/lab", json={"lab_user_id": other.id}, headers=auth(b)).json()["detail"]
+    assert "could not be confirmed as independent" in detail and "connected" not in detail
+    assert "connected to you" in client.post(f"/v1/settleit/disputes/{did}/lab", json={"lab_user_id": other.id},
+                                             headers=auth(a)).json()["detail"]
 
 
 def test_candidates_filtered(client, trio, make_user, db, monkeypatch):
@@ -133,7 +139,8 @@ def test_public_page_flag_and_consent(client, trio, monkeypatch):
     did = sealed(client, a, b)
     assert client.put(f"/v1/settleit/disputes/{did}/publish", json={"publish": True}, headers=auth(a)).status_code == 404
     monkeypatch.setenv("AGORA_FLAG_SETTLEIT_PUBLISH", "1")
-    assert client.put(f"/v1/settleit/disputes/{did}/publish", json={"publish": True}, headers=auth(a)).status_code == 200
+    # consent is to the finished record, so it waits for the result
+    assert client.put(f"/v1/settleit/disputes/{did}/publish", json={"publish": True}, headers=auth(a)).status_code == 409
     assert client.get(f"/v1/settleit/public/{did}", headers=auth(lab)).status_code == 404
 
 

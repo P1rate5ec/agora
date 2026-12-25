@@ -1,7 +1,7 @@
 """Low-balance detection with a grace period, and the daily sweep.
 
-`check_wallet` is called after every ledger write through api.py and by `run_daily` (a worker/cron should
-call `run_daily` once a day; there is no scheduler in core yet).
+`check_wallet` is called after every ledger write through api.py and by `run_daily` (worker job
+`payments.run_daily`, once a day).
 """
 from __future__ import annotations
 
@@ -27,6 +27,8 @@ for _evt in ("payments.wallet_low", "payments.wallet_grace_expired"):
 def set_low_balance(db: Session, wallet_id: str, threshold_minor: int, grace_days: int = 7) -> None:
     if isinstance(threshold_minor, bool) or not isinstance(threshold_minor, int) or threshold_minor < 0:
         raise BadRequest("threshold_minor must be a non-negative integer")
+    if threshold_minor > ledger.MAX_AMOUNT_MINOR:
+        raise BadRequest("threshold_minor is too large")
     if not 0 <= grace_days <= 90:
         raise BadRequest("grace_days must be 0..90")
     w = ledger.get_wallet(db, wallet_id)
@@ -52,13 +54,16 @@ def _payload(w: Wallet) -> dict:
 
 
 def check_wallet(db: Session, wallet_id: str, now: datetime | None = None) -> str:
-    """Returns "ok" | "low" | "grace_expired". Publishes each transition once."""
+    """Returns "ok" | "low" | "grace_expired". Publishes each transition once. A wallet below zero (a refund or a
+    chargeback after the money was spent) is always low, whatever its threshold."""
     now = now or utcnow()
     w = ledger.get_wallet(db, wallet_id)
-    if w.low_threshold_minor <= 0:
+    if w.low_threshold_minor <= 0 and w.low_since is None and ledger.balance(db, w.id) >= 0:
         return "ok"
+    w = db.execute(select(Wallet).where(Wallet.id == wallet_id).with_for_update()
+                   .execution_options(populate_existing=True)).scalar_one()  # two checks at once announce it once
     bal = ledger.balance(db, w.id)
-    if bal >= w.low_threshold_minor:
+    if bal >= max(w.low_threshold_minor, 0):
         if w.low_since is not None:
             w.low_since, w.grace_expired_notified = None, False
             db.flush()
@@ -68,8 +73,9 @@ def check_wallet(db: Session, wallet_id: str, now: datetime | None = None) -> st
         db.flush()
         events.publish(db, "payments.wallet_low", _payload(w))
         for uid in _recipients(db, w):
-            notify(db, uid, "payments.wallet_low", "Wallet running low",
-                   f"The wallet needs a top-up within {w.grace_days} days.", _payload(w))
+            notify(db, uid, "payments.wallet_low", "Wallet below zero" if bal < 0 else "Wallet running low",
+                   "A top-up was taken back after the money was spent. Nothing can be paid until the wallet is topped up."
+                   if bal < 0 else f"The wallet needs a top-up within {w.grace_days} days.", _payload(w))
         return "low"
     if now - _aware(w.low_since) >= timedelta(days=w.grace_days):
         if not w.grace_expired_notified:
@@ -85,14 +91,22 @@ def check_wallet(db: Session, wallet_id: str, now: datetime | None = None) -> st
 
 def run_daily(db: Session, now: datetime | None = None) -> dict:
     """Check every wallet with a threshold, open this month's contribution requests and send reminders."""
+    from agora.jobs import each_item
+
+    from . import integrity
     from .splits import open_period_for_all, send_reminders
 
     now = now or utcnow()
     states: dict[str, int] = {}
-    ids = db.execute(select(Wallet.id).where(Wallet.low_threshold_minor > 0)).scalars().all()
+    ids = db.execute(select(Wallet.id).where((Wallet.low_threshold_minor > 0) | Wallet.low_since.is_not(None))
+                     .order_by(Wallet.id)).scalars().all()
     for wid in ids:
-        s = check_wallet(db, wid, now)
-        states[s] = states.get(s, 0) + 1
+        with each_item(db, f"payments wallet {wid}"):
+            s = check_wallet(db, wid, now)
+            states[s] = states.get(s, 0) + 1
     opened = open_period_for_all(db, now.strftime("%Y-%m"))
-    reminded = send_reminders(db, now.strftime("%Y-%m"))
-    return {"wallets": states, "contributions_opened": opened, "reminders_sent": reminded}
+    reminded = send_reminders(db, now.strftime("%Y-%m"), now)
+    ledger_ok = None
+    with each_item(db, "payments ledger check"):  # read-only; logs an error when anything is off
+        ledger_ok = integrity.run(db)["ok"]
+    return {"wallets": states, "contributions_opened": opened, "reminders_sent": reminded, "ledger_ok": ledger_ok}

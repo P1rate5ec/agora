@@ -53,6 +53,8 @@ def lease_active(row: EscrowPayout, now: datetime) -> bool:
 
 def _post(ctx: dict[str, Any]) -> dict:
     prov = get_card_provider()
+    if ctx["op"] == "fee_refund":
+        return prov.refund_fee(ctx["hold"], ctx["amount"], ctx["key"], seller_account=ctx["account"])
     if ctx["op"] == "refund":
         return prov.refund(ctx["hold"], ctx["amount"], ctx["key"], seller_account=ctx["account"])
     # no connected account only happens with the fake partner; the Stripe adapter refuses anything but acct_

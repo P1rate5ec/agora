@@ -39,6 +39,19 @@ import 'package:zulip/agora/features/second_opinion_api.dart';
 import 'package:zulip/agora/features/second_opinion_detail.dart';
 import 'package:zulip/agora/features/second_opinion_expert.dart';
 import 'package:zulip/agora/features/vault_screen.dart';
+import 'package:zulip/agora/money/deal_screen.dart';
+import 'package:zulip/agora/money/deals_screen.dart';
+import 'package:zulip/agora/money/group_money_screen.dart';
+import 'package:zulip/agora/money/idea_form.dart';
+import 'package:zulip/agora/money/idea_match_screen.dart';
+import 'package:zulip/agora/money/idea_screen.dart';
+import 'package:zulip/agora/money/ideamarket_screen.dart';
+import 'package:zulip/agora/money/listing_screen.dart';
+import 'package:zulip/agora/money/lookthenpay_screen.dart';
+import 'package:zulip/agora/money/payments_api.dart' show Wallet;
+import 'package:zulip/agora/money/purchase_screen.dart';
+import 'package:zulip/agora/money/statement_screen.dart';
+import 'package:zulip/agora/money/wallet_screen.dart';
 import 'package:zulip/agora/screens/about.dart';
 import 'package:zulip/agora/screens/account_paused.dart';
 import 'package:zulip/agora/screens/avatar_builder.dart';
@@ -86,6 +99,7 @@ import 'ai/shapes.dart';
 import 'everything.dart';
 import 'everything_tools.dart';
 import 'fake_http.dart';
+import 'money/money_fixtures.dart' show wallet;
 import 'screen_helpers.dart';
 
 const _web = 'https://app.example';
@@ -229,6 +243,18 @@ final Map<String, Widget Function()> _screens = {
   'vault': () => const VaultScreen(),
   'secure messages, not set up': () => const SecureMessagesScreen(),
   'secure messages, about': () => const AboutSecureMessages(),
+  'wallet': () => const WalletScreen(),
+  'statement': () => StatementScreen(name: 'My wallet', wallet: Wallet(wallet())),
+  'group money': () => const GroupMoneyScreen(groupId: 'g1'),
+  'deals': () => const DealsScreen(),
+  for (final id in const ['d1', 'review', 'deliver', 'dispute', 'decide']) 'deal $id': () => DealScreen(dealId: id),
+  'look then pay': () => const LookThenPayScreen(),
+  for (final id in const ['l1', 'l2']) 'listing $id': () => ListingScreen(listingId: id),
+  for (final id in const ['b1', 'b2']) 'purchase $id': () => PurchaseScreen(purchaseId: id),
+  'idea market': () => const IdeaMarketScreen(),
+  for (final id in const ['i1', 'i2']) 'idea $id': () => IdeaScreen(ideaId: id),
+  for (final id in const ['k1', 'k2']) 'match $id': () => IdeaMatchScreen(matchId: id),
+  'post an idea': () => const IdeaFormScreen(),
 };
 
 /// Dialogs and sheets: the screen they are on and what opens them.

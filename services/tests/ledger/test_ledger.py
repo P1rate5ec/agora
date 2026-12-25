@@ -7,6 +7,7 @@ from agora.core import groups
 from agora.modules.ledger import agreements as ag
 from agora.modules.ledger import api
 from agora.modules.ledger import contributions as co
+from agora.modules.ledger.agreement_text import content_sha256
 from tests.conftest import auth
 
 
@@ -16,6 +17,11 @@ def trio(db, make_user):
     g = groups.create_group(db, "Lab", a.id, [b.id, c.id], ai_policy="read")
     db.commit()
     return a, b, c, g
+
+
+def _sign(db, aid, uid):
+    a = ag.get_agreement(db, aid, uid)
+    return ag.sign(db, aid, uid, content_sha256=content_sha256(a, ag._version(db, aid, a.current_version)))
 
 
 def test_agreement_lifecycle_and_sealing(db, trio, monkeypatch):
@@ -34,10 +40,10 @@ def test_agreement_lifecycle_and_sealing(db, trio, monkeypatch):
     ag.propose(db, x.id, a.id)
     assert x.status == "proposed"
     for u in (a, b):
-        assert ag.sign(db, x.id, u.id)["activated"] is False
+        assert _sign(db, x.id, u.id)["activated"] is False
     with pytest.raises(HTTPException):
-        ag.sign(db, x.id, b.id)
-    assert ag.sign(db, x.id, c.id)["activated"] is True
+        _sign(db, x.id, b.id)
+    assert _sign(db, x.id, c.id)["activated"] is True
     assert x.status == "active" and sealed["kind"] == "collaboration_agreement"
     assert ag.authorship_order(db, g.id) == [c.id, a.id]
     # amend: old stays active until the new version is fully signed
@@ -46,7 +52,7 @@ def test_agreement_lifecycle_and_sealing(db, trio, monkeypatch):
     ag.propose(db, x.id, b.id)
     assert ag.authorship_order(db, g.id) == [c.id, a.id]
     for u in (a, b, c):
-        ag.sign(db, x.id, u.id)
+        _sign(db, x.id, u.id)
     assert x.status == "amended" and ag.authorship_order(db, g.id) == [a.id, c.id, b.id]
     d = ag.agreement_dict(db, x)
     assert d["versions"][0]["status"] == "superseded" and "not legal advice" in d["disclaimer"]
@@ -61,7 +67,7 @@ def test_seal_missing_falls_back_to_local_hash(db, trio, monkeypatch):
     x = ag.create_agreement(db, g.id, a.id)
     ag.propose(db, x.id, a.id)
     for u in (a, b, c):
-        ag.sign(db, x.id, u.id)
+        _sign(db, x.id, u.id)
     v = ag.agreement_dict(db, x)["versions"][0]
     assert v["sha256"] and len(v["sha256"]) == 64 and v["seal_id"] is None
 
