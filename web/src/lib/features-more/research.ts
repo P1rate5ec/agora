@@ -282,17 +282,6 @@ export const RESEARCH: Record<string, Extension> = {
       ] }),
     ],
   },
-  assists: {
-    patch: {
-      Received: {
-        actions: [
-          button("Show on my profile", "/assists/{id}/visibility", { body: { visible: true } }), button("Hide", "/assists/{id}/visibility", { body: { visible: false } }),
-          button("Proof", "/assists/{id}/verify", { method: "GET", show: true }),
-        ],
-      },
-    },
-    sections: [view("Export my assists", "/assists/me/export")],
-  },
   "anomaly-drawer": {
     patch: { "My anomalies": { actions: [button("Delete", "/anomaly/entries/{id}", { method: "DELETE", danger: true })], detail: [view("Entry", "/anomaly/entries/{pid}")] } },
   },

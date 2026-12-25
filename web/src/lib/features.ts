@@ -120,7 +120,6 @@ const T = ["title", "name", "text", "identifier", "kind"];
 // Buttons only where the API accepts them (review 736d350 #20: buttons showed regardless of status and 409'd).
 const OPEN = { key: "status", values: ["open"] };
 const LIVE_ENTRY = { key: "status", values: ["unconfirmed", "confirmed", "disputed"] };
-const PENDING = { key: "status", values: ["pending"] };
 
 const WAVE1_FEATURES: Feature[] = [
   {
@@ -434,23 +433,9 @@ const WAVE1_FEATURES: Feature[] = [
     sections: [],
   },
   {
-    slug: "assists", label: "Assists", group: "Discover", module: "assists",
+    slug: "assists", label: "Assists", group: "Discover", module: "assists", custom: true,
     description: "Thank someone for help; accepted assists show on their profile.",
-    sections: [
-      {
-        title: "Received", list: "/assists/received", titleKeys: ["text"], metaKeys: ["status", "giver_id", "visible"],
-        actions: [{ label: "Accept", path: "/assists/{id}/respond", body: { accept: true, visible: true }, showIf: PENDING }, { label: "Decline", path: "/assists/{id}/respond", body: { accept: false }, showIf: PENDING }],
-      },
-      {
-        title: "Given", list: "/assists/given", titleKeys: ["text"], metaKeys: ["status", "receiver_id"],
-        create: { label: "Give an assist", path: "/assists", fields: [
-          { name: "receiver_id", label: "Who helped you", type: "person", required: true, example: "$user" },
-          { name: "text", label: "What they did and what it unblocked", type: "textarea", required: true, hint: "At least 40 characters",
-            example: "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission." },
-          { name: "link", label: "Link (URL or DOI)", example: "https://example.org/notes" },
-        ] },
-      },
-    ],
+    sections: [],
   },
   {
     slug: "rosetta", label: "Blind Spot Report", group: "Discover", module: "rosetta",

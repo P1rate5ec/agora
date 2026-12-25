@@ -4,19 +4,8 @@ import { tools, toItems } from "@/lib/api/tools";
 import { useApi } from "@/lib/useApi";
 import { Glyph } from "@/components/Glyph";
 
-/** Accepted, visible assists shown on a profile (GET /assists/user/{id}). Renders nothing when there are none. */
-export function ProfileAssists({ userId }: { userId: string }) {
-  const s = useApi(() => tools.get(`/assists/user/${encodeURIComponent(userId)}`).then(toItems).catch(() => []), [userId]);
-  if (!s.data?.length) return null;
-  return (
-    <section className="card" aria-label="Assists" style={{ marginTop: 16 }}>
-      <h2 className="gh"><Glyph k="aid" />Assists</h2>
-      <ul className="stack" style={{ margin: 0, paddingLeft: 18 }}>
-        {s.data.map((a, i) => <li key={String(a.id ?? i)}>{String(a.text ?? "")}</li>)}
-      </ul>
-    </section>
-  );
-}
+/** Accepted, visible assists on a profile: the block lives with the rest of the Assists screens. */
+export { ProfileBlock as ProfileAssists } from "./collab/assists/ProfileBlock";
 
 type Bridge = { key?: string; problem?: string; explanation?: string; their_term?: string; paper?: { title?: string; field?: string; year?: number } };
 

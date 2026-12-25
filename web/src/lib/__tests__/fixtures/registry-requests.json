@@ -168,18 +168,6 @@
   "single": false
  },
  {
-  "name": "GET assists / Received",
-  "method": "GET",
-  "path": "/assists/received",
-  "single": false
- },
- {
-  "name": "GET assists / Given",
-  "method": "GET",
-  "path": "/assists/given",
-  "single": false
- },
- {
   "name": "GET rosetta / Your report",
   "method": "GET",
   "path": "/rosetta/report",
@@ -901,25 +889,6 @@
    "tiers": [
     "open"
    ]
-  }
- },
- {
-  "name": "POST assists / Given",
-  "method": "POST",
-  "path": "/assists",
-  "body": {
-   "receiver_id": "$user",
-   "text": "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission."
-  }
- },
- {
-  "name": "POST assists / Given (all fields)",
-  "method": "POST",
-  "path": "/assists",
-  "body": {
-   "receiver_id": "$user",
-   "text": "Reviewed my power analysis and caught a wrong variance, which unblocked the grant resubmission.",
-   "link": "https://example.org/notes"
   }
  },
  {
