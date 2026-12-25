@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ApiError, setMockMode } from "@/lib/api/http";
 import { clearToasts } from "@/components/kit";
+import { vault } from "@/lib/api";
 import { ifwevanish, type DepositBody } from "@/lib/api/ifwevanish";
 import { mockPerson } from "@/lib/api/mock/ifwevanish";
 import { resetMock } from "@/lib/api/mock/router";
@@ -214,6 +215,8 @@ describe("one deposit", () => {
     await user.type(code, "0000 0000");
     await user.click(screen.getByRole("button", { name: /Agree and pass/ }));
     expect(await screen.findByText(/does not match/)).toBeInTheDocument();
+    await user.type(code, "{Backspace}");
+    expect(screen.queryByText(/does not match/)).not.toBeInTheDocument();  // not beside a code that was corrected
     expect(approve).not.toHaveBeenCalled();
     expect(await axeViolations(container)).toEqual([]);
     await user.clear(code);
@@ -236,6 +239,34 @@ describe("one deposit", () => {
     expect(screen.getByLabelText("Deposited instructions")).toHaveTextContent("make reproduce");
     expect(vi.mocked(download).mock.calls[0]![1]).toBe("handover.txt");
     expect(await axeViolations(container)).toEqual([]);
+  });
+  it("does not say that a member has no vault key when the check failed", async () => {
+    const me = await myVaultKey();
+    vi.spyOn(vault, "getKey").mockRejectedValueOnce(new ApiError(429, "too many requests"));
+    const user = userEvent.setup();
+    show("iwv_mine");
+    expect(await screen.findByText(/Could not check your vault key/)).toBeInTheDocument();
+    expect(screen.queryByText(/no vault key yet/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText(await safetyCode(me.publicKeyB64))).toBeInTheDocument();
+  });
+  it("a late agent is not asked to agree to what is already released", async () => {
+    await myVaultKey();
+    const d = await ifwevanish.get("iwv_agent");
+    vi.spyOn(ifwevanish, "get").mockResolvedValue({ ...d, state: "released", released_at: new Date().toISOString() });
+    vi.spyOn(ifwevanish, "myShare").mockResolvedValue({ envelope: {} as never, share_ref: "x", key_changed: false,
+      recipients: [{ user_id: "u_sofia", public_key: null, fingerprint: null, handed_over: false, enough: true }] });
+    show("iwv_agent");
+    expect(await screen.findByText(/Nothing is left for you to do/)).toBeInTheDocument();
+    expect(screen.queryByText(/To agree/)).not.toBeInTheDocument();
+  });
+  it("speaks to one person as one person", async () => {
+    const d = await ifwevanish.get("iwv_late");
+    vi.spyOn(ifwevanish, "get").mockResolvedValue({ ...d, group_id: null, your_roles: ["company"], trigger: { ...d.trigger, evidence: "no check-in for 30 days" } });
+    show("iwv_late");
+    expect(await screen.findByText("You did not check in for 30 days.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I am still here" })).toBeInTheDocument();
+    expect(screen.queryByText("no check-in for 30 days")).not.toBeInTheDocument();
   });
   it("warns when the key in this browser is not the registered one", async () => {
     await myVaultKey();

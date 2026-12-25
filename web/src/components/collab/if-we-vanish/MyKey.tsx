@@ -11,8 +11,9 @@ import { myRegisteredKey } from "@/lib/vault/keyChange";
 export function MyKey({ why, identity, onIdentity }: { why: string; identity: Identity | null; onIdentity: (id: Identity | null) => void }) {
   const { session } = useAuth();
   const userId = session?.userId ?? "anon";
-  const [seen, setSeen] = useState<{ code: string | null; registered: boolean; same: boolean } | null>(null);
+  const [seen, setSeen] = useState<{ code: string | null; registered: boolean; same: boolean; unknown: boolean } | null>(null);
   const [open, setOpen] = useState(false);
+  const [again, setAgain] = useState(0);
   const unlocked = identity?.publicKeyB64;
   useEffect(() => {
     let live = true;
@@ -20,11 +21,14 @@ export function MyKey({ why, identity, onIdentity }: { why: string; identity: Id
       const here = unlocked ?? (await loadWrappedIdentity(userId).catch(() => null))?.public_key ?? null;
       const reg = await myRegisteredKey().then((r) => r.key?.public_key ?? null, () => undefined);
       const code = here ? await safetyCode(here) : null;
-      if (live) setSeen({ code, registered: !!reg, same: reg === undefined || !here || reg === here });
+      if (live) setSeen({ code, registered: !!reg, same: !here || reg === here, unknown: reg === undefined });
     })();
     return () => { live = false; };
-  }, [userId, unlocked]);
+  }, [userId, unlocked, again]);
   if (!seen) return null;
+  if (seen.unknown) return (  // never "you have no key": that would invite a member to replace the one they have
+    <div role="alert" className="alert alert-warning">Could not check your vault key just now. <button type="button" className="btn btn-sm" onClick={() => setAgain(again + 1)}>Try again</button></div>
+  );
   const ok = !!seen.code && seen.registered && seen.same;
   return (
     <div className="stack" role="group" aria-label="Your vault key">

@@ -77,3 +77,5 @@ Publishes `ifwevanish.deposited|release_pending|challenge_upheld|releasable|rele
 ## Tests
 `services/tests/ifwevanish/`. `test_races.py` needs Postgres (`AGORA_TEST_DATABASE_URL`). Web:
 `web/src/components/collab/if-we-vanish/`.
+
+Live walk with real members: `web/e2e/collab/if-we-vanish.live.mjs` (days pass and other modules act through `jump.py` beside it).

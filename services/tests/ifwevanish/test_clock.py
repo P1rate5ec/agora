@@ -26,6 +26,18 @@ def test_reminders_then_trigger_then_window_then_agents(db, make_user):
     assert notices(db, w.a1, "ifwevanish.decide")
 
 
+def test_a_personal_deposit_is_not_called_a_group(db, make_user):
+    from sqlalchemy import select
+
+    from agora.modules.notifications.models import NotificationItem
+
+    w = world(db, make_user, group_id=None)
+    run_worker(db, utcnow(), 45)
+    said = [f"{n.title} {n.body}" for n in db.execute(select(NotificationItem).where(
+        NotificationItem.user_id == w.admin.id, NotificationItem.kind.startswith("ifwevanish"))).scalars()]
+    assert any("you are still here" in s for s in said) and not any("your group" in s for s in said)
+
+
 def test_running_the_job_twice_changes_nothing(db, make_user):
     w = world(db, make_user)
     at = utcnow() + timedelta(hours=12)

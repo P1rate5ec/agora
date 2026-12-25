@@ -70,6 +70,10 @@ def check_text(*texts: str | None) -> None:
                 raise BadRequest("text not allowed: " + ", ".join(reasons))
 
 
+def day_words(dt: datetime) -> str:
+    return f"{dt:%b} {dt.day}, {dt.year}"
+
+
 def emit(db: Session, d: IwvDeposit, fact: str) -> None:
     events.publish(db, f"ifwevanish.{fact}", {"deposit_id": d.id, "company_id": d.company_id, "state": d.state})
 

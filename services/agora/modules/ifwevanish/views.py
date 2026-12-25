@@ -96,6 +96,8 @@ def to_dict(db: Session, d: IwvDeposit, viewer_id: str | None) -> dict:
             row["fingerprint"] = fp or None
             row["public_key"] = vault().public_key(db, a.user_id) if fp else None
         out["agents"].append(row)
+    if mine:
+        out["your_agent"] = {"accepted": mine.accepted, "approved": mine.approved_at is not None}
     out["can"] = _can(d, set(roles), bool(mine and mine.approved_at))
     if "company" in roles:
         out["can_resplit"] = (d.owner_envelope or {}).get("by") == viewer_id or d.mode == "server"
@@ -160,11 +162,11 @@ def list_for(db: Session, user_id: str, offset: int = 0, limit: int = PAGE) -> d
             "next_due_at": iso(due_at(d)) if d.state == "active" else None,
             "challenge_until": iso(d.challenge_until), "cancel_at": iso(d.cancel_at),
             "trigger_kind": (d.trigger or {}).get("kind"), "health": d.health,
-            "needs_you": _needs_you(d, roles, a)})
+            "needs_you": _needs_you(d, roles, a, user_id)})
     return {"items": items, "next_offset": offset + limit if len(rows) > limit else None}
 
 
-def _needs_you(d: IwvDeposit, roles: list[str], a: IwvAgent | None) -> bool:
+def _needs_you(d: IwvDeposit, roles: list[str], a: IwvAgent | None, user_id: str) -> bool:
     ours = bool({"company", "member"} & set(roles))
     if ours and d.state in ("release_pending", "releasable"):
         return True
@@ -172,7 +174,8 @@ def _needs_you(d: IwvDeposit, roles: list[str], a: IwvAgent | None) -> bool:
         return True
     if a is not None and ((d.state == "releasable" and a.approved_at is None) or (d.state == "active" and not a.accepted)):
         return True
-    return "beneficiary" in roles and d.state == "released"
+    opened = any(h.get("action") == "received" and h.get("by") == user_id for h in d.history or [])
+    return "beneficiary" in roles and d.state == "released" and not opened
 
 
 def require_seen(db: Session, deposit_id: str, user_id: str) -> IwvDeposit:

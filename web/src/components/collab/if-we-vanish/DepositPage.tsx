@@ -70,12 +70,12 @@ function Status({ d, ours, onChange }: { d: Deposit; ours: boolean; onChange: Ch
         </div>
       )}
       {d.state === "release_pending" && (
-        <p style={{ margin: 0 }}><strong>{triggerWords(d)}</strong> {d.depositor_name} can answer until {day(d.challenge_until)} ({inDays(d.challenge_until!)}). After that the release agents are asked.</p>
+        <p style={{ margin: 0 }}><strong>{triggerWords(d)}</strong> {!d.group_id && ours ? "You" : d.depositor_name} can answer until {day(d.challenge_until)} ({inDays(d.challenge_until!)}). After that the release agents are asked.</p>
       )}
       {d.state === "releasable" && (
         <p style={{ margin: 0 }}><strong>{triggerWords(d)}</strong> The waiting period ended on {day(d.challenge_until)}. It opens when {d.k} release agents agree: {d.agents.filter((a) => a.approved).length} did so far.</p>
       )}
-      {(d.state === "release_pending" || d.state === "releasable") && d.trigger.evidence && (
+      {(d.state === "release_pending" || d.state === "releasable") && d.trigger.kind !== "missed_heartbeat" && d.trigger.evidence && (
         <blockquote style={{ margin: 0, overflowWrap: "anywhere" }}>{d.trigger.evidence}</blockquote>
       )}
       {(d.state === "release_pending" || d.state === "releasable") && d.trigger.answer && <p className="small" style={{ margin: 0, overflowWrap: "anywhere" }}>Answer from {d.depositor_name}: {d.trigger.answer}</p>}
@@ -83,7 +83,7 @@ function Status({ d, ours, onChange }: { d: Deposit; ours: boolean; onChange: Ch
       {d.state === "cancelled" && <p style={{ margin: 0 }}>Nothing can be released any more. The key was destroyed.</p>}
       {d.can.includes("check_in") && (
         <div>
-          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void here()}>{busy ? "Sending…" : "We are still here"}</button>
+          <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void here()}>{busy ? "Sending…" : d.group_id ? "We are still here" : "I am still here"}</button>
           {d.state !== "active" && !breach && <p className="small muted">This stops the release process at once.</p>}
           {d.state !== "active" && breach && <p className="small muted">Checking in shows that you are here, but does not settle a reported breach. Answer it below.</p>}
         </div>
@@ -102,7 +102,7 @@ function People({ d }: { d: Deposit }) {
       <div>
         <h3>Release agents: {d.k} of {d.agents.length} must agree</h3>
         <ul>{d.agents.map((a) => (
-          <li key={a.user_id}>{name(a.user_id)} <span className="muted small">{a.approved ? "approved the release" : !a.ready ? "cannot act at the moment" : a.accepted ? "accepted" : "asked, no answer yet"}</span></li>
+          <li key={a.user_id}>{name(a.user_id)} <span className="muted small">{a.approved ? "approved the release" : d.state === "released" ? "was not needed" : d.state === "cancelled" ? "" : !a.ready ? "cannot act at the moment" : a.accepted ? "accepted" : "asked, no answer yet"}</span></li>
         ))}</ul>
         <p className="small muted" style={{ margin: 0 }}>{d.mode === "threshold"
           ? "The key is split between them. Agora stores the locked pieces and cannot open the deposit alone."

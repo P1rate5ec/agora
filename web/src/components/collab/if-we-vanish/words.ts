@@ -29,7 +29,7 @@ export function summaryLine(d: DepositSummary): string {
 export function triggerWords(d: Deposit): string {
   const kind = d.trigger.kind;
   if (kind === "breach") return "The arbiter reported a breach of the agreement.";
-  if (kind === "missed_heartbeat") return `Nobody from ${d.depositor_name} checked in for ${d.heartbeat_days} days.`;
+  if (kind === "missed_heartbeat") return `${d.group_id ? `Nobody from ${d.depositor_name} checked in` : d.your_roles.includes("company") ? "You did not check in" : `${d.depositor_name} did not check in`} for ${d.heartbeat_days} days.`;
   return `Someone named on this deposit reported that ${d.depositor_name} is gone.`;
 }
 

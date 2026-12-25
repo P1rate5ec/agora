@@ -112,7 +112,7 @@ export function Setup({ onDone, onCancel }: { onDone: (d: Deposit) => void; onCa
       {step === 3 && (
         <>
           <NumberField label="Check in every (days)" value={beat} onChange={setBeat} min={7} max={365} hint="We remind you several times before the date. One tap is enough." />
-          <NumberField label="Waiting period (days)" value={wait} onChange={setWait} min={7} max={90} hint="After a missed check-in, this long remains to say “We are still here”." />
+          <NumberField label="Waiting period (days)" value={wait} onChange={setWait} min={7} max={90} hint="After a missed check-in, this long remains to check in after all." />
           {!daysProblem(beat, wait) && <Timeline beat={beat} wait={wait} k={agents.k} />}
           <Review title={title} depositor={depositor} rows={recipients} agents={agents} people={list} arbiter={arbiter} material={material} />
         </>

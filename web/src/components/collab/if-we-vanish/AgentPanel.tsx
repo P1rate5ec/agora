@@ -5,7 +5,6 @@ import { toast } from "@/components/kit";
 import { Async } from "@/components/ui";
 import { VaultKeyPanel } from "@/components/vault/VaultKeyPanel";
 import { ifwevanish, type Deposit, type MyShare } from "@/lib/api/ifwevanish";
-import { useAuth } from "@/lib/auth/AuthProvider";
 import { safetyCode } from "@/lib/crypto/recovery";
 import { useApi } from "@/lib/useApi";
 import type { Identity } from "@/lib/vault/crypto";
@@ -15,8 +14,7 @@ import { passOn } from "./sealing";
 
 /** What a release agent sees: accept the part, then, only when a release is due, decide. */
 export function AgentPanel({ d, onChange }: { d: Deposit; onChange: (d: Deposit) => void }) {
-  const { session } = useAuth();
-  const me = d.agents.find((a) => a.user_id === session?.userId);
+  const me = d.your_agent;  // from the API: the sign-in session may know this person by another id
   const [identity, setIdentity] = useState<Identity | null>(null);
   const { busy, err, act } = useAct();
   const split = d.mode === "threshold";
@@ -60,14 +58,16 @@ function PassOn({ d, identity, onIdentity, onChange }: { d: Deposit; identity: I
   return (
     <Async state={state} skeleton="field">
       {(s) => {
-        const todo = s.recipients.filter((r) => !r.handed_over);
+        const todo = s.recipients.filter((r) => !r.handed_over && !r.enough);
         if (!s.envelope) return <p role="note" className="alert alert-warning">There is no key piece for you in this deposit.</p>;
         if (!s.recipients.length) return <p role="note" className="alert alert-warning">Nobody is named to receive this deposit, so there is nobody to pass your piece to.</p>;
-        if (!todo.length) return <p style={{ margin: 0 }}>You passed your key piece on to every recipient.</p>;
+        if (!todo.length) return <p style={{ margin: 0 }}>{s.recipients.every((r) => r.handed_over) ? "You passed your key piece on to every recipient."
+          : "The recipients have the key pieces they need. Nothing is left for you to do."}</p>;
         return (
           <>
             {s.key_changed && <p role="note" className="alert alert-warning">Your vault key changed after this deposit was made. Your piece opens only with the earlier key.</p>}
-            {!identity ? <><p style={{ margin: 0 }}>To agree, unlock your vault key first. Then you pass your key piece on.</p><VaultKeyPanel identity={identity} onIdentity={onIdentity} /></>
+            {!identity ? <><p style={{ margin: 0 }}>{d.state === "released" ? "It was released, but a recipient still needs key pieces. To pass yours on, unlock your vault key first."
+              : "To agree, unlock your vault key first. Then you pass your key piece on."}</p><VaultKeyPanel identity={identity} onIdentity={onIdentity} /></>
               : <Codes key={todo.map((r) => r.user_id).join()} d={d} share={s} todo={todo} identity={identity} onDone={(n) => { onChange(n); state.reload(); }} />}
           </>
         );
@@ -99,11 +99,11 @@ function Codes({ d, share, todo, identity, onDone }: { d: Deposit; share: MyShar
       <p style={{ margin: 0 }}>Call each recipient, or meet them. Ask for the code on their page of this deposit and type it here. Do not take a code from a chat message.</p>
       {todo.map((r) => (r.public_key ? (
         <Field key={r.user_id} label={`Code from ${name(r.user_id)}`}>
-          {(p) => <input {...p} inputMode="numeric" autoComplete="off" maxLength={12} placeholder="1234 5678" value={typed[r.user_id] ?? ""} onChange={(e) => setTyped({ ...typed, [r.user_id]: e.target.value })} />}
+          {(p) => <input {...p} inputMode="numeric" autoComplete="off" maxLength={12} placeholder="1234 5678" value={typed[r.user_id] ?? ""} onChange={(e) => { setErr(null); setTyped({ ...typed, [r.user_id]: e.target.value }); }} />}
         </Field>
       ) : <p key={r.user_id} role="note" className="alert alert-warning">{name(r.user_id)} has no vault key yet, so you cannot pass your piece to them. Ask them to open this deposit and set one up.</p>))}
       <Problem text={err} />
-      <div><button type="submit" className="btn btn-danger" disabled={busy}>{busy ? "Passing it on…" : "Agree and pass my key piece on"}</button></div>
+      <div><button type="submit" className="btn btn-danger" disabled={busy}>{busy ? "Passing it on…" : d.state === "released" ? "Pass my key piece on" : "Agree and pass my key piece on"}</button></div>
     </form>
   );
 }

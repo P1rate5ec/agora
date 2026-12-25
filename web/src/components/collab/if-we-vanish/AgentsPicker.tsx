@@ -24,7 +24,7 @@ export async function protect(a: Agents, keyB64: string, known: Record<string, s
   if (a.mode === "server") return { ...who, key_b64: keyB64 };
   const keys = Object.fromEntries((await ifwevanish.keys(a.ids)).map((x) => [x.user_id, x.public_key ?? known[x.user_id]]));
   if (a.ids.some((id) => !keys[id])) throw new Error("Not every release agent has set up a vault key. Ask them to, choose someone else, or let Agora hold the key.");
-  const mine = await myRegisteredKey().then((r) => r.key?.public_key, () => null);  // optional: only to change agents later
+  const mine = (await myRegisteredKey()).key?.public_key;  // without one, changing the agents later needs a new upload
   return { ...who, ...(await splitKey(keyB64, a.ids.map((id) => ({ user_id: id, public_key: keys[id]! })), a.k, mine)) };
 }
 

@@ -23,6 +23,8 @@ export interface Deposit {
   released_at: string | null; cancel_at: string | null; your_roles: Role[]; can: Can[]; names: Record<string, string>;
   health: { level: "ok" | "thin" | "broken"; reasons: string[]; agents_ready: number; agents_needed: number; agents_named: number };
   agents: DepositAgent[]; beneficiaries: Recipient[];
+  /** Your own part, when you are a release agent. */
+  your_agent?: { accepted: boolean; approved: boolean };
   history?: { action: string; by: string | null; at: string; user_id?: string; note?: string; kind?: string }[];
   /** The depositor only. */
   can_resplit?: boolean; has_copy?: boolean; ciphertext_location?: { uri?: string; notes?: string };
@@ -41,7 +43,7 @@ export interface DepositBody extends ProtectionBody, MaterialBody, AgentsBody {
 }
 export interface MyShare {
   envelope: Envelope | null; share_ref: string; key_changed: boolean;
-  recipients: { user_id: string; public_key: string | null; fingerprint: string | null; handed_over: boolean }[];
+  recipients: { user_id: string; public_key: string | null; fingerprint: string | null; handed_over: boolean; /** Released, and this person has all the pieces they need. */ enough?: boolean }[];
 }
 export interface ReleasedKey {
   mode: KeyMode; artifact_sha256: string; ciphertext_location: { uri?: string; notes?: string }; version: number; k: number; has_copy: boolean;

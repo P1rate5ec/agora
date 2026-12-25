@@ -74,7 +74,8 @@ function view(d: Row, me: string): Deposit {
     ["leave", live && has("agent", "arbiter", "beneficiary")]];
   const { client_ref: _c, ciphertext: _x, ref: _r, given: _g, ...out } = d;
   void _c; void _x; void _r; void _g;
-  return { ...out, your_roles: r, can: all.filter(([, ok]) => ok).map(([c]) => c) };
+  const mine = d.agents.find((a) => a.user_id === me);
+  return { ...out, ...(mine ? { your_agent: { accepted: mine.accepted, approved: mine.approved } } : {}), your_roles: r, can: all.filter(([, ok]) => ok).map(([c]) => c) };
 }
 function summary(d: Row, me: string): DepositSummary {
   const v = view(d, me);

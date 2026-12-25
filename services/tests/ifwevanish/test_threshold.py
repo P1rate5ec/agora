@@ -5,7 +5,7 @@ import pytest
 from fastapi import HTTPException
 
 from agora.core.ids import utcnow
-from agora.modules.ifwevanish import release, service
+from agora.modules.ifwevanish import release, service, views
 from agora.modules.ifwevanish.material import Protection
 from agora.modules.vault import protocol
 from tests.conftest import auth
@@ -41,7 +41,13 @@ def test_split_key_release_end_to_end(db, make_user):
     assert w.d.state == "releasable"
     hand_over(db, w, w.a3)
     assert w.d.state == "released"
+    late = release.my_share(db, w.d.id, w.a2.id)["recipients"][0]
+    assert late["enough"] and not late["handed_over"]  # the third agent has nothing left to do
+    seen = views.to_dict(db, w.d, w.a2.id)
+    assert seen["your_agent"] == {"accepted": False, "approved": False} and "your_agent" not in views.to_dict(db, w.d, w.admin.id)
+    assert views.list_for(db, w.cust.id)["items"][0]["needs_you"]
     got = release.key_for(db, w.d.id, w.cust.id)
+    assert not views.list_for(db, w.cust.id)["items"][0]["needs_you"]  # opened: not asked for ever
     assert "key_b64" not in got and rebuild(got["shares"], w.priv[w.cust.id]) == KEY
 
 

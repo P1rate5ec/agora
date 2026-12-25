@@ -19,7 +19,8 @@ export function RecipientPanel({ d }: { d: Deposit }) {
     <section className="card stack" aria-label="Your part as recipient">
       <h2>{d.state === "released" ? "It was released to you" : "You are named to receive this"}</h2>
       {d.state !== "released" && <p style={{ margin: 0 }}>If {d.depositor_name} falls silent and the release agents agree, you can open it here.{split && " For that you need your vault key: keep a backup of it."}</p>}
-      {split && <MyKey identity={identity} onIdentity={setIdentity} why="Before a release, a release agent calls you and asks for this code. Read it out on the call; do not send it in a chat." />}
+      {split && <MyKey identity={identity} onIdentity={setIdentity} why={d.state === "released" ? "A release agent who still has to pass a key piece on to you asks for this code on a call."
+        : "Before a release, a release agent calls you and asks for this code. Read it out on the call; do not send it in a chat."} />}
       {d.can.includes("receive") && <Receive d={d} identity={identity} onIdentity={setIdentity} />}
     </section>
   );

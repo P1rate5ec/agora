@@ -11,7 +11,7 @@ from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.ids import utcnow
 
 from . import material, people
-from .common import check_text, emit, locked, record, tell
+from .common import check_text, day_words, emit, locked, record, tell
 from .material import Share
 from .models import IwvBeneficiary, IwvDeposit, IwvHandover
 from .service import back_to_active
@@ -29,9 +29,9 @@ def open_trigger(db: Session, d: IwvDeposit, kind: str, by: str | None, evidence
     material.clear_release(db, d)
     record(d, "trigger", by, kind=kind)
     keepers = people.keeper_ids(db, d)
-    until = f"{d.challenge_until:%Y-%m-%d}"
+    until = day_words(d.challenge_until)
     what = ("The arbiter reported a breach. Answer the arbiter" if kind == "breach"
-            else "If your group is still here, say so with one tap")
+            else f"If {'your group is' if d.group_id else 'you are'} still here, say so with one tap")
     sent = tell(db, d, keepers, "A release process started for your deposit", f"{d.title}: {what} before {until}.",
                 kind="ifwevanish.release_started")
     d.warned_at = now if sent or not keepers else None
@@ -130,8 +130,9 @@ def my_share(db: Session, deposit_id: str, agent_id: str) -> dict:
         fp = people.current_fingerprint(db, b.user_id)
         key = material.vault().public_key(db, b.user_id) if fp else None
         h = given.get(b.user_id)
+        enough = d.state == "released" and len(_pieces_ready(db, d, b.user_id)) >= d.k
         out.append({"user_id": b.user_id, "public_key": key, "fingerprint": fp or None,
-                    "handed_over": bool(h and fp and h.key_fingerprint == fp)})
+                    "handed_over": bool(h and fp and h.key_fingerprint == fp), "enough": enough})
     return {"envelope": a.envelope if a else None, "share_ref": d.share_ref, "recipients": out,
             "key_changed": bool(a and people.current_fingerprint(db, agent_id) not in ("", a.key_fingerprint))}
 

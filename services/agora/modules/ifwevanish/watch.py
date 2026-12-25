@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 from agora.core.ids import utcnow
 
 from . import material, people
-from .common import aware, emit, enabled, locked, record, tell
+from .common import aware, day_words, emit, enabled, locked, record, tell
 from .models import IwvDeposit
 from .release import open_trigger
 from .service import LIVE, back_to_active
@@ -122,8 +122,8 @@ def _warned(d: IwvDeposit, now: datetime) -> bool:
 def _check_in_due(db: Session, d: IwvDeposit, now: datetime, held: bool) -> str | None:
     due = aware(d.last_heartbeat_at) + timedelta(days=d.heartbeat_days)  # type: ignore[operator]
     stages = [s for s in CHECK_IN_STAGES if s < d.heartbeat_days]
-    _remind(db, d, now, due, stages, "Check in: is your group still here?",
-            f"{d.title}: one tap before {due:%Y-%m-%d} keeps the deposit closed.")
+    _remind(db, d, now, due, stages, "Check in: is your group still here?" if d.group_id else "Check in: are you still here?",
+            f"{d.title}: one tap before {day_words(due)} keeps the deposit closed.")
     if now < due or held or not _warned(d, now):
         return None
     ks = people.keepers(db, d)
@@ -137,8 +137,8 @@ def _window(db: Session, d: IwvDeposit, now: datetime, held: bool) -> str | None
     until = aware(d.challenge_until)
     breach = d.trigger.get("kind") == "breach"
     _remind(db, d, now, until, [s for s in WINDOW_STAGES if s < d.challenge_days],  # type: ignore[arg-type]
-            "The breach report on your deposit is still open" if breach else "Last days to say your group is still here",
-            f"{d.title}: the release agents can decide from {until:%Y-%m-%d}.")
+            "The breach report on your deposit is still open" if breach else f"Last days to say {'your group is' if d.group_id else 'you are'} still here",
+            f"{d.title}: the release agents can decide from {day_words(until)}.")
     if now < until or held or not _warned(d, now):  # type: ignore[operator]
         return None
     d.state = "releasable"
