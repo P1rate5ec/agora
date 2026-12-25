@@ -1,5 +1,5 @@
 // The remaining item flows: Outside Ear, Over My Shoulder, Paper Rooms, Agent Passport, Pilot Match, Pro-Am, Race
-// Radar, Score, Second Opinion (expert side), Signed Skills, Has Anyone Tried This, and wallets.
+// Radar, Score, Second Opinion (expert side), Has Anyone Tried This, and wallets.
 import type { Extension } from "./index";
 import { act, area, button, check, choice, idInPath, json, list, myGroup, num, req, tags, text, view } from "./dsl";
 
@@ -7,8 +7,6 @@ const OE = "/outsideear/conversations/{pid}";
 const PI = "/pilotmatch/invites/{pid}";
 const SC = "/score/proposals/{pid}";
 const SO = "/secondopinion/escalations/{pid}";
-const SV = "/signedskills/versions/{version_id}";
-const version = idInPath("version_id", "Skill version id");
 
 export const MORE: Record<string, Extension> = {
   "outside-ear": {
@@ -188,19 +186,6 @@ export const MORE: Record<string, Extension> = {
   rosetta: {
     sections: [
       act("Tell us about a suggestion", "Send feedback", "/rosetta/feedback", [req(text("item_key", "Which suggestion", { hint: "The key shown next to it in your report." })), choice("verdict", "It was", ["useful", "not_new", "wrong"], { required: true })]),
-    ],
-  },
-  "signed-skills": {
-    sections: [
-      view("Agora's signing key", "/signedskills/agora-key"),
-      { ...view("My signing key", "/signedskills/keys/me"), create: { label: "Register my public key", method: "PUT", path: "/signedskills/keys/me", fields: [req(text("public_key", "Public key (Ed25519)", { example: "A".repeat(43) + "=" }))] } },
-      act("Read a skill version", "Open", SV, [version], { method: "GET", show: true }),
-      act("Test a version", "Run tests", `${SV}/test`, [version], { show: true }),
-      act("Author: sign a version", "Sign", `${SV}/sign`, [version, req(text("signature", "Signature", { hint: "Made with your private key on your own machine. The key itself is never typed here." }))]),
-      act("Expert: endorse a version", "Endorse", `${SV}/endorse`, [version, req(text("signature", "Signature"))]),
-      act("Install in this group", "Install", `${SV}/install`, [version, { name: "target_kind", label: "target_kind", type: "text", fixed: "group" }, { name: "target_id", label: "target_id", type: "text", fixed: "{group_id}" }]),
-      act("Revoke a version", "Revoke", `${SV}/revoke`, [version, text("reason", "Reason")]),
-      view("Revoked versions", "/signedskills/revocations"),
     ],
   },
   "near-miss": {

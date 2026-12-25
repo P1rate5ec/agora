@@ -192,24 +192,6 @@
   "single": false
  },
  {
-  "name": "GET signed-skills / Skills",
-  "method": "GET",
-  "path": "/signedskills/skills",
-  "single": false
- },
- {
-  "name": "GET signed-skills / My skills",
-  "method": "GET",
-  "path": "/signedskills/skills/mine",
-  "single": false
- },
- {
-  "name": "GET signed-skills / Installed in this group",
-  "method": "GET",
-  "path": "/signedskills/installs?target_kind=group&target_id=$group",
-  "single": false
- },
- {
   "name": "GET has-anyone-tried / My questions",
   "method": "GET",
   "path": "/tally/questions",

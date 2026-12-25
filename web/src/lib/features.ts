@@ -474,14 +474,9 @@ const WAVE1_FEATURES: Feature[] = [
     }],
   },
   {
-    slug: "signed-skills", label: "Signed Skills", group: "AI", module: "signedskills", flagged: true, needsGroup: true,
-    description: "Agent skills signed by their author, tested, endorsed and revocable.",
-    notices: ["Skills are run by AI agents, which are always labelled and need your approval to act."],
-    sections: [
-      { title: "Skills", list: "/signedskills/skills", titleKeys: ["name"], metaKeys: ["status", "author_id"] },
-      { title: "My skills", list: "/signedskills/skills/mine", titleKeys: ["name"], metaKeys: ["status"] },
-      { title: "Installed in this group", list: "/signedskills/installs?target_kind=group&target_id={group_id}", titleKeys: ["name", "skill_id"], metaKeys: ["version", "sha256"], itemKey: "install_id", actions: [{ label: "Uninstall", method: "DELETE", path: "/signedskills/installs/{id}", danger: true }] },
-    ],
+    slug: "signed-skills", label: "Signed Skills", group: "AI", module: "signedskills", flagged: true, custom: true,
+    description: "Instructions for AI assistants, written and signed by verified experts.",
+    sections: [],
   },
   {
     slug: "has-anyone-tried", label: "Has Anyone Tried This", group: "Research tools", module: "tally", flagged: true,

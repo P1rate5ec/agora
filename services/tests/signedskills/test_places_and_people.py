@@ -113,6 +113,8 @@ def test_places_by_name_update_and_remove(world, db, make_user, notes):
     assert {(r["target"]["name"], r["status"], r["update"]["version"], r["can_manage"]) for r in rows} == {
         ("Lab", "ok", 2, True), ("Helper (AI)", "ok", 2, True)}
     assert api.installed_skills(db, "group", mine.id)[0]["version"] == 1
+    count = {x["version"]: x["installs"] for x in client.get(f"{URL}/skills/mine", headers=auth(author)).json()}
+    assert count == {1: 2, 2: 0}
     as_member = client.get(f"{URL}/installs?target_kind=group&target_id={mine.id}", headers=auth(author)).json()
     assert as_member[0]["can_manage"] is False
     assert client.post(f"{URL}/installs/{rows[0]['install_id']}/update", headers=auth(author)).status_code == 403

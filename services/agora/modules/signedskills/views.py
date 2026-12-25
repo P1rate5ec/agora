@@ -41,10 +41,10 @@ def views(db: Session, versions: list[SSVersion], viewer_id: str) -> list[dict[s
     for s in db.execute(select(SSSignature).where(SSSignature.version_id.in_(ids)).order_by(SSSignature.created_at, SSSignature.id)).scalars():
         sigs[s.version_id].append(s)
     count: Counter[str] = Counter({k: n for k, n in db.execute(
-        select(SSInstall.skill_id, func.count()).where(SSInstall.skill_id.in_(skills)).group_by(SSInstall.skill_id)).all()})
+        select(SSInstall.version_id, func.count()).where(SSInstall.version_id.in_(ids)).group_by(SSInstall.version_id)).all()})
     gone = {r.version_id: r for r in db.execute(select(SSRevocation).where(SSRevocation.version_id.in_(ids))).scalars()}
     names = _names(db, {s.author_id for s in skills.values()} | {s.signer_id for v in sigs.values() for s in v}, viewer_id)
-    return [_one(v, skills[v.skill_id], sigs[v.id], count[v.skill_id], gone.get(v.id), names, viewer_id) for v in versions]
+    return [_one(v, skills[v.skill_id], sigs[v.id], count[v.id], gone.get(v.id), names, viewer_id) for v in versions]
 
 
 def _one(v: SSVersion, skill: SSSkill, sigs: list[SSSignature], installs: int, gone: SSRevocation | None,
