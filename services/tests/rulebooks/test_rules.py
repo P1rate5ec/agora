@@ -95,6 +95,7 @@ def test_one_vote_at_a_time_and_withdraw(client, db, lab):
     assert propose(client, g, a).status_code == 409
     url = f"/v1/rulebooks/groups/{g.id}/rulebooks/{first['id']}/withdraw"
     assert client.post(url, headers=auth(c)).status_code == 403  # not the proposer, not an admin
+    assert [view(client, g, u)["pending"]["can_withdraw"] for u in (a, b, c)] == [True, True, False]
     assert client.post(url, headers=auth(b)).json()["status"] == "withdrawn"
     assert client.post(url, headers=auth(b)).status_code == 409
     for u in (a, b, c):  # the old governance vote can still close, but adopts nothing

@@ -47,7 +47,7 @@ class ObjectIn(BaseModel):
     reason: str = Field(min_length=1, max_length=3900)
 
 
-class AckIn(BaseModel):
+class OfficeNoteIn(BaseModel):
     office: str = Field(min_length=1, max_length=200)
     statement: str = Field(min_length=1, max_length=2000)
     acknowledged_on: date
@@ -100,6 +100,7 @@ def group_rulebooks(group_id: str, p: Me, db: DB, offset: int = Query(0, ge=0)) 
 
     def view(r: Rulebook) -> dict[str, Any]:
         return {**service.to_dict(r), "proposed_by_name": who.get(r.proposed_by, ""),
+                "can_withdraw": r.status == "proposed" and (role == "admin" or r.proposed_by == p.user_id),
                 "acknowledgements": [{**votes.ack_dict(a), "added_by_name": who.get(a.added_by, "")}
                                      for a in acks if a.rulebook_id == r.id]}
 
@@ -150,7 +151,7 @@ def preview_change(group_id: str, body: PreviewIn, p: Me, db: DB) -> dict:
 
 
 @router.post("/groups/{group_id}/rulebooks/{rulebook_id}/acknowledgements", status_code=201)
-def add_ack(group_id: str, rulebook_id: str, body: AckIn, p: Human, db: DB) -> dict:
+def add_ack(group_id: str, rulebook_id: str, body: OfficeNoteIn, p: Human, db: DB) -> dict:
     _member(db, group_id, p)
     return votes.ack_dict(votes.add_acknowledgement(db, group_id, rulebook_id, p.user_id, body.office,
                                                     body.statement, body.acknowledged_on))
