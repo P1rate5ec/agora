@@ -1,70 +1,12 @@
 import json
 from datetime import UTC, datetime, timedelta
 
-import pytest
-
 from agora.core import events
-from agora.core.models import GroupMember
-from agora.modules.integrations.models import IntegrationWork
 from agora.modules.outsideear import api
 from agora.modules.outsideear.models import Conversation, EarMessage, EarRequest
-from agora.modules.profile.models import Persona, Profile
+from agora.modules.profile.models import Persona
 from tests.conftest import auth
-
-SITUATION = "My supervisor wants to move me off my first-author paper and give it to a new postdoc."
-TOPICS = "authorship disputes and supervisor conflict"
-
-
-def _setup(db, user, pen, stage=""):
-    db.add(Persona(user_id=user.id, pen_name=pen, enabled=True, show_badges=[]))
-    db.add(Profile(user_id=user.id, career_stage=stage))
-    db.commit()
-
-
-def _work(db, user, doi, keys=()):
-    db.add(IntegrationWork(user_id=user.id, source="openalex", external_id=f"W{user.id}{doi}", doi=doi, title="t",
-                           coauthor_keys=list(keys), created_at=datetime.now(UTC)))
-    db.commit()
-
-
-@pytest.fixture
-def world(db, make_user, client, monkeypatch):
-    req = make_user("Junior Person", email="junior@uni-a.edu", orcid="0000-0000-0000-0001")
-    _setup(db, req, "SmallFinch", "phd_student")
-    boss = make_user("Big Boss", email="boss@uni-boss.edu", orcid="0000-0000-0000-0002")
-    names = ["clean", "group", "conn", "coauthor", "samedomain", "bossdomain", "bosscoauthor"]
-    emails = {"samedomain": "x@uni-a.edu", "bossdomain": "y@uni-boss.edu"}
-    adv = {}
-    for n in names:
-        u = make_user(f"Senior {n}", email=emails.get(n, f"{n}@inst-{n}.org"))
-        _setup(db, u, f"Pen{n}", "faculty")
-        r = client.put("/v1/outsideear/adviser", json={"topics": ["authorship disputes", "lab management"],
-                                                         "monthly_capacity": 2}, headers=auth(u))
-        assert r.status_code == 200, r.text
-        adv[n] = u
-    db.add(GroupMember(group_id="g", user_id=req.id))
-    db.add(GroupMember(group_id="g", user_id=adv["group"].id))
-    db.commit()
-    _work(db, adv["coauthor"], "10.1/shared")
-    _work(db, req, "10.1/shared")
-    _work(db, adv["bosscoauthor"], "10.1/b", keys=["https://orcid.org/0000-0000-0000-0002"])
-    from agora.modules.requests import api as req_api
-
-    real = req_api.connections_of
-    monkeypatch.setattr(req_api, "connections_of",
-                        lambda db_, uid: [adv["conn"].id] if uid == req.id else ([req.id] if uid == adv["conn"].id else real(db_, uid)))
-    return {"req": req, "boss": boss, "adv": adv}
-
-
-def _ask(client, w, parties=("boss@uni-boss.edu",)):
-    r = client.post("/v1/outsideear/requests", json={"situation": SITUATION, "topics": TOPICS,
-                                                     "named_parties": list(parties)}, headers=auth(w["req"]))
-    assert r.status_code == 201, r.text
-    return r.json()
-
-
-def _offered(client, w):
-    return {n for n, u in w["adv"].items() if client.get("/v1/outsideear/offers", headers=auth(u)).json()}
+from tests.outsideear.helpers import _ask, _offered, _setup
 
 
 def test_only_seniors_volunteer(client, make_user, db):
@@ -93,7 +35,8 @@ def test_flow_and_no_identity_leaks(client, world, db):
     assert client.post(f"/v1/outsideear/conversations/{cid}/messages", json={"body": "Long story."}, headers=auth(w["req"])).status_code == 201
     req_side = client.get(f"/v1/outsideear/conversations/{cid}", headers=auth(w["req"])).json()
     adv_side = client.get(f"/v1/outsideear/conversations/{cid}", headers=auth(clean)).json()
-    assert req_side["counterpart"]["pen_name"] == "Penclean" and adv_side["counterpart"]["pen_name"] == "SmallFinch"
+    assert req_side["counterpart"]["pen_name"] == "Penclean" and adv_side["counterpart"]["pen_name"] == req_side["you"]["pen_name"]
+    assert "SmallFinch" not in json.dumps(adv_side)  # a name for this conversation only
     assert "not legal" in req_side["framing"] and "emergency" in req_side["crisis"]
     req_blob = json.dumps([req_side, client.get("/v1/outsideear/requests", headers=auth(w["req"])).json()])
     adv_blob = json.dumps([adv_side, client.get("/v1/outsideear/offers", headers=auth(clean)).json()])
@@ -181,13 +124,17 @@ def test_thanks_feeds_assists_only_with_consent(client, world, monkeypatch):
     from agora.modules.assists import api as assists_api
 
     monkeypatch.setattr(assists_api, "give", lambda db, g, r, t, **kw: calls.append((g, r, t, kw)) or {"id": "as1"})
-    r = client.post(f"/v1/outsideear/conversations/{cid}/thanks", json={"text": "Thank you", "count_on_profile": True}, headers=auth(w["req"]))
+    url, text = f"/v1/outsideear/conversations/{cid}/thanks", "Thank you, your advice helped me keep my first authorship."
+    r = client.post(url, json={"text": text, "count_on_profile": True}, headers=auth(w["req"]))
     assert r.status_code == 400 and not calls
-    r = client.post(f"/v1/outsideear/conversations/{cid}/thanks", json={"text": "Thank you", "count_on_profile": True,
-                                                                         "reveal_identity_ack": True}, headers=auth(w["req"]))
-    assert r.status_code == 201 and r.json()["assist_id"] == "as1"
+    r = client.post(url, json={"text": text, "count_on_profile": True, "reveal_identity_ack": True}, headers=auth(w["req"]))
+    assert r.status_code == 201 and r.json()["profile"] == "asked"
+    assert not calls  # the adviser's name would show to the requester too, so the adviser has to agree as well
+    assert client.post(f"{url}/profile", json={"accept": True}, headers=auth(clean)).status_code == 400 and not calls
+    r = client.post(f"{url}/profile", json={"accept": True, "reveal_identity_ack": True}, headers=auth(clean))
+    assert r.status_code == 200 and r.json()["assist_id"] == "as1"
     assert calls[0][0] == w["req"].id and calls[0][1] == clean.id
-    assert client.post(f"/v1/outsideear/conversations/{cid}/thanks", json={"text": "x"}, headers=auth(clean)).status_code == 404
+    assert client.post(url, json={"text": "x"}, headers=auth(clean)).status_code == 404
 
 
 def test_export_and_user_deleted(client, world, db):
