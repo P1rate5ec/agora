@@ -45,6 +45,7 @@ def test_run_daily(db, make_user):
     g = groups.create_group(db, "G", a.id, [b.id])
     splits.create_plan(db, g.id, a.id, "equal", 1001)
     out = service.run_daily(db)
+    assert out["ledger_ok"] is True
     assert out["contributions_opened"] == 2 and out["reminders_sent"] == 2
     service.run_daily(db)
     service.run_daily(db)

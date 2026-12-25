@@ -10,7 +10,10 @@ export interface FolkloreStatement { id: string; scope_kind: string; scope_name:
 export interface StaffDesk { id: string; slug: string; title: string; authors: unknown[]; doi: string | null; arxiv_id: string | null; owner_id: string; status: string; verified: boolean; report_count: number; takedown_reason: string }
 export interface DeskReportedQuestion { id: string; desk_id: string; desk_title: string; text: string; answer: string; report_count: number }
 export interface ProamRequest { id: string; title: string; kind: string; specs: string; safety_notes: string | null; requester_id: string; review_reasons: string[] | null; region: string; required_equipment: string[] }
-export interface PaymentWebhook { id: string; provider: string; kind: string; raw_type: string; checkout_id: string | null; amount_minor: number | null; currency: string | null; status: string; attempts: number; last_error: string | null; received_at: string }
+export interface PoolRequest { contribution_id: string; group_id: string; group_name: string; user_id: string; period: string; amount_minor: number; currency?: string; plan_name?: string; requested_by: string | null; requested_at: string | null; pool_balance_minor: number }
+type LedgerNote = { wallet_id: string; owner_kind: string; currency: string; balance_minor: number };
+export interface LedgerCheck { ok: boolean; problems: Record<string, string[]>; currency_totals: Record<string, number>; notes: Record<string, LedgerNote[]> }
+export interface PaymentWebhook { id: string; provider: string; kind: string; raw_type: string; checkout_id: string | null; amount_minor: number | null; currency: string | null; status: string; attempts: number; last_error: string | null; received_at: string; detail?: string }
 export interface StaffJournal { id: string; name: string; field: string; issn: string; status: string; activation_problems: string[]; board: { user_id: string; role: string }[] }
 export interface VerdictModels { models: { id: string; label: string; vendor: string; zero_retention: boolean; active: boolean }[]; fields: { field: string; active_questions: number }[] }
 export interface ReportedSurvey { id: string; title: string; description: string; status: string; reports: number; questions: unknown[]; sponsored: boolean }
@@ -40,6 +43,10 @@ export const staffQueues = {
   reviewProam: (id: string, accept: boolean, note: string) => http.post<unknown>(`/proam/review-queue/${e(id)}`, { accept, note }),
   webhooks: (status: "dead" | "held") => http.get<PaymentWebhook[]>("/payments/admin/webhooks", { status }),
   retryWebhook: (id: string) => http.post<PaymentWebhook>(`/payments/admin/webhooks/${e(id)}/retry`),
+  resolveWebhook: (id: string, action: "credit_reported" | "dismiss", note: string) => http.post<PaymentWebhook>(`/payments/admin/webhooks/${e(id)}/resolve`, { action, note }),
+  poolRequests: () => http.get<PoolRequest[]>("/payments/admin/pool-requests"),
+  decidePool: (id: string, approve: boolean, note: string) => http.post<unknown>(`/payments/admin/pool-requests/${e(id)}/decide`, { approve, note }),
+  ledgerCheck: () => http.get<LedgerCheck>("/payments/admin/ledger-check"),
   journals: () => http.get<StaffJournal[]>("/publishing/admin/journals"),
   createJournal: (name: string, field: string) => http.post<StaffJournal>("/publishing/journals", { name, field }),
   addBoard: (id: string, user_id: string, role: string) => http.post<StaffJournal>(`/publishing/journals/${e(id)}/board`, { user_id, role }),

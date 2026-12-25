@@ -21,7 +21,6 @@ function seeds(): Record<string, unknown> {
     "/agents/personal": { name: "Ada's agent", label: "AI", status: "active" },
     "/agents/usage": { tokens_today: 1200, daily_tokens: 50000 },
     "/bots/directory": [{ id: "bot_arxiv", name: "arXiv digest", handle: "arxiv-digest", kind: "builtin", commands: ["/arxiv"], status: "active" }],
-    "/payments/me/wallet": { balance_minor: 0, currency: "USD", mode: "sandbox" },
     "/workspaces/catalog": { provider: "fake", automatic: true, regions: [{ id: "ams", city: "Amsterdam", country: "NL" }, { id: "fra", city: "Frankfurt", country: "DE" }],
       plans: [{ id: "small-1c-2g", vcpus: 1 }, { id: "medium-2c-4g", vcpus: 2 }], templates: [{ id: "notebooks", label: "Notebooks (JupyterHub)" }, { id: "files", label: "Files (Nextcloud)" }],
       upload_rules: ["malware_scan", "strip_metadata", "redact_personal_data"] },

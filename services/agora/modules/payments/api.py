@@ -13,7 +13,7 @@ from . import checkout as _checkout
 from . import ledger
 from .killswitch import require_payments_open
 from .ledger import IdempotencyConflict  # noqa: F401  (re-exported for callers)
-from .models import Checkout, ContributionRequest, Wallet
+from .models import Checkout, ContributionRequest, SplitPlan, Wallet
 
 
 def _process_webhook_inbox(db: Session, now: datetime | None = None) -> dict:
@@ -89,7 +89,13 @@ def transfer_between_wallets(db: Session, from_wallet_id: str, to_wallet_id: str
     """Move recorded funds between wallets (e.g. escrow or sponsor pool). False if insufficient.
     Same idempotency rules as charge_wallet. HTTP 503 while the "payments" kill switch is on."""
     require_payments_open(db)
-    return ledger.transfer(db, from_wallet_id, to_wallet_id, amount_minor, memo, idempotency_key, operation=operation)
+    ok = ledger.transfer(db, from_wallet_id, to_wallet_id, amount_minor, memo, idempotency_key, operation=operation)
+    if ok:
+        from .service import check_wallet
+
+        check_wallet(db, from_wallet_id)
+        check_wallet(db, to_wallet_id)
+    return ok
 
 
 def create_checkout(db: Session, wallet_id: str, payer_user_id: str, amount_minor: int, method: str = "card") -> dict:
@@ -106,16 +112,37 @@ def set_low_balance(db: Session, wallet_id: str, threshold_minor: int, grace_day
 
 
 def export_user_data(db: Session, user_id: str) -> dict:
-    """Everything payments holds about a user (GDPR export)."""
+    """Everything payments holds about a user (GDPR export): complete, never cut off at a page size."""
+    from .statement import page, topup_dict
+
+    def entries(wallet_id: str) -> list[dict]:
+        out, cursor = [], None
+        while True:
+            p = page(db, wallet_id, cursor=cursor, limit=200)
+            out += p["entries"]
+            cursor = p["next_cursor"]
+            if cursor is None:
+                return out
+
     wallets = db.execute(select(Wallet).where(Wallet.owner_kind == "user", Wallet.owner_id == user_id)).scalars().all()
-    checkouts = db.execute(select(Checkout).where(Checkout.payer_user_id == user_id)).scalars().all()
+    checkouts = db.execute(select(Checkout).where(Checkout.payer_user_id == user_id)
+                           .order_by(Checkout.created_at)).scalars().all()
     contribs = db.execute(select(ContributionRequest).where(
         or_(ContributionRequest.user_id == user_id, ContributionRequest.paid_by == user_id))).scalars().all()
+    plans = db.execute(select(SplitPlan).where(SplitPlan.created_by == user_id)).scalars().all()
     return {
-        "wallets": [{**ledger.wallet_dict(db, w), "ledger": ledger.history(db, w.id, limit=500)} for w in wallets],
-        "checkouts": [{k: v for k, v in _checkout.checkout_dict(c).items() if k != "url"}
-                      | {"created_at": c.created_at.isoformat()} for c in checkouts],
+        "wallets": [{**ledger.wallet_dict(db, w), "ledger": entries(w.id)} for w in wallets],
+        "checkouts": [{k: v for k, v in topup_dict(c, user_id, False).items() if k != "url"} for c in checkouts],
         "contributions": [{"id": r.id, "group_id": r.group_id, "period": r.period, "amount_minor": r.amount_minor,
                            "status": r.status, "for_user": r.user_id == user_id, "paid_by_me": r.paid_by == user_id}
                           for r in contribs],
+        "plans_created": [{"id": p.id, "group_id": p.group_id, "name": p.name, "mode": p.mode,
+                           "monthly_amount_minor": p.monthly_amount_minor} for p in plans],
     }
+
+
+def delete_user_data(db: Session, user_id: str) -> None:
+    """user.deleted: financial records are kept (who paid what, by id only); open shares are cancelled."""
+    from .lifecycle import account_deleted
+
+    account_deleted(db, user_id)

@@ -27,8 +27,8 @@ describe("FeatureScreen", () => {
     expect(await screen.findByText("Need a crystallographer")).toBeInTheDocument();
   });
   it("asks for a group on group-scoped features and shows legal notices", async () => {
-    render(<FeatureScreen feature={featureBySlug("payments")!} />);
-    expect(screen.getByText(/Sandbox payments/)).toBeInTheDocument();
+    render(<FeatureScreen feature={featureBySlug("governance")!} />);
+    expect(screen.getByText(/not legal advice/)).toBeInTheDocument();
     expect((await screen.findAllByText("Choose a group first.")).length).toBeGreaterThan(0);
   });
 });

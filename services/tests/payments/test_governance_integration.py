@@ -1,7 +1,7 @@
 import pytest
 
 from agora.core import groups
-from agora.modules.payments import router as prouter
+from agora.modules.payments import plan_routes as prouter
 from agora.modules.payments.handlers import GOV_ACTION
 from tests.conftest import auth
 

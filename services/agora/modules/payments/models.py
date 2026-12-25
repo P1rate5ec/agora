@@ -44,7 +44,7 @@ class LedgerTransaction(Base, IdMixin):
 
     idempotency_key: Mapped[str] = mapped_column(String(200), index=True)
     scope: Mapped[str] = mapped_column(String(96), default="")
-    kind: Mapped[str] = mapped_column(String(16))  # credit | charge | transfer | refund
+    kind: Mapped[str] = mapped_column(String(16))  # credit | charge | transfer | refund | chargeback
     memo: Mapped[str] = mapped_column(String(500), default="")
     source: Mapped[str] = mapped_column(String(32), default="manual")
     currency: Mapped[str] = mapped_column(String(8), default="USD")
@@ -79,7 +79,8 @@ class SplitPlan(Base, IdMixin, TimestampMixin):
     monthly_amount_minor: Mapped[int] = mapped_column(BigInteger)
     payer_user_id: Mapped[str | None] = mapped_column(String(64), nullable=True)  # mode=single
     shares_bps: Mapped[dict] = mapped_column(JSONType, default=dict)  # mode=custom: {user_id: bps}, sum 10000
-    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)  # False: paused (cancelled_at empty) or cancelled
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by: Mapped[str] = mapped_column(String(64))
 
 
@@ -93,10 +94,17 @@ class ContributionRequest(Base, IdMixin, TimestampMixin):
     period: Mapped[str] = mapped_column(String(7))  # YYYY-MM
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     amount_minor: Mapped[int] = mapped_column(BigInteger)
-    status: Mapped[str] = mapped_column(String(16), default="open")  # open | paid | waived
+    status: Mapped[str] = mapped_column(String(16), default="open")  # open | paid | waived | cancelled
     paid_by: Mapped[str | None] = mapped_column(String(64), nullable=True)  # user id, or "pool"
     paid_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     reminders_sent: Mapped[int] = mapped_column(Integer, default=0)
+    last_reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # what settled the share: "checkout:<id>" | "wallet:<id>" | "pool". A refund or chargeback of exactly that checkout
+    # opens the share again.
+    paid_via: Mapped[str] = mapped_column(String(80), default="", server_default="")
+    # a group admin asked the pay-it-forward pool to cover this share (Agora staff decide)
+    pool_requested_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    pool_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class Checkout(Base, IdMixin, TimestampMixin):
@@ -116,6 +124,11 @@ class Checkout(Base, IdMixin, TimestampMixin):
     # cumulative amount the provider has refunded so far (debited from the wallet); status stays "paid" until it
     # reaches amount_minor
     refunded_minor: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    # the provider's payment id (Stripe PaymentIntent), learned from the "paid" event: refund and dispute events name it
+    payment_ref: Mapped[str] = mapped_column(String(200), default="", server_default="", index=True)
+    # money the card network has taken back in a chargeback (debited from the wallet, returned if the dispute is won)
+    disputed_minor: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    dispute_state: Mapped[str] = mapped_column(String(16), default="", server_default="")  # "" | open | won | lost
     contribution_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # when reconcile.py last took this checkout up (NULL: never); the job serves the longest-waiting first
     reconciled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -136,10 +149,13 @@ class WebhookInbox(Base, IdMixin):
 
     provider: Mapped[str] = mapped_column(String(16))
     event_id: Mapped[str] = mapped_column(String(200))
-    kind: Mapped[str] = mapped_column(String(16))  # paid | expired | refunded | ignored
+    # paid | expired | refunded | dispute_open | dispute_debit | dispute_credit | dispute_closed | ignored
+    kind: Mapped[str] = mapped_column(String(16))
     raw_type: Mapped[str] = mapped_column(String(64), default="")
     checkout_id: Mapped[str] = mapped_column(String(64), default="", index=True)
     provider_ref: Mapped[str] = mapped_column(String(200), default="", index=True)
+    payment_ref: Mapped[str] = mapped_column(String(200), default="", server_default="")
+    detail: Mapped[str] = mapped_column(String(128), default="", server_default="")  # "<dispute id>:<status>", ...
     amount_minor: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     currency: Mapped[str] = mapped_column(String(8), default="")
     status: Mapped[str] = mapped_column(String(16), default="pending", index=True)

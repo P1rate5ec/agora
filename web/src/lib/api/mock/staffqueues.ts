@@ -26,7 +26,8 @@ const seed = () => {
     proam: [{ id: "pa_1", requester_id: "u_sofia", title: "Record frog calls at night", kind: "observation", specs: "Ten minutes per evening near a pond.", region: "Ontario", required_equipment: ["phone"], safety_notes: "Stay on the path.", review_reasons: ["night_work"] }] as Obj[],
     surveys: [{ id: "sv_r1", title: "Lab habits", description: "", status: "paused", reports: 5, questions: [{}, {}], sponsored: false }] as Obj[],
     skills: [{ version_id: "sk_1", name: "Plot checker", version: "1.2.0", description: "Checks axis labels.", installs: 14, status: "active" }] as Obj[],
-    hooks: [{ id: "wh_1", provider: "stripe", kind: "topup", raw_type: "checkout.session.completed", checkout_id: "co_1", amount_minor: 2500, currency: "cad", status: "dead", attempts: 5, last_error: "no matching payment", received_at: ago(4) }] as Obj[],
+    hooks: [{ id: "wh_1", provider: "stripe", kind: "topup", raw_type: "checkout.session.completed", checkout_id: "co_1", amount_minor: 2500, currency: "cad", status: "dead", attempts: 5, last_error: "no matching payment", received_at: ago(4) },
+      { id: "wh_2", provider: "btcpay", kind: "paid", raw_type: "InvoiceSettled", checkout_id: "co_2", amount_minor: 1800, currency: "usd", detail: "", status: "held", attempts: 1, last_error: "amount_mismatch", received_at: ago(7) }] as Obj[],
     tasks: [{ id: "ot_1", workspace_id: "ws_1", action: "create", details: { region: "yto", plan: "small" } }] as Obj[],
     labs: [{ id: "lab_1", name: "Biology lab", field: "Cell biology", capacity: 3, staff: [] }] as Obj[],
     journals: [{ id: "jo_1", name: "Agora Letters", field: "Ecology", issn: "pending", status: "setup", activation_problems: ["needs an editor in chief"], board: [] }] as Obj[],
@@ -59,7 +60,7 @@ const LISTS: Record<string, { key: Key; keep?: (x: Obj, q: Obj) => boolean; wrap
 const CLOSES: [RegExp, Key, string][] = [
   [/^\/favorloops\/review\/([^/]+)$/, "favors", "id"], [/^\/proam\/review-queue\/([^/]+)$/, "proam", "id"], [/^\/surveys\/([^/]+)\/moderate$/, "surveys", "id"],
   [/^\/frontdesk\/desks\/[^/]+\/questions\/([^/]+)\/hide$/, "deskQ", "id"], [/^\/signedskills\/versions\/([^/]+)\/revoke$/, "skills", "version_id"],
-  [/^\/payments\/admin\/webhooks\/([^/]+)\/retry$/, "hooks", "id"], [/^\/workspaces\/admin\/operator-tasks\/([^/]+)\/complete$/, "tasks", "id"],
+  [/^\/payments\/admin\/webhooks\/([^/]+)\/(?:retry|resolve)$/, "hooks", "id"], [/^\/workspaces\/admin\/operator-tasks\/([^/]+)\/complete$/, "tasks", "id"],
   [/^\/escrow\/deals\/([^/]+)\/funding-review$/, "held", "deal_id"], [/^\/escrow\/disputes\/([^/]+)\/(?:resolve|apply-split)$/, "disputes", "dispute_id"],
   [/^\/escrow\/deals\/[^/]+\/milestones\/([^/]+)\/retry-payout$/, "payouts", "milestone_id"],
 ];

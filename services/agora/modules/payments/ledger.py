@@ -33,6 +33,7 @@ Line = tuple[str, str | None, int]  # (account, wallet_id, signed amount)
 
 OWNER_KINDS = {"group", "user", "pool"}
 POOL_OWNER_ID = "pay_it_forward"
+MAX_AMOUNT_MINOR = 10**14  # far above any real posting; keeps every sum inside a 64-bit column
 
 
 class IdempotencyConflict(Conflict, ValueError):
@@ -63,6 +64,8 @@ def _check_amount(amount_minor: int) -> int:
         raise BadRequest("amount_minor must be an integer number of minor units")
     if amount_minor <= 0:
         raise BadRequest("amount_minor must be positive")
+    if amount_minor > MAX_AMOUNT_MINOR:
+        raise BadRequest("amount_minor is too large")
     return amount_minor
 
 
@@ -86,7 +89,9 @@ def get_wallet(db: Session, wallet_id: str) -> Wallet:
 def get_or_create(db: Session, owner_kind: str, owner_id: str, currency: str = "USD", custodian: str | None = None) -> Wallet:
     if owner_kind not in OWNER_KINDS:
         raise BadRequest("owner_kind must be group, user or pool")
-    currency = currency.upper()
+    currency = str(currency or "").strip().upper()
+    if not (3 <= len(currency) <= 5 and currency.isascii() and currency.isalnum()):
+        raise BadRequest("currency must be a 3 to 5 letter code")
     stmt = select(Wallet).where(Wallet.owner_kind == owner_kind, Wallet.owner_id == owner_id, Wallet.currency == currency)
     w = db.execute(stmt).scalar_one_or_none()
     if w is not None:
@@ -253,18 +258,19 @@ def charge(db: Session, wallet_id: str, amount_minor: int, memo: str, idempotenc
 
 
 def refund_debit(db: Session, wallet_id: str, amount_minor: int, memo: str, idempotency_key: str, source: str,
-                 operation: str | None = None) -> bool:
-    """Record money the custodian already returned to the payer. Allowed to go negative: it reflects reality.
+                 operation: str | None = None, kind: str = "refund") -> bool:
+    """Record money the custodian already returned to the payer (`kind` "refund"), or that the card network took back
+    ("chargeback"). Allowed to go negative: it reflects reality.
     True if posted now, False if this exact request was already applied."""
     amount = _check_amount(amount_minor)
     key, operation = _check_key(idempotency_key), _check_op(operation)
     w = _lock(db, wallet_id)
-    scope = _scope("refund", w.id)
+    scope = _scope(kind, w.id)
     lines: list[Line] = [(wallet_account(w.id), w.id, -amount), (f"external:{source}", None, amount)]
-    fp = _request_fp("refund", w.currency, amount, memo, lines, operation)
-    if _prior(db, scope, key, "refund", operation, fp) is not None:
+    fp = _request_fp(kind, w.currency, amount, memo, lines, operation)
+    if _prior(db, scope, key, kind, operation, fp) is not None:
         return False
-    return not _post(db, scope, key, "refund", amount, w.currency, memo, source, lines, operation, fp).replayed
+    return not _post(db, scope, key, kind, amount, w.currency, memo, source, lines, operation, fp).replayed
 
 
 def transfer_result(db: Session, from_wallet_id: str, to_wallet_id: str, amount_minor: int, memo: str,
@@ -295,6 +301,18 @@ def transfer(db: Session, from_wallet_id: str, to_wallet_id: str, amount_minor: 
              operation: str | None = None) -> bool:
     """transfer_result as a bool (sponsor pools): True if moved now or already moved by this request."""
     return transfer_result(db, from_wallet_id, to_wallet_id, amount_minor, memo, idempotency_key, operation).ok
+
+
+def posted(db: Session, kind: str, operation: str) -> LedgerTransaction | None:
+    """The one transaction an owning operation has of this kind, if any."""
+    return db.execute(select(LedgerTransaction).where(LedgerTransaction.kind == kind,
+                                                      LedgerTransaction.operation == operation)).scalar_one_or_none()
+
+
+def lock_wallets(db: Session, *wallet_ids: str) -> None:
+    """Take the write locks of several wallets in the ledger's own stable order (before other work that needs both)."""
+    for wid in sorted(set(wallet_ids)):
+        _lock(db, wid)
 
 
 def history(db: Session, wallet_id: str, limit: int = 100) -> list[dict]:

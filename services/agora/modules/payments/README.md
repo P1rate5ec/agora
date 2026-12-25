@@ -44,27 +44,64 @@ create_checkout(db, wallet_id, payer_user_id, amount_minor, method="card"|"crypt
 set_low_balance(db, wallet_id, threshold_minor, grace_days=7) -> None
 export_user_data(db, user_id) -> dict
 ```
+`delete_user_data(db, user_id)` ends what is still asked of a deleted person; payment records stay (they are the accounts), links to payment pages go.
 `create_checkout` only returns a hosted URL; the wallet is credited when the provider's signed webhook
 reports payment (idempotency key `checkout:<id>`). Callers must check membership themselves.
 The pay-it-forward pool is `get_or_create_wallet(db, "pool", "pay_it_forward")`.
 
 ## Routes (under `/v1/payments`)
-| Method | Path | Who |
+"Adult" = `require_adult_human`: an 18+ person, never an AI agent. Someone who may not see a wallet, plan, share or
+checkout gets 404, the same as for an id that does not exist.
+| Method | Path | What, and who |
 |---|---|---|
-| GET | `/groups/{group_id}/wallet` | group members |
-| GET | `/me/wallet` | self |
-| GET | `/pool` | any signed-in user (balance only) |
-| GET | `/wallets/{wallet_id}/ledger` | owning group's members / owner; pool: admins |
-| POST | `/wallets/{wallet_id}/checkout` `{amount_minor, method}` | humans only; group members (group wallet), self, anyone (pool) |
-| GET/POST | `/groups/{group_id}/plans` | GET members; POST group admin (or governance proposal) |
-| PATCH/DELETE | `/plans/{plan_id}` | group admin (or governance proposal) |
-| GET | `/groups/{group_id}/contributions?period=YYYY-MM` | group members |
-| POST | `/groups/{group_id}/contributions/open` | group admin; opens this month's requests |
-| POST | `/contributions/{id}/checkout` `{method}` | humans; the member or any group member as sponsor |
-| POST | `/contributions/{id}/cover-from-pool` | group admin, humans only |
-| POST | `/webhooks/{fake|stripe|btcpay}` | provider (signature verified over raw body) |
-| GET | `/admin/webhooks?status=dead|held|pending|processed|ignored` | admins: the webhook inbox (dead letters by default) |
-| POST | `/admin/webhooks/{id}/retry` | admins: retry a dead-lettered or held webhook after fixing its cause |
+| GET | `/config` | mode (`simulated`, `test`, `live`, `unavailable`) with the words to show, `paused`, methods, currencies, limits |
+| GET | `/me/wallet`, `/groups/{id}/wallet` `?currency=` | one wallet (made on first look): self / group members |
+| GET | `/me/wallets`, `/groups/{id}/wallets` | every currency; the group answer adds `can_manage`, `changes_need_vote`, `archived` |
+| GET | `/pool` | the pay-it-forward pool's balance: anyone signed in |
+| GET | `/wallets/{id}/ledger` | latest entries (kept for older clients) |
+| GET | `/wallets/{id}/statement` `?kind&direction&since&until&cursor&limit` | newest first, each entry with the balance after it; totals of the filter; `next_cursor` |
+| GET | `/wallets/{id}/statement.csv` | the same filters, oldest first, UTC, cells safe to open in a spreadsheet |
+| GET | `/wallets/{id}/topups` | top-ups and their state (below); on the pool only one's own gifts |
+| PUT | `/wallets/{id}/low-balance` `{threshold_minor, grace_days}` | adult owner or group admin; 0 turns it off |
+| POST | `/wallets/{id}/checkout` `{amount_minor, method}` | adult; own wallet, a wallet of one's group, or the pool |
+| GET | `/checkouts/{id}` | the payer: one checkout |
+| POST | `/checkouts/{id}/check`, `/checkouts/{id}/cancel` | the payer: ask the partner now (at most every 20 s) / close an unpaid page |
+| POST | `/checkouts/{id}/simulate` `{outcome}` | dev/test only, stand-in provider only: the practice payment page |
+| GET/POST | `/groups/{id}/plans` | members / adult group admin (or a proposal) |
+| POST | `/groups/{id}/plans/preview` | members: exactly what each person would pay; stores nothing |
+| PATCH/DELETE | `/plans/{id}` | adult group admin (or a proposal): change, pause (`active: false`), resume / cancel for good |
+| GET | `/groups/{id}/contributions` `?period=YYYY-MM` | members: who has paid |
+| GET | `/me/contributions` | my open shares in every group |
+| POST | `/groups/{id}/contributions/open` | adult group admin: ask for this month's shares now (once per plan and month) |
+| POST | `/contributions/{id}/checkout` `{method}` | adult: the member, or any member as sponsor; pressing twice reuses the open page |
+| POST | `/contributions/{id}/pay-from-wallet` | adult: pay it from one's own wallet |
+| POST | `/contributions/{id}/waive` | adult group admin |
+| POST | `/contributions/{id}/cover-from-pool` | adult group admin: 202, only ASKS the pool; staff decide |
+| POST | `/webhooks/{fake,stripe,btcpay}` | provider (signature verified over the raw body) |
+| GET | `/admin/webhooks` `?status=` | admin: the webhook inbox (dead letters by default) |
+| POST | `/admin/webhooks/{id}/retry`, `/admin/webhooks/{id}/resolve` `{action, note}` | admin: read it again / `credit_reported` (a payment of a different amount) or `dismiss` |
+| GET, POST | `/admin/pool-requests`, `/admin/pool-requests/{contribution_id}/decide` `{approve, note}` | admin who is not in that group |
+| GET | `/admin/ledger-check` | admin: does every posting balance, does every top-up match the ledger |
+
+Staff routes are for people who are admins, and each look and decision goes to the staff audit log.
+
+**Who sees a wallet (`access.py`):** its owner; a group's members; a deal's pool wallet (`escrow_deal:<id>`) only that
+deal's parties (asked through `escrow.api.deal_card`); every other pool wallet only admins who are people, logged.
+
+**Top-up states:** `waiting`, `paid`, `not_completed`, `refunded`, `partly_refunded`, `disputed`, `under_review` (held for
+staff). Who paid is shown to the payer, and for shares of a plan; any other group top-up is "a member".
+
+**Files:** `router.py` (wallets, checkouts, webhooks), `plan_routes.py`, `staff_routes.py`, `schemas.py`, `access.py`;
+`ledger.py` (postings), `statement.py`, `integrity.py`; `checkout.py`, `returns.py` (refunds, chargebacks), `inbox.py`,
+`reconcile.py`, `staffwork.py`; `plans.py` (who pays what), `splits.py` (monthly shares), `lifecycle.py`; `currencies.py`.
+
+### Chargebacks and refunds (`returns.py`)
+A dispute debits the wallet when the partner takes the money (`chargeback`) and credits it when a dispute is won. Refunds
+and chargebacks together never take more than the top-up. The money may already be spent, so a wallet CAN go below zero
+this way (never by spending); nothing can be paid from it until it is topped up. A share paid with that money opens again.
+Stripe must send: `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+`checkout.session.async_payment_failed`, `checkout.session.expired`, `charge.refunded`, `charge.dispute.created`,
+`charge.dispute.funds_withdrawn`, `charge.dispute.funds_reinstated`, `charge.dispute.closed`.
 
 ### Webhook inbox (Kimi audit C5, `inbox.py`)
 A verified webhook is written to `payments_webhook_inbox` (unique per provider + event id) and COMMITTED before it
@@ -107,7 +144,7 @@ currency that differs is `held` for staff. A provider error affects only that ch
 test secret: an unguessable per-process secret replaces it (unless `AGORA_PAYMENTS_FAKE_WEBHOOK_SECRET` is set to
 a private value of 32+ characters), so a "paid" event for it cannot be forged.
 
-Checkout/pay routes use `require_human`. Plan changes go to a governance vote when the group's charter
+Plan changes go to a governance vote when the group's charter
 money rule (`governance.api.charter_rules(db, group_id)["money"]`) mentions a vote/agreement/consent: the route
 calls `governance.api.propose(db, group_id, user_id, "payments_split_plan", payload, title)` and returns
 202 `{"status":"proposed","proposal_id"}`. `handlers.py` registers the `payments_split_plan` action with
@@ -119,13 +156,26 @@ default plan changes are voted on.
 Published: `payments.wallet_low`, `payments.wallet_grace_expired` (both `{wallet_id, owner_kind, owner_id}`,
 each once per low episode), `payments.topup_paid` `{wallet_id, checkout_id, amount_minor, payer_user_id}`,
 plus `notify` reminders (`payments.contribution_due`, `payments.wallet_low`, `payments.share_sponsored`).
-Consumed: none via events; governance calls our registered `payments_split_plan` action handler.
+Also published: `payments.pool_requested` `{contribution_id, group_id}`. Notices also cover refunds, disputes, waived shares,
+the pool's answer and a plan that lost a payer.
+Consumed: `group.member_left` (open shares are no longer asked for, admins hear when a plan is not covered),
+`group.archived` (plans pause, open shares end), `user.deleted`. Governance calls our `payments_split_plan` action.
 
 ## Splits
-`single` (one payer), `equal` (all human members), `custom` (`shares_bps` summing to 10000). Largest-remainder
-rounding: shares always sum to the exact monthly amount; ties go to the lower user id.
-`service.run_daily(db)` (call from a worker once a day; no core scheduler yet) checks low balances, opens the
-month's contribution requests and sends up to 3 reminders per request.
+`single` (one payer), `equal` (all human members), `custom` (`shares_bps` summing to 10000). Largest-remainder rounding:
+shares always sum to the exact monthly amount; ties go to the lower user id. AI agents never pay.
+- A plan opens once per month. Someone who joins pays from the next month; terms changed now count from the next month.
+- When someone leaves a `custom` or `single` plan nobody else pays more: the plan reports `uncovered_minor` until it is changed.
+- At most 3 reminders per share, 5 days apart; none for paused, cancelled or archived. Nobody is charged automatically.
+- Pausing never needs a valid split, so a plan whose payer left can always be stopped. At most 20 plans per group.
+
+## Jobs
+Every minute `payments.process_webhook_inbox`; every 10 minutes `payments.reconcile_checkouts`; daily
+`service.run_daily` (low balances, monthly shares, reminders, then the ledger check, which logs an error with ids and counts only).
+
+## Kill switch and limits
+While payments are paused no checkout, top-up or spend starts; reading works and verified webhooks are still applied. A top-up
+is at least about half a dollar (`currencies.min_topup`) and at most `MAX_TOPUP_MINOR`; 20 open checkouts per person and hour.
 
 ## Providers (`providers/`)
 `PaymentProvider` protocol: `create_checkout`, `parse_webhook` (verify + normalise), `refund`, `payout`.
@@ -133,6 +183,7 @@ month's contribution requests and sends up to 3 reminders per request.
 - `StripeProvider`: Checkout Sessions, `Stripe-Signature` verification (tested with a test secret), refunds,
   Connect transfers for payouts. Uses httpx; never called in tests.
 - `BTCPayProvider`: Greenfield API invoices, `BTCPay-Sig` HMAC verification (tested), refunds, payouts.
+`AGORA_PAYMENTS_BTCPAY_TEST_MODE=true` says that the store runs on a test network: every money screen then says so.
 Enabled only by `AGORA_PAYMENTS_CARD_PROVIDER=stripe` / `AGORA_PAYMENTS_CRYPTO_PROVIDER=btcpay` plus keys.
 **Run live (phase 1C, `scripts/live_money.sh`, no real money or accounts):**
 - `BTCPayProvider` against a real BTCPay Server 2.4.7 + NBXplorer on a regtest Bitcoin Core node with a

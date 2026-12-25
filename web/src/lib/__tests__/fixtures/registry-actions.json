@@ -415,40 +415,6 @@
   }
  },
  {
-  "name": "payments / Split plans / Delete",
-  "section": "payments / Split plans",
-  "list": "/payments/groups/$group/plans",
-  "itemKey": "plan_id",
-  "method": "DELETE",
-  "path": "/payments/plans/{id}",
-  "create": {
-   "method": "POST",
-   "path": "/payments/groups/$group/plans",
-   "body": {
-    "mode": "equal",
-    "monthly_amount_minor": 1,
-    "currency": "USD"
-   }
-  }
- },
- {
-  "name": "payments / Contributions due / Pay (sandbox checkout)",
-  "section": "payments / Contributions due",
-  "list": "/payments/groups/$group/contributions",
-  "itemKey": "contribution_id",
-  "method": "POST",
-  "path": "/payments/contributions/{id}/checkout",
-  "body": {
-   "method": "card"
-  },
-  "showIf": {
-   "key": "status",
-   "values": [
-    "open"
-   ]
-  }
- },
- {
   "name": "workspaces / This group's workspaces / Resume",
   "section": "workspaces / This group's workspaces",
   "list": "/workspaces/groups/$group",
