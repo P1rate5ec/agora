@@ -30,7 +30,7 @@ class ScoresPart extends StatelessWidget {
             label: Text('$n', semanticsLabel: '${capital(k)}: $n of 5'), selected: v[k] == n,
             onSelected: (_) => set(() => v[k] = n))]),
         ]),
-        WordsField(label: 'Note for the originator (optional)', max: 1000, lines: 2, initial: note,
+        WordsField(label: 'Your note (optional)', max: 1000, lines: 2, initial: note,
           onChanged: (t) => note = t, help: 'They read it without your name.'),
       ], run: () => api.score(i.id, novelty: v['novelty']!, specificity: v['specificity']!,
         feasibility: v['feasibility']!, note: note.trim()));

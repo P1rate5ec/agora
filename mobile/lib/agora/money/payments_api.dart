@@ -1,7 +1,7 @@
 /// Wallets, statements, split plans and shares (`services/agora/modules/payments`: router.py, plan_routes.py).
 ///
 /// Only what a phone may do: nothing here starts, funds or completes a payment. Top-ups and paying a share are done on
-/// the Agora website (store rules), so those routes are left out on purpose; see test/agora/money/no_buying_test.dart.
+/// the Agora website (store rules), so those routes are left out on purpose; see test/agora/money/every_screen_test.dart.
 library;
 
 import '../api/json_http.dart';

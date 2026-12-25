@@ -159,7 +159,14 @@ Joining a group always waits for the member's tap. Android and iOS open the app 
 - Vault: sharing and share-opening (watermark view) are not on mobile yet; one identity key per user (a new device
   creates a new key and cannot read older entries). Needs external security review.
 - Second Opinion: claiming/answering and paid steps are web-only; Over My Shoulder rating/recording consent not on mobile.
-- Workspaces and payments: view-only notice only (purchases on the web by design).
+- Workspaces: a notice only (opened on the web).
+- `money/`: Wallet (`/v1/payments`), Deals (`/v1/escrow`), Look Then Pay (`/v1/lookthenpay`) and Idea Market
+  (`/v1/ideamarket`). Each screen sits in a `FeatureGate` and shows only while `GET /v1/features` lists its module.
+  Store rules: nothing here starts, funds or completes a payment, and no text about paying is a link; that is said in
+  plain words (`OnTheWebsite`) and guarded by `test/agora/money/every_screen_test.dart`. Also on the web only: writing or
+  changing deal terms, listing or handing over a file, payout accounts, Bitcoin keys and signing. Signatures carry the
+  fingerprint of the text on the screen. Files of a deal stay on the phone (only SHA-256 is sent); a bought file is
+  decrypted and compared on the phone (`lookthenpay_open.dart`, up to 50 MB). `money_links.dart` maps notifications.
 - Onboarding goal/career-stage options are hardcoded; should come from `/profile/taxonomy`.
 - Nested `MaterialApp` (Agora root + `ZulipApp` in Chats): chats are opened through `chat/open_chat.dart`.
 - Launcher icons, splash and store ids are still Zulip's (see `../../UPSTREAM.md`).

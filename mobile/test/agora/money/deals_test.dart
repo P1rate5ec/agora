@@ -132,7 +132,7 @@ void main() {
     check(count(fake, 'POST $_d/propose')).equals(1);
     _then(fake, '/cancel', deal({'state': 'cancelled'}));
     await tapShown(tester, find.text('Cancel the deal'));
-    await _type(tester, 'Reason for the other side (optional)', 'Found someone else');
+    await _type(tester, 'Your reason (optional)', 'Found someone else');
     await _confirm(tester);
     check(fake.lastBody('POST $_d/cancel')).deepEquals({'reason': 'Found someone else'});
     expect(find.text('This deal was cancelled', skipOffstage: false), findsOne);
@@ -151,7 +151,7 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await tester.pumpAndSettle();
-    await _type(tester, 'What you delivered, and where it is', ' In our chat. ');
+    await _type(tester, 'What you delivered', ' In our chat. ');
     await _confirm(tester);
     check(fake.lastBody('POST $_d/milestones/m1/deliver')).deepEquals({'note': 'In our chat.',
       'file_hashes': ['ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad']});
@@ -164,7 +164,7 @@ void main() {
       'delivered_at': when, 'rounds': 3}})]}));
     await tapShown(tester, find.text('Ask for changes'));
     check(_enabled(tester, _yes)).isFalse();
-    await _type(tester, 'What is missing or wrong, compared with the terms', 'The legend');
+    await _type(tester, 'What is missing or wrong', 'The legend');
     await _confirm(tester);
     check(fake.lastBody('POST $_d/milestones/m1/request-changes')).deepEquals({'note': 'The legend'});
     expect(find.text('Ask for changes', skipOffstage: false), findsNothing);

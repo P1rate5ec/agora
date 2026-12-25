@@ -194,7 +194,7 @@ class EndPart extends StatelessWidget {
           onChanged: (v) => set(() { how = v; share = 5000; })),
         if (how == 'split') ShareField(onChanged: (v) => set(() => share = v)),
         SplitSums(deal, bps()),
-        WordsField(label: 'A word to the other side (optional)', max: 1000, lines: 2, onChanged: (v) => note = v),
+        WordsField(label: 'Your message (optional)', max: 1000, lines: 2, onChanged: (v) => note = v),
       ], run: () => part.api.offer(deal.id, bps()!, note.trim()));
   }
 

@@ -26,7 +26,7 @@ class StatementScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => FeatureGate(feature: Feature.payments, title: 'Statement',
     child: DefaultTabController(length: 2, child: Scaffold(
-      appBar: AppBar(title: Text('$name, ${wallet.currency}'), bottom: const TabBar(isScrollable: true, tabs: [
+      appBar: AppBar(title: Text('$name, ${wallet.currency}'), bottom: const TabBar(isScrollable: true, tabAlignment: TabAlignment.start, tabs: [
         Tab(text: 'Movements'), Tab(text: 'Money added')])),
       body: TabBarView(children: [_Movements(wallet), _Topups(wallet)]))));
 }
@@ -82,7 +82,8 @@ class _MovementsState extends State<_Movements> with AutomaticKeepAliveClientMix
           itemBuilder: (_) => [const PopupMenuItem(value: '', child: Text('Every type')),
             for (final k in _kinds.entries) PopupMenuItem(value: k.key, child: Text(k.value))],
           child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
-            child: Text(_kinds[f.kind] ?? 'Every type'))),
+            child: Text.rich(TextSpan(text: _kinds[f.kind] ?? 'Every type', children: const [WidgetSpan(
+              alignment: PlaceholderAlignment.middle, child: Icon(Icons.arrow_drop_down_rounded))])))),
         TextButton(onPressed: _days, child: Text(f.since == null ? 'Any day'
           : '${calendarDay(f.since)} to ${calendarDay(f.until)}')),
         if (!f.isEmpty) TextButton(onPressed: _set, child: const Text('Clear')),

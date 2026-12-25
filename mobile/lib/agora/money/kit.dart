@@ -182,7 +182,7 @@ class OnTheWebsite extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Padding(padding: const EdgeInsetsDirectional.only(end: 8, top: 2), child: AgoraGlyph('outside', size: 18,
+    Padding(padding: const EdgeInsetsDirectional.only(end: 8, top: 2), child: Icon(Icons.language_rounded, size: 18,
       color: Theme.of(context).colorScheme.onSurfaceVariant)),
     Expanded(child: Text(text)),
   ]);

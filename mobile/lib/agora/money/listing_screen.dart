@@ -134,7 +134,7 @@ class _Owner extends StatelessWidget {
       ready: () => title.trim().length >= 3 && (price ?? 0) > 0, body: (_, set) => [
         WordsField(label: 'Title', lines: 1, max: 200, initial: title, onChanged: (v) => set(() => title = v)),
         WordsField(label: 'Description', lines: 4, max: 5000, initial: words, onChanged: (v) => words = v),
-        WordsField(label: 'What a buyer may do with the file', lines: 1, max: 200, initial: licence,
+        WordsField(label: 'Terms of use', lines: 1, max: 200, initial: licence,
           onChanged: (v) => licence = v),
         TextFormField(initialValue: amountInput(l.price, l.currency),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),

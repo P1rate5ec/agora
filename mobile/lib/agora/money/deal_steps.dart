@@ -124,8 +124,8 @@ class _Step extends StatelessWidget {
     return part.ask(context, title: 'Deliver: $_what', yes: 'Mark as delivered',
       done: 'Delivered. The buyer was told.',
       ready: () => needsFile ? files.isNotEmpty : note.trim().isNotEmpty || files.isNotEmpty, body: (_, set) => [
-        WordsField(label: 'What you delivered, and where it is', onChanged: (v) => set(() => note = v),
-          help: 'For example: report and notebook, sent in our chat today.'),
+        WordsField(label: 'What you delivered', onChanged: (v) => set(() => note = v),
+          help: 'Say what it is and where it is. For example: report and notebook, sent in our chat today.'),
         FilePrints(label: needsFile ? 'The agreed file' : 'Files (optional)', value: files,
           onChanged: (v) => set(() => files = v)),
         if (want != null && files.isNotEmpty && !files.any((f) => f.hash == want)) const ProblemText('None of these is '
@@ -140,9 +140,9 @@ class _Step extends StatelessWidget {
     final left = maxRounds - step.rounds;
     return part.ask(context, title: 'What should change?', yes: 'Send back', done: 'Sent back to the seller.',
       ready: () => note.trim().isNotEmpty, body: (_, set) => [
-        WordsField(label: 'What is missing or wrong, compared with the terms', lines: 4,
+        WordsField(label: 'What is missing or wrong', lines: 4,
           onChanged: (v) => set(() => note = v)),
-        Quiet('The step goes back to the seller, who gets at least one more review time to answer. You can do this $left '
+        Quiet('Compare it with the written terms. The step goes back to the seller, who gets at least one more review time to answer. You can do this $left '
           'more ${left == 1 ? 'time' : 'times'}. Nothing is paid meanwhile.'),
       ], run: () => part.api.askForChanges(deal.id, step.id, note.trim()));
   }

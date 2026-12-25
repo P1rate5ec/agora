@@ -129,7 +129,7 @@ class IdeaRow extends StatelessWidget {
       for (final f in i.fields.take(4)) StateTag(f),
       Text(n == 0 ? 'Not scored yet'
         : '${(i.scores.of('overall') ?? 0).toStringAsFixed(1)} of 5 ($n score${n == 1 ? '' : 's'})'),
-    ], footer: own || i.ownerId.isEmpty ? quiet : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    ], footer: own || i.mine || i.ownerId.isEmpty ? quiet : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       NameText(names: names, id: i.ownerId, before: 'From '), quiet]),
       onTap: () async {
         await openScreen(context, IdeaScreen(ideaId: i.id));

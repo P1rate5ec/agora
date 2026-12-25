@@ -112,7 +112,7 @@ class _DealPage extends StatelessWidget {
         Text('Nobody has paid yet, so nobody owes anything. A cancelled deal cannot be opened again.'
           '${part.deal.keysFixed ? ' If coins were already sent to the address, they can be returned on the Agora website.'
             : ''}'),
-        if (!draft) WordsField(label: 'Reason for the other side (optional)', max: 500, lines: 2,
+        if (!draft) WordsField(label: 'Your reason (optional)', max: 500, lines: 2,
           onChanged: (v) => why = v),
       ], run: () => part.api.cancel(part.deal.id, why.trim()));
   }
