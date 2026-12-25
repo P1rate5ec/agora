@@ -7,7 +7,8 @@
 //      then: alembic upgrade head; uvicorn agora.main:app --port 8114
 //   2. in web/: NEXT_PUBLIC_DEV_AUTH=1 NEXT_PUBLIC_API_MOCK=0 NEXT_PUBLIC_API_URL=http://localhost:8114 npx next dev -p 3114
 //   3. with the same AGORA_* variables: NODE_PATH=$(npm root -g) TRUST_LIVE=1 node e2e/trust.live.mjs
-// Env: TRUST_LIVE_WEB, TRUST_LIVE_API, TRUST_LIVE_PY (python), TRUST_LIVE_SHOTS, TRUST_LIVE_ONLY=bv|ot. What the API can
+// Env: TRUST_LIVE_WEB, TRUST_LIVE_API, TRUST_LIVE_PY (python), TRUST_LIVE_SHOTS, TRUST_LIVE_ONLY=bv|ot, TRUST_LIVE_TIMEOUT (ms, for a slow
+// machine). What the API can
 // do (payments on or off, real or practice room) is read from its options, and the walk follows it.
 // Exits with the number of failed steps. Page errors, console errors, 5xx and 4xx no step expected are failures too.
 import { execFileSync } from "node:child_process";
@@ -26,6 +27,7 @@ const WEB = env.TRUST_LIVE_WEB ?? "http://localhost:3114";
 const API = env.TRUST_LIVE_API ?? "http://localhost:8114";
 const PY = env.TRUST_LIVE_PY ?? here("../../services/.venv/bin/python");
 const SHOTS = env.TRUST_LIVE_SHOTS ?? "/tmp/agora-trust-live";
+const TIMEOUT = Number(env.TRUST_LIVE_TIMEOUT ?? 15000);
 const ONLY = env.TRUST_LIVE_ONLY ?? "";
 const RUN = Date.now().toString(36).slice(-5);
 mkdirSync(SHOTS, { recursive: true });
@@ -53,7 +55,7 @@ const members = [];
 async function member(browser, key, who) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
   const page = await context.newPage();
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(TIMEOUT);
   const m = { key, ...who, context, page, allowed: null };
   page.on("pageerror", (e) => problems.push(`[${key}] page error ${e.message}`));
   // Chromium also logs one console line per failed response: those are judged below, by their address.
@@ -672,6 +674,7 @@ console.log(`payments ${bvOptions.paid_available ? "on" : "off"}, room ${otOptio
 const browser = await chromium.launch();
 try {
   if (ONLY !== "ot") await blindValidation(browser, w, bvOptions.paid_available);
+  for (const m of members.splice(0)) await m.context.close();
   if (ONLY !== "bv") await outsideTesters(browser, w, otOptions);
 } catch (e) {
   results.push({ name: "walk", ok: false });
