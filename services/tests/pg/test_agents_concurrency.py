@@ -57,8 +57,9 @@ def test_a_prescreen_runs_after_the_answer_on_the_pool(client, db, make_user):
     assert len(got["turns"]) == 4
 
 
-def test_many_members_at_once_cannot_pass_the_overall_limit():
+def test_many_members_at_once_cannot_pass_the_overall_limit(monkeypatch):
     """24 members, each inside their own allowance, share US$1: reserved in the database before the call, no deadlock."""
+    monkeypatch.setenv("AGORA_LLM_STANDARD_RETENTION_OK", "1")  # the imitation counts as a hosted provider
 
     class Hosted:
         calls = 0
