@@ -1,2 +1,0 @@
-- Imported works from orcid, openalex, arxiv, semanticscholar and github count as a person's public work; works from every other source (zotero, typed crossref DOIs, unknown kinds) are shown to the member who imported them only.
-- Keyword search uses Postgres full text with the `simple` configuration plus `unaccent` and `pg_trgm`; where those extensions cannot be created, search works without accent folding or typo matching.
