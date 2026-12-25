@@ -24,7 +24,7 @@ from agora.fieldlimits import ID
 from agora.modules.account.api import require_member
 from agora.modules.moderation import api as moderation
 
-from . import feedback, jobs, ladder, payment, service, views
+from . import asking, feedback, jobs, ladder, payment, service, views
 from .models import AuditEvent, Candidate, Escalation, Expert
 
 router = APIRouter(prefix="/secondopinion", tags=["secondopinion"])
@@ -114,7 +114,7 @@ def escalate(body: EscalateIn, p: Principal = Depends(require_member), db: Sessi
         if agent is None or not agent.owner_user_id:
             raise BadRequest("agent has no owner")
         requester, agent_id = agent.owner_user_id, p.user_id
-    esc = service.escalate(db, requester, body.question, body.context_kind, body.context_id, agent_id=agent_id,
+    esc = asking.escalate(db, requester, body.question, body.context_kind, body.context_id, agent_id=agent_id,
                            group_id=body.group_id, max_price_minor=body.max_price_minor,
                            deadline_minutes=body.deadline_minutes, confidential=body.confidential,
                            exclude_institutions=body.exclude_institutions)

@@ -19,7 +19,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import feedback, jobs, privacy, service, views
+from . import asking, feedback, jobs, privacy, service, views
 from .models import Escalation
 
 
@@ -32,7 +32,7 @@ def escalate(db: Session, requester_id: str, question: str, context_kind: str, c
     verified outside experts. A price above 0 needs AGORA_FLAG_SECONDOPINION_PAID=1 and escrow on (otherwise 400).
     Raises HTTPException subclasses (400/403/409) on bad input, rate limit or ownership failure.
     """
-    esc = service.escalate(db, requester_id, question, context_kind, context_id, agent_id=agent_id, group_id=group_id,
+    esc = asking.escalate(db, requester_id, question, context_kind, context_id, agent_id=agent_id, group_id=group_id,
                            max_price_minor=max_price_minor, deadline_minutes=deadline_minutes, confidential=confidential)
     return views.status(db, esc)
 

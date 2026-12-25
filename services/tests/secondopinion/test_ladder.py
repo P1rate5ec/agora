@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from agora.core.groups import create_group
 from agora.core.ids import utcnow
 from agora.core.models import EventLog
-from agora.modules.secondopinion import api, service
+from agora.modules.secondopinion import api, asking, service
 from agora.modules.secondopinion.models import Escalation, Expert
 
 Q = "Why does my CRISPR knockout in HEK293 cells show no phenotype after puromycin selection?"
@@ -62,7 +62,7 @@ def test_team_timeout_moves_to_experts_with_evidence_and_conflicts(db, make_user
     _expert(db, ex1)
     _expert(db, ex2, institution="Rival U")
     _expert(db, ex3, price=5000)  # paid answers are off: a stored price is ignored, they answer free
-    esc = service.escalate(db, alice.id, Q, "agent", None, exclude_institutions=["rival u"])
+    esc = asking.escalate(db, alice.id, Q, "agent", None, exclude_institutions=["rival u"])
     assert esc.state == "team"
     service.advance(db, esc, utcnow() + timedelta(minutes=31))
     assert esc.state == "experts"
