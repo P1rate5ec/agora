@@ -17,6 +17,8 @@ export interface PaymentWebhook { id: string; provider: string; kind: string; ra
 export interface StaffJournal { id: string; name: string; field: string; issn: string; status: string; activation_problems: string[]; board: { user_id: string; role: string }[] }
 export interface VerdictModels { models: { id: string; label: string; vendor: string; zero_retention: boolean; active: boolean }[]; fields: { field: string; active_questions: number }[] }
 export interface ReportedSurvey { id: string; title: string; description: string; status: string; reports: number; questions: unknown[]; sponsored: boolean }
+export interface ReportedTickle { target: "tickle" | "proposal" | "canon" | "evidence"; target_id: string; reports: number; reason: string; text: string; visibility: "public" | "private"; author_id: string; created_at: string }
+export interface ReportedRecord { id: string; topic: string; reports: number; words: string[] }
 export interface SkillVersion { version_id: string; name: string; version: string; description: string; installs: number; status: string }
 export interface OperatorTask { id: string; workspace_id: string; action: string; details: Record<string, unknown> }
 export interface FtLab { id: string; name: string; field: string; capacity: number; staff: { user_id: string; title: string }[] }
@@ -28,7 +30,12 @@ export const staffQueues = {
   orgs: (show: "unverified" | "suspended" | "all") => http.get<StaffOrg[]>("/business/admin/orgs", { show }),
   setOrg: (slug: string, change: { verified?: boolean; status?: "active" | "suspended" }, reason: string) => http.post<unknown>(`/business/admin/orgs/${e(slug)}/status`, { ...change, reason }),
   planRequests: () => http.get<PlanRequest[]>("/business/admin/plan-requests"),
-  setPlan: (slug: string, plan: string, reason: string) => http.post<unknown>(`/business/admin/orgs/${e(slug)}/plan`, { plan, reason }),
+  setPlan: (slug: string, plan: string, cycle: string, reason: string) => http.post<unknown>(`/business/admin/orgs/${e(slug)}/plan`, { plan, cycle, reason }),
+  rejectPlan: (requestId: string, reason: string) => http.post<unknown>(`/business/admin/plan-requests/${e(requestId)}/reject`, { reason }),
+  reportedTickles: () => http.get<ReportedTickle[]>("/tickles/moderation/queue"),
+  moderateTickle: (target: string, target_id: string, action: "keep" | "remove", reason: string) => http.post<unknown>(`/tickles/moderation/${action}`, { target, target_id, reason }),
+  reportedRecords: () => http.get<ReportedRecord[]>("/settleit/moderation/reported"),
+  moderateRecord: (id: string, action: "keep" | "take_down", reason: string) => http.post<unknown>(`/settleit/moderation/${e(id)}`, { action, reason }),
   favors: () => http.get<FavorItem[]>("/favorloops/review"),
   reviewFavor: (id: string, approve: boolean) => http.post<unknown>(`/favorloops/review/${e(id)}`, { approve }),
   folklore: (status: "hidden" | "taken_down") => http.get<FolkloreStatement[]>("/folklore/admin/statements", { status }),

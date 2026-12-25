@@ -122,10 +122,10 @@ export function SurveyBuilder({ onCreated, initial }: { onCreated: (s: OwnedSurv
         {audience === "group" && initial ? null : audience === "group" ? (
           <div className="field"><label htmlFor="sv-group">Group</label>
             <Select id="sv-group" name="group_id" required options={(myGroups.data ?? []).map((g) => ({ value: String(g.id), label: g.name }))} />
-            <span className="small muted">Members answer anonymously. You see totals only after the poll closes, and only if at least 3 people answered.</span>
+            <span className="small muted">Members answer anonymously. You see totals only after the poll closes, and only if at least 5 people answered.</span>
           </div>
         ) : (
-          <p className="small muted">Up to {p?.agora_survey.max_responses ?? 300} answers, open for {p?.agora_survey.duration_days ?? 30} days. Only members who opted in to surveys and whose fields or topics match see it. You never learn who they are: totals appear after at least the minimum number of answers, in batches of 5.</p>
+          <p className="small muted">Up to {p?.agora_survey.max_responses ?? 300} answers, open for {p?.agora_survey.duration_days ?? 30} days. Only members who opted in to surveys and whose fields or topics match see it. You never learn who they are. Totals grow by whole groups of people, at least the minimum below, and the newest group is always held back.</p>
         )}
         <div className="field"><label htmlFor="sv-title">Title</label><input id="sv-title" name="title" type="text" defaultValue={initial?.title} maxLength={200} required minLength={3} /></div>
         <div className="field"><label htmlFor="sv-desc">Description</label><textarea id="sv-desc" name="description" defaultValue={initial?.description} maxLength={5000} rows={3} /></div>
@@ -149,7 +149,7 @@ export function SurveyBuilder({ onCreated, initial }: { onCreated: (s: OwnedSurv
             <div className="field"><label htmlFor="sv-topics">Topics (comma separated)</label><input id="sv-topics" name="topics" type="text" defaultValue={initial?.targeting.topics?.join(", ")} /></div>
           </div>
           <div className="row">
-            <div className="field"><label htmlFor="sv-k">Minimum answers before you see totals (5 to 100)</label><input id="sv-k" name="min_k" type="number" min={5} max={100} defaultValue={initial?.min_k ?? 10} /></div>
+            <div className="field"><label htmlFor="sv-k">People counted at a time (5 to 100)</label><input id="sv-k" name="min_k" type="number" min={5} max={100} defaultValue={initial?.min_k ?? 10} aria-describedby="sv-k-h" /><span id="sv-k-h" className="hint">While it is open, the first totals appear after twice this many answers.</span></div>
             <div className="field"><label htmlFor="sv-ret">Delete answers this many days after it closes</label><input id="sv-ret" name="retention_days" type="number" min={1} max={1095} defaultValue={initial?.retention_days ?? 365} /></div>
           </div>
           <label className="check"><input type="checkbox" name="raw_export" defaultChecked={initial?.raw_export} /> Let me download anonymous answer rows after it closes (respondents are told before answering)</label>

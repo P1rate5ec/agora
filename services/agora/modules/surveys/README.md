@@ -27,12 +27,16 @@ the website: a priced publish from the phone app is refused (403); free polls ar
 - Targeting is computed server-side for the viewer only. Owners get a coarse reach bucket ("fewer than 25", ...), never counts or names.
 - Answers (`surveys_responses`) carry no user id, group id or timestamp. The only link is `respondent_tag`, an HMAC
   of (per-survey salt, user id) with the server secret, so a DB dump alone does not reveal who answered.
-  Reactions and reports use the same kind of tag. Comments store the author id (for removal) and show the pen name only.
-- Owners see aggregates only: nothing until `min_k` answers (default 10, min 5; group polls min 3). Answers are
-  released in groups of 5 to 9 that only appear whole (`cohorts.py`); while a survey is open the newest group is held
-  back, so the first totals of an Agora-wide survey appear at 10 answers or more. Withdrawing can hide the group the
+  Starting, reacting and reporting each use their own tag, so they cannot be joined to an answer in the database;
+  the daily limit is counted under a keyed name. Answering does not change the survey row's `updated_at`. Comments store the author id (for removal) and show the pen name only.
+- Owners see aggregates only: nothing until `min_k` answers (default 10, min 5; group polls 5). Answers are
+  released in groups of `min_k` or more (group polls: 5) that only appear whole (`cohorts.py`); while a survey is open the newest group is held
+  back, so the first totals of an Agora-wide survey appear at twice `min_k`. A question some people skip only moves by
+  5 or more answers to it (`withheld` says some are held back). Places inside a group are random, not arrival order. Withdrawing can hide the group the
   answer was in. Options chosen by 1-2 people show "fewer than 3", with other cells hidden as needed so they cannot be
   worked out by subtraction (mean and median hidden with them). Numbers and written answers need at least 5 answers.
+  When all but 0-2 people agree, the option shows "n-2 or more" and a number question shows `agreed: true` and no value.
+  An answer withdrawn after its group was shown leaves an empty place without a tag, and that group disappears whole.
 - Raw rows are exportable only after close and only if `raw_export` was set (respondents see this before answering).
   CSV cells are escaped against spreadsheet formula injection. Attention-check answers are dropped.
 - Respondents can withdraw their answers until the survey closes. Owners can delete a survey and all data at any time.
@@ -85,7 +89,7 @@ Publishes `surveys.ad_reviewed` {survey_id, decision, reason, reviewer_id}; `not
 - Withdrawal, export and deletion scan surveys per user (O(surveys)); fine for a prototype, index later.
 - The server secret can link tags to users; whoever holds it (Agora ops) could de-anonymise. Rotating the secret breaks
   one-answer-per-person and withdrawal for open surveys.
-- A group poll where everyone picks the same option shows that; so can two differently targeted surveys compared by
+- Respondents who tell each other their answers can narrow down the rest; so can two differently targeted surveys compared by
   hand. The screens warn respondents, and warn them not to identify themselves in written answers.
 - Web screens: `web/src/app/(app)/surveys` (answer, answered, my surveys, builder and draft editing, owner view with
   results, CSV, duplicate, extend, confirm before paying, moderator ad review). Reported surveys: web

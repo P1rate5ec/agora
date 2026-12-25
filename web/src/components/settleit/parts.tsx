@@ -3,7 +3,8 @@ import { useState, type ReactNode } from "react";
 import "@/styles/settle.css";
 import type { Dispute, SettleStatus, Slot } from "@/lib/api/settleit";
 
-export const errorText = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong");
+/** The server's own sentence, starting with a capital. */
+export const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message.charAt(0).toUpperCase() + e.message.slice(1) : "Something went wrong");
 
 export const STATUS_LABEL: Record<SettleStatus, string> = {
   invited: "Invitation sent", negotiating: "Agreeing the test", sealed: "Test sealed: choose who runs it",

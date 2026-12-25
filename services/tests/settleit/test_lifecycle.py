@@ -119,7 +119,7 @@ def test_duplicate_and_flood_invitations(client, trio):
     assert client.post(BASE, json={"other_user_id": b.id, "topic": "Is the effect real"}, headers=auth(a)).status_code == 409
     codes = [client.post(BASE, json={"other_user_id": b.id, "topic": f"topic {i}"}, headers=auth(a)).status_code
              for i in range(12)]
-    assert codes.count(201) == 9 and codes[-1] == 409
+    assert codes.count(201) == 2 and codes[-1] == 409  # three open with one person at most
 
 
 @pytest.mark.parametrize("stage", ["invited", "negotiating", "sealed", "lab_pending"])

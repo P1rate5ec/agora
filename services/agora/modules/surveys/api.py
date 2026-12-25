@@ -78,15 +78,18 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
 def delete_user_data(db: Session, user_id: str) -> None:
     """Account deletion: erase the person's surveys (with their answers), their answers elsewhere, starts, reports, prefs."""
     for s, r in _answered_surveys(db, user_id):
+        db.refresh(s, with_for_update=True)  # not while somebody is answering
         cohorts.remove(db, s, r)
     for s in db.execute(select(Survey)).scalars().all():
-        tag = svc.tag_for(s, user_id)
-        for model, col in ((SurveyStart, SurveyStart.respondent_tag), (SurveyReport, SurveyReport.reporter_tag),
-                           (SurveyReaction, SurveyReaction.reactor_tag)):
+        for model, col, purpose in ((SurveyStart, SurveyStart.respondent_tag, "start"),
+                                    (SurveyReport, SurveyReport.reporter_tag, "report"),
+                                    (SurveyReaction, SurveyReaction.reactor_tag, "react")):
+            tag = svc.tag_for(s, user_id, purpose)
             for row in db.execute(select(model).where(model.survey_id == s.id, col == tag)).scalars():
                 if model is SurveyReaction:
                     s.likes -= row.value == 1
                     s.dislikes -= row.value == -1
+                    cohorts.quiet(s)
                 db.delete(row)
     for c in db.execute(select(SurveyComment).where(SurveyComment.author_id == user_id)).scalars().all():
         db.delete(c)

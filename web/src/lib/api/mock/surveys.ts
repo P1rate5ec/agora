@@ -1,5 +1,5 @@
-/** In-memory mock of /v1/surveys, following the module's privacy rules (min_k, batches of 5, small cells, no
- * respondent identities). Seeds one live survey from someone else and one sponsored survey waiting for review. */
+/** In-memory mock of /v1/surveys, following the module's privacy rules (cohorts of min_k or more, small cells,
+ * near agreement, no respondent identities). Seeds one live survey from someone else and one sponsored survey waiting for review. */
 import { mockOrder, onOrderPaid, openOrder } from "./payments";
 
 type Obj = Record<string, unknown>;
@@ -54,22 +54,23 @@ const owner = (s: S) => { const { owner: _o, by: _b, ...v } = s; void _o; void _
 const pub = (s: S) => ({ id: s.id, audience: s.audience, title: s.title, description: s.description, by: s.sponsored ? s.sponsor_name : s.by, sponsored: s.sponsored,
   label: s.sponsored ? "Sponsored" : null, likes: s.likes, dislikes: s.dislikes, questions: s.questions.map(({ expected: _e, ...q }) => { void _e; return q; }),
   consent_text: s.consent_text, ethics: s.ethics, raw_export: s.raw_export, retention_days: s.retention_days, min_k: s.min_k, closes_at: s.closes_at,
-  privacy: `Answers are stored without your name or account. The team sees only totals once at least ${s.min_k} people answer. You can withdraw your answers until the survey closes.` });
+  privacy: `Answers are stored without your name or account. The team sees totals of at least ${s.min_k} people, never who answered.${s.questions.some((q) => q.type === "text") ? " Written answers are shown to them word for word." : ""} You can withdraw your answers until the survey closes.` });
 
 function results(s: S): Obj {
   const rows = answers[s.id] ?? [];
-  // Cohorts of five; while open the newest cohort is held back and group polls show nothing (cohorts.py).
-  const release = s.status === "closed" ? rows.length : s.audience === "group" ? 0 : Math.max(0, Math.floor(rows.length / 5) - 1) * 5;
+  // Whole cohorts; while open the newest cohort is held back and group polls show nothing (cohorts.py).
+  const size = s.audience === "group" ? 5 : Math.max(5, s.min_k);
+  const release = s.status === "closed" ? rows.length : s.audience === "group" ? 0 : Math.max(0, Math.floor(rows.length / size) - 1) * size;
   const head = { survey_id: s.id, status: s.status, min_k: s.min_k };
-  if (release < s.min_k) return { ...head, released: false, message: s.status === "closed" ? `Fewer than ${s.min_k} people answered, so no results can be shown` : s.audience === "group" ? "Group poll results appear when the poll closes" : `Results appear once at least ${s.min_k} people have answered` };
+  if (release < s.min_k) return { ...head, released: false, message: s.status === "closed" ? `Fewer than ${s.min_k} people answered, so no results can be shown` : s.audience === "group" ? "Group poll results appear when the poll closes" : `Results appear ${size} answers at a time. The newest answers are always held back, so the first totals show once ${2 * size} people have answered, or when the survey closes with at least ${size}` };
   const used = rows.slice(0, release);
-  const cell = (c: number) => (c === 0 || c >= 3 ? { count: c } : { count: null, label: "fewer than 3" });
-  return { ...head, released: true, responses: release, updates_in_batches_of: s.audience === "agora" && s.status !== "closed" ? 5 : null,
+  const cell = (c: number, of: number) => (of && c > of - 3 ? { count: null, label: `${of - 2} or more` } : c === 0 || c >= 3 ? { count: c } : { count: null, label: "fewer than 3" });
+  return { ...head, released: true, responses: release, updates_in_batches_of: s.audience === "agora" && s.status !== "closed" ? size : null,
     questions: s.questions.map((q) => {
       const vals = used.map((r) => r[q.id]).filter((v) => v !== undefined);
       if (q.options || q.type === "scale") {
         const opts = q.options ?? Array.from({ length: (q.max ?? 5) - (q.min ?? 1) + 1 }, (_, i) => (q.min ?? 1) + i);
-        return { id: q.id, type: q.type, text: q.text, answered: vals.length, options: opts.map((o) => ({ option: o, ...cell(vals.flat().filter((v) => v === o).length) })) };
+        return { id: q.id, type: q.type, text: q.text, answered: vals.length, withheld: false, options: opts.map((o) => ({ option: o, ...cell(vals.flat().filter((v) => v === o).length, vals.length) })) };
       }
       return { id: q.id, type: q.type, text: q.text, answered: vals.length, ...(q.type === "text" ? { answers: vals.length >= 5 ? vals : [], withheld: vals.length > 0 && vals.length < 5 } : {}) };
     }) };
@@ -96,7 +97,7 @@ export function surveysMock(method: string, path: string, body: unknown, me: str
   if (method === "GET" && path === "/surveys/pricing") return ok({ group_polls: "free", currency: "CAD", paid_available: paidAvailable, card_available: paidAvailable, agora_survey: { price_minor: 500, max_responses: 300, duration_days: 30 },
     sponsored_survey: { price_minor: 500, max_responses: 300, duration_days: 30, review: "reviewed by Agora before it goes live; refunded if refused" } });
   if (method === "POST" && path === "/surveys") {
-    const s = base({ ...(b as Partial<S>), owner: me, min_k: (b.min_k as number) ?? (b.audience === "group" ? 3 : 10) });
+    const s = base({ ...(b as Partial<S>), owner: me, min_k: (b.min_k as number) ?? (b.audience === "group" ? 5 : 10) });
     surveys.unshift(s);
     return ok(owner(s));
   }

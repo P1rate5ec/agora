@@ -183,6 +183,8 @@ def raise_hand(db: Session, brief_id: str, user_id: str, note: str) -> BusinessI
     publish(db, "business.hand_raised", {"brief_id": b.id, "org_id": b.org_id})  # no user id in the event
     if first:  # raising again after a withdrawal does not notify twice
         for uid in seat_ids(db, b.org_id):
+            if blocked(db, uid, user_id):
+                continue  # they cannot open it, so do not hint at it
             notify(db, uid, "business.hand_received", f"Someone raised a hand on “{b.title}”",
                    "See it on your organisation page.", {"org": org.slug, "brief_id": b.id})
     return row
@@ -213,7 +215,7 @@ def my_activity(db: Session, user_id: str) -> dict[str, Any]:
 
 # ---------- org side ----------
 
-def _visible_hand(db: Session, row: BusinessInterest, viewer_id: str) -> bool:
+def visible_hand(db: Session, row: BusinessInterest, viewer_id: str) -> bool:
     return active_user(db, row.user_id) and not blocked(db, viewer_id, row.user_id)
 
 
@@ -224,7 +226,7 @@ def hands_for_org(db: Session, slug: str, user_id: str, brief_id: str | None = N
         stmt = stmt.where(BusinessInterest.brief_id == brief_id)
     out = []
     for r in db.scalars(stmt.order_by(BusinessInterest.created_at)).all():
-        if not _visible_hand(db, r, user_id):
+        if not visible_hand(db, r, user_id):
             continue
         b = db.get(BusinessBrief, r.brief_id)
         out.append({"id": r.id, "brief_id": r.brief_id, "brief": b.title if b else "(removed)", "note": r.note,
@@ -238,7 +240,7 @@ def answer_hand(db: Session, interest_id: str, user_id: str, accept: bool) -> Bu
     row = db.execute(select(BusinessInterest).where(BusinessInterest.id == interest_id).with_for_update()
                      .execution_options(populate_existing=True)).scalar_one_or_none()
     if (row is None or row.status == "withdrawn" or S.seat_of(db, row.org_id, user_id) is None
-            or not _visible_hand(db, row, user_id)):
+            or not visible_hand(db, row, user_id)):
         raise NotFound("not found")
     org = S.get_org(db, row.org_id)
     retry = accept and row.status == "accepted" and row.conversation_id is None and row.answered_by == user_id

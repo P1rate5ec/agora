@@ -27,6 +27,9 @@ const seed = () => {
     deskQ: [{ id: "dq_1", desk_id: "fd_1", desk_title: "Bloom timing under warming", text: "Which sites were left out?", answer: "Two with broken sensors.", report_count: 2 }] as Obj[],
     proam: [{ id: "pa_1", requester_id: "u_sofia", title: "Record frog calls at night", kind: "observation", specs: "Ten minutes per evening near a pond.", region: "Ontario", required_equipment: ["phone"], safety_notes: "Stay on the path.", review_reasons: ["night_work"] }] as Obj[],
     surveys: [{ id: "sv_r1", title: "Lab habits", description: "", status: "paused", reports: 5, questions: [{}, {}], sponsored: false }] as Obj[],
+    tickles: [{ target: "canon", target_id: "c_r1", reports: 2, reason: "harassment", text: "The old mayor is a crook and everybody in town knows it.", visibility: "private", author_id: "u_lin", created_at: ago(30) },
+      { target: "evidence", target_id: "ev_r1", reports: 1, reason: "spam", text: "Buy telescopes here https://example.org/shop", visibility: "public", author_id: "u_sofia", created_at: ago(5) }] as Obj[],
+    records: [{ id: "si_r1", topic: "Does the new buffer cut the noise?", reports: 1, words: ["The new buffer halves the noise", "At least 40% less noise"] }] as Obj[],
     skills: [{ version_id: "sk_1", name: "Plot checker", version: "1.2.0", description: "Checks axis labels.", installs: 14, status: "active" }] as Obj[],
     hooks: [{ id: "wh_1", provider: "stripe", kind: "topup", raw_type: "checkout.session.completed", checkout_id: "co_1", amount_minor: 2500, currency: "cad", status: "dead", attempts: 5, last_error: "no matching payment", received_at: ago(4) },
       { id: "wh_2", provider: "btcpay", kind: "paid", raw_type: "InvoiceSettled", checkout_id: "co_2", amount_minor: 1800, currency: "usd", detail: "", status: "held", attempts: 1, last_error: "amount_mismatch", received_at: ago(7) }] as Obj[],
@@ -51,6 +54,8 @@ const LISTS: Record<string, { key: Key; keep?: (x: Obj, q: Obj) => boolean; wrap
   "/frontdesk/staff/questions": { key: "deskQ" },
   "/proam/review-queue": { key: "proam" },
   "/surveys/moderation/queue": { key: "surveys" },
+  "/tickles/moderation/queue": { key: "tickles" },
+  "/settleit/moderation/reported": { key: "records" },
   "/signedskills/skills": { key: "skills" },
   "/payments/admin/webhooks": { key: "hooks", keep: (x, q) => x.status === q.status },
   "/workspaces/admin/operator-tasks": { key: "tasks", wrap: (tasks) => ({ tasks }) },
@@ -61,6 +66,7 @@ const LISTS: Record<string, { key: Key; keep?: (x: Obj, q: Obj) => boolean; wrap
 /** Decisions that take one row off its list. */
 const CLOSES: [RegExp, Key, string][] = [
   [/^\/favorloops\/review\/([^/]+)$/, "favors", "id"], [/^\/proam\/review-queue\/([^/]+)$/, "proam", "id"], [/^\/surveys\/([^/]+)\/moderate$/, "surveys", "id"],
+  [/^\/settleit\/moderation\/([^/]+)$/, "records", "id"], [/^\/business\/admin\/plan-requests\/([^/]+)\/reject$/, "plans", "id"],
   [/^\/frontdesk\/desks\/[^/]+\/questions\/([^/]+)\/hide$/, "deskQ", "id"], [/^\/signedskills\/versions\/([^/]+)\/revoke$/, "skills", "version_id"],
   [/^\/payments\/admin\/webhooks\/([^/]+)\/(?:retry|resolve)$/, "hooks", "id"], [/^\/workspaces\/admin\/operator-tasks\/([^/]+)\/complete$/, "tasks", "id"],
   [/^\/escrow\/deals\/([^/]+)\/funding-review$/, "held", "deal_id"], [/^\/escrow\/disputes\/([^/]+)\/(?:resolve|apply-split)$/, "disputes", "dispute_id"],
@@ -118,6 +124,7 @@ function route(method: string, path: string, b: Obj, q: Obj): Res {
     if (row) return ok(Object.assign(row, change(b)));
   }
   if (/^\/business\/admin\/orgs\/[^/]+\/plan$/.test(path)) { st.plans = []; return ok({ plan: b.plan }); }
+  if (/^\/tickles\/moderation\/(keep|remove)$/.test(path)) { st.tickles = st.tickles.filter((x) => x.target_id !== b.target_id); return ok({}); }
   if (path === "/publishing/journals") { const j = { id: `jo_${st.journals.length + 1}`, issn: "pending", status: "setup", activation_problems: ["needs an editor in chief"], board: [], ...b }; st.journals = [...st.journals, j]; return ok(j); }
   if (path === "/ftlabs/labs") { const l = { id: `lab_${st.labs.length + 1}`, staff: [], ...b }; st.labs = [...st.labs, l]; return ok(l); }
   m = /^\/(publishing\/journals|ftlabs\/labs)\/([^/]+)\/(board|staff)$/.exec(path);

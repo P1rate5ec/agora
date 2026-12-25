@@ -30,7 +30,7 @@ export function IntroForm({ slug, target, onSent, label = "Intro request" }: {
         <Select id={`${id}-cat`} value={category} onChange={(v) => setCategory(v as Category)} options={(Object.keys(CATEGORY_LABEL) as Category[]).map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))} /></div>
       <div className="field"><label htmlFor={`${id}-msg`}>Message (at least 20 characters)</label>
         <textarea id={`${id}-msg`} required minLength={20} maxLength={2000} rows={3} value={message} onChange={(e) => setMessage(e.target.value)} />
-        <span className="hint">Counts against this month&rsquo;s intro requests. Only people who chose to get this kind of request receive it.</span></div>
+        <span className="hint">Counts against this month&rsquo;s intro requests. Only people who chose to get this kind of request receive it, and you are not told whether it arrived.</span></div>
       <ActionNote error={act.error} note={act.note} />
       <div><button className="btn btn-sm btn-primary" type="submit" disabled={act.busy}>Send intro request</button></div>
     </form>
@@ -48,7 +48,7 @@ export function OrgHands({ slug, paid, onSent }: { slug: string; paid: boolean; 
         <div className="stack">
           {items.map((h) => (
             <article key={h.id} className={s.brief} aria-label={`Raised hand from ${h.member.pen_name}`}>
-              <div className={s.meta}>{h.member.pen_name}{h.member.badges.length ? ` · ${h.member.badges.join(", ")}` : ""} · {h.status}</div>
+              <div className={s.meta}>{h.member.pen_name}{h.member.badges.length ? ` · ${h.member.badges.join(", ")}` : ""} · {h.status === "pending" ? "waiting for you" : h.status}</div>
               <div className={s.meta}>On: {h.brief}</div>
               {h.note && <p className="small" style={{ margin: "var(--space-1) 0" }}>{h.note}</p>}
               <div className="row">

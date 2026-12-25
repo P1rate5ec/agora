@@ -39,7 +39,9 @@ export function OrgPlan({ slug, kind, role, version }: { slug: string; kind: Org
                 {(info) => {
                   const mine = info.plans.filter((p) => p.kinds.includes(kind));
                   return (
-                    <div className="stack">
+                    <details>
+                    <summary>Compare and change plan</summary>
+                    <div className="stack" style={{ marginTop: "var(--space-3)" }}>
                       <PlanCards info={{ ...info, plans: mine }} />
                       <SegmentedControl label="Billing" value={cycle} onChange={(v) => setCycle(v as "monthly" | "annual")}
                         options={[{ value: "monthly", label: "Monthly" }, { value: "annual", label: "Yearly (2 months free)" }]} />
@@ -54,6 +56,7 @@ export function OrgPlan({ slug, kind, role, version }: { slug: string; kind: Org
                         })}
                       </div>
                     </div>
+                    </details>
                   );
                 }}
               </Async>

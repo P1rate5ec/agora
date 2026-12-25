@@ -41,7 +41,7 @@ export function DisputeRow({ d }: { d: Dispute }) {
   return (
     <li className="card stack">
       <Link href={`/settle-it/${encodeURIComponent(d.id)}`}><strong>{d.topic}</strong></Link>
-      <span className="small muted">{who}{d.you === "runner" ? " · you run the test" : ""} · {STATUS_LABEL[d.status]}</span>
+      <span className="small muted">{who}{d.you === "runner" ? " · you run the test" : ""} · {d.status === "invited" && d.you === "B" ? "Invited you" : STATUS_LABEL[d.status]}</span>
       {!CLOSED.includes(d.status) && <span><TurnBadge d={d} /></span>}
     </li>
   );

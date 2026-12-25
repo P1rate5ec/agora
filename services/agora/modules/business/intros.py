@@ -1,10 +1,13 @@
 """Intro requests: paid plans only, a monthly quota, and only to members who opted in to that category.
 
 What an organisation can learn is kept to the minimum:
-- Every ineligible target gets the same refusal, and message problems are reported before anyone is looked up.
-- A repeat to someone already asked (or who declined recently) looks exactly like a sent request and counts
-  against the quota, but is never delivered. So a follow-up by raised hand (pen name) cannot be matched to a
-  request sent to a profile (real name), and members are not pestered.
+- Someone who never opted in, paused, or cannot be reached gets the same refusal as an id that does not exist, and
+  message problems are reported before anyone is looked up.
+- A repeat to someone already asked (or who declined recently), and a request to someone who muted the organisation or
+  blocked somebody on its team, looks exactly like a sent request and counts against the quota, but is never delivered.
+  So nobody can see that a member opted out, muted or blocked them after the first contact.
+- A follow-up to a raised hand (pen name) is never refused either. Otherwise the pattern of categories a pen name
+  accepts could be compared with the pattern of a profile (real name), and tie the two together.
 - The organisation sees "sent" or "accepted", never "declined", opt-out or deletion.
 """
 from __future__ import annotations
@@ -48,15 +51,17 @@ def _refused_today(db: Session, org_id: str) -> int:
         BusinessIntro.created_at >= datetime.now(UTC) - timedelta(days=1))) or 0
 
 
-def _eligible(db: Session, org: BusinessOrg, sender_id: str, user_id: str, category: str) -> bool:
-    target = db.get(User, user_id) if user_id else None
+def _reach(db: Session, org: BusinessOrg, sender_id: str, user_id: str, category: str) -> str:
+    """"yes", "no" (not taking such requests at all) or "quiet" (not from this organisation: they must not find out).
+    Every check always runs, so the time taken says little about which one failed."""
+    target = db.get(User, user_id)
     optin = optin_row(db, user_id, lock=True)
-    if (target is None or target.is_agent or target.status != "active" or not target.adult_confirmed
-            or optin is None or optin.paused or category not in optin.categories
-            or org.id in (optin.muted_orgs or [])):
-        return False
     team = seat_ids(db, org.id)
-    return user_id not in team and not any(blocked(db, member, user_id) for member in {sender_id, *team})
+    blocks = [blocked(db, member, user_id) for member in {sender_id, *team}]
+    if (target is None or target.is_agent or target.status != "active" or not target.adult_confirmed
+            or optin is None or optin.paused or category not in optin.categories or user_id in team):
+        return "no"
+    return "quiet" if any(blocks) or org.id in (optin.muted_orgs or []) else "yes"
 
 
 def _repeat(db: Session, org_id: str, user_id: str) -> bool:
@@ -89,17 +94,19 @@ def send(db: Session, slug: str, sender_id: str, category: str, message: str,
             raise NotFound("raised hand not found")
         user_id = hand.user_id
     assert user_id
-    if not _eligible(db, org, sender_id, user_id, category):
+    reach = _reach(db, org, sender_id, user_id, category)
+    repeat = _repeat(db, org.id, user_id)
+    if reach == "no" and not repeat and not hand_id:
         db.add(BusinessIntro(org_id=org.id, sender_id=sender_id, user_id="", category=category, message="",
                              status="refused"))
         db.flush()
         return None
-    repeat = _repeat(db, org.id, user_id)
-    row = BusinessIntro(org_id=org.id, sender_id=sender_id, user_id=user_id, category=category, message=message,
-                        hand_id=hand_id or "", status="suppressed" if repeat else "pending")
+    delivered = reach == "yes" and not repeat
+    row = BusinessIntro(org_id=org.id, sender_id=sender_id, user_id=user_id if delivered else "", category=category,
+                        message=message, hand_id=hand_id or "", status="pending" if delivered else "suppressed")
     db.add(row)
     db.flush()
-    if not repeat:
+    if delivered:
         badge = " (verified)" if verified_badge(org) else ""
         notify(db, user_id, "business.intro", f"Intro request from {org.name} ({category.replace('_', ' ')})",
                message[:280] + f"\n\nSent by {org.name}{badge} through Agora. "

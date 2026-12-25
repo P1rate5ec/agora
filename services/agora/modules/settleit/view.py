@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core import release
 
 from . import common as c
-from . import outcome
+from . import negotiate, outcome
 from .models import SIDispute, SIResponse
 
 log = logging.getLogger("agora.settleit")
@@ -105,14 +105,14 @@ def steps(db: Session, d: SIDispute, user_id: str) -> dict[str, Any]:
             has = db.execute(select(SIResponse.id).where(SIResponse.dispute_id == d.id, SIResponse.user_id == user_id)).first()
             if not has and not c.frozen(db, d):
                 acts.append("respond")
-            if c.publish_flag():
+            if c.publish_flag() and not d.publish_blocked:
                 acts.append("unpublish" if user_id in d.publish_consent else "publish")
     if party and d.status in ("negotiating", "sealed", "lab_pending") or (d.status == "invited" and me == "A"):
         acts.append("withdraw")
     if me in waiting:
         turn = "you" if len(waiting) == 1 or d.status in ("negotiating", "resulted", "sealed") else "either"
         if len(waiting) == 2 and d.status in ("negotiating", "sealed") and not d.lab_user_id:
-            turn = "either"
+            turn = "you" if d.status == "negotiating" and missing else "either"  # each writes their own claim
     elif waiting:
         turn = "runner" if waiting == ["runner"] else "other"
     else:
@@ -171,11 +171,12 @@ def page(db: Session, d: SIDispute, viewer: str | None = None, public: bool = Fa
         "id": d.id, "topic": d.topic, "status": d.status, "source_kind": d.source_kind, "claims_and_predictions": claims,
         "agreed_test": ({**test, "sealed_sha256": d.seal_sha256, "seal_id": d.seal_id} if test and d.sealed_version else None),
         "proposed_test": ({**test, "proposed_by": who.get(t.proposed_by, "?"),
-                           "signed_by": [who[u] for u in t.signed_by if u in who]}
+                           "signed_by": [who[u] for u in t.signed_by if u in who],
+                           "agreement": negotiate.agreement(db, d, t) if viewer else None}
                           if t and test and not d.sealed_version else None),
         "result": res,
         "responses": [{"party": who.get(x.user_id, "?"), "text": x.text} for x in resp if x.text],
         "neutral_lab": {"escrow_deal_id": d.escrow_deal_id} if d.lab_user_id and not public else None,
-        "paid_available": release.is_running("escrow"), "publish_available": c.publish_flag(),
+        "paid_available": release.is_running("escrow"), "publish_available": c.publish_flag(), "taken_down": bool(d.publish_blocked) and not public,
         "note": "No winner is declared beyond the pre-agreed criteria. " + DISCLAIMER,
     }

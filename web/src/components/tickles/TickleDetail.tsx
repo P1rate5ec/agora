@@ -1,7 +1,8 @@
 "use client";
+import "@/styles/settle.css";
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { tickles, type Proposal, type Tickle } from "@/lib/api/tickles";
+import { tickles, type CanonEntry, type Proposal, type Tickle } from "@/lib/api/tickles";
 import { useApi } from "@/lib/useApi";
 import { Async, PageHeader } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
@@ -95,12 +96,19 @@ function Proposals({ t, version, reload }: { t: Tickle; version: number; reload:
   );
 }
 
-export function TickleView({ t, reload }: { t: Tickle; reload: () => void }) {
+export function TickleView({ t: fresh, reload }: { t: Tickle; reload: () => void }) {
+  // Pages of a long canon loaded after the first one. Every refresh brings the first page again, so they are re-read then.
+  const [more, setMore] = useState<{ items: CanonEntry[]; next: number | null } | null>(null);
+  const t: Tickle = more ? { ...fresh, canon: [...(fresh.canon ?? []), ...more.items], canon_next: more.next } : fresh;
+  async function loadMore() {
+    const page = await tickles.canon(t.id, t.canon_next ?? t.canon?.at(-1)?.position ?? 0);
+    setMore({ items: [...(more?.items ?? []), ...page.items], next: page.next_after });
+  }
   const [branch, setBranch] = useState<string | null>(null);
   const [compose, setCompose] = useState<Compose>({ mode: "add", branchId: null });
   const [version, setVersion] = useState(0);
   const composer = useRef<HTMLDivElement>(null);
-  const refresh = () => { setVersion((v) => v + 1); reload(); };
+  const refresh = () => { setVersion((v) => v + 1); setMore(null); reload(); };
   const where: Compose = compose.mode === "add" ? { mode: "add", branchId: branch } : compose;
   return (
     <div className="stack">
@@ -115,7 +123,7 @@ export function TickleView({ t, reload }: { t: Tickle; reload: () => void }) {
         {t.archived && <p className="notice" role="status">Archived: it can be read, nothing can be added.</p>}
         {!t.is_member && !t.archived && <p className="notice">You can propose; only the group&rsquo;s members vote.</p>}
       </header>
-      <Canon t={t} branch={branch} onBranch={setBranch} reload={refresh}
+      <Canon t={t} branch={branch} onBranch={setBranch} onMore={loadMore} reload={refresh}
         onCompose={(c) => { setCompose(c); composer.current?.scrollIntoView?.({ block: "center" }); }} />
       {!t.archived && <div ref={composer}><Composer t={t} compose={where} setCompose={setCompose} onSent={refresh} /></div>}
       <Proposals t={t} version={version} reload={refresh} />
@@ -128,9 +136,9 @@ export function TickleView({ t, reload }: { t: Tickle; reload: () => void }) {
 export function TickleDetail({ id }: { id: string }) {
   const state = useApi(() => tickles.get(id), [id]);
   return (
-    <>
+    <div className="fx">
       <PageHeader title={state.data?.title ?? "Tickle"} topBarTitle="Tickle" showTitleOnPhone back={{ href: "/tickles", label: "Tickles" }} />
       {state.data ? <TickleView t={state.data} reload={state.reload} /> : <Async state={state} skeleton="post">{() => null}</Async>}
-    </>
+    </div>
   );
 }

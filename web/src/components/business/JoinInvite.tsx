@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { business } from "@/lib/api/business";
+import { errorText } from "@/components/settleit/parts";
 import { ActionNote, useAction } from "./useAction";
 
 /** Take a seat from an invite link. The code sits after "#", so it is never sent in a page address. */
@@ -21,7 +22,7 @@ export function JoinInvite() {
       const found = await business.peekInvite(c);
       if (live) { setCode(c); setInvite(found); }
     };
-    open().catch((e: unknown) => { if (live) setProblem(e instanceof Error ? e.message : "This invite link is not valid."); });
+    open().catch((e: unknown) => { if (live) setProblem(errorText(e)); });
     return () => { live = false; };
   }, []);
   return (

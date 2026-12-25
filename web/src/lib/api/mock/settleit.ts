@@ -41,6 +41,8 @@ const slotOf = (r: Row, me: string): Slot | "runner" => (r.a === me ? "A" : r.b 
 const full = (c: ClaimIn) => !!(c.claim && c.prediction && c.would_change_mind);
 const flip = (s: Slot): Slot => (s === "A" ? "B" : "A");
 
+const fingerprint = (r: Row) => JSON.stringify([r.version, r.claims]);
+
 function steps(r: Row, me: string): Pick<Dispute, "actions" | "waiting_on" | "turn"> {
   const you = slotOf(r, me);
   const acts: string[] = [];
@@ -75,7 +77,7 @@ function steps(r: Row, me: string): Pick<Dispute, "actions" | "waiting_on" | "tu
     }
   }
   if ((party && ["negotiating", "sealed", "lab_pending"].includes(r.status)) || (r.status === "invited" && you === "A")) acts.push("withdraw");
-  const turn = waiting.includes(you) ? (waiting.length === 2 && ["negotiating", "sealed"].includes(r.status) && !r.runner ? "either" : "you")
+  const turn = waiting.includes(you) ? (waiting.length === 2 && (r.status === "sealed" ? !r.runner : r.status === "negotiating" && full(r.claims.A) && full(r.claims.B)) ? "either" : "you")
     : waiting.length ? (waiting[0] === "runner" ? "runner" : "other") : "none";
   return { actions: acts, waiting_on: waiting, turn };
 }
@@ -102,7 +104,7 @@ function view(r: Row, me: string, withPage = false): Dispute {
   d.page = {
     id: r.id, topic: r.topic, status: r.status, claims_and_predictions: { A: one("A"), B: one("B") },
     agreed_test: test && d.sealed_version ? { ...test, sealed_sha256: "3f9a".repeat(16), seal_id: null } : null,
-    proposed_test: test && !d.sealed_version ? { ...test, proposed_by: r.proposedBy, signed_by: r.signed } : null,
+    proposed_test: test && !d.sealed_version ? { ...test, proposed_by: r.proposedBy, signed_by: r.signed, agreement: shown ? fingerprint(r) : null } : null,
     result: r.result, responses: r.responses, paid_available: false, publish_available: false, note: NOTE,
   };
   return d;
@@ -117,10 +119,18 @@ export function settleitMock(method: string, path: string, body: unknown, me: st
     rows.unshift(r);
     return ok(view(r, me));
   }
+  if (path.startsWith("/settleit/moderation/")) return { hit: false }; // the staff queue mock answers
+  if (path.startsWith("/settleit/reports/")) return ok({ status: "reported" });
   const m = /^\/settleit\/(disputes|public)\/([^/]+)(?:\/(.+))?$/.exec(path);
   const r = m && rows.find((x) => x.id === m[2]);
   if (!m || !r) return err(404, "dispute not found");
-  if (m[1] === "public") return err(404, "not found");
+  if (m[1] === "public") {
+    // Publishing is off by default, on the server as well. The finished record can be opened to see the reader's page.
+    if (r.status !== "resulted") return err(404, "not found");
+    const p = view(r, r.a, true).page!;
+    const c = p.claims_and_predictions;
+    return ok({ ...p, claims_and_predictions: { A: { ...c.A, name: "Party A" }, B: { ...c.B, name: "Party B" } } });
+  }
   const act = m[3] ?? "";
   const you = slotOf(r, me);
   const them: Slot = you === "B" ? "A" : "B";
@@ -149,6 +159,7 @@ export function settleitMock(method: string, path: string, body: unknown, me: st
     if (method === "DELETE") { if (!can("unsign")) return refuse(); r.signed = r.signed.filter((s) => s !== you); }
     else {
       if (!can("sign")) return refuse();
+      if (b.agreement && b.agreement !== fingerprint(r)) return err(409, "a claim changed after you opened this; read it again before you sign");
       r.signed = [you as Slot, them];  // they sign the same version
       r.status = "sealed";
     }

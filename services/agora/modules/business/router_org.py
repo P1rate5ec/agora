@@ -121,7 +121,7 @@ def transfer(slug: str, body: TransferIn, p: Principal = Depends(require_adult_h
 
 @router.get("/orgs/{slug}/briefs")
 def org_briefs(slug: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
-    return briefs.org_briefs(db, S.seat_org(db, slug, p.user_id, active=False))
+    return briefs.org_briefs(db, S.seat_org(db, slug, p.user_id, active=False), p.user_id)
 
 
 @router.post("/orgs/{slug}/briefs", status_code=201)

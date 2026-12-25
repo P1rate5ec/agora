@@ -143,7 +143,7 @@ describe("Results for screen readers", () => {
       { id: "q2", type: "text", text: "Why?", answered: 2, answers: [], withheld: true },
     ] }} />);
     expect(screen.getByRole("table", { name: "Pick", hidden: true })).toHaveTextContent("A5");
-    expect(screen.getByText(/at least 5 people have written/)).toBeInTheDocument();
+    expect(screen.getByText(/fewer than 5 people gave them/)).toBeInTheDocument();
     expect(screen.getByText(/Some answers are left out/)).toBeInTheDocument();
   });
 });

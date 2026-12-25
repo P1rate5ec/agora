@@ -44,6 +44,9 @@ export interface Tickle {
   is_member: boolean;
   /** Only on the single-tickle answer. */
   canon?: CanonEntry[];
+  canon_total?: number;
+  /** Position to ask the next page after, or null when all are here. */
+  canon_next?: number | null;
   branches?: Branch[];
   threshold?: number;
   member_count?: number;
@@ -57,6 +60,10 @@ export interface Tickle {
 export interface Proposal {
   id: string;
   text: string;
+  /** Fingerprint of the words, sent back with a vote. */
+  version: string;
+  /** The entry a rewrite or a new branch is about. */
+  entry_position: number | null;
   status: "open" | "accepted" | "rejected" | "withdrawn";
   close_reason: "threshold" | "outvoted" | "expired" | "superseded" | "withdrawn" | null;
   by_agent: boolean;
@@ -93,7 +100,8 @@ export const tickles = {
   propose: (id: string, b: ProposalIn) => http.post<Proposal>(`/tickles/${e(id)}/proposals`, b),
   editProposal: (pid: string, text: string) => http.put<Proposal>(`/tickles/proposals/${e(pid)}`, { text }),
   withdraw: (pid: string) => http.post<Proposal>(`/tickles/proposals/${e(pid)}/withdraw`),
-  vote: (pid: string, vote: "yes" | "no" | "clear") => http.post<Proposal>(`/tickles/proposals/${e(pid)}/vote`, { vote }),
+  vote: (pid: string, vote: "yes" | "no" | "clear", version?: string) => http.post<Proposal>(`/tickles/proposals/${e(pid)}/vote`, { vote, version: version ?? null }),
+  canon: (id: string, after: number) => http.get<{ items: CanonEntry[]; total: number; next_after: number | null }>(`/tickles/${e(id)}/canon`, { after }),
   rate: (id: string, score: number) => http.post<{ reality_meter: RealityMeterValue }>(`/tickles/${e(id)}/reality`, { score }),
   addEvidence: (id: string, b: { url: string; title: string; note: string; direction: "toward" | "against" }) =>
     http.post<{ items: Evidence[] }>(`/tickles/${e(id)}/evidence`, b),

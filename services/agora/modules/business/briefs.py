@@ -1,9 +1,10 @@
 """Briefs: what an organisation is looking for. Post, edit, close, reopen, delete."""
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, Conflict, NotFound
@@ -102,13 +103,16 @@ def remove(db: Session, b: BusinessBrief) -> None:
     db.flush()
 
 
-def org_briefs(db: Session, org: BusinessOrg) -> list[dict[str, Any]]:
-    """For seat holders: every brief, with how many hands are waiting and whether members can see it."""
+def org_briefs(db: Session, org: BusinessOrg, viewer_id: str) -> list[dict[str, Any]]:
+    """For seat holders: every brief, with how many hands are waiting and whether members can see it. The count is of
+    the hands this viewer can open, so it never hints at somebody hidden from them."""
+    from .outreach import visible_hand  # outreach.py builds on this module
+
     shown = {b.id for b in shown_briefs(db, org)}
-    hands = dict(db.execute(select(BusinessInterest.brief_id, func.count()).where(
-        BusinessInterest.org_id == org.id, BusinessInterest.status == "pending")
-        .group_by(BusinessInterest.brief_id)).all())
+    waiting = db.scalars(select(BusinessInterest).where(BusinessInterest.org_id == org.id,
+                                                        BusinessInterest.status == "pending"))
+    hands = Counter(h.brief_id for h in waiting if visible_hand(db, h, viewer_id))
     rows = db.scalars(select(BusinessBrief).where(BusinessBrief.org_id == org.id)
                       .order_by(BusinessBrief.created_at.desc()))
-    return [{**brief_view(b), "pending_hands": hands.get(b.id, 0),
+    return [{**brief_view(b), "pending_hands": hands[b.id],
              "on_hold": b.status == "open" and b.id not in shown} for b in rows]

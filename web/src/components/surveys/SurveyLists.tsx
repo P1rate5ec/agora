@@ -42,7 +42,7 @@ export function AnswerTab() {
         )}
       </Async>
       <Async state={list}>
-        {(rows) => rows.length === 0 ? <EmptyState k="answer" text="No surveys for you right now." /> : (
+        {(rows) => rows.length === 0 ? <EmptyState k="answer" text={prefs.data && !prefs.data.opted_in ? "No polls in your groups right now. Tick the first box above to see research surveys too." : "No surveys for you right now."} /> : (
           <ul className="stack" style={{ listStyle: "none", padding: 0 }} aria-label="Surveys you can answer">
             {rows.map((s) => (
               <li key={s.id} className="card">
@@ -116,7 +116,7 @@ export function MySurveys() {
   const list = useApi(() => surveys.mine(), []);
   return (
     <Async state={list}>
-      {(rows) => rows.length === 0 ? <EmptyState k="question" text="You have not made a survey yet." /> : (
+      {(rows) => rows.length === 0 ? <EmptyState k="question" text="You have not made a survey yet. Start with a free poll in one of your groups, under New survey." /> : (
         <ul className="stack" style={{ listStyle: "none", padding: 0 }} aria-label="My surveys">
           {rows.map((s) => (
             <li key={s.id} className="card">

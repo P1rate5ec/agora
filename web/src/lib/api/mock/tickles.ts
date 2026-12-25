@@ -6,11 +6,13 @@ type Res = { hit: boolean; out?: unknown; status?: number; error?: string };
 const ok = (out: unknown): Res => ({ hit: true, out });
 const err = (status: number, error: string): Res => ({ hit: true, status, error });
 const DAY = 86_400_000;
+const PAGE = 100;
 
 interface Row { t: Tickle; canon: CanonEntry[]; branches: Branch[]; proposals: Proposal[]; evidence: Evidence[]; ratings: Record<string, number> }
 const entry = (id: string, position: number, text: string, author_name: string): CanonEntry => ({ id, position, text, author_id: "u_lin", author_name,
   by_agent: false, parent_canon_id: null, branch_id: null, removed: false, hidden: false, revision: 1, history: [], created_at: new Date().toISOString() });
-const proposal = (id: string, text: string, extra: Partial<Proposal> = {}): Proposal => ({ id, text, status: "open", close_reason: null, by_agent: false,
+const words = (t: string): string => `${t.length}:${t.slice(0, 24)}`; // stands in for the server's fingerprint
+const proposal = (id: string, text: string, extra: Partial<Proposal> = {}): Proposal => ({ id, text, version: words(text), entry_position: null, status: "open", close_reason: null, by_agent: false,
   proposer_name: "Lin Haoran", parent_canon_id: null, branch_id: null, branch_name: null, replaces_canon_id: null, yes: 1, no: 0, threshold: 2, member_count: 3,
   my_vote: null, expires_at: new Date(Date.now() + 14 * DAY).toISOString(), edited_at: null, can_vote: true, mine: false, can_remove: true, ...extra });
 
@@ -29,7 +31,7 @@ function detail(r: Row, me: string): Tickle {
   const scores = Object.values(r.ratings).sort((a, b) => a - b);
   const mid = scores.length >> 1;
   const median = scores.length ? (scores.length % 2 ? scores[mid]! : (scores[mid - 1]! + scores[mid]!) / 2) : null;
-  return { ...r.t, canon: r.canon, branches: r.branches, threshold: 2, member_count: 3, archived: r.t.status === "archived", can_manage: true, can_moderate: true,
+  return { ...r.t, canon: r.canon.slice(0, PAGE), canon_total: r.canon.length, canon_next: r.canon.length > PAGE ? r.canon[PAGE - 1]!.position : null, branches: r.branches, threshold: 2, member_count: 3, archived: r.t.status === "archived", can_manage: true, can_moderate: true,
     reality_meter: { median, count: scores.length }, my_rating: r.ratings[me] ?? null, evidence: r.evidence };
 }
 
@@ -77,7 +79,8 @@ export function ticklesMock(method: string, path: string, body: unknown, me: str
     if (!r || !p) return err(404, "proposal not found");
     if (p.status !== "open") return err(409, "voting on this proposal is closed");
     if (m[2] === "withdraw") Object.assign(p, { status: "withdrawn", close_reason: "withdrawn", can_vote: false });
-    else if (!m[2]) Object.assign(p, { text: b.text, yes: 0, no: 0, my_vote: null, edited_at: new Date().toISOString() });
+    else if (!m[2]) Object.assign(p, { text: b.text, version: words(b.text!), yes: 0, no: 0, my_vote: null, edited_at: new Date().toISOString() });
+    else if (b.version && b.vote !== "clear" && b.version !== p.version) return err(409, "the words of this proposal changed; read it again before you vote");
     else {
       if (p.my_vote) p[p.my_vote] -= 1;
       p.my_vote = b.vote === "clear" ? null : (b.vote as "yes" | "no");
@@ -98,7 +101,8 @@ export function ticklesMock(method: string, path: string, body: unknown, me: str
     e[e.my_verdict] += 1;
     return ok({ items: r.evidence });
   }
-  m = /^\/tickles\/([^/]+)(?:\/(proposals|reality|evidence))?$/.exec(path);
+  if (path.startsWith("/tickles/moderation/")) return { hit: false }; // the staff queue mock answers
+  m = /^\/tickles\/([^/]+)(?:\/(proposals|reality|evidence|canon))?$/.exec(path);
   const r = m && rows.find((x) => x.t.id === m![1]);
   if (!m || !r) return err(404, "tickle not found");
   if (!m[2]) {
@@ -113,10 +117,15 @@ export function ticklesMock(method: string, path: string, body: unknown, me: str
     Object.assign(r.t, rest, archived === undefined ? {} : { status: archived ? "archived" : "open" });
     return ok(detail(r, me));
   }
+  if (m[2] === "canon") {
+    const left = r.canon.filter((c) => c.position > Number(query.after ?? 0));
+    return ok({ items: left.slice(0, PAGE), total: r.canon.length, next_after: left.length > PAGE ? left[PAGE - 1]!.position : null });
+  }
   if (m[2] === "proposals") {
     if (method === "GET") return ok({ items: r.proposals.filter((p) => !query.status || p.status === query.status), next_offset: null });
     const p = proposal(`pp_${next++}`, b.text!, { yes: 0, proposer_name: "Ada Okafor", mine: true, parent_canon_id: b.parent_canon_id ?? null,
-      branch_id: b.branch_id ?? null, branch_name: b.branch_name || null, replaces_canon_id: b.replaces_canon_id ?? null });
+      branch_id: b.branch_id ?? null, branch_name: b.branch_name || null, replaces_canon_id: b.replaces_canon_id ?? null,
+      entry_position: r.canon.find((c) => c.id === (b.replaces_canon_id ?? b.parent_canon_id))?.position ?? null });
     r.proposals.push(p);
     return ok(p);
   }

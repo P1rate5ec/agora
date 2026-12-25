@@ -105,6 +105,7 @@ export function ResultStep({ d, reload }: { d: Dispute; reload: () => void }) {
           <div><button type="submit" className="btn" disabled={busy || !text.trim()}>Post response</button></div>
         </form>
       )}
+      {d.page!.taken_down && <p className="notice" role="note">Agora staff took down the published record. You both still have it here, but it cannot be published again.</p>}
       {(has("publish") || has("unpublish")) && (
         <div className="stack">
           <h3>Publish this record</h3>

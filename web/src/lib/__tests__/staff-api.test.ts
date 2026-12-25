@@ -38,7 +38,9 @@ const ESCROW: Calls<typeof staffEscrow> = {
   fees: () => staffEscrow.fees("due"), setFee: () => staffEscrow.setFee("fee_1", "invoiced", "A-1"),
 };
 const QUEUES: Calls<typeof staffQueues> = {
-  orgs: () => staffQueues.orgs("all"), setOrg: () => staffQueues.setOrg("mycelia-labs", { status: "suspended" }, WHY), planRequests: () => staffQueues.planRequests(), setPlan: () => staffQueues.setPlan("mycelia-labs", "business", WHY),
+  orgs: () => staffQueues.orgs("all"), setOrg: () => staffQueues.setOrg("mycelia-labs", { status: "suspended" }, WHY), planRequests: () => staffQueues.planRequests(), setPlan: () => staffQueues.setPlan("mycelia-labs", "business", "annual", WHY),
+  rejectPlan: () => staffQueues.rejectPlan("pr_1", WHY), reportedTickles: () => staffQueues.reportedTickles(), moderateTickle: () => staffQueues.moderateTickle("canon", "c_r1", "remove", WHY),
+  reportedRecords: () => staffQueues.reportedRecords(), moderateRecord: () => staffQueues.moderateRecord("si_r1", "take_down", WHY),
   favors: () => staffQueues.favors(), reviewFavor: () => staffQueues.reviewFavor("fv_1", true), folklore: () => staffQueues.folklore("hidden"), moderateFolklore: () => staffQueues.moderateFolklore("fo_1", "takedown"),
   desks: () => staffQueues.desks("unverified"), deskQuestions: () => staffQueues.deskQuestions(), hideDeskQuestion: () => staffQueues.hideDeskQuestion("fd_1", "dq_1"), verifyDesk: () => staffQueues.verifyDesk("fd_1"),
   takeDownDesk: () => staffQueues.takeDownDesk("fd_1", WHY), restoreDesk: () => staffQueues.restoreDesk("fd_1"), proam: () => staffQueues.proam(), reviewProam: () => staffQueues.reviewProam("pa_1", false, WHY),

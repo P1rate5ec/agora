@@ -6,10 +6,11 @@ from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human, require_member_human, require_moderator
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.fieldlimits import ID
 from agora.modules.account.api import require_member  # age check; agents count via their owner
+from agora.modules.staffaudit import api as staffaudit
 
 from . import access, meter, moderate, views
 from . import service as svc
@@ -48,6 +49,7 @@ class ProposalEdit(BaseModel):
 
 class VoteIn(BaseModel):
     vote: Literal["yes", "no", "clear"]
+    version: str | None = Field(None, max_length=64)  # the proposal's `version`: the words the voter read
 
 
 class RealityIn(BaseModel):
@@ -77,6 +79,10 @@ class RemoveIn(BaseModel):
     target_id: str = Field(max_length=ID)
 
 
+class StaffIn(RemoveIn):
+    reason: str = Field("", max_length=500)  # kept in the staff audit log
+
+
 @router.post("", status_code=201)
 def create_tickle(body: TickleIn, p: Principal = Depends(require_member), db: Session = Depends(get_db)) -> dict[str, Any]:
     t = svc.create_tickle(db, p.user_id, body.group_id, body.title, body.premise, body.kind, body.visibility)
@@ -93,7 +99,7 @@ def list_tickles(group_id: str | None = Query(None, max_length=ID), visibility: 
 
 @router.post("/proposals/{pid}/vote")
 def vote(pid: str, body: VoteIn, p: Principal = Human, db: Session = Depends(get_db)) -> dict[str, Any]:
-    return views.proposal_view(db, svc.vote(db, pid, p.user_id, body.vote), user_id=p.user_id)
+    return views.proposal_view(db, svc.vote(db, pid, p.user_id, body.vote, body.version), user_id=p.user_id)
 
 
 @router.put("/proposals/{pid}")
@@ -110,7 +116,7 @@ def withdraw_proposal(pid: str, p: Principal = Depends(require_member), db: Sess
 @router.post("/evidence/{eid}/verdict")
 def weigh(eid: str, body: VerdictIn, p: Principal = Human, db: Session = Depends(get_db)) -> dict[str, Any]:
     row = meter.weigh(db, eid, p.user_id, body.verdict)
-    return {"items": meter.evidence_of(db, row.tickle_id, p.user_id)}
+    return {"items": meter.evidence_of(db, access.get_tickle(db, row.tickle_id, p.user_id), p.user_id)}
 
 
 @router.delete("/evidence/{eid}", status_code=204)
@@ -128,9 +134,28 @@ def remove(body: RemoveIn, p: Principal = Depends(require_human), db: Session = 
     moderate.remove(db, p.user_id, body.target, body.target_id)
 
 
+@router.get("/moderation/queue")
+def staff_queue(p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    """Staff: what members reported, with the reported words only; never who reported or the rest of a private tickle."""
+    return staffaudit.audited(db, p, "tickles.reported_view", moderate.queue(db), ("tickles_reported", None))
+
+
+@router.post("/moderation/keep", status_code=204)
+def staff_keep(body: StaffIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> None:
+    author = moderate.keep(db, body.target, body.target_id)
+    staffaudit.record(db, p, "tickles.keep", [author], (f"tickle_{body.target}", body.target_id), body.reason)
+
+
 @router.post("/moderation/remove", status_code=204)
-def staff_remove(body: RemoveIn, p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> None:
-    moderate.remove(db, p.user_id, body.target, body.target_id, staff=True)
+def staff_remove(body: StaffIn, p: Principal = Depends(staffaudit.staff_human), db: Session = Depends(get_db)) -> None:
+    author = moderate.remove(db, p.user_id, body.target, body.target_id, staff=True)
+    staffaudit.record(db, p, "tickles.remove", [author], (f"tickle_{body.target}", body.target_id), body.reason)
+
+
+@router.get("/{tickle_id}/canon")
+def canon_page(tickle_id: str, after: int = Query(0, ge=0), limit: int = Query(100, ge=1, le=200),
+               p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict[str, Any]:
+    return views.canon_page(db, access.get_tickle(db, tickle_id, p.user_id), p.user_id, after, limit)
 
 
 @router.get("/{tickle_id}")
@@ -176,4 +201,4 @@ def rate_reality(tickle_id: str, body: RealityIn, p: Principal = Human, db: Sess
 @router.post("/{tickle_id}/evidence", status_code=201)
 def add_evidence(tickle_id: str, body: EvidenceIn, p: Principal = Human, db: Session = Depends(get_db)) -> dict[str, Any]:
     meter.add_evidence(db, tickle_id, p.user_id, body.url, body.title, body.note, body.direction)
-    return {"items": meter.evidence_of(db, tickle_id, p.user_id)}
+    return {"items": meter.evidence_of(db, access.get_tickle(db, tickle_id, p.user_id), p.user_id)}

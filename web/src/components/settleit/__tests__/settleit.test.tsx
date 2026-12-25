@@ -52,6 +52,19 @@ describe("Settle It", () => {
     expect(await screen.findByText(/The test is being run/)).toBeInTheDocument();
   });
 
+  it("signs exactly what was on the screen: a claim changed meanwhile is refused", async () => {
+    await settleit.respondInvite("si_invite", true);
+    const mine = { claim: "a", prediction: "b", would_change_mind: "c" };
+    await settleit.claim("si_invite", mine);
+    await settleit.propose("si_invite", { protocol: "count the seeds", success_criteria: { supports_a: "x", supports_b: "y" }, inconclusive_criteria: "neither" });
+    render(<SettleDetail id="si_invite" />);
+    await screen.findByRole("button", { name: "Sign version 1" });
+    await settleit.claim("si_invite", { ...mine, claim: "other words" });
+    await click("Sign version 1");
+    await click("Sign");
+    expect(await screen.findByRole("alert")).toHaveTextContent("A claim changed after you opened this");
+  });
+
   it("records a result only after a confirmation, as the runner", async () => {
     render(<SettleDetail id="si_run" />);
     await userEvent.click(await screen.findByRole("radio", { name: /Batch A is higher/ }));

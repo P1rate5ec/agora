@@ -12,8 +12,8 @@ from sqlalchemy.orm import Session
 from agora.core import groups as cg
 from agora.core.errors import BadRequest, Forbidden, NotFound
 
+from . import cohorts, taking
 from . import service as svc
-from . import taking
 from .models import Survey, SurveyComment, SurveyReaction
 from .validation import check_text
 
@@ -43,7 +43,7 @@ def react(db: Session, survey_id: str, user_id: str, value: str) -> dict:
     if value not in VALUES:
         raise BadRequest("value must be like, dislike or none")
     s = _visible(db, survey_id, user_id, lock=True)
-    tag = svc.tag_for(s, user_id)
+    tag = svc.tag_for(s, user_id, "react")
     row = db.execute(select(SurveyReaction).where(SurveyReaction.survey_id == s.id,
                                                   SurveyReaction.reactor_tag == tag)).scalar_one_or_none()
     old = row.value if row else 0
@@ -62,6 +62,7 @@ def react(db: Session, survey_id: str, user_id: str, value: str) -> dict:
         row.value = new
     elif new:
         db.add(SurveyReaction(survey_id=s.id, reactor_tag=tag, value=new))
+    cohorts.quiet(s)
     db.flush()
     return {"survey_id": s.id, "likes": s.likes, "dislikes": s.dislikes, "mine": value}
 
@@ -69,7 +70,7 @@ def react(db: Session, survey_id: str, user_id: str, value: str) -> dict:
 def reaction_of(db: Session, survey_id: str, user_id: str) -> dict:
     s = _visible(db, survey_id, user_id)
     value = db.scalars(select(SurveyReaction.value).where(
-        SurveyReaction.survey_id == s.id, SurveyReaction.reactor_tag == svc.tag_for(s, user_id))).first()
+        SurveyReaction.survey_id == s.id, SurveyReaction.reactor_tag == svc.tag_for(s, user_id, "react"))).first()
     return {"survey_id": s.id, "likes": s.likes, "dislikes": s.dislikes,
             "mine": {1: "like", -1: "dislike"}.get(value, "none")}
 

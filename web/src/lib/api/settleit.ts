@@ -55,11 +55,13 @@ export interface SettlePage {
   status: SettleStatus;
   claims_and_predictions: Record<Slot, SettleClaim>;
   agreed_test: (SettleTest & { sealed_sha256: string | null; seal_id: string | null }) | null;
-  proposed_test: (SettleTest & { proposed_by: Slot | "?"; signed_by: Slot[] }) | null;
+  proposed_test: (SettleTest & { proposed_by: Slot | "?"; signed_by: Slot[]; /** Fingerprint of the test and both claims as shown; sent back when signing. */ agreement: string | null }) | null;
   result: SettleResult | null;
   responses: { party: Slot | "?"; text: string }[];
   paid_available: boolean;
   publish_available: boolean;
+  /** Agora staff took the published record down: it cannot be published again. */
+  taken_down?: boolean;
   note: string;
 }
 export interface Candidate { user_id: string; display_name: string; why: string }
@@ -79,7 +81,7 @@ export const settleit = {
   keepRunning: (id: string) => http.post<Dispute>(d(id, "/keep-running")),
   claim: (id: string, b: ClaimIn) => http.put<ClaimIn>(d(id, "/claim"), b),
   propose: (id: string, b: TestIn) => http.post<{ version: number }>(d(id, "/tests"), b),
-  sign: (id: string, version: number) => http.post<Dispute>(d(id, "/sign"), { version }),
+  sign: (id: string, version: number, agreement?: string | null) => http.post<Dispute>(d(id, "/sign"), { version, agreement: agreement ?? null }),
   unsign: (id: string) => http.del<Dispute>(d(id, "/sign")),
   candidates: (id: string, q = "") => http.get<Candidate[]>(d(id, "/lab-candidates"), { q: q || undefined }),
   proposeRunner: (id: string, lab_user_id: string, fee?: { amount_minor: number; currency: string }) =>
@@ -93,5 +95,6 @@ export const settleit = {
     http.post<Dispute>(d(id, "/result/answer"), { verdict, reason }),
   respond: (id: string, text: string) => http.post<unknown>(d(id, "/responses"), { text }),
   publish: (id: string, publish: boolean) => http.put<Dispute>(d(id, "/publish"), { publish }),
+  report: (id: string, details: string) => http.post<{ status: string }>(`/settleit/reports/${e(id)}`, { details }),
   published: (id: string) => http.get<SettlePage>(`/settleit/public/${e(id)}`),
 };

@@ -24,6 +24,7 @@ function MyClaim({ d, mine, reload }: { d: Dispute; mine: SettleClaim; reload: (
   const [v, setV] = useState<ClaimIn>({ claim: mine.claim, prediction: mine.prediction, would_change_mind: mine.would_change_mind });
   const { run, busy, problem } = useAction(reload);
   const [saved, setSaved] = useState(false);
+  const [editing, setEditing] = useState(false);
   const signed = (d.page?.proposed_test?.signed_by.length ?? 0) > 0;
   const changed = FIELDS.some((f) => v[f.key].trim() !== mine[f.key]);
   async function submit(e: FormEvent) {
@@ -31,6 +32,14 @@ function MyClaim({ d, mine, reload }: { d: Dispute; mine: SettleClaim; reload: (
     setSaved(await run(() => settleit.claim(d.id, v)));
   }
   if (!editable) return <ClaimText c={mine} mine={d.you !== "runner"} />;
+  if (mine.submitted && !editing) {
+    return (
+      <>
+        <ClaimText c={mine} mine />
+        <div><button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>Change my claim</button></div>
+      </>
+    );
+  }
   return (
     <form className="stack" onSubmit={(e) => void submit(e)} aria-label="Your claim">
       {FIELDS.map((f) => (
@@ -45,6 +54,7 @@ function MyClaim({ d, mine, reload }: { d: Dispute; mine: SettleClaim; reload: (
       {problem}
       <div className="row">
         <button type="submit" className="btn btn-primary" disabled={busy || !changed || FIELDS.some((f) => !v[f.key].trim())}>{busy ? "Saving…" : mine.submitted ? "Save changes" : "Submit my claim"}</button>
+        {editing && <button type="button" className="btn btn-ghost" onClick={() => setEditing(false)}>Cancel</button>}
         {saved && <span role="status" className="small muted">Saved.</span>}
       </div>
     </form>
