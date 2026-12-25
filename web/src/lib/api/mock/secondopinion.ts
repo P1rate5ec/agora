@@ -25,6 +25,8 @@ export function resetSecondOpinion(): void {
     base({ question: "Is a mixed model right for repeated measures with uneven time points?", state: "expired", actions: [], ended_why: "no_one_available", created_at: ago(50), step_deadline: null }),
     base({ id: "so_ask", role: "candidate", state: "team", step: "team", actions: ["claim", "decline", "report"], your_status: "notified",
       question: null, teaser: "A teammate has a confidential question.", requires_confidentiality: true, step_deadline: ahead(0.4) }),
+    base({ id: "so_gone", role: "helper", state: "cancelled", actions: ["report"], question: null, created_at: ago(26), step_deadline: null,
+      closed_note: "The person who asked cancelled this question, so it is no longer shown." }),
   ];
 }
 resetSecondOpinion();

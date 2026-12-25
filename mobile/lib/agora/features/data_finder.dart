@@ -136,7 +136,8 @@ class _MyRequests extends StatelessWidget {
           if (r.chatGroupId != null) FilledButton(onPressed: () => openGroupChat(context, r.chatGroupId!),
             child: const Text('Open the conversation')),
           if (r.canWithdraw) TextButton(child: const Text('Withdraw'), onPressed: () async {
-            if (await confirmAndRun(context, title: 'Withdraw this request?', action: 'Withdraw', danger: true,
+            if (await confirmAndRun(context, title: 'Withdraw this request?',
+                body: 'If you ask again, they are not told a second time.', action: 'Withdraw', danger: true,
                 run: () => api.withdraw(r.id))) {
               await reload();
             }
@@ -192,9 +193,10 @@ class _Inbox extends StatelessWidget {
         action: 'Open it on the web'))],
       item: (context, r, reload) {
         Future<void> decide(bool yes, String title, String body, String action, String done) async {
+          var state = '';
           if (await confirmAndRun(context, title: title, body: body, action: action, danger: !yes,
-              run: () => api.decide(r.id, reveal: yes)) && context.mounted) {
-            showAgoraSnack(context, done);
+              run: () async => state = await api.decide(r.id, reveal: yes)) && context.mounted) {
+            showAgoraSnack(context, state == 'closed' ? 'This request is closed, so nobody was named.' : done);
             await reload();
           }
         }

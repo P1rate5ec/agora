@@ -111,6 +111,7 @@ export default {
       await ada.getByLabel(/name of a new circle/i).fill(circle);
       await h.click(ada, /make circle/i);
       await h.see(ada, circle);
+      await ada.getByText(/^invite groups/i).first().click();
       code = (await ada.locator("code").first().innerText()).trim();
     });
     await h.step("the other lab joins with the code", async () => {

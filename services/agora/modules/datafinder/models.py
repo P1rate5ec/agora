@@ -21,6 +21,9 @@ class DataCard(Base, IdMixin, TimestampMixin):
     access_terms: Mapped[str] = mapped_column(String(32))  # open | on_request | collaboration | paid | restricted
     rights_status: Mapped[str] = mapped_column(String(32), default="unclear")  # group | institution | unclear
     vector: Mapped[list | None] = mapped_column(EmbeddingType(), nullable=True)
+    # which model made `vector` from which text (cards.vector_key); "" = made before details became private: never
+    # searched until it has been made again
+    vector_key: Mapped[str] = mapped_column(String(64), default="", server_default="")
     active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 

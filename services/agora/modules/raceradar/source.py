@@ -9,7 +9,7 @@ import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable
 from datetime import datetime
-from typing import Any, Protocol
+from typing import Any, ClassVar, Protocol
 
 import httpx
 
@@ -24,6 +24,7 @@ class SourceDown(RuntimeError):
 
 
 class PreprintSource(Protocol):
+    cut_short: set[str]  # categories whose last fetch stopped at the page limit
     fake: bool  # True = no real preprints: the screen says so and production must not promise a watch
 
     def fetch(self, category: str, since: datetime) -> list[dict[str, Any]]:
@@ -56,13 +57,15 @@ class ArxivSource:
     def __init__(self, transport: httpx.BaseTransport | None = None, sleep: Callable[[float], None] = time.sleep) -> None:
         self._http = httpx.Client(base_url="https://export.arxiv.org", transport=transport, timeout=30.0,
                                   headers={"User-Agent": "Agora-RaceRadar"}, follow_redirects=False)
-        self._sleep = sleep
+        self._sleep, self._asked = sleep, False
+        self.cut_short: set[str] = set()
 
     def fetch(self, category: str, since: datetime) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
         for page in range(MAX_PAGES):
-            if page:
+            if self._asked:  # between any two requests, so between subject areas too
                 self._sleep(PAUSE_SECONDS)
+            self._asked = True
             try:
                 r = self._http.get("/api/query", params={
                     "search_query": f"cat:{category}", "start": page * PAGE, "max_results": PAGE,
@@ -74,12 +77,16 @@ class ArxivSource:
             fresh = [p for p in papers if p["published"] and datetime.fromisoformat(p["published"]) > since]
             out.extend(fresh)
             if len(fresh) < PAGE:
+                self.cut_short.discard(category)
                 break
+        else:
+            self.cut_short.add(category)
         return out
 
 
 class LocalSource:
     fake = True
+    cut_short: ClassVar[set[str]] = set()
 
     def fetch(self, category: str, since: datetime) -> list[dict[str, Any]]:
         from agora.modules.integrations import api as integrations
@@ -91,6 +98,7 @@ class FakeSource:
     fake = True
 
     def __init__(self, papers: dict[str, list[dict[str, Any]]] | None = None, down: bool = False) -> None:
+        self.cut_short: set[str] = set()
         self.papers, self.down, self.calls = papers or {}, down, []  # type: ignore[var-annotated]
 
     def fetch(self, category: str, since: datetime) -> list[dict[str, Any]]:

@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from agora.core.groups import create_group
 from agora.core.ids import utcnow
 from agora.core.models import EventLog
-from agora.modules.secondopinion import api, service
+from agora.modules.secondopinion import api, asking, service
 from agora.modules.secondopinion.models import Escalation, Expert
 
 Q = "Why does my CRISPR knockout in HEK293 cells show no phenotype after puromycin selection?"
@@ -62,7 +62,7 @@ def test_team_timeout_moves_to_experts_with_evidence_and_conflicts(db, make_user
     _expert(db, ex1)
     _expert(db, ex2, institution="Rival U")
     _expert(db, ex3, price=5000)  # paid answers are off: a stored price is ignored, they answer free
-    esc = service.escalate(db, alice.id, Q, "agent", None, exclude_institutions=["rival u"])
+    esc = asking.escalate(db, alice.id, Q, "agent", None, exclude_institutions=["rival u"])
     assert esc.state == "team"
     service.advance(db, esc, utcnow() + timedelta(minutes=31))
     assert esc.state == "experts"
@@ -174,7 +174,7 @@ def test_helpful_gives_assist_when_available(db, make_user, monkeypatch):
     st = api.escalate(db, alice.id, Q, "other", None)
     api.claim(db, st["id"], ex1.id, agree_confidentiality=True)
     api.answer(db, st["id"], ex1.id, "answer")
-    res = api.mark_helpful(db, st["id"], alice.id, True)  # real assists module
+    res = api.mark_helpful(db, st["id"], alice.id, True, show_name=True)  # real assists module
     assert res["helpful"] is True and res["assist_id"]
     from agora.modules.assists import api as assists
 

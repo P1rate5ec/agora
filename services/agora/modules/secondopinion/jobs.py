@@ -24,6 +24,7 @@ def refresh_evidence(db: Session, now: datetime | None = None) -> int:
     for ex in rows:
         ex.evidence = ladder.compute_evidence(db, ex.user_id, list(ex.fields or []))
         ex.updated_at = now
+    ladder.embed_experts(list(rows))
     db.flush()
     return len(rows)
 

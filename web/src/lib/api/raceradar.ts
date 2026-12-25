@@ -8,9 +8,12 @@ export interface RadarConfig {
 export interface Draft {
   id: string; group_id: string; label: string; categories: string[]; blind: boolean; active: boolean; keyword_count: number;
   created_at: string;
+  /** The server's secret changed: this draft can no longer be compared. */
+  needs_adding_again?: boolean;
 }
 export interface Alert {
   id: string; draft_label: string; label: string; why: string[]; dismissed: boolean; created_at: string;
+  unreadable?: boolean;
   paper: { title?: string; authors?: string[]; url?: string | null; year?: number | null };
 }
 export interface Match {
@@ -33,7 +36,7 @@ export const raceradar = {
   alerts: (g: string, dismissed = false, offset = 0) =>
     http.get<{ alerts: Alert[]; total: number; disclaimer: string }>(`${base(g)}/alerts`, { dismissed, offset, limit: 20 }),
   dismiss: (id: string, dismissed: boolean) => http.post<Alert>(`/raceradar/alerts/${e(id)}/dismiss`, { dismissed }),
-  matches: (g: string) => http.get<Match[]>(`${base(g)}/overlaps`),
+  matches: (g: string, offset = 0, limit = 20) => http.get<Match[]>(`${base(g)}/overlaps`, { offset, limit }),
   consent: (g: string, id: string, agree: boolean) => http.post<Match>(`${base(g)}/overlaps/${e(id)}/consent`, { agree }),
 };
 

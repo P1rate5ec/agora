@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import uuid
 from datetime import datetime, timedelta
 
 from sqlalchemy import or_, select
@@ -38,11 +39,12 @@ def _cursor(db: Session, category: str) -> RadarCursor:
     return row
 
 
-def _groups_by_category(db: Session) -> dict[str, list[RadarFingerprint]]:
+def _groups_by_category(db: Session, key_name: str) -> dict[str, list[RadarFingerprint]]:
     out: dict[str, list[RadarFingerprint]] = {}
     usable: dict[str, bool] = {}
     for fp in db.execute(select(RadarFingerprint).where(RadarFingerprint.active.is_(True),
-                                                        RadarFingerprint.scheme == 2)).scalars():
+                                                        RadarFingerprint.scheme == 2,
+                                                        RadarFingerprint.key_name == key_name)).scalars():
         if usable.setdefault(fp.group_id, people.watching(db, fp.group_id)):
             for c in fp.categories or []:
                 out.setdefault(c, []).append(fp)
@@ -88,9 +90,11 @@ def run_preprint_watch(db: Session, now: datetime | None = None, only_failed: bo
     """Fetch each watched category and alert the groups it is close to; one notification per group per run."""
     now = now or utcnow()
     keyed.rekey_legacy(db)
-    by_cat = _groups_by_category(db)
+    key_name, key = keyed.tag_key(db)
+    commit_point(db)  # a new key must not wait for the first download: adding a draft needs it too
+    by_cat = _groups_by_category(db, key_name)
     source = get_source()
-    checked, sent, failed = 0, {}, []  # type: ignore[var-annotated]
+    checked, sent, failed, short = 0, {}, [], []  # type: ignore[var-annotated]
     for cat, fps in sorted(by_cat.items()):
         cursor = _cursor(db, cat)
         if only_failed and not cursor.failed:
@@ -106,8 +110,12 @@ def run_preprint_watch(db: Session, now: datetime | None = None, only_failed: bo
             continue
         checked += len(papers)
         before = dict(sent)
-        _match(db, keyed.tag_key(db), papers, fps, sent)
+        _match(db, key, papers, fps, sent)
         cursor.fetched_at, cursor.failed = now, False
+        cursor.cut_short = cat in source.cut_short
+        if cursor.cut_short:
+            log.warning("too many preprints in %s for one run: the older ones were not looked at", cat)
+            short.append(cat)
         for gid, n in sent.items():
             new = n - before.get(gid, 0)
             if new:
@@ -117,7 +125,7 @@ def run_preprint_watch(db: Session, now: datetime | None = None, only_failed: bo
     if not only_failed:
         db.add(RadarRun(kind="preprint", ran_at=now, checked=checked))
     db.flush()
-    return {"checked": checked, "alerts": sum(sent.values()), "failed": failed}
+    return {"checked": checked, "alerts": sum(sent.values()), "failed": failed, "cut_short": short}
 
 
 def purge_orphans(db: Session) -> int:
@@ -133,7 +141,8 @@ def purge_orphans(db: Session) -> int:
 
 
 def purge_group(db: Session, group_id: str) -> None:
-    """A group that is gone: its drafts, alerts and matches are removed."""
+    """A group that is gone: its drafts and alerts are removed, and its name on its matches. The match itself stays for
+    the other side, waiting until its window ends as if nobody had answered (a match that vanishes would say more)."""
     from .models import RadarOverlap
 
     for model in (RadarAlert, RadarFingerprint):
@@ -141,5 +150,14 @@ def purge_group(db: Session, group_id: str) -> None:
             db.delete(row)
     for ov in db.execute(select(RadarOverlap).where(or_(RadarOverlap.group_a == group_id,
                                                         RadarOverlap.group_b == group_id))).scalars():
-        db.delete(ov)
+        a_side = ov.group_a == group_id
+        if (ov.group_b if a_side else ov.group_a).startswith("gone:"):
+            db.delete(ov)
+            continue
+        nobody = f"gone:{uuid.uuid4().hex}"
+        if a_side:
+            ov.group_a, ov.fingerprint_a, ov.consent_a, ov.consent_a_by = nobody, nobody, None, ""
+        else:
+            ov.group_b, ov.fingerprint_b, ov.consent_b, ov.consent_b_by = nobody, nobody, None, ""
+        ov.status = "closed"
     db.flush()

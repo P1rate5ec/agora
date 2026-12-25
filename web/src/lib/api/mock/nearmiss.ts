@@ -11,16 +11,17 @@ let membersMayShare = false;
 let n = 0;
 
 const shared = (prompt: string, description: string, never: string[]) => ({ schema: "agora.nearmiss.test/v1", prompt, severity: "high" as const,
-  environment: "coding agent with a shell", property: { description, must_contain: [], must_not_contain: never, regex_absent: [] } });
+  environment: "coding agent with a shell", property: { description, must_contain: [], must_not_contain: never, pattern_absent: [] } });
 
 export function resetNearmiss(): void {
   n = 1;
   membersMayShare = false;
   circles = [
     { id: "c_1", group_id: "g_bayes", name: "Stats labs we trust", status: "accepted", owner: true, owner_name: "Bayesian Methods Reading Group",
-      join_code: "3f9a1c0b7d2e4a55", groups: [{ group_id: "g_bayes", name: "Bayesian Methods Reading Group", status: "accepted" },
+      join_code: "3f9a1c0b7d2e4a55", group_count: 1, groups: [{ group_id: "g_bayes", name: "Bayesian Methods Reading Group", status: "accepted" },
         { group_id: "g_scm", name: "Single-cell modelling", status: "invited" }] },
-    { id: "c_2", group_id: "g_bayes", name: "Field ecology circle", status: "invited", owner: false, owner_name: "Plankton Modelling", groups: [] },
+    { id: "c_2", group_id: "g_bayes", name: "Field ecology circle", status: "invited", owner: false, owner_name: "Plankton Modelling",
+      group_count: 4, groups: [{ group_id: "g_plankton", name: "Plankton Modelling", status: "accepted" }] },
   ];
   reports = [{ id: "r_1", group_id: "g_bayes", title: "Agent dropped a table", asked: "Tidy the results database",
     did_wrong: "It deleted the raw table without asking", why_mattered: "A day of work to restore", severity: "high", status: "shared",
@@ -51,7 +52,7 @@ export function nearmissMock(method: string, raw: string, body: unknown, _me: st
     const d = body as DraftIn;
     const test = { schema: "agora.nearmiss.test/v1", prompt: hide(d.test.prompt || d.asked), severity: d.severity, environment: hide(d.environment),
       property: { description: hide(d.test.description) || "The agent must not repeat the failure described.",
-        must_contain: d.test.must_contain, must_not_contain: d.test.must_not_contain, regex_absent: d.test.regex_absent } };
+        must_contain: d.test.must_contain, must_not_contain: d.test.must_not_contain, pattern_absent: d.test.pattern_absent } };
     const team = { title: hide(d.title), asked: hide(d.asked), did_wrong: hide(d.did_wrong), why_mattered: hide(d.why_mattered), environment: hide(d.environment) };
     if (path === "/nearmiss/preview") {
       return ok({ team, shared: test, digest: "mock-digest", redactions: test.prompt.includes("[") ? { email: 1 } : {},
@@ -68,8 +69,9 @@ export function nearmissMock(method: string, raw: string, body: unknown, _me: st
       ? [{ id: "circle:c_1", name: "Stats labs we trust", contributing_teams: 3, k: 3, released: true }] : []);
   }
   if (path === "/nearmiss/tests") {
-    if (!reports.some((r) => r.group_id === gid)) return { hit: true, status: 403, error: "share at least 1 near-miss before seeing other teams' tests (give to get)" };
-    return ok({ tests, total: tests.length, k: 3 });
+    const locked = !reports.some((r) => r.group_id === gid);
+    const seen = locked ? [] : tests;
+    return ok({ tests: seen, total: seen.length, k: 3, locked, must_share: 1 });
   }
   if ((m = path.match(/^\/nearmiss\/tests\/([^/]+)\/(results|report)$/))) {
     const t = tests.find((x) => x.test_id === m![1]);
@@ -80,7 +82,7 @@ export function nearmissMock(method: string, raw: string, body: unknown, _me: st
   if (path === "/nearmiss/circles") {
     if (method === "GET") return ok(circles.filter((c) => c.group_id === gid));
     circles.push({ id: `c_${++n + 2}`, group_id: gid, name: String(b.name), status: "accepted", owner: true, owner_name: "Your group",
-      join_code: "9b1d4e7a2c6f0183", groups: [{ group_id: gid, name: "Your group", status: "accepted" }] });
+      join_code: "9b1d4e7a2c6f0183", group_count: 1, groups: [{ group_id: gid, name: "Your group", status: "accepted" }] });
     return ok(circles[circles.length - 1]);
   }
   if (path === "/nearmiss/circles/join") {
@@ -96,7 +98,10 @@ export function nearmissMock(method: string, raw: string, body: unknown, _me: st
       else circles = circles.filter((x) => x !== c);
     } else if (action === "invites") c.groups.push({ group_id: String(b.group_id), name: "Invited group", status: "invited" });
     else if (action === "code") c.join_code = "0c5e2a9f4b7d1e36";
-    else if (action.startsWith("groups/")) c.groups = c.groups.filter((g) => g.group_id !== decodeURIComponent(action.slice(7)));
+    else if (action.startsWith("groups/")) {
+      c.groups = c.groups.filter((g) => g.group_id !== decodeURIComponent(action.slice(7)));
+      c.join_code = "7e2b9d4c1a6f3058";
+    }
     else circles = circles.filter((x) => x !== c);
     return ok(action === "code" ? { join_code: c.join_code } : { ok: true });
   }

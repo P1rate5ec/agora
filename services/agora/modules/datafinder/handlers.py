@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.events import subscribe
 
-from . import privacy
+from . import privacy, service
 
 
 @subscribe("user.deleted")
@@ -20,6 +20,12 @@ def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
 def on_user_gone(db: Session, payload: dict[str, Any]) -> None:
     if payload.get("user_id"):
         privacy.withdraw_user(db, payload["user_id"])
+
+
+@subscribe("moderation.blocked")
+def on_blocked(db: Session, payload: dict[str, Any]) -> None:
+    if payload.get("blocker_id") and payload.get("blocked_id"):
+        service.close_blocked(db, payload["blocker_id"], payload["blocked_id"])
 
 
 @subscribe("group.member_left")

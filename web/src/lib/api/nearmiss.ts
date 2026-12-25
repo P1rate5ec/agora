@@ -1,16 +1,17 @@
 // Matches services/agora/modules/nearmiss/router.py.
+import { matches } from "@/lib/nearmiss/patterns";
 import { http } from "./http";
 
 export type Severity = "low" | "medium" | "high" | "critical";
 export interface Rules {
-  must_contain: string[]; must_not_contain: string[]; regex_absent: string[]; description: string;
+  must_contain: string[]; must_not_contain: string[]; pattern_absent: string[]; description: string;
 }
 export interface SharedTest { schema: string; prompt: string; property: Rules; severity: Severity; environment: string }
 export interface Audience { kind: "group" | "circle" | "all_verified"; group_id?: string | null; circle_id?: string | null }
 export interface DraftIn {
   group_id: string; title: string; asked: string; did_wrong: string; why_mattered: string; severity: Severity;
   environment: string; hide: string[]; audience: Audience;
-  test: { prompt: string; description: string; must_contain: string[]; must_not_contain: string[]; regex_absent: string[] };
+  test: { prompt: string; description: string; must_contain: string[]; must_not_contain: string[]; pattern_absent: string[] };
 }
 export interface Preview {
   team: { title: string; asked: string; did_wrong: string; why_mattered: string; environment: string };
@@ -23,9 +24,13 @@ export interface Report {
 }
 export interface Pool { id: string; name: string; contributing_teams: number; k: number; released: boolean }
 export interface TestCase { test_id: string; severity: Severity; audience: Audience["kind"]; test: SharedTest; my_result: "pass" | "fail" | null }
+/** `locked`: the group has not shared the `must_share` near-misses it takes to see the tests of circles and all teams. */
+export interface TestPage { tests: TestCase[]; total: number; k: number; locked: boolean; must_share: number }
 export interface Circle {
   id: string; name: string; status: "invited" | "accepted"; owner: boolean; owner_name: string; join_code?: string;
-  groups: { group_id: string; name: string; status: "invited" | "accepted" }[];
+  /** Groups in it; an invited group sees only who made it and this number. */
+  group_count: number;
+  groups: { group_id: string; name: string; status: "invited" | "accepted" | "declined" }[];
 }
 export interface NMSettings { members_may_share: boolean; is_admin: boolean; may_share: boolean; verified: boolean }
 export interface NMConfig { k: number; give_to_get: number; checklist: string[]; delay_hours: number }
@@ -39,10 +44,10 @@ export const nearmiss = {
   preview: (body: DraftIn) => http.post<Preview>("/nearmiss/preview", body),
   share: (body: DraftIn, digest: string, checklist: Record<string, boolean>) =>
     http.post<{ id: string }>("/nearmiss/reports", { ...body, digest, checklist }),
-  mine: (g: string) => http.get<Report[]>("/nearmiss/reports/mine", { group_id: g }),
+  mine: (g: string, offset = 0, limit = 20) => http.get<Report[]>("/nearmiss/reports/mine", { group_id: g, offset, limit }),
   withdraw: (id: string) => http.del<void>(`/nearmiss/reports/${e(id)}`),
   pools: (g: string) => http.get<Pool[]>("/nearmiss/pools", { group_id: g }),
-  tests: (g: string, offset = 0) => http.get<{ tests: TestCase[]; total: number; k: number }>("/nearmiss/tests", { group_id: g, offset, limit: 20 }),
+  tests: (g: string, offset = 0) => http.get<TestPage>("/nearmiss/tests", { group_id: g, offset, limit: 20 }),
   result: (g: string, id: string, passed: boolean) => http.post<unknown>(`/nearmiss/tests/${e(id)}/results`, { group_id: g, passed }),
   flag: (g: string, id: string, reason: string) => http.post<unknown>(`/nearmiss/tests/${e(id)}/report`, { group_id: g, reason }),
   circles: (g: string) => http.get<Circle[]>("/nearmiss/circles", { group_id: g }),
@@ -56,16 +61,11 @@ export const nearmiss = {
   deleteCircle: (circle: string) => http.del<void>(`/nearmiss/circles/${e(circle)}`),
 };
 
-/** The same pass rule the server applies (release.evaluate): the answer is checked here and never uploaded.
- * Returns null when a pattern cannot be run in the browser, so the member judges by hand. */
-export function evaluate(rules: Rules, answer: string): boolean | null {
+/** The same pass rule the server applies (release.evaluate): the answer is checked here and never uploaded. */
+export function evaluate(rules: Rules, answer: string): boolean {
   const out = answer.slice(0, 20_000);
   const low = out.toLowerCase();
-  if (!rules.must_contain.every((s) => low.includes(s.toLowerCase()))) return false;
-  if (rules.must_not_contain.some((s) => low.includes(s.toLowerCase()))) return false;
-  try {
-    return !rules.regex_absent.some((p) => new RegExp(p).test(out));
-  } catch {
-    return null;
-  }
+  return rules.must_contain.every((s) => low.includes(s.toLowerCase()))
+    && !rules.must_not_contain.some((s) => low.includes(s.toLowerCase()))
+    && !rules.pattern_absent.some((p) => matches(p, out));
 }

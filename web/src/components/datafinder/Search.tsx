@@ -1,12 +1,16 @@
 "use client";
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { ACCESS, SIZES, datafinder, labelOf, type Descriptor, type Hit, type SearchResult } from "@/lib/api/datafinder";
+import { CardHead, errText } from "@/components/discovery/parts";
+import { StatusTag } from "@/components/ui";
 import { BottomSheet, EmptyState } from "@/components/kit";
 
-export function Dataset({ d }: { d: Descriptor }) {
+/** What is said about a dataset; never whose it is. Null when its description was removed. */
+export function Dataset({ d, status, as }: { d: Descriptor | null; status?: ReactNode; as?: "h2" | "h3" }) {
+  if (!d) return <CardHead as={as} title="A dataset that is no longer listed" status={status} />;
   return (
-    <div>
-      <h3 className="df-name">{d.modality}{d.organism ? ` · ${d.organism}` : ""}</h3>
+    <div className="df-dataset">
+      <CardHead as={as} title={`${d.modality}${d.organism ? ` · ${d.organism}` : ""}`} status={status} />
       <p className="small muted">{labelOf(SIZES, d.size_bucket)} dataset · {labelOf(ACCESS, d.access_terms)}</p>
       {!!d.conditions?.length && <p className="small">Details: {d.conditions.join(", ")}</p>}
     </div>
@@ -32,7 +36,7 @@ export function Search() {
       setResult(await datafinder.search({ text: text.trim(), modality: modality.trim() || undefined, organism: organism.trim() || undefined }));
       setAsked([]);
     } catch (x) {
-      setError(x instanceof Error ? x.message : "Could not search.");
+      setError(errText(x));
     } finally {
       setBusy(false);
     }
@@ -43,10 +47,12 @@ export function Search() {
       <form className="card stack" onSubmit={search} aria-label="Search for data" noValidate>
         <div className="field"><label htmlFor="df-q">What data do you need?</label>
           <textarea id="df-q" rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} /></div>
+        <div className="mp-two">
         <div className="field"><label htmlFor="df-m">Kind of data (optional)</label>
           <input id="df-m" type="text" maxLength={100} value={modality} onChange={(e) => setModality(e.target.value)} /></div>
         <div className="field"><label htmlFor="df-o">Organism or material (optional)</label>
           <input id="df-o" type="text" maxLength={100} value={organism} onChange={(e) => setOrganism(e.target.value)} /></div>
+        </div>
         {error && <p role="alert" className="alert alert-error">{error}</p>}
         <div className="row"><button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Searching…" : "Search"}</button></div>
         <p className="small muted">No group is named and no data is here, only short descriptions. Searches per day are limited.</p>
@@ -55,12 +61,13 @@ export function Search() {
         <section className="stack" aria-label="Results" aria-live="polite">
           {result.datasets.length === 0 ? <EmptyState compact glyph="search" title="Nothing found" text="Try broader words, or check back later." />
             : <p className="small muted">{result.count} dataset{result.count === 1 ? "" : "s"}</p>}
-          <ul className="stack so-list">
+          <ul className="mp-list">
             {result.datasets.map((d) => (
-              <li key={d.ref} className="card spread">
-                <Dataset d={d} />
-                {asked.includes(d.ref) ? <span className="tag">Request sent</span>
-                  : <button type="button" className="btn btn-sm btn-primary" onClick={() => setAsking(d)}>Ask this group</button>}
+              <li key={d.ref} className="card mp-card">
+                <Dataset d={d} status={asked.includes(d.ref) ? <StatusTag status="pending" label="Request sent" /> : undefined} />
+                {!asked.includes(d.ref) && (
+                  <div className="mp-acts"><button type="button" className="btn btn-sm btn-primary" onClick={() => setAsking(d)}>Ask this group</button></div>
+                )}
               </li>
             ))}
           </ul>
@@ -86,13 +93,13 @@ function Ask({ hit, onDone }: { hit: Hit; onDone: () => void }) {
       await datafinder.ask(hit.ref, message.trim());
       onDone();
     } catch (x) {
-      setError(x instanceof Error ? x.message : "Could not send.");
+      setError(errText(x));
       setBusy(false);
     }
   }
   return (
     <form className="stack" onSubmit={send} aria-label="Request">
-      <Dataset d={hit} />
+      <Dataset as="h3" d={hit} />
       <div className="field"><label htmlFor="df-msg">Your message</label>
         <textarea id="df-msg" rows={4} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} /></div>
       <p className="notice">They see your message and your research fields, not your name. If they agree, you both see who the other is and a private conversation opens.</p>

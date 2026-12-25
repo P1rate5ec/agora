@@ -1,9 +1,10 @@
 """Routes: "Get a second opinion" from anywhere, the helper inbox, claim/answer/accept, expert opt-in."""
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -23,7 +24,7 @@ from agora.fieldlimits import ID
 from agora.modules.account.api import require_member
 from agora.modules.moderation import api as moderation
 
-from . import feedback, jobs, ladder, payment, service, views
+from . import asking, feedback, jobs, ladder, payment, service, views
 from .models import AuditEvent, Candidate, Escalation, Expert
 
 router = APIRouter(prefix="/secondopinion", tags=["secondopinion"])
@@ -64,6 +65,7 @@ class AcceptIn(BaseModel):
 
 class HelpfulIn(BaseModel):
     helpful: bool
+    show_name: bool = False  # the asker's explicit choice: thank the helper by name (an assist)
     note: str = Field(default="", max_length=1000)
 
 
@@ -91,6 +93,11 @@ def _visible(db: Session, escalation_id: str, user_id: str) -> tuple[Escalation,
     return esc, view
 
 
+def _refused(gone: service.NoLongerOpen) -> JSONResponse:
+    """The refusal, returned (not raised) so that what the service recorded with it is saved."""
+    return JSONResponse({"detail": gone.detail}, status_code=gone.status_code)
+
+
 @router.get("/config")
 def config(p: Principal = Depends(get_principal)) -> dict:
     """What this server offers now, so clients show no control the API would refuse."""
@@ -107,7 +114,7 @@ def escalate(body: EscalateIn, p: Principal = Depends(require_member), db: Sessi
         if agent is None or not agent.owner_user_id:
             raise BadRequest("agent has no owner")
         requester, agent_id = agent.owner_user_id, p.user_id
-    esc = service.escalate(db, requester, body.question, body.context_kind, body.context_id, agent_id=agent_id,
+    esc = asking.escalate(db, requester, body.question, body.context_kind, body.context_id, agent_id=agent_id,
                            group_id=body.group_id, max_price_minor=body.max_price_minor,
                            deadline_minutes=body.deadline_minutes, confidential=body.confidential,
                            exclude_institutions=body.exclude_institutions)
@@ -120,7 +127,9 @@ def mine(limit: Limit = 50, offset: Offset = 0, p: Principal = Depends(get_princ
     col = Escalation.agent_id if p.is_agent else Escalation.requester_id
     rows = db.execute(select(Escalation).where(col == p.user_id).order_by(Escalation.created_at.desc(), Escalation.id)
                       .limit(limit).offset(offset)).scalars()
-    return [views.status(db, service.advance(db, e)) for e in rows]
+    # reads only: applying time-outs here would lock several questions in an order the job does not share. The job runs
+    # every minute, and opening or acting on a question applies its own time-outs.
+    return [views.status(db, e) for e in rows]
 
 
 @router.get("/inbox")
@@ -136,7 +145,6 @@ def inbox(limit: Limit = 50, offset: Offset = 0, p: Principal = Depends(get_prin
         esc = escs.get(c.escalation_id)
         if esc is None:
             continue
-        esc = service.advance(db, esc)
         out.append(views.responder_view(db, esc) if esc.claimed_by == p.user_id else views.teaser_view(db, esc, c))
     return out
 
@@ -150,9 +158,12 @@ def get_one(escalation_id: str, p: Principal = Depends(get_principal), db: Sessi
 
 @router.post("/escalations/{escalation_id}/claim")
 def claim(escalation_id: str, body: ClaimIn, p: Principal = Depends(require_member_human),
-          db: Session = Depends(get_db)) -> dict:
+          db: Session = Depends(get_db)) -> Any:
     _visible(db, escalation_id, p.user_id)
-    esc = service.claim(db, escalation_id, p.user_id, body.agree_confidentiality)
+    try:
+        esc = service.claim(db, escalation_id, p.user_id, body.agree_confidentiality)
+    except service.NoLongerOpen as gone:
+        return _refused(gone)
     return views.responder_view(db, esc)
 
 
@@ -173,9 +184,12 @@ def decline(escalation_id: str, p: Principal = Depends(require_member_human), db
 
 @router.post("/escalations/{escalation_id}/answer")
 def answer(escalation_id: str, body: AnswerIn, p: Principal = Depends(require_member_human),
-           db: Session = Depends(get_db)) -> dict:
+           db: Session = Depends(get_db)) -> Any:
     _visible(db, escalation_id, p.user_id)
-    esc = service.answer(db, escalation_id, p.user_id, body.text, body.confidence, body.references)
+    try:
+        esc = service.answer(db, escalation_id, p.user_id, body.text, body.confidence, body.references)
+    except service.NoLongerOpen as gone:
+        return _refused(gone)
     return views.responder_view(db, esc)
 
 
@@ -189,7 +203,7 @@ def accept(escalation_id: str, body: AcceptIn, p: Principal = Depends(require_me
 @router.post("/escalations/{escalation_id}/helpful")
 def helpful(escalation_id: str, body: HelpfulIn, p: Principal = Depends(require_member_human),
             db: Session = Depends(get_db)) -> dict:
-    return feedback.mark_helpful(db, escalation_id, p.user_id, body.helpful, body.note)
+    return feedback.mark_helpful(db, escalation_id, p.user_id, body.helpful, body.note, body.show_name)
 
 
 @router.post("/escalations/{escalation_id}/approve-spend")
@@ -263,6 +277,7 @@ def put_expert(body: ExpertIn, p: Principal = Depends(require_member_human), db:
     ex.institution, ex.accepts_confidential = body.institution.strip(), body.accepts_confidential
     ex.weekly_cap = body.weekly_cap
     ex.evidence = ladder.compute_evidence(db, p.user_id, fields)
+    ladder.embed_experts([ex])
     db.flush()
     return _expert_view(db, ex)
 

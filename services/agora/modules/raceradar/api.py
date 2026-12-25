@@ -9,8 +9,8 @@ from sqlalchemy.orm import Session
 
 from agora.core import groups as core_groups
 
-from . import keyed, overlaps, watch
-from .models import RadarAlert, RadarFingerprint, RadarOverlap
+from . import keyed, overlaps, source, watch
+from .models import RadarAlert, RadarCursor, RadarFingerprint, RadarOverlap
 
 
 def run_preprint_watch(db: Session, now: datetime | None = None) -> dict:
@@ -84,4 +84,8 @@ def stats(db: Session) -> dict[str, Any]:
     by_status = dict(db.execute(select(RadarOverlap.status, func.count()).group_by(RadarOverlap.status)).all())
     return {"groups_watching": groups, "drafts": n(RadarFingerprint, RadarFingerprint.active.is_(True)),
             "alerts": n(RadarAlert), "alerts_not_relevant": n(RadarAlert, RadarAlert.dismissed_at.is_not(None)),
+            # how this server gets preprints: False = the declared stand-in, no real watch (AGORA_INTEGRATIONS_LIVE)
+            "preprints_live": not source.get_source().fake,
+            "areas_failing": n(RadarCursor, RadarCursor.failed.is_(True)),
+            "areas_cut_short": n(RadarCursor, RadarCursor.cut_short.is_(True)),
             "matches": sum(by_status.values()), "matches_both_agreed": by_status.get("revealed", 0)}

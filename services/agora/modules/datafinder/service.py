@@ -12,13 +12,13 @@ from agora.core import groups as core_groups
 from agora.core import release
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
-from agora.core.models import User
+from agora.core.models import Group, User
 from agora.core.notify import notify
 from agora.modules.moderation import api as moderation
 
 from .cards import descriptor, holder_group, may_decide
 from .models import DataCard, DataHit, DataRequest, DataSearch
-from .search import group_is_hidden
+from .search import blocked_from
 
 REQUESTS_PER_DAY = 10
 PENDING_PER_GROUP = 3  # one searcher cannot fill a group's inbox
@@ -49,14 +49,17 @@ def _group_link(group_id: str) -> str:
 MINE_LINK = "/who-has-this-data?tab=requests"
 
 
-def _is_repeat_or_blocked(db: Session, user_id: str, card: DataCard) -> bool:
-    if group_is_hidden(db, card.group_id, user_id):
+def _earlier(db: Session, user_id: str, card: DataCard) -> list[DataRequest]:
+    return list(db.execute(select(DataRequest).where(
+        DataRequest.searcher_id == user_id, DataRequest.card_id == card.id, DataRequest.quiet.is_(False),
+        DataRequest.created_at >= utcnow() - ASK_AGAIN_AFTER)).scalars())
+
+
+def _never_delivered(db: Session, user_id: str, card: DataCard, earlier: list[DataRequest]) -> bool:
+    """Would this reach the group? The searcher is told nothing either way: that would link results or name the group."""
+    if core_groups.is_member(db, card.group_id, user_id) or blocked_from(db, card.group_id, user_id):
         return True
-    since = utcnow() - ASK_AGAIN_AFTER
-    before = db.execute(select(DataRequest.id).where(
-        DataRequest.searcher_id == user_id, DataRequest.card_id == card.id,
-        DataRequest.status.in_(("pending", "declined", "revealed")), DataRequest.created_at >= since)).first()
-    if before:
+    if any(r.status != "withdrawn" for r in earlier):
         return True
     pending = db.execute(select(func.count()).select_from(DataRequest).where(
         DataRequest.searcher_id == user_id, DataRequest.group_id == card.group_id, DataRequest.status == "pending",
@@ -83,11 +86,15 @@ def request(db: Session, hit_id: str, user_id: str, message: str) -> dict:
     c = db.get(DataCard, hit.card_id)
     if c is None or not c.active:
         raise NotFound("dataset no longer listed")
+    earlier = _earlier(db, user_id, c)
     r = DataRequest(hit_id=hit_id, searcher_id=user_id, card_id=c.id, group_id=c.group_id, message=message,
-                    status="pending", quiet=_is_repeat_or_blocked(db, user_id, c))
+                    status="pending", quiet=_never_delivered(db, user_id, c, earlier))
     db.add(r)
-    db.flush()
     if not r.quiet:
+        for old in earlier:  # asked, withdrew, asks again: the new request takes the old one's place
+            old.quiet = True
+    db.flush()
+    if not r.quiet and not earlier:  # the group's admins hear about one person's wish for one dataset once
         for uid in core_groups.member_ids(db, c.group_id, humans_only=True):
             if moderation.may_reach(db, user_id, uid) and may_decide(db, c, c.group_id, uid):
                 notify(db, uid, "datafinder.request", "Someone is looking for data your group holds",
@@ -96,15 +103,22 @@ def request(db: Session, hit_id: str, user_id: str, message: str) -> dict:
     return searcher_view(db, r)
 
 
+def searcher_state(r: DataRequest) -> str:
+    """"closed" (the group was archived, or a block since) must look like no answer yet: it would say which group."""
+    if r.status == "closed":
+        return "expired" if _aware(r.created_at) < utcnow() - timedelta(days=ANSWER_DAYS) else "pending"
+    return state_of(r)
+
+
 def searcher_view(db: Session, r: DataRequest) -> dict:
     c = db.get(DataCard, r.card_id)
-    status = state_of(r)
+    status = searcher_state(r)
     out = {"id": r.id, "status": status, "dataset": descriptor(c) if c else None, "deal_id": r.deal_id,
            "summary": " · ".join(x for x in (c.modality, c.organism, c.size_bucket) if x) if c else "",
            "message": r.message, "created_at": _aware(r.created_at).isoformat(), "can_withdraw": status == "pending"}
     if status == "revealed":
-        g = core_groups.get_group(db, r.group_id)
-        out.update(group={"id": g.id, "name": g.name}, conversation_group_id=r.conversation_group_id)
+        g = db.get(Group, r.group_id)
+        out.update(group={"id": r.group_id, "name": g.name if g else "A group that is gone"}, conversation_group_id=r.conversation_group_id)
     return out
 
 
@@ -118,7 +132,7 @@ def withdraw(db: Session, request_id: str, user_id: str) -> dict:
     r = _locked(db, request_id)
     if r is None or r.searcher_id != user_id:
         raise NotFound("request not found")
-    if state_of(r) != "pending":
+    if searcher_state(r) != "pending":
         raise Conflict("this request is no longer waiting")
     r.status = "withdrawn"
     db.flush()
@@ -147,7 +161,7 @@ def _group_view(db: Session, r: DataRequest, viewer_id: str) -> dict:
     out = {"id": r.id, "status": status, "dataset": {
                "modality": c.modality, "organism": c.organism, "size_bucket": c.size_bucket,
                "access_terms": c.access_terms} if c else None,
-           "message": r.message, "message_is_untrusted": True, "created_at": _aware(r.created_at).isoformat(),
+           "message": "" if status == "withdrawn" else r.message, "message_is_untrusted": True, "created_at": _aware(r.created_at).isoformat(),
            "can_decide": status == "pending" and may_decide(db, c, r.group_id, viewer_id),
            "searcher": None, "searcher_fields": [], "conversation_group_id": None, "deal_id": r.deal_id,
            "can_propose_deal": False}
@@ -172,10 +186,20 @@ def inbox(db: Session, group_id: str, user_id: str, limit: int = 50, offset: int
     holder_group(db, group_id, user_id)
     rows = db.execute(select(DataRequest).where(DataRequest.group_id == group_id, DataRequest.quiet.is_(False))
                       .order_by(DataRequest.created_at.desc(), DataRequest.id).limit(limit).offset(offset)).scalars()
+    # Blocks do not change this list: a request that vanishes when a member blocks someone would say who sent it.
+    # `close_blocked` ends requests when the SEARCHER blocks; the rest is checked when the group says yes.
     blocked = set(moderation.blocked_ids(db, user_id))
-    # a request from someone blocked (either way) simply is not there: showing it would say who it is from
-    return [_group_view(db, r, user_id) for r in rows
-            if r.searcher_id not in blocked and (r.status != "pending" or _still_allowed(db, r, user_id))]
+    return [_group_view(db, r, user_id) for r in rows if r.status != "revealed" or r.searcher_id not in blocked]
+
+
+def close_blocked(db: Session, blocker_id: str, blocked_id: str) -> None:
+    """The searcher blocked someone: their waiting requests to that person's groups end."""
+    rows = list(db.execute(select(DataRequest).where(DataRequest.searcher_id == blocker_id,
+                                                     DataRequest.status == "pending").order_by(DataRequest.id)).scalars())
+    for r in rows:
+        if core_groups.is_member(db, r.group_id, blocked_id):
+            r.status = "closed"
+    db.flush()
 
 
 def _request_for_decider(db: Session, request_id: str, user_id: str) -> DataRequest:
@@ -198,7 +222,9 @@ def decide(db: Session, request_id: str, user_id: str, reveal: bool) -> dict:
                "The group stays unnamed.", {"request_id": r.id, "link": MINE_LINK})
         return _group_view(db, r, user_id)
     if not _still_allowed(db, r, user_id):  # blocks and account standing may have changed since they asked
-        raise Forbidden("this request can no longer be accepted")
+        r.status = "closed"  # the same words as any other request that ended: never why
+        db.flush()
+        return _group_view(db, r, user_id)
     c = db.get(DataCard, r.card_id)
     from agora.modules.groups import api as gapi
 

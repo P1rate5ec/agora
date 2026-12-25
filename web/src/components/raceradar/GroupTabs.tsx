@@ -1,11 +1,12 @@
 "use client";
 /** Shared by Race Radar and Near-Miss: pick one of my groups, then a tab. Both are kept in the address, so a
- * notification link (?group=&tab=) opens the right place. */
-import { useCallback, useState, type ReactNode } from "react";
+ * notification link (?group=&tab=) opens the right place, also while the page is already open. */
+import { useCallback, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { groups, type Group } from "@/lib/api/groups";
 import { useApi } from "@/lib/useApi";
 import { Select, TabPanel, Tabs, type TabItem } from "@/components/kit";
+import { useFollowed } from "@/components/discovery/parts";
 import { Async, EmptyState } from "@/components/ui";
 
 export function GroupTabs({ base, label, tabs, children }: {
@@ -13,8 +14,8 @@ export function GroupTabs({ base, label, tabs, children }: {
 }) {
   const params = useSearchParams();
   const mine = useApi(() => groups.mine(), []);
-  const [groupId, setGroupId] = useState(params.get("group") ?? "");
-  const [tab, setTab] = useState(tabs.some((t) => t.id === params.get("tab")) ? params.get("tab")! : tabs[0]!.id);
+  const [groupId, setGroupId] = useFollowed(params.get("group") ?? "");
+  const [tab, setTab] = useFollowed(tabs.some((t) => t.id === params.get("tab")) ? params.get("tab")! : tabs[0]!.id);
   const remember = useCallback((g: string, t: string) => {
     if (typeof window !== "undefined") window.history.replaceState(null, "", `?group=${encodeURIComponent(g)}&tab=${t}`);
   }, []);

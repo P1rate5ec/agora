@@ -4,6 +4,7 @@ import { raceradar, type Alert } from "@/lib/api/raceradar";
 import { useApi } from "@/lib/useApi";
 import { formatDay } from "@/lib/format";
 import { toast } from "@/components/kit";
+import { CardHead } from "@/components/discovery/parts";
 import { Async, EmptyState, Tags } from "@/components/ui";
 
 export function Alerts({ groupId }: { groupId: string }) {
@@ -27,22 +28,21 @@ export function Alerts({ groupId }: { groupId: string }) {
         Show the ones marked “not relevant”
       </label>
       <Async state={state} empty={(d) => d.total === 0} emptyState={
-        <EmptyState k="seek" title={dismissed ? "Nothing set aside" : "No alerts"}
+        <EmptyState k="compete" title={dismissed ? "Nothing set aside" : "No alerts"}
           text={dismissed ? "Alerts you mark as not relevant appear here." : "When a new preprint looks close to one of your drafts, it shows up here. No alert does not mean nobody is working on it."} />}>
         {(d) => (
           <>
-            <ul className="nmr-list" aria-label="Alerts">
+            <ul className="mp-list" aria-label="Alerts">
               {d.alerts.map((a) => (
-                <li key={a.id} className="card stack">
-                  <h3 className="nmr-title">
-                    {a.paper.url ? <a href={a.paper.url} target="_blank" rel="noopener noreferrer">{a.label}</a> : a.label}
-                  </h3>
-                  <p className="small muted">
+                <li key={a.id} className="card mp-card">
+                  <CardHead title={a.paper.url ? <a href={a.paper.url} target="_blank" rel="noopener noreferrer">{a.label}</a> : a.label} />
+                  <p className="mp-meta">
                     {[a.paper.authors?.slice(0, 4).join(", "), a.paper.year, `found ${formatDay(a.created_at)}`].filter(Boolean).join(" · ")}
                   </p>
-                  <p className="small">Close to your draft <strong>{a.draft_label || "without a name"}</strong>.</p>
+                  {a.unreadable ? <p className="small">This server’s secret key was changed after it was found, so its details are gone. Set it aside, then add your draft again.</p>
+                    : <p className="mp-why">Close to your draft <strong>{a.draft_label || "without a name"}</strong></p>}
                   {a.why.length > 0 && <><p className="small muted">Words the preprint shares with it:</p><Tags items={a.why} label="Shared words" /></>}
-                  <div className="row">
+                  <div className="mp-acts">
                     <button type="button" className="btn btn-sm" onClick={() => mark(a, !a.dismissed)}>
                       {a.dismissed ? "Bring back" : "Not relevant"}
                     </button>

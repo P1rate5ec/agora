@@ -6,7 +6,8 @@ import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import { setMockFeatures } from "@/lib/api/mock/features";
 import { devSession, setSession } from "@/lib/auth/session";
-import { clearToasts } from "@/components/kit";
+import { clearToasts, Toaster } from "@/components/kit";
+import { datafinder } from "@/lib/api/datafinder";
 import { Search } from "@/components/datafinder/Search";
 import { MyRequests } from "@/components/datafinder/MyRequests";
 import { MyGroup } from "@/components/datafinder/MyGroup";
@@ -41,7 +42,7 @@ describe("Who has this data", () => {
     const user = userEvent.setup();
     render(<MyRequests onSearch={vi.fn()} />);
     await user.click(await screen.findByRole("button", { name: "Withdraw" }));
-    await user.click(within(screen.getByRole("group", { name: "Withdraw this request?" })).getByRole("button", { name: "Withdraw" }));
+    await user.click(within(screen.getByRole("group", { name: /^Withdraw this request\?/ })).getByRole("button", { name: "Withdraw" }));
     expect(await screen.findByText("Withdrawn")).toBeInTheDocument();
   });
 
@@ -56,6 +57,18 @@ describe("Who has this data", () => {
     expect(await screen.findByRole("link", { name: "Lin Huang" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Open conversation" })).toHaveAttribute("href", "/chats/g_bayes");
     expect(screen.queryByText("Propose a paid deal")).not.toBeInTheDocument();
+  });
+
+  it("follows a notification for another group, and says when nobody was named", async () => {
+    vi.spyOn(datafinder, "decide").mockResolvedValue({ ...(await datafinder.inbox("g_bayes"))[0]!, status: "closed", can_decide: false });
+    const user = userEvent.setup();
+    const r = render(<MyGroup initial="g_plankton" />);
+    render(<Toaster />);
+    expect(await screen.findByText("No requests yet")).toBeInTheDocument();
+    r.rerender(<MyGroup initial="g_bayes" />);
+    await user.click(await screen.findByRole("button", { name: "Agree to talk" }));
+    await user.click(screen.getByRole("button", { name: "Name our group" }));
+    expect(await screen.findByText("This request is closed, so nobody was named.")).toBeInTheDocument();
   });
 
   it("lists a dataset and removes it", async () => {

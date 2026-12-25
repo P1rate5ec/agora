@@ -48,6 +48,7 @@ class OpinionScreen extends StatelessWidget {
             Panel(title: 'The question', children: [
               Tags([Tag(opinionState(e.state), strong: true), if (e.confidential) const Tag('Confidential')]),
               ReadText(e.question),
+              if (e.closedNote != null) Quiet(e.closedNote!),
               if (e.createdAt != null) Quiet('Asked ${agoWords(e.createdAt)}'),
             ]),
             if (e.role == 'requester') ...[
@@ -57,14 +58,7 @@ class OpinionScreen extends StatelessWidget {
               if (a != null) _AnswerPanel(a),
               if (e.can('accept')) _decision(context, api, e, go),
               if (e.autoAccepted) _pad(const Quiet('Accepted automatically after three days without a reply.')),
-              if (e.can('helpful')) Panel(title: 'Was it helpful?', children: [
-                const Quiet('A yes thanks them on their profile.'),
-                Buttons([
-                  BusyButton('Yes, it helped', onPressed: () => go(() => api.helpful(e.id, true), 'Thanks noted.')),
-                  BusyButton('Not really', look: ButtonLook.text,
-                    onPressed: () => go(() => api.helpful(e.id, false), 'Noted.')),
-                ]),
-              ]),
+              if (e.can('helpful')) _Rate(opinion: e, go: go),
               if (const {'expired', 'cancelled', 'rejected'}.contains(e.state)) _next(context, e),
               if (e.can('cancel')) _pad(OutlinedButton(child: const Text('Cancel question'), onPressed: () async {
                 if (await confirmAndRun(context, title: 'Stop asking for an answer?', action: 'Cancel it',
@@ -133,6 +127,38 @@ class OpinionScreen extends StatelessWidget {
         onPressed: () => openScreen<Object?>(context, const AskQuestionScreen()), child: const Text('Write a Q&A post')),
     ]),
   ]);
+}
+
+/// The one-time rating. It names nobody unless the member chooses to sign a thank-you.
+class _Rate extends StatefulWidget {
+  const _Rate({required this.opinion, required this.go});
+
+  final Opinion opinion;
+  final Future<void> Function(Future<void> Function() run, String done) go;
+
+  @override
+  State<_Rate> createState() => _RateState();
+}
+
+class _RateState extends State<_Rate> {
+  bool _named = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.opinion;
+    final api = AgoraScope.of(context).features.secondOpinion;
+    return Panel(title: 'Was it helpful?', children: [
+      const Quiet('They see that it helped, not who asked.'),
+      SwitchListTile(contentPadding: EdgeInsets.zero, value: _named, title: const Text('Thank them with my name'),
+        subtitle: const Text('Puts a thank-you from you on their profile. They then know the question was yours.'),
+        onChanged: (v) => setState(() => _named = v)),
+      Buttons([
+        BusyButton('Yes, it helped', onPressed: () => widget.go(() => api.helpful(e.id, true, showName: _named), 'Thanks noted.')),
+        BusyButton('Not really', look: ButtonLook.text,
+          onPressed: () => widget.go(() => api.helpful(e.id, false), 'Noted.')),
+      ]),
+    ]);
+  }
 }
 
 class _AnswerPanel extends StatelessWidget {

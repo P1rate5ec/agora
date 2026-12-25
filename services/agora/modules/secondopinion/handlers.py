@@ -26,6 +26,12 @@ def on_user_gone(db: Session, payload: dict[str, Any]) -> None:
         privacy.withdraw_user(db, uid)
 
 
+@subscribe("moderation.blocked")
+def on_blocked(db: Session, payload: dict[str, Any]) -> None:
+    if payload.get("blocker_id") and payload.get("blocked_id"):
+        privacy.asker_blocked(db, payload["blocker_id"], payload["blocked_id"])
+
+
 def _by_deal(db: Session, deal_id: str | None) -> Escalation | None:
     if not deal_id:
         return None

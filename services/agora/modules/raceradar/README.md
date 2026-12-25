@@ -13,6 +13,9 @@ one of its drafts, without showing anyone's draft. Web screen: `/race-radar`.
 - Whoever runs the server (or holds the database and that secret) can still test guessed words against the tags, and
   the server sees the hashes while a draft is being added. This is not end-to-end secrecy. A design that would not need
   that trust (private set intersection in confidential computing) is not built.
+- If `AGORA_SECRETS_KEY` changes, a new tagging key is made. Drafts tagged under the old one are not compared:
+  `needs_adding_again` asks the group to add them again, and their alerts say `unreadable`. Putting the old secret back
+  brings them back. Nothing fails.
 - No score is ever returned.
 
 ## Preprint watch
@@ -20,13 +23,16 @@ one of its drafts, without showing anyone's draft. Web screen: `/race-radar`.
 watched category from a cursor with a five-day look-back (papers are announced after their submission date), compares
 each paper's public words with each draft's tags, and stores at most one alert per group and paper (10 per group per
 run), with the public words that matched. One notification per group per run. Source: `source.py` (`ArxivSource` with
-`AGORA_INTEGRATIONS_LIVE=1`; otherwise the declared fake `LocalSource`, and `GET /config` says `preprints_live: false`).
+`AGORA_INTEGRATIONS_LIVE=1`; otherwise the declared fake `LocalSource`, and `GET /config` and the staff numbers say `preprints_live: false`: core has no fake-key
+entry for this source). A pause goes before every request but the first. An area with more papers than one run reads is
+marked `cut_short` (staff numbers `areas_cut_short`, `areas_failing`) and logged.
 Matching is by shared wording (`scoring.py`): a paraphrase with none of the same words is missed.
 
 ## Matching between groups (double-blind)
-Opt-in per draft. Daily, never at submission; a draft must be 2 days old. Both groups are told in one transaction, with
+Opt-in per draft. Daily, never at submission (2,000 drafts compare in a few
+seconds: `scoring.close_pairs`); a draft must be 2 days old. Both groups are told in one transaction, with
 the same text, only that a match exists. Admins have 14 days to agree; names (and admins' profiles) appear only when
-both do. A "no", a deleted draft and silence look the same to the other side. No match between groups that share a
+both do. A "no", a deleted draft, a deleted group and silence look the same to the other side. No match between groups that share a
 member or where anyone has blocked anyone on the other side (re-checked at consent and on every view). Every step is
 sealed with `seal.api.seal_hash` when seals are on.
 

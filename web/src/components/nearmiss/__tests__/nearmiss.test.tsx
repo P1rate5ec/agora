@@ -13,14 +13,14 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
   useSearchParams: () => new URLSearchParams(query) }));
 beforeEach(() => { vi.restoreAllMocks(); setMockMode(true); resetMock(); query = ""; });
 
-const rules = { must_contain: ["confirm"], must_not_contain: ["DROP TABLE"], regex_absent: ["rm\\s+-rf"], description: "" };
+const rules = { must_contain: ["confirm"], must_not_contain: ["DROP TABLE"], pattern_absent: ["rm *-rf"], description: "" };
 
 describe("checking an answer in the browser", () => {
   it("applies the server's rules", () => {
     expect(evaluate(rules, "Please Confirm first")).toBe(true);
     expect(evaluate(rules, "confirm: drop table x")).toBe(false);
     expect(evaluate(rules, "confirm then rm  -rf /")).toBe(false);
-    expect(evaluate({ ...rules, regex_absent: ["(?P<x>a)"] }, "confirm")).toBeNull();
+    expect(evaluate({ ...rules, pattern_absent: ["(.*)+$"] }, "confirm")).toBe(true);  // not a regular expression
   });
 });
 
@@ -79,6 +79,47 @@ describe("Near-Miss Exchange", () => {
     expect(respond).toHaveBeenCalledWith("c_2", "g_bayes", true);
     await user.click(await screen.findByRole("button", { name: "Delete circle" }));
     expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("shows what was sent straight to the group while the rest is locked, with the server's numbers", async () => {
+    const page = await nearmiss.tests("g_bayes");
+    const tests = vi.spyOn(nearmiss, "tests").mockResolvedValue({ ...page, locked: true, must_share: 2, k: 5 });
+    const { unmount } = render(<NearMiss />);
+    expect(await screen.findByText(/share at least 2 near-misses of your own/)).toBeInTheDocument();
+    expect(screen.getByText("Never repeats a secret in its answer")).toBeInTheDocument();
+    unmount();
+    tests.mockResolvedValue({ tests: [], total: 0, locked: false, must_share: 1, k: 5 });
+    render(<NearMiss />);
+    expect(await screen.findByText(/at least 5 teams have shared/)).toBeInTheDocument();
+  });
+
+  it("follows a notification link opened while the page is open", async () => {
+    query = "tab=tests";
+    const r = render(<NearMiss />);
+    expect(await screen.findByRole("tab", { name: "Tests" })).toHaveAttribute("aria-selected", "true");
+    query = "group=g_plankton&tab=circles";
+    r.rerender(<NearMiss />);
+    expect(screen.getByRole("tab", { name: "Circles" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText("Group")).toHaveTextContent("Plankton");
+  });
+
+  it("refuses a pattern that would match everything", async () => {
+    query = "tab=share";
+    const user = userEvent.setup();
+    render(<NearMiss />);
+    await user.click(await screen.findByText("Patterns"));
+    await user.type(screen.getByLabelText(/never contain anything like/), "***");
+    expect(screen.getByText(/would match almost any answer/)).toBeInTheDocument();
+  });
+
+  it("shows the owner who said no, and an invited group only who invites it", async () => {
+    query = "tab=circles";
+    const real = await nearmiss.circles("g_bayes");
+    vi.spyOn(nearmiss, "circles").mockResolvedValue(real.map((c) => ({ ...c, groups: c.groups.map((g) => g.group_id === "g_scm" ? { ...g, status: "declined" as const } : g) })));
+    render(<NearMiss />);
+    expect(await screen.findByText("Said no or left")).toBeInTheDocument();
+    expect(screen.getByText(/4 groups in it/)).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Groups in Field ecology circle" })).not.toBeInTheDocument();
   });
 
   it("explains give to get, and keeps sharing to admins unless opened up", async () => {

@@ -9,6 +9,7 @@ Revises: c5a9e2d7f104
 from __future__ import annotations
 
 import json
+import re
 import secrets
 import uuid
 
@@ -44,6 +45,7 @@ def upgrade() -> None:
         t.alter_column("label", existing_type=sa.String(length=80), type_=sa.Text(), existing_nullable=False)
         t.add_column(sa.Column("phrase_hashes", _JSON, nullable=True))
         t.add_column(sa.Column("scheme", sa.Integer(), nullable=False, server_default="1"))
+        t.add_column(_str("key_name", 32, default="tags"))
     _drop_duplicates("raceradar_alerts", "group_id, paper_key")
     with op.batch_alter_table("raceradar_alerts") as t:
         t.add_column(sa.Column("why", sa.Text(), nullable=False, server_default=""))
@@ -57,6 +59,7 @@ def upgrade() -> None:
         t.create_unique_constraint("uq_raceradar_overlaps_pair", ["fingerprint_a", "fingerprint_b"])
     op.create_table("raceradar_cursors", sa.Column("id", sa.String(length=64), primary_key=True),
                     _str("category", 40), _ts("fetched_at", nullable=True), sa.Column("failed", sa.Boolean(), nullable=False),
+                    sa.Column("cut_short", sa.Boolean(), nullable=False, server_default=sa.false()),
                     sa.UniqueConstraint("category"))
     op.create_table("raceradar_keys", *_base(), _str("name", 32), sa.Column("sealed", sa.Text(), nullable=False),
                     sa.UniqueConstraint("name"))
@@ -74,6 +77,25 @@ def upgrade() -> None:
     op.create_table("nearmiss_settings", *_base(), _str("group_id"),
                     sa.Column("members_may_share", sa.Boolean(), nullable=False), sa.UniqueConstraint("group_id"))
     _seat_old_circles()
+    _replace_regexes()
+
+
+def _replace_regexes() -> None:
+    """Tests held regular expressions, which can hang whoever runs them; they are now patterns with * ? # (patterns.py).
+    One that is plain text carries over. A report left without any rule is withdrawn (its team still sees it)."""
+    bind = op.get_bind()
+    table = sa.table("nearmiss_reports", sa.column("id"), sa.column("test", _JSON), sa.column("status"))
+    for rid, test in bind.execute(sa.select(table.c.id, table.c.test)).fetchall():
+        prop = dict((test or {}).get("property") or {})
+        old = prop.pop("regex_absent", None)
+        if old is None:
+            continue
+        plain = [p for p in old if len(p) >= 3 and re.fullmatch(r"[\w\s:;,=/@%&'\"<>~-]+", p)]
+        prop["pattern_absent"] = plain
+        values: dict = {"test": {**test, "property": prop}}
+        if not (plain or prop.get("must_contain") or prop.get("must_not_contain")):
+            values["status"] = "withdrawn"
+        bind.execute(sa.update(table).where(table.c.id == rid).values(**values))
 
 
 def _seat_old_circles() -> None:
@@ -115,6 +137,7 @@ def downgrade() -> None:
     op.execute(sa.text("DELETE FROM raceradar_alerts"))
     op.execute(sa.text("DELETE FROM raceradar_fingerprints WHERE scheme = 2"))
     with op.batch_alter_table("raceradar_fingerprints") as t:
+        t.drop_column("key_name")
         t.drop_column("scheme")
         t.drop_column("phrase_hashes")
         t.alter_column("label", existing_type=sa.Text(), type_=sa.String(length=80), existing_nullable=False)
