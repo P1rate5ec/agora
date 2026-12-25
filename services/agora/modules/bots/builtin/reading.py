@@ -10,6 +10,7 @@ from agora.core import groups as core
 from agora.core import meetings
 
 from ..models import BotInstall
+from ..schema import topic_field
 from .base import BuiltinBot, Ctx, clip, set_state
 
 USAGE = "Usage: /readinggroup propose <paper or topic> | vote <n> | status | confirm | cancel"
@@ -35,16 +36,16 @@ meetings.register_resolver(MEETING_KIND, _meeting_access)
 
 
 def member_zones(db: Session, group_id: str) -> dict[str, ZoneInfo | None]:
-    try:
-        from agora.modules.profile.api import get_profile
-    except ImportError:
-        get_profile = None  # type: ignore[assignment]
+    """Each member's time zone where their profile shows it publicly, else None: the times proposed in the group must
+    not give away a time zone someone hides."""
     zones: dict[str, ZoneInfo | None] = {}
     for uid in core.member_ids(db, group_id, humans_only=True):
-        tz = (get_profile(db, uid) or {}).get("timezone") if get_profile else None
         try:
+            from agora.modules.profile.api import visible_profile
+
+            tz = (visible_profile(db, uid, None) or {}).get("timezone")
             zones[uid] = ZoneInfo(tz) if tz else None
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001 - profiles unavailable, or a zone name that does not exist
             zones[uid] = None
     return zones
 
@@ -57,10 +58,10 @@ def propose_slots(zones: dict[str, ZoneInfo | None], now: datetime, n: int = 3) 
         for hour in range(24):
             t = start.replace(hour=hour) + timedelta(days=day)
             ok = 0
-            for z in zones.values():
-                local = t.astimezone(z) if z else t
-                ok += 8 <= local.hour < 21
-            mid = sum(abs((t.astimezone(z) if z else t).hour - 18) for z in zones.values())
+            known = [z for z in zones.values() if z] or [ZoneInfo("UTC")]
+            for z in known:
+                ok += 8 <= t.astimezone(z).hour < 21
+            mid = sum(abs(t.astimezone(z).hour - 18) for z in known)
             scored.append((-ok, mid, t))
     scored.sort()
     picked: list[datetime] = []
@@ -81,8 +82,15 @@ def _poll_text(poll: dict) -> str:
     lines = [f"Reading group: {poll['topic']}"]
     for i, iso in enumerate(poll["options"], 1):
         lines.append(f"{i}. {_fmt(datetime.fromisoformat(iso))} ({sum(1 for v in votes.values() if v == i - 1)} votes)")
+    if poll.get("unknown"):
+        lines.append("Times are in UTC. Some members do not show a time zone, so check that these suit you.")
     lines.append("Vote with `/readinggroup vote <n>`; an admin or the proposer confirms with `/readinggroup confirm`.")
     return "\n".join(lines)
+
+
+def _when(poll: dict) -> datetime:
+    t = datetime.fromisoformat(poll["when"])
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 class ReadingGroupBot(BuiltinBot):
@@ -90,54 +98,81 @@ class ReadingGroupBot(BuiltinBot):
     description = "Finds meeting times across timezones, runs a poll, confirms and reminds."
     commands = ("readinggroup", "rg")
     interval_seconds = 300
+    settings = (topic_field(),)
+    help = (("/rg propose Attention is all you need", "Proposes three times and starts a vote"),
+            ("/rg vote 2", "Votes for a time"), ("/rg confirm", "Picks the time with the most votes"),
+            ("/rg status", "Shows the vote or the next session"), ("/rg cancel", "Cancels the vote or the session"))
+    sees = ("The /readinggroup and /rg messages people send it", "Time zones members show publicly on their profiles")
+    does = ("Posts the vote, the confirmed time with a video link, and a reminder in the group's chat",)
 
     def handle_command(self, command: str, ctx: Ctx) -> str | None:
         parts = ctx.args.strip().split(None, 1)
-        sub, arg = (parts[0].lower() if parts else "status"), (parts[1] if len(parts) > 1 else "")
-        inst, poll = ctx.install, ctx.install.state.get("poll")
+        sub, arg = (parts[0].lower() if parts else "status"), (parts[1].strip() if len(parts) > 1 else "")
+        poll = (ctx.install.state or {}).get("poll")
+        if poll and poll.get("status") == "confirmed" and _when(poll) + timedelta(hours=3) < ctx.now:
+            poll = None  # that session is over
         if sub == "propose":
-            if not arg.strip():
-                return USAGE
-            if poll and poll.get("status") == "open":
-                return "A poll is already open. Confirm or cancel it first."
-            slots = propose_slots(member_zones(ctx.db, ctx.group_id), ctx.now)
-            poll = {"topic": clip(arg, 150), "options": [t.isoformat() for t in slots], "votes": {},
-                    "status": "open", "proposer": ctx.user_id}
-            set_state(inst, poll=poll)
-            return _poll_text(poll)
+            return self._propose(ctx, poll, arg)
         if not poll or poll.get("status") not in ("open", "confirmed"):
-            return "No reading group poll yet. " + USAGE
+            return "No reading group is planned yet. " + USAGE
         if sub == "status":
-            return _poll_text(poll) if poll["status"] == "open" else f"Confirmed: {_fmt(datetime.fromisoformat(poll['when']))}. {poll['link']}"
-        if poll["status"] != "open":
-            return "Already confirmed."
-        if sub == "vote":
-            try:
-                idx = int(arg.strip()) - 1
-                assert 0 <= idx < len(poll["options"])
-            except (ValueError, AssertionError):
-                return f"Vote with a number from 1 to {len(poll['options'])}."
-            poll = {**poll, "votes": {**poll["votes"], ctx.user_id: idx}}
-            set_state(inst, poll=poll)
-            return _poll_text(poll)
-        if sub in ("confirm", "cancel"):
-            if not (ctx.is_admin() or ctx.user_id == poll["proposer"]):
+            return _poll_text(poll) if poll["status"] == "open" else f"Confirmed: {poll['topic']} on {_fmt(_when(poll))}. {poll['link']}"
+        if sub == "cancel":
+            if not self._may_decide(ctx, poll):
                 return "Only the proposer or a group admin can do that."
-            if sub == "cancel":
-                set_state(inst, poll={**poll, "status": "cancelled"})
-                return "Poll cancelled."
-            tally = [sum(1 for v in poll["votes"].values() if v == i) for i in range(len(poll["options"]))]
-            when = poll["options"][max(range(len(tally)), key=lambda i: (tally[i], -i))]
-            link = meetings.agora_link(MEETING_KIND, inst.id)  # no token in chat: signed per viewer when opened
-            set_state(inst, poll={**poll, "status": "confirmed", "when": when, "link": link, "reminded": False})
-            return f"Confirmed: {poll['topic']} on {_fmt(datetime.fromisoformat(when))}. Video: {link}"
-        return USAGE
+            set_state(ctx.install, poll={**poll, "status": "cancelled"})
+            return "Poll cancelled." if poll["status"] == "open" else f"Session cancelled: {poll['topic']}."
+        if sub not in ("vote", "confirm"):
+            return USAGE
+        if poll["status"] != "open":
+            return f"Already confirmed for {_fmt(_when(poll))}."
+        return self._vote(ctx, poll, arg) if sub == "vote" else self._confirm(ctx, poll)
+
+    @staticmethod
+    def _may_decide(ctx: Ctx, poll: dict) -> bool:
+        return ctx.is_admin() or ctx.user_id == poll["proposer"]
+
+    @staticmethod
+    def _propose(ctx: Ctx, poll: dict | None, arg: str) -> str:
+        if not arg:
+            return USAGE
+        if poll and poll.get("status") == "open":
+            return "A poll is already open. Confirm or cancel it first."
+        if poll and poll.get("status") == "confirmed":
+            return f"A session is already set for {_fmt(_when(poll))}. Cancel it first with `/rg cancel`."
+        zones = member_zones(ctx.db, ctx.group_id)
+        slots = propose_slots(zones, ctx.now)
+        poll = {"topic": clip(arg, 150), "options": [t.isoformat() for t in slots], "votes": {}, "status": "open",
+                "proposer": ctx.user_id, "unknown": any(z is None for z in zones.values())}
+        set_state(ctx.install, poll=poll)
+        return _poll_text(poll)
+
+    @staticmethod
+    def _vote(ctx: Ctx, poll: dict, arg: str) -> str:
+        n = int(arg) if arg.isdecimal() and len(arg) < 4 else 0
+        if not 1 <= n <= len(poll["options"]):
+            return f"Vote with a number from 1 to {len(poll['options'])}."
+        poll = {**poll, "votes": {**poll["votes"], ctx.user_id: n - 1}}
+        set_state(ctx.install, poll=poll)
+        return _poll_text(poll)
+
+    def _confirm(self, ctx: Ctx, poll: dict) -> str:
+        if not self._may_decide(ctx, poll):
+            return "Only the proposer or a group admin can do that."
+        ahead = [i for i, iso in enumerate(poll["options"]) if datetime.fromisoformat(iso) > ctx.now]
+        if not ahead:
+            return "All proposed times have passed. Cancel with `/rg cancel` and propose again."
+        tally = {i: sum(1 for v in poll["votes"].values() if v == i) for i in ahead}
+        when = poll["options"][max(ahead, key=lambda i: (tally[i], -i))]
+        link = meetings.agora_link(MEETING_KIND, ctx.install.id)  # no token in chat: signed per viewer when opened
+        set_state(ctx.install, poll={**poll, "status": "confirmed", "when": when, "link": link, "reminded": False})
+        return f"Confirmed: {poll['topic']} on {_fmt(datetime.fromisoformat(when))}. Video: {link}"
 
     def tick_install(self, db: Session, inst: BotInstall, now: datetime) -> str | None:
-        poll = inst.state.get("poll") or {}
+        poll = (inst.state or {}).get("poll") or {}
         if poll.get("status") != "confirmed" or poll.get("reminded"):
             return None
-        when = datetime.fromisoformat(poll["when"]).replace(tzinfo=UTC) if "+" not in poll["when"] else datetime.fromisoformat(poll["when"])
+        when = _when(poll)
         if timedelta(0) <= when - now <= timedelta(hours=1):
             set_state(inst, poll={**poll, "reminded": True})
             return f"Reminder: reading group \"{poll['topic']}\" starts at {_fmt(when)}. {poll['link']}"

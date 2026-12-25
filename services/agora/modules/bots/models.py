@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Integer, String, Text, UniqueConstraint, false
 from sqlalchemy.orm import Mapped, mapped_column
 
 from agora.core.db import Base, IdMixin, JSONType, TimestampMixin
@@ -23,8 +23,15 @@ class Bot(Base, IdMixin, TimestampMixin):
     api_key_enc: Mapped[str | None] = mapped_column(String(500))  # encrypted, never returned
     webhook_url: Mapped[str | None] = mapped_column(String(500))
     webhook_secret_enc: Mapped[str | None] = mapped_column(String(500))  # encrypted; shown once at registration
+    # After a rotation the old secret keeps signing next to the new one until this time (no missed deliveries).
+    webhook_secret_prev_enc: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    webhook_secret_prev_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    secret_rotated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     commands: Mapped[list] = mapped_column(JSONType, default=list)  # slash commands a third-party bot answers
-    status: Mapped[str] = mapped_column(String(16), default="active", index=True)  # active | disabled
+    status: Mapped[str] = mapped_column(String(16), default="active", index=True)  # active | disabled | suspended | deleted
+    status_reason: Mapped[str] = mapped_column(String(40), default="", server_default="")  # owner_banned | staff | ...
+    review_state: Mapped[str] = mapped_column(String(16), default="not_checked", server_default="not_checked")
+    failure_streak: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # failed deliveries in a row
     is_public: Mapped[bool] = mapped_column(Boolean, default=False, index=True)  # listed in the bot directory
     rate_limit_per_min: Mapped[int] = mapped_column(Integer, default=20)
 
@@ -82,3 +89,41 @@ class BotDm(Base, IdMixin, TimestampMixin):
     bot_id: Mapped[str] = mapped_column(String(64), index=True)
     user_id: Mapped[str] = mapped_column(String(64), index=True)
     conversation_id: Mapped[str] = mapped_column(String(200), index=True)
+
+
+class BotShare(Base, IdMixin, TimestampMixin):
+    """A member agreed that an installed third-party bot gets their ordinary messages (config `receive_all`)."""
+
+    __tablename__ = "bots_shares"
+    __table_args__ = (UniqueConstraint("group_id", "bot_id", "user_id", name="uq_bots_share"),)
+
+    group_id: Mapped[str] = mapped_column(String(64), index=True)
+    bot_id: Mapped[str] = mapped_column(String(64), index=True)
+    user_id: Mapped[str] = mapped_column(String(64), index=True)
+
+
+class BotDelivery(Base, IdMixin, TimestampMixin):
+    """One webhook delivery: the durable outbox row while it waits, a log line afterwards.
+
+    `payload_enc` (the encrypted request body) and `user_id` exist only while the delivery waits; both are emptied
+    the moment it is delivered, given up or cancelled, so the log never holds message content or who wrote it."""
+
+    __tablename__ = "bots_deliveries"
+    __table_args__ = (UniqueConstraint("bot_id", "source_key", name="uq_bots_delivery_source"),)
+
+    bot_id: Mapped[str] = mapped_column(String(64), index=True)
+    source_key: Mapped[str] = mapped_column(String(100))  # the chat message id: one message is delivered once
+    trigger: Mapped[str] = mapped_column(String(16))  # command | mention | all_messages | direct_message | test
+    group_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    dm_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    user_id: Mapped[str | None] = mapped_column(String(64), index=True, nullable=True)
+    payload_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(16), default="waiting", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    http_status: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    problem: Mapped[str] = mapped_column(String(40), default="")
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reply: Mapped[str] = mapped_column(String(16), default="none")  # none | posted | not_posted
+    noticed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())  # "did not answer" was said
+    next_attempt_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
