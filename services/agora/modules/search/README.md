@@ -24,10 +24,22 @@ whatever `limit` says; there is no paging past it. With `type=all` each type giv
 `url` is a web route (`/profile/{id}`, `/chats/{group_id}`, `/chats`, `/home?status={id}`), except papers (`https://doi.org/...`
 or the source's URL). Snippets are plain text; clients escape them. Extras: groups `member`, `state`, papers `year`, `doi`, `mine`.
 
+## Keyword matching (`keyword.py`)
+People, groups, the feed index and papers are matched inside the database: every word of the query (at most 8) must be
+in the searched text, in any order, ignoring case and accents. On Postgres with pg_trgm a word of four letters or more
+also matches a likely typo of a word (`protien foldng` finds protein folding); SQLite (tests, small development
+stacks) matches without typo tolerance. When no word has three letters the query is matched as typed, so punctuation
+never shortens a query. Ranking: the words in the title first, then full-text rank with the `simple` configuration (no
+language-specific stemming), then nearness. Migration `981d4291d57e` creates `unaccent`, `pg_trgm` (trusted extensions,
+skipped with a warning where the database role may not create them), the `agora_fold` function and one trigram index per
+searched table; `keyword.py` checks what exists. The indexed expressions and `keyword.joined` must stay identical
+(tested with EXPLAIN). Questions and chat messages are searched by their own modules.
+
 ## Privacy rules
 - **Name walk (pen test #3)**: members can find each other by name, but a name matches only on whole words (every
   query word is a word of the name: "ada", "lovelace", "ada lovelace"; never "lov") unless the viewer may see at
-  least one research field of that profile (bio, fields, methods, topics, open questions, goals: `people.discoverable`).
+  least one research field of that profile (bio, fields, methods, topics, open questions, goals: `people.discoverable`). Typo
+  matching never applies to the name of a profile the viewer may not discover.
 - **People**: active humans whose account name or visible profile matches (`profile.api.visible_profile` for the viewer:
   a field the owner hid never produces a hit, it is only a read-only prefilter), plus `matching.api.search_people`
   meaning-based hits (the snippet still comes from the visible profile, never from the matcher's `why`). Blocks hide
@@ -44,8 +56,11 @@ or the source's URL). Snippets are plain text; clients escape them. Extras: grou
   closed); blocked or inactive authors dropped; a 13 to 17 author's posts are dropped for viewers the teen rule
   (`moderation.api.teen_pair_allowed`) does not allow, so posts are not a side door to people search's teen protection.
 - Groups, posts, papers and messages read blocks strictly: if blocks cannot be read the type is listed in `unavailable`.
-- **Papers**: works imported by members (`integrations_works`), by title or abstract, de-duplicated by DOI/title; owners
-  must be active and not in a block with the viewer. Results never say which member holds a paper (`mine` only tells the viewer about themselves).
+- **Papers**: works imported by members (`integrations_works`), by title and abstract, de-duplicated by DOI/title.
+  Other members' works count only when they come from a public source (`integrations.api.works_visible_to`): a private
+  library, typed DOIs or an unknown source are found by their owner alone. Owners must be active, not in a block with the
+  viewer, and (other than the viewer) not have turned "appear in search" off. Results never say which member holds a
+  paper (`mine` only tells the viewer about themselves).
 - **Messages**: the chat bridge's `search_messages(viewer's chat user id, q, limit)` only; never anyone else's. Without that
   method (or a chat account) the type is listed in `unavailable`. The real chat client needs the member's own key and returns nothing otherwise.
 - Logs: counts and type only, never the query or the searcher.
