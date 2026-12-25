@@ -31,6 +31,8 @@ def _group_key(key_ref: str) -> bytes:
     if not raw:
         from agora.core.config import get_settings
 
+        if get_settings().is_production:  # fail closed: never encrypt a group's questions under a derivable key
+            raise ExamStoreUnavailable("House Exam storage is not set up on this server yet")
         raw = ("dev-houseexam|" + get_settings().internal_webhook_secret).encode()
     return HKDF(algorithm=hashes.SHA256(), length=32, salt=b"agora-houseexam", info=key_ref.encode()).derive(raw)
 
@@ -59,7 +61,10 @@ class LocalEncryptedStore:
         blob = db.get(ExamBlob, ref)
         if blob is None or blob.group_id != group_id:
             raise LookupError("item content not found")
-        return json.loads(AESGCM(_group_key(blob.key_ref)).decrypt(blob.nonce, blob.ciphertext, group_id.encode()))
+        try:
+            return json.loads(AESGCM(_group_key(blob.key_ref)).decrypt(blob.nonce, blob.ciphertext, group_id.encode()))
+        except InvalidTag:
+            raise LookupError("item content failed authentication") from None
 
     def delete(self, db: Session, group_id: str, ref: str) -> None:
         blob = db.get(ExamBlob, ref)
