@@ -172,6 +172,7 @@ def run_job(spec: dict, train: list[str], held_out: list[str], store: LocalArtif
     after = _eval_loss(model, tok, eval_texts, seq, bs, torch, device)
     if not math.isfinite(after):
         raise DataProblem("bad_numbers")
+    tick(96)  # last chance to stop before anything is stored
     every = max(1, len(losses) // MAX_POINTS)
     metrics = {"steps": step, "train_loss_first": losses[0], "train_loss_last": losses[-1], "train_losses": losses[::every],
                "eval_loss_before": round(before, 5), "eval_loss_after": round(after, 5),
@@ -189,6 +190,11 @@ def run_job(spec: dict, train: list[str], held_out: list[str], store: LocalArtif
         for f in sorted(out_dir.iterdir()):
             if f.is_file():
                 store.put_file(f"{output}/{f.name}", f)
+    try:
+        tick(97)
+    except Cancelled:  # stopped while storing: keep nothing
+        store.delete_tree(output)
+        raise
     return {"metrics": metrics, "weights_file": _weights_file(store, output, spec["method"])}
 
 

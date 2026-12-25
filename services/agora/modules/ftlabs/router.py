@@ -16,7 +16,7 @@ from agora.modules.staffaudit import api as staffaudit
 
 from . import acceptance, cards, exams, jobs, service, sources, training, views
 from .common import is_staff
-from .models import Engagement, Lab, LabStaff
+from .models import Engagement, EvalLink, Lab, LabStaff
 
 router = APIRouter(prefix="/ftlabs", tags=["ftlabs"])
 DB = Annotated[Session, Depends(get_db)]
@@ -313,20 +313,30 @@ def download(eid: str, jid: str, name: str, db: DB, me: Member) -> StreamingResp
 @router.get("/engagements/{eid}/exams")
 def exam_choices(eid: str, db: DB, me: Me) -> list[dict]:
     """The group's own exams a plan can name (title, version, number of questions; never the questions)."""
-    e = _load(db, me, eid)
+    e = _load(db, me, eid, "exams")
     return [{k: x[k] for k in ("id", "title", "version", "questions", "last_run_at")} for x in exams.exams_for(db, e.group_id)]
 
 
 @router.get("/engagements/{eid}/jobs/{jid}/exam-runs")
 def exam_runs(eid: str, jid: str, db: DB, me: Me) -> list[dict]:
-    e = _load(db, me, eid)
+    e = _load(db, me, eid, "exams")
     return exams.runs_for(db, e, jobs.get_job(db, e, jid))
+
+
+def _eval(v: EvalLink) -> dict:
+    return {"id": v.id, "run_id": v.run_id, "job_id": v.job_id, "score": v.score, "passed": v.passed, "status": v.status}
 
 
 @router.post("/engagements/{eid}/evals")
 def record_eval(eid: str, body: EvalIn, db: DB, me: Member) -> dict:
     v = acceptance.record_eval(db, me, _load(db, me, eid, "result"), body.run_id, body.job_id)
-    return {"run_id": v.run_id, "job_id": v.job_id, "score": v.score, "passed": v.passed}
+    return _eval(v)
+
+
+@router.post("/engagements/{eid}/evals/{link_id}/{answer}")
+def answer_eval(eid: str, link_id: str, answer: Literal["confirm", "refuse"], body: NoteIn, db: DB, me: Member) -> dict:
+    """The other side (group or lab) says whether the linked exam run really tested this model."""
+    return _eval(acceptance.answer_eval(db, me, _load(db, me, eid, "result"), link_id, answer == "confirm", body.note))
 
 
 @router.post("/engagements/{eid}/accept")

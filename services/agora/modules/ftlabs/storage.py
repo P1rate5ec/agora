@@ -40,6 +40,8 @@ class LocalArtifactStore:
         p = (self.root / key).resolve()
         if not key or key.startswith("/") or not p.is_relative_to(self.root) or p == self.root:
             raise ValueError("invalid artifact key")
+        if ".." in Path(key).parts or p != self.root / key:  # a link could lead to another engagement's model
+            raise ValueError("invalid artifact key")
         return p
 
     def put(self, key: str, data: bytes) -> str:
@@ -69,7 +71,7 @@ class LocalArtifactStore:
         base = self._path(prefix) if prefix else self.root
         if not base.exists():
             return []
-        return sorted(str(f.relative_to(self.root)) for f in base.rglob("*") if f.is_file())
+        return sorted(str(f.relative_to(self.root)) for f in base.rglob("*") if f.is_file() and not f.is_symlink())
 
     def sha256(self, key: str) -> str:
         h = hashlib.sha256()
@@ -79,6 +81,36 @@ class LocalArtifactStore:
 
     def delete_tree(self, prefix: str) -> None:
         shutil.rmtree(self._path(prefix), ignore_errors=True)
+
+
+MAX_HEADER = 100_000_000  # the format's own limit
+
+
+def safetensors_ok(blocks: Iterator[bytes], size: int) -> bool:
+    """Whether a safetensors file of `size` bytes has a readable header whose tensors fill the rest exactly."""
+    raw = b""
+    need = 8
+    for block in blocks:
+        raw += block
+        if len(raw) >= 8:
+            need = 8 + struct.unpack("<Q", raw[:8])[0]
+            if need > min(size, MAX_HEADER + 8):
+                return False
+        if len(raw) >= need:
+            break
+    if len(raw) < need or need <= 8:
+        return False
+    try:
+        header = json.loads(raw[8:need])
+        spans = sorted(tuple(t["data_offsets"]) for name, t in header.items() if name != "__metadata__")
+        end = 0
+        for start, stop in spans:
+            if start != end or stop < start:
+                return False
+            end = stop
+    except (ValueError, TypeError, KeyError, AttributeError, RecursionError):
+        return False
+    return bool(spans) and need + end == size
 
 
 def practice_weights(seed: str) -> bytes:

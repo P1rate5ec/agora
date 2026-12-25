@@ -110,6 +110,15 @@ class World(SimpleNamespace):
         assert self.job["status"] == "succeeded", self.job
         return self.job
 
+    def link(self, run, who=None):
+        """Link an exam run to the finished model (one side)."""
+        return self.ok(self.post(f"/engagements/{self.eid}/evals", {"run_id": run["id"]}, who))
+
+    def result(self, answer="4", tag=None):
+        """Run the exam on the model; the group links it and the lab confirms."""
+        v = self.link(self.run_exam(answer, tag or self.job["model_tag"]))
+        return self.ok(self.post(f"/engagements/{self.eid}/evals/{v['id']}/confirm", {}, self.staff))
+
     def accept(self, **kw):
         body = {"job_id": self.job["id"], "weights_sha256": self.job["result"]["weights_sha256"],
                 "note": "We compared 20 answers by hand.", **kw}

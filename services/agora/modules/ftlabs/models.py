@@ -89,7 +89,9 @@ class Card(IdMixin, TimestampMixin, Base):
 
 
 class EvalLink(IdMixin, TimestampMixin, Base):
-    """One House Exam run recorded against one exact trained model."""
+    """One House Exam run that people linked to one exact trained model. House Exam does not measure which weights
+    answered, so the link is a statement by two people: one from the group and one from the lab. It counts once the
+    second side confirmed it."""
     __tablename__ = "ftlabs_evals"
     engagement_id: Mapped[str] = mapped_column(String(64), index=True)
     run_id: Mapped[str] = mapped_column(String(64))
@@ -98,6 +100,11 @@ class EvalLink(IdMixin, TimestampMixin, Base):
     terms_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     exam_version: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     recorded_by: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    recorded_side: Mapped[str] = mapped_column(String(8), default="group", server_default="group")  # group | lab
+    status: Mapped[str] = mapped_column(String(12), default="waiting", server_default="waiting")  # | confirmed | refused
+    answered_by: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    answered_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    answer_note: Mapped[str] = mapped_column(Text, default="", server_default="")
     score: Mapped[float] = mapped_column(Float)
     passed: Mapped[bool] = mapped_column(default=False)
 

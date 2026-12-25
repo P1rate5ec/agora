@@ -10,6 +10,7 @@ TEXT: dict[str, str] = {
     "data_not_text": "A data file is not plain text (UTF-8, one example per line).",
     "data_empty": "The data files hold too few examples to train on.",
     "data_withdrawn": "Permission for a data source was withdrawn, so training stopped.",
+    "data_unconfirmed": "Someone has to confirm the permission for a data source again before it can be used.",
     "base_model_missing": "The agreed starting model is not installed on the training computer.",
     "method_unsupported": "The training computer cannot run this training method.",
     "out_of_memory": "The training computer ran out of memory. Try a smaller batch, shorter examples or the light method.",

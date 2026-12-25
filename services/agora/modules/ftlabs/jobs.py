@@ -193,13 +193,14 @@ def _step(db: Session, job_id: str, now: datetime, backend: training.TrainingBac
     job = _claim(db, job_id, now)
     if job is None:
         return
+    owner = job.lease_owner
     e = db.get(Engagement, job.engagement_id)
     if e is None:
         return
     try:
         if job.status == "queued":
-            _start(db, e, job, now, backend)
-            out["started"] += 1
+            started = _start(db, e, job, now, backend)
+            out["started" if started else "failed"] += job.status in ("running", "failed")
         else:
             out[_follow(db, e, job, now, backend)] += 1
     except Exception:
@@ -215,11 +216,28 @@ def _step(db: Session, job_id: str, now: datetime, backend: training.TrainingBac
             backend.cancel(job.backend_ref)
         _failed(db, e, job, "lost", now)  # tried again a few times, then reported
         out["failed"] += 1
-    job.lease_owner, job.lease_until = None, None
+    if job.lease_owner == owner:  # a pass that outlived its lease leaves the next worker's claim alone
+        job.lease_owner, job.lease_until = None, None
     db.flush()
 
 
-def _start(db: Session, e: Engagement, job: TrainingJob, now: datetime, backend: training.TrainingBackend) -> None:
+def _still_mine(db: Session, e: Engagement, job: TrainingJob, owner: str | None) -> bool:
+    """Lock the engagement and read the run again: a stop, a withdrawn permission or another worker may have come
+    first. True while this pass still holds the claim."""
+    lock(db, e)
+    db.refresh(job)
+    return job.lease_owner == owner and job.status in LIVE
+
+
+def _start(db: Session, e: Engagement, job: TrainingJob, now: datetime, backend: training.TrainingBackend) -> bool:
+    from . import sources
+
+    if not _still_mine(db, e, job, job.lease_owner):
+        return False
+    allowed = {s.id for s in sources.usable(db, e)}
+    if any(s.get("source_id") not in allowed for s in job.sources or []):
+        _failed(db, e, job, "data_unconfirmed", now)  # e.g. the person who vouched for it left while it waited
+        return False
     job.attempts += 1
     job.backend, job.practice = backend.name, backend.practice
     job.status, job.started_at, job.progress = "running", now, 0
@@ -228,9 +246,11 @@ def _start(db: Session, e: Engagement, job: TrainingJob, now: datetime, backend:
     if job.attempts == 1:
         record(db, e, "training_started")
         tell_group(db, e, "training", "Training started", "You will hear when it is done.")
+    return True
 
 
 def _follow(db: Session, e: Engagement, job: TrainingJob, now: datetime, backend: training.TrainingBackend) -> str:
+    owner = job.lease_owner
     if job.backend != backend.name:  # the server was switched to another backend meanwhile
         _failed(db, e, job, "unknown", now)
         return "failed"
@@ -249,23 +269,26 @@ def _follow(db: Session, e: Engagement, job: TrainingJob, now: datetime, backend
         else:
             job.progress = max(job.progress, prog.percent)
             return "running"
+    # Measured before the lock: hashing a large model takes minutes.
+    files = training.collect_files(backend.store, e.id, job.id) if prog.state == "succeeded" else {}
+    if not _still_mine(db, e, job, owner):
+        return "running"  # another worker took over and records the end
     if job.cancel_requested or prog.state == "cancelled":
         job.status, job.finished_at = "cancelled", now
         backend.store.delete_tree(model_key(e.id, job.id))
         sync_status(db, e)
         return "cancelled"
     if prog.state == "succeeded":
-        return _succeeded(db, e, job, prog, now, backend)
+        return _succeeded(db, e, job, prog, files, now, backend)
     _failed(db, e, job, prog.code or "unknown", now)
     return job.status if job.status == "failed" else "running"
 
 
-def _succeeded(db: Session, e: Engagement, job: TrainingJob, prog: training.Progress, now: datetime,
-               backend: training.TrainingBackend) -> str:
+def _succeeded(db: Session, e: Engagement, job: TrainingJob, prog: training.Progress, files: dict[str, dict],
+               now: datetime, backend: training.TrainingBackend) -> str:
     """The files are measured in the store here; a backend's own claims about them are not used."""
-    files = training.collect_files(backend.store, e.id, job.id)
     weights = files.get(prog.weights_file)
-    if weights is None:
+    if weights is None or not training.weights_readable(backend.store, e.id, job.id, files):
         _failed(db, e, job, "weights_mismatch", now)
         return "failed"
     job.status, job.progress, job.finished_at, job.failure_code = "succeeded", 100, now, ""
@@ -289,6 +312,7 @@ def _failed(db: Session, e: Engagement, job: TrainingJob, code: str, now: dateti
         return
     job.status, job.finished_at = "cancelled" if job.cancel_requested else "failed", now
     job.failure_code = job.failure_code or code
+    training.get_backend().store.delete_tree(model_key(e.id, job.id))  # nothing half-made or withdrawn is kept
     db.flush()
     sync_status(db, e)
     if job.status == "failed":

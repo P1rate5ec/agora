@@ -189,8 +189,6 @@ def scope(db: Session, p: Principal, e: Engagement, *, milestones: list[dict], m
 def _set_acceptance(db: Session, e: Engagement, mode: str, exam_id: str, threshold: float) -> None:
     if mode not in ("exam", "manual"):
         raise BadRequest("Choose how the model is accepted: exam or manual.")
-    if e.deal_id and (mode != e.acceptance_mode or (mode == "exam" and threshold != e.acceptance_threshold)):
-        raise Conflict("The payment deal already names how the model is checked, so that cannot be changed.")
     if mode == "manual":
         e.acceptance_exam_id, e.acceptance_exam_version = None, None
         e.acceptance_exam_items, e.acceptance_threshold = [], 0.0
@@ -234,11 +232,9 @@ def _create_deal(db: Session, p: Principal, e: Engagement) -> str:
         raise Conflict("Payments are not switched on, so a plan with a price cannot be agreed. Ask the lab for a new plan.")
     from agora.modules.escrow import api as escrow_api
 
-    exam = e.acceptance_mode == "exam"
-    milestone = {"amount_minor": e.price_minor,
-                 "description": "House Exam pass mark reached" if exam else "The group accepted the model",
-                 "condition": "score_threshold" if exam else "both_sign_off",
-                 "params": {"threshold": e.acceptance_threshold} if exam else {}}
+    # Always "both sign off": an exam result is linked to a model by people, so it must never release money by itself.
+    milestone = {"amount_minor": e.price_minor, "description": "The group accepted the model",
+                 "condition": "both_sign_off", "params": {}}
     try:
         with db.begin_nested():
             deal = escrow_api.create_deal(db, created_by=p.user_id, seller_id=e.lead_id, buyer_group_id=e.group_id,
