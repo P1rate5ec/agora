@@ -5,6 +5,8 @@ import { escrow, type Deal, type TermChange } from "@/lib/api/escrow";
 import { useApi } from "@/lib/useApi";
 import { formatAbsolute } from "@/lib/format";
 import { BottomSheet } from "@/components/kit";
+import { feeHow } from "./Fees";
+import { OwnershipFact } from "./Ownership";
 import { Ask, Fact, Section, type Part } from "./parts";
 import { TermsFields } from "./TermsFields";
 import { fromDeal, problemsOf, toApi } from "./terms";
@@ -15,7 +17,6 @@ export function Terms({ deal, act }: Part) {
   const pre = PRE_FUNDING.includes(deal.state);
   const party = deal.your_role === "buyer" || deal.your_role === "seller";
   const fee = (deal.milestones ?? []).reduce((s, m) => s + feeOf(m.amount_minor, deal.fee_bps ?? 0), 0);
-  const cardFee = deal.rail === "card" && !deal.buyer_group_id;
   const signed = (yes?: boolean) => (pre ? (yes ? " (signed)" : deal.state === "draft" ? "" : " (not signed yet)") : "");
   return (
     <Section title="Terms" glyph="promise">
@@ -26,11 +27,12 @@ export function Terms({ deal, act }: Part) {
         <Fact k="What is delivered">{c.deliverable || deal.description || "Not described"}</Fact>
         {c.deliverable && deal.description && <Fact k="More">{deal.description}</Fact>}
         <Fact k="Price">{money(deal.total_minor, deal.currency)}</Fact>
-        <Fact k="Agora's fee">{percent(deal.fee_bps ?? 0)} on what the seller is paid, at most {money(fee, deal.currency)}. {cardFee ? "Billed to the seller separately." : "Taken from the seller's part."}</Fact>
+        <Fact k="Agora's fee">{percent(deal.fee_bps ?? 0)} on what the seller is paid, at most {money(fee, deal.currency)}. {feeHow(deal)}</Fact>
         <Fact k="Payment">{deal.buyer_group_id ? "From the group's wallet, after a group vote" : deal.rail === "crypto" ? `Bitcoin (${deal.network ?? "test network"}): two of three keys sign every payment` : "Card: payment on acceptance"}</Fact>
         <Fact k="Deliver by">{c.delivery_deadline ? <>{formatAbsolute(c.delivery_deadline)}{c.grace_hours ? `, plus ${c.grace_hours} hours` : ""}. After that, what is missing goes back to the buyer.</> : "No date agreed"}</Fact>
         <Fact k="Review time">{c.review_window_hours ? `${c.review_window_hours} hours after each delivery. If the buyer says nothing, the seller is paid.` : "As set by Agora"}</Fact>
         <Fact k="Licence">{c.licence?.terms || "Nothing agreed about who may use the result"}</Fact>
+        <OwnershipFact deal={deal} />
         {!!c.expertise?.length && <Fact k="Arbiter needs">{c.expertise.join(", ")}</Fact>}
       </dl>
       {deal.initiated_by_agent && <p className="small muted flush">Drafted by the AI agent {nameOf(deal, deal.initiated_by_agent)}. Only people can sign.</p>}
@@ -70,6 +72,7 @@ function Sign({ deal, act }: Part) {
       onYes={() => act(() => escrow.sign(deal.id, deal.terms_digest), "Signed")}>
       <p className="flush">{buyer ? <>{deal.buyer_group_id ? "Your group" : "You"} will pay <strong>{money(deal.total_minor, deal.currency)}</strong> for <strong>{deal.title}</strong>, delivered by {nameOf(deal, deal.seller_id)}.</>
         : <>You will deliver <strong>{deal.title}</strong> to {nameOf(deal, buyerId(deal))} for <strong>{money(deal.total_minor, deal.currency)}</strong>.</>}</p>
+      {!!deal.card?.licence?.transfer_share_bps && <p className="flush"><strong>Ownership:</strong> {percent(deal.card.licence.transfer_share_bps)} of the registered work named in the terms passes {buyer ? "to you" : `from you to ${nameOf(deal, buyerId(deal))}`} after the last payment.</p>}
       <p className="small muted flush">Your signature counts for the version on this page. If anything is changed later, it falls away and you are asked again. {buyer ? "Nothing is charged by signing." : ""}</p>
       <label className="check"><input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} /> I have read every term on this page</label>
     </Ask>
@@ -112,7 +115,7 @@ function ChangeForm({ deal, act, close }: Part & { close: () => void }) {
       close();
       void act(async () => undefined, "Terms saved");
     }}>
-      <TermsFields t={t} set={set} options={options.data} bitcoin={deal.rail === "crypto"} group={!!deal.buyer_group_id} />
+      <TermsFields t={t} set={set} options={options.data} bitcoin={deal.rail === "crypto"} group={!!deal.buyer_group_id} seller={deal.your_role === "seller"} sellerId={deal.seller_id} />
       {errs.length > 0 && <div role="alert" className="alert alert-error"><ul className="flush">{errs.map((x) => <li key={x}>{x}</li>)}</ul></div>}
       <div className="esc-actions"><button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save the terms"}</button>
         <button type="button" className="btn btn-ghost" onClick={close}>Cancel</button></div>

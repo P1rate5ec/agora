@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, Forbidden, NotFound
 
-from . import compliance
+from . import compliance, fees, titlemove
 from .arbiter import (  # noqa: F401 - re-exported: the named arbiter's steps live in arbiter.py
     ARBITER_OUTCOMES,
     arbiter_of,
@@ -64,11 +64,13 @@ def normalize_card(card: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(lic, dict) or len(json.dumps(check, default=str)) > 8_000:
         raise BadRequest("the licence or the check on this deal card is not usable")
     deadline = _parse_deadline(card.get("delivery_deadline"))
+    ids = [str(i).strip()[:128] for i in (lic.get("ipregistry_record_ids") or []) if str(i).strip()][:20]
+    share = titlemove.clean_share(lic.get("transfer_share_bps"), ids)
     return {
         "deliverable": str(card.get("deliverable") or "")[:2000],
         "check": check,
         "licence": {"terms": str(lic.get("terms") or "")[:4000],
-                    "ipregistry_record_ids": [str(i)[:128] for i in (lic.get("ipregistry_record_ids") or [])][:20]},
+                    "ipregistry_record_ids": ids, **({"transfer_share_bps": share} if share else {})},
         "review_window_hours": _hours(card, "review_window_hours", cfg.default_review_window_hours, 1, MAX_HOURS),
         "delivery_deadline": deadline.isoformat() if deadline else None,
         "grace_hours": _hours(card, "grace_hours", cfg.default_grace_hours, 0, MAX_HOURS),
@@ -144,8 +146,11 @@ def viewer_role(db: Session, deal: EscrowDeal, user_id: str) -> str:
 
 
 def fee_note(deal: EscrowDeal) -> str:
-    if deal.rail == "card" and not deal.buyer_group_id:
+    if fees.mode_of(deal) == fees.INVOICE:
         return "Agora's fee is invoiced separately from the deal money."
+    if fees.mode_of(deal) == fees.APPLICATION:
+        return ("The payment partner takes Agora's fee out of the payment when the buyer pays; what goes back to the "
+                "buyer goes back in full.")
     return "Agora's fee is taken from what the seller receives."
 
 

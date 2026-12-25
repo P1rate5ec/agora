@@ -443,7 +443,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, feedlinkMock, businessMock, surveysMock, paymentsMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, sealsMock, ledgerMock, ipregistryMock, cleantitleMock, ideaMarketMock, lookThenPayMock, settleitMock, ticklesMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
-      if (r.status) throw new ApiError(r.status, r.error ?? "Error");
+      if (r.status) throw new ApiError(r.status, r.error ?? "Error", "detail" in r ? r.detail : undefined);
       return structuredClone(r.out) as T;
     }
   }

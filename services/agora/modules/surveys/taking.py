@@ -14,7 +14,7 @@ from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
 
-from . import cohorts
+from . import billing, cohorts
 from . import service as svc
 from .models import Survey, SurveyReport, SurveyResponse, SurveyStart
 from .validation import check_answer, check_text
@@ -226,6 +226,12 @@ def moderate(db: Session, survey_id: str, action: str) -> dict:
     if action == "restore" and s.status == "paused":
         s.status, s.reports = "live", 0  # the same people cannot report twice; new reports count afresh
     elif action == "remove":
+        if s.status == "in_review":  # it never ran
+            billing.refund(db, s, "removed before review")
+            s.review_status, s.closes_at = "none", utcnow()  # starts the retention clock
+        elif s.status == "draft":
+            billing.return_unused(db, s)
+            s.closes_at = utcnow()
         s.status = "removed"
     else:
         raise Forbidden("action must be restore (paused surveys) or remove")

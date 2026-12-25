@@ -47,7 +47,7 @@ def delete_for(db: Session, user_id: str) -> None:
     for d in _involving(db, user_id):
         if not c.is_party(d, user_id):  # they were (or were to be) the runner
             if d.status in ("sealed", "lab_pending", "running"):
-                c.clear_runner(d)
+                c.clear_runner(db, d)
                 for uid in c.parties(d):
                     c.tell(db, d, uid, "settleit.lab_declined", "The person chosen to run your test left")
             else:
@@ -56,6 +56,8 @@ def delete_for(db: Session, user_id: str) -> None:
         slot = c.slot(d, user_id)
         ghost, them = f"deleted:{slot.lower()}", c.other(d, user_id)
         was_open = d.status in c.OPEN_STATES
+        if was_open:
+            c.end_payment(db, d)
         if d.status != "resulted":
             d.status, d.deadline_at = "cancelled", None
             if slot == "A":

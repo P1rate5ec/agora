@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import compliance, service
+from . import compliance, fees, service, titlemove
 from .models import EscrowDeal
 
 
@@ -41,7 +41,7 @@ def options() -> dict:
             "max_deal_minor": cfg.max_deal_minor, "identity_check_from_minor": cfg.kyc_threshold_minor,
             "max_milestones": MAX_MILESTONES, "purposes": list(PURPOSES), "conditions": list(CONDITIONS),
             "review_window_hours": cfg.default_review_window_hours, "grace_hours": cfg.default_grace_hours,
-            "arbiter_days": cfg.arbiter_days, "max_change_rounds": cfg.max_change_rounds}
+            "title_transfer": titlemove.available(), "arbiter_days": cfg.arbiter_days, "max_change_rounds": cfg.max_change_rounds}
 
 
 def export_user_data(db: Session, user_id: str) -> dict:
@@ -60,7 +60,7 @@ def export_user_data(db: Session, user_id: str) -> dict:
         out.append(status)
     notes = db.scalars(select(EscrowDisputeNote).where(EscrowDisputeNote.author_id == user_id)
                        .order_by(EscrowDisputeNote.created_at))
-    return {"escrow_deals": out,
+    return {"escrow_deals": out, "escrow_fees": fees.mine(db, user_id)["lines"],
             "escrow_dispute_notes": [{"deal_id": n.deal_id, "text": n.text, "file_hashes": n.file_hashes or [],
                                       "at": views.iso(n.created_at)} for n in notes]}
 
@@ -112,8 +112,27 @@ def sign(db: Session, deal_id: str, user_id: str) -> dict:
     return deal_status(db, deal_id)
 
 
-def fund(db: Session, deal_id: str, user_id: str, idem_key: str | None = None) -> dict:
-    return service.fund(db, deal_id, user_id, idem_key=idem_key)
+def fund(db: Session, deal_id: str, user_id: str, idem_key: str | None = None, client: str | None = None) -> dict:
+    """Start paying, or go on: while the payment is open every call returns the same payment page (`checkout_url`)."""
+    return service.fund(db, deal_id, user_id, client=client, idem_key=idem_key)
+
+
+def cancel(db: Session, deal_id: str, user_id: str | None, reason: str = "") -> dict:
+    """End a deal nobody paid for yet. Conflict once money is in: then the two sides agree or open a dispute.
+    `user_id`: the side that ends it, or None when the calling feature's own flow is over."""
+    service.cancel(db, deal_id, user_id, reason)
+    return deal_status(db, deal_id)
+
+
+def client_of(header: str | None, user_agent: str | None) -> str | None:
+    """The `client` of `fund` from a request's X-Agora-Client and User-Agent headers ("mobile" for the phone app)."""
+    return compliance.client_of(header, user_agent)
+
+
+def card_limits() -> dict:
+    """Currencies and the most one card deal can cost, for features that ask for a price before they make the deal."""
+    cfg = compliance.get_config()
+    return {"currencies": [c for c in cfg.currencies if c != "BTC"], "max_deal_minor": cfg.max_deal_minor}
 
 
 def mark_funded(db: Session, deal_id: str, source: str = "card") -> dict:
@@ -145,7 +164,7 @@ def release_on_check(db: Session, deal_id: str, milestone_id: str, user_id: str 
 
 def refund_milestone(db: Session, deal_id: str, milestone_id: str, reason: str = "check_failed") -> dict:
     """System refund of an unreleased milestone (e.g. an orchestrator's failed check). Buyer gets it all back."""
-    from . import payout, rules
+    from . import chargebacks, payout, rules
     from .settlement import SETTLED
 
     deal = payout.lock_deal(db, service.get_deal(db, deal_id).id)
@@ -155,6 +174,7 @@ def refund_milestone(db: Session, deal_id: str, milestone_id: str, reason: str =
             from agora.core.errors import Conflict
 
             raise Conflict(f"deal is {deal.state}")
+        chargebacks.require_uncontested(deal)
         rules._settle(db, deal, ms, None, "timeout_refund")
         service.record(db, deal, None, "refund_reason", None, milestone_id=ms.id, reason=reason[:64])
     return deal_status(db, deal_id)

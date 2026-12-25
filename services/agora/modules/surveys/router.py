@@ -1,9 +1,9 @@
 """Routes for polls and surveys. Owners never get respondent identities; respondents never get owner identities."""
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Header, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -46,6 +46,10 @@ class SurveyIn(BaseModel):
 class AnswerIn(BaseModel):
     consent: bool = False
     answers: dict[str, Any]
+
+
+class PublishIn(BaseModel):
+    pay: Literal["card", "wallet"] = "wallet"
 
 
 class ExtendIn(BaseModel):
@@ -99,7 +103,7 @@ def _data(body: SurveyIn) -> dict:
 @router.get("/pricing")
 def pricing(db: Session = Depends(get_db)) -> dict:
     return {"group_polls": "free", "currency": svc.price_currency(),
-            "paid_available": billing.paid_available(db),
+            "paid_available": billing.paid_available(db), "card_available": billing.card_available(db),
             "agora_survey": {"price_minor": svc.price_minor(), "max_responses": 300, "duration_days": 30},
             "sponsored_survey": {"price_minor": svc.ad_price_minor(), "max_responses": 300, "duration_days": 30,
                                  "review": "reviewed by Agora before it goes live; refunded if refused"}}
@@ -191,7 +195,8 @@ def report_comment(comment_id: str, body: ReportIn, p: Principal = Depends(requi
 
 @router.get("/{survey_id}")
 def get(survey_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
-    return owner_view(svc.owned(db, survey_id, p.user_id))
+    s = svc.owned(db, survey_id, p.user_id)
+    return {**owner_view(s), "payment": billing.waiting(db, s)}
 
 
 @router.patch("/{survey_id}")
@@ -206,9 +211,12 @@ def reach(survey_id: str, p: Principal = Depends(get_principal), db: Session = D
 
 
 @router.post("/{survey_id}/publish")
-def publish(survey_id: str, response: Response, p: Principal = Depends(require_adult_human),  # paid: 18+
-            db: Session = Depends(get_db)) -> dict:
-    out = svc.publish(db, survey_id, p.user_id)
+def publish(survey_id: str, response: Response, body: PublishIn | None = None,
+            p: Principal = Depends(require_adult_human),  # paid: 18+
+            db: Session = Depends(get_db), x_agora_client: str | None = Header(None, max_length=40),
+            user_agent: str | None = Header(None, max_length=1000, include_in_schema=False)) -> dict:
+    """402 with the payment page while the price is not paid. By card the survey goes live by itself once it is."""
+    out = svc.publish(db, survey_id, p.user_id, body.pay if body else "wallet", x_agora_client, user_agent)
     if out.get("status") == "payment_required":
         response.status_code = 402
     return out

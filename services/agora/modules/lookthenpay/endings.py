@@ -72,11 +72,10 @@ def close_unpaid(db: Session, p: LtpPurchase, state: str, by: str | None = None)
     """`cancelled` (someone walked away) or `expired`, before any payment."""
     s = _s()
     _end(db, p, state, state)  # first, so escrow's own event finds this purchase already ended
-    cancel = getattr(s._escrow(), "cancel", None)  # not offered by every version of escrow.api
-    if p.deal_id and cancel is not None:
+    if p.deal_id:
         try:
             with db.begin_nested():
-                cancel(db, p.deal_id, by or p.seller_id)
+                s._escrow().cancel(db, p.deal_id, by if by in (p.buyer_id, p.seller_id) else None)
         except Exception as exc:  # noqa: BLE001 - `late_payment` covers a deal that stays open
             log.warning("could not cancel the deal of %s: %s", p.id, type(exc).__name__)
     s.emit(db, p, state)

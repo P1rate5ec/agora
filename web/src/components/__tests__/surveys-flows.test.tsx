@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import { mockPaidPosting } from "@/lib/api/mock/surveys";
+import { payments } from "@/lib/api/payments";
 import { surveys, type OwnedSurvey } from "@/lib/api/surveys";
 import { SurveyManage } from "../surveys/SurveyManage";
 import { AlreadyAnswered, TakeSurvey } from "../surveys/TakeSurvey";
@@ -46,12 +47,43 @@ describe("A free poll, start to finish", () => {
   });
 });
 
+describe("Paying by card for one survey", () => {
+  it("opens the payment page, waits on the draft, and is live once the payment arrived", async () => {
+    const user = userEvent.setup(), first = await paid();
+    render(<Manage first={first} />);
+    expect(await screen.findByRole("radio", { name: "Card" })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: "Pay and publish" }));
+    await user.click(screen.getByRole("button", { name: "Pay CAD 5.00" }));
+    await vi.waitFor(() => expect(push).toHaveBeenCalledWith(expect.stringMatching(/^\/payments\/practice\/fake_cs_/)));
+    cleanup();
+    const waiting = await surveys.get(first.id);
+    render(<Manage first={waiting} />);
+    expect(await screen.findByText(/Waiting for the payment of CAD 5\.00/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay and publish" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "I paid: check now" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/has not received a payment yet/);
+    await payments.simulate(waiting.payment!.checkout_id, "paid");
+    await user.click(screen.getByRole("button", { name: "I paid: check now" }));
+    expect(await screen.findByRole("button", { name: "Close now" })).toBeInTheDocument();
+    expect(screen.queryByText(/Waiting for the payment/)).toBeNull();
+  });
+
+  it("can close the payment page and keep the draft", async () => {
+    const user = userEvent.setup(), first = await paid();
+    await surveys.publish(first.id, "card").catch(() => undefined);
+    render(<Manage first={await surveys.get(first.id)} />);
+    await user.click(await screen.findByRole("button", { name: "Do not pay" }));
+    await user.click(screen.getByRole("button", { name: "Close the payment page" }));
+    expect(await screen.findByRole("button", { name: "Pay and publish" })).toBeEnabled();
+  });
+});
+
 describe("Paid posting switched off", () => {
   it("says so and will not let anyone try to pay", async () => {
     mockPaidPosting(false);
     render(<Manage first={await paid()} />);
     expect(await screen.findByText(/Billing is not available yet/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Pay and publish" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Pay and publish" })).toBeDisabled();
   });
 
   it("warns in the builder that only a draft can be saved", async () => {

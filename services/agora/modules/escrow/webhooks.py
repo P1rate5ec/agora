@@ -44,9 +44,11 @@ def funding_problems(deal: EscrowDeal, evt: dict[str, Any]) -> list[str]:
     return out
 
 
-def _funded(db: Session, deal: EscrowDeal, evt: dict[str, Any]) -> dict:
+def apply_funded(db: Session, deal: EscrowDeal, evt: dict[str, Any]) -> dict:
+    """`deal` is locked. The partner says a payment was made: by its message, or because it was asked."""
     from .service import mark_funded, record
 
+    evt = _by_payment(deal, evt)
     if evt.get("hold_ref") in holds.retired(deal):  # cancelled, changed or rejected meanwhile: it goes back
         return holds.late_funding(db, deal, evt)
     if deal.state != "accepted":
@@ -63,6 +65,25 @@ def _funded(db: Session, deal: EscrowDeal, evt: dict[str, Any]) -> dict:
     deal.meta = meta
     mark_funded(db, deal, "card", int(evt["amount_minor"]))
     return {"deal_id": deal.id, "state": deal.state}
+
+
+def _by_payment(deal: EscrowDeal, evt: dict[str, Any]) -> dict[str, Any]:
+    """A hosted payment page has its own id; the payment made on it has another, which refunds and disputes name. From
+    the first message on, the deal goes by the payment, and `meta.pages` still recognises the page."""
+    page, paid = evt.get("hold_ref"), evt.get("payment_ref")
+    pages = dict((deal.meta or {}).get("pages") or {})
+    if paid and page and page != paid:
+        pages[page] = paid
+        meta = {**(deal.meta or {}), "pages": pages}
+        fees_split = dict(meta.get("hold_fees") or {})
+        if page in fees_split:
+            meta["hold_fees"] = {**fees_split, paid: fees_split[page]}
+        if page in holds.retired(deal):
+            meta["rejected_holds"] = [paid if h == page else h for h in holds.retired(deal)]
+        deal.meta = meta
+        if deal.hold_ref == page:
+            deal.hold_ref = paid
+    return {**evt, "hold_ref": pages.get(str(page), page)}
 
 
 def _payout_event(db: Session, evt: dict[str, Any]) -> dict:
@@ -83,7 +104,8 @@ def _deal_of(db: Session, evt: dict[str, Any]) -> EscrowDeal | None:
     deal = db.execute(select(EscrowDeal).where(EscrowDeal.hold_ref == ref)).scalar_one_or_none()
     if deal is None and evt.get("deal_id"):
         tagged = db.get(EscrowDeal, str(evt["deal_id"]))
-        deal = tagged if tagged is not None and ref in holds.retired(tagged) else None
+        deal = tagged if tagged is not None and (
+            ref in holds.retired(tagged) or ref in ((tagged.meta or {}).get("pages") or {})) else None
     return deal
 
 
@@ -103,7 +125,7 @@ def card_webhook(db: Session, body: bytes, signature: str) -> dict:
         raise NotFound("unknown hold")
     deal = payout.lock_deal(db, deal.id)
     if evt["type"] == "funded":
-        return _funded(db, deal, evt)
+        return apply_funded(db, deal, evt)
     if evt["type"] == "kyc_cleared":
         deal.kyc_cleared = True
     if evt["type"] == "funding_failed" and deal.state == "accepted" and evt.get("hold_ref") == deal.hold_ref:

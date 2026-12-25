@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, Conflict
 from agora.fieldlimits import TEXT
 
-from . import compliance
+from . import compliance, titlemove
 from .base import OTHER, _aware, _expect, locked, milestones, record, tell
 from .models import EscrowDeal, EscrowEvent, EscrowMilestone
 
@@ -135,6 +135,7 @@ def revise(db: Session, deal_id: str, user_id: str, changes: dict[str, Any]) -> 
                    .execution_options(synchronize_session="fetch"))
         add_milestones(db, deal, clean)
         deal.total_minor = sum(m["amount_minor"] for m in clean)
+    titlemove.require_possible(deal)
     compliance.check_limits(db, deal)
     diff = _diff(before, snapshot(db, deal))
     if not diff:

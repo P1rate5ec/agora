@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from . import agreement, divide, fundingvote, rules, spends, terms
+from . import agreement, divide, fees, fundingvote, rules, spends, terms
 from .base import _group_admins, get_deal, milestones, role_of
 from .chargebacks import contested
 from .models import EscrowDeal, EscrowDispute, EscrowEvent, EscrowMilestone, EscrowPayout
@@ -67,6 +67,7 @@ def deal_view(db: Session, deal: EscrowDeal, viewer_id: str, role: str) -> dict[
         settlement=({k: offer[k] for k in ("id", "by_role", "buyer_bps", "open_minor", "note", "at")}
                     if offer and role in ("buyer", "seller") else None),
         spends=[spends.describe(deal, s) for s in spends.of_deal(db, deal, "pending", "broadcast", "confirmed")],
+        fee_mode=fees.mode_of(deal), fees=fees.of_deal(db, deal) if role == "seller" else [],
         arbiter_draw=_draw(deal, role), initiated_by_agent=meta.get("initiated_by_agent"),
         funding_vote=fundingvote.current(db, deal) if deal.buyer_group_id and role == "buyer" else None)
     return out
@@ -139,7 +140,7 @@ def audit(db: Session, deal: EscrowDeal, viewer_id: str) -> list[dict[str, Any]]
     """The history as the people of the deal may see it: who acted by role, staff without name or internal note."""
     arb = (deal.meta or {}).get("arbiter") or {}
     known = {deal.seller_id: "seller", arb.get("user_id"): "arbiter", (deal.meta or {}).get("initiated_by_agent"): "agent"}
-    buyers = set(_group_admins(db, deal.buyer_group_id)) if deal.buyer_group_id else set()
+    buyers = set(_group_admins(db, deal.buyer_group_id, former=True)) if deal.buyer_group_id else set()
     out = []
     for e in db.scalars(select(EscrowEvent).where(EscrowEvent.deal_id == deal.id)
                         .order_by(EscrowEvent.created_at, EscrowEvent.id)):
@@ -168,8 +169,11 @@ def receipts(db: Session, deal: EscrowDeal) -> list[dict[str, Any]]:
                     "at": iso(funded.created_at)})
     for p in db.scalars(select(EscrowPayout).where(EscrowPayout.deal_id == deal.id)
                         .order_by(EscrowPayout.created_at, EscrowPayout.id)):
-        separate = p.rail == "card" and p.op == "release"
-        out.append({"kind": p.op, "amount_minor": p.amount_minor - (0 if separate else p.fee_minor),
+        if p.op == "fee_refund":
+            continue  # between Agora and the seller's account; the buyer's refund is its own line
+        separate = p.rail == "card" and p.op == "release" and fees.mode_of(deal) == fees.INVOICE
+        split = p.rail == "card" and p.op == "release" and not separate  # already the net amount
+        out.append({"kind": p.op, "amount_minor": p.amount_minor - (0 if separate or split else p.fee_minor),
                     "fee_minor": p.fee_minor, "fee_invoiced": separate, "currency": p.currency, "status": p.status,
                     "milestone_id": p.milestone_id, "ref": p.provider_ref, "at": iso(p.updated_at)})
     for s in spends.of_deal(db, deal, "pending", "broadcast", "confirmed"):
@@ -189,7 +193,8 @@ def deals_of(db: Session, user_id: str, limit: int = 200, offset: int = 0) -> li
 
     from .base import arbiter_deal_ids
 
-    groups = select(GroupMember.group_id).where(GroupMember.user_id == user_id, GroupMember.role.in_(("admin", "owner")))
+    groups = select(GroupMember.group_id).where(GroupMember.user_id == user_id, GroupMember.left_at.is_(None),
+                                                GroupMember.role.in_(("admin", "owner")))
     arb = arbiter_deal_ids(db, user_id)
     rows = db.scalars(select(EscrowDeal).where(
         or_(EscrowDeal.seller_id == user_id, EscrowDeal.buyer_id == user_id, EscrowDeal.id.in_(arb),

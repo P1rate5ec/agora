@@ -108,21 +108,38 @@ def fund(db: Session, deal_id: str, user_id: str, client: str | None = None, ide
 
 
 def _open_payment(db: Session, deal: EscrowDeal, user_id: str, key: str) -> dict:
+    from . import fees, holds
+
     prov = get_card_provider()
     hold = None
     if deal.hold_ref and hasattr(prov, "get_hold"):
+        if holds.apply_if_paid(db, deal):  # paid already, the partner's message is late
+            return funding_status(deal)
         hold = prov.get_hold(deal.hold_ref, deal.seller_account)
+        if hold is not None and hold.get("status") in ("expired", "canceled", "cancelled"):
+            holds.retire_hold(db, deal, user_id, close=False)  # the page timed out: a new one, under a new key
+            key, hold = funding_key(deal), None
     if hold is None:
+        fee = fees.fix_mode(db, deal, milestones(db, deal.id))
         try:
-            hold = prov.create_hold(deal.id, deal.total_minor, deal.currency, key, seller_account=deal.seller_account)
+            hold = prov.create_hold(deal.id, deal.total_minor, deal.currency, key, seller_account=deal.seller_account,
+                                    fee_minor=fee, return_url=_deal_page(deal))
         except ValueError as exc:  # e.g. the seller has not onboarded with the payment partner yet
             raise Conflict(str(exc)) from exc
         deal.provider, deal.hold_ref = getattr(prov, "name", "card"), hold["ref"]
+        if fee:
+            deal.meta = {**(deal.meta or {}), "hold_fees": {**((deal.meta or {}).get("hold_fees") or {}), hold["ref"]: fee}}
         if not already_done(db, deal.id, key):
             record(db, deal, user_id, "funding_started", None, idem_key=key, provider=deal.provider)
     out = funding_status(deal)
     out.update(checkout_url=hold.get("checkout_url"), client_secret=hold.get("client_secret"))
     return out
+
+
+def _deal_page(deal: EscrowDeal) -> str:
+    from agora.core.config import get_settings
+
+    return f"{get_settings().public_base_url.rstrip('/')}/escrow/{deal.id}"
 
 
 def _fund_from_group(db: Session, deal: EscrowDeal, user_id: str, vote_id: str | None, key: str) -> dict:

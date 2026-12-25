@@ -132,7 +132,7 @@ route group (`AppShell`: auth guard, nav).
 | Bots | Groups | `/bots` | `bots` | wired (generic screen) |
 | Wallet and split plans | Trust and deals | `/payments` | `payments` | wired (generic screen) |
 | Workspaces | Groups | `/workspaces` | `workspaces` | wired (generic screen) |
-| Escrow deals | Trust and deals | `/escrow` | `escrow` | wired (dedicated screen) |
+| Deals | Trust and deals | `/escrow` | `escrow` | wired (dedicated screen) |
 | Assists | Discover | `/assists` | `assists` | wired (generic screen) |
 | Blind Spot Report | Discover | `/rosetta` | `rosetta` | wired (generic screen) |
 | Neutral Ground | Trust and deals | `/neutral-ground` | `neutralground` | wired (generic screen), behind feature flag |

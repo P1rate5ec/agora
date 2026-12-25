@@ -4,8 +4,12 @@ Flow (COMPLIANCE.md design rule):
 - Onboarding: the seller gets a connected account whose payouts are on a MANUAL schedule
   (`settings[payouts][schedule][interval]=manual`), plus a Stripe-hosted onboarding link (Stripe does KYC).
 - Funding: a DIRECT charge. The PaymentIntent is created ON the seller's connected account
-  (`Stripe-Account: acct_...` header), so the money lands in the seller's own Stripe balance. No
-  `application_fee_amount`, no transfer, no platform balance: Agora's fee is invoiced separately.
+  (`Stripe-Account: acct_...` header), so the money lands in the seller's own Stripe balance. No transfer, no
+  platform balance. The buyer pays on Stripe's hosted page (a Checkout Session on the seller's account).
+- Agora's fee (fees.py): invoiced separately by default. With AGORA_ESCROW_CARD_FEE_MODE=application the charge carries
+  `payment_intent_data[application_fee_amount]`, and money that goes back returns its exact part of the fee with
+  `POST /v1/application_fees/{id}/refunds` (on the PLATFORM account). Shapes from Stripe's documentation
+  (docs.stripe.com/connect/direct-charges, docs.stripe.com/api/fee_refunds/create): UNVERIFIED against Stripe.
 - Release: a Payout on the seller's account (again with `Stripe-Account`) from the seller's balance to the
   seller's bank. Agora controls only WHEN this happens.
 - Refund: a Refund of the PaymentIntent on the seller's account, back to the buyer's card.
@@ -34,7 +38,8 @@ import httpx
 Transport = Callable[[str, str, dict[str, Any], dict[str, str]], dict]
 TOLERANCE_SECONDS = 300
 MAX_LOOKUP_PAGES = 20
-EVENT_KINDS = {"payment_intent.succeeded": "funded", "charge.refunded": "refunded", "payout.paid": "released",
+EVENT_KINDS = {"payment_intent.succeeded": "funded", "checkout.session.completed": "funded",
+               "checkout.session.async_payment_succeeded": "funded", "charge.refunded": "refunded", "payout.paid": "released",
                "payout.failed": "release_failed", "payout.canceled": "release_failed",
                "payout.updated": "payout_updated", "refund.updated": "refund_updated",
                "refund.failed": "refund_updated", "charge.refund.updated": "refund_updated",
@@ -94,6 +99,12 @@ def verify_signature(secret: str, body: bytes, header: str, now: float | None = 
         raise ValueError("stale webhook")
 
 
+def _id(v: Any) -> str | None:
+    """An id, or the id of an expanded object."""
+    v = v.get("id") if isinstance(v, dict) else v
+    return v if isinstance(v, str) and v else None
+
+
 class StripeConnectEscrow:
     name = "stripe_connect"
 
@@ -147,29 +158,86 @@ class StripeConnectEscrow:
 
     # --- CardEscrowProvider -------------------------------------------------------------------------
     def create_hold(self, deal_id: str, amount_minor: int, currency: str, idempotency_key: str,
-                    seller_account: str | None = None) -> dict:
+                    seller_account: str | None = None, *, fee_minor: int = 0, return_url: str | None = None) -> dict:
+        """With `return_url`: a hosted page (Checkout Session, cards only), whose id is the ref until it is paid. Without:
+        a PaymentIntent for a payment form of one's own."""
         acct = self._need_account(seller_account)
-        r = self._req("POST", "/payment_intents", {
-            "amount": amount_minor, "currency": currency.lower(), "metadata[deal_id]": deal_id,
-            "automatic_payment_methods[enabled]": "true", "description": f"Agora deal {deal_id}"},
-            idempotency_key, account=acct)
-        return {"ref": r.get("id"), "client_secret": r.get("client_secret"), "status": r.get("status"),
-                "account": acct}
+        if return_url is None:
+            r = self._req("POST", "/payment_intents", {
+                "amount": amount_minor, "currency": currency.lower(), "metadata[deal_id]": deal_id,
+                "automatic_payment_methods[enabled]": "true", "description": f"Agora deal {deal_id}",
+                **({"application_fee_amount": fee_minor} if fee_minor else {})}, idempotency_key, account=acct)
+            return {"ref": r.get("id"), "client_secret": r.get("client_secret"), "status": r.get("status"),
+                    "account": acct}
+        form: dict[str, Any] = {
+            "mode": "payment", "payment_method_types[0]": "card", "success_url": return_url, "cancel_url": return_url,
+            "line_items[0][price_data][currency]": currency.lower(),
+            "line_items[0][price_data][product_data][name]": f"Agora deal {deal_id}",
+            "line_items[0][price_data][unit_amount]": amount_minor, "line_items[0][quantity]": 1,
+            "metadata[deal_id]": deal_id, "payment_intent_data[metadata][deal_id]": deal_id,
+            "payment_intent_data[metadata][agora_page]": "1"}  # its own events repeat what the session's say
+        if fee_minor:
+            form["payment_intent_data[application_fee_amount]"] = fee_minor
+        r = self._req("POST", "/checkout/sessions", form, idempotency_key, account=acct)
+        return {"ref": r.get("id"), "checkout_url": r.get("url"), "status": r.get("status"), "account": acct}
+
+    def _object(self, hold_ref: str, seller_account: str | None) -> dict:
+        kind = "checkout/sessions" if hold_ref.startswith("cs_") else "payment_intents"
+        return self._req("GET", f"/{kind}/{hold_ref}", {}, account=self._need_account(seller_account))
 
     def get_hold(self, hold_ref: str, seller_account: str | None) -> dict:
-        """The buyer comes back to an open payment: the same PaymentIntent, never a second one."""
-        r = self._req("GET", f"/payment_intents/{hold_ref}", {}, account=self._need_account(seller_account))
-        return {"ref": r.get("id"), "client_secret": r.get("client_secret"), "status": r.get("status")}
+        """The buyer comes back to an open payment: the same page or PaymentIntent, never a second one."""
+        r = self._object(hold_ref, seller_account)
+        return {"ref": r.get("id"), "client_secret": r.get("client_secret"), "checkout_url": r.get("url"),
+                "status": r.get("status")}
+
+    def hold_event(self, hold_ref: str, seller_account: str | None = None) -> dict | None:
+        r = self._object(hold_ref, seller_account)
+        page = hold_ref.startswith("cs_")
+        if (r.get("payment_status") if page else r.get("status")) != ("paid" if page else "succeeded"):
+            return None
+        return {"type": "funded", "hold_ref": hold_ref, "payment_ref": _id(r.get("payment_intent")) if page else None,
+                "deal_id": (r.get("metadata") or {}).get("deal_id"), "account": seller_account,
+                "amount_minor": r.get("amount_total") if page else r.get("amount_received"),
+                "currency": (r.get("currency") or "").upper() or None, "event_id": f"asked:{hold_ref}"}
+
+    def _intent(self, hold_ref: str, account: str) -> str:
+        """The payment behind a hosted page; refunds and fees belong to it."""
+        if not hold_ref.startswith("cs_"):
+            return hold_ref
+        pi = _id(self._object(hold_ref, account).get("payment_intent"))
+        if not pi:
+            raise LookupError("nothing was paid on this page")
+        return pi
+
+    # --- the split-off fee (application mode) --------------------------------------------------------
+    def _fee_id(self, hold_ref: str, account: str) -> str:
+        r = self._req("GET", f"/payment_intents/{self._intent(hold_ref, account)}", {"expand[]": "latest_charge"},
+                      account=account)
+        fee = _id((r.get("latest_charge") or {}).get("application_fee"))
+        if not fee:  # Stripe writes it a moment after the charge: the caller tries again
+            raise LookupError("the partner shows no fee on this payment yet")
+        return fee
+
+    def refund_fee(self, hold_ref: str, amount_minor: int, idempotency_key: str,
+                   seller_account: str | None = None) -> dict:
+        """An exact amount, on the PLATFORM account (no Stripe-Account header): the fee is the platform's object."""
+        fee = self._fee_id(hold_ref, self._need_account(seller_account))
+        r = self._req("POST", f"/application_fees/{fee}/refunds",
+                      {"amount": amount_minor, "metadata[agora_key]": idempotency_key}, idempotency_key)
+        return {"ref": r.get("id"), "status": "paid" if r.get("id") else "failed"}
 
     def cancel_hold(self, hold_ref: str, seller_account: str | None) -> dict:
         """Close a payment that must not be made any more. Stripe refuses it once the payment succeeded."""
-        return self._req("POST", f"/payment_intents/{hold_ref}/cancel", {}, f"cancel:{hold_ref}",
+        path = f"/checkout/sessions/{hold_ref}/expire" if hold_ref.startswith("cs_") else \
+            f"/payment_intents/{hold_ref}/cancel"
+        return self._req("POST", path, {}, f"cancel:{hold_ref}",
                          account=self._need_account(seller_account))
 
     def release(self, hold_ref: str, seller_account: str, amount_minor: int, fee_minor: int,
                 idempotency_key: str, currency: str = "usd") -> dict:
-        """Pay the seller's share out of the seller's own balance. `fee_minor` is NOT deducted here: Agora's
-        fee is invoiced separately and returned as `fee_to_invoice`."""
+        """Pay `amount_minor` out of the seller's own balance. `fee_minor` is NOT deducted here: it is either invoiced
+        separately (returned as `fee_to_invoice`) or was split off when the buyer paid (fees.py)."""
         acct = self._need_account(seller_account)
         r = self._req("POST", "/payouts", {"amount": amount_minor, "currency": currency.lower(),
                                            "metadata[hold_ref]": hold_ref, "metadata[agora_key]": idempotency_key,
@@ -193,7 +261,7 @@ class StripeConnectEscrow:
     def refund(self, hold_ref: str, amount_minor: int, idempotency_key: str,
                seller_account: str | None = None) -> dict:
         acct = self._need_account(seller_account)
-        r = self._req("POST", "/refunds", {"payment_intent": hold_ref, "amount": amount_minor,
+        r = self._req("POST", "/refunds", {"payment_intent": self._intent(hold_ref, acct), "amount": amount_minor,
                                            "metadata[agora_key]": idempotency_key},
                       idempotency_key, account=acct)
         return {"ref": r.get("id"), "status": REFUND_STATUS.get(str(r.get("status")), "pending"),
@@ -207,17 +275,21 @@ class StripeConnectEscrow:
         refunds. Used after an interrupted send, so a retry past Stripe's 24-hour idempotency window never pays
         twice. Request shape NOT run against Stripe or stripe-mock (unit-tested with a recorded transport)."""
         acct = self._need_account(seller_account)
-        path = "/refunds" if op == "refund" else "/payouts"
+        path, on = ("/refunds" if op == "refund" else "/payouts"), acct
         form: dict[str, Any] = {"limit": 100}
-        if op == "refund":
-            form["payment_intent"] = hold_ref
+        if op == "fee_refund":
+            path, on = f"/application_fees/{self._fee_id(hold_ref, acct)}/refunds", None
+        elif op == "refund":
+            form["payment_intent"] = self._intent(hold_ref, acct)
         elif since is not None:
             form["created[gte]"] = int(since.timestamp())
         for _page in range(MAX_LOOKUP_PAGES):
-            page = self._req("GET", path, form, account=acct)
+            page = self._req("GET", path, form, account=on)
             items = page.get("data") or []
             for obj in items:
                 if (obj.get("metadata") or {}).get("agora_key") == idempotency_key:
+                    if op == "fee_refund":
+                        return {"ref": obj.get("id"), "status": "paid"}
                     raw = obj.get("status")
                     table = REFUND_STATUS if op == "refund" else PAYOUT_STATUS
                     out = {"ref": obj.get("id"), "status": table.get(str(raw), "pending")}
@@ -238,14 +310,20 @@ class StripeConnectEscrow:
         kind = EVENT_KINDS.get(evt.get("type"), evt.get("type"))
         if evt.get("type") == "account.updated" and obj.get("charges_enabled") and obj.get("payouts_enabled"):
             kind = "account_ready"
-        hold = obj.get("payment_intent") if obj.get("object") in ("charge", "dispute") else obj.get("id")
+        meta = obj.get("metadata") or {}
+        if obj.get("object") == "payment_intent" and meta.get("agora_page"):
+            kind = "page_payment"  # the hosted page's own events speak for it
+        if obj.get("object") == "checkout.session" and obj.get("payment_status") != "paid":
+            kind = "page_unpaid"
+        hold = _id(obj.get("payment_intent")) if obj.get("object") in ("charge", "dispute") else obj.get("id")
         if obj.get("object") == "payout":
             hold = (obj.get("metadata") or {}).get("hold_ref")
         # Kimi H11/C4: the partner object's own amount, currency and status travel with the event; escrow checks
         # them against the deal (funding) or the planned payout/refund. A payment intent reports amount_received.
         kind_of = obj.get("object")
-        amount = obj.get("amount_received") if kind_of == "payment_intent" else obj.get("amount")
-        return {"type": kind, "hold_ref": hold, "deal_id": (obj.get("metadata") or {}).get("deal_id"),
+        amount = obj.get({"payment_intent": "amount_received", "checkout.session": "amount_total"}.get(kind_of, "amount"))
+        return {"type": kind, "hold_ref": hold, "deal_id": meta.get("deal_id"),
+                "payment_ref": _id(obj.get("payment_intent")) if kind_of == "checkout.session" else None,
                 "account": evt.get("account"), "event_id": evt.get("id"),
                 "object_id": obj.get("id") if kind_of in ("payout", "refund", "dispute") else None,
                 "status": obj.get("status"), "amount_minor": amount,

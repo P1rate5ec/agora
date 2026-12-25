@@ -12,9 +12,6 @@ NOTICE = ("Ideas alone are generally not legally protectable. The seal proves wh
           "situation, and this is not legal advice. No equity is offered or accepted in Idea Market. "
           "Agora never holds funds.")
 DEFAULT_PCT, MAX_PCT, DEFAULT_YEARS, MAX_YEARS = 5.0, 25.0, 5, 20
-# Escrow's Deal Card limits (escrow.api does not expose them): a payment outside them could be signed but never made.
-CURRENCIES = ("USD", "EUR", "GBP")
-MAX_AMOUNT_MINOR = 1_000_000
 MAX_CAP_MINOR = 10**12
 KNOWN_KEYS = {"revenue_share_pct", "years", "cap_minor", "credit", "note", "amount_minor", "currency", "credit_share_pct"}
 # v1 has NO equity (securities risk). "revenue share" is the only allowed use of the word "share".
@@ -24,6 +21,14 @@ _EQUITY = re.compile(r"\b(equity|shares|shareholder\w*|shareholding\w*|stock\w*|
 
 def mentions_equity(text: str) -> bool:
     return bool(_EQUITY.search(text.replace("_", " ")))
+
+
+def pay_limits() -> tuple[list[str], int]:
+    """What a deal can carry: a payment outside it could be signed but never made."""
+    from agora.modules.escrow import api as escrow
+
+    out = escrow.card_limits()
+    return out["currencies"], out["max_deal_minor"]
 
 
 def _whole(raw: dict[str, Any], key: str, low: int, high: int, what: str) -> int | None:
@@ -50,6 +55,7 @@ def normalize(raw: dict[str, Any] | None) -> dict[str, Any]:
     note = str(raw.get("note") or "").strip()[:500]
     if mentions_equity(note):
         raise BadRequest("equity, shares or other securities are not allowed in Idea Market terms (v1)")
+    currencies, most = pay_limits()
     try:
         pct = raw.get("revenue_share_pct", DEFAULT_PCT)
         pct = round(float(DEFAULT_PCT if pct is None else pct), 2)
@@ -57,13 +63,13 @@ def normalize(raw: dict[str, Any] | None) -> dict[str, Any]:
             raise BadRequest(f"revenue_share_pct must be between 0 and {MAX_PCT:g}")
         years = _whole(raw, "years", 1, MAX_YEARS, "years") or DEFAULT_YEARS
         cap = _whole(raw, "cap_minor", 1, MAX_CAP_MINOR, "cap_minor")
-        amount = _whole(raw, "amount_minor", 0, MAX_AMOUNT_MINOR, "amount_minor") or None
+        amount = _whole(raw, "amount_minor", 0, most, "amount_minor") or None
         credit_share = _whole(raw, "credit_share_pct", 1, 100, "credit_share_pct")
     except (TypeError, ValueError, OverflowError) as exc:
         raise BadRequest("terms must be numbers") from exc
     currency = str(raw.get("currency") or "USD").upper()
-    if currency not in CURRENCIES:
-        raise BadRequest("currency must be one of: " + ", ".join(CURRENCIES))
+    if currency not in currencies:
+        raise BadRequest("currency must be one of: " + ", ".join(currencies))
     credit = bool(raw.get("credit", True)) or credit_share is not None
     if pct == 0 and not credit:
         raise BadRequest("terms need a revenue share, a credit, or both")

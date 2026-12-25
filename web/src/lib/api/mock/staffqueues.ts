@@ -17,6 +17,8 @@ const seed = () => {
       { ...head, deal_id: "deal_d3", dispute_id: "dis_3", total_minor: 36000, via: "arbiter", local: true, mediator_id: null, needs_split: false, undecided_minor: 36000, opened_at: ago(30), arbiter_waits: true, decide_by: ago(-300) },
       { ...head, deal_id: "deal_d2", dispute_id: "dis_2", total_minor: 30000, buyer_id: "u_ada", via: "governance", local: false, mediator_id: null, needs_split: true, undecided_minor: 30000, opened_at: ago(90), you_are_part: true }] as Obj[],
     payouts: [{ ...head, deal_id: "deal_p1", milestone_id: "ms_p1", total_minor: 20000, position: 0, amount_minor: 20000, state: "payout_failed", escalated: true, moves: [{ op: "release", amount_minor: 19400, status: "failed", attempt: 5 }], since: ago(3) }] as Obj[],
+    fees: [{ id: "fee_1", deal_id: "deal_x1", milestone_id: "ms_x1", seller_id: "u_grace", seller_name: "Grace Lindqvist", amount_minor: 1200, currency: "USD", status: "due", mode: "invoice", invoice_ref: null, note: null, at: ago(30), changed_at: null },
+      { id: "fee_2", deal_id: "deal_x2", milestone_id: "ms_x2", seller_id: "u_lin", seller_name: "Lin Haoran", amount_minor: 450, currency: "EUR", status: "invoiced", mode: "invoice", invoice_ref: "2027-014", note: null, at: ago(200), changed_at: ago(90) }] as Obj[],
     orgs: [{ slug: "mycelia-labs", name: "Mycelia Labs", kind: "startup", tagline: "Fungal networks as living sensors.", website: "", plan: "startup_free", verified: false, status: "active", created_by: "u_sofia", created_at: ago(70) }] as Obj[],
     plans: [{ id: "pr_1", slug: "mycelia-labs", name: "Mycelia Labs", current_plan: "startup_free", plan: "startup_plus", cycle: "monthly", requested_by: "u_sofia", created_at: ago(9) }] as Obj[],
     favors: [{ id: "fv_1", user_id: "u_lin", kind: "offer", category: "lab_work", title: "Help moving a freezer", description: "Two people, one afternoon.", hours: 3, region: "Toronto", review_reasons: ["physical_risk"] }] as Obj[],
@@ -72,6 +74,7 @@ const CHANGES: [RegExp, Key, string, (b: Obj) => Obj][] = [
   [/^\/frontdesk\/desks\/([^/]+)\/restore$/, "desks", "id", () => ({ status: "pending", takedown_reason: "", report_count: 0 })],
   [/^\/publishing\/journals\/([^/]+)\/activate$/, "journals", "id", (b) => ({ status: "active", issn: b.issn ?? "pending" })],
   [/^\/business\/admin\/orgs\/([^/]+)\/status$/, "orgs", "slug", ({ verified, status }) => ({ ...(verified === undefined ? {} : { verified }), ...(status ? { status } : {}) })],
+  [/^\/escrow\/staff\/fees\/([^/]+)$/, "fees", "id", (b) => ({ status: b.status, ...(b.invoice_ref ? { invoice_ref: b.invoice_ref } : {}), ...(b.note ? { note: b.note } : {}) })],
   [/^\/escrow\/disputes\/([^/]+)\/mediator$/, "disputes", "dispute_id", (b) => ({ mediator_id: b.mediator_id })],
 ];
 const JOBS = /^\/(anomaly\/jobs\/find-matches|coldread\/maintenance|favorloops\/run|folklore\/admin\/maintenance|paperrooms\/clubs\/run-due|raceradar\/admin\/run-daily|workspaces\/admin\/tick|workspaces\/mesh\/policy\/sync)$/;
@@ -83,6 +86,11 @@ function route(method: string, path: string, b: Obj, q: Obj): Res {
     return ok(list.wrap ? list.wrap(rows) : rows);
   }
   if (method === "GET" && path === "/escrow/staff/queue") return ok({ held: st.held, disputes: st.disputes, payouts: st.payouts });
+  if (method === "GET" && path === "/escrow/staff/fees") {
+    const kinds = [...new Set(st.fees.map((f) => `${f.currency}|${f.status}`))];
+    return ok({ lines: st.fees.filter((f) => !q.status || f.status === q.status), totals: kinds.map((k) => { const [currency, status] = k.split("|"); const x = st.fees.filter((f) => f.currency === currency && f.status === status);
+      return { currency, status, count: x.length, amount_minor: x.reduce((s, f) => s + Number(f.amount_minor), 0) }; }) });
+  }
   if (method === "GET" && path === "/escrow/disputes/mine") return ok([]);
   let m = method === "GET" ? /^\/escrow\/staff\/disputes\/([^/]+)$/.exec(path) : null;
   if (m) {

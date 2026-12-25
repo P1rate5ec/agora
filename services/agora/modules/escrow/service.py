@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, Conflict, Forbidden
 from agora.core.ids import utcnow
 
-from . import compliance, holds, spends, terms
+from . import compliance, holds, spends, terms, titlemove
 from .base import (  # noqa: F401 - re-exported: callers use service.record, service.role_of, ...
     CONDITIONS,
     HEX64,
@@ -77,6 +77,8 @@ def sign(db: Session, deal_id: str, user_id: str, terms_digest: str | None = Non
         return deal
     _expect(deal, "proposed")
     require_people(db, deal)
+    if role == "seller":
+        titlemove.require_held(db, deal)
     terms.note_signature(db, deal, role, terms_digest)
     setattr(deal, f"{role}_signed_at", utcnow())
     record(db, deal, user_id, "signed", None, role=role)
@@ -116,10 +118,13 @@ def onboard_seller(db: Session, deal_id: str, user_id: str, country: str, return
     return {"deal_id": deal.id, "account": out["account"], "onboarding_url": out.get("onboarding_url")}
 
 
-def cancel(db: Session, deal_id: str, user_id: str, reason: str = "") -> EscrowDeal:
+def cancel(db: Session, deal_id: str, user_id: str | None, reason: str = "") -> EscrowDeal:
     """Either side, any time before the money is in. An open card payment is closed (money that still arrives goes
-    back); coins that reach the Bitcoin address of a cancelled deal go back with `spends.recover`."""
-    deal, _role = locked(db, deal_id, user_id)
+    back); coins that reach the Bitcoin address of a cancelled deal go back with `spends.recover`.
+    `user_id=None`: the feature that made the deal ends it (its own flow is over), never a route."""
+    from .payout import lock_deal
+
+    deal = lock_deal(db, get_deal(db, deal_id).id) if user_id is None else locked(db, deal_id, user_id)[0]
     if deal.state == "cancelled":
         return deal
     _expect(deal, "draft", "proposed", "accepted")  # never after funding: use an agreement (agreement.py) or a dispute

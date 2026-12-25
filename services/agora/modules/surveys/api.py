@@ -96,6 +96,7 @@ def delete_user_data(db: Session, user_id: str) -> None:
                 billing.refund(db, s, "account deleted before review")
             except HTTPException:  # billing off: the charge stays in the ledger; deletion must still happen
                 log.warning("surveys: refund not recorded for a deleted account (survey %s)", s.id)
+        billing.return_unused(db, s)
         svc.erase(db, s)
     pref = svc.prefs_row(db, user_id)
     if pref is not None:

@@ -28,10 +28,17 @@ def _reconcile_checkouts(db: Session, now: datetime | None = None) -> dict:
     return reconcile_pending(db, now)
 
 
+def _settle_orders(db: Session, now: datetime | None = None) -> dict:
+    from .orders import settle_orders
+
+    return settle_orders(db, now)
+
+
 # Worker: retry pending provider webhooks (audit C5; dead-lettered after the retry window), and ask the provider
 # about checkouts whose webhook never arrived.
 PERIODIC_JOBS = [("payments.process_webhook_inbox", _process_webhook_inbox, 60),
-                 ("payments.reconcile_checkouts", _reconcile_checkouts, 600)]
+                 ("payments.reconcile_checkouts", _reconcile_checkouts, 600),
+                 ("payments.settle_orders", _settle_orders, 600)]
 
 
 def get_or_create_wallet(db: Session, owner_kind: str, owner_id: str, currency: str = "USD") -> dict:
@@ -102,6 +109,58 @@ def create_checkout(db: Session, wallet_id: str, payer_user_id: str, amount_mino
     """Start a hosted checkout (web only). Returns {"checkout_id","url","status",...}.
     The wallet is credited only when the provider's signed webhook says it was paid."""
     return _checkout.create_checkout(db, wallet_id, payer_user_id, amount_minor, method)
+
+
+def card_available() -> bool:
+    """Whether a card payment page can be opened on this server at all."""
+    from .orders import card_available as _available
+
+    return _available()
+
+
+def pay_once(db: Session, purpose: str, payer_user_id: str, amount_minor: int, currency: str, description: str) -> dict:
+    """A one-off card payment of exactly `amount_minor` for one thing (`purpose` = "<module>:<id>"), without a balance.
+    Returns the checkout (as create_checkout). When it is paid, `payments.order_paid` {purpose, wallet_id, checkout_id,
+    payer_user_id} is published, possibly more than once: charge `wallet_id` with your own key and deliver, or refund_order."""
+    from . import orders
+
+    require_payments_open(db)
+    return orders.pay_once(db, purpose, payer_user_id, amount_minor, currency, description)
+
+
+def order_available(db: Session, purpose: str, currency: str) -> dict | None:
+    """{"wallet_id", "available_minor"}: money paid for this order and not used or sent back yet."""
+    from . import orders
+
+    return orders.available(db, purpose, currency)
+
+
+def order_pending(db: Session, purpose: str, payer_user_id: str) -> dict | None:
+    """The payer's still open payment page for this order."""
+    from . import orders
+
+    return orders.pending(db, purpose, payer_user_id)
+
+
+def refund_order(db: Session, purpose: str) -> int:
+    """Send every unused payment of this order back to its card and close open pages. Returns the amount on its way."""
+    from . import orders
+
+    return orders.refund_order(db, purpose)
+
+
+def close_order_pages(db: Session, purpose: str) -> None:
+    """The thing was paid another way: close the payment pages that are still open for it."""
+    from . import orders
+
+    orders.close_pages(db, purpose)
+
+
+def require_web(client: str | None, user_agent: str | None = None) -> None:
+    """403 for the phone app (`X-Agora-Client` ios | android | mobile, or its User-Agent): payments start on the website."""
+    from . import webonly
+
+    webonly.check(webonly.client_of(client, user_agent))
 
 
 def set_low_balance(db: Session, wallet_id: str, threshold_minor: int, grace_days: int = 7) -> None:

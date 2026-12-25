@@ -4,14 +4,16 @@ import { useId } from "react";
 import type { DealOptions } from "@/lib/api/escrow";
 import { sha256Hex } from "@/lib/browserCrypto";
 import { Select } from "@/components/kit";
+import { OwnershipFields } from "./Ownership";
 import { Text } from "./parts";
 import { blankStep, sumOf, today, type StepDraft, type TermsDraft } from "./terms";
 import { CONDITIONS, feeOf, minorText, money, percent, toMinor } from "./words";
 
 const PURPOSE: Record<string, string> = { analysis: "Analysis", dataset: "Dataset", hire: "Work for hire", replication_bounty: "Replication", workspace: "Workspace", other: "Something else" };
 
-export function TermsFields({ t, set, options, bitcoin, group }: {
+export function TermsFields({ t, set, options, bitcoin, group, seller = false, sellerId }: {
   t: TermsDraft; set: (t: TermsDraft) => void; options?: DealOptions; bitcoin: boolean; /** Paid from a group's wallet. */ group?: boolean;
+  /** Who writes: the seller picks the works whose ownership changes hands. */ seller?: boolean; sellerId?: string;
 }) {
   const id = useId();
   const put = <K extends keyof TermsDraft>(k: K, v: TermsDraft[K]) => set({ ...t, [k]: v });
@@ -71,6 +73,7 @@ export function TermsFields({ t, set, options, bitcoin, group }: {
       </fieldset>
 
       <Text label="Who may use the result, and how (licence)" value={t.licence} onChange={(v) => put("licence", v)} rows={2} max={4000} hint="For example: CC-BY-4.0, or the buyer may use it freely and the seller may publish the method." />
+      {options?.title_transfer && !group && <OwnershipFields t={t} set={set} seller={seller} sellerId={sellerId} />}
       <div className="field"><label htmlFor={`${id}-e`}>Expertise an arbiter needs (optional)</label>
         <input id={`${id}-e`} type="text" value={t.expertise} onChange={(e) => put("expertise", e.target.value)} placeholder="statistics, soil science" />
         <span className="small muted">Separate with commas.</span></div>

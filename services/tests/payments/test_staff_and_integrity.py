@@ -157,3 +157,16 @@ def test_random_operations_keep_the_books_balanced(db, make_user, seed):
     assert {w: ledger.balance(db, w) for w in ws} == model
     assert db.query(LedgerTransaction).count() * 2 == db.query(LedgerEntry).count()
     assert_sound(db)
+
+
+def test_a_failed_daily_check_tells_the_admins_without_figures(client, db, make_user, monkeypatch):
+    told = []
+    monkeypatch.setattr(integrity, "notify", lambda _db, uid, kind, title, body, data: told.append((uid, title + body)))
+    make_user("Member")
+    boss = make_user("Boss", is_admin=True)
+    integrity.run(db)
+    assert told == []
+    w = ledger.get_or_create(db, "user", boss.id, "USD")
+    db.add(LedgerEntry(transaction_id="gone", account=f"wallet:{w.id}", wallet_id=w.id, amount_minor=777, currency="USD"))
+    integrity.run(db)
+    assert [uid for uid, _ in told] == [boss.id] and "777" not in told[0][1]

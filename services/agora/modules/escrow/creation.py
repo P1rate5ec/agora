@@ -11,7 +11,7 @@ from agora.core.errors import BadRequest, Forbidden
 from agora.core.ids import new_id
 from agora.fieldlimits import TEXT
 
-from . import bitcoin, compliance
+from . import bitcoin, compliance, titlemove
 from .base import (
     CONDITIONS,
     HEX64,
@@ -147,6 +147,7 @@ def create_deal(db: Session, created_by: str, seller_id: str, title: str, milest
         else:
             meta["key_mode"] = "arbiter"  # buyer, seller, named arbiter; Agora holds no key
     deal.meta = meta
+    titlemove.require_possible(deal)
     compliance.check_limits(db, deal)
     db.add(deal)
     db.flush()

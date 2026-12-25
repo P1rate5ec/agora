@@ -271,7 +271,7 @@ def _open_deal(db: Session, p: LtpPurchase) -> LtpPurchase:
 
 
 # --- 3. pay ------------------------------------------------------------------------------------------
-def fund(db: Session, purchase_id: str, buyer_id: str) -> dict:
+def fund(db: Session, purchase_id: str, buyer_id: str, client: str | None = None) -> dict:
     """Buyer signs the deal and starts card checkout (payment on acceptance). Paid once the processor confirms."""
     p = _as(db, purchase_id, buyer_id, "buyer", "only the buyer pays")
     if p.state != "deposited":
@@ -279,7 +279,7 @@ def fund(db: Session, purchase_id: str, buyer_id: str) -> dict:
     _still_allowed(db, p)
     escrow = _escrow()
     escrow.sign(db, p.deal_id, buyer_id)
-    return escrow.fund(db, p.deal_id, buyer_id, idem_key=f"ltp:{p.id}")
+    return escrow.fund(db, p.deal_id, buyer_id, idem_key=f"ltp:{p.id}", client=client)
 
 
 def deal_view(db: Session, p: LtpPurchase) -> tuple[str, str]:

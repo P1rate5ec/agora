@@ -203,12 +203,19 @@ class StripeProvider:
             raise ValueError("bad session id")
         self._post(f"/v1/checkout/sessions/{provider_ref}/expire", {})
 
-    def refund(self, *, provider_ref: str, amount_minor: int | None = None) -> str:
-        # provider_ref is a PaymentIntent id here (look it up from the session before calling).
+    def refund(self, *, provider_ref: str, amount_minor: int | None = None, idempotency_key: str | None = None) -> str:
+        """POST /v1/refunds for a PaymentIntent. A Checkout Session id is resolved to its PaymentIntent first."""
+        if provider_ref.startswith("cs_") and provider_ref.replace("_", "").isalnum():
+            provider_ref = _payment_intent(self._get(f"/v1/checkout/sessions/{provider_ref}") or {})
+        if not provider_ref.startswith("pi_"):
+            raise ValueError("no payment to refund")
         data = {"payment_intent": provider_ref}
         if amount_minor is not None:
             data["amount"] = str(amount_minor)
-        return self._post("/v1/refunds", data)["id"]
+        res = self._post("/v1/refunds", data, idempotency_key=idempotency_key)
+        if res.get("status") in ("failed", "canceled"):
+            raise ValueError("the refund was not accepted")
+        return res["id"]
 
     def payout(self, *, amount_minor: int, currency: str, destination: str, memo: str, idempotency_key: str) -> str:
         """Stripe Connect transfer to a connected account (e.g. a partner's account). UNVERIFIED design:

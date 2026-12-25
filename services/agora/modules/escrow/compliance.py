@@ -1,6 +1,7 @@
 """Configurable limits and compliance hooks. Placeholders until a payments lawyer and partner define them."""
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -22,7 +23,7 @@ class EscrowConfig:
     max_open_per_user_minor: int = 2_500_000
     kyc_threshold_minor: int = 300_000  # partner identity checks above this
     web_only_checkout: bool = True  # app-store rules: checkout happens on the web
-    currencies: tuple[str, ...] = ("USD", "EUR", "GBP", "BTC")
+    currencies: tuple[str, ...] = ("USD", "CAD", "EUR", "GBP", "BTC")
     networks: tuple[str, ...] = ("mainnet", "testnet", "regtest")
     default_network: str = "regtest"
     # Agora's escrow key: a KMS/HSM reference plus the PUBLIC key it controls. Placeholder values.
@@ -40,6 +41,8 @@ class EscrowConfig:
     # Platform fee output of crypto spends (an address of Agora's own revenue wallet; never a deal key).
     # Required by the real PSBT coordinator when a spend has a fee; None in dev/tests.
     btc_fee_address: str | None = None
+    # How the fee of a card deal is collected (fees.py): "invoice" | "application". None: AGORA_ESCROW_CARD_FEE_MODE.
+    card_fee_mode: str | None = None
 
 
 _config = EscrowConfig()
@@ -52,6 +55,12 @@ def get_config() -> EscrowConfig:
 def set_config(cfg: EscrowConfig | None = None) -> None:
     global _config
     _config = cfg or EscrowConfig()
+
+
+def card_fee_mode() -> str:
+    """"application" only when an operator asks for exactly that; anything else is the invoice."""
+    mode = _config.card_fee_mode or os.environ.get("AGORA_ESCROW_CARD_FEE_MODE", "")
+    return "application" if mode.strip().lower() == "application" else "invoice"
 
 
 def kyc_required(deal: EscrowDeal) -> bool:
@@ -84,6 +93,13 @@ def check_limits(db: Session, deal: EscrowDeal) -> None:
             raise BadRequest("this deal would exceed a participant's open escrow cap")
 
 
+def client_of(header: str | None, user_agent: str | None) -> str | None:
+    """Where a request comes from: the X-Agora-Client header, else "mobile" for the phone app's own User-Agent."""
+    if not header and (user_agent or "").lower().startswith("zulipflutter"):  # mobile/lib/api/core.dart
+        return "mobile"
+    return header
+
+
 def check_checkout_client(client: str | None) -> None:
-    if _config.web_only_checkout and (client or "web").lower() in ("ios", "android", "mobile"):
+    if _config.web_only_checkout and (client or "web").strip().lower() in ("ios", "android", "mobile"):
         raise Forbidden("escrow checkout is web-only; open this deal on the website to pay")

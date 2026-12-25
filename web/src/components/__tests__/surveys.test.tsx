@@ -115,10 +115,12 @@ describe("Owner view", () => {
     render(<SurveyManage survey={draft} onChange={vi.fn()} />);
     expect(screen.getByText("Not paid yet")).toBeInTheDocument();
     expect(await screen.findByText(/25 to 100 opted-in members/)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("radio", { name: "My wallet" }));
     await userEvent.click(screen.getByRole("button", { name: "Pay and publish" }));
     await userEvent.click(await screen.findByRole("button", { name: "Pay CAD 5.00" }));
     expect(await screen.findByText(/short by CAD 3\.00/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Top up wallet" })).toHaveAttribute("href", "https://pay.example/co_1");
+    expect(surveys.publish).toHaveBeenCalledWith("sv_x", "wallet");
+    expect(screen.getByRole("button", { name: "Top up the wallet" })).toBeInTheDocument();
   });
 });
 

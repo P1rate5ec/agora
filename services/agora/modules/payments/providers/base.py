@@ -59,7 +59,9 @@ class PaymentProvider(Protocol):
         provider refuses (for example because it was just paid)."""
         ...
 
-    def refund(self, *, provider_ref: str, amount_minor: int | None = None) -> str: ...
+    def refund(self, *, provider_ref: str, amount_minor: int | None = None, idempotency_key: str | None = None) -> str:
+        """Send a payment back (`provider_ref`: the payment's or the checkout's id). The same key: the same refund."""
+        ...
 
     def payout(self, *, amount_minor: int, currency: str, destination: str, memo: str, idempotency_key: str) -> str:
         """Pay an external bill (for example the VPS provider) from the custodian. Returns provider ref."""

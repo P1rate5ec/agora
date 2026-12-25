@@ -2,12 +2,13 @@
 import { formatAbsolute } from "@/lib/format";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { MAX_POLL_DAYS, QUESTION_LABELS, money, surveys, type OwnedSurvey, type PublishResult } from "@/lib/api/surveys";
+import { MAX_POLL_DAYS, QUESTION_LABELS, money, surveys, type OwnedSurvey } from "@/lib/api/surveys";
 import { useApi } from "@/lib/useApi";
 import { Async, StatusTag } from "@/components/ui";
 import { ResultsView } from "./ResultsView";
 import { paymentLabel } from "./SurveyLists";
 import { ConfirmButton } from "@/components/Confirm";
+import { PayAndPublish } from "./PayAndPublish";
 import { SurveyBuilder } from "./SurveyBuilder";
 import { Discussion } from "./Discussion";
 
@@ -26,7 +27,6 @@ export function SurveyManage({ survey, onChange }: { survey: OwnedSurvey; onChan
   const s = survey;
   const reach = useApi(() => (s.audience === "agora" ? surveys.reach(s.id) : Promise.resolve(null)), [s.id, s.audience]);
   const results = useApi(() => (s.status === "draft" ? Promise.resolve(null) : surveys.results(s.id)), [s.id, s.status]);
-  const [publishOut, setPublishOut] = useState<PublishResult | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -39,16 +39,12 @@ export function SurveyManage({ survey, onChange }: { survey: OwnedSurvey; onChan
     setBusy(true);
     setErr(null);
     try { await fn(); } catch (x) {
-      // 402 carries the checkout in the error detail.
-      const d = (x as { detail?: unknown }).detail as PublishResult | undefined;
-      if (d && typeof d === "object" && d.status === "payment_required") setPublishOut(d);
-      else setErr(x instanceof Error ? x.message : "Something went wrong");
+      setErr(x instanceof Error ? x.message : "Something went wrong");
     } finally { setBusy(false); }
   }
   const publish = () => act(async () => {
-    const out = await surveys.publish(s.id);
-    setPublishOut(out);
-    if (out.status !== "payment_required") onChange(await surveys.get(s.id));
+    await surveys.publish(s.id);
+    onChange(await surveys.get(s.id));
   });
   const close = () => act(async () => onChange(await surveys.close(s.id)));
   const remove = () => act(async () => {
@@ -93,25 +89,16 @@ export function SurveyManage({ survey, onChange }: { survey: OwnedSurvey; onChan
           {s.audience === "agora" && <div><dt>Data kept</dt><dd>{s.retention_days} days after closing{s.raw_export ? " · anonymous rows downloadable" : ""}</dd></div>}
           <div><dt>Reactions</dt><dd>{s.likes} likes · {s.dislikes} dislikes</dd></div>
         </dl>
-        {publishOut?.status === "payment_required" && (
-          <div className="alert" role="status">
-            <p>Posting costs {money(publishOut.price_minor, publishOut.currency)}. Your wallet is short by {money(publishOut.shortfall_minor, publishOut.currency)}.</p>
-            {publishOut.checkout.url && <p><a className="btn btn-sm btn-primary" href={publishOut.checkout.url} target="_blank" rel="noreferrer">Top up wallet</a></p>}
-            <p className="small muted">Publish again once the payment clears.</p>
-          </div>
-        )}
-        {publishOut?.status === "in_review" && <p className="alert" role="status">Paid. Agora is reviewing your sponsored survey; you will be notified. If it is refused you get a refund.</p>}
+        {s.status === "in_review" && s.paid && <p className="alert" role="status">Paid. Agora is reviewing your sponsored survey; you will be notified. If it is refused you get a refund.</p>}
         {err && <p role="alert" className="alert alert-error">{err}</p>}
         {s.status === "draft" && payOff && <p className="notice" role="note">Billing is not available yet, so this survey cannot be published. Your draft is kept.</p>}
+        {s.status === "draft" && needsPay && pricing.data && <PayAndPublish survey={s} price={price} cardAvailable={!!pricing.data.card_available} off={payOff} onChange={onChange} />}
         <div className="row">
-          {s.status === "draft" && (needsPay
-            ? <ConfirmButton label="Pay and publish" danger={false} className="btn-primary" disabled={busy || payOff} yesLabel={price ? `Pay ${price}` : "Pay"}
-                question={price ? `Post this survey for ${price}? It is charged once, from the wallet you chose.` : "Post this survey? The posting price is charged once."} onConfirm={publish} />
-            : <button type="button" className="btn btn-primary" disabled={busy} onClick={publish}>Publish</button>)}
+          {s.status === "draft" && !needsPay && <button type="button" className="btn btn-primary" disabled={busy} onClick={publish}>Publish</button>}
           {s.status === "draft" && <button type="button" className="btn" disabled={busy} onClick={() => setEditing(true)}>Edit draft</button>}
           {s.status === "live" && s.audience === "group" && s.duration_days + 7 <= MAX_POLL_DAYS && <button type="button" className="btn" disabled={busy} onClick={extend}>Keep open 7 more days</button>}
           {["live", "paused", "in_review"].includes(s.status) && <ConfirmButton label="Close now" danger={false} disabled={busy} yesLabel="Close it"
-            question={s.status === "in_review" ? "Withdraw it from review? You get the price back and it never runs." : "Close now? It cannot be reopened."} onConfirm={close} />}
+            question={s.status === "in_review" ? "Withdraw it from review? The price goes back to what paid it, and the survey never runs." : "Close now? It cannot be reopened."} onConfirm={close} />}
           {s.status === "closed" && <button type="button" className="btn btn-sm" disabled={busy} onClick={exportJson}>Download summary (JSON)</button>}
           {s.status === "closed" && s.raw_export && <button type="button" className="btn btn-sm" disabled={busy} onClick={exportCsv}>Download answers (CSV)</button>}
           <button type="button" className="btn btn-sm" disabled={busy} onClick={duplicate}>Duplicate</button>

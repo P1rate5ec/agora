@@ -130,6 +130,8 @@ class Checkout(Base, IdMixin, TimestampMixin):
     disputed_minor: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
     dispute_state: Mapped[str] = mapped_column(String(16), default="", server_default="")  # "" | open | won | lost
     contribution_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    # one-off payments (orders.py): when this payment was asked to go back to the card it came from
+    refund_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # when reconcile.py last took this checkout up (NULL: never); the job serves the longest-waiting first
     reconciled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

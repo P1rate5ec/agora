@@ -42,7 +42,7 @@ const CATALOGUE: ClaimCatalogue = {
   formats: [["csv", "CSV table"], ["tsv", "TSV table"], ["json", "JSON"], ["jsonl", "JSON Lines"], ["parquet", "Parquet"], ["zip", "ZIP archive"], ["pdf", "PDF"]]
     .map(([value, label]) => ({ value: value!, label: label! })),
   types: [{ value: "number", label: "a number" }, { value: "integer", label: "a whole number" }, { value: "date", label: "a date (YYYY-MM-DD)" }],
-  max_claims: 20, kinds: ["dataset", "model", "code", "document", "other"], currencies: ["USD", "EUR", "GBP"], max_price_minor: 1_000_000, notice: NOTICE,
+  max_claims: 20, kinds: ["dataset", "model", "code", "document", "other"], currencies: ["USD", "EUR", "GBP", "CAD"], max_price_minor: 1_000_000, notice: NOTICE,
 };
 
 type L = Listing & { seller_id: string };

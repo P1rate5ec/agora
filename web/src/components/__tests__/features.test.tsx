@@ -49,7 +49,7 @@ describe("All tools", () => {
     expect(await screen.findByText("Governance")).toBeInTheDocument(); // core (non-money governance)
     expect(screen.queryByText("Idea Vault")).toBeNull();
     expect(screen.queryByText("Wallet and split plans")).toBeNull();
-    expect(screen.queryByText("Escrow deals")).toBeNull();
+    expect(screen.queryByText("Deals")).toBeNull();
   });
 });
 

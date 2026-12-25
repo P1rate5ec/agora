@@ -181,7 +181,7 @@ def test_export_user_data(db, make_user):
     api.create_deal(db, buyer.id, seller.id, "mine", [{"amount_minor": 10}])
     data = api.export_user_data(db, seller.id)
     assert len(data["escrow_deals"]) == 1 and data["escrow_deals"][0]["audit"]
-    assert api.export_user_data(db, other.id) == {"escrow_deals": [], "escrow_dispute_notes": []}
+    assert api.export_user_data(db, other.id) == {"escrow_deals": [], "escrow_fees": [], "escrow_dispute_notes": []}
 
 
 def test_blocked_users_cannot_deal(db, make_user, monkeypatch):

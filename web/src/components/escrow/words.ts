@@ -161,7 +161,7 @@ export function needsMySignature(deal: Deal): boolean {
 
 const FIELDS: Record<string, string> = {
   title: "Title", description: "Description", purpose: "Kind of work", currency: "Currency", total_minor: "Total price",
-  "card.deliverable": "What is delivered", "card.check": "How it is checked", "card.licence": "Licence", "card.expertise": "Expertise an arbiter needs",
+  "card.deliverable": "What is delivered", "card.check": "How it is checked", "card.licence": "Licence and ownership", "card.expertise": "Expertise an arbiter needs",
   "card.review_window_hours": "Time to review (hours)", "card.grace_hours": "Extra time after the delivery date (hours)", "card.delivery_deadline": "Delivery date",
 };
 const PART: Record<string, string> = { amount_minor: "price", description: "description", condition: "how it is accepted", params: "details of the check", deadline: "date" };
@@ -177,7 +177,11 @@ export function valueWords(field: string, v: unknown, currency: string): string 
   if (/amount_minor$|^total_minor$/.test(field)) return money(Number(v), currency);
   if (/deadline$/.test(field)) return when(String(v)) || String(v);
   if (/condition$/.test(field)) return conditionWord(String(v));
-  if (field === "card.licence") return String((v as { terms?: string }).terms || "nothing");
+  if (field === "card.licence") {
+    const l = v as { terms?: string; transfer_share_bps?: number };
+    const owns = l.transfer_share_bps ? `${percent(l.transfer_share_bps)} of the ownership of the named work passes to the buyer` : "";
+    return [l.terms, owns].filter(Boolean).join("; ") || "nothing";
+  }
   if (/^milestones\.\d+$/.test(field)) { const s = v as Milestone; return `${s.description || "a step"}, ${money(s.amount_minor, currency)}`; }
   if (Array.isArray(v)) return v.join(", ") || "nothing";
   if (typeof v === "object") return Object.entries(v as object).map(([k, x]) => `${k.replace(/_/g, " ")}: ${String(x)}`).join(", ") || "nothing";

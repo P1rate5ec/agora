@@ -64,8 +64,11 @@ class FakeProvider:
                             amount_minor=c.get("paid_minor", c["amount_minor"]), currency=c["currency"],
                             raw_type="retrieve", refunded_minor=c.get("refunded_minor", 0), hold=c.get("hold", ""))
 
-    def refund(self, *, provider_ref: str, amount_minor: int | None = None) -> str:
-        self.refunds.append({"ref": provider_ref, "amount_minor": amount_minor})
+    def refund(self, *, provider_ref: str, amount_minor: int | None = None, idempotency_key: str | None = None) -> str:
+        for i, r in enumerate(self.refunds, 1):
+            if idempotency_key and r["idempotency_key"] == idempotency_key:
+                return f"fake_re_{i}"
+        self.refunds.append({"ref": provider_ref, "amount_minor": amount_minor, "idempotency_key": idempotency_key})
         return f"fake_re_{len(self.refunds)}"
 
     def payout(self, *, amount_minor: int, currency: str, destination: str, memo: str, idempotency_key: str) -> str:

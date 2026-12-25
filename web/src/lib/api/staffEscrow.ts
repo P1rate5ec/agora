@@ -1,6 +1,6 @@
 // Staff side of escrow (services/agora/modules/escrow/staff_routes.py). Money moves only by the partner after the
 // server accepted a decision; staff who are part of a deal are refused by the server.
-import type { CaseNote, DealPerson } from "./escrowTypes";
+import type { CaseNote, DealPerson, FeeLine, FeeTotal } from "./escrowTypes";
 import { http } from "./http";
 
 const e = encodeURIComponent;
@@ -22,10 +22,14 @@ export interface EscrowDisputeDetail extends EscrowDisputeRow {
   deliverable?: string; notes?: CaseNote[];
   milestones: { position: number; description: string; amount_minor: number; state: string; delivery_note?: string; files?: string[] }[];
 }
+export interface StaffFee extends FeeLine { seller_id: string; seller_name: string | null; note: string | null }
 export interface Split { buyer_bps: number; seller_bps: number; reason: string }
 
 export const staffEscrow = {
   queue: () => http.get<EscrowQueue>("/escrow/staff/queue"),
+  fees: (status?: string) => http.get<{ totals: FeeTotal[]; lines: StaffFee[] }>("/escrow/staff/fees", status ? { status } : {}),
+  /** Admins: what happened to a fee outside Agora. */
+  setFee: (id: string, status: string, invoice_ref = "", note = "") => http.post<FeeLine>(`/escrow/staff/fees/${e(id)}`, { status, invoice_ref, note }),
   dispute: (id: string) => http.get<EscrowDisputeDetail>(`/escrow/staff/disputes/${e(id)}`),
   reviewFunding: (dealId: string, accept: boolean, note: string) => http.post<unknown>(`/escrow/deals/${e(dealId)}/funding-review`, { accept, note }),
   assignMediator: (disputeId: string, mediator_id: string, reason: string) =>

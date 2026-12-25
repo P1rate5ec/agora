@@ -140,8 +140,24 @@ function settle(c: C): void {
   Object.assign(c, { paid: true, status: "paid", url: "" });
   const s = shares.find((x) => x.contribution_id === c.contribution_id);
   post(walletOf(c.wallet_id)!, "credit", c.amount_minor, s ? `Share of ${s.plan_name}` : "Top-up");
+  const order = purposeOf(walletOf(c.wallet_id)!);
+  if (order && !orderDone(order)) Object.assign(c, { status: "refunded", refunded_minor: c.amount_minor });
   if (s?.status === "open") Object.assign(s, { status: "paid", paid_by: c.payer_user_id, paid_at: new Date().toISOString(), pool_requested: false });
 }
+type OrderDone = (purpose: string) => boolean;
+let orderDone: OrderDone = () => false;
+/** One-off payments (orders.py): the mock of the module that sells the thing says whether it could still use the money. */
+export function onOrderPaid(fn: OrderDone): void { orderDone = fn; }
+export function mockOrder(purpose: string, payer: string, amount: number, currency: string): { checkout_id: string; url: string } {
+  const w = wallet("pool", `order:${purpose}`, currency);
+  const c = checkouts.find((x) => x.wallet_id === w.wallet_id && x.status === "pending") ?? checkout(w, payer, amount);
+  return { checkout_id: c.checkout_id, url: c.url! };
+}
+export function openOrder(purpose: string): { checkout_id: string; url: string | null; amount_minor: number; currency: string } | null {
+  const w = wallets.find((x) => x.owner_id === `order:${purpose}`), c = w && checkouts.find((x) => x.wallet_id === w.wallet_id && x.status === "pending");
+  return c ? { checkout_id: c.checkout_id, url: c.url ?? null, amount_minor: c.amount_minor, currency: c.currency } : null;
+}
+const purposeOf = (w: W) => (w.owner_id.startsWith("order:") ? w.owner_id.slice(6) : null);
 function filtered(walletId: string, q: Obj): E[] {
   return entries.filter((x) => x.wallet_id === walletId && (!q.kind || x.kind === q.kind) && (!q.direction || (q.direction === "in") === x.amount_minor > 0)
     && (!q.since || x.created_at.slice(0, 10) >= String(q.since)) && (!q.until || x.created_at.slice(0, 10) <= String(q.until)))
@@ -203,7 +219,7 @@ export function paymentsMock(method: string, path: string, body: unknown, me: st
     if (m[2] === "cancel" || (m[2] === "simulate" && b.outcome === "expired")) Object.assign(c, { status: "expired", url: "" });
     if (m[2] === "simulate" && b.outcome === "paid") settle(c);
     const w = walletOf(c.wallet_id)!;
-    return hit({ ...topupView(c, me), owner_kind: w.owner_kind, group_id: w.owner_kind === "group" ? w.owner_id : null, mode: now.mode });
+    return hit({ ...topupView(c, me), owner_kind: w.owner_kind, group_id: w.owner_kind === "group" ? w.owner_id : null, mode: now.mode, purpose: purposeOf(w) });
   }
   if ((m = at(/^\/plans\/([^/]+)$/))) {
     const pl = plans.find((x) => x.plan_id === m![1]);
