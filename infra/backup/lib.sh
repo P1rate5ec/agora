@@ -69,4 +69,8 @@ write_metric() {
   mv "$tmp" "$METRICS_DIR/agora_backup_${job}.prom"
 }
 
+# One stamp per backup job. A caller that runs several scripts as one job exports BACKUP_STAMP first: every file of the
+# job then carries the same stamp in its name, which is how a restore finds the parts that belong together.
+backup_stamp() { printf '%s' "${BACKUP_STAMP:-$(date -u +%Y%m%dT%H%M%SZ)}"; }
+
 dc() { docker compose -p "${COMPOSE_PROJECT:-agora}" -f "${COMPOSE_FILE:?}" "$@"; }

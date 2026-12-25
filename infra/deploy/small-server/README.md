@@ -17,7 +17,7 @@ AGORA_INGRESS=direct infra/deploy/small-server/install.sh <domain>     # public 
 AGORA_HOST_PREFIX=agora- AGORA_INGRESS=tunnel infra/deploy/small-server/install.sh example.com   # agora-app.example.com, ...
 ```
 
-`install.sh` is safe to run again (upgrades, repairs). It makes `infra/.env` with random secrets, loads
+`install.sh` is safe to run again (after changing a setting, or to repair; new versions go in with `update.sh`, below). It makes `infra/.env` with random secrets, loads
 `agora-images.tar.gz` if it sits next to it (otherwise builds the two Agora images, 20-30 minutes on 2 CPUs), pulls
 the rest, prepares the databases, starts everything, wires the engines to Agora, sets up sign-up and test logins, and
 ends with `health.sh`. About 15 minutes with the prebuilt images. Afterwards use `infra/deploy/small-server/dc`
@@ -29,7 +29,10 @@ Options (environment variables for `install.sh`, kept in `infra/.env`):
   `accounts.sh`). Opening the real service to the public is the owner's decision, after his pen test and lawyer.
 - `AGORA_HOST_PREFIX` (default empty): see Addresses.
 - `AGORA_TEST_LOGINS`: usernames for the test logins (default `owner tester1 tester2`).
-- `AGORA_OPS_ALLOW_IP`: the one address allowed to open the sign-in admin pages (default: none from outside).
+- `AGORA_OPS_ALLOW_IP`: the one address allowed to open the sign-in admin pages (default: none from outside). Direct
+  mode only: through a tunnel they stay closed to everybody; use `ssh -L` to the server instead.
+- `AGORA_TUNNEL_CONTAINER_IP`: only if cloudflared runs as a container on the `agora_edge` network instead of on the
+  host: its fixed address there.
 
 ## Addresses
 
@@ -99,18 +102,131 @@ runs supervisord, nginx and PostgreSQL clients as root and writes all over its f
 sign-in service, RabbitMQ, MinIO and the databases write outside `/data` and `/tmp` too. They run as their upstream
 images ship them, with `no-new-privileges` where the base compose file sets it.
 
-## Data and backups
+## Whose address the services see
 
-| Volume | Holds | After a month (estimate, tens of testers) | Back up |
+Rate limits and sign-in budgets count per visitor address, so every service must see the visitor, not the proxy.
+
+- **direct**: Caddy sees the visitor's connection itself and replaces any forwarding header the visitor sends.
+- **tunnel**: every request reaches Caddy from cloudflared, so the visitor's address comes from Cloudflare's
+  `CF-Connecting-IP` header, which Cloudflare writes itself. Caddy believes it only on connections from the tunnel's own
+  end: one address (`AGORA_TUNNEL_PEER`, looked up by `install.sh`). Other containers cannot use it, and the port is on
+  the server's loopback only. If the address cannot be found, nobody is believed and all visitors count as one.
+- Behind Caddy, the API, the sign-in edge, the chat engine and the feed engine believe `X-Forwarded-For` from Agora's own
+  proxies only. `infra/caddy/test/visitor-test.sh` checks both modes, with visitors who send false headers.
+- In the Cloudflare dashboard leave "Remove visitor IP headers" and "Pseudo IPv4: Overwrite headers" off.
+
+## Backups
+
+Every night (02:10) `backup.sh` stores, encrypted: the four databases (Agora, sign-in, chat, feed), uploaded photos and
+files, the chat engine's own data, certificates, and the settings with all their secrets. They are locked with a **recovery key
+whose private half is never on the server**: whoever steals the server or the bucket cannot read them, and neither can
+you without that key.
+
+| Volume | Holds | After a month (estimate, tens of testers) | In the backup |
 |---|---|---|---|
-| agora-db | Agora's database (members, profiles, requests, questions) | under 200 MB | yes, `pg_dump` nightly |
-| zulip-db, zulip-data | chats, uploads in chat | under 1 GB | yes |
-| mastodon-db | feed posts, follows | under 500 MB | yes |
+| agora-db | Agora's and the sign-in service's databases | under 200 MB | yes, dumped |
+| zulip-db, zulip-data | chats, the chat engine's secrets, uploads in chat | under 1 GB | yes |
+| mastodon-db | feed posts, follows | under 500 MB | yes, dumped |
 | minio-data | feed photos and media | 1-5 GB, depends on photos | yes |
-| agora-keys | the API's encryption keys (local key service) | KB | yes, with the database, or data is unreadable |
-| caddy-data | certificates (direct mode) | MB | optional |
-| agora-redis, zulip-redis, zulip-rabbitmq, mastodon-redis | caches and queues | small | no |
-| files: `infra/.env`, `infra/env/*.env` | every secret and setting | KB | yes, encrypted |
+| caddy-data | certificates (direct mode) | MB | yes, without the access logs |
+| agora-keys | keys of single short-lived records (a feature that is off at launch) | KB | no, on purpose: a deleted key must stay deleted (`docs/security/KEYS_AND_ERASURE.md`) |
+| agora-redis, zulip-redis, zulip-rabbitmq, mastodon-redis | caches and queues | small | no, they fill up again |
+| files `infra/.env`, `infra/env/*.env`, `accounts.txt` | every secret and setting | KB | yes |
+
+Kept: every night for 15 days, then one a week for 8 weeks and one a month for 3 months. So an account that was
+deleted is gone from the last backup after about three months; the privacy policy has to say so.
+
+### Turn them on (once, about 15 minutes)
+
+1. **Make the recovery key on your own computer, not on the server.** Mac: `brew install age`. Linux: `apt install age`.
+   ```sh
+   age-keygen -o agora-recovery.key
+   ```
+   It prints `Public key: age1...`. Keep the file `agora-recovery.key` on two USB sticks in two places (or a printout: it is one
+   short line). **If it is lost, the backups can never be opened.** Nobody can make a new one for old backups.
+2. **Make a bucket.** Cloudflare: Storage & databases > R2 > Create bucket (private; for example `agora-backups`). Then
+   API Tokens > Manage > Create: permission **Object Read & Write**, **only this bucket**. Note the access key id, the
+   secret access key and the endpoint `https://<account id>.r2.cloudflarestorage.com`. Any other S3-compatible store works too.
+3. **On the server**, add to `infra/.env` (the public key, never the private one):
+   ```
+   BACKUP_AGE_RECIPIENTS=age1...
+   BACKUP_S3_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+   BACKUP_S3_BUCKET=agora-backups
+   BACKUP_S3_ACCESS_KEY_ID=...
+   BACKUP_S3_SECRET_ACCESS_KEY=...
+   ```
+   and run `sudo infra/deploy/small-server/backup.sh setup` (or `install.sh` again). It runs the first backup at once.
+4. **Save the recovery sheet**: `sudo cat /etc/agora/recovery-sheet.env`, paste it into your password manager. A restore needs
+   two things: this sheet and the recovery key. Keep them apart.
+5. **Lock the bucket** (recommended). The server can delete from its own bucket, so somebody who takes over the server could too. In the
+   bucket's settings add three lock rules of **14 days**, for the prefixes `agora/data/`, `agora/snapshots/` and `agora/keys/`. Not for the whole
+   bucket (the backup program has to remove its own lock files) and not longer (nightly copies are removed after 15 days).
+
+Without the four `BACKUP_S3_*` lines the backups go to `/var/backups/agora-restic` on the server's own disk (3 days and
+two weeks' worth) and every report warns that they are lost together with the server.
+
+### Is it working?
+
+- `health.sh` prints how old the newest backup is and **fails** when it is older than 26 hours or the last run failed.
+- `sudo infra/deploy/small-server/backup.sh list` shows what exists; `backup.sh run` makes one now.
+- Why it failed: `sudo journalctl -u agora-small-backup -n 40`.
+- Optional: `BACKUP_PING_URL=<address>` is opened after every good backup. A free "dead man's switch" service then
+  e-mails you when a night is missed, also when the whole server is down.
+- Every Sunday the store itself is checked (a sample of the data is read back).
+
+It runs at the lowest CPU and disk priority and may use 768 MB of memory at most.
+
+## Restore
+
+For a lost or broken server. Allow about an hour. What was written after the last backup is lost.
+
+1. Rent a **fresh** server like the old one (Ubuntu 24.04, 2 CPU, 8 GB), install Docker Engine with the compose plugin.
+2. Put the Agora code on it: `git clone` the repository, or unpack the server zip. Use the version that was running, or a
+   newer one; not an older one.
+3. Copy your recovery sheet onto it, for example as `/root/sheet.env` (`sudo nano /root/sheet.env`, paste, save).
+4. ```sh
+   sudo infra/deploy/small-server/restore.sh /root/sheet.env
+   ```
+   It asks for the recovery key: open `agora-recovery.key` on your computer and paste the line that starts with
+   `AGE-SECRET-KEY-1`. It is kept in memory only. Then it brings back settings, files and databases, starts Agora and ends with
+   the health check. `--list` shows all backups, `--run <name>` takes an older one.
+5. Point Agora's names at the new server: direct mode, change the DNS `A` records; tunnel mode, install cloudflared here with
+   the same tunnel, and stop it on the old server.
+6. Sign in, open a chat, look at a photo. Accounts that were deleted after the backup was made are back: delete them again.
+7. `sudo infra/deploy/small-server/backup.sh setup` (backups on again), then `sudo rm /root/sheet.env`.
+8. If the old server may have been broken into, every secret on it is known: change them (`docs/security/CREDENTIALS.md`).
+
+On a server that already has Agora data `restore.sh` stops, unless you add `--replace` and confirm.
+
+### Practice (do this once before real members join, then every three months)
+
+Nobody knows whether a backup works until it has been restored. On a spare server, rented for an hour, do steps 1 to 3 and then:
+
+```sh
+sudo infra/deploy/small-server/restore.sh /root/sheet.env --drill
+```
+
+It restores everything into a copy that has no way out (no mail, no push, no contact with the real server), starts the
+services, and prints `DRILL PASSED` with the number of members, messages, posts and files that came back. Compare these
+with the real server, write down the date and how long it took, then **delete the rented server**: it holds real
+members' data. A quicker check of the two main databases only, on any computer with Docker, `restic` and `age`:
+`BACKUP_ENV=sheet.env AGE_IDENTITY_FILE=agora-recovery.key infra/backup/restore-drill.sh`.
+
+## Update
+
+```sh
+sudo infra/deploy/small-server/update.sh                       # from a git clone: the newest version of its branch
+sudo infra/deploy/small-server/update.sh --from new-server.zip # from a new server package
+```
+
+Run it in `tmux` or `screen`, so that a lost connection does not end it. In order: checks (healthy now? enough disk?), a
+backup, new code and images while Agora keeps running, stop, a copy of the data on this server, start with the database
+migrations, health check. **If anything fails it puts the old version, settings and data back by itself** and says so.
+Members cannot reach Agora for about 3 to 10 minutes near the end; pick a quiet hour.
+
+If a problem shows up later, `update.sh --rollback` goes back within a week; everything written since the update is then
+lost, so for a small problem wait for a fixed version instead. The copy (`/var/lib/agora-rollback`, readable by root
+only) is not encrypted, like the live databases, and is removed after a week.
 
 ## Settings
 
@@ -120,6 +236,8 @@ Names only; `install.sh` and `infra/scripts/gen-secrets.sh` write them. Every `*
   host `smtp.resend.com`, port 465, user `resend`, password = a Resend API key, from = an address on a domain verified
   in Resend (it asks for DNS records). Then run `install.sh` again: it turns e-mail confirmation on.
 - **Owner enters, optional**: `ANTHROPIC_API_KEY` (real AI replies; without it AI features use a stand-in).
+- **Owner enters, for backups**: `BACKUP_AGE_RECIPIENTS`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID`,
+  `BACKUP_S3_SECRET_ACCESS_KEY`; optional `BACKUP_S3_PREFIX`, `BACKUP_S3_REGION`, `BACKUP_PING_URL` (Backups, above).
 - Plain settings: `AGORA_TEST_LOGINS` (space-separated usernames), `DOMAIN`, `PUBLIC_SCHEME`, `AGORA_INGRESS`, `AGORA_SIGNUP`, `AGORA_MIN_AGE=18`, `AGORA_OPS_ALLOW_IP`.
 
 Until real mail is set up, mail stays on the server (mail catcher) and e-mail confirmation is off, so people can still
@@ -128,17 +246,17 @@ the server (for example through `ssh -L 8025:127.0.0.1:8025`).
 
 ## Health, logs, migrations
 
-- `infra/deploy/small-server/health.sh` checks every public name end to end and prints memory per container.
+- `infra/deploy/small-server/health.sh` checks every public name end to end, the disk, the age of the
+  newest backup, and prints memory per container (`--services`: without the backup check).
 - Web path for an uptime check: `https://Papi.D/healthz` (answers `{"status":"ok"}`). Container health checks are in
   the compose files (`dc ps` shows them).
 - Database migrations: `infra/deploy/small-server/dc run --rm migrate` (Alembic `upgrade head`; `install.sh` runs it).
-  Rollback: restore the `pg_dump` taken before the upgrade, or one step back with
-  `dc run --rm migrate alembic downgrade -1` and the previous images.
+  Going back: `update.sh --rollback`.
 
 ## Outside services called
 
 Let's Encrypt (direct mode only), the mail relay once set, Anthropic only if `ANTHROPIC_API_KEY` is set, Docker image
-registries at install. OpenAlex (paper import) only if a member uses it. No analytics, no other third parties.
+registries at install, the backup bucket once set. OpenAlex (paper import) only if a member uses it. No analytics, no other third parties.
 
 ## Test logins
 
@@ -157,6 +275,14 @@ accept; chat sign-in for both members (`POST /v1/chat/session` 200) and the intr
 one member cannot read another's notifications; password-reset mail arrives; account lockout after wrong passwords;
 in-app account deletion removes the account everywhere, sign-in identity included; the web app signs in and opens
 onboarding. Not tried: a real iPhone or an Xcode archive, direct mode with real certificates, real e-mail delivery.
+
+Backups, restore and update, on the same kind of machine with the real databases and engines, a small amount of test data, a stand-in S3 store
+and a stand-in web app: the nightly job to the store; `health.sh` failing on a store that cannot be reached and on a 30-hour-old backup; local-only mode
+with its warnings; the server and its disks deleted, then `restore.sh` on a new one (about 4 minutes): checksums of members, sign-in accounts, chat messages,
+posts and stored files were the same as before; a wrong recovery key and a server that already has data are refused; `--drill` (about 1 minute) passed with every
+network closed; `update.sh` with a new migration, `update.sh --rollback`, and a broken version whose migration deleted members: it went back by
+itself with all data. Each service saw the visitor's own address in tunnel mode. Not tried: Cloudflare R2 itself and its lock rules, a real Cloudflare
+tunnel, times on a real 2-CPU server with a month of data.
 
 Proof request for the phone journey (needs a member's access token from the `agora-mobile` client):
 

@@ -4,8 +4,13 @@
 Direct (default): the shared file without the ACME e-mail line (optional for Let's Encrypt), as on the test server.
 --tunnel: for a server reached only through a Cloudflare tunnel. Cloudflare ends HTTPS and the tunnel hands every request to Caddy over plain HTTP, so this copy:
 - serves every site on http:// only and never asks for a certificate (auto_https off);
-- tells each backend the visitor's scheme is https (header_up X-Forwarded-Proto https), so the sign-in service
-  sets secure cookies and builds https links. Without it a browser drops the sign-in cookies and sign-in loops.
+- takes the visitor's address from Cloudflare's CF-Connecting-IP header, and only on a connection from the tunnel's
+  own end (AGORA_TUNNEL_PEER, one address; compose.tunnel.yml). Anybody else, for example another container, counts as
+  the address it connects from, whatever headers it sends. Without this every member would share one address, and with
+  it one sign-in budget;
+- tells each backend exactly that: one address in X-Forwarded-For (never a list a visitor started), scheme https (so
+  the sign-in service sets secure cookies and builds https links) and the host name asked for. All three are set
+  outright, because Caddy passes on what a trusted peer sends in them, and the tunnel forwards the visitor's own copy.
 Everything else (security headers, the operator-only rule for the sign-in admin pages, logs) stays as it is.
 --prefixed: names are <prefix><service>.<DOMAIN> (AGORA_HOST_PREFIX, e.g. agora-app.example.com with DOMAIN example.com),
   so the site for the bare DOMAIN and www.DOMAIN (a redirect to the web app) is left out: that zone is not Agora's.
@@ -31,11 +36,14 @@ if not tunnel:
 res: list[str] = []
 name = r"(?:\{\$AGORA_HOST_PREFIX\})?[a-z.]*\{\$DOMAIN\}"
 site = re.compile(rf"^({name}(?:,\s*{name})*)\s*\{{\s*$")
-proxy = re.compile(r"^(\s*)reverse_proxy\s+(.+?)\s*(\{)?\s*$")
+# forward_auth is a reverse_proxy too: its request needs the same headers.
+proxy = re.compile(r"^(\s*)(reverse_proxy|forward_auth)\s+(.+?)\s*(\{)?\s*$")
+HEADERS = ("X-Forwarded-For {client_ip}", "X-Forwarded-Proto https", "X-Forwarded-Host {hostport}")
 global_done = False
 for line in lines:
     if not global_done and line.strip() == "{":
-        res += [line, "\tauto_https off"]
+        res += [line, "\tauto_https off", "\tservers {", "\t\ttrusted_proxies static {$AGORA_TUNNEL_PEER:127.0.0.1}",
+                "\t\tclient_ip_headers CF-Connecting-IP", "\t}"]
         global_done = True
         continue
     if global_done and line.strip().startswith("email {$ACME_EMAIL}"):
@@ -47,9 +55,9 @@ for line in lines:
         continue
     m = proxy.match(line)
     if m:
-        ind, target, brace = m.group(1), m.group(2), m.group(3)
-        res.append(f"{ind}reverse_proxy {target} {{")
-        res.append(f"{ind}\theader_up X-Forwarded-Proto https")
+        ind, kind, target, brace = m.groups()
+        res.append(f"{ind}{kind} {target} {{")
+        res += [f"{ind}\theader_up {h}" for h in HEADERS]
         if not brace:
             res.append(f"{ind}}}")
         continue
