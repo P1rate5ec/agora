@@ -31,6 +31,12 @@ class FakeFiles extends VaultFiles {
   void give(String name, List<int> bytes, {String type = '', int? size}) => next = PickedVaultFile(name: name, type: type,
     size: size ?? bytes.length, read: () async => Uint8List.fromList(bytes));
 
+  /// How often the copies left behind were cleared.
+  int cleared = 0;
+
+  @override
+  Future<void> clear() async => cleared++;
+
   @override
   Future<PickedVaultFile?> pick() async => next;
 
@@ -129,6 +135,7 @@ class VaultServer {
 
   Object? _putBackup(http.Request r) {
     final b = _body(r), old = backup;
+    if (old != null && ['ciphertext', 'nonce', 'key_check'].every((k) => old[k] == b[k])) return old; // sent twice
     if (old != null && b['expected_key_check'] != old['key_check']) return answer(409, {'detail': 'another backup'});
     return backup = {...b, 'created_at': when, 'updated_at': when, 'can_change': true, 'previous': [
       if (old != null && old['key_fingerprint'] != b['key_fingerprint']) {...old, 'replaced_at': when}]};

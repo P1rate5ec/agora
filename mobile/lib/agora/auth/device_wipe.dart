@@ -13,6 +13,7 @@ import '../../model/settings.dart' show IntGlobalSetting;
 import '../chat/open_chat.dart' show openEngineConversation;
 import '../securemsg/vault.dart' show Vault;
 import '../services.dart';
+import '../vault/vault_files.dart';
 import '../vault/vault_keys.dart';
 
 /// The chat (Zulip) accounts stored on this phone.
@@ -124,14 +125,15 @@ const deviceOwnerKey = 'agora.device.owner';
 /// 2. push: unregisters the device and deletes the platform token;
 /// 3. chat: logs out every chat account (API keys, cached data, chat push registration);
 /// 4. feed: revokes and forgets the feed token;
-/// 5. secure storage: every key (remembered calls, app registrations, ...) except, unless [removeVaultKey],
+/// 5. unencrypted copies that the phone's file screens left behind;
+/// 6. secure storage: every key (remembered calls, app registrations, ...) except, unless [removeVaultKey],
 ///    the owner marker and that owner's vault seed: the vault private key is never backed up by the phone, so a
 ///    normal sign-out keeps it for the same member's next sign-in. It is deleted when a different member signs in
 ///    here ([claimDeviceFor]) or when the member ticks "remove my vault key" ([removeVaultKey]). The key of the
 ///    member's secure messages stays in the same way, unless [eraseSecureMessages];
-/// 6. in-memory caches (images, enabled features);
-/// 7. Agora sign-in tokens, last, which returns the app to the sign-in screen.
-/// Steps 2-6 are best effort each: one failing never stops the others.
+/// 7. in-memory caches (images, enabled features);
+/// 8. Agora sign-in tokens, last, which returns the app to the sign-in screen.
+/// Steps 2-7 are best effort each: one failing never stops the others.
 /// With [eraseSecureMessages], those go before everything else, while the server can still take this device off the
 /// account: the keys and messages here are deleted whether it answers or not.
 /// Returns what the server says it could and could not end (only with [everywhere]).
@@ -148,6 +150,7 @@ Future<SignOutResult?> signOutAndWipe(AgoraServices s, {bool everywhere = false,
   await _step('push', s.push.stop);
   await _step('chat', s.chat.signOutAll);
   await _step('feed', () async => s.mastodonTokens?.signOut());
+  await _step('files', VaultFiles.instance.clear);
   await _step('store', () async {
     final owner = await s.store.read(deviceOwnerKey);
     if (owner != null) await migrateLegacyVaultSeed(s, owner);
@@ -178,6 +181,7 @@ Future<void> claimDeviceFor(AgoraServices s, String userId, {Set<String> keep = 
     await _step('chat', s.chat.signOutAll);
     await _step('feed', () async => s.mastodonTokens?.signOut());
     await _step('secure messages', s.secure.eraseAll);
+    await _step('files', VaultFiles.instance.clear);
     await _step('store', () => wipeStore(s, keep: keep));
     _clearMemory(s);
   }

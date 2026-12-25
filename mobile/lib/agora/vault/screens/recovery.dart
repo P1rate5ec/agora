@@ -37,13 +37,13 @@ class VaultRecoveryScreen extends StatelessWidget {
 
   Future<_Overview> _load(VaultClient vault) async {
     // Asked for together; Future.wait passes on the first error as it is, so the screen can say what went wrong.
-    final (key, backed, chosen, asked, own, holding, waiting) = (keys.local(), vault.backup(), vault.recoveryContacts(),
-      vault.myRequest(), keys.recoveryKey(), vault.held(), vault.incoming());
-    await Future.wait<Object?>([key, backed, chosen, asked, own, holding, waiting]);
+    final (key, backed, chosen, asked, holding, waiting) = (keys.local(), vault.backup(), vault.recoveryContacts(),
+      vault.myRequest(), vault.held(), vault.incoming());
+    await Future.wait<Object?>([key, backed, chosen, asked, holding, waiting]);
     final request = await asked;
     final open = request != null && request.isOpen ? request : null;
     return _Overview(await key != null, await backed, await chosen, open,
-      open != null && open.tempPublicKey == (await own)?.publicKeyB64, await holding, await waiting);
+      open != null && await keys.recoveryKey(open.tempPublicKey) != null, await holding, await waiting);
   }
 
   @override
@@ -58,8 +58,8 @@ class VaultRecoveryScreen extends StatelessWidget {
           if (said != null) sayInVault(context, said);
           await reload();
         }
-        Future<void> fresh(Future<void> Function() run) async {
-          if (!await withFreshSignIn(context, recoveryReauthText, run)) {
+        Future<void> fresh(Future<void> Function() run, [String why = recoveryReauthText]) async {
+          if (!await withFreshSignIn(context, why, run)) {
             throw const VaultProblem('You were not signed in again, so nothing was changed.');
           }
         }
@@ -121,7 +121,7 @@ class VaultRecoveryScreen extends StatelessWidget {
                   child: Text(contacts.contacts.isEmpty ? 'Choose trusted contacts' : 'Change')),
                 if (contacts.contacts.isNotEmpty) TextButton(onPressed: () async {
                   if (await confirmAndRun(context, title: 'Remove all trusted contacts?', action: 'Remove', danger: true,
-                      run: vault.deleteRecoveryContacts)) {
+                      run: () => fresh(vault.deleteRecoveryContacts, contactsReauthText), problem: vaultProblemText)) {
                     await reload();
                   }
                 }, child: const Text('Remove', semanticsLabel: 'Remove trusted contacts')),

@@ -7,7 +7,10 @@ import 'package:mime/mime.dart' show lookupMimeType;
 
 import 'vault_problem.dart';
 
-/// A file chosen on the phone, read only when asked for.
+/// The most a picked file may hold; larger than anything the vault takes.
+const maxPickedBytes = 100 * 1000 * 1000;
+
+/// A file chosen on the phone. One over [maxPickedBytes] has a [size] but cannot be [read].
 class PickedVaultFile {
   const PickedVaultFile({required this.name, required this.size, required this.read, this.type = ''});
 
@@ -28,10 +31,15 @@ class VaultFiles {
     try {
       final f = await FilePicker.pickFile();
       if (f == null) return null;
-      return PickedVaultFile(name: f.name, type: lookupMimeType(f.name) ?? '', read: f.readAsBytes,
-        size: await f.length() ?? (await f.readAsBytes()).length);
+      final size = await f.length();
+      // Read now, so that the copy the phone made for the app can go at once.
+      final bytes = size != null && size > maxPickedBytes ? null : await f.readAsBytes();
+      return PickedVaultFile(name: f.name, type: lookupMimeType(f.name) ?? '', size: size ?? bytes!.length,
+        read: () async => bytes ?? (throw const VaultProblem('That file is larger than anything the vault takes.')));
     } on PlatformException {
       throw const VaultProblem('That file could not be read. Try another one.');
+    } finally {
+      await clear();
     }
   }
 
@@ -42,6 +50,18 @@ class VaultFiles {
       return await FilePicker.saveFile(fileName: name, bytes: bytes) != null;
     } on PlatformException {
       throw const VaultProblem('The file could not be saved. Check the free space on your phone and try again.');
+    } finally {
+      await clear();
+    }
+  }
+
+  /// Deletes the unencrypted copies the phone's file screens leave behind: of a file that was picked, and on an iPhone
+  /// also of one that was saved. Never fails: what was picked or saved is fine without it.
+  Future<void> clear() async {
+    try {
+      await FilePicker.clearTemporaryFiles();
+    } on Object {
+      // Tried again after the next file, and at sign-out.
     }
   }
 }

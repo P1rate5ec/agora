@@ -6,6 +6,7 @@ import '../../widgets/parts.dart';
 import '../vault_api.dart';
 import '../vault_crypto.dart';
 import '../vault_keys.dart';
+import '../vault_problem.dart';
 import '../vault_recovery.dart';
 import '../vault_ui.dart';
 import 'key.dart' show adoptVaultKey;
@@ -27,22 +28,29 @@ class _RecoveryRequestScreenState extends State<RecoveryRequestScreen> with Vaul
   /// The latest request; the temporary key and safety code only when it was started on this phone.
   Future<(RecoveryRequest?, VaultIdentity?, String?)> _load() async {
     final r = await AgoraScope.of(context).features.vault.myRequest();
-    final temp = await widget.keys.recoveryKey();
-    if (r == null || !r.isOpen || temp == null || temp.publicKeyB64 != r.tempPublicKey) return (r, null, null);
+    final temp = r == null || !r.isOpen ? null : await widget.keys.recoveryKey(r.tempPublicKey);
+    if (temp == null) return (r, null, null);
     // From this phone's own key, not from what the server sent back.
     return (r, temp, await safetyCode(temp.publicKeyB64));
   }
 
   Future<void> _start(Future<void> Function() reload) async {
     final vault = AgoraScope.of(context).features.vault;
-    final started = await confirmAndRun(context, title: 'Ask your trusted contacts?', action: 'Ask them',
+    var tried = false;
+    await confirmAndRun(context, title: 'Ask your trusted contacts?', action: 'Ask them',
       body: 'They get a notice, and you get an alert. Nothing is released until 24 hours after you ask.', run: () async {
-        // Kept only once the request exists: the key of one that is open is the only thing that opens its pieces.
-        final temp = await VaultIdentity.generate();
-        await vault.createRequest(temp.publicKeyB64);
-        await widget.keys.saveRecoveryKey(temp);
+        // Kept before it is sent, beside the key of an earlier request: nothing else opens the pieces of either.
+        final temp = await widget.keys.nextRecoveryKey();
+        tried = true;
+        try {
+          await vault.createRequest(temp.publicKeyB64);
+        } on Object catch (e) {
+          if (!outcomeUnknown(e)) rethrow;
+          final now = await vault.myRequest(); // only the answer got lost?
+          if (now == null || !now.isOpen || now.tempPublicKey != temp.publicKeyB64) rethrow;
+        }
       });
-    if (started) await reload();
+    if (tried && mounted) await reload(); // also after a failure: what is open now decides what is shown
   }
 
   Future<void> _cancel(RecoveryRequest r, bool mine, Future<void> Function() reload) async {

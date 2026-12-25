@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../api/json_http.dart' show AgoraApiException;
 import '../../services.dart';
 import '../../widgets/agora_glyph.dart';
 import '../../widgets/loader.dart';
@@ -57,7 +58,13 @@ class VaultEntryScreen extends StatelessWidget {
               title: key == null ? 'Delete this entry?' : 'Delete "${row.name}"?',
               body: 'It cannot be brought back, and everyone you shared it with loses it. Only the time stamp stays, '
                 'which reveals nothing by itself.',
-              run: () => vault.remove(e.id));
+              run: () async {
+                try {
+                  await vault.remove(e.id);
+                } on AgoraApiException catch (x) {
+                  if (x.statusCode != 404) rethrow; // gone: an earlier try did it, and only the answer got lost
+                }
+              });
             if (gone && context.mounted) Navigator.pop(context, 'Deleted.');
           }),
       ]));

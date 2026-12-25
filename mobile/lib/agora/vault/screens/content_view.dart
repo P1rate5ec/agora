@@ -30,26 +30,7 @@ class ContentView extends StatefulWidget {
   State<ContentView> createState() => _ContentViewState();
 }
 
-class _ContentViewState extends State<ContentView> with VaultAction, WidgetsBindingObserver {
-  /// The app is not in front: its picture in the list of recent apps must not show the content.
-  bool _covered = false;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) =>
-    setState(() => _covered = state != AppLifecycleState.resumed);
-
+class _ContentViewState extends State<ContentView> with VaultAction {
   Future<void> _save() => act(() async =>
     await VaultFiles.instance.save(saveName(widget.content.meta), widget.content.bytes) ? 'Saved.' : null);
 
@@ -72,7 +53,7 @@ class _ContentViewState extends State<ContentView> with VaultAction, WidgetsBind
         child: Text('${file.name} · ${formatSize(c.bytes.length)}', style: Theme.of(context).textTheme.bodySmall)),
       if (!c.matchesSeal) const VaultNote(kind: VaultNoteKind.problem,
         'This content does not match the value that was time-stamped. Do not rely on its time stamp.'),
-      Visibility(visible: !_covered, maintainState: true, maintainAnimation: true, maintainSize: true, child: Stack(children: [
+      VaultCover(child: Stack(children: [
         ConstrainedBox(constraints: BoxConstraints(minHeight: mark == null ? 64 : 160, minWidth: double.infinity),
           child: Padding(padding: const EdgeInsets.all(16), child: body)),
         if (mark != null) Positioned.fill(child: IgnorePointer(child: ExcludeSemantics(child: ClipRect(
