@@ -12,6 +12,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from agora.core import release
 from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.ids import utcnow
 from agora.core.notify import notify
@@ -138,7 +139,7 @@ def author_view(db: Session, sub_id: str, user_id: str) -> dict[str, Any]:
         got, missed = echo(terms, r.understood)
         missed_by_all = [t for t in missed_by_all if t in missed]
         readings.append({"id": r.id, "label": "AI reader (not a person)" if r.ai else r.label, "ai": r.ai, "understood": r.understood,
-                         "helpful": a.helpful if a else None, "can_thank_by_name": bool(a and a.thanks_ok and a.reader_id),
+                         "helpful": a.helpful if a else None, "can_thank_by_name": bool(a and a.thanks_ok and a.reader_id and release.is_running("assists")),
                          "terms_used": got, "terms_missed": missed})
     return {"id": s.id, "title": s.title, "abstract": s.abstract, "target": s.target, "target_field": s.target_field, "status": s.status,
             "abstract_hash": s.abstract_hash, "seal_id": s.seal_id, "readers_wanted": s.readers_wanted,

@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
+import { useFeatureOff } from "@/lib/useFeatures";
 import { SwitchRow } from "@/components/kit";
 
 /** The asker's one-time rating. It names nobody unless they choose to sign a thank-you. */
 export function Rate({ onRate }: { onRate: (helpful: boolean, showName: boolean, note: string) => Promise<void> }) {
   const [named, setNamed] = useState(false);
   const [note, setNote] = useState("");
+  const noThanks = useFeatureOff("assists");
   const [busy, setBusy] = useState(false);
   const rate = async (yes: boolean) => {
     setBusy(true);
@@ -16,8 +18,8 @@ export function Rate({ onRate }: { onRate: (helpful: boolean, showName: boolean,
     <section className="card mp-card" aria-label="Was it helpful?">
       <h2>Was it helpful?</h2>
       <p className="small muted">They see that it helped, not who asked.</p>
-      <SwitchRow label="Thank them with my name" hint="Puts a thank-you from you on their profile. They then know the question was yours."
-        checked={named} onChange={(e) => setNamed(e.target.checked)} />
+      {!noThanks && <SwitchRow label="Thank them with my name" hint="Puts a thank-you from you on their profile. They then know the question was yours."
+        checked={named} onChange={(e) => setNamed(e.target.checked)} />}
       {named && (
         <div className="field"><label htmlFor="so-thanks">A few words (optional)</label>
           <input id="so-thanks" type="text" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} aria-describedby="so-thanks-hint" />

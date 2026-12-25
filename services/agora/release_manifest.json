@@ -64,7 +64,7 @@
   "referee": {"channel": "off", "disposition": "Postpone/security-compute gate", "providers": ["referee", "neutralground"], "requires": ["neutralground"]},
   "reputation": {"channel": "core", "disposition": "Core (the founder 2026-12-10): Reddit-style Radiants from forum and Home votes, cosmic ladder badges"},
   "requests": {"channel": "core", "disposition": "Core"},
-  "rosetta": {"channel": "off", "disposition": "Later discovery experiment", "providers": ["rosetta"]},
+  "rosetta": {"channel": "off", "disposition": "Later discovery experiment", "providers": ["rosetta"], "requires": ["agents"]},
   "rulebooks": {"channel": "off", "disposition": "Legal/IP labs"},
   "score": {"channel": "off", "disposition": "Postpone/security-compute gate", "providers": ["score", "neutralground"], "requires": ["neutralground"]},
   "seal": {"channel": "off", "disposition": "R5 supporting capability after review"},

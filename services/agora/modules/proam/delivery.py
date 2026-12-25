@@ -122,6 +122,7 @@ def _deliver_credit(db: Session, r: PARequest, user_id: str) -> tuple[bool, str]
                 return True, "Sent as an Assist. It shows on the profile once accepted there."
     except Exception as exc:  # noqa: BLE001 - the other module refused or is switched off: say so and allow a retry
         detail = getattr(exc, "detail", "")
+        detail = detail if isinstance(detail, str) else ""
         return False, f"Not yet recorded ({detail or 'that part of Agora is not available'}). The researcher can try again."[:300]
     if r.credit_type == "paid":
         return False, "Test payment only: see the payment draft. No money has moved."

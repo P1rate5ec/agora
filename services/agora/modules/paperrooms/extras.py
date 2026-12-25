@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest
+from agora.core.release_gate import FeatureUnavailable
 
 from .llmgate import ask
 
@@ -33,6 +34,8 @@ def translate(text: str, target_language: str, db: Session | None = None, user_i
     messages = [{"role": "user", "content": f"Target language: {lang}\n<text>\n{text}\n</text>"}]
     try:
         translated = ask(db, user_id, "paperrooms.translate", SYSTEM, messages, tier="fast", max_tokens=2000) or None
+    except FeatureUnavailable:  # the AI feature is switched off
+        translated = None
     except HTTPException:
         raise  # over budget or rate limit: tell the caller
     except Exception:  # noqa: BLE001

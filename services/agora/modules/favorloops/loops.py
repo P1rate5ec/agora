@@ -17,6 +17,7 @@ from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
+from agora.core.release_gate import FeatureUnavailable
 
 from .items import LINK, aware
 from .models import FLItem, FLLeg, FLLoop, FLMember, FLMessage
@@ -202,6 +203,8 @@ def _record_assist(db: Session, leg: FLLeg) -> None:
         with db.begin_nested():
             out = assists_api.give(db, leg.receiver_id, leg.giver_id, leg.note, "favorloops", leg.loop_id)
         leg.assist_id, leg.assist_error = out["id"], None
+    except FeatureUnavailable:  # Assists is switched off: the note itself is the thank-you, nothing to try again
+        leg.assist_error = None
     except HTTPException as exc:  # a rule of assists refused: say which, the favour stays confirmed
         leg.assist_error = str(exc.detail)[:200]
     except Exception:  # noqa: BLE001 - assists unavailable; the receiver can try again

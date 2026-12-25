@@ -1,7 +1,6 @@
 // Opens screens as signed-in members for web/e2e/alone.live.mjs and says what is wrong with them. A member who has one
 // feature must never see a raw error, a dead end, or a way into a feature that is switched off.
 import { mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
 import { join } from "node:path";
 import { API, STATE, WEB } from "./stack.mjs";
 
@@ -70,7 +69,7 @@ export function screens({ browser, app, routes, enabled, module }) {
       text: root.innerText, ways: ways.length,
       empties: empties.map((e) => e.innerText.replace(/\s+/g, " ").trim()),
       links: [...root.querySelectorAll("a[href]")].filter(shown).map((e) => ({ href: e.getAttribute("href"), text: (e.innerText || e.getAttribute("aria-label") || "").trim().slice(0, 60) })),
-      nameless: [...root.querySelectorAll("button, a[href]")].filter((e) => shown(e) && !(e.innerText || "").trim() && !e.getAttribute("aria-label") && !e.getAttribute("title") && !e.querySelector("[aria-label], img[alt]:not([alt=''])")).length,
+      nameless: [...root.querySelectorAll("button, a[href]")].filter((e) => shown(e) && !(e.textContent || "").trim() && !e.closest("[aria-hidden=true]") && !["aria-label", "aria-labelledby", "title"].some((a) => e.getAttribute(a)) && !(e.labels?.length) && !e.querySelector("[aria-label], img[alt]:not([alt=''])")).map((e) => e.outerHTML.slice(0, 120)),
       over: document.documentElement.scrollWidth - W, wide: wide.slice(0, 2).map((e) => `${e.tagName.toLowerCase()}.${String(e.className).split(" ")[0]}`),
     };
   });
@@ -91,7 +90,7 @@ export function screens({ browser, app, routes, enabled, module }) {
     const raw = s.text.match(RAW);
     if (raw) fault(where, `raw text on the screen: "${trim(s.text.slice(Math.max(0, raw.index - 40), raw.index + 60))}"`);
     if (s.empties.length && !s.ways) fault(where, `empty screen with no next step: "${trim(s.empties[0])}"`);
-    if (s.nameless) fault(where, `${s.nameless} button(s) or link(s) without a name`);
+    if (s.nameless.length) fault(where, `${s.nameless.length} button(s) or link(s) without a name: ${s.nameless[0]}`);
     if (s.over > 1) fault(where, `sticks out sideways by ${s.over} px: ${s.wide.join(", ")}`);
     for (const l of labels) if (new RegExp(`\\b${l}\\b`).test(s.text)) fault(where, `names a feature that is off: ${l}`);
     const links = [];
