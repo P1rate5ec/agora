@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../../theme.dart';
 import '../vault_content.dart';
 import '../vault_files.dart';
 import '../vault_ui.dart';
@@ -96,7 +97,8 @@ class _MarkPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final p = TextPainter(text: TextSpan(text: text, style: TextStyle(fontSize: 14, color: color)),
+    final p = TextPainter(text: TextSpan(text: text, style: TextStyle(
+        fontSize: 14, color: color, fontFamily: AgoraBrand.fontFamily, fontFamilyFallback: AgoraBrand.fontFallback)),
       textDirection: TextDirection.ltr, maxLines: 1, ellipsis: '…')..layout(maxWidth: 260);
     final dx = p.width + 32, dy = p.height + 40;
     canvas.save();

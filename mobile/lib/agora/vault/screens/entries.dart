@@ -111,7 +111,7 @@ class VaultEntriesTabState extends State<VaultEntriesTab> with VaultAction, Auto
   Future<void> add() async {
     final done = await openVault<String>(context, NewVaultEntryScreen(identity: widget.identity!));
     if (done == null || !mounted) return;
-    showAgoraSnack(context, done);
+    sayInVault(context, done);
     await _reload?.call();
   }
 
@@ -121,7 +121,7 @@ class VaultEntriesTabState extends State<VaultEntriesTab> with VaultAction, Auto
   Future<void> _open(VaultRow r) async {
     final said = await openVault<String>(context, VaultEntryScreen(row: r));
     if (!mounted) return;
-    if (said != null) showAgoraSnack(context, said);
+    if (said != null) sayInVault(context, said);
     await _reload?.call();
   }
 
@@ -246,7 +246,7 @@ class _OpenKeyFileScreenState extends State<OpenKeyFileScreen> with VaultAction 
           if (text != null) _file = parseKeyFile(text);
           return null;
         }), child: Text(_file == null ? 'Choose a file' : 'Change'))]),
-      PassphraseField(controller: _pass, label: 'The passphrase it was saved with'),
+      PassphraseField(controller: _pass, label: 'Passphrase of the file'),
       ...feedback,
       const HelpText('Opening it can take up to a minute on an older phone.'),
       VaultButton(widget.action, busy: busy, working: 'Opening…', onPressed: _file == null ? null : () => act(() async {

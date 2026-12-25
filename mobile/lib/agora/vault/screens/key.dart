@@ -42,7 +42,7 @@ Future<bool> restoreFromKeyFile(BuildContext context, VaultKeys keys) async {
       '("$vaultKeyFileName") and type the passphrase you saved it with.'));
   if (id == null || !context.mounted) return false;
   final said = await adoptVaultKey(context, keys, id);
-  if (context.mounted) showAgoraSnack(context, said);
+  if (context.mounted) sayInVault(context, said);
   return true;
 }
 
@@ -145,8 +145,8 @@ class _SaveKeyFileScreenState extends State<SaveKeyFileScreen> with VaultAction 
     body: ListView(padding: const EdgeInsets.symmetric(vertical: 8), children: [
       const HelpText('The file holds your vault key, locked with a passphrase. With both, you can open your vault on the '
         'web or on another phone. So can anyone else who has both.'),
-      PassphraseField(controller: _first, label: 'Passphrase ($minPassphrase+ characters)',
-        help: 'A few unrelated words are easy to remember and hard to guess. Agora cannot reset it.'),
+      PassphraseField(controller: _first, label: 'Passphrase',
+        help: 'At least $minPassphrase characters. A few unrelated words are easy to remember and hard to guess. Agora cannot reset it.'),
       PassphraseField(controller: _second, label: 'Repeat passphrase'),
       ...feedback,
       const HelpText('Locking it can take up to a minute on an older phone.'),

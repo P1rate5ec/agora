@@ -53,7 +53,7 @@ class VaultRecoveryScreen extends StatelessWidget {
         Future<void> go(Widget screen) async {
           final said = await openVault<String>(context, screen);
           if (!context.mounted) return;
-          if (said != null) showAgoraSnack(context, said);
+          if (said != null) sayInVault(context, said);
           await reload();
         }
         final backup = o.backup;

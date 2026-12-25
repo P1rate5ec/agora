@@ -132,3 +132,10 @@ class VaultCode extends StatelessWidget {
 /// Pushes [screen] and returns what it was closed with.
 Future<T?> openVault<T>(BuildContext context, Widget screen) =>
   Navigator.of(context).push(MaterialPageRoute<T>(builder: (_) => screen));
+
+/// Says [text] at once, in place of an older message still on screen.
+void sayInVault(BuildContext context, String text) {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  messenger?.removeCurrentSnackBar();
+  messenger?.showSnackBar(SnackBar(content: Text(text)));
+}
