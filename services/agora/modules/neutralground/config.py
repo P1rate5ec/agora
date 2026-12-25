@@ -54,5 +54,18 @@ class NgSettings(BaseSettings):
         return self.image
 
 
+def upload_limit_bytes(s: NgSettings) -> int:
+    """The largest file a member can really send: this module's own limit, or the server's general body limit when that
+    is lower (core/http.py; raising it for the upload route is a core setting). Screens show this number."""
+    from agora.core.config import get_settings
+    from agora.core.http import UPLOAD_PATH_PATTERNS
+
+    own, core = s.max_input_mb * 1024 * 1024, get_settings()
+    if core.max_body_bytes <= 0:
+        return own
+    listed = any(p.match("/v1/neutralground/sessions/x/inputs") for p in UPLOAD_PATH_PATTERNS)
+    return min(own, max(core.max_body_bytes, core.upload_max_body_bytes) if listed else core.max_body_bytes)
+
+
 def ng_settings() -> NgSettings:
     return NgSettings()
