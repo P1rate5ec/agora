@@ -315,36 +315,6 @@ export const RESEARCH: Record<string, Extension> = {
       ] }),
     ],
   },
-  agents: {
-    sections: [
-      act("Brief me", "Write a brief", "/agents/personal/brief", [choice("period", "Period", ["daily", "weekly"])], { show: true }),
-      view("Suggestions from my agent", "/agents/personal/suggestions"),
-      act("Pre-screen a conversation", "Start pre-screen", "/agents/prescreen", [req(person("other_user_id", "With")), num("turns", "Turns (2 to 4)", { initial: "4" })],
-        { show: true, hint: "Your agent and theirs exchange a few questions; both of you read the transcript before deciding to talk. Both must have agents turned on." }),
-      act("Read a pre-screen", "Open", "/agents/prescreen/{prescreen_id}", [idInPath("prescreen_id", "Pre-screen id")], { method: "GET", show: true }),
-      view("What my agents did", "/agents/audit"),
-      act("Put several agents on one question", "Create agent room", "/agents/rooms", [
-        req(text("name", "Room name")), req(area("question", "Question")), req(tags("agent_ids", "Agent ids", { hint: "At least two agents you may use.", example: ["$agent", "$agent"] })), num("max_rounds", "Rounds at most (1 to 5)", { initial: "3" }),
-      ], { show: true, hint: "Every message in the room is labelled AI. Keep the room id from the answer." }),
-      { title: "Open an agent room", lookup: { label: "Room id" }, detail: [
-        view("Room", "/agents/rooms/{pid}"),
-        act("Run a round", "Run", "/agents/rooms/{pid}/run", [num("rounds", "Rounds (1 to 5)", { initial: "1" })], { show: true }),
-      ] },
-      act("AI spending limit", "Save limit", "/agents/budgets/{scope_type}/{scope_id}", [
-        { ...choice("scope_type", "For", ["user", "group"]), required: true, inPath: true }, idInPath("scope_id", "Member or group id"),
-        num("daily_tokens", "Tokens per day", { initial: "20000" }), num("monthly_tokens", "Tokens per month", { initial: "200000" }),
-      ], { method: "PUT", show: true }),
-    ],
-  },
-  bots: {
-    sections: [
-      list("Bots I made", "/bots/mine", { titleKeys: ["name", "handle"], metaKeys: ["kind", "status", "is_public"], actions: [
-        button("Edit", "/bots/{id}", { method: "PATCH", fields: [text("description", "Description"), text("webhook_url", "Webhook address", { example: "https://bots.example.org/hook" }), check("is_public", "Listed in the directory", { initial: "off" })] }),
-        button("New secret", "/bots/{id}/rotate-secret", { show: true }),
-        button("Delete", "/bots/{id}", { method: "DELETE", danger: true }),
-      ] }),
-    ],
-  },
   assists: {
     patch: {
       Received: {

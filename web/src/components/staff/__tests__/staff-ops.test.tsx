@@ -188,7 +188,8 @@ describe("Feature queues", () => {
     setMockFeatures({ agents: "ga" });
     const put = vi.spyOn(staffQueues, "setBudget");
     render(<FeatureQueues />);
-    await user.type(await screen.findByLabelText("Member id"), "u_lin");
+    await user.type(await screen.findByLabelText("Member name"), "Lin");
+    await press("Choose Lin Haoran");
     await press("Show limits");
     await press("Change limits");
     const f = within(sheet()).getByLabelText("US$ a day");

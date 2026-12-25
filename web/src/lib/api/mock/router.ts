@@ -17,6 +17,8 @@ import { resetStaffqueues, staffqueuesMock } from "./staffqueues";
 import { FEED_RECONNECT_DETAIL, feedReconnectGate, feedlinkMock, resetFeedlink } from "./feedlink";
 import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
+import { agentsMock, resetAgents } from "./agents";
+import { botsMock, resetBots } from "./bots";
 import { resetSurveys, surveysMock } from "./surveys";
 import { resetSecuremsg, securemsgMock } from "./securemsg";
 import { reputationMock, resetReputation } from "./reputation";
@@ -78,6 +80,8 @@ export function resetMock(): void {
   resetSupport();
   resetWaitlist();
   resetDoor();
+  resetAgents();
+  resetBots();
   resetSafety();
   resetFeatures();
   resetChat();
@@ -348,13 +352,10 @@ const routes: [string, RegExp, Handler][] = [
     g.ai_policy = b.ai_policy;
     return g;
   }],
-  ["GET", /^\/bots\/groups\/([^/]+)$/, ([id]) => db.bots[id!] ?? []],
   ["POST", /^\/bots\/([^/]+)\/dm$/, ([id]) => {
     const bot = Object.values(db.bots).flat().find((b) => b.id === id) ?? notFound();
     return { conversation_id: "dm:1,2,3", bot, created: false };
   }],
-  ["GET", /^\/agents\/settings$/, () => db.ai],
-  ["PUT", /^\/agents\/settings$/, (_m, body) => (db.ai = { ...db.ai, ...(body as object) })],
 ];
 
 function notFound(): never {
@@ -424,12 +425,17 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
-  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
+  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, botsMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");
       return structuredClone(r.out) as T;
     }
+  }
+  const ai = agentsMock(method, path, body, query ?? {}, db.groups);
+  if (ai.hit) {
+    if (ai.status) throw new ApiError(ai.status, ai.error ?? "Error");
+    return structuredClone(ai.out) as T;
   }
   const g = genericMock(method, path, body, me());
   if (g.hit) return structuredClone(g.out) as T;

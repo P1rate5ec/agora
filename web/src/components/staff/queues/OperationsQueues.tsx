@@ -5,6 +5,8 @@ import { useState, type FormEvent } from "react";
 import { staffQueues, STAFF_JOBS, runStaffJob, type BudgetScope, type BudgetView } from "@/lib/api/staffQueues";
 import { money } from "@/components/escrow/DealCard";
 import { timeAgo } from "@/components/ui";
+import { useApi } from "@/lib/useApi";
+import { canSearch, search } from "@/lib/api/search";
 import { SegmentedControl, Select } from "@/components/kit";
 import { StaffStepUp } from "@/components/StaffStepUp";
 import { Id, refusalOf, StaffAction, staffErrorText, StaffPanel, StaffRow, StaffRows, useStaffList, words } from "../staffKit";
@@ -117,9 +119,31 @@ export function VerdictQueue() {
 const SCOPES = [{ value: "owner", label: "One member" }, { value: "group", label: "One group" }, { value: "system", label: "All of Agora" }];
 const LIMITS = [["daily_tokens", "Tokens a day"], ["monthly_tokens", "Tokens a month"], ["daily_usd", "US$ a day"], ["monthly_usd", "US$ a month"]] as const;
 
+/** A member or group found by name (the search members use), so nobody handles ids. */
+function FindByName({ type, picked, onPick }: { type: "people" | "groups"; picked: { id: string; name: string } | null; onPick: (x: { id: string; name: string } | null) => void }) {
+  const [q, setQ] = useState("");
+  const found = useApi(async () => (canSearch(q) ? (await search.queryQuietly(q.trim(), type, 8)).results : []), [q.trim(), type]);
+  const label = type === "people" ? "Member name" : "Group name";
+  if (picked) {
+    return (
+      <p className="row small flush"><strong>{picked.name}</strong>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => onPick(null)}>Choose someone else</button></p>
+    );
+  }
+  return (
+    <div className="field">
+      <label htmlFor="bud-find">{label}</label>
+      <input id="bud-find" type="search" value={q} maxLength={80} autoComplete="off" onChange={(e) => setQ(e.target.value)} />
+      <ul className="row plain">
+        {(found.data ?? []).map((r) => <li key={r.id}><button type="button" className="btn btn-sm btn-ghost" onClick={() => onPick({ id: r.id, name: r.title })}>Choose {r.title}</button></li>)}
+      </ul>
+    </div>
+  );
+}
+
 export function BudgetTool() {
   const [scope, setScope] = useState<BudgetScope>("owner");
-  const [id, setId] = useState("");
+  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
   const [seen, setSeen] = useState<{ scope: BudgetScope; id: string; view: BudgetView } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [stepUp, setStepUp] = useState(false);
@@ -137,12 +161,12 @@ export function BudgetTool() {
       setBusy(false);
     }
   }
-  const target = scope === "system" ? "system" : id.trim();
+  const target = scope === "system" ? "system" : picked?.id ?? "";
   return (
     <StaffPanel title="AI limits" role="admin" note="How much AI one member, one group or all of Agora may use. The lowest limit wins.">
       <form className="stack" onSubmit={(e: FormEvent) => { e.preventDefault(); if (target) void look(scope, target); }}>
-        <div className="field"><label htmlFor="bud-scope">Whose limits</label><Select id="bud-scope" value={scope} options={SCOPES} onChange={(x) => { setScope(x as BudgetScope); setSeen(null); }} /></div>
-        {scope !== "system" && <div className="field"><label htmlFor="bud-id">{scope === "owner" ? "Member id" : "Group id"}</label><input id="bud-id" value={id} maxLength={64} autoComplete="off" onChange={(e) => { setId(e.target.value); setSeen(null); }} /></div>}
+        <div className="field"><label htmlFor="bud-scope">Whose limits</label><Select id="bud-scope" value={scope} options={SCOPES} onChange={(x) => { setScope(x as BudgetScope); setPicked(null); setSeen(null); }} /></div>
+        {scope !== "system" && <FindByName key={scope} type={scope === "owner" ? "people" : "groups"} picked={picked} onPick={(x) => { setPicked(x); setSeen(null); }} />}
         <div className="row"><button type="submit" className="btn btn-sm" disabled={!target || busy}>{busy ? "Loading…" : "Show limits"}</button></div>
       </form>
       {stepUp && <StaffStepUp />}

@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, Skeleton, TabPanel, Tabs } from "@/components/k
 import { BusinessQueue, DeskQueue, FavorQueue, FolkloreQueue, ProamQueue, SkillQueue, SurveyQueue } from "./queues/CommunityQueues";
 import { BudgetTool, JobQueue, JournalQueue, LabQueue, PaymentQueue, VerdictQueue, WorkspaceQueue } from "./queues/OperationsQueues";
 import { useStaffRole } from "./staffKit";
+import { BotReview } from "./queues/BotReview";
 
 interface Queue { module: QueueModule; label: string; admin?: boolean; view: (admin: boolean) => ReactNode }
 const QUEUES: Queue[] = [
@@ -21,6 +22,7 @@ const QUEUES: Queue[] = [
   { module: "proam", label: "Requests", view: () => <ProamQueue /> },
   { module: "payments", label: "Payments", admin: true, view: () => <PaymentQueue /> },
   { module: "workspaces", label: "Servers", admin: true, view: () => <WorkspaceQueue /> },
+  { module: "bots", label: "Bots", view: () => <BotReview /> },
   { module: "agents", label: "AI limits", admin: true, view: () => <BudgetTool /> },
   { module: "signedskills", label: "Skills", admin: true, view: () => <SkillQueue /> },
   { module: "publishing", label: "Journals", admin: true, view: () => <JournalQueue /> },
