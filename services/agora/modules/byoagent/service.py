@@ -6,6 +6,7 @@ import hmac
 import secrets
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from typing import Any
 
 from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
@@ -67,6 +68,13 @@ class AgentPrincipal(Principal):
     agent_id: str = ""
     owner_id: str = ""
     token_id: str = ""
+
+
+def saved(db: Session, value: Any) -> Any:
+    """Commit, then answer. FastAPI ends the request's transaction after the response is on its way, and an AI app uses
+    a new token (or a member expects a removed one to be dead) within milliseconds. Routes only; services flush."""
+    db.commit()
+    return value
 
 
 def _hash(token: str) -> str:

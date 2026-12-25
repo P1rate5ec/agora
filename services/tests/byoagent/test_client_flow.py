@@ -92,3 +92,30 @@ def test_the_app_can_ask_for_one_more_permission(client, make_user):
     assert refused.status_code == 403 and "people.search" in refused.headers["www-authenticate"]
     c.sign_in(owner, refused)
     assert c.request("tools/call", {"name": "search_people", "arguments": {"query": "biology"}}).status_code == 200
+
+
+def test_what_an_answer_promises_is_already_saved(client, make_user):
+    """FastAPI ends the request's own transaction after the answer has left. Here that late commit never happens, and
+    every step still finds what the step before it promised."""
+    from agora.core import db as core_db
+
+    def late():
+        session = core_db.session_factory()()
+        try:
+            yield session
+        finally:
+            session.rollback()
+            session.close()
+
+    owner, c = make_user(), Client(client, NEW)
+    client.app.dependency_overrides[core_db.get_db] = late
+    try:
+        c.sign_in(owner, c.request("tools/list"))
+        assert c.request("tools/list").status_code == 200
+        conn = client.get("/v1/byoagent/connections", headers=auth(owner)).json()[0]
+        assert client.patch(f"/v1/byoagent/connections/{conn['grant_id']}", json={"scopes": ["groups.read"]}, headers=auth(owner)).status_code == 200
+        assert client.get("/v1/byoagent/connections", headers=auth(owner)).json()[0]["scopes"] == ["groups.read"]
+        client.delete(f"/v1/byoagent/connections/{conn['grant_id']}", headers=auth(owner))
+        assert c.request("tools/list").status_code == 401
+    finally:
+        client.app.dependency_overrides.pop(core_db.get_db, None)

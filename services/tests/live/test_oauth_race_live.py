@@ -18,7 +18,7 @@ from sqlalchemy.orm import sessionmaker
 from agora.core import db as core_db
 from agora.core.models import User
 from agora.modules.byoagent import oauth, service
-from agora.modules.byoagent.models import OAuthRefresh
+from agora.modules.byoagent.models import ByoAgent, OAuthGrant, OAuthRefresh
 from tests.byoagent.test_oauth import CLAUDE_CB, MCP, pkce
 
 DB_URL = os.environ.get("AGORA_LIVE_OAUTH_DB_URL", "")
@@ -114,3 +114,29 @@ def test_concurrent_retries_of_an_unused_answer_leave_one_live_branch(pg):
     results, live = _refresh_race(pg, use_winner=False)
     assert len(results) == N and any(isinstance(r, dict) for r in results), results
     assert live <= 1
+
+
+def test_concurrent_first_approvals_share_one_grant(pg):
+    """N consent pages for the same new app, approved at the same moment: one grant, and every approval works."""
+    with pg() as s:
+        owner = User(display_name="Race", status="active", adult_confirmed=True)
+        s.add(owner)
+        s.flush()
+        c = oauth.register_client(s, {"client_name": "Race", "redirect_uris": [CLAUDE_CB]})
+        ids = [oauth.start_authorization(s, {"client_id": c.client_id, "redirect_uri": CLAUDE_CB, "response_type": "code", "code_challenge": pkce()[1],
+                                             "code_challenge_method": "S256", "resource": MCP})[1].id for _ in range(N)]
+        s.commit()
+        owner_id, client_id = owner.id, c.client_id
+
+    def approve(s, form):
+        with lock:
+            rid = ids.pop()
+        return {"to": oauth.approve(s, owner_id, rid, None)}
+
+    lock = threading.Lock()
+    results = _race(pg, approve, {})
+    assert [r for r in results if isinstance(r, dict)] == results and len(results) == N, results
+    with pg() as s:
+        grants = s.execute(select(OAuthGrant).where(OAuthGrant.owner_id == owner_id, OAuthGrant.client_id == client_id)).scalars().all()
+        active = s.execute(select(func.count(ByoAgent.id)).where(ByoAgent.owner_id == owner_id, ByoAgent.status == "active")).scalar_one()
+        assert len(grants) == 1 and active == 1

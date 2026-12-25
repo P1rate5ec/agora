@@ -93,7 +93,7 @@ def scopes() -> dict:
 
 @router.post("/agents", status_code=201)
 def create_agent(body: AgentIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
-    return _agent_out(service.create_agent(db, p.user_id, body.name, body.description))
+    return service.saved(db, _agent_out(service.create_agent(db, p.user_id, body.name, body.description)))
 
 
 @router.get("/agents")
@@ -104,14 +104,14 @@ def list_agents(p: Principal = Depends(require_member_human), db: Session = Depe
 
 @router.delete("/agents/{agent_id}")
 def revoke_agent(agent_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
-    return _agent_out(service.revoke_agent(db, p.user_id, agent_id))
+    return service.saved(db, _agent_out(service.revoke_agent(db, p.user_id, agent_id)))
 
 
 @router.post("/agents/{agent_id}/tokens", status_code=201)
 def create_token(agent_id: str, body: TokenIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     agent = service.get_owned(db, p.user_id, agent_id)
     tok, secret = service.issue_token(db, agent, body.scopes, body.expires_in_days, body.label)
-    return {**_token_out(tok), "token": secret, "shown_once": True}
+    return service.saved(db, {**_token_out(tok), "token": secret, "shown_once": True})
 
 
 @router.get("/agents/{agent_id}/tokens")
@@ -122,7 +122,7 @@ def list_tokens(agent_id: str, p: Principal = Depends(require_member_human), db:
 
 @router.delete("/tokens/{token_id}")
 def revoke_token(token_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
-    return _token_out(service.revoke_token(db, p.user_id, token_id))
+    return service.saved(db, _token_out(service.revoke_token(db, p.user_id, token_id)))
 
 
 @router.get("/audit")
@@ -146,7 +146,7 @@ def decide(approval_id: str, decision: Literal["approve", "reject"], body: Appro
            db: Session = Depends(get_db)) -> dict:
     """Third-pass audit N5: the owner must have passed the age check. Every approval action (post, connect request,
     question, answer, Home post) is member tier; none is a paid action, so 18+ is not needed."""
-    return approvals.decide(db, p.user_id, approval_id, decision == "approve", body.text if body else None)
+    return service.saved(db, approvals.decide(db, p.user_id, approval_id, decision == "approve", body.text if body else None))
 
 
 @router.get("/handshakes")
@@ -164,7 +164,7 @@ class GroupGrantIn(BaseModel):
 @router.post("/agents/{agent_id}/group-grants", status_code=201)
 def create_group_grant(agent_id: str, body: GroupGrantIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     """The owner lets ONE of their agents use ONE group they belong to. An agent can never grant itself."""
-    return grants.grant_out(db, grants.create_grant(db, p.user_id, agent_id, body.group_id, body.scopes))
+    return service.saved(db, grants.grant_out(db, grants.create_grant(db, p.user_id, agent_id, body.group_id, body.scopes)))
 
 
 @router.get("/agents/{agent_id}/group-grants")
@@ -191,12 +191,12 @@ class GroupsIn(BaseModel):
 @router.put("/agents/{agent_id}/groups")
 def set_agent_groups(agent_id: str, body: GroupsIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     """Replace the whole list: a group left out is removed. All of it is saved or none of it."""
-    return group_access.replace(db, p.user_id, agent_id, [(g.group_id, g.scopes) for g in body.groups])
+    return service.saved(db, group_access.replace(db, p.user_id, agent_id, [(g.group_id, g.scopes) for g in body.groups]))
 
 
 @router.delete("/group-grants/{grant_id}")
 def revoke_group_grant(grant_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
-    return grants.grant_out(db, grants.owner_revoke(db, p.user_id, grant_id))
+    return service.saved(db, grants.grant_out(db, grants.owner_revoke(db, p.user_id, grant_id)))
 
 
 @router.get("/groups/{group_id}/agent-grants")
@@ -207,7 +207,7 @@ def group_agent_grants(group_id: str, p: Principal = Depends(require_member_huma
 
 @router.delete("/groups/{group_id}/agent-grants/{grant_id}")
 def admin_revoke_grant(group_id: str, grant_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
-    return grants.grant_out(db, grants.admin_revoke(db, p.user_id, group_id, grant_id))
+    return service.saved(db, grants.grant_out(db, grants.admin_revoke(db, p.user_id, group_id, grant_id)))
 
 
 # ---------------------------------------------------------------- MCP and A2A (agent-authenticated)
@@ -237,7 +237,7 @@ async def mcp_endpoint(request: Request, p: AgentPrincipal = Depends(get_agent_p
     except ValueError:
         reply = protocol.error(None, protocol.PARSE_ERROR, "parse error", 400)
     else:
-        reply = await run_in_threadpool(mcp.handle, db, p, body, request.headers)
+        reply = await run_in_threadpool(lambda: service.saved(db, mcp.handle(db, p, body, request.headers)))
     if reply.body is None:
         return Response(status_code=reply.status)
     return Response(protocol.dumps(reply.body), status_code=reply.status, headers=reply.headers, media_type="application/json")
@@ -265,7 +265,7 @@ async def a2a_endpoint(agent_id: str, request: Request, p: AgentPrincipal = Depe
     except ValueError:
         out = a2a_shapes.error(None, -32700, "parse error")
     else:
-        out = await run_in_threadpool(a2a.handle, db, p, agent_id, body, version)
+        out = await run_in_threadpool(lambda: service.saved(db, a2a.handle(db, p, agent_id, body, version)))
     return Response(protocol.dumps(out), media_type="application/json")
 
 

@@ -73,6 +73,7 @@ async def register(request: Request, db: Session = Depends(get_db)) -> JSONRespo
         c = oauth.register_client(db, body)
     except OAuthError as e:
         return _oauth_error(e)
+    db.commit()  # before answering: the app comes back with this id at once (service.saved)
     return JSONResponse({"client_id": c.client_id, "client_id_issued_at": int(c.created_at.timestamp()), "client_name": c.client_name,
                          "redirect_uris": c.redirect_uris, "grant_types": ["authorization_code", "refresh_token"],
                          "response_types": ["code"], "token_endpoint_auth_method": "none"}, status_code=201, headers=NO_STORE)
@@ -87,7 +88,7 @@ def authorize(request: Request, db: Session = Depends(get_db)) -> Response:
         if e.status == 302:
             return RedirectResponse(e.redirect, status_code=302)
         return _oauth_error(e)
-    return RedirectResponse(oauth.consent_url(req), status_code=302)
+    return RedirectResponse(service.saved(db, oauth.consent_url(req)), status_code=302)
 
 
 def _token(db: Session, form: dict[str, str]) -> JSONResponse:
@@ -101,9 +102,9 @@ def _token(db: Session, form: dict[str, str]) -> JSONResponse:
         else:
             raise OAuthError("unsupported_grant_type", "use authorization_code or refresh_token")
     except OAuthError as e:
-        # returned, not raised: get_db still commits, so "code used" and "family revoked" stick
-        return _oauth_error(e)
-    return JSONResponse(out, headers=NO_STORE)
+        # returned, not raised, and saved: "code used" and "family revoked" must stick
+        return _oauth_error(service.saved(db, e))
+    return JSONResponse(service.saved(db, out), headers=NO_STORE)
 
 
 @oauth_router.post("/oauth/token")
@@ -116,6 +117,7 @@ async def token(request: Request, db: Session = Depends(get_db)) -> JSONResponse
 async def revoke(request: Request, db: Session = Depends(get_db)) -> Response:
     form = await _form(request)
     oauth.revoke(db, form.get("token", ""))
+    db.commit()
     return Response(status_code=200, headers=NO_STORE)
 
 
@@ -136,7 +138,7 @@ def get_request(request_id: str, p: Principal = Depends(require_human), db: Sess
 @oauth_router.post("/oauth/requests/{request_id}/approve")
 def approve(request_id: str, body: ApproveIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> Any:
     try:
-        return {"redirect_to": oauth.approve(db, p.user_id, request_id, body.scopes)}
+        return {"redirect_to": service.saved(db, oauth.approve(db, p.user_id, request_id, body.scopes))}
     except OAuthError as e:
         db.rollback()  # nothing half-approved: the request stays open for another try
         return _oauth_error(e)
@@ -145,7 +147,7 @@ def approve(request_id: str, body: ApproveIn, p: Principal = Depends(require_mem
 @oauth_router.post("/oauth/requests/{request_id}/deny")
 def deny(request_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> Any:
     try:
-        return {"redirect_to": oauth.deny(db, request_id)}
+        return {"redirect_to": service.saved(db, oauth.deny(db, request_id))}
     except OAuthError as e:
         return _oauth_error(e)
 
@@ -172,7 +174,7 @@ class PermissionsIn(BaseModel):
 def change_permissions(grant_id: str, body: PermissionsIn, p: Principal = Depends(require_member_human),
                        db: Session = Depends(get_db)) -> dict:
     """Give or take permissions of a connected app. Works at once, without signing the app in again."""
-    return connections.set_scopes(db, p.user_id, grant_id, body.scopes)
+    return service.saved(db, connections.set_scopes(db, p.user_id, grant_id, body.scopes))
 
 
 @oauth_router.delete("/connections/{grant_id}")
@@ -181,7 +183,7 @@ def disconnect(grant_id: str, p: Principal = Depends(require_human), db: Session
     from . import revocation
 
     g = revocation.disconnect_app(db, p.user_id, grant_id)
-    return {"grant_id": g.id, "revoked_at": g.revoked_at}
+    return service.saved(db, {"grant_id": g.id, "revoked_at": g.revoked_at})
 
 
 @oauth_router.get("/usage")
