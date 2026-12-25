@@ -13,10 +13,16 @@ export function JoinInvite() {
   const [problem, setProblem] = useState<string | null>(null);
   const act = useAction();
   useEffect(() => {
-    const c = decodeURIComponent(window.location.hash.slice(1));
-    setCode(c);
-    if (!c) { setProblem("This link is missing its invite code. Ask for the full link."); return; }
-    business.peekInvite(c).then(setInvite, (e) => setProblem(e instanceof Error ? e.message : "This invite link is not valid."));
+    let live = true;
+    const open = async () => {
+      let c = "";
+      try { c = decodeURIComponent(window.location.hash.slice(1)); } catch { /* a broken link reads as "no code" */ }
+      if (!c) throw new Error("This link is missing its invite code. Ask for the full link.");
+      const found = await business.peekInvite(c);
+      if (live) { setCode(c); setInvite(found); }
+    };
+    open().catch((e: unknown) => { if (live) setProblem(e instanceof Error ? e.message : "This invite link is not valid."); });
+    return () => { live = false; };
   }, []);
   return (
     <section className="card stack" aria-label="Team invite">

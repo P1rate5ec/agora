@@ -3,7 +3,6 @@ import { formatDay } from "@/lib/format";
 import { useState, type FormEvent } from "react";
 import { Discussion } from "./Discussion";
 import { surveys, type AnswerValue, type PublicSurvey, type Question } from "@/lib/api/surveys";
-import { useApi } from "@/lib/useApi";
 import { EmptyState } from "@/components/ui";
 import { AskButton, ConfirmButton } from "@/components/Confirm";
 
