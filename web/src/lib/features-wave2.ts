@@ -28,9 +28,8 @@ export const WAVE2_FEATURES: Feature[] = [
     }],
   },
   {
-    slug: "second-opinion", label: "Second Opinion", group: "AI", module: "secondopinion",
-    description: "Escalate a question to a vetted human expert. Use the “Get a second opinion” button on groups, paper rooms, desks and agents.",
-    notices: ["Paid escalations are sandbox only and off until legal review.", SANDBOX],
+    slug: "second-opinion", label: "Second Opinion", group: "AI", module: "secondopinion", custom: true,
+    description: "Ask a teammate or a verified expert when you are stuck. Free.",
     sections: [
       {
         title: "My escalations", list: "/secondopinion/escalations/mine", titleKeys: ["question"], metaKeys: ["state", "context_kind", "deadline_at"],
@@ -251,7 +250,7 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "who-has-this-data", label: "Who Has This Data", group: "Research tools", module: "datafinder",
+    slug: "who-has-this-data", label: "Who Has This Data", group: "Research tools", module: "datafinder", custom: true,
     description: "Search dataset cards (not data) and ask the holder; identities are revealed only on agreement.",
     sections: [
       { title: "Search", create: { label: "Search", path: "/datafinder/search", fields: [

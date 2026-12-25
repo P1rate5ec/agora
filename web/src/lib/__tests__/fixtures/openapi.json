@@ -2804,6 +2804,7 @@
      "context_kind": {
       "default": "other",
       "maxLength": 64,
+      "pattern": "^[a-z_]+$",
       "title": "Context Kind",
       "type": "string"
      },
@@ -2822,6 +2823,7 @@
      },
      "exclude_institutions": {
       "items": {
+       "maxLength": 300,
        "type": "string"
       },
       "maxItems": 20,
@@ -2842,6 +2844,7 @@
      },
      "max_price_minor": {
       "default": 0,
+      "maximum": 10000000.0,
       "minimum": 0.0,
       "title": "Max Price Minor",
       "type": "integer"
@@ -2932,12 +2935,13 @@
      },
      "currency": {
       "default": "USD",
-      "maxLength": 8,
+      "pattern": "^[A-Za-z]{3}$",
       "title": "Currency",
       "type": "string"
      },
      "fields": {
       "items": {
+       "maxLength": 100,
        "type": "string"
       },
       "maxItems": 10,
@@ -2956,6 +2960,13 @@
       "maximum": 10000000.0,
       "minimum": 0.0,
       "title": "Price Minor",
+      "type": "integer"
+     },
+     "weekly_cap": {
+      "default": 3,
+      "maximum": 20.0,
+      "minimum": 1.0,
+      "title": "Weekly Cap",
       "type": "integer"
      }
     },
@@ -8631,12 +8642,13 @@
    "agora__modules__datafinder__router__CardIn": {
     "properties": {
      "access_terms": {
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Access Terms",
       "type": "string"
      },
      "conditions": {
       "items": {
+       "maxLength": 100,
        "type": "string"
       },
       "maxItems": 10,
@@ -8661,8 +8673,13 @@
       "title": "Rights Status",
       "type": "string"
      },
+     "share_conditions": {
+      "default": false,
+      "title": "Share Conditions",
+      "type": "boolean"
+     },
      "size_bucket": {
-      "maxLength": 20000,
+      "maxLength": 64,
       "title": "Size Bucket",
       "type": "string"
      }
@@ -8679,12 +8696,13 @@
     "properties": {
      "amount_minor": {
       "exclusiveMinimum": 0.0,
+      "maximum": 100000000.0,
       "title": "Amount Minor",
       "type": "integer"
      },
      "currency": {
       "default": "USD",
-      "maxLength": 64,
+      "pattern": "^[A-Za-z]{3}$",
       "title": "Currency",
       "type": "string"
      },
@@ -13204,6 +13222,7 @@
      },
      "references": {
       "items": {
+       "maxLength": 500,
        "type": "string"
       },
       "maxItems": 20,
@@ -13257,13 +13276,23 @@
     "properties": {
      "details": {
       "default": "",
-      "maxLength": 2000,
+      "maxLength": 1800,
       "title": "Details",
       "type": "string"
      },
      "reason": {
-      "maxLength": 200,
-      "minLength": 1,
+      "enum": [
+       "spam",
+       "harassment",
+       "hate",
+       "sexual",
+       "violence",
+       "self_harm",
+       "impersonation",
+       "scam",
+       "minor",
+       "other"
+      ],
       "title": "Reason",
       "type": "string"
      }
@@ -27056,6 +27085,57 @@
     ]
    }
   },
+  "/v1/datafinder/config": {
+   "get": {
+    "operationId": "config_v1_datafinder_config_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Config V1 Datafinder Config Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Config",
+    "tags": [
+     "datafinder"
+    ]
+   }
+  },
   "/v1/datafinder/groups/{group_id}/cards": {
    "get": {
     "operationId": "cards_v1_datafinder_groups__group_id__cards_get",
@@ -27201,6 +27281,30 @@
       }
      },
      {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -27324,6 +27428,30 @@
    "get": {
     "operationId": "my_requests_v1_datafinder_requests_get",
     "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
      {
       "in": "header",
       "name": "authorization",
@@ -27514,6 +27642,66 @@
     ]
    }
   },
+  "/v1/datafinder/requests/{request_id}/withdraw": {
+   "post": {
+    "operationId": "withdraw_v1_datafinder_requests__request_id__withdraw_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "title": "Request Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw V1 Datafinder Requests  Request Id  Withdraw Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw",
+    "tags": [
+     "datafinder"
+    ]
+   }
+  },
   "/v1/datafinder/search": {
    "post": {
     "operationId": "search_v1_datafinder_search_post",
@@ -27570,6 +27758,58 @@
      }
     },
     "summary": "Search",
+    "tags": [
+     "datafinder"
+    ]
+   }
+  },
+  "/v1/datafinder/stats": {
+   "get": {
+    "description": "Counts only.",
+    "operationId": "stats_v1_datafinder_stats_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Stats V1 Datafinder Stats Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stats",
     "tags": [
      "datafinder"
     ]
@@ -78388,6 +78628,58 @@
     ]
    }
   },
+  "/v1/secondopinion/config": {
+   "get": {
+    "description": "What this server offers now, so clients show no control the API would refuse.",
+    "operationId": "config_v1_secondopinion_config_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Config V1 Secondopinion Config Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Config",
+    "tags": [
+     "secondopinion"
+    ]
+   }
+  },
   "/v1/secondopinion/escalations": {
    "post": {
     "description": "Humans escalate for themselves; an agent escalates on behalf of its owner (who stays answerable).",
@@ -78454,6 +78746,30 @@
    "get": {
     "operationId": "mine_v1_secondopinion_escalations_mine_get",
     "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
      {
       "in": "header",
       "name": "authorization",
@@ -79088,6 +79404,67 @@
     ]
    }
   },
+  "/v1/secondopinion/escalations/{escalation_id}/release": {
+   "post": {
+    "description": "The claimer gives the question back so someone else can take it.",
+    "operationId": "release_v1_secondopinion_escalations__escalation_id__release_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "escalation_id",
+      "required": true,
+      "schema": {
+       "title": "Escalation Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Release V1 Secondopinion Escalations  Escalation Id  Release Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Release",
+    "tags": [
+     "secondopinion"
+    ]
+   }
+  },
   "/v1/secondopinion/escalations/{escalation_id}/report": {
    "post": {
     "description": "Abuse report by anyone who can see the escalation (requester, asked helper, claimer).",
@@ -79250,7 +79627,7 @@
     ]
    },
    "put": {
-    "description": "Opt in (or update) as an outside expert. Evidence is recomputed from your imported works.",
+    "description": "Opt in (or update) as an outside expert. Evidence is recomputed from your verified works.",
     "operationId": "put_expert_v1_secondopinion_expert_put",
     "parameters": [
      {
@@ -79312,7 +79689,7 @@
   },
   "/v1/secondopinion/experts/{user_id}": {
    "get": {
-    "description": "Public credentials of a registered expert (pen name, badges, paper evidence, quality). Blocked -> 404.",
+    "description": "Public credentials of an opted-in expert (name, paper evidence, quality). Anyone else -> 404.",
     "operationId": "expert_credentials_v1_secondopinion_experts__user_id__get",
     "parameters": [
      {
@@ -79377,6 +79754,30 @@
     "operationId": "inbox_v1_secondopinion_inbox_get",
     "parameters": [
      {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 100000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
+     {
       "in": "header",
       "name": "authorization",
       "required": false,
@@ -79421,6 +79822,58 @@
      }
     },
     "summary": "Inbox",
+    "tags": [
+     "secondopinion"
+    ]
+   }
+  },
+  "/v1/secondopinion/stats": {
+   "get": {
+    "description": "Counts only: are questions getting answered?",
+    "operationId": "stats_v1_secondopinion_stats_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Stats V1 Secondopinion Stats Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stats",
     "tags": [
      "secondopinion"
     ]

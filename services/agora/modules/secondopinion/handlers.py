@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from agora.core.events import subscribe
 
-from . import api, payment
+from . import api, payment, privacy
 from .models import Escalation, Expert
 
 
@@ -16,6 +16,14 @@ def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
     uid = payload.get("user_id")
     if uid:
         api.delete_user_data(db, uid)
+
+
+@subscribe("user.banned")
+@subscribe("user.deactivated")
+def on_user_gone(db: Session, payload: dict[str, Any]) -> None:
+    uid = payload.get("user_id")
+    if uid:
+        privacy.withdraw_user(db, uid)
 
 
 def _by_deal(db: Session, deal_id: str | None) -> Escalation | None:

@@ -1,242 +1,239 @@
-"""Logic for "Who Has This Data?": private catalogues, no-names search, Doorman requests, reveal and optional deal."""
+"""Requests between a searcher and a holding group. Neither side is named until both have agreed: asking is the
+searcher's agreement to be named if the group agrees; the group's yes reveals both at once."""
 from __future__ import annotations
 
-import logging
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 
 from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from agora.core import groups as core_groups
-from agora.core.db import cosine
-from agora.core.embeddings import embed_one
-from agora.core.errors import BadRequest, Conflict, NotFound
+from agora.core import release
+from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
 from agora.core.notify import notify
+from agora.modules.moderation import api as moderation
 
+from .cards import descriptor, holder_group, may_decide
 from .models import DataCard, DataHit, DataRequest, DataSearch
+from .search import group_is_hidden
 
-log = logging.getLogger("agora.datafinder")
-
-SIZE_BUCKETS = ("small", "medium", "large", "very_large")
-ACCESS_TERMS = ("open", "on_request", "collaboration", "paid", "restricted")
-RIGHTS = ("group", "institution", "unclear")
-SEARCHES_PER_DAY = 10
 REQUESTS_PER_DAY = 10
-MIN_SIMILARITY = 0.2
-MAX_RESULTS = 20
+PENDING_PER_GROUP = 3  # one searcher cannot fill a group's inbox
+ASK_AGAIN_AFTER = timedelta(days=90)
+ANSWER_DAYS = 30
+HIT_DAYS = 7  # a result can be asked about for this long
 
 
-def _card_text(c: DataCard) -> str:
-    return " ".join([c.modality, c.organism, *map(str, c.conditions or [])])
+def _aware(dt: datetime | None) -> datetime:
+    dt = dt or utcnow()
+    return dt if dt.tzinfo else dt.replace(tzinfo=UTC)
 
 
-def _card_out(c: DataCard) -> dict:
-    return {"id": c.id, "group_id": c.group_id, "modality": c.modality, "organism": c.organism,
-            "size_bucket": c.size_bucket, "conditions": c.conditions, "access_terms": c.access_terms,
-            "rights_status": c.rights_status, "active": c.active}
+def state_of(r: DataRequest) -> str:
+    if r.status == "pending" and _aware(r.created_at) < utcnow() - timedelta(days=ANSWER_DAYS):
+        return "expired"
+    return r.status
 
 
-def _descriptor(c: DataCard) -> dict:
-    return {"modality": c.modality, "organism": c.organism, "size_bucket": c.size_bucket,
-            "conditions": c.conditions, "access_terms": c.access_terms}
+def deals_available() -> bool:
+    return release.is_running("escrow")
 
 
-def add_card(db: Session, group_id: str, user_id: str, modality: str, organism: str, size_bucket: str,
-             conditions: list[str], access_terms: str, rights_status: str = "unclear") -> dict:
-    core_groups.require_member(db, group_id, user_id)
-    if size_bucket not in SIZE_BUCKETS:
-        raise BadRequest(f"size_bucket must be one of {', '.join(SIZE_BUCKETS)}")
-    if access_terms not in ACCESS_TERMS:
-        raise BadRequest(f"access_terms must be one of {', '.join(ACCESS_TERMS)}")
-    if rights_status not in RIGHTS:
-        raise BadRequest(f"rights_status must be one of {', '.join(RIGHTS)}")
-    c = DataCard(group_id=group_id, created_by=user_id, modality=modality.strip()[:100], organism=organism.strip()[:100],
-                 size_bucket=size_bucket, conditions=[x.strip()[:100] for x in conditions if x.strip()][:10],
-                 access_terms=access_terms, rights_status=rights_status, active=True)
-    c.vector = embed_one(_card_text(c))
-    db.add(c)
-    db.flush()
-    return _card_out(c)
+def _group_link(group_id: str) -> str:
+    return f"/who-has-this-data?tab=group&group={group_id}"
 
 
-def list_cards(db: Session, group_id: str, user_id: str) -> list[dict]:
-    core_groups.require_member(db, group_id, user_id)
-    return [_card_out(c) for c in db.execute(select(DataCard).where(DataCard.group_id == group_id)).scalars()]
+MINE_LINK = "/who-has-this-data?tab=requests"
 
 
-def retire_card(db: Session, card_id: str, user_id: str) -> dict:
-    c = db.get(DataCard, card_id)
-    if c is None or not core_groups.is_member(db, c.group_id, user_id):
-        raise NotFound("card not found")
-    c.active = False
-    db.flush()
-    return _card_out(c)
-
-
-def _blocked_groups(db: Session, user_id: str) -> set[str]:
-    from agora.modules.moderation import api as moderation
-
-    blocked = moderation.blocked_ids(db, user_id)
-    if not blocked:
-        return set()
-    out = set()
-    for gid in set(db.execute(select(DataCard.group_id).where(DataCard.active.is_(True))).scalars()):
-        if blocked & set(core_groups.member_ids(db, gid)):
-            out.add(gid)
-    return out
-
-
-def search(db: Session, user_id: str, text: str, modality: str | None = None, organism: str | None = None) -> dict:
-    since = utcnow() - timedelta(days=1)
-    n = db.execute(select(func.count()).select_from(DataSearch).where(
-        DataSearch.searcher_id == user_id, DataSearch.created_at >= since)).scalar_one()
-    if n >= SEARCHES_PER_DAY:
-        raise HTTPException(status_code=429, detail=f"at most {SEARCHES_PER_DAY} searches per day")
-    s = DataSearch(searcher_id=user_id, query=text.strip()[:2000])
-    db.add(s)
-    db.flush()
-    exclude = {g.id for g in core_groups.groups_of(db, user_id)} | _blocked_groups(db, user_id)
-    qvec = embed_one(" ".join(filter(None, [text, modality, organism])))
-    scored = []
-    for c in db.execute(select(DataCard).where(DataCard.active.is_(True))).scalars():
-        if c.group_id in exclude or c.vector is None:
-            continue
-        if modality and modality.strip().lower() not in c.modality.lower():
-            continue
-        if organism and organism.strip().lower() not in c.organism.lower():
-            continue
-        sim = cosine(qvec, c.vector)
-        if sim >= MIN_SIMILARITY:
-            scored.append((sim, c))
-    scored.sort(key=lambda p: p[0], reverse=True)
-    results = []
-    for _, c in scored[:MAX_RESULTS]:
-        hit = DataHit(search_id=s.id, searcher_id=user_id, card_id=c.id)
-        db.add(hit)
-        db.flush()
-        results.append({"ref": hit.id, **_descriptor(c)})  # no group, no card id, no score
-    return {"search_id": s.id, "count": len(results), "datasets": results,
-            "note": "Groups are not named. Send a request; each group decides whether to reveal itself."}
+def _is_repeat_or_blocked(db: Session, user_id: str, card: DataCard) -> bool:
+    if group_is_hidden(db, card.group_id, user_id):
+        return True
+    since = utcnow() - ASK_AGAIN_AFTER
+    before = db.execute(select(DataRequest.id).where(
+        DataRequest.searcher_id == user_id, DataRequest.card_id == card.id,
+        DataRequest.status.in_(("pending", "declined", "revealed")), DataRequest.created_at >= since)).first()
+    if before:
+        return True
+    pending = db.execute(select(func.count()).select_from(DataRequest).where(
+        DataRequest.searcher_id == user_id, DataRequest.group_id == card.group_id, DataRequest.status == "pending",
+        DataRequest.quiet.is_(False))).scalar_one()
+    return pending >= PENDING_PER_GROUP
 
 
 def request(db: Session, hit_id: str, user_id: str, message: str) -> dict:
-    hit = db.get(DataHit, hit_id)
+    # the row lock makes a double tap one request (Postgres)
+    hit = db.execute(select(DataHit).where(DataHit.id == hit_id).with_for_update()).scalar_one_or_none()
     if hit is None or hit.searcher_id != user_id:
         raise NotFound("result not found")
     if db.execute(select(DataRequest.id).where(DataRequest.hit_id == hit_id)).first():
         raise Conflict("already requested")
-    since = utcnow() - timedelta(days=1)
-    n = db.execute(select(func.count()).select_from(DataRequest).where(
-        DataRequest.searcher_id == user_id, DataRequest.created_at >= since)).scalar_one()
-    if n >= REQUESTS_PER_DAY:
+    searched = db.get(DataSearch, hit.search_id)
+    if searched is None or _aware(searched.created_at) < utcnow() - timedelta(days=HIT_DAYS):
+        raise NotFound("this result is too old; search again")
+    message = (message or "").strip()[:2000]
+    allowed, reasons = moderation.check_text(message)
+    if not allowed:
+        raise BadRequest("message not allowed: " + ", ".join(reasons))
+    if not moderation.allow_action(db, user_id, "datafinder.request", REQUESTS_PER_DAY, 86400):
         raise HTTPException(status_code=429, detail=f"at most {REQUESTS_PER_DAY} requests per day")
     c = db.get(DataCard, hit.card_id)
     if c is None or not c.active:
         raise NotFound("dataset no longer listed")
-    from agora.modules.moderation import api as moderation
-
-    allowed, reasons = moderation.check_text(message)
-    if not allowed:
-        raise BadRequest("message not allowed: " + ", ".join(reasons))
-    r = DataRequest(hit_id=hit_id, searcher_id=user_id, card_id=c.id, group_id=c.group_id,
-                    message=message.strip()[:2000], status="pending")
+    r = DataRequest(hit_id=hit_id, searcher_id=user_id, card_id=c.id, group_id=c.group_id, message=message,
+                    status="pending", quiet=_is_repeat_or_blocked(db, user_id, c))
     db.add(r)
     db.flush()
-    for uid in core_groups.member_ids(db, c.group_id, humans_only=True):
-        notify(db, uid, "datafinder.request", "Someone is looking for data your group holds",
-               "Your group decides whether to reveal itself.", {"group_id": c.group_id, "request_id": r.id})
+    if not r.quiet:
+        for uid in core_groups.member_ids(db, c.group_id, humans_only=True):
+            if moderation.may_reach(db, user_id, uid) and may_decide(db, c, c.group_id, uid):
+                notify(db, uid, "datafinder.request", "Someone is looking for data your group holds",
+                       "Your group decides whether to reveal itself.",
+                       {"group_id": c.group_id, "request_id": r.id, "link": _group_link(c.group_id)})
     return searcher_view(db, r)
 
 
 def searcher_view(db: Session, r: DataRequest) -> dict:
     c = db.get(DataCard, r.card_id)
-    out = {"id": r.id, "status": r.status, "dataset": _descriptor(c) if c else None, "deal_id": r.deal_id,
+    status = state_of(r)
+    out = {"id": r.id, "status": status, "dataset": descriptor(c) if c else None, "deal_id": r.deal_id,
            "summary": " · ".join(x for x in (c.modality, c.organism, c.size_bucket) if x) if c else "",
-           "message": r.message}
-    if r.status == "revealed":
+           "message": r.message, "created_at": _aware(r.created_at).isoformat(), "can_withdraw": status == "pending"}
+    if status == "revealed":
         g = core_groups.get_group(db, r.group_id)
         out.update(group={"id": g.id, "name": g.name}, conversation_group_id=r.conversation_group_id)
     return out
 
 
-def my_requests(db: Session, user_id: str) -> list[dict]:
-    rows = db.execute(select(DataRequest).where(DataRequest.searcher_id == user_id)).scalars()
+def my_requests(db: Session, user_id: str, limit: int = 50, offset: int = 0) -> list[dict]:
+    rows = db.execute(select(DataRequest).where(DataRequest.searcher_id == user_id)
+                      .order_by(DataRequest.created_at.desc(), DataRequest.id).limit(limit).offset(offset)).scalars()
     return [searcher_view(db, r) for r in rows]
 
 
-def _group_view(db: Session, r: DataRequest) -> dict:
-    u = db.get(User, r.searcher_id)
-    persona = None
+def withdraw(db: Session, request_id: str, user_id: str) -> dict:
+    r = _locked(db, request_id)
+    if r is None or r.searcher_id != user_id:
+        raise NotFound("request not found")
+    if state_of(r) != "pending":
+        raise Conflict("this request is no longer waiting")
+    r.status = "withdrawn"
+    db.flush()
+    return searcher_view(db, r)
+
+
+def _locked(db: Session, request_id: str) -> DataRequest | None:
+    db.flush()
+    return db.execute(select(DataRequest).where(DataRequest.id == request_id).with_for_update()
+                      .execution_options(populate_existing=True)).scalar_one_or_none()
+
+
+def _searcher_fields(db: Session, user_id: str) -> list[str]:
+    """A coarse hint for the group to decide on: research fields only, never a name."""
     try:
         from agora.modules.profile import api as profile
 
-        persona = profile.persona_for(db, r.searcher_id)
+        return [str(f)[:100] for f in (profile.get_profile(db, user_id) or {}).get("fields") or []][:3]
     except Exception:  # noqa: BLE001
-        persona = None
+        return []
+
+
+def _group_view(db: Session, r: DataRequest, viewer_id: str) -> dict:
     c = db.get(DataCard, r.card_id)
-    return {"id": r.id, "status": r.status, "card": _card_out(c) if c else None, "message": r.message,
-            "message_is_untrusted": True, "searcher": {"user_id": r.searcher_id,
-                                                       "display_name": u.display_name if u else "", "persona": persona},
-            "conversation_group_id": r.conversation_group_id, "deal_id": r.deal_id}
+    status = state_of(r)
+    out = {"id": r.id, "status": status, "dataset": {
+               "modality": c.modality, "organism": c.organism, "size_bucket": c.size_bucket,
+               "access_terms": c.access_terms} if c else None,
+           "message": r.message, "message_is_untrusted": True, "created_at": _aware(r.created_at).isoformat(),
+           "can_decide": status == "pending" and may_decide(db, c, r.group_id, viewer_id),
+           "searcher": None, "searcher_fields": [], "conversation_group_id": None, "deal_id": r.deal_id,
+           "can_propose_deal": False}
+    if status == "revealed":
+        u = db.get(User, r.searcher_id)
+        out["searcher"] = {"user_id": r.searcher_id, "display_name": u.display_name if u else ""}
+        if r.conversation_group_id and core_groups.is_member(db, r.conversation_group_id, viewer_id):
+            out["conversation_group_id"] = r.conversation_group_id
+        out["can_propose_deal"] = (deals_available() and not r.deal_id and may_decide(db, c, r.group_id, viewer_id))
+    elif status == "pending":
+        out["searcher_fields"] = _searcher_fields(db, r.searcher_id)
+    return out
 
 
-def inbox(db: Session, group_id: str, user_id: str) -> list[dict]:
-    core_groups.require_member(db, group_id, user_id)
-    rows = db.execute(select(DataRequest).where(DataRequest.group_id == group_id)
-                      .order_by(DataRequest.created_at.desc())).scalars()
-    return [_group_view(db, r) for r in rows]
+def _still_allowed(db: Session, r: DataRequest, user_id: str) -> bool:
+    members = core_groups.member_ids(db, r.group_id, humans_only=True)
+    return (moderation.may_reach(db, user_id, r.searcher_id)
+            and not set(members) & set(moderation.blocked_ids(db, r.searcher_id)))
 
 
-def _request_for_member(db: Session, request_id: str, user_id: str) -> DataRequest:
-    r = db.get(DataRequest, request_id)
-    if r is None or not core_groups.is_member(db, r.group_id, user_id):
+def inbox(db: Session, group_id: str, user_id: str, limit: int = 50, offset: int = 0) -> list[dict]:
+    holder_group(db, group_id, user_id)
+    rows = db.execute(select(DataRequest).where(DataRequest.group_id == group_id, DataRequest.quiet.is_(False))
+                      .order_by(DataRequest.created_at.desc(), DataRequest.id).limit(limit).offset(offset)).scalars()
+    blocked = set(moderation.blocked_ids(db, user_id))
+    # a request from someone blocked (either way) simply is not there: showing it would say who it is from
+    return [_group_view(db, r, user_id) for r in rows
+            if r.searcher_id not in blocked and (r.status != "pending" or _still_allowed(db, r, user_id))]
+
+
+def _request_for_decider(db: Session, request_id: str, user_id: str) -> DataRequest:
+    r = _locked(db, request_id)
+    if r is None or r.quiet or not core_groups.is_member(db, r.group_id, user_id):
         raise NotFound("request not found")
+    if not may_decide(db, db.get(DataCard, r.card_id), r.group_id, user_id):
+        raise Forbidden("only a group admin or the member who added this data can decide")
     return r
 
 
 def decide(db: Session, request_id: str, user_id: str, reveal: bool) -> dict:
-    r = _request_for_member(db, request_id, user_id)
-    if r.status != "pending":
-        raise Conflict("already decided")
-    r.decided_by = user_id
+    r = _request_for_decider(db, request_id, user_id)
+    if state_of(r) != "pending":
+        raise Conflict("this request is no longer waiting")
     if not reveal:
-        r.status = "declined"  # the searcher only learns "declined", never who
+        r.status, r.decided_by = "declined", user_id  # the searcher only learns "declined", never who
         db.flush()
-        return _group_view(db, r)
-    r.status = "revealed"
+        notify(db, r.searcher_id, "datafinder.declined", "A data request was declined",
+               "The group stays unnamed.", {"request_id": r.id, "link": MINE_LINK})
+        return _group_view(db, r, user_id)
+    if not _still_allowed(db, r, user_id):  # blocks and account standing may have changed since they asked
+        raise Forbidden("this request can no longer be accepted")
     c = db.get(DataCard, r.card_id)
     from agora.modules.groups import api as gapi
 
     conv = core_groups.create_group(db, f"Data: {c.modality if c else 'dataset'}"[:200], user_id, [],
-                                    description="Private conversation opened from Who Has This Data?",
+                                    description="Private conversation opened from Who Has This Data",
                                     kind="datafinder_conversation", meta={"datafinder_request_id": r.id})
     gapi.record_origin(db, conv.id, user_id, "created", user_id, True)
     # the searcher asked for this conversation; blocks and account standing are checked as for any newcomer
     gapi.admit(db, conv.id, r.searcher_id, via="request", by_user_id=user_id)
-    r.conversation_group_id = conv.id
+    r.status, r.decided_by, r.conversation_group_id = "revealed", user_id, conv.id
     db.flush()
-    notify(db, r.searcher_id, "datafinder.revealed", "A group revealed itself for your data request",
-           "A private conversation is open.", {"request_id": r.id, "group_id": conv.id})
-    return _group_view(db, r)
+    notify(db, r.searcher_id, "datafinder.revealed", "A group said yes to your data request",
+           "A private conversation is open.", {"request_id": r.id, "link": MINE_LINK})
+    return _group_view(db, r, user_id)
 
 
 def propose_deal(db: Session, request_id: str, user_id: str, title: str, amount_minor: int, currency: str) -> dict:
-    """Optional: the revealed group proposes a draft deal (escrow, test mode; Agora never holds the money)."""
-    r = _request_for_member(db, request_id, user_id)
+    """Optional: the revealed group proposes a draft deal (escrow; Agora never holds the money)."""
+    r = _request_for_decider(db, request_id, user_id)
     if r.status != "revealed":
         raise Conflict("the group must reveal itself first")
     if r.deal_id:
         raise Conflict("a deal already exists")
-    try:
-        from agora.modules.escrow import api as escrow
-    except ImportError as exc:
-        raise HTTPException(status_code=503, detail="deals are not available") from exc
+    if not deals_available():
+        raise Conflict("deals are switched off; agree the terms in your conversation")
+    if not _still_allowed(db, r, user_id):
+        raise Forbidden("a deal can no longer be proposed to this person")
+    ok, reasons = moderation.check_text(title)
+    if not ok:
+        raise BadRequest("title not allowed: " + ", ".join(reasons))
+    from agora.modules.escrow import api as escrow
+
     deal = escrow.create_deal(db, user_id, user_id, title, [{"amount_minor": amount_minor, "description": "Data access",
                               "condition": "both_sign_off"}], buyer_id=r.searcher_id, purpose="dataset",
                               currency=currency)
     r.deal_id = deal["id"]
     db.flush()
-    return _group_view(db, r)
+    return _group_view(db, r, user_id)

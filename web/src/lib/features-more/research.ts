@@ -239,7 +239,7 @@ export const RESEARCH: Record<string, Extension> = {
       act("My group's data cards", "Show cards", "/datafinder/groups/{group_id}/cards", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
       act("Describe data my group holds", "Add card", "/datafinder/groups/{group_id}/cards", [
         { ...myGroup("group_id", "Group"), required: true, inPath: true }, req(text("modality", "Kind of data", { example: "RNA-seq" })), text("organism", "Organism or subject"),
-        choice("size_bucket", "Size", ["small", "medium", "large", "very_large"], { required: true }), choice("access_terms", "Access terms", ["on_request", "open", "collaboration", "paid", "restricted"], { required: true }), choice("rights_status", "Who holds the rights", ["unclear", "group", "institution"]), tags("conditions", "Conditions"),
+        choice("size_bucket", "Size", ["small", "medium", "large", "very_large"], { required: true }), choice("access_terms", "Access terms", ["on_request", "open", "collaboration", "paid", "restricted"], { required: true }), choice("rights_status", "Who holds the rights", ["unclear", "group", "institution"]), tags("conditions", "Conditions"), check("share_conditions", "Show the conditions in searches"),
       ], { show: true, hint: "A card says what kind of data exists, never the data itself or who holds it." }),
       act("Remove a card", "Remove", "/datafinder/cards/{card_id}", [idInPath("card_id", "Card id")], { method: "DELETE" }),
       act("Ask a holder", "Send request", "/datafinder/hits/{hit_id}/request", [idInPath("hit_id", "Hit id from your search"), area("message", "Message")], { show: true }),

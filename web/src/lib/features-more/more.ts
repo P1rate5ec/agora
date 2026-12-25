@@ -168,11 +168,11 @@ export const MORE: Record<string, Extension> = {
       "My escalations": {
         detail: [
           view("Escalation", SO), view("History", `${SO}/audit`),
-          act("Approve the cost", "Approve spending", `${SO}/approve-spend`, [], { show: true, hint: "Only for paid answers, and only when payments are switched on for this server." }),
           act("Was it helpful?", "Save", `${SO}/helpful`, [check("helpful", "The answer helped"), text("note", "Note")]),
           act("Accept or refuse the answer", "Save", `${SO}/accept`, [check("accepted", "I accept this answer"), text("reason", "Reason, if you refuse")]),
-          act("Report", "Report", `${SO}/report`, [req(text("reason", "Reason")), area("details", "Details")]),
+          act("Report", "Report", `${SO}/report`, [choice("reason", "Reason", ["spam", "harassment", "hate", "scam", "impersonation", "other"], { required: true }), area("details", "Details")]),
           act("Cancel", "Cancel escalation", `${SO}/cancel`),
+          act("Give a question back", "Give back", `${SO}/release`),
         ],
       },
       "My expert profile": { hint: "What askers see about you before they accept your answer." },

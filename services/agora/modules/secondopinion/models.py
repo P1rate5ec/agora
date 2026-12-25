@@ -22,6 +22,8 @@ class Expert(Base, IdMixin, TimestampMixin):
     availability_note: Mapped[str] = mapped_column(String(300), default="")
     institution: Mapped[str] = mapped_column(String(300), default="")  # self-declared, used by conflict filters
     accepts_confidential: Mapped[bool] = mapped_column(Boolean, default=True)
+    # how many questions this expert will take in any 7 days ("pause" is `available` = False)
+    weekly_cap: Mapped[int] = mapped_column(Integer, default=3, server_default="3")
     # topic-evidence summary computed from integrations.api.works_for: {n_works, fields_evidence: {field: {n, titles}}}
     evidence: Mapped[dict] = mapped_column(JSONType, default=dict)
     answers_count: Mapped[int] = mapped_column(Integer, default=0)
@@ -75,7 +77,8 @@ class Candidate(Base, IdMixin, TimestampMixin):
     step: Mapped[str] = mapped_column(String(16))  # team | experts
     score: Mapped[float] = mapped_column(Float, default=0.0)
     why: Mapped[dict] = mapped_column(JSONType, default=dict)
-    status: Mapped[str] = mapped_column(String(16), default="notified")  # notified | declined | claimed | closed
+    # notified | declined | claimed | released (gave it back) | no_show | closed
+    status: Mapped[str] = mapped_column(String(16), default="notified")
 
 
 class Answer(Base, IdMixin, TimestampMixin):
