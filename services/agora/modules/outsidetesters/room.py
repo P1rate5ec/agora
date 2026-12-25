@@ -19,9 +19,13 @@ from sqlalchemy.orm import Session
 from agora.core import release
 from agora.core.config import get_settings, selected_fakes
 
+from .common import log
+
 TIMEOUT_S = 60
 MAX_ANSWER_BYTES = 200_000
 UNAVAILABLE = "No sealed room is set up on this server yet, so nobody can test here. Nothing was run."
+
+BROKEN = "The sealed room could not run your question. It was not counted. Try again later."
 
 
 @dataclass(frozen=True)
@@ -56,16 +60,22 @@ class NeutralGroundRoom:
         require_room()
         from agora.modules.neutralground import api as ground
 
-        res = ground.sealed_job({"a": files, "b": {"question.txt": question.encode()}},
-                                ["python", "/in/a/main.py", "/in/b/question.txt", "/out/answer.txt"],
-                                purpose="outsidetesters", timeout_s=TIMEOUT_S, output_files=["answer.txt"], db=db)
+        try:
+            res = ground.sealed_job({"a": files, "b": {"question.txt": question.encode()}},
+                                    ["python", "/in/a/main.py", "/in/b/question.txt", "/out/answer.txt"],
+                                    purpose="outsidetesters", timeout_s=TIMEOUT_S, output_files=["answer.txt"], db=db)
+        except HTTPException:
+            raise
+        except Exception as exc:
+            log.error("sealed room failed (%s)", type(exc).__name__)
+            raise HTTPException(status_code=503, detail=BROKEN) from exc
         real = res.get("provider") != "fake"
         if real and get_settings().is_production and not res.get("destroyed"):
             raise HTTPException(status_code=503, detail="The sealed room did not close cleanly. Try again later.")
         raw = (res.get("outputs") or {}).get("answer.txt")
         if raw is None:
             return Answer("no_answer" if real else "practice", "", real)
-        return Answer("answered" if real else "practice", raw[:MAX_ANSWER_BYTES].decode("utf-8", "replace"), real)
+        return Answer("answered" if real else "practice", raw[:MAX_ANSWER_BYTES].decode("utf-8", "replace").replace("\x00", ""), real)
 
 
 _room: list[SealedRoom] = [NeutralGroundRoom()]

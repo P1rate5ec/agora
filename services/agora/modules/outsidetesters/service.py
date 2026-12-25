@@ -30,6 +30,7 @@ from .common import (
     limit,
     notify,
     paid_available,
+    plain,
     required,
 )
 from .hazards import refuse_hazards
@@ -172,12 +173,22 @@ def replace_arbiter(db: Session, pid: str, user_id: str, arbiter_id: str) -> Pro
     if arbiter_id == p.arbiter_id:
         raise Conflict("this person was already asked")
     people.require_neutral_arbiter(db, p.owner_group_id, user_id, arbiter_id, open_dispute_testers(db, p))
+    if _took_part(db, p, arbiter_id):
+        raise BadRequest("the arbiter must be independent: this person tests or tested in this programme")
     limit(db, user_id, "arbiter", 10, 86400)
     p.arbiter_id, p.arbiter_status = arbiter_id, "nominated"
     if p.status == "open":
         p.status = "awaiting_arbiter"
     notify(db, arbiter_id, "You are asked to be the independent arbiter of a testing programme", p)
     return p
+
+
+def _took_part(db: Session, p: Programme, user_id: str) -> bool:
+    e = enrollment(db, p, user_id)
+    if e is not None and e.status in ("pending", "approved"):
+        return True
+    return db.execute(select(Finding.id).where(Finding.programme_id == p.id, Finding.tester_id == user_id).limit(1)
+                      ).first() is not None
 
 
 def _dispute_overdue(db: Session, p: Programme) -> bool:
@@ -280,7 +291,7 @@ def vet(db: Session, pid: str, user_id: str, enrollment_id: str, approve: bool, 
         return e
     if e.status not in (("pending",) if approve else ("pending", "approved")):
         raise Conflict("this request is no longer open")
-    note = note.strip()[:1000]
+    note = plain(note)[:1000]
     if approve:
         require_open(p)
         if (people.owner_ties(db, p.owner_group_id, p.created_by, e.tester_id)

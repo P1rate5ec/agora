@@ -13,10 +13,10 @@ import { READING } from "./words";
 
 const NO_PREDICTION = "The team did not open its prediction in time, so it was withheld.";
 
-function Pair({ prediction, result }: { prediction: string | null; result: string | null }) {
+function Pair({ prediction, result, withheld }: { prediction: string | null; result: string | null; withheld: boolean }) {
   return (
     <div className={css.pair}>
-      <PackageView b64={prediction} title="Prediction" empty={NO_PREDICTION} />
+      <PackageView b64={prediction} title="Prediction" empty={withheld ? NO_PREDICTION : "The prediction is no longer available."} />
       <PackageView b64={result} title="Result" empty="The result is no longer available." />
     </div>
   );
@@ -34,7 +34,7 @@ export function OpenedStudy({ study, onChange }: { study: Study; onChange: (s: S
   return (
     <section className="card">
       <h2>What was predicted and what was found</h2>
-      <Async state={state} skeleton="card" skeletonCount={1}>{(o) => <Pair prediction={o.prediction_b64} result={o.result_b64} />}</Async>
+      <Async state={state} skeleton="card" skeletonCount={1}>{(o) => <Pair prediction={o.prediction_b64} result={o.result_b64} withheld={o.prediction_withheld} />}</Async>
       {!!study.readings.opened_late && <p className="muted" style={{ marginTop: 12 }}>The prediction was opened late, after the result was shown.</p>}
       <h3 style={{ marginTop: 24 }}>How each side reads it</h3>
       <ReadingsView readings={study.readings} team={study.team_name ?? "The team"} lab={study.lab_name ?? "The lab"} />
@@ -84,7 +84,7 @@ export function PublishedRecord({ record: r }: { record: PublicRecord }) {
       <PageHeader title={r.title} subtitle={`${r.field ? `${r.field}. ` : ""}Published ${day(r.published_at)}`} topBarTitle="Published study" showTitleOnPhone showSubtitleOnPhone back={{ href: "/blind-validation", label: "Blind Validation" }} />
       <div className={css.sections}>
         <p style={{ margin: 0 }}>{team} predicted, {lab} measured without knowing the prediction. {r.paid ? "The lab was paid for the work, not for the outcome." : "The study was unpaid."}</p>
-        <Pair prediction={r.prediction_b64} result={r.result_b64} />
+        <Pair prediction={r.prediction_b64} result={r.result_b64} withheld={r.prediction_withheld} />
         {!!r.readings.opened_late && <p className="muted">The team opened its prediction late, after the result was shown.</p>}
         <section><h2>How each side reads it</h2><ReadingsView readings={r.readings} team={team} lab={lab} /></section>
         <section><h2>Protocol</h2><PackageView b64={r.protocol_b64} title="Agreed before the experiment" empty="The protocol is no longer available." /></section>

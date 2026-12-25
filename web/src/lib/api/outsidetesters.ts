@@ -44,7 +44,7 @@ export interface EnrollmentRow {
 export interface Evidence { probe_id: string; question: string; answer: string }
 export interface Answer { probe_id: string; status: "answered" | "no_answer" | "withheld" | "practice"; real: boolean; answer: string }
 export interface Finding {
-  id: string; title: string; body: string; evidence: Evidence[]; severity_claimed: Severity; severity_final: Severity | null;
+  id: string; title: string; body: string; evidence: (Evidence & { real?: boolean })[]; severity_claimed: Severity; severity_final: Severity | null;
   status: FindingStatus; submitted_at: string; triage_due_at: string | null; triage_note: string; dispute_kind: string | null;
   dispute_statement: string; dispute_due_at: string | null; arbiter_note: string; decided_at: string | null; disclose_at: string;
   public: boolean; details_public: boolean; currency: string; payout_minor: number | null; payout_state: "none" | "deal" | "not_arranged";

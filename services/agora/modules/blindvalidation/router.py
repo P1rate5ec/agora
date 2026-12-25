@@ -18,7 +18,7 @@ from agora.fieldlimits import BLOB, CODE, HASH, ID, LINE
 from agora.modules.account.api import AdultHuman
 
 from . import lifecycle, opening, people, service, views
-from .common import get_study
+from .common import aware, get_study
 
 
 def _enabled() -> None:
@@ -60,6 +60,7 @@ class AcceptIn(BaseModel):
 
 class AgreeIn(BaseModel):
     protocol_sha256: str = Field(max_length=HASH)
+    result_deadline: datetime | None = Field(None, description="The date the lab read; refused when it changed since")
 
 
 class NoteIn(BaseModel):
@@ -172,7 +173,8 @@ def read_protocol(study_id: str, p: Anyone, db: DB) -> dict:
 
 @router.post("/studies/{study_id}/protocol/agree")
 def agree(study_id: str, body: AgreeIn, p: AdultHuman, db: DB) -> dict:
-    return views.detail(db, service.agree_protocol(db, study_id, p.user_id, body.protocol_sha256), p.user_id)
+    seen = {"seen_deadline": aware(body.result_deadline)} if "result_deadline" in body.model_fields_set else {}
+    return views.detail(db, service.agree_protocol(db, study_id, p.user_id, body.protocol_sha256, **seen), p.user_id)
 
 
 @router.post("/studies/{study_id}/protocol/request-changes")

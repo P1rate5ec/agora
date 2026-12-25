@@ -33,11 +33,12 @@ from .common import (
     is_owner,
     limit,
     notify,
+    plain,
     required,
 )
 from .hazards import refuse_hazards
 from .models import Finding, Programme
-from .people import independent_of_tester
+from .people import independent_of_tester, owner_ties
 from .service import ARBITER_DAYS
 from .sessions import checked_evidence
 
@@ -112,9 +113,11 @@ def triage(db: Session, pid: str, user_id: str, fid: str, decision: str, severit
     if not is_owner(db, p, user_id):
         raise NotFound("finding not found")
     require_group_admin(db, p.owner_group_id, user_id)
+    if f.tester_id == user_id:  # a tester who joined the owner's group later
+        raise Forbidden("you sent in this finding, so another admin of the group must answer it")
     if f.status != "submitted":
         raise Conflict("this finding was already answered" if f.status != "withdrawn" else "the tester withdrew this finding")
-    note = note.strip()[:4000]
+    note = plain(note)[:4000]
     if decision == "accept":
         final = severity or f.severity_claimed
         if final not in SEVERITIES:
@@ -194,6 +197,8 @@ def arbitrate(db: Session, pid: str, user_id: str, fid: str, accept_it: bool, se
         raise Conflict("finding is not disputed")
     if not is_gone(f.tester_id) and not independent_of_tester(db, p, f.tester_id):
         raise Conflict("you are no longer independent of this tester: please step down as arbiter")
+    if owner_ties(db, p.owner_group_id, p.created_by, user_id):
+        raise Conflict("you are no longer independent of the owner: please step down as arbiter")
     f.arbiter_note = required(note, "your reasons", 4000)
     if f.dispute_kind == "severity":  # only how serious it is; an accepted finding cannot be lost by asking
         final = severity if accept_it and severity else f.severity_final

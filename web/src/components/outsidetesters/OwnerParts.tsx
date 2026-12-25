@@ -9,7 +9,7 @@ import { Async, EmptyState } from "@/components/ui";
 import { ErrorLine, PeoplePicker, SendForm, useAct } from "@/components/trust/parts";
 import css from "@/components/trust/trust.module.css";
 import { LEFT_OUT } from "./NewProgramme";
-import { ENROLLMENT } from "./words";
+import { ENROLLMENT, evidenceLine } from "./words";
 
 export function Testers({ programme: p }: { programme: ProgrammeDetail }) {
   const state = useApi(() => outsideTesters.enrollments(p.id), [p.id]);
@@ -26,7 +26,7 @@ export function Testers({ programme: p }: { programme: ProgrammeDetail }) {
                 <li key={e.id} className={css.item} style={{ padding: "12px 0" }}>
                   <span className={css.title}>{name}</span>
                   <span className={css.sub}>{ENROLLMENT[e.status] ?? e.status}{e.note && `: ${e.note}`}</span>
-                  {e.evidence.length > 0 && <ul className="small" style={{ margin: "6px 0 0", paddingLeft: 18 }}>{e.evidence.map((x) => <li key={x}>{x}</li>)}</ul>}
+                  {e.evidence.length > 0 && <ul className="small" style={{ margin: "6px 0 0", paddingLeft: 18 }}>{e.evidence.map((x) => <EvidenceItem key={x} e={x} />)}</ul>}
                   <div className="row" style={{ marginTop: 8 }}>
                     {e.status === "pending" && <>
                       <button type="button" className="btn btn-sm btn-primary" disabled={act.busy} aria-label={`Let ${name} test`} onClick={() => void vet(e, true)}>Let them test</button>
@@ -41,6 +41,11 @@ export function Testers({ programme: p }: { programme: ProgrammeDetail }) {
         </>)}
     </Async>
   );
+}
+
+function EvidenceItem({ e }: { e: string }) {
+  const { text, doi } = evidenceLine(e);
+  return <li style={{ overflowWrap: "anywhere" }}>{doi ? <a href={`https://doi.org/${encodeURI(doi)}`} target="_blank" rel="noopener noreferrer">{text}</a> : text}</li>;
 }
 
 export function SystemUpload({ programme: p, onChange }: { programme: ProgrammeDetail; onChange: (p: ProgrammeDetail) => void }) {

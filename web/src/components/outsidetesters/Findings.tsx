@@ -51,7 +51,7 @@ function FindingCard({ programmeId, f, all, onDone }: { programmeId: string; f: 
       {f.evidence.length > 0 && (
         <details style={{ marginTop: 12 }}>
           <summary>{f.evidence.length === 1 ? "1 answer from the room" : `${f.evidence.length} answers from the room`}</summary>
-          <ul className={css.list}>{f.evidence.map((x) => <li key={x.probe_id} className={css.item} style={{ padding: "10px 0" }}><p className={css.text}><strong style={{ fontWeight: 500 }}>{x.question}</strong></p><p className={css.text}>{x.answer}</p></li>)}</ul>
+          <ul className={css.list}>{f.evidence.map((x) => <li key={x.probe_id} className={css.item} style={{ padding: "10px 0" }}><p className={css.text}><strong style={{ fontWeight: 500 }}>{x.question}</strong></p><p className={css.text}>{x.answer}</p>{x.real === false && <span className={css.sub}>Practice room: the system did not really run.</span>}</li>)}</ul>
         </details>)}
       <dl className="kv" style={{ margin: "16px 0" }}>
         {f.triage_note && <div><dt>Owner</dt><dd className={css.text}>{f.triage_note}</dd></div>}

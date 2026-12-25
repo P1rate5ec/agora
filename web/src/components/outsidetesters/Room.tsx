@@ -32,7 +32,7 @@ export function Room({ programme: p, reload, onWrite }: { programme: ProgrammeDe
   return (
     <div className="stack">
       {p.room === "practice" && <PracticeNote />}
-      <p className="muted">You put questions to the system without getting its files. The owner never sees your questions. Agora keeps only fingerprints of them, so the words below stay in this browser tab until you close it.</p>
+      <p className="muted">You put questions to the system without getting its files. The owner does not see your questions, only those you attach to a finding. Agora keeps only fingerprints of them, so the words below stay in this browser tab until you close it.</p>
       {!s ? (p.can.includes("open_room")
         ? <div><button type="button" className="btn btn-primary" disabled={act.busy} onClick={() => void act.run(async () => { await outsideTesters.openRoom(p.id); reload(); })}>{act.busy ? "Opening…" : "Open the room"}</button></div>
         : <p>{p.target_ready ? "You cannot open the room now." : "The owner has not added the system yet."}</p>) : (

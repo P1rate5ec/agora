@@ -427,14 +427,14 @@ def test_without_escrow_only_unpaid_studies(w, db, monkeypatch):
     assert w.get(w.lab, f"/studies/{sid}")["state"] == "opened"
 
 
-def test_seal_module_off_is_an_honest_refusal(w, monkeypatch):
+def test_without_the_seal_module_the_feature_is_off(w, monkeypatch):
     from agora.core import release
 
     sid = w.new()
     monkeypatch.setenv("AGORA_FEATURE_SEAL", "off")
     release.reload()
     r = w.c.post(f"{B}/studies/{sid}/prediction", json={"payload_b64": b64(SECRET)}, headers=auth(w.team))
-    assert r.status_code == 403 and r.json()["detail"]["code"] == "feature_unavailable"
+    assert r.status_code == 404 and not release.is_running("blindvalidation")  # the manifest: requires seal
     assert w.row(sid).state == "draft"
 
 

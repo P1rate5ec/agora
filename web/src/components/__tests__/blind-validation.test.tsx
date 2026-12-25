@@ -78,6 +78,30 @@ describe("Blind Validation", () => {
     expect(unpackB64(result.mock.calls[0]![1]).text).toBe("Mean weight fell by 24%");
     expect(await screen.findByText("What was predicted and what was found")).toBeInTheDocument();
   });
+  it("after signing a paid study the link to the payment page stays on screen", async () => {
+    const base = await blindValidation.get("bv_2");
+    vi.spyOn(blindValidation, "get").mockResolvedValue({ ...base, id: "bv_p", state: "protocol_agreed", price_minor: 5000, deal_id: "d1", waiting_on: "team", actions: ["fund", "cancel"] });
+    vi.spyOn(blindValidation, "fund").mockResolvedValue({ deal_id: "d1", state: "accepted", rail: "card", amount_minor: 5000, currency: "USD", checkout_url: "https://pay.example.org/c" });
+    render(<StudyPage id="bv_p" />);
+    await userEvent.click(await button("Sign and pay into escrow"));
+    await userEvent.click(await button("Sign and pay"));
+    expect(await screen.findByRole("link", { name: "Open the payment page" })).toHaveAttribute("href", "https://pay.example.org/c");
+    expect(screen.queryByRole("button", { name: "Sign and pay into escrow" })).not.toBeInTheDocument();
+  });
+  it("tells the lab of a paid study where to set up its payout account", async () => {
+    const base = await blindValidation.get("bv_1");
+    vi.spyOn(blindValidation, "get").mockResolvedValue({ ...base, state: "protocol_agreed", price_minor: 5000, deal_id: "d1", waiting_on: "team", actions: ["withdraw"] });
+    render(<StudyPage id="bv_1" />);
+    expect(await screen.findByRole("link", { name: "Set it up in the agreement" })).toHaveAttribute("href", "/escrow/d1");
+  });
+  it("a prediction erased with its author's account is not called withheld", async () => {
+    const base = await blindValidation.get("bv_1");
+    vi.spyOn(blindValidation, "get").mockResolvedValue({ ...base, state: "opened", waiting_on: null, actions: [] });
+    vi.spyOn(blindValidation, "opened").mockResolvedValue({ prediction_b64: null, prediction_withheld: false, result_b64: null });
+    render(<StudyPage id="bv_1" />);
+    expect(await screen.findByText("The prediction is no longer available.")).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent(/withheld/);
+  });
   it("tries every key kept on this device, and stops when the server says something else than 'wrong key'", async () => {
     const base = await blindValidation.get("bv_2");
     vi.spyOn(blindValidation, "get").mockResolvedValue({ ...base, id: "bv_x", state: "result_in", custody: "team", waiting_on: "team", actions: ["open_prediction"] });

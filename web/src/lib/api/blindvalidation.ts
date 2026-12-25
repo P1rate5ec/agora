@@ -1,4 +1,5 @@
 // Matches services/agora/modules/blindvalidation/router.py (its README explains the study's states and who sees what).
+import type { FundOut } from "./escrow";
 import { http } from "./http";
 
 export type StudyState = "draft" | "prediction_sealed" | "lab_invited" | "lab_accepted" | "protocol_sealed" | "protocol_agreed"
@@ -58,9 +59,10 @@ export const blindValidation = {
   setDeadline: (id: string, result_deadline: string) => http.post<Study>(at(id, "/deadline"), { result_deadline }),
   sendProtocol: (id: string, payload_b64: string) => http.post<Study>(at(id, "/protocol"), { payload_b64 }),
   protocol: (id: string) => http.get<{ protocol_b64: string }>(at(id, "/protocol")),
-  agreeProtocol: (id: string, protocol_sha256: string) => http.post<Study>(at(id, "/protocol/agree"), { protocol_sha256 }),
+  /** The text and the date the lab read: refused when the team changed either since. */
+  agreeProtocol: (id: string, protocol_sha256: string, result_deadline: string | null) => http.post<Study>(at(id, "/protocol/agree"), { protocol_sha256, result_deadline }),
   requestChanges: (id: string, note: string) => http.post<Study>(at(id, "/protocol/request-changes"), { note }),
-  fund: (id: string) => http.post<unknown>(at(id, "/fund")),
+  fund: (id: string) => http.post<FundOut>(at(id, "/fund")),
   submitResult: (id: string, payload_b64: string, protocol_sha256: string) => http.post<Study>(at(id, "/result"), { payload_b64, protocol_sha256 }),
   openPrediction: (id: string, key_b64: string) => http.post<Study>(at(id, "/open"), { key_b64 }),
   opened: (id: string) => http.get<Opened>(at(id, "/opened")),

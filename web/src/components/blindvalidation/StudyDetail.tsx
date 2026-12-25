@@ -45,6 +45,7 @@ function StudyView({ study: s, onChange, reload, onLeft }: { study: Study; onCha
   const can = (a: Study["actions"][number]) => s.actions.includes(a);
   const when = deadlineLine(s);
   const waiting = !isOver(s) && s.state !== "opened" && s.waiting_on !== s.your_role;
+  const payout = waiting && s.your_role === "lab" && s.state === "protocol_agreed" && !!s.deal_id;
   return (
     <>
       <PageHeader title={s.title} subtitle={[s.your_role === "team" ? "Your study" : `You are the lab for ${s.team_name ?? "this team"}`, s.field].filter(Boolean).join(" · ")}
@@ -64,7 +65,8 @@ function StudyView({ study: s, onChange, reload, onLeft }: { study: Study; onCha
           {s.state === "opened" && !s.published && <PublishBox {...p} />}
           {s.published && <p><Link href={`${HOME}/${encodeURIComponent(s.id)}?view=published`}>See the published record</Link></p>}
           {isEnded(s) && <>{s.ended_note && <p className={css.text}>{s.ended_note}</p>}<p className="muted">Nothing was opened or published.</p></>}
-          {waiting && <p className="muted" style={{ margin: 0 }}>Nothing to do for you now. You get a notification when it is your turn.</p>}
+          {payout && <p>The team can only pay once you have a payout account at the card partner. <Link href={`/escrow/${encodeURIComponent(s.deal_id!)}`}>Set it up in the agreement</Link></p>}
+          {waiting && <p className="muted" style={{ margin: 0 }}>{payout ? "If you have one, there is nothing" : "Nothing"} to do for you now. You get a notification when it is your turn.</p>}
         </NowCard>
         {s.state === "opened" && <OpenedStudy {...p} />}
         <section><h2>Steps</h2><Steps steps={studySteps(s)} label="Steps of this study" /></section>
