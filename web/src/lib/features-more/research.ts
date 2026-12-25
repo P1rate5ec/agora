@@ -1,6 +1,6 @@
 // Research tools, Discover and AI features: Front Desk (owner side), fine-tuning labs, Grant Shelf loans, Unfinished
 // Business, the ledger's agreements, Making Of, Many Hands, Missing Piece, Near-Miss, Co-op Model, data finder,
-// Favor Loops, Field Verdict, Folklore, agents, bots, assists and the anomaly drawer.
+// Field Verdict, Folklore, agents, bots, assists and the anomaly drawer.
 import type { Extension } from "./index";
 import { act, area, button, check, choice, date, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
 
@@ -260,18 +260,6 @@ export const RESEARCH: Record<string, Extension> = {
       act("Answer a request", "Decide", "/datafinder/requests/{request_id}/decide", [idInPath("request_id", "Request id"), check("reveal", "Reveal my group to the asker")]),
       act("Turn a request into an escrow deal", "Create deal", "/datafinder/requests/{request_id}/deal", [idInPath("request_id", "Request id"), req(text("title", "Title")), req(num("amount_minor", "Amount (cents)", { initial: "10000" })), choice("currency", "Currency", ["USD", "EUR", "GBP"])], { show: true }),
     ],
-  },
-  "favor-loops": {
-    patch: {
-      "My offers and asks": { actions: [button("Remove", "/favorloops/items/{id}", { method: "DELETE", danger: true })] },
-      "My loops": {
-        actions: [button("Join this loop", "/favorloops/loops/{id}/respond", { body: { accept: true } }), button("Pass", "/favorloops/loops/{id}/respond", { body: { accept: false } })],
-        detail: [
-          view("Loop", "/favorloops/loops/{pid}"),
-          act("Confirm a favour", "Confirm", "/favorloops/legs/{leg_id}/confirm", [idInPath("leg_id", "Leg id"), choice("status", "What happened", ["done", "failed"], { required: true }), text("note", "What the help was and what it unblocked", { hint: "Needed when you confirm: it becomes an assist on their profile." })]),
-        ],
-      },
-    },
   },
   "field-verdict": {
     patch: { "My questions": { actions: [button("Retire", "/fieldverdict/questions/{id}/retire", { danger: true })] } },
