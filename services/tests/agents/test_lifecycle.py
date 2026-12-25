@@ -90,6 +90,7 @@ def test_retention(client, db, make_user, chat, fake_llm):
     assert db.query(Brief).count() == 1 and db.query(Approval).filter_by(status="pending").count() == 1
     out = agents_api.purge_expired(db, now=utcnow() + timedelta(days=8))
     assert out["approvals_expired"] == 1 and db.query(RateHit).count() == 0
+    db.commit()
     client.post(f"/v1/agents/approvals/{db.query(Approval).one().id}/approve", headers=auth(a))
     db.add(Approval(owner_id=a.id, action="post", status="approved", decided_at=utcnow(), payload={"text": "T", "group_id": "g"}))
     db.flush()
