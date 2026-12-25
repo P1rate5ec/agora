@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../api/group_admin.dart' show PersonRow;
-import '../../api/json_http.dart' show AgoraApiException;
+import '../../api/json_http.dart' show AgoraApiException, Json;
 import '../../screens/profile.dart';
 import '../../services.dart';
 import '../../widgets/loader.dart';
@@ -34,23 +34,35 @@ class _ShareEntryScreenState extends State<ShareEntryScreen> with VaultAction {
   bool _ack = false;
   int _for = 72;
 
+  /// Locked once and sent again unchanged after a lost answer: Agora then knows it for the same share.
+  (String, Json)? _sent;
+
   /// Raised to load the recipient's key again.
   int _round = 0;
 
   Future<void> _share(PersonRow to, RecipientKey key, Future<void> Function() reload) => act(() async {
     final vault = AgoraScope.of(context).features.vault;
     final VaultShare s;
+    final what = '${to.userId}|${key.publicKey}|$_for';
     try {
       // Locked to exactly the key whose safety number is shown above; the server refuses if it changed meanwhile.
+      final sent = _sent?.$1 == what ? _sent!.$2 : await wrapKey(widget.row.key!, key.publicKey);
+      _sent = (what, sent);
       s = await vault.share(widget.row.entry.id, recipientId: to.userId,
-        wrappedKey: await wrapKey(widget.row.key!, key.publicKey), hours: _for,
+        wrappedKey: sent, hours: _for,
         recipientFingerprint: key.fingerprint, acknowledgeKeyChange: key.needsAck && _ack);
-    } on AgoraApiException catch (e) {
-      if (e.statusCode != 409) rethrow;
+    } on Object catch (e) {
+      if (outcomeUnknown(e)) {
+        await reload();
+        throw VaultProblem('Agora did not answer, so ${to.displayName} may have it already. Look at the list below, or share '
+          'again: that does it only once.');
+      }
+      if (e is! AgoraApiException || e.statusCode != 409) rethrow;
       if (mounted) setState(() { _round++; _key = null; _ack = false; });
       throw VaultProblem("${to.displayName}'s vault key just changed, so nothing was shared. "
         'Compare the safety number with them, then share again.');
     }
+    _sent = null;
     await reload();
     return '${to.displayName} can open it until ${whenText(s.expiresAt)}. They were told that something was shared, not what.';
   });

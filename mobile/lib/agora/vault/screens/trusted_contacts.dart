@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../api/group_admin.dart' show PersonRow;
 import '../../api/json_http.dart' show AgoraApiException;
+import '../../features/vault_key_change.dart';
 import '../../services.dart';
 import '../../widgets/loader.dart';
 import '../../widgets/parts.dart';
@@ -59,8 +60,11 @@ class _TrustedContactsScreenState extends State<TrustedContactsScreen> with Vaul
     final owner = (await s.agora.me()).userId;
     final pieces = [for (final e in await makeShareEnvelopes(key, owner, _threshold, keys))
       {...e, 'acknowledge_key_change': _acks.contains(e['contact_id']) && _keys[e['contact_id']]!.needsAck}];
+    if (!mounted) return null;
     try {
-      await vault.putRecoveryContacts(_threshold, pieces);
+      if (!await withFreshSignIn(context, contactsReauthText, () => vault.putRecoveryContacts(_threshold, pieces))) {
+        throw const VaultProblem('You were not signed in again, so nothing was changed.');
+      }
     } on AgoraApiException catch (e) {
       if (e.statusCode != 409) rethrow;
       if (mounted) setState(() { _round++; _keys.clear(); _acks.clear(); });
@@ -113,10 +117,10 @@ class _TrustedContactsScreenState extends State<TrustedContactsScreen> with Vaul
               decoration: const InputDecoration(labelText: 'How many must approve'),
               items: [for (var i = 2; i <= n; i++) DropdownMenuItem(value: i, child: Text('$i of $n'))],
               onChanged: (v) => _needed = v)),
-            Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: TextField(controller: _typed, minLines: 2, maxLines: 4,
+            Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 8), child: VaultCover(child: TextField(controller: _typed, minLines: 2, maxLines: 4,
               autocorrect: false, enableSuggestions: false, textCapitalization: TextCapitalization.characters,
               decoration: const InputDecoration(labelText: 'Your recovery key', helperMaxLines: 3,
-                helperText: 'It is split on this phone and never sent to Agora.'))),
+                helperText: 'It is split on this phone and never sent to Agora.')))),
           ],
           ...feedback,
           VaultButton('Save trusted contacts', busy: busy, working: 'Saving…',

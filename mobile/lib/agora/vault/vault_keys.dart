@@ -43,31 +43,35 @@ class VaultKeyState {
 }
 
 /// What this phone keeps for one member: the current seed, seeds of earlier keys (entries locked to them stay
-/// openable) and the temporary key of a recovery request. Stored as the plain seed while there is nothing else, so
+/// openable), the temporary key of a recovery request, and the one for the next request, kept before that is sent. Stored as the plain seed while there is nothing else, so
 /// the value older app versions wrote stays valid; otherwise as JSON. One value, so sign-out, shared-phone and
 /// "remove my vault key" rules (auth/device_wipe.dart) cover all of it.
 class _Ring {
-  _Ring({this.seed, this.old = const [], this.temp});
+  _Ring({this.seed, this.old = const [], this.temp, this.next});
 
   factory _Ring.parse(String? stored) {
     if (stored == null) return _Ring();
     if (!stored.startsWith('{')) return _Ring(seed: stored);
     final j = obj(jsonDecode(stored));
-    return _Ring(seed: strOrNull(j['seed']), old: strList(j['old']), temp: strOrNull(j['temp']));
+    return _Ring(seed: strOrNull(j['seed']), old: strList(j['old']), temp: strOrNull(j['temp']),
+      next: strOrNull(j['next']));
   }
 
   final String? seed;
   final List<String> old;
   final String? temp;
+  final String? next;
 
-  /// With [next] as the current seed; the one before it becomes an earlier key.
-  _Ring withSeed(String next) => _Ring(seed: next, temp: temp,
-    old: [for (final s in {?seed, ...old}) if (s != next) s]);
+  /// With [s] as the current seed; the one before it becomes an earlier key.
+  _Ring withSeed(String s) => _Ring(seed: s, temp: temp, next: next,
+    old: [for (final o in {?seed, ...old}) if (o != s) o]);
 
-  _Ring withTemp(String? next) => _Ring(seed: seed, old: old, temp: next);
+  _Ring withOld(List<String> old) => _Ring(seed: seed, old: old, temp: temp, next: next);
 
-  String? encode() => old.isEmpty && temp == null ? seed
-    : jsonEncode({'v': 1, 'seed': ?seed, 'old': old, 'temp': ?temp});
+  _Ring withRequest({String? temp, String? next}) => _Ring(seed: seed, old: old, temp: temp, next: next);
+
+  String? encode() => old.isEmpty && temp == null && next == null ? seed
+    : jsonEncode({'v': 1, 'seed': ?seed, 'old': old, 'temp': ?temp, 'next': ?next});
 }
 
 /// Loads or creates this device's vault identity. The private seed is kept
@@ -168,7 +172,7 @@ class VaultKeys {
   Future<void> keepEarlier(VaultIdentity id) async {
     final ring = await _ring();
     final seed = b64(id.seed);
-    if (ring.seed != seed) await _save(_Ring(seed: ring.seed, temp: ring.temp, old: [seed, for (final s in ring.old) if (s != seed) s]));
+    if (ring.seed != seed) await _save(ring.withOld([seed, for (final s in ring.old) if (s != seed) s]));
   }
 
   /// Earlier keys of this member still on this phone.
@@ -178,15 +182,32 @@ class VaultKeys {
   /// Removes this phone's keys. The key registered with the account is untouched.
   Future<void> forget() async => _save(_Ring());
 
-  /// The temporary key of a recovery request started on this phone, or null.
-  Future<VaultIdentity?> recoveryKey() async {
-    final seed = (await _ring()).temp;
-    return seed == null ? null : VaultIdentity.fromSeed(unb64(seed));
+  /// The temporary key for the next recovery request, kept here BEFORE it is sent: if the answer gets lost, the request
+  /// can still be finished here. It stands beside the key of an earlier request, which stays until a request with this
+  /// one is seen ([recoveryKey]).
+  Future<VaultIdentity> nextRecoveryKey() async {
+    final ring = await _ring();
+    if (ring.next case final String kept) return VaultIdentity.fromSeed(unb64(kept));
+    final id = await VaultIdentity.generate();
+    await _save(ring.withRequest(temp: ring.temp, next: b64(id.seed)));
+    return id;
   }
 
-  /// Keeps [id] for the request (it takes at least a day), or forgets it with null.
+  /// The temporary key of the recovery request with this [publicKey], or null when it was not started on this phone.
+  Future<VaultIdentity?> recoveryKey(String publicKey) async {
+    final ring = await _ring();
+    for (final seed in {?ring.temp, ?ring.next}) {
+      final id = await VaultIdentity.fromSeed(unb64(seed));
+      if (id.publicKeyB64 != publicKey) continue;
+      if (seed == ring.next) await _save(ring.withRequest(temp: seed)); // that request exists: it replaces the earlier one
+      return id;
+    }
+    return null;
+  }
+
+  /// Keeps [id] for the request (it takes at least a day), or forgets every such key with null.
   Future<void> saveRecoveryKey(VaultIdentity? id) async =>
-    _save((await _ring()).withTemp(id == null ? null : b64(id.seed)));
+    _save((await _ring()).withRequest(temp: id == null ? null : b64(id.seed)));
 
   /// This phone's key fingerprint, or null before a key exists here.
   Future<String?> localFingerprint() async {
