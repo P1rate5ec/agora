@@ -238,7 +238,7 @@ def test_the_second_step_says_what_to_do_without_it(kc):
     b = kc.sign_in(m)
     assert contact in b.page and "A recovery code works" in b.text, b.text
     b.choose("Recovery code")
-    assert b.where == "recovery" and contact in b.page, b.text
+    assert b.where == "recovery" and contact in b.page and "in order" in b.text, b.text
     assert contact in kc.sign_in(kc.member(role="admin")).page  # staff without a factor: the page the sign-in ends on
     assert "contact" not in kc.open().page
 

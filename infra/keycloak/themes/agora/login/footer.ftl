@@ -3,7 +3,9 @@
 <#macro content>
 <#if ["login-otp", "webauthn-authenticate", "login-recovery-authn-code-input", "select-authenticator", "error"]?seq_contains(pageId!"")>
 <div id="agora-help">
-  <#if (pageId!"") != "error" && (pageId!"") != "login-recovery-authn-code-input">
+  <#if (pageId!"") == "login-recovery-authn-code-input">
+  <p>${msg("agoraHelpNumber")}</p>
+  <#elseif (pageId!"") != "error">
   <p><#if auth?has_content && auth.showTryAnotherWayLink()>${msg("agoraHelpOtherWay")}<#else>${msg("agoraHelpCodes")}</#if></p>
   </#if>
   <p>${msg("agoraHelpLost")} <a href="${properties.contactUrl}">${msg("agoraHelpContact")}</a></p>
