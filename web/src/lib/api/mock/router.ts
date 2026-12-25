@@ -18,6 +18,7 @@ import { ifwevanishMock, resetIfwevanish } from "./ifwevanish";
 import { staffauditMock } from "./staffaudit";
 import { resetStaffops, staffopsMock } from "./staffops";
 import { resetStaffqueues, staffqueuesMock } from "./staffqueues";
+import { resetWorkspaces, workspacesMock } from "./workspaces";
 import { FEED_RECONNECT_DETAIL, feedReconnectGate, feedlinkMock, resetFeedlink } from "./feedlink";
 import { feedSocialMock, mockCompose, resetFeedSocial } from "./feedsocial";
 import { businessMock, resetBusiness } from "./business";
@@ -81,6 +82,7 @@ export function resetMock(): void {
   resetRulebooks();
   resetStaffops();
   resetStaffqueues();
+  resetWorkspaces();
   resetFeedlink();
   resetBusiness();
   resetManyhands();
@@ -452,6 +454,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
   for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, neutralgroundMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
+  for (const special of [launchMock, staffopsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock, workspacesMock]) {
     const r = special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

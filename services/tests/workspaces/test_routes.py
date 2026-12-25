@@ -1,6 +1,6 @@
 from agora.core.groups import add_member
 from agora.core.models import User
-from agora.modules.workspaces import api, service
+from agora.modules.workspaces import api, governed, service
 from tests.conftest import auth
 
 from .conftest import create_body
@@ -84,7 +84,7 @@ class FakeGov:
 def test_rules_and_end_by_vote(client, team, pay, vps, db, monkeypatch):
     gov = FakeGov()
     service.register_governance_actions(gov)
-    monkeypatch.setattr(service, "_governance", lambda: gov)
+    monkeypatch.setattr(governed, "governance", lambda: gov)
     pay.fund(team["group"].id, 5000)
     ws = _create(client, team).json()
     r = client.put(f"/v1/workspaces/{ws['id']}/upload-rules", json={"rules": ["strip_metadata", "malware_scan"]},
@@ -111,7 +111,9 @@ def test_end_with_admin_confirmation(client, team, pay, vps):
     assert client.post(base, headers=auth(team["admin"])).json()["status"] == "awaiting_confirmation"
     assert client.post(base + "/confirm", json={"confirm": "nope"}, headers=auth(team["admin"])).status_code == 400
     r = client.post(base + "/confirm", json={"confirm": "Lab Group"}, headers=auth(team["admin"]))
-    assert r.json()["state"] == "ended"
+    assert r.json()["state"] == "ending"
+    after = client.get(f"/v1/workspaces/{ws['id']}", headers=auth(team["admin"])).json()
+    assert after["state"] == "ended" and not vps.instances
 
 
 def test_export_shamir_shares_and_user_export(client, team, pay, vps, db):

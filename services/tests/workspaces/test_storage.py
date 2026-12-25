@@ -5,6 +5,7 @@ from __future__ import annotations
 import httpx
 import pytest
 
+from agora.core import sideeffects
 from agora.core.events import publish
 from agora.core.groups import create_group
 from agora.modules.workspaces import storage as st
@@ -172,4 +173,5 @@ def test_ended_workspace_storage_is_wiped(db, make_user, mem):
     publish(db, "workspaces.state_changed", {"workspace_id": ws.id, "group_id": g.id, "from": "active", "to": "paused"})
     assert mem.list(ws.id) != []
     publish(db, "workspaces.state_changed", {"workspace_id": ws.id, "group_id": g.id, "from": "active", "to": "ended"})
+    sideeffects.drain(db)
     assert mem.list(ws.id) == []
