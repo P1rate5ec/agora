@@ -10,10 +10,9 @@ import asyncio
 from fastapi import HTTPException
 
 from agora.core import llm as core_llm
-from agora.core.llm_anthropic import LLMError as _ProviderError
 
-# The typed error lives in agora.core.llm once that module has it; until then the provider client's own class.
-LLMError: type[RuntimeError] = getattr(core_llm, "LLMError", _ProviderError)
+# The core's typed error (every provider error derives from it); its plain base class where the core has none.
+LLMError: type[RuntimeError] = getattr(core_llm, "LLMError", RuntimeError)
 
 MESSAGES = {
     "timeout": "The AI took too long to answer. Please try again in a minute.",
