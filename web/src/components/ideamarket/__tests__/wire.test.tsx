@@ -52,10 +52,10 @@ describe("idea market rendering", () => {
     expect(screen.getByLabelText("Share, in %")).toHaveValue("5");
     expect(screen.getByLabelText("For how many years")).toHaveValue("5");
     expect(screen.getByText(/not legal advice/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Seal and post" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Seal and keep private" })).toBeEnabled();
   });
   it("legal notice text", () => {
     render(<LegalNotice />);
-    expect(screen.getByRole("note")).toHaveTextContent("Ideas alone are not legally protectable. This is not legal advice.");
+    expect(screen.getByRole("note")).toHaveTextContent("Ideas alone are generally not legally protectable. This is not legal advice.");
   });
 });

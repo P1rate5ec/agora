@@ -11,6 +11,7 @@ import { ipregistry, titles } from "@/lib/api/ipregistry";
 import { resetMock } from "@/lib/api/mock/router";
 import { textSha256 } from "@/lib/evidence/proof";
 import { axeViolations } from "@/test/axe";
+import { ChangeCard } from "../Changes";
 import { shareProblem, termsProblem, emptyTerms } from "../fields";
 
 const push = vi.fn();
@@ -160,5 +161,41 @@ describe("IP registry", () => {
     render(<TitleCertificate />);
     expect(await screen.findByRole("heading", { name: "Bloom timing model" })).toBeInTheDocument();
     expect(screen.getByText(/does not settle who owns/)).toBeInTheDocument();
+  });
+
+  it("asks again when the words on a public record change, and not for a private one", async () => {
+    id = "ip_cores";
+    const user = userEvent.setup();
+    const edit = vi.spyOn(ipregistry, "edit");
+    render(<RecordPage />);
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).queryByRole("checkbox", { name: /I have read this/ })).toBeNull();
+    await user.type(within(sheet).getByLabelText("Description"), " The probe is made of glass.");
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    expect(await within(sheet).findByRole("alert")).toHaveTextContent(/tick the box/);
+    expect(edit).not.toHaveBeenCalled();
+    await user.click(within(sheet).getByRole("checkbox", { name: /I have read this/ }));
+    await user.click(within(sheet).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(edit.mock.calls[0]![1]).toMatchObject({ acknowledge_disclosure: true }));
+    await expect(ipregistry.edit("ip_cores", { title: "Other words" })).rejects.toMatchObject({ status: 409 });
+    await expect(ipregistry.edit("ip_idea", { title: "Other words" })).resolves.toMatchObject({ title: "Other words" });
+  });
+
+  it("agreeing to show a title to everyone needs the box, and own terms on a public title too", async () => {
+    const user = userEvent.setup();
+    const agree = vi.spyOn(titles, "agree").mockResolvedValue({} as never);
+    const done = vi.fn();
+    render(<ChangeCard meId="u_ada" onDone={done} c={{ id: "ch_9", title_id: "ti_model", kind: "public", proposed_by: "u_lin", status: "open", payload: {}, needed: ["u_ada", "u_lin"], agreed: ["u_lin"], created_at: "2026-01-02T00:00:00Z", my_answer_needed: true, people: { u_lin: "Lin" } }} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Agree" })).toBeEnabled());
+    await user.click(screen.getByRole("button", { name: "Agree" }));
+    expect(screen.getByRole("note")).toHaveTextContent(/chance of a patent/);
+    expect(screen.getByRole("button", { name: "Agree to make it public" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: /I have read this/ }));
+    await user.click(screen.getByRole("button", { name: "Agree to make it public" }));
+    await waitFor(() => expect(agree).toHaveBeenCalledWith("ch_9", true));
+    expect(done).toHaveBeenCalled();
+    await expect(titles.setTerms("ti_cores", { licence_key: "custom", custom_text: "Ask me first." })).rejects.toMatchObject({ status: 409 });
+    await expect(titles.setTerms("ti_cores", { licence_key: "custom", custom_text: "Ask me first.", acknowledge_disclosure: true })).resolves.toMatchObject({ change: null });
   });
 });

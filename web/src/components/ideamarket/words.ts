@@ -3,7 +3,7 @@ import { formatDay } from "@/lib/format";
 import type { StepState } from "@/components/deals/parts";
 import type { IdeaMatch } from "@/lib/api/ideamarket";
 
-export const IDEA_STATUS: Record<string, string> = { sealed: "Open", matched: "Has a builder", withdrawn: "Withdrawn" };
+export const IDEA_STATUS: Record<string, string> = { private: "Private", sealed: "Open", matched: "Has a builder", withdrawn: "Withdrawn" };
 export function matchStatus(m: IdeaMatch): string {
   const owner = m.role === "owner";
   switch (m.status) {

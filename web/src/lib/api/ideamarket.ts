@@ -13,16 +13,23 @@ export interface PriorArtSimilar { title: string; source: string; score: number 
 export interface PriorArt { novelty: number; similar: PriorArtSimilar[]; basis?: string; checked_at?: string }
 export interface Idea {
   id: string; title: string; teaser: string; fields: string[]; scores?: IdeaScores | null; prior_art?: PriorArt | null;
-  status: string; terms?: IdeaTerms | null; owner_id?: string; seal_id?: string | null; sha256?: string; version?: number; created_at?: string | null;
+  /** private: only the originator knows of it. sealed: on the market. */
+  status: "private" | "sealed" | "matched" | "withdrawn" | string;
+  terms?: IdeaTerms | null; owner_id?: string; seal_id?: string | null; sha256?: string | null; version?: number; created_at?: string | null;
 }
 export interface MyScore { novelty: number; specificity: number; feasibility: number; note: string; current: boolean; updated_at: string | null }
 /** GET /ideas/{id} (and POST /ideas): the card plus the gated full text. */
 export interface IdeaDetailWire extends Idea {
-  full_text: string | null; full_text_visible: boolean; notice?: string; matching_enabled?: boolean; mine?: boolean;
+  full_text: string | null; full_text_visible: boolean; notice?: string;
+  /** For those who may read the text: with it the sealed fingerprint can be checked. */
+  secret_code?: string | null;
+  public_warning?: string; matching_enabled?: boolean; mine?: boolean;
   my_score?: MyScore | null; can_score?: boolean; score_block?: string | null;
 }
-export interface IdeaIn { title: string; teaser: string; full_text: string; fields: string[]; terms?: IdeaTerms; confirm_public_overlap?: boolean }
-export type IdeaPatch = Partial<Omit<IdeaIn, "full_text">>;
+export interface IdeaIn { title: string; teaser: string; full_text: string; fields: string[]; terms?: IdeaTerms; confirm_public_overlap?: boolean;
+  /** Left out: private. Going public needs `acknowledge_disclosure`, 409 without it. */
+  publish?: boolean; acknowledge_disclosure?: boolean }
+export type IdeaPatch = Partial<Omit<IdeaIn, "full_text" | "publish">>;
 export interface PriorArtResult extends Partial<PriorArt> { id: string; notice?: string }
 export interface ScoreIn { novelty: number; specificity: number; feasibility: number; note?: string }
 export type MatchStatus = "invited" | "proposed" | "accepted" | "signed" | "declined" | "withdrawn" | "expired";
@@ -38,6 +45,8 @@ export interface Suggested { user_id: string; why: string }
 const e = encodeURIComponent;
 const I = "/ideamarket/ideas";
 const M = "/ideamarket/matches";
+/** The server's words (services/agora/modules/ideamarket/terms.py), for the form of a new idea. */
+export const PUBLIC_WARNING = "Everyone on Agora can read the title, teaser, fields and offered terms. Making something about an invention public can end the chance of a patent on it, in many countries at once and for good; taking it down later does not undo that. If a patent is possible, talk to a patent attorney or your institution first. This is a general note, not legal advice. Confirm that you have read it to go on.";
 export const DEFAULT_TERMS: IdeaTerms = { revenue_share_pct: 5, years: 5 };
 export const TERM_LIMITS = { pct: 25, years: 20, amountMinor: 1_000_000, currencies: ["USD", "EUR", "GBP"] } as const;
 
@@ -49,7 +58,9 @@ export const ideaMarket = {
   create: (b: IdeaIn) => http.post<IdeaDetailWire>(I, b),
   edit: (id: string, b: IdeaPatch) => http.patch<IdeaDetailWire>(`${I}/${e(id)}`, b),
   withdraw: (id: string) => http.post<Idea>(`${I}/${e(id)}/withdraw`),
-  reopen: (id: string) => http.post<Idea>(`${I}/${e(id)}/reopen`),
+  publish: (id: string, acknowledge_disclosure: boolean) => http.post<Idea>(`${I}/${e(id)}/publish`, { acknowledge_disclosure }),
+  /** After a withdrawal this makes it public again and needs the acknowledgement; after a match it does not. */
+  reopen: (id: string, acknowledge_disclosure = false) => http.post<Idea>(`${I}/${e(id)}/reopen`, { acknowledge_disclosure }),
   report: (id: string, reason: string, details: string) => http.post<{ report_id: string }>(`${I}/${e(id)}/report`, { reason, details }),
   /** Does the public part repeat words of the sealed text? `copied` is the first passage, or null. */
   leakCheck: (publicText: string, full_text: string) => http.post<{ copied: string | null }>("/ideamarket/leak-check", { public: publicText, full_text }),

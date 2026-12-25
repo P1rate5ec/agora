@@ -1,6 +1,6 @@
 /** In-memory mock of the Idea Market routes (shapes match the backend). The other side of a match answers and signs by
  * itself a moment after you do, so originator, scorer and builder can all be walked with one member. */
-import type { Idea, IdeaMatch, IdeaTerms, MyScore } from "../ideamarket";
+import { PUBLIC_WARNING, type Idea, type IdeaMatch, type IdeaTerms, type MyScore } from "../ideamarket";
 
 type Res = { hit: boolean; out?: unknown; status?: number; error?: string };
 type Obj = Record<string, unknown>;
@@ -19,7 +19,7 @@ const iso = (ms: number) => new Date(ms).toISOString();
 function agreementOf(i: I, t: IdeaTerms): string {
   const cur = t.currency ?? "USD";
   const amt = (m: number) => `${(m / 100).toLocaleString("en-US", { minimumFractionDigits: 2 })} ${cur}`;
-  return ["AGORA IDEA AGREEMENT (template v2, not lawyer-reviewed)", `Idea: "${i.title}" (SHA-256 ${i.sha256}, seal ${i.seal_id}).`,
+  return ["AGORA IDEA AGREEMENT (template v2, not lawyer-reviewed)", `Idea: "${i.title}" (sealed fingerprint ${i.sha256}, seal ${i.seal_id}).`,
     "1. The originator reveals the full idea to the builder after both have signed.",
     "2. The builder uses the idea only to build the product or work discussed, and keeps it confidential.",
     t.revenue_share_pct ? `3. Revenue share: ${t.revenue_share_pct}% of net revenue from that product or work for ${t.years} years from first revenue, ${t.cap_minor ? `capped at ${amt(t.cap_minor)} in total` : "no cap"}.` : "3. Revenue share: none.",
@@ -72,6 +72,7 @@ function scores(i: I) {
 }
 const card = (i: I) => { const { full: _f, given: _g, ...rest } = i; return { ...rest, scores: scores(i) }; };
 const scoreOut = (i: I, s: I["given"][string]): MyScore => ({ novelty: s.novelty, specificity: s.specificity, feasibility: s.feasibility, note: s.note, current: s.version === i.version, updated_at: s.updated_at });
+const hidden = (i: I) => i.status === "withdrawn" || i.status === "private";
 const live = (m: M) => ["invited", "proposed", "accepted", "signed"].includes(m.status);
 
 function detail(i: I, me: string) {
@@ -80,7 +81,7 @@ function detail(i: I, me: string) {
   const open = mine || m?.status === "signed";
   if (!mine && open && m) m.read += 1;
   const why = m && m.status !== "invited" ? "you are a builder on this idea, so you cannot also score it" : null;
-  return { ...card(i), full_text: open ? i.full : null, full_text_visible: open, notice: NOTICE, matching_enabled: true, mine,
+  return { ...card(i), full_text: open ? i.full : null, full_text_visible: open, secret_code: open ? fakeSha(`code of ${i.id}`) : null, public_warning: PUBLIC_WARNING, notice: NOTICE, matching_enabled: true, mine,
     ...(mine ? {} : { my_score: i.given[me] ? scoreOut(i, i.given[me]) : null, can_score: !why, score_block: why }) };
 }
 const DEALS: Record<string, string> = {};
@@ -112,7 +113,7 @@ export function ideaMarketMock(method: string, path: string, body: unknown, me: 
   if (path === "/ideamarket/scores/mine") return ok({ items: s.ideas.filter((i) => i.given[me]).map((i) => ({ idea: card(i), score: scoreOut(i, i.given[me]!) })) });
   if (path === "/ideamarket/ideas" && method === "GET") {
     const find = String(query.q ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-    let rows = s.ideas.filter((i) => (query.mine ? i.owner_id === me : i.status !== "withdrawn"));
+    let rows = s.ideas.filter((i) => (query.mine ? i.owner_id === me : !hidden(i)));
     if (query.for_me) rows = rows.filter((i) => i.owner_id !== me && i.fields.some((f) => ["Ecology", "Oceanography"].includes(f)));
     if (query.field) rows = rows.filter((i) => i.fields.some((f) => f.toLowerCase() === String(query.field).toLowerCase()));
     rows = rows.filter((i) => find.every((w) => `${i.title} ${i.teaser}`.toLowerCase().includes(w)));
@@ -120,8 +121,10 @@ export function ideaMarketMock(method: string, path: string, body: unknown, me: 
     return ok({ items: rows.map(card), next_cursor: null, notice: NOTICE, matching_enabled: true });
   }
   if (path === "/ideamarket/ideas" && method === "POST") {
+    if (b.publish && b.acknowledge_disclosure !== true) return err(409, PUBLIC_WARNING);
     const terms = (b.terms ?? {}) as Partial<IdeaTerms>;
     const i = newIdea(`idea_${++s.n}`, me, String(b.title), String(b.teaser), String(b.full_text), (b.fields as string[]) ?? [], terms, Date.now());
+    if (!b.publish) i.status = "private";
     s.ideas.unshift(i);
     return ok(detail(i, me));
   }
@@ -165,10 +168,10 @@ export function ideaMarketMock(method: string, path: string, body: unknown, me: 
     }
     return ok(out(m, me));
   }
-  r = /^\/ideamarket\/ideas\/([^/]+)(?:\/(withdraw|reopen|report|prior-art|scores|builders|invite|interest))?$/.exec(path);
+  r = /^\/ideamarket\/ideas\/([^/]+)(?:\/(withdraw|publish|reopen|report|prior-art|scores|builders|invite|interest))?$/.exec(path);
   const i = r ? s.ideas.find((x) => x.id === r![1]) : undefined;
   if (!r) return { hit: false };
-  if (!i || (i.status === "withdrawn" && i.owner_id !== me && !s.matches.some((m) => m.idea_id === i.id && m.builder_id === me && m.status === "signed"))) return err(404, "idea not found");
+  if (!i || (hidden(i) && i.owner_id !== me && !s.matches.some((m) => m.idea_id === i.id && m.builder_id === me && m.status === "signed"))) return err(404, "idea not found");
   const mine = i.owner_id === me;
   if (!r[2] && method === "GET") return ok(detail(i, me));
   if (r[2] === "scores" && !mine) {
@@ -191,12 +194,19 @@ export function ideaMarketMock(method: string, path: string, body: unknown, me: 
   switch (r[2]) {
     case undefined: {
       const next = { title: b.title ?? i.title, teaser: b.teaser ?? i.teaser, fields: b.fields ?? i.fields };
-      if (JSON.stringify(next) !== JSON.stringify({ title: i.title, teaser: i.teaser, fields: i.fields })) { i.version += 1; i.prior_art = null; }
+      const reworded = JSON.stringify(next) !== JSON.stringify({ title: i.title, teaser: i.teaser, fields: i.fields });
+      const noted = !!b.terms && ((b.terms as IdeaTerms).note ?? "") !== (i.terms.note ?? "");
+      if (i.status === "withdrawn") return err(409, "open the idea again before you change it");
+      if (i.status !== "private" && (reworded || noted) && b.acknowledge_disclosure !== true) return err(409, PUBLIC_WARNING);
+      if (reworded) { i.version += 1; i.prior_art = null; }
       Object.assign(i, next, b.terms ? { terms: { ...TERMS, ...(b.terms as IdeaTerms) } } : {});
       return ok(detail(i, me));
     }
     case "withdraw": i.status = "withdrawn"; for (const m of s.matches) if (m.idea_id === i.id && live(m) && m.status !== "signed") m.status = "expired"; return ok(card(i));
-    case "reopen": i.status = "sealed"; return ok(card(i));
+    case "publish": case "reopen":
+      if (r[2] === "publish" && !hidden(i)) return err(409, "the idea is already public");
+      if (hidden(i) && b.acknowledge_disclosure !== true) return err(409, PUBLIC_WARNING);
+      i.status = "sealed"; return ok(card(i));
     case "scores": return ok({ items: Object.values(i.given).map((x) => scoreOut(i, x)) });
     case "builders": return ok({ items: [{ user_id: "u_kwame", why: "Works on: Python, Extreme events" }, { user_id: "u_sofia", why: "Works on: Microscopy" }].filter((p) => !s.matches.some((m) => m.idea_id === i.id && m.builder_id === p.user_id)) });
     case "invite": { const m = newMatch(`match_${++s.n}`, i, String(b.user_id), "invited", ""); s.matches.unshift(m); return ok(out(m, me)); }

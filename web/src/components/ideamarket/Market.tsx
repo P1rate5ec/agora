@@ -33,7 +33,7 @@ function Browse() {
       {state.data?.matching_enabled === false && <p className="notice" role="status">You can post, read and score ideas. Matching with builders is not open yet.</p>}
       <Async state={state} empty={(d) => d.items.length === 0} emptyState={q || who
         ? <EmptyState glyph="search" title="Nothing matches" text={who ? "Ideas show here when they share a field with your profile." : "Try other words."} actions={[{ label: "Show all ideas", onClick: () => { setTyped(""); setQ(""); setWho(""); } }]} />
-        : <EmptyState glyph="market" title="No ideas yet" text="Post the first one. The full text stays sealed; others see a title and a teaser." actions={[{ label: "Post an idea", href: "/idea-market/new" }]} />}>
+        : <EmptyState glyph="market" title="No ideas yet" text="Seal the first one. It stays private until you post it, and then others see a title and a teaser." actions={[{ label: "New idea", href: "/idea-market/new" }]} />}>
         {(d) => <ul className="deal-list" aria-label="Ideas">{d.items.map((i: Idea) => <li key={i.id}><IdeaCard i={i} /></li>)}</ul>}
       </Async>
       <Problem error={a.error} />
@@ -49,7 +49,7 @@ function Mine() {
   const state = useApi(() => ideaMarket.list({ mine: true }), []);
   return (
     <Async state={state} empty={(d) => d.items.length === 0}
-      emptyState={<EmptyState glyph="imagine" title="You have not posted an idea" text="Seal it first, then let people in the field score the teaser and find someone who can build it." actions={[{ label: "Post an idea", href: "/idea-market/new" }]} />}>
+      emptyState={<EmptyState glyph="imagine" title="You have no ideas here yet" text="Seal it first: nobody else sees it. Post it when you want people in the field to score the teaser, or someone to build it." actions={[{ label: "New idea", href: "/idea-market/new" }]} />}>
       {(d) => <ul className="deal-list" aria-label="My ideas">{d.items.map((i) => <li key={i.id}><IdeaCard i={i} own /></li>)}</ul>}
     </Async>
   );

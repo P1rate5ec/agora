@@ -9,8 +9,8 @@ import { IdeaMarketTabs } from "@/components/ideamarket/Market";
 export default function IdeaMarketPage() {
   return (
     <>
-      <PageHeader title="Idea Market" subtitle="Post an idea, find builders. Only the teaser is public."
-        actions={<><PreviewTag /><Link className="btn btn-primary btn-sm" href="/idea-market/new">Post an idea</Link></>} />
+      <PageHeader title="Idea Market" subtitle="Seal an idea, then find builders. Only what you post is public."
+        actions={<><PreviewTag /><Link className="btn btn-primary btn-sm" href="/idea-market/new">New idea</Link></>} />
       <Suspense fallback={<Skeleton variant="card" count={2} />}><IdeaMarketTabs /></Suspense>
     </>
   );

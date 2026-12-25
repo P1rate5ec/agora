@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ideaMarket, type IdeaTerms } from "@/lib/api/ideamarket";
 import { setMockMode } from "@/lib/api/http";
-import { mockBuilderMoves } from "@/lib/api/mock/ideamarket";
+import { ideaMarketMock, mockBuilderMoves } from "@/lib/api/mock/ideamarket";
 import { resetMock } from "@/lib/api/mock/router";
 import { notificationLink } from "@/lib/api/notifications";
 import { clearSession, devSession, setSession } from "@/lib/auth/session";
@@ -34,15 +34,15 @@ describe("the originator", () => {
     await user.type(screen.getByLabelText("Teaser (public)"), "We count kelp by listening to the echo of a small buoy at night.");
     await user.type(screen.getByLabelText(/Fields, separated/), "Ecology");
     await user.type(screen.getByLabelText("Full idea (sealed)"), "The trick: count kelp by listening to the echo of a small buoy at night, at 40 kHz.");
-    await user.click(screen.getByRole("button", { name: "Seal and post" }));
+    await user.click(screen.getByRole("button", { name: "Seal and keep private" }));
     expect(await screen.findByText(/repeats words of your sealed idea/)).toBeInTheDocument();
     expect(sent).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Seal and post" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Seal and keep private" })).toBeDisabled();
     await user.clear(screen.getByLabelText("Teaser (public)"));
     await user.type(screen.getByLabelText("Teaser (public)"), "A cheap way to survey kelp forests.");
-    await user.click(screen.getByRole("button", { name: "Seal and post" }));
+    await user.click(screen.getByRole("button", { name: "Seal and keep private" }));
     await waitFor(() => expect(done).toHaveBeenCalled());
-    expect(sent.mock.calls[0]![0]).toMatchObject({ fields: ["Ecology"], terms: { revenue_share_pct: 5, years: 5, amount_minor: null } });
+    expect(sent.mock.calls[0]![0]).toMatchObject({ fields: ["Ecology"], terms: { revenue_share_pct: 5, years: 5, amount_minor: null }, publish: false });
   });
 
   it("reads offers and notes, says yes, signs, and sees who opened the idea", async () => {
@@ -87,7 +87,61 @@ describe("the originator", () => {
     await user.click(await screen.findByRole("button", { name: "Withdraw" }));
     await user.click(screen.getByRole("button", { name: "Withdraw the idea" }));
     await user.click(await screen.findByRole("button", { name: "Put it back on the market" }));
+    const go = screen.getByRole("button", { name: "Make it public" });
+    expect(go).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: /I have read this/ }));
+    await user.click(go);
     expect(await screen.findByRole("button", { name: "Withdraw" })).toBeInTheDocument();
+  });
+});
+
+describe("before anything is public", () => {
+  const IDEA = { title: "Kelp counter", teaser: "A cheap way to survey kelp.", full_text: "Listen to the echo of a small buoy at 40 kHz.", fields: ["Ecology"] };
+
+  it("a new idea is private, and posting it needs the box about patents", async () => {
+    const user = userEvent.setup();
+    const made = await ideaMarket.create(IDEA);
+    expect(made.status).toBe("private");
+    expect((await ideaMarket.list()).items.map((i) => i.id)).not.toContain(made.id);
+    await expect(ideaMarket.publish(made.id, false)).rejects.toMatchObject({ status: 409 });
+    expect(ideaMarketMock("GET", `/ideamarket/ideas/${made.id}`, undefined, "u_lin")).toMatchObject({ status: 404 });
+    render(<IdeaView id={made.id} />);
+    await user.click(await screen.findByRole("button", { name: "Post it on the market" }));
+    expect(screen.getByRole("note", { name: "Before this becomes public" })).toHaveTextContent(/chance of a patent.*not legal advice/);
+    expect(screen.getByRole("button", { name: "Make it public" })).toBeDisabled();
+    await user.click(screen.getByRole("checkbox", { name: /I have read this/ }));
+    await user.click(screen.getByRole("button", { name: "Make it public" }));
+    expect(await screen.findByRole("button", { name: "Withdraw" })).toBeInTheDocument();
+    expect((await ideaMarket.list()).items.map((i) => i.id)).toContain(made.id);
+  });
+
+  it("the form does not post without the box, also when public words change later", async () => {
+    const user = userEvent.setup();
+    const sent = vi.spyOn(ideaMarket, "create");
+    const form = render(<IdeaForm onDone={() => {}} />);
+    await user.type(screen.getByLabelText("Title"), IDEA.title);
+    await user.type(screen.getByLabelText("Teaser (public)"), IDEA.teaser);
+    await user.type(screen.getByLabelText(/Fields, separated/), "Ecology");
+    await user.type(screen.getByLabelText("Full idea (sealed)"), IDEA.full_text);
+    await user.click(screen.getByRole("radio", { name: /Post it on the Idea Market/ }));
+    await user.click(screen.getByRole("button", { name: "Seal and post" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/tick the box/);
+    expect(sent).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("checkbox", { name: /I have read this/ }));
+    await user.click(screen.getByRole("button", { name: "Seal and post" }));
+    await waitFor(() => expect(sent).toHaveBeenCalled());
+    expect(sent.mock.calls[0]![0]).toMatchObject({ publish: true, acknowledge_disclosure: true });
+    form.unmount();
+
+    const edit = vi.spyOn(ideaMarket, "edit");
+    render(<IdeaForm was={await ideaMarket.get("idea_3")} onDone={() => {}} />);
+    expect(screen.queryByRole("checkbox", { name: /I have read this/ })).toBeNull();
+    await user.type(screen.getByLabelText("Teaser (public)"), " Now with sonar.");
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(edit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("checkbox", { name: /I have read this/ }));
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    await waitFor(() => expect(edit.mock.calls[0]![1]).toMatchObject({ acknowledge_disclosure: true }));
   });
 });
 
