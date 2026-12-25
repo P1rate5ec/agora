@@ -63,6 +63,7 @@ export function notificationLink(n: Notification): string | null {
   const prefix = n.kind.includes(".") ? n.kind.split(".")[0]! : n.kind.startsWith("escrow_") ? "escrow" : "";
   const evidence = evidenceLink(n.kind, d);
   if (evidence) return evidence;
+  if (n.kind === "escrow_mediator") return "/escrow";  // a mediator reads the case in the list; the deal itself is not theirs to open
   const deal = str(d.deal_id);
   if (deal) return `/escrow/${e(deal)}`;
   // Chat messages land on the same conversation the Chats list shows (Kimi chat contract).

@@ -19,6 +19,10 @@ export interface Dispute {
   you: Slot | "runner";
   names: { A: string; B: string; runner: string | null };
   runner_is: Slot | "third" | null;
+  /** Who said openly that they know the proposed or chosen runner. */
+  runner_known_to?: Slot[];
+  /** Only for the viewer it concerns, before they agree: they know this person too, and agreeing says so. */
+  you_know_runner?: boolean;
   fee: { amount_minor: number; currency: string } | null;
   deadline_at: string | null;
   overdue: boolean;
@@ -57,6 +61,7 @@ export interface SettlePage {
   agreed_test: (SettleTest & { sealed_sha256: string | null; seal_id: string | null }) | null;
   proposed_test: (SettleTest & { proposed_by: Slot | "?"; signed_by: Slot[]; /** Fingerprint of the test and both claims as shown; sent back when signing. */ agreement: string | null }) | null;
   result: SettleResult | null;
+  runner_known_to?: Slot[];
   responses: { party: Slot | "?"; text: string }[];
   paid_available: boolean;
   publish_available: boolean;
@@ -84,9 +89,11 @@ export const settleit = {
   sign: (id: string, version: number, agreement?: string | null) => http.post<Dispute>(d(id, "/sign"), { version, agreement: agreement ?? null }),
   unsign: (id: string) => http.del<Dispute>(d(id, "/sign")),
   candidates: (id: string, q = "") => http.get<Candidate[]>(d(id, "/lab-candidates"), { q: q || undefined }),
-  proposeRunner: (id: string, lab_user_id: string, fee?: { amount_minor: number; currency: string }) =>
-    http.post<Dispute>(d(id, "/lab"), { lab_user_id, ...(fee ?? {}) }),
-  approveRunner: (id: string) => http.post<Dispute>(d(id, "/lab/approve")),
+  /** The viewer's own connections and group members who could run it. */
+  circle: (id: string, q = "") => http.get<Candidate[]>(d(id, "/lab-circle"), { q: q || undefined }),
+  proposeRunner: (id: string, lab_user_id: string, fee?: { amount_minor: number; currency: string }, fromCircle = false) =>
+    http.post<Dispute>(d(id, "/lab"), { lab_user_id, ...(fee ?? {}), ...(fromCircle ? { from_circle: true } : {}) }),
+  approveRunner: (id: string, knowThem = false) => http.post<Dispute>(d(id, "/lab/approve"), { know_them: knowThem }),
   rejectRunner: (id: string) => http.post<Dispute>(d(id, "/lab/reject")),
   answerRun: (id: string, accept: boolean) => http.post<{ id: string }>(d(id, "/lab/answer"), { accept }),
   stepDown: (id: string) => http.post<{ id: string }>(d(id, "/lab/step-down")),
