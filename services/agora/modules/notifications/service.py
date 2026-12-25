@@ -17,7 +17,14 @@ from agora.core.ids import utcnow
 
 from . import claim, hidden, mail, notices, providers, sendcheck, webpush
 from .models import EmailNotice, EmailOutbox, NotificationItem, NotificationPreference, PushDevice, PushOutbox
-from .pushprivacy import GENERIC_PUSH_TITLES, generic_title, prune_items, push_payload, relay_payload  # noqa: F401
+from .pushprivacy import (  # noqa: F401
+    GENERIC_PUSH_TITLES,
+    generic_title,
+    outside_kind,
+    prune_items,
+    push_payload,
+    relay_payload,
+)
 
 log = logging.getLogger("agora.notifications")
 PLATFORMS = ("ios", "android", "web")
@@ -336,7 +343,7 @@ def devices_of(db: Session, user_id: str) -> list[PushDevice]:
 # ---- outbox ----------------------------------------------------------------------------------
 
 def to_push_message(message: dict, key: str = "") -> providers.PushMessage:
-    data = {"kind": str(message.get("kind") or "")}
+    data = {"kind": outside_kind(str(message.get("kind") or ""))}
     if message.get("item_id"):
         data["item_id"] = str(message["item_id"])
     return providers.PushMessage(title=message.get("title", ""), body=message.get("body", ""), data=data,

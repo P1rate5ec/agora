@@ -3,7 +3,8 @@
 Push goes through Apple, Google and browser push servers and shows on locked screens, so by default a push carries only
 a generic title ("New message on Agora"), the kind and the item id; the app loads the real item after unlock. The
 member's "show previews" setting (`push_include_body`) sends the real title and body. Chat notifications store no
-message text in Agora. `prune_items` (daily job) is the retention.
+message text in Agora. For some features the name alone says something about the member (PRIVATE_MODULES): their
+notifications are always generic outside the app, previews or not. `prune_items` (daily job) is the retention.
 Rollback: return the real title from `push_payload`; nothing else depends on it.
 """
 from __future__ import annotations
@@ -26,6 +27,19 @@ def _prefs(db: Session, user_id: str) -> NotificationPreference:
 
 GENERIC_PUSH_TITLE = "New notification on Agora"
 GENERIC_PUSH_TITLES = {"chat": "New message on Agora", "feed": "New activity on Agora", "security": "Security notice from Agora"}
+# That a member uses one of these is private in itself: no title, text or kind of theirs reaches a push server, a locked
+# screen or a digest e-mail, whatever the preview settings say. The app shows the real item.
+PRIVATE_MODULES = frozenset({"outsideear", "securemsg", "anomaly", "handover"})
+PRIVATE_KIND = "agora.update"
+
+
+def is_private(kind: str) -> bool:
+    return kind.split(".", 1)[0] in PRIVATE_MODULES
+
+
+def outside_kind(kind: str) -> str:
+    """The kind as push servers see it."""
+    return PRIVATE_KIND if is_private(kind) else kind
 
 
 def generic_title(kind: str) -> str:
@@ -36,10 +50,10 @@ def push_payload(prefs: NotificationPreference, kind: str, title: str, body: str
                  own_test: bool = False) -> dict:
     """What leaves Agora through Apple/Google/browser push servers and shows on a locked screen (audit N12).
     Default: a generic title, no body: group, person and message names stay in the app, which fetches the item by
-    `item_id` after unlock. The member's "show previews" setting (push_include_body) sends the real title and body."""
+    `item_id` after unlock. The member's "show previews" setting (push_include_body) sends the real title and body, except for PRIVATE_MODULES."""
     # The member's own test notification has a fixed, non-sensitive title; it shows as written.
     message: dict = {"title": title[:300] if own_test else generic_title(kind), "kind": kind, "item_id": item_id}
-    if prefs.push_include_body:
+    if prefs.push_include_body and not is_private(kind):
         message["title"] = title[:300]
         if body:
             message["body"] = body[:200]
