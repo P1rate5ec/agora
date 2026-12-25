@@ -4,6 +4,8 @@ Config: `AGORA_REQUESTS_DECLINE_COOLDOWN_DAYS` (30; doubles with each further de
 `AGORA_REQUESTS_WITHDRAW_COOLDOWN_DAYS` (7). 0 switches one off."""
 from __future__ import annotations
 
+import logging
+import math
 import os
 from datetime import UTC, date, datetime, time, timedelta
 
@@ -16,10 +18,21 @@ from agora.core.ids import utcnow
 from .models import ConnectRequest
 
 MAX_WAIT = timedelta(days=365)
+log = logging.getLogger(__name__)
 
 
-def _days(name: str, default: str) -> timedelta:
-    return timedelta(days=max(0.0, float(os.environ.get(name, default))))
+def _days(name: str, default: int) -> timedelta:
+    """The setting in days (0 or less: off); `default` when it is unset, empty or not a usable number."""
+    raw = os.environ.get(name, "").strip()
+    if raw:
+        try:
+            days = float(raw)
+            if math.isfinite(days):
+                return timedelta(days=max(0.0, days))
+        except (ValueError, OverflowError):  # not a number, or too large to be a period
+            pass
+        log.warning("unusable %s; using %s days", name, default)
+    return timedelta(days=default)
 
 
 def _utc(dt: datetime) -> datetime:
@@ -31,8 +44,8 @@ def ask_again_on(db: Session, from_id: str, to_id: str) -> date | None:
     `from_id` sent that were declined or withdrawn since the two were last connected. It is one-way: the person who
     declined can still reach out themselves."""
     R = ConnectRequest
-    decline = _days("AGORA_REQUESTS_DECLINE_COOLDOWN_DAYS", "30")
-    withdraw = _days("AGORA_REQUESTS_WITHDRAW_COOLDOWN_DAYS", "7")
+    decline = _days("AGORA_REQUESTS_DECLINE_COOLDOWN_DAYS", 30)
+    withdraw = _days("AGORA_REQUESTS_WITHDRAW_COOLDOWN_DAYS", 7)
     since = db.execute(select(func.max(R.responded_at)).where(R.status == "accepted", or_(
         and_(R.from_user_id == from_id, R.to_user_id == to_id),
         and_(R.from_user_id == to_id, R.to_user_id == from_id)))).scalar_one()
