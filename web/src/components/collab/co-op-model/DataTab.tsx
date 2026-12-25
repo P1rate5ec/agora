@@ -46,7 +46,7 @@ function Entry({ c, coop, after }: { c: DataEntry; coop: TabProps["coop"]; after
   const live = c.status === "pending" || c.status === "active";
   return (
     <li className="card stack">
-      <div className="spread"><h3 style={{ overflowWrap: "anywhere" }}>{c.name}</h3><StatusTag status={c.status} label={DATA_WORD[c.status]} /></div>
+      <div className="spread"><h3 style={{ overflowWrap: "anywhere" }}>{c.name}</h3><StatusTag status={c.status === "active" ? "accepted" : c.status} label={DATA_WORD[c.status]} /></div>
       <p className="small muted">{groupName(coop, c.group_id)} · {records(c.weight)}{d.unit ? ` (${d.unit})` : ""}{d.format ? ` · ${d.format}` : ""}</p>
       {d.description && <p style={{ overflowWrap: "anywhere" }}>{d.description}</p>}
       <p className="small" style={{ overflowWrap: "anywhere" }}><strong>Right to share it:</strong> {d.rights}</p>

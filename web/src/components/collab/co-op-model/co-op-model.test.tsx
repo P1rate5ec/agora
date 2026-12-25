@@ -88,6 +88,11 @@ describe("start page", () => {
 });
 
 describe("a co-op", () => {
+  it("says so when it is not open to me", async () => {
+    render(<CoopModel coopId="nope" onOpen={vi.fn()} />);
+    expect(await screen.findByText("This co-op is not open to you")).toBeInTheDocument();
+  });
+
   it("shows what waits for me and brings me there; a vote can be cast", async () => {
     const vote = vi.spyOn(coops, "vote");
     await openCoop();

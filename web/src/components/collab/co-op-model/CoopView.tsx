@@ -2,7 +2,7 @@
 import { useCallback, useState } from "react";
 import { PreviewTag } from "@/components/FeatureScreen";
 import { TabPanel, Tabs } from "@/components/kit";
-import { Async, PageHeader } from "@/components/ui";
+import { Async, EmptyState, PageHeader } from "@/components/ui";
 import { useApi } from "@/lib/useApi";
 import { DataTab } from "./DataTab";
 import { MembersTab } from "./MembersTab";
@@ -24,10 +24,13 @@ export function CoopView({ coopId }: { coopId: string }) {
   const reload = state.reload;
   const changed = useCallback(() => reload(), [reload]);
   const gone = state.error === "feature not enabled";
+  const missing = !gone && !!state.error && /not found/i.test(state.error);
   return (
     <div className="stack">
       <PageHeader title={state.data?.name ?? "Co-op"} back={{ href: "/co-op-model", label: "Co-op Model" }} actions={<PreviewTag />} />
-      {gone ? <p className="notice" role="status">Co-op Model is not switched on here yet.</p> : (
+      {gone ? <p className="notice" role="status">Co-op Model is not switched on here yet.</p> : missing ? (
+        <EmptyState title="This co-op is not open to you" text="It may not exist, or your group is not in it any more. Only the representatives and admins of its groups can open it." />
+      ) : (
         <Async state={state}>
           {(coop) => {
             const count = (t: Tab) => coop.todo.filter((x) => TODO[x.kind].tab === t).length;
@@ -63,7 +66,7 @@ function Overview({ coop, go }: TabProps) {
     <div className="stack">
       <Part title="What needs you">
         {kinds.length === 0
-          ? <p className="muted">Nothing right now. {coop.status === "active" ? "The other groups will hear from us when something changes, and so will you." : ""}</p>
+          ? <p className="muted">Nothing right now.{coop.status === "active" && seat ? " You get an alert when something changes." : ""}</p>
           : (
             <ul className="stack" style={LIST}>
               {kinds.map((k) => (
