@@ -229,6 +229,52 @@ rebase onto each release tag.
 4. Mastodon: run pre-deploy migrations `SKIP_POST_DEPLOYMENT_MIGRATIONS=true rails db:migrate`, restart, then `rails db:migrate`; never skip more than one minor version. Zulip: the image migrates on start; one version step at a time.
 5. Keycloak: back up the DB first; upgrade one minor at a time. 6. Re-verify the image tags marked `[UNVERIFIED]` in the compose file.
 
+### Engine releases: Keycloak 26.8.4, chat 12.7-0, feed 4.7.7
+From Keycloak 26.8.2, zulip-server 12.6-0 and Mastodon v4.7.3, all within the same minor series. The feed images carry
+the same migration files in both releases, and so do the chat images; Keycloak updates its own database on first start.
+No Agora setting is renamed. One engine at a time, in this order: sign-in, chat, feed. Run from `infra/` (small server:
+`deploy/small-server/dc` in place of `docker compose`; test server: `/opt/agora/dc`). Each engine is down while it
+restarts; while sign-in is down nobody can sign in.
+
+**0. Back up** (besides the nightly backup), with the old compose file still in place. Keep the folder private and
+delete it once the upgrade is accepted.
+```
+umask 077 && mkdir -p ~/pre-upgrade && cp -p .env docker-compose.yml ~/pre-upgrade/
+docker compose exec -T agora-db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc keycloak' > ~/pre-upgrade/keycloak.dump
+docker compose exec -T zulip-db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > ~/pre-upgrade/chat.dump
+docker compose exec -T mastodon-db sh -c 'pg_dump -U "$POSTGRES_USER" -Fc "$POSTGRES_DB"' > ~/pre-upgrade/feed.dump
+```
+Use your `KC_DB_NAME` if it is not `keycloak`. Run `backup/backup-volumes.sh` for chat and feed uploads and settings.
+Then take the new code (compose file and `engine-brand/` together).
+
+**1. Sign-in.** `docker compose pull keycloak && docker compose up -d --no-deps keycloak`, wait for
+`docker compose ps keycloak` to say healthy, then sign in once through the app. The realm file is not re-imported into
+an existing realm. 26.8.4 applies loopback redirect exceptions only to literal IP addresses (`127.0.0.1`, not
+`localhost`) and checks post-logout redirect URIs on every client update; Agora's realm file imports unchanged.
+
+**2. Chat.** `docker compose pull zulip && docker compose up -d --no-deps zulip`. It takes a few minutes to answer.
+Then sign in to chat, open a channel and send a message.
+
+**3. Feed.** All three together, never a mix of releases:
+`docker compose pull mastodon-web mastodon-sidekiq mastodon-streaming`, then
+`docker compose up -d --no-deps mastodon-web mastodon-sidekiq mastodon-streaming`. Then
+`docker compose exec mastodon-web bin/rails db:migrate` (nothing to apply between these two releases; safe to run).
+Open the feed, post, and see the post appear without reloading.
+
+`docker compose up -d` afterwards brings the edge in step with the new `engine-brand/` files.
+
+**Rolling back one engine.** Stop it, put its old `image:` line(s) back from `~/pre-upgrade/docker-compose.yml`,
+restore its database from the dump, and start it. Whatever was written after the backup is lost. Sign-in:
+```
+docker compose stop keycloak
+docker compose exec -T agora-db sh -c 'dropdb -U "$POSTGRES_USER" --force keycloak'
+docker compose exec -T agora-db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --create --exit-on-error' < ~/pre-upgrade/keycloak.dump
+docker compose up -d --no-deps keycloak
+```
+Chat: the same with `zulip`, `zulip-db`, `zulip` (database) and `chat.dump`. Feed: stop all three services, then
+`mastodon-db`, the database named by `POSTGRES_DB` there (`mastodon` here, `zulip` for chat) and
+`feed.dump`, and start all three. Uploads stay in place.
+
 ### Agora itself: every upgrade
 Do the "once" steps below first if this server has not had them (the edge network one replaces the `up` here). From
 `infra/`, after pulling the new code:
