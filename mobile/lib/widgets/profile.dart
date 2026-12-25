@@ -13,6 +13,7 @@ import '../model/narrow.dart';
 import '../model/presence.dart';
 import 'app_bar.dart';
 import 'button.dart';
+import 'chat_host.dart';
 import 'content.dart';
 import 'icons.dart';
 import 'image.dart';
@@ -130,6 +131,22 @@ class ProfilePage extends StatelessWidget {
             narrow: DmNarrow.withUser(userId, selfUserId: store.selfUserId))),
         icon: const Icon(Icons.email),
         label: Text(zulipLocalizations.profileButtonSendDirectMessage)),
+      // AGORA: report and block through the hosting app.
+      if (ChatHost.maybeOf(context) case final host? when userId != store.selfUserId && !user.isBot) ...[
+        const SizedBox(height: 16),
+        Wrap(alignment: WrapAlignment.center, spacing: 8, children: [
+          TextButton.icon(
+            onPressed: () => host.reportPerson(userId: userId,
+              name: store.userDisplayName(userId, replaceIfMuted: false)),
+            icon: const Icon(Icons.flag_outlined),
+            label: const Text('Report')),
+          TextButton.icon(
+            onPressed: () => host.blockPerson(userId: userId,
+              name: store.userDisplayName(userId, replaceIfMuted: false)),
+            icon: const Icon(Icons.block),
+            label: const Text('Block')),
+        ]),
+      ],
     ];
 
     return Scaffold(

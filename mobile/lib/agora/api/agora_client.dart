@@ -54,6 +54,11 @@ class AgoraClient {
   Future<ChatSession> chatSession() async =>
     ChatSession.fromJson(obj(await http.post('$_v/chat/session')));
 
+  /// The member's chats (`GET /v1/chat/conversations`), without their messages.
+  Future<List<ChatConversation>> chatConversations() async => [
+    for (final c in objList(obj(await http.get('$_v/chat/conversations'))['conversations']))
+      ChatConversation.fromJson(c)];
+
   Future<Json> exportMyData() async => obj(await http.post('$_v/account/export'));
 
   /// Schedules deletion: the account is switched off now and erased after the
