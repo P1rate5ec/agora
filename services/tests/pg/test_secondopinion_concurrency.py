@@ -8,7 +8,8 @@ import pytest
 
 from agora.core import db as core_db
 from agora.core import groups as cg
-from agora.modules.datafinder import cards, search, service as finder
+from agora.modules.datafinder import cards, search
+from agora.modules.datafinder import service as finder
 from agora.modules.datafinder.models import DataRequest
 from agora.modules.secondopinion import api
 from agora.modules.secondopinion.models import Candidate, Escalation

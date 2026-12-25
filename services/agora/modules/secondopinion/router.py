@@ -9,7 +9,13 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_member_human, require_moderator
+from agora.core.auth import (
+    Principal,
+    get_principal,
+    require_human,
+    require_member_human,
+    require_moderator,
+)
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
@@ -270,8 +276,8 @@ def get_expert(p: Principal = Depends(get_principal), db: Session = Depends(get_
 
 
 @router.delete("/expert", status_code=204)
-def delete_expert(p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> None:
-    ex = _my_expert(db, p.user_id)
+def delete_expert(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> None:
+    ex = _my_expert(db, p.user_id)  # opting out stays open to every human account, age-held ones too
     if ex is not None:
         db.delete(ex)
 
