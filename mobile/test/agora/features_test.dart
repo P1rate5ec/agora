@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:checks/checks.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:zulip/agora/auth/token_store.dart';
 import 'package:zulip/agora/features/features_client.dart';
@@ -26,24 +27,70 @@ void main() {
     c = fake.services().features;
   });
 
-  test('Over My Shoulder: request, on-call, accept returns the rear-camera Jitsi room', () async {
+  test('Over My Shoulder: request, on-call, accept agrees to the camera rules, then the rear-camera room', () async {
     fake
       ..on('POST /v1/overmyshoulder/requests', {'id': 'h1', 'state': 'dispatching',
         'instrument': 'confocal', 'problem': 'no signal',
         'notices': {'privacy': 'Do not show patient data.'}})
       ..on('POST /v1/overmyshoulder/helper/on-call', {'on_call': true})
-      ..on('POST /v1/overmyshoulder/requests/h1/accept', {'id': 'h1', 'state': 'matched',
-        'session': {'provider': 'jitsi', 'room': 'oms-h1', 'url': 'https://meet.test/oms-h1#config',
-          'camera_hint': 'rear', 'recording_allowed': false}});
+      ..on('POST /v1/overmyshoulder/requests/h1/accept', {'id': 'h1', 'state': 'matched', 'session': null})
+      ..on('GET /v1/overmyshoulder/requests/h1/session', {'provider': 'jitsi', 'room': 'oms-h1',
+        'url': 'https://meet.test/oms-h1#config', 'camera_hint': 'rear', 'recording_allowed': false});
     final r = await c.requestHelp(instrument: 'confocal', problem: 'no signal');
     check(r.notices).deepEquals(['Do not show patient data.']);
     check(fake.lastBody('POST /v1/overmyshoulder/requests'))
       .deepEquals({'instrument': 'confocal', 'problem': 'no signal', 'urgency': 'normal'});
     await c.setOnCall(120);
     check(fake.lastBody('POST /v1/overmyshoulder/helper/on-call')).deepEquals({'minutes': 120});
-    final s = await c.acceptHelp('h1');
+    await c.acceptHelp('h1');
+    check(fake.lastBody('POST /v1/overmyshoulder/requests/h1/accept')).deepEquals({'camera_notice': true});
+    final s = await c.helpSession('h1');
     check(s.url).equals('https://meet.test/oms-h1#config');
     check(s.cameraHint).equals('rear');
+  });
+
+  test('Over My Shoulder: helper profile is absent until saved, and saving keeps hours and time zone', () async {
+    fake.routes['GET /v1/overmyshoulder/helper'] = (_) => http.Response('{"detail":"not registered"}', 404);
+    check(await c.helperProfile()).isNull();
+    fake.on('PUT /v1/overmyshoulder/helper', {});
+    await c.saveHelper(const HelperProfile(skills: 'qPCR', timezone: 'Europe/Paris',
+      windows: [HelpHours(days: [0], start: '09:00', end: '12:00')]));
+    check(fake.lastBody('PUT /v1/overmyshoulder/helper')).deepEquals({'skills_text': 'qPCR', 'languages': ['en'],
+      'timezone': 'Europe/Paris', 'windows': [{'days': [0], 'start': '09:00', 'end': '12:00'}], 'active': true});
+  });
+
+  testWidgets('Over My Shoulder: both sides are shown by name, with each side\'s actions', (tester) async {
+    tester.view.physicalSize = const Size(400, 4000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    fake
+      ..on('GET /v1/overmyshoulder/pings', [{'id': 'h2', 'state': 'dispatching', 'instrument': 'Laser',
+        'problem': 'Drifts', 'role': 'pinged', 'ping_status': 'pinged',
+        'notices': {'privacy': 'No patient data on camera.'}}])
+      ..on('GET /v1/overmyshoulder/requests/mine', [{'id': 'h1', 'state': 'matched', 'instrument': 'Microscope',
+        'problem': 'Blurry', 'role': 'requester', 'helper_id': 'u5', 'helper_name': 'Dana Kim'}])
+      ..on('GET /v1/overmyshoulder/helped', [{'id': 'h3', 'state': 'completed', 'instrument': 'Centrifuge',
+        'problem': 'Noise', 'role': 'helper', 'requester_id': 'u6', 'requester_name': 'Sam Lee'}])
+      ..on('GET /v1/overmyshoulder/helper', {'skills_text': 'confocal', 'on_call': false, 'sessions': 2})
+      ..on('POST /v1/overmyshoulder/requests/h2/decline', {'declined': true});
+    await tester.pumpWidget(host(fake.services(), const OverMyShoulderScreen()));
+    await tester.pumpAndSettle();
+    expect(find.text('Dana Kim is ready to help you.'), findsOneWidget);
+    expect(find.text('Finished. You helped Sam Lee.'), findsOneWidget);
+    expect(find.text('They did not show up'), findsOneWidget);
+    expect(find.text('Rate the session'), findsOneWidget);
+    expect(find.textContaining('u5'), findsNothing);
+    expect(find.textContaining('dispatching'), findsNothing);
+    // Accepting shows the on-camera rules first; backing out sends nothing.
+    await tester.tap(find.text('Help now'));
+    await tester.pumpAndSettle();
+    expect(find.text('No patient data on camera.'), findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    check(fake.requests.where((r) => r.url.path.endsWith('/accept'))).isEmpty();
+    await tester.tap(find.text('Not me'));
+    await tester.pumpAndSettle();
+    check(fake.requests.where((r) => r.url.path == '/v1/overmyshoulder/requests/h2/decline')).length.equals(1);
   });
 
   test('Second Opinion, Missing Piece, Collision, Assists, Front Desk, Cold Read payloads', () async {

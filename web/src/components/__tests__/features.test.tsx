@@ -53,16 +53,6 @@ describe("All tools", () => {
   });
 });
 
-describe("Over My Shoulder", () => {
-  it("joins the video room in a new tab", async () => {
-    const open = vi.spyOn(window, "open").mockImplementation(() => null);
-    render(<FeatureScreen feature={featureBySlug("over-my-shoulder")!} />);
-    expect(await screen.findByText("Confocal microscope")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Join video" }));
-    await vi.waitFor(() => expect(open).toHaveBeenCalledWith("https://meet.jit.si/agora-mock-session", "_blank", "noopener,noreferrer"));
-  });
-});
-
 describe("group-scoped lists", () => {
   it("loads the lists after a group is picked (no crash on the placeholder)", async () => {
     render(<FeatureScreen feature={featureBySlug("near-miss")!} />);

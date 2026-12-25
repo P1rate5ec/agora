@@ -1,4 +1,4 @@
-// The remaining item flows: Over My Shoulder, Paper Rooms, Agent Passport, Pilot Match, Pro-Am, Race
+// The remaining item flows: Paper Rooms, Agent Passport, Pilot Match, Pro-Am, Race
 // Radar, Score, Second Opinion (expert side), Has Anyone Tried This, and wallets.
 import type { Extension } from "./index";
 import { act, area, button, check, choice, idInPath, json, list, myGroup, num, req, tags, text, view } from "./dsl";
@@ -8,21 +8,6 @@ const SC = "/score/proposals/{pid}";
 const SO = "/secondopinion/escalations/{pid}";
 
 export const MORE: Record<string, Extension> = {
-  "over-my-shoulder": {
-    patch: {
-      "My help requests": {
-        detail: [
-          view("Request", "/overmyshoulder/requests/{pid}"),
-          act("Recording", "Save", "/overmyshoulder/requests/{pid}/recording-consent", [check("consent", "I agree to the session being recorded", { initial: "off" })], { hint: "A session is recorded only if both people agree." }),
-          view("If nobody answers", "/overmyshoulder/requests/{pid}/fallbacks"),
-          act("Ask for a written second opinion instead", "Send to Second Opinion", "/overmyshoulder/requests/{pid}/fallback/secondopinion", [], { show: true }),
-          act("Rate the help", "Save rating", "/overmyshoulder/requests/{pid}/rate", [req(num("stars", "Stars (1 to 5)", { initial: "5" })), text("note", "Note"), check("give_assist", "Also record an assist for the helper", { initial: "off" })]),
-          act("The helper did not show up", "Report no-show", "/overmyshoulder/requests/{pid}/no-show"),
-        ],
-      },
-    },
-    sections: [view("Safety notes", "/overmyshoulder/notices")],
-  },
   "paper-rooms": {
     patch: {
       "Paper rooms": {

@@ -4,6 +4,7 @@ import { config } from "@/lib/config";
 import { makeFixtures, type Fixtures } from "./fixtures";
 import type { Group } from "../groups";
 import { genericMock, resetGeneric } from "./generic";
+import { overmyshoulderMock, resetOvermyshoulder } from "./overmyshoulder";
 import { notifyprefsMock, resetNotifyprefs } from "./notifyprefs";
 import { privacyMock, resetPrivacy } from "./privacy";
 import { resetVault, vaultMock } from "./vault";
@@ -22,7 +23,6 @@ import { businessMock, resetBusiness } from "./business";
 import { resetSurveys, surveysMock } from "./surveys";
 import { resetSecuremsg, securemsgMock, setSecuremsgPeople } from "./securemsg";
 import { humanhandMock, resetHumanhand } from "./humanhand";
-import { resetSecuremsg, securemsgMock } from "./securemsg";
 import { reputationMock, resetReputation } from "./reputation";
 import { avatarsMock, resetAvatars } from "./avatars";
 import { searchMock } from "./search";
@@ -64,6 +64,7 @@ export function resetMock(): void {
   handledMock = {};
   matchChoice = { recognised: true, shown: true };
   resetGeneric();
+  resetOvermyshoulder();
   resetFeedSocial();
   resetNotifyprefs();
   resetPrivacy();
@@ -433,7 +434,7 @@ async function answer<T>(method: string, path: string, body?: unknown, query?: R
   }
   const dm = doorMock(method, path, body, query ?? {});
   if (dm.hit) return structuredClone(dm.out) as T;
-  for (const special of [launchMock, staffopsMock, ftlabsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, signedskillsMock, humanhandMock, outsideEarMock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
+  for (const special of [launchMock, staffopsMock, ftlabsMock, staffqueuesMock, staffauditMock, notifyprefsMock, privacyMock, vaultMock, vaultBackupMock, escrowMock, wave3Mock, signedskillsMock, humanhandMock, outsideEarMock, overmyshoulderMock, feedlinkMock, businessMock, surveysMock, securemsgMock, reputationMock, avatarsMock, supportMock, waitlistMock, securityMock, safetyMock, searchMock, chatMock, questionsMock]) {
     const r = await special(method, path, body, me(), query ?? {});
     if (r.hit) {
       if (r.status) throw new ApiError(r.status, r.error ?? "Error");

@@ -241,8 +241,7 @@ const cases = [
   ["settle-it: start one (source kind from the API)", ada, { slug: "settle-it", form: "Start one", values: { other_user_id: () => bea.id, topic: "Whether fungal networks buffer drought" } }],
   ["pro-am: post a request (specs, data format)", ada, { slug: "pro-am", form: "Post a request", values: { title: `Night sky photos ${RUN}`, specs: "Photos of the night sky every hour for a week.", region: "CA-ON" } }],
   ["over-my-shoulder: request help (urgency)", ada, { slug: "over-my-shoulder", form: "Request help", values: { instrument: "Confocal microscope", problem: "Laser will not align" } }],
-  ["over-my-shoulder: be a helper (PUT)", bea, { slug: "over-my-shoulder", form: "Save helper profile", method: "PUT", values: { skills_text: "Microscopes", instruments: "confocal" } }],
-  ["over-my-shoulder: go on call", bea, { slug: "over-my-shoulder", form: "I'm on call", values: { minutes: 30 } }],
+  ["over-my-shoulder: be a helper (PUT)", bea, { slug: "over-my-shoulder", form: "Become a helper", method: "PUT", values: { skills_text: "Microscopes, confocal" } }],
   ["traveling-analysis: submit a package (code SHA-256, manifest)", ada, { slug: "traveling-analysis", form: "Submit a package", values: { owner_group_id: () => st.beaGroup, title: `Count by site ${RUN}`, data_ref: "soil-2026" }, files: { code_sha256: FILE } }],
   ["house-exam: create exam", ada, { slug: "house-exam", form: "Create exam", values: { group_id: G.ada, title: `Exam ${RUN}` } }],
   ["score: propose a scoring (metrics, sheet)", ada, { slug: "score", form: "Propose a scoring", values: { model_group_id: G.ada, data_group_id: () => st.beaGroup, title: `Score ${RUN}`, metrics: "accuracy" } }],
@@ -276,6 +275,13 @@ for (const [name, who, spec] of cases) {
   const values = Object.fromEntries(Object.entries(spec.values ?? {}).map(([k, v]) => [k, typeof v === "function" ? v() : v]));
   await offOrRun(name, spec.slug, () => submit(who, { ...spec, values }));
 }
+await offOrRun("over-my-shoulder: go on call", "over-my-shoulder", async () => {
+  const { page } = bea;
+  await page.goto(`${WEB}/over-my-shoulder`);
+  const resp = page.waitForResponse((r) => r.url().startsWith(API) && r.url().endsWith("/helper/on-call"), { timeout: 30000 });
+  await page.getByRole("button", { name: "On call for 1 hour" }).click();
+  check((await resp).status() < 300, "on call not 2xx");
+});
 for (const slug of ["near-miss", "publishing", "making-of"])
   await offOrRun(`${slug}: group lists load (group_id / target query)`, slug, () => lists(ada, slug, G.ada));
 

@@ -174,10 +174,15 @@ FakeBackend everything() {
   on('/v1/search', {'results': [{'type': 'people', 'id': 'u5', 'title': 'Dana Kim', 'snippet': 'soil fungi'}]});
   on('/v1/agents/settings', {'enabled': true, 'personal_ai': true});
   // Tools
-  on('/v1/overmyshoulder/requests/mine', [{'id': 'h1', 'state': 'open', 'instrument': 'Microscope', 'problem': 'Blurry',
-    'urgency': 'now', 'you_are_helper': false}]);
-  on('/v1/overmyshoulder/pings', [{'id': 'h2', 'state': 'open', 'instrument': 'Laser', 'problem': 'Drifts',
-    'you_are_helper': true, 'ping_status': 'pinged'}]);
+  on('/v1/overmyshoulder/requests/mine', [{'id': 'h1', 'state': 'matched', 'instrument': 'Microscope',
+    'problem': 'Blurry', 'urgency': 'high', 'role': 'requester', 'helper_id': 'u5', 'helper_name': 'Dana Kim',
+    'notices': {'privacy': 'No patient data on camera.'}}]);
+  on('/v1/overmyshoulder/pings', [{'id': 'h2', 'state': 'dispatching', 'instrument': 'Laser', 'problem': 'Drifts',
+    'role': 'pinged', 'ping_status': 'pinged', 'notices': {'privacy': 'No patient data on camera.'}}]);
+  on('/v1/overmyshoulder/helped', [{'id': 'h3', 'state': 'completed', 'instrument': 'Centrifuge', 'problem': 'Noise',
+    'role': 'helper', 'requester_id': 'u6', 'requester_name': 'Sam Lee'}]);
+  on('/v1/overmyshoulder/helper', {'skills_text': 'confocal', 'languages': ['en'], 'timezone': 'Europe/Paris',
+    'windows': [{'days': [0, 1], 'start': '09:00', 'end': '17:00'}], 'active': true, 'on_call': false, 'sessions': 2});
   on('/v1/secondopinion/inbox', [{'id': 'o1', 'state': 'open', 'teaser': 'A plot', 'question': 'Is it real?'}]);
   on('/v1/missingpiece/inbox', [{'id': 'm1', 'title': 'Need NMR', 'description': 'Two samples', 'skills': ['NMR'],
     'why': 'You do NMR', 'my_status': 'pinged'}]);
