@@ -23,10 +23,11 @@
   animation: entry-rise var(--dur-slow) var(--ease-out) both; }
 .entry-title { margin: 0; font-size: clamp(52px, 12vw, 96px); line-height: 0.95; letter-spacing: -0.06em; font-weight: 400; }
 .entry-motto { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.entry-motto .jp { font-size: clamp(18px, 4.4vw, 24px); letter-spacing: 0.12em; }
-.entry-motto .en { font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--muted); }
+/* The motto in the page's language leads; アイデアの自由市場 is its accent, in the brand colour. */
+.entry-motto .en { order: -1; font-size: clamp(17px, 4.4vw, 22px); letter-spacing: -0.01em; color: var(--text); }
+.entry-motto .jp { font-size: clamp(14px, 3.4vw, 17px); letter-spacing: 0.1em; color: var(--primary); }
 .entry-lead { margin: var(--space-2) 0 0; font-size: clamp(15px, 3.6vw, 18px); line-height: 1.55; color: var(--text); max-width: 34ch; }
-.entry-sub { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; max-width: 52ch; }
+.entry-sub { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; max-width: 52ch; }
 .entry-ctas { display: flex; gap: var(--space-3); flex-wrap: wrap; justify-content: center; margin-top: var(--space-3); }
 .entry-ctas .btn { min-width: 200px; }
 .entry-panel { width: 100%; max-width: 440px; margin: var(--space-3) auto 0; display: flex; flex-direction: column; gap: var(--space-3); text-align: left; }
@@ -56,7 +57,7 @@
 .entry-facts p { margin: 0; }
 
 .entry-section { width: 100%; max-width: 1080px; margin: var(--space-7) auto 0; }
-.entry-section > h2 { margin: 0 0 var(--space-4); font-size: 11px !important; letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); font-weight: 500; text-align: center; }
+.entry-section > h2 { margin: 0 0 var(--space-4); font-size: 11px !important; letter-spacing: var(--track); text-transform: uppercase; color: var(--muted); font-weight: 500; text-align: center; }
 .entry-waitlist { max-width: 560px; scroll-margin-top: var(--space-5); }
 .entry-waitlist:focus { outline: none; }
 .entry-waitlist .card { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
@@ -94,7 +95,8 @@ noscript .wl-note { margin-bottom: var(--space-4); }
 @media (hover: hover) { .pub-back:hover { color: var(--text); } }
 .pub-main h1 { margin: 0; font-size: clamp(30px, 6vw, 44px); }
 .pub-main h2 { margin: var(--space-5) 0 0; }
-.pub-main p, .pub-main li { line-height: 1.7; max-width: 68ch; }
+.pub-main p, .pub-main li { line-height: var(--lh-read); max-width: var(--measure); }
+.pub-main :is(p, li):not(.small, .lead, .lbl, [class*="help-row"]) { font-size: var(--fs-read); }
 .pub-main .lead { margin: 0; }
 .pub-main .legal-doc { gap: var(--space-4); }
 .pub-main .legal-doc nav.card { padding: var(--space-4) var(--space-5); }
@@ -123,7 +125,7 @@ noscript .wl-note { margin-bottom: var(--space-4); }
   .entry-facts > * { padding: var(--space-4) var(--space-3); }
   .entry-facts > :nth-child(odd) { border-left: 0; padding-left: 0; }
   .entry-facts > :nth-child(n+3) { border-top: 1px solid var(--line-1); }
-  .entry-top .hide-sm, .pub-top .hide-sm { display: none; }
+  .entry-top .hide-sm, .pub-top .hide-sm, .pub-top nav a.hide-sm:not(.btn) { display: none; }
   .entry-foot, .pub-foot { flex-direction: column; align-items: flex-start; }
 }
 @media (max-width: 360px) {

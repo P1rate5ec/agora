@@ -21,7 +21,7 @@
 .home-panel:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
 
 /* The plain-language line under the tabs (For you, Saved; Following on the first visit only). */
-.feed-note { margin: var(--space-3) 0 var(--space-1); min-height: 1.55em; font-size: 12px; line-height: 1.55; color: var(--muted); }
+.feed-note { margin: var(--space-3) 0 var(--space-1); min-height: 1.55em; font-size: 13px; line-height: 1.55; color: var(--muted); }
 .feed-note a { color: inherit; text-decoration-color: var(--line-3); }
 @media (hover: hover) { .feed-note a:hover { color: var(--text); } }
 /* Refresh for mouse and keyboard sits in the page header on wide screens (touch has pull-to-refresh). */
@@ -76,21 +76,21 @@
 
 .pc-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--space-2); min-height: 24px; }
 .pc-who { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--space-2); min-width: 0; max-width: 100%; }
-.pc-name { font-weight: 600; font-size: 14px; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pc-name { font-weight: 600; font-size: 15px; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc-name a { color: var(--text); text-decoration: none; }
 @media (hover: hover) { .pc-name a:hover { text-decoration: underline; text-decoration-color: var(--primary); } }
-.pc-who .flair { font-size: 11px; }
+.pc-who .flair { font-size: 12px; }
 .pc-meta { display: inline-flex; align-items: baseline; gap: var(--space-2); white-space: nowrap; }
 .pc-time { font-size: 12px; color: var(--muted); text-decoration: none; font-variant-numeric: tabular-nums; }
 @media (hover: hover) { a.pc-time:hover { color: var(--text); text-decoration: underline; } }
 .pc-tag { display: inline-flex; align-items: center; padding: 1px 8px; border: 1px solid var(--line-2); border-radius: var(--radius-pill);
-  font-size: 10px; line-height: 16px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+  font-size: 12px; line-height: 16px; color: var(--muted); white-space: nowrap; }
 .pc-tag-warn { border-color: color-mix(in srgb, var(--warning) 60%, transparent); color: var(--warning); }
 
 .pc-content { margin-top: var(--space-1); }
-.pc-body { margin: 0; max-width: 62ch; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.pc-body { margin: 0; max-width: var(--measure); font-size: var(--fs-read); line-height: var(--lh-read); overflow-wrap: anywhere; white-space: pre-wrap; }
 .pc-body .agora-code { margin: var(--space-3) 0; white-space: normal; }
-.pc-detail .pc-body { font-size: 17px; line-height: 1.6; max-width: none; }
+.pc-detail .pc-body { font-size: var(--fs-read-lg); max-width: var(--measure); }
 .pc-detail .pc-name { font-size: 15px; }
 .pc-detail .pc-stamp { padding-bottom: var(--space-3); border-bottom: 1px solid var(--line-1); }
 .pc-detail .pc-acts { margin-top: var(--space-1); }
@@ -121,13 +121,23 @@
 .pc .fy-why { margin-top: var(--space-2); border-top: 0; }
 /* "Why this post?" (review N11): label, the one-line reason, and a chevron right beside them, not a "+" far away. */
 .pc .fy-why > summary { display: flex; align-items: center; gap: var(--space-2); min-height: 44px; font-size: 12px; }
-.pc .fy-why > summary .lbl { font-size: 10px; flex: none; }
+.pc .fy-why > summary .lbl { flex: none; }
 .pc .fy-why > summary .small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pc .fy-why > summary::after { content: "›"; justify-self: auto; flex: none; font-size: 16px; line-height: 1;
   transition: transform var(--dur-fast) var(--ease-standard); }
 .pc .fy-why[open] > summary::after { content: "›"; transform: rotate(90deg); }
 .fy-less { padding: var(--space-4); }
 
+/* Phones: the text starts under the avatar, at the card's own edge. 16px mono beside a 52px avatar column left 28
+   letters a line; this gives it five more. A post with a thread line under its avatar keeps the column. */
+@media (max-width: 480px) {
+  .pc-grid:not(:has(.pc-rail)) { row-gap: 0; align-items: center; }
+  .pc-grid:not(:has(.pc-rail)) .pc-side { grid-row: 1; }
+  .pc-grid:not(:has(.pc-rail)) .pc-main { display: contents; }
+  .pc-grid:not(:has(.pc-rail)) .pc-main > * { grid-column: 1 / -1; min-width: 0; }
+  .pc-grid:not(:has(.pc-rail)) .pc-main > .pc-head { grid-column: 2; }
+  .pc-grid:not(:has(.pc-rail)) .pc-content { margin-top: var(--space-2); }
+}
 /* Narrow phones: the action row uses the full card width so five 44px targets and their counts fit without wrapping. */
 @media (max-width: 380px) {
   .pc-grid { row-gap: 0; }
@@ -152,7 +162,7 @@
 .pm-open:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .pm img, .pm video { display: block; width: 100%; height: 100%; object-fit: cover; }
 .pm-alt { position: absolute; left: 6px; bottom: 6px; padding: 2px 6px; border-radius: var(--radius-xs);
-  background: color-mix(in srgb, #000 70%, transparent); color: #fff; font-size: 10px; letter-spacing: 0.1em; }
+  background: color-mix(in srgb, #000 70%, transparent); color: #fff; font-size: 11px; letter-spacing: var(--track); }
 .pm-lightbox { margin: 0; display: flex; flex-direction: column; gap: var(--space-3); height: 100%; }
 .pm-stage { flex: 1; min-height: 200px; display: flex; align-items: center; justify-content: center; background: #000; border-radius: var(--radius-md); overflow: hidden; }
 .pm-stage img { max-width: 100%; max-height: 70dvh; object-fit: contain; }
@@ -197,8 +207,8 @@
 .cmp-tools { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1); padding-top: var(--space-2); border-top: 1px solid var(--line-1); }
 .cmp-tools[hidden] { display: none; }
 .cmp-tool { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 8px; border: 0;
-  border-radius: var(--radius-pill); background: none; color: var(--muted); cursor: pointer; font: 500 11px/1 var(--font);
-  letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; }
+  border-radius: var(--radius-pill); background: none; color: var(--muted); cursor: pointer; font: 500 13px/1 var(--font);
+  white-space: nowrap; }
 @media (hover: hover) { .cmp-tool:hover { color: var(--text); background: var(--wash); } }
 .cmp-tool[aria-pressed="true"] { color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, transparent); }
 .cmp-tool.is-disabled { opacity: 0.45; cursor: not-allowed; }
@@ -228,7 +238,7 @@
 .cmp-alt .alt-input { min-height: 64px; font-size: 13px; }
 .cmp-alt progress { width: 100%; accent-color: var(--primary); }
 .reply-quote { margin: 0 0 var(--space-3); padding: var(--space-1) 0 var(--space-1) var(--space-3); border-left: 2px solid var(--line-2);
-  color: var(--muted); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+  color: var(--muted); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* ---- Conversation view ---- */
 .thr { max-width: 680px; }
@@ -261,14 +271,14 @@
 .home-sugg.card { padding: var(--space-4); }
 .home-sugg .kit-section-head { margin: 0 0 var(--space-3); }
 .home-sugg-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.home-sugg-row { display: flex; align-items: center; gap: var(--space-3); min-height: 44px; }
+.home-sugg-row { display: flex; align-items: flex-start; gap: var(--space-3); min-height: 44px; }
 .home-sugg-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .home-sugg-text a { color: var(--text); text-decoration: none; font-weight: 600; }
 @media (hover: hover) { .home-sugg-text a:hover { text-decoration: underline; } }
 .home-sugg-why { font-size: 12px; color: var(--muted); }
-.home-sugg-btn.btn { flex: none; min-width: 104px; min-height: 36px; justify-content: center; }
+.home-sugg-btn.btn { flex: none; min-width: 84px; min-height: 36px; justify-content: center; }
 .home-sugg-btn.is-on { color: var(--muted); border-color: var(--line-2); background: none; }
-.home-sugg-btn-ph { flex: none; width: 104px; height: 36px; border-radius: var(--radius-pill); background: var(--wash); }
+.home-sugg-btn-ph { flex: none; width: 84px; height: 36px; border-radius: var(--radius-pill); background: var(--wash); }
 
 /* Motion off: no spinners turning, no fades (the kit already stills .kit-fade-in and .kit-pop). */
 @media (prefers-reduced-motion: reduce) {
@@ -288,7 +298,7 @@
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); touch-action: none; }
 @keyframes lb-in { from { opacity: 0; } to { opacity: 1; } }
 .lb-bar { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: var(--space-2); min-height: 56px; padding: 0 var(--space-2); }
-.lb-count { text-align: center; font-size: 12px; letter-spacing: 0.14em; color: rgb(244 241 251 / 0.8); font-variant-numeric: tabular-nums; }
+.lb-count { text-align: center; font-size: 12px; letter-spacing: var(--track); color: rgb(244 241 251 / 0.8); font-variant-numeric: tabular-nums; }
 .lb-btn.kit-icon-btn { color: #f4f1fb; font-size: 26px; }
 @media (hover: hover) { .lb-btn.kit-icon-btn:hover { background: rgb(255 255 255 / 0.12); color: #fff; } }
 .lb-btn.kit-icon-btn:disabled { opacity: 0.25; }

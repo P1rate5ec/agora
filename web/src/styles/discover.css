@@ -2,15 +2,15 @@
  * Tokens from globals.css only. Motion is dropped under reduced motion (bottom of the file). */
 
 /* ---------- shared ---------- */
-.dc-section-h { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 13px; font-weight: 600;
-  letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.dc-section-h { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 11px; font-weight: 600;
+  letter-spacing: var(--track); text-transform: uppercase; color: var(--muted); }
 .dc-quiet { background: none; border: 0; padding: 0 var(--space-1); min-height: var(--touch-min); font: inherit; font-size: 12px;
   color: var(--muted); text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; cursor: pointer; }
 @media (hover: hover) { .dc-quiet:hover { color: var(--text); } }
 .dc-quiet:disabled { opacity: 0.5; cursor: default; }
 .dc-quiet:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-xs); }
 .dc-eyebrow { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: 11px; font-weight: 600;
-  letter-spacing: 0.18em; text-transform: uppercase; color: var(--orange); flex-wrap: wrap; }
+  letter-spacing: var(--track); text-transform: uppercase; color: var(--orange); flex-wrap: wrap; }
 
 /* ---------- Discover ---------- */
 .dc-page { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -21,9 +21,9 @@
 .dc-bar, .dc-bar .kit-section-h { scroll-margin-top: 72px; }
 .dc-count { margin: 0; font-size: 12px; color: var(--muted); }
 .dc-left { margin: 0; text-align: center; }
-/* N25: the view switch is a quiet pill, not an underlined link. */
-.dc-view-toggle { min-height: 44px; padding: 0 var(--space-3); border: 1px solid var(--line-1); border-radius: var(--radius-pill);
-  background: transparent; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; position: relative;
+/* N25: the view switch is a quiet button with the corners every other button has (a 44px pill this short is an oval). */
+.dc-view-toggle { min-height: 44px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: var(--radius-control);
+  background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; position: relative;
   display: inline-flex; align-items: center; white-space: nowrap; }
 .dc-bar .kit-section-action { display: flex; gap: var(--space-2); }
 
@@ -36,9 +36,10 @@
   column-gap: var(--space-4); row-gap: var(--space-3); padding: var(--space-4) var(--space-5) var(--space-5);
   border-radius: var(--radius-card); border: 1px solid color-mix(in srgb, var(--orange) 40%, var(--line-1));
   background: linear-gradient(135deg, color-mix(in srgb, var(--orange) 9%, transparent), color-mix(in srgb, var(--magenta) 5%, transparent) 60%, transparent); }
-.dc-cotw.is-quiet { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-4);
+.dc-cotw.is-quiet { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4);
   background: transparent; border-color: var(--line-1); padding: var(--space-4) var(--space-5); }
 .dc-cotw.is-quiet .dc-eyebrow { color: var(--text); }
+.dc-cotw.is-quiet > .btn { flex: none; }
 .dc-cotw-text { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .dc-cotw-text p { margin: 0; }
 .dc-cotw-eyebrow { grid-area: eyebrow; align-self: center; }
@@ -62,24 +63,23 @@
 .dc-name { margin: 0; font-size: 19px; line-height: 1.25; overflow-wrap: anywhere; }
 .dc-name a { color: var(--text); text-decoration: none; }
 @media (hover: hover) { .dc-name a:hover { text-decoration: underline; text-decoration-color: var(--primary); } }
-.dc-headline { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere;
+.dc-headline { margin: 0; font-size: 14px; color: var(--muted); line-height: 1.4; overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 /* The differentiator: why you match, set large. */
-.dc-why { margin: 0; font-size: 17px; line-height: 1.55; color: var(--text); text-wrap: pretty; overflow-wrap: anywhere; flex: 1; }
-.dc-why-label { display: block; margin-bottom: var(--space-2); font-size: 10.5px; font-weight: 600; letter-spacing: 0.18em;
+.dc-why { margin: 0; font-size: 17px; line-height: 1.6; color: var(--text); text-wrap: pretty; overflow-wrap: anywhere; flex: 1; }
+.dc-why-label { display: block; margin-bottom: var(--space-2); font-size: 11px; font-weight: 600; letter-spacing: var(--track);
   text-transform: uppercase; background: linear-gradient(90deg, var(--orange), var(--pink)); -webkit-background-clip: text;
   background-clip: text; color: transparent; }
 [data-theme="sumi"] .dc-why-label { background: none; color: var(--orange); }
 .dc-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .dc-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); list-style: none; margin: 0; padding: 0; min-width: 0; }
-.dc-chips .tag, .dc-badge { font-size: 10.5px; }
 .dc-badge .glyph { font-size: 12px; }
 .dc-acts { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--space-3); margin-top: auto;
   padding-top: var(--space-3); border-top: 1px solid var(--line-1); }
 .dc-connect-btn { width: 100%; min-height: var(--touch-min); }
 .dc-act { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   min-width: 56px; min-height: 52px; padding: 4px var(--space-2); border: 1px solid var(--line-1); border-radius: var(--radius-control);
-  background: transparent; color: var(--text); font: inherit; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; cursor: pointer;
+  background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer;
   transition: border-color var(--dur-fast), background var(--dur-fast), transform var(--dur-fast); }
 .dc-act .glyph { font-size: 18px; line-height: 1; }
 @media (hover: hover) { .dc-act:hover { border-color: var(--line-3); background: var(--surface-2); } }
@@ -91,7 +91,7 @@
 .dc-card.is-swipe a { -webkit-user-drag: none; }
 /* M35: the stamp hangs over the card's top edge in the corner the card leaves behind, never over the face or name. */
 .dc-swipe-hint { position: absolute; top: -14px; z-index: 3; display: inline-flex; align-items: center; gap: var(--space-2);
-  padding: 6px 12px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase;
+  padding: 6px 12px; border-radius: var(--radius-pill); font-size: 14px; font-weight: 700;
   pointer-events: none; background: var(--bg); border: 2px solid currentColor; transition: opacity 80ms linear; }
 .dc-swipe-hint.is-connect { left: var(--space-4); color: var(--primary); transform: rotate(-6deg); }
 .dc-swipe-hint.is-skip { right: var(--space-4); color: var(--muted); transform: rotate(6deg); }
@@ -123,7 +123,7 @@
 .dc-cotw.is-compact { grid-template-areas: "avatar eyebrow more" "avatar who more"; row-gap: 0; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3); align-items: center; }
 .dc-cotw.is-compact .dc-cotw-foot { display: none; }
 .dc-cotw.is-compact .dc-cotw-avatar .kit-avatar { --av: 40px !important; }
-.dc-cotw.is-compact .dc-eyebrow { font-size: 10px; }
+.dc-cotw.is-compact .dc-eyebrow { font-size: 11px; }
 .dc-cotw.is-compact .dc-name { font-size: 15px; }
 .dc-cotw.is-compact .dc-cotw-bridge { margin: 0; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dc-cotw.is-compact .dc-cotw-more, .dc-cotw.is-strip .dc-cotw-more { margin: 0; align-self: center; }

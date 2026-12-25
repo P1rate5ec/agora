@@ -15,18 +15,15 @@
 .nav { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .nav a { display: grid; grid-template-columns: 2em minmax(0, 1fr) auto; align-items: center; gap: 0 var(--space-1); min-height: var(--touch-min);
   padding: 6px var(--space-2); border-radius: var(--radius-control); text-decoration: none; color: var(--muted);
-  font: 500 11px/1.4 var(--font); letter-spacing: 0.18em; text-transform: uppercase;
+  font: 400 14px/1.4 var(--font);
   transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard), transform var(--dur-instant) var(--ease-out); }
-.nav a .nav-g { color: inherit; }
+.nav a .nav-g { color: inherit; font-size: 17px; }
 .nav a .arrow { justify-self: end; letter-spacing: 0; }
 @media (hover: hover) { .nav a:hover { color: var(--text); background: var(--wash); } }
-.nav a[aria-current="page"] { color: var(--text); background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.nav a[aria-current="page"] { color: var(--text); font-weight: 500; background: color-mix(in srgb, var(--primary) 11%, transparent); }
 .nav a[aria-current="page"] .nav-g { color: var(--primary); }
-.nav a[aria-current="page"]::after { content: ""; width: 6px; height: 6px; background: var(--primary); border-radius: 50%; justify-self: end; }
-.nav a[aria-current="page"]:has(.badge)::after { content: none; }
-.nav .badge { justify-self: end; }
-.nav-primary a { font-size: 12px; }
-.nav-secondary, .nav-account, .nav-staff, .nav-all { padding-top: var(--space-3); border-top: 1px solid var(--line-1); }
+.nav .badge { justify-self: end; border-color: transparent; background: color-mix(in srgb, var(--pink) 14%, transparent); font-weight: 700; }
+.nav-secondary, .nav-account, .nav-staff, .nav-all { padding-top: var(--space-3); }
 .nav-secondary a, .nav-account a, .nav-staff a { min-height: 40px; }
 @media (max-width: 860px) { .nav-secondary a, .nav-account a, .nav-staff a { min-height: 44px; } }
 .nav-heading { margin: var(--space-2) 0 var(--space-2); }
@@ -42,7 +39,7 @@ details.nav-group[open] > summary { color: var(--text); }
 details.nav-group > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 details.nav-group .nav-count { color: var(--muted); letter-spacing: 0; }
 details.nav-group .nav { padding-left: var(--space-2); }
-.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line-1); }
+.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-4); }
 .side-foot .en { margin-top: calc(var(--space-2) * -1); }
 .side-foot .btn { align-self: flex-start; }
 .main { min-width: 0; width: 100%; }
@@ -64,6 +61,13 @@ details.nav-group .nav { padding-left: var(--space-2); }
   padding: 10px var(--space-7); min-height: 60px; border-bottom: 1px solid var(--line-1);
   background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: saturate(140%) blur(12px); backdrop-filter: saturate(140%) blur(12px); }
 .topbar-end { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+/* The top bar is part of the page until something scrolls under it; then its line appears (no script). */
+@supports (animation-timeline: scroll()) {
+  .topbar { border-bottom-color: transparent; animation: topbar-line linear both; animation-timeline: scroll(root block); animation-range: 0 32px; }
+  @keyframes topbar-line { to { border-bottom-color: var(--line-1); } }
+}
+/* Search in the bar is quiet: a soft fill, no strong outline, until it is used. */
+.topbar .search-box input:not(:focus-visible) { background: var(--wash); border-color: var(--line-2); }
 .crumbs { display: flex; gap: var(--space-3); align-items: center; min-width: 0; }
 .content { padding: var(--space-5) var(--space-7) var(--space-8); max-width: 1160px; outline: none; }
 
@@ -91,8 +95,8 @@ details.nav-group .nav { padding-left: var(--space-2); }
 .acct-out { align-self: stretch; }
 .theme-seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 2px; padding: 2px; border: 1px solid var(--line-2); border-radius: var(--radius-control); }
 .theme-seg-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: var(--touch-min); padding: 4px 2px;
-  border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; font: 500 10px/1.2 var(--font);
-  letter-spacing: 0.06em; text-transform: uppercase; overflow: hidden; text-overflow: ellipsis; }
+  border: 0; border-radius: var(--radius-sm); background: none; color: var(--muted); cursor: pointer; font: 500 12px/1.2 var(--font);
+  overflow: hidden; text-overflow: ellipsis; }
 @media (hover: hover) { .theme-seg-btn:hover { color: var(--text); } }
 .theme-seg-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--primary) 18%, transparent); color: var(--text); }
 .theme-swatch { width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line-3); }
@@ -121,7 +125,7 @@ details.nav-group .nav { padding-left: var(--space-2); }
   .mobile-bar-side { display: flex; align-items: center; min-width: 0; }
   .mobile-bar-end { justify-content: flex-end; }
   .mobile-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;
-    font: 500 12px/1.4 var(--font); letter-spacing: 0.16em; text-transform: uppercase; }
+    font: 500 16px/1.4 var(--font); letter-spacing: -0.01em; }
   .acct-pop { position: fixed; top: calc(var(--bar-top) + 6px); right: calc(var(--space-2) + var(--safe-right)); }
 
   /* Bottom nav: six items, glyph over a 10px label; the current one gets a soft pill behind its glyph. */
@@ -141,7 +145,7 @@ details.nav-group .nav { padding-left: var(--space-2); }
   .bottom-nav a[aria-current="page"] .glyph { color: var(--primary-strong); }
   /* Labels never clip: with large text they wrap under the glyph instead of being cut off (A7). */
   .bottom-nav .tab-label { max-width: 100%; overflow-wrap: anywhere; text-align: center;
-    font: 500 10px/1.2 var(--font); letter-spacing: 0.06em; text-transform: uppercase; }
+    font: 500 11px/1.2 var(--font); }
   .bottom-nav .tab-dot { position: absolute; top: 0; right: 8px; width: 8px; height: 8px; border-radius: 50%; background: var(--pink);
     box-shadow: 0 0 0 2px var(--bg); }
 
@@ -171,7 +175,6 @@ details.nav-group .nav { padding-left: var(--space-2); }
   .content { padding: var(--space-4) var(--space-4) var(--space-7); }
 }
 @media (max-width: 360px) {
-  .bottom-nav .tab-label { letter-spacing: 0.02em; font-size: 9.5px; }
   .bottom-nav .tab-icon { width: 40px; }
 }
 
@@ -218,7 +221,7 @@ details.nav-group .nav { padding-left: var(--space-2); }
   .sidebar .nav a { font: 400 15px/1.3 var(--font); letter-spacing: 0; text-transform: none; min-height: 48px; }
   .sidebar .nav-secondary, .sidebar .nav-account, .sidebar .nav-staff, .sidebar .nav-all { padding-top: var(--space-2); }
   .sidebar .nav[aria-label]::before { content: attr(aria-label); display: block; padding: var(--space-2) var(--space-2) var(--space-1);
-    font: 500 11px/1.4 var(--font); letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+    font: 500 11px/1.4 var(--font); letter-spacing: var(--track); text-transform: uppercase; color: var(--muted); }
   .side-legal { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); list-style: none; margin: 0; padding: 0; font-size: 13px; }
   .side-legal a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); text-decoration: none; }
   .side-out { align-self: stretch; }
@@ -238,13 +241,8 @@ details.nav-group .nav { padding-left: var(--space-2); }
   .kit-toaster { bottom: calc(var(--space-4) + var(--safe-bottom)); padding-left: 80px; }
   .content:has(.kit-fab) { padding-bottom: calc(var(--space-8) + 56px); }
 }
-@media (max-width: 360px) {
-  .bottom-nav .tab-label { letter-spacing: 0.04em; }
-}
-/* N23: at 320 the six labels ran 2px apart; no tracking keeps at least 6px between them. */
-@media (max-width: 340px) {
-  .bottom-nav .tab-label { letter-spacing: 0; font-size: 9.5px; }
-}
+/* Narrow phones: the six labels need a little less width to stay clear of each other. */
+@media (max-width: 380px) { .bottom-nav .tab-label { letter-spacing: -0.04em; } }
 
 /* Full-screen editors on phones (lib/layout isEditorRoute: /profile/edit, /profile/avatar, /questions/ask, new
    community): no bottom nav, so the form and the keyboard get the room; the top bar's ‹ back is the way out. */
