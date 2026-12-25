@@ -92,8 +92,12 @@ def public_view(db: Session, s: Survey) -> dict[str, Any]:
             "questions": qs, "consent_text": s.consent_text, "ethics": s.ethics, "raw_export": s.raw_export,
             "retention_days": s.retention_days, "min_k": s.min_k,
             "closes_at": s.closes_at.isoformat() if s.closes_at else None,
-            "privacy": ("Answers are stored without your name or account. The team sees only totals once at least "
-                        f"{s.min_k} people answer" + (", and may download anonymous rows" if s.raw_export else "")
+            "privacy": ("Answers are stored without your name or account. The team sees totals of at least "
+                        f"{max(s.min_k, cohorts.BATCH)} people, never who answered"
+                        + (". After it closes they may also download the answers as rows without names or times"
+                           if s.raw_export else "")
+                        + (". Written answers are shown to them word for word"
+                           if any(q["type"] == "text" for q in s.questions) else "")
                         + ". You can withdraw your answers until the survey closes.")}
 
 

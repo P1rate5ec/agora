@@ -112,7 +112,7 @@ def steps(db: Session, d: SIDispute, user_id: str) -> dict[str, Any]:
     if me in waiting:
         turn = "you" if len(waiting) == 1 or d.status in ("negotiating", "resulted", "sealed") else "either"
         if len(waiting) == 2 and d.status in ("negotiating", "sealed") and not d.lab_user_id:
-            turn = "either"
+            turn = "you" if d.status == "negotiating" and missing else "either"  # each writes their own claim
     elif waiting:
         turn = "runner" if waiting == ["runner"] else "other"
     else:

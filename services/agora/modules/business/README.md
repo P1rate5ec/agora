@@ -13,6 +13,10 @@ State: switched off in the release manifest until the owner turns it on. No bill
   Every reason for refusal gives the same message and status. Refused attempts keep no member id and are capped per day.
 - A repeat to the same person, or one sent soon after they declined, looks sent and counts against quota but is never
   delivered. The sender only ever sees "sent" or "accepted".
+- Muting, blocking, a repeat and a follow-up to a raised hand from somebody without the opt-in all look sent and store no
+  member id. Only a first request by profile to somebody without the opt-in is refused, with one message for every reason.
+- An invite link stops working when its team loses an admin, and nobody joins past the seats of the current plan.
+  Every change to a team locks the organisation first.
 - Opting out, muting one organisation and "stop all" take effect at once, including on pending requests.
 - Invitations to a team by account need an accepted connection; anyone else joins by a one-time link (14 days; only a
   hash of the code is stored). Joining a team withdraws your own raised hands there.
