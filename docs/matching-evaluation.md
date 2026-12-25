@@ -268,3 +268,9 @@ non-science slice with 100+ queries, try a hybrid score (model + word overlap), 
    model's tokenizer truncates (fastembed models commonly cut at 512 tokens), only the profile and the newest one
    or two works shape the vector. The real-model run should check this (e.g. compare with averaging per-work
    vectors).
+
+## Asking people: the blind rating test
+
+Held-out co-authorship cannot say whether a suggestion is worth a conversation. `scripts/matching_rating/` is a kit
+for asking 15 to 20 researchers: offline rating pages with the arms hidden, a decision rule written before the data
+and the analysis. See `scripts/matching_rating/README.md`. No ratings have been collected with it yet.
