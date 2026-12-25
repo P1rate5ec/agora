@@ -4,10 +4,11 @@ Agora admits members from 13. Who may talk to whom in chat is decided by Agora (
 preferences, the teen rule in `requests/gate.py`), so the engine must not let members go around it. The engine's
 realm is set so that:
 
-- only administrators (the bridge bot is one) may START a direct-message conversation, and every DM must include an
-  administrator (`direct_message_initiator_group`, `direct_message_permission_group`). Agora opens every DM through
-  the bridge bot (`open_dm`: intro DMs, outreach, agents' private replies), so those keep working: members reply in
-  conversations that already exist and include the bot;
+- only administrators (the bridge bot is one) may START a direct-message conversation (`direct_message_initiator_group`).
+  Agora opens every DM through the bridge bot (`open_dm`: intro DMs, outreach, agents' private replies), and members
+  reply in conversations that already exist. `direct_message_permission_group` is exactly `role:members`: it only says
+  who must be IN a conversation for it to be used, and the engine's web app leaves bots out when it checks, so
+  "administrators" there would switch the reply box off for everyone;
 - joining needs an invitation and only administrators may invite (`invite_required`, `can_invite_users_group`,
   `create_multiuse_invite_group`): members arrive only through Agora's sign-up (age check) and the Account module;
 - no public web access, and only administrators create channels or add people to them (`enable_spectator_access`,
@@ -36,10 +37,11 @@ from sqlalchemy.orm import Session
 log = logging.getLogger("agora.bridge.realm_policy")
 
 ADMINS, OWNERS, NOBODY = "role:administrators", "role:owners", "role:nobody"
+MEMBERS = "role:members"
 # group setting -> the system group Agora sets it to
 GROUP_SETTINGS: dict[str, str] = {
     "direct_message_initiator_group": ADMINS,
-    "direct_message_permission_group": ADMINS,
+    "direct_message_permission_group": MEMBERS,
     "can_invite_users_group": ADMINS,
     "create_multiuse_invite_group": ADMINS,
     "can_create_web_public_channel_group": ADMINS,
@@ -111,16 +113,27 @@ def value_is_safe(value: Any, safe_groups: set[int], safe_users: set[int]) -> bo
     return False
 
 
+def _is_exactly(value: Any, group_id: int | None) -> bool:
+    """The value is that one system group, as a bare id or as an anonymous group holding only it."""
+    if group_id is None or isinstance(value, bool):
+        return False
+    if isinstance(value, dict):
+        return [int(x) for x in value.get("direct_subgroups", [])] == [group_id] and not value.get("direct_members")
+    return value == group_id
+
+
 def evaluate(state: dict[str, Any]) -> PolicyResult:
     safe_groups, safe_users = _safe_sets(state)
     settings = state.get("settings", {})
-    problems = [k for k in GROUP_SETTINGS if not value_is_safe(settings.get(k), safe_groups, safe_users)]
+    by = _groups(state)
+    members_id = int(by[MEMBERS]["id"]) if MEMBERS in by else None
+    problems = [k for k, want in GROUP_SETTINGS.items() if not (
+        _is_exactly(settings.get(k), members_id) if want == MEMBERS
+        else value_is_safe(settings.get(k), safe_groups, safe_users))]
     problems += [k for k, want in BOOL_SETTINGS.items() if settings.get(k) is not want]
     problems += [k for k, want in exact_settings().items() if _plain(settings.get(k)) != want]
     warnings = []
-    by = _groups(state)
-    if ADMINS not in by:
-        problems.append("system group role:administrators not found")
+    problems += [f"system group {name} not found" for name in (ADMINS, MEMBERS) if name not in by]
     admin_members = {int(m) for n in (ADMINS, OWNERS) if n in by for m in by[n].get("members", [])}
     if int(state.get("bot_user_id") or 0) not in admin_members:
         warnings.append("the bridge bot is not a realm administrator: Agora's intro DMs would be refused")

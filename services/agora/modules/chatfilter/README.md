@@ -3,7 +3,7 @@
 Teen protection for messages typed in the chat engine (audit C3). No routes, no tables, no `api.py`.
 
 Chat messages reach Agora as `chat.message` (bridge: outgoing webhook + poller; the realm's DM restriction,
-`bridge/realm_policy.py`, makes every DM include the bridge bot, so the poller sees every DM and every group channel).
+`bridge/realm_policy.py`, lets only Agora open DMs, through the bridge bot, so the poller sees every DM and every group channel).
 The moderation module already runs `moderation.api.check_text` on each one and opens an auto queue item when it fails
 (flag only; adults' speech is not removed by the filter). This module adds one rule:
 
