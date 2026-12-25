@@ -295,7 +295,7 @@ describe("the shared pool", () => {
     at("/payments?tab=pool");
     show();
     expect(await screen.findByText("250.00 USD")).toBeInTheDocument();
-    expect(await screen.findByText("No top-ups yet")).toBeInTheDocument();
+    expect(await screen.findByText("No gifts yet")).toBeInTheDocument();
     await press("Give to the pool");
     await press(nb("Continue with 25.00 USD"));
     await waitFor(() => expect(nav.url).toMatch(/practice/));

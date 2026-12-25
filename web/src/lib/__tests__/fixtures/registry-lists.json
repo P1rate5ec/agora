@@ -337,39 +337,6 @@
   ]
  },
  {
-  "section": "payments / Split plans",
-  "list": "/payments/groups/$group/plans",
-  "titleKeys": [
-   "name"
-  ],
-  "metaKeys": [
-   "mode",
-   "monthly_amount_minor",
-   "active"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/payments/groups/$group/plans",
-   "body": {
-    "mode": "equal",
-    "monthly_amount_minor": 1,
-    "currency": "USD"
-   }
-  }
- },
- {
-  "section": "payments / Contributions due",
-  "list": "/payments/groups/$group/contributions",
-  "titleKeys": [
-   "period",
-   "user_id"
-  ],
-  "metaKeys": [
-   "status",
-   "amount_minor"
-  ]
- },
- {
   "section": "workspaces / This group's workspaces",
   "list": "/workspaces/groups/$group",
   "titleKeys": [

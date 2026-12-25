@@ -31,7 +31,7 @@ export function PaymentsScreen() {
   return (
     <>
       <PageHeader title="Wallet and split plans" topBarTitle="Wallet" subtitle="Your wallet, your groups' wallets, and monthly costs shared fairly." actions={<PreviewTag />} />
-      <Tabs sticky base="pay" label="Wallets" value={tab} onChange={go} items={[{ id: "mine", label: "Mine" }, { id: "groups", label: "Groups" }, { id: "pool", label: "Shared pool" }]} />
+      <Tabs sticky className={s.tabs} base="pay" label="Wallets" value={tab} onChange={go} items={[{ id: "mine", label: "Mine" }, { id: "groups", label: "Groups" }, { id: "pool", label: "Shared pool" }]} />
       <Async state={config}>
         {(c) => (
           <TabPanel base="pay" id={tab} className="stack">
@@ -112,7 +112,7 @@ function GroupMoney({ groupId, config }: { groupId: string; config: PayConfig })
         const common = { groupId, people, admin: g.can_manage, archived: g.archived, config, onChange: moved };
         return (
           <div className="stack">
-            {g.archived && <p className="alert alert-warning" role="status" style={{ margin: 0 }}>This group is archived. No money can be added and no shares are asked for. For the money still here, write to support.</p>}
+            {g.archived && <p className={`alert alert-warning ${s.warn}`} role="status" style={{ margin: 0 }}>This group is archived. No money can be added and no shares are asked for. For the money still here, write to support.</p>}
             <WalletPanel wallets={g.wallets} wallet={w} onPick={setCurrency} name={`Wallet of ${g.group_name}`} whose={`the wallet of ${g.group_name}`} canManage={g.can_manage && !g.archived} archived={g.archived} config={config}
               open={(c) => payments.groupWallet(groupId, c)} onReload={state.reload} />
             <Tabs base="grp" label={`Money of ${g.group_name}`} value={part} onChange={setPart} items={PARTS} />
@@ -136,14 +136,14 @@ function PoolPart({ config }: { config: PayConfig }) {
     <Async state={pool}>
       {(p) => (
         <div className="stack">
-          <section className="card stack" aria-label="Shared pool">
+          <section className={`card stack ${s.card}`} aria-label="Shared pool">
             <div><p className={s.label}>In the shared pool</p><p className={s.balance}>{moneyText(p.balance_minor, p.currency)}</p></div>
             <p style={{ margin: 0 }}>Members give to this pool so that nobody has to leave a group over a share they cannot pay. A group admin asks; Agora staff outside that group decide.</p>
             <div className={s.acts}><button type="button" className="btn btn-primary" disabled={!canPay(config)} onClick={() => setGiving(true)}>Give to the pool</button></div>
             <p className="small muted" style={{ margin: 0 }}>A gift is not a loan and gives no advantage on Agora. There is no tax receipt.</p>
           </section>
           <h2>What you gave</h2>
-          <TopUps walletId={p.wallet_id} empty="Your gifts to the pool will be listed here. Only you see them." onChange={pool.reload} />
+          <TopUps walletId={p.wallet_id} emptyTitle="No gifts yet" empty="Your gifts to the pool will be listed here. Only you see them." onChange={pool.reload} />
           {giving && <TopUpSheet open title="Give to the pool" onClose={() => setGiving(false)} wallet={p} config={config} into="the shared pool" />}
         </div>
       )}

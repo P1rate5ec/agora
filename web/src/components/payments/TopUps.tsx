@@ -28,12 +28,12 @@ export function stateText(t: Topup): string {
   }
 }
 
-export function TopUps({ walletId, empty = "Top-ups will be listed here, with their state.", onChange }: { walletId: string; empty?: string; onChange?: () => void }) {
+export function TopUps({ walletId, emptyTitle = "No top-ups yet", empty = "Top-ups will be listed here, with their state.", onChange }: { walletId: string; emptyTitle?: string; empty?: string; onChange?: () => void }) {
   const list = useApi(() => payments.topups(walletId), [walletId]);
   const again = () => { list.reload(); onChange?.(); };
   return (
     <section className="stack" aria-label="Top-ups">
-      <Async state={list} skeleton="row" skeletonCount={2} empty={(d) => d.length === 0} emptyState={<EmptyState compact glyph="deposit" title="No top-ups yet" text={empty} />}>
+      <Async state={list} skeleton="row" skeletonCount={2} empty={(d) => d.length === 0} emptyState={<EmptyState compact glyph="deposit" title={emptyTitle} text={empty} />}>
         {(rows) => <ul className={s.rows} aria-label="Top-ups, newest first">{rows.map((t) => <Row key={t.checkout_id} t={t} onChange={again} />)}</ul>}
       </Async>
       <p className="small muted">Want money back? <Link href="/contact">Write to support</Link> and choose &ldquo;Payments and billing&rdquo;. Refunds go back to the card or wallet that paid.</p>

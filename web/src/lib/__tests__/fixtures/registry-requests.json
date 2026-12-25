@@ -132,30 +132,6 @@
   "single": false
  },
  {
-  "name": "GET payments / My wallet",
-  "method": "GET",
-  "path": "/payments/me/wallet",
-  "single": true
- },
- {
-  "name": "GET payments / Group wallet",
-  "method": "GET",
-  "path": "/payments/groups/$group/wallet",
-  "single": true
- },
- {
-  "name": "GET payments / Split plans",
-  "method": "GET",
-  "path": "/payments/groups/$group/plans",
-  "single": false
- },
- {
-  "name": "GET payments / Contributions due",
-  "method": "GET",
-  "path": "/payments/groups/$group/contributions",
-  "single": false
- },
- {
   "name": "GET workspaces / Catalog",
   "method": "GET",
   "path": "/workspaces/catalog",
@@ -869,29 +845,6 @@
   "path": "/agents/groups/$group/ask",
   "body": {
    "text": "example text for the contract check"
-  }
- },
- {
-  "name": "POST payments / Split plans",
-  "method": "POST",
-  "path": "/payments/groups/$group/plans",
-  "body": {
-   "mode": "equal",
-   "monthly_amount_minor": 1,
-   "currency": "USD"
-  }
- },
- {
-  "name": "POST payments / Split plans (all fields)",
-  "method": "POST",
-  "path": "/payments/groups/$group/plans",
-  "body": {
-   "name": "example text for the contract check",
-   "mode": "equal",
-   "shares_bps": {},
-   "payer_user_id": "$me",
-   "monthly_amount_minor": 1,
-   "currency": "USD"
   }
  },
  {
@@ -2117,50 +2070,6 @@
    "kind": "intro_note"
   },
   "option": "kind"
- },
- {
-  "name": "POST payments / Split plans [mode=single]",
-  "method": "POST",
-  "path": "/payments/groups/$group/plans",
-  "body": {
-   "mode": "single",
-   "monthly_amount_minor": 1,
-   "currency": "USD"
-  },
-  "option": "mode"
- },
- {
-  "name": "POST payments / Split plans [mode=custom]",
-  "method": "POST",
-  "path": "/payments/groups/$group/plans",
-  "body": {
-   "mode": "custom",
-   "monthly_amount_minor": 1,
-   "currency": "USD"
-  },
-  "option": "mode"
- },
- {
-  "name": "POST payments / Split plans [currency=CAD]",
-  "method": "POST",
-  "path": "/payments/groups/$group/plans",
-  "body": {
-   "mode": "equal",
-   "monthly_amount_minor": 1,
-   "currency": "CAD"
-  },
-  "option": "currency"
- },
- {
-  "name": "POST payments / Split plans [currency=EUR]",
-  "method": "POST",
-  "path": "/payments/groups/$group/plans",
-  "body": {
-   "mode": "equal",
-   "monthly_amount_minor": 1,
-   "currency": "EUR"
-  },
-  "option": "currency"
  },
  {
   "name": "POST workspaces / This group's workspaces [template=files]",

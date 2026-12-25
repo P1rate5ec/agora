@@ -67,7 +67,7 @@ export function PlanForm({ groupId, people, config, plan, needsVote, currency: s
   }
   const offered = config.currencies.filter((c) => c.offered || c.code === currency);
   return (
-    <form className="card stack" onSubmit={submit} aria-label={plan ? `Change ${plan.name}` : "New split plan"} noValidate>
+    <form className={`card stack ${s.card}`} onSubmit={submit} aria-label={plan ? `Change ${plan.name}` : "New split plan"} noValidate>
       <h2 style={{ margin: 0 }}>{plan ? `Change “${plan.name}”` : "New split plan"}</h2>
       <div className="field"><label htmlFor={`${id}-n`}>What it is for</label><input id={`${id}-n`} type="text" maxLength={200} value={name} placeholder="Shared workspace" onChange={(e) => setName(e.target.value)} /></div>
       <div className={s.filters}>

@@ -7,12 +7,13 @@ import type { PayConfig } from "@/lib/api/payments";
 import { currentLang } from "@/lib/i18n/lang";
 import { formatDay } from "@/lib/format";
 import { useApi, useQuery } from "@/lib/useApi";
+import s from "./payments.module.css";
 
 /** What this server says about its payments. Nothing here is assumed: without the words from the server, no label. */
 export function ModeBanner({ config }: { config: PayConfig }) {
   return (
     <>
-      {config.paused && <p className="alert alert-warning" role="status"><strong>Payments are paused.</strong> Nobody can pay or top up right now. Balances and statements stay visible.</p>}
+      {config.paused && <p className={`alert alert-warning ${s.warn}`} role="status"><strong>Payments are paused.</strong> Nobody can pay or top up right now. Balances and statements stay visible.</p>}
       {config.mode_text && <p className="notice" role="note" data-mode={config.mode}>{config.mode_text}</p>}
     </>
   );

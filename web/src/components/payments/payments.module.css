@@ -1,4 +1,8 @@
 /* Money screens: quiet hairline cards, tabular figures, amounts always on one line. */
+.tabs { min-width: 0; }
+@media (min-width: 861px) { .tabs:global(.kit-tabs-sticky) { position: static; } } /* the desktop top bar is already pinned there */
+.warn:global(.alert) { border-color: var(--warning); }
+.card h2 { margin: 0; }
 .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); flex-wrap: wrap; }
 .label { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 500; color: var(--muted); margin: 0; }
@@ -22,6 +26,7 @@
 .preset { min-height: 48px; border: 1px solid var(--line-2); border-radius: var(--radius-control); background: transparent; color: var(--text); font: inherit; cursor: pointer; font-variant-numeric: tabular-nums; }
 .preset[aria-pressed="true"] { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
 .next { margin: 0; padding-inline-start: 1.3em; font-size: 13px; color: var(--muted); display: grid; gap: 4px; }
+.shares legend { padding: 0; margin-bottom: var(--space-2); }
 .shares { border: 0; padding: 0; margin: 0; display: grid; gap: var(--space-2); min-width: 0; }
 .shareRow { display: grid; grid-template-columns: minmax(0, 1fr) 92px auto; gap: var(--space-3); align-items: center; }
 .shareRow > span:first-child { overflow-wrap: anywhere; }
@@ -33,6 +38,6 @@
 .checkout { max-width: 460px; }
 .big { font-size: 28px; margin: 0; font-variant-numeric: tabular-nums; }
 @media (max-width: 420px) {
-  .shareRow { grid-template-columns: minmax(0, 1fr) 92px; }
+  .shareRow { grid-template-columns: minmax(0, 1fr) 92px; gap: 0 var(--space-3); }
   .shareRow > .num { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
 }

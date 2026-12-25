@@ -48,13 +48,13 @@ function PlanCard({ p, people, admin, canStop, needsVote, onEdit, onDone }: {
   const live = p.status !== "cancelled";
   const ask = needsVote ? "The group votes on it first." : "";
   return (
-    <article className="card stack" aria-label={p.name}>
+    <article className={`card stack ${s.card}`} aria-label={p.name}>
       <div className={s.head}>
         <div className={s.what}><h2 style={{ margin: 0 }}>{p.name}</h2><p className={s.meta} style={{ margin: 0 }}>{moneyText(p.monthly_amount_minor, p.currency)} a month, {MODE[p.mode]}</p></div>
-        <StatusTag status={p.status} label={STATUS[p.status]} />
+        <StatusTag status={p.status === "active" ? "" : p.status} label={STATUS[p.status]} />
       </div>
       {live && p.uncovered_minor > 0 && (
-        <p className="alert alert-warning" role="note" style={{ margin: 0 }}>{moneyText(p.uncovered_minor, p.currency)} a month is not covered: {p.left_member_ids.length === 1 ? "someone" : `${p.left_member_ids.length} people`} with a part left the group. Nobody else pays more because of it.{canStop ? " Change the plan to share it out again." : ""}</p>
+        <p className={`alert alert-warning ${s.warn}`} role="note" style={{ margin: 0 }}>{moneyText(p.uncovered_minor, p.currency)} a month is not covered: {p.left_member_ids.length === 1 ? "someone" : `${p.left_member_ids.length} people`} with a part left the group. Nobody else pays more because of it.{canStop ? " Change the plan to share it out again." : ""}</p>
       )}
       {live && Object.keys(p.amounts).length > 0 && (
         <ul className={s.rows} aria-label="Each month">

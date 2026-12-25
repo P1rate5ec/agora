@@ -22,7 +22,7 @@ export function WalletPanel({ wallets, wallet, onPick, name, whose, canManage, a
   const others = config.currencies.filter((c) => c.offered && !wallets.some((w) => w.currency === c.code));
   const w = wallet;
   return (
-    <section className="card stack" aria-label={name}>
+    <section className={`card stack ${s.card}`} aria-label={name}>
       <div className={s.head}>
         <div>
           <p className={s.label}>{name}</p>
@@ -39,7 +39,7 @@ export function WalletPanel({ wallets, wallet, onPick, name, whose, canManage, a
       </div>
       {w.balance_minor < 0
         ? <p className="alert alert-error" role="note" style={{ margin: 0 }}>The balance is below zero because a payment was taken back after the money was spent. Nothing can be paid from here until money is added.</p>
-        : isLow(w) && <p className="alert alert-warning" role="note" style={{ margin: 0 }}><strong>Running low.</strong> The balance is under {moneyText(w.low_threshold_minor, w.currency)}{w.low_since ? ` since ${formatDay(w.low_since)}` : ""}. Add money within {w.grace_days} days of that day, or things this wallet pays for may stop.</p>}
+        : isLow(w) && <p className={`alert alert-warning ${s.warn}`} role="note" style={{ margin: 0 }}><strong>Running low.</strong> The balance is under {moneyText(w.low_threshold_minor, w.currency)}{w.low_since ? ` since ${formatDay(w.low_since)}` : ""}. Add money within {w.grace_days} days of that day, or things this wallet pays for may stop.</p>}
       <div className={s.acts}>
         {!archived && <button type="button" className="btn btn-primary" disabled={!canPay(config)} onClick={() => setSheet("topup")}>Add money</button>}
         {canManage && <button type="button" className="btn" onClick={() => setSheet("warn")}>{w.low_threshold_minor > 0 ? `Warning under ${moneyText(w.low_threshold_minor, w.currency)}` : "Warn me when it runs low"}</button>}

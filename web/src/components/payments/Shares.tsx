@@ -56,7 +56,7 @@ export function MyShares({ config, onPaid }: { config: PayConfig; onPaid: () => 
   if (list.error) return <Problem text={`Your open shares could not be loaded: ${list.error}`} />;
   if (!list.data?.length) return null;
   return (
-    <section className="card stack" aria-label="Shares to pay">
+    <section className={`card stack ${s.card}`} aria-label="Shares to pay">
       <h2>Shares to pay</h2>
       <ul className={s.rows}>
         {list.data.map((x) => (
@@ -120,7 +120,7 @@ function ShareRow({ r, people, admin, archived, onPay, onChange }: { r: Share; p
   return (
     <li className={s.row}>
       <div className={s.what}>
-        <p>{who} <StatusTag status={r.status} label={LABEL[r.status]} /></p>
+        <p>{who} <StatusTag status={r.status === "open" ? "pending" : r.status} label={LABEL[r.status]} /></p>
         <p className={s.meta}>{r.plan_name ?? "Split plan"}{by ? ` · ${by}` : ""}{r.pool_requested ? " · Agora staff are deciding whether the shared pool covers it" : ""}</p>
       </div>
       <div className={s.money}><p className={s.num}>{amount}</p></div>
