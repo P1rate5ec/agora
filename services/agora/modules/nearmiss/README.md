@@ -41,7 +41,7 @@ leave|code` · `DELETE /circles/{id}` · `DELETE /circles/{id}/groups/{gid}` · 
 `POST /admin/tests/{id}/remove`.
 
 ## api.py, jobs, events
-`run_test`, `evaluate`, `FakeRunner`, `release_due`, `export_user_data`, `delete_user_data`, `purge_group`, `stats`.
+`run_test`, `evaluate`, `FakeRunner`, `release_due`, `export_user_data`, `delete_user_data`, `stats`.
 Job `nearmiss.release_due` (hourly, PERIODIC_JOBS). Consumes `user.deleted`, `group.member_left`. Publishes
 notifications only (`nearmiss.invite|joined|released`).
 

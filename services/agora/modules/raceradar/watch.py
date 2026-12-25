@@ -114,7 +114,8 @@ def run_preprint_watch(db: Session, now: datetime | None = None, only_failed: bo
                 title = "A new preprint looks close to your work" if new == 1 else f"{new} new preprints look close to your work"
                 people.tell(db, gid, "raceradar.preprint", title, "Only your group sees this.", "alerts")
         commit_point(db)  # alerts, their notification and the cursor move together
-    db.add(RadarRun(kind="preprint", ran_at=now, checked=checked))
+    if not only_failed:
+        db.add(RadarRun(kind="preprint", ran_at=now, checked=checked))
     db.flush()
     return {"checked": checked, "alerts": sum(sent.values()), "failed": failed}
 

@@ -272,3 +272,15 @@ def test_stats_are_counts_only(client, world, make_user):
     r = client.get("/v1/nearmiss/admin/stats", headers=auth(staff, "admin"))
     assert r.status_code == 200 and r.json()["reports"] == 1 and gs[0].id not in r.text
     assert client.get("/v1/nearmiss/admin/stats", headers=auth(users[0])).status_code == 403
+
+
+def test_erasure_works_while_the_module_is_off(client, db, world, monkeypatch):
+    from agora.core import release_gate
+
+    users, gs = world
+    share(client, users[0], body(gs[0]))
+    release_gate.guard_api("nearmiss")
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "launch")
+    api.delete_user_data(db, users[0].id)  # the last person in the group: the group's data goes too
+    db.commit()
+    assert db.query(NMReport).count() == 0

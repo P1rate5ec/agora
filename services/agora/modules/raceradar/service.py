@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from agora.core import groups as core_groups
 from agora.core.crypto import seal_secret
 from agora.core.errors import BadRequest, Conflict, NotFound
 from agora.core.ids import utcnow
@@ -124,18 +125,12 @@ def list_fingerprints(db: Session, group_id: str, user_id: str) -> list[dict]:
 def delete_fingerprint(db: Session, fingerprint_id: str, user_id: str) -> dict:
     """Forget a draft: its tags, label and alerts go. The empty row stays so that the daily limits still count it."""
     fp = db.get(RadarFingerprint, fingerprint_id)
-    if fp is None or core_membership(db, fp.group_id, user_id) is None or not fp.active:
+    if fp is None or core_groups.membership(db, fp.group_id, user_id) is None or not fp.active:
         raise NotFound("draft not found")
     people.require_admin(db, fp.group_id, user_id)
     forget(db, fp)
     db.flush()
     return fingerprint_out(fp)
-
-
-def core_membership(db: Session, group_id: str, user_id: str) -> GroupMember | None:
-    return db.execute(select(GroupMember).where(
-        GroupMember.group_id == group_id, GroupMember.user_id == user_id, GroupMember.left_at.is_(None))
-    ).scalar_one_or_none()
 
 
 def forget(db: Session, fp: RadarFingerprint) -> None:
@@ -175,7 +170,7 @@ def alert_out(a: RadarAlert, draft_label: str) -> dict:
 def dismiss(db: Session, alert_id: str, user_id: str, dismissed: bool) -> dict:
     """Any member of the group may mark an alert "not relevant", or bring it back."""
     a = db.get(RadarAlert, alert_id)
-    if a is None or core_membership(db, a.group_id, user_id) is None:
+    if a is None or core_groups.membership(db, a.group_id, user_id) is None:
         raise NotFound("alert not found")
     a.dismissed_at = utcnow() if dismissed else None
     a.dismissed_by = user_id if dismissed else ""

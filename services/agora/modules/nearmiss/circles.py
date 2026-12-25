@@ -14,7 +14,7 @@ from agora.core.models import Group
 from agora.modules.moderation import api as moderation
 
 from . import access
-from .models import NMCircle, NMCircleGroup, NMReport, NMResult
+from .models import NMCircle, NMCircleGroup, NMReport, NMResult, NMSettings
 
 MAX_OWNED = 10
 MAX_GROUPS = 30
@@ -200,3 +200,18 @@ def listing(db: Session, user_id: str, group_id: str) -> list[dict[str, Any]]:
             row["join_code"] = c.join_code
         out.append(row)
     return out
+
+
+def purge_group(db: Session, group_id: str) -> None:
+    """A group that is gone: its circles, what it shared, its answers and its place in other circles."""
+    for cid in db.execute(select(NMCircle.id).where(NMCircle.owner_group_id == group_id)).scalars().all():
+        destroy(db, cid)
+    ids = list(db.execute(select(NMReport.id).where(
+        (NMReport.group_id == group_id) | (NMReport.pool_key == f"group:{group_id}"))).scalars())
+    if ids:
+        db.execute(delete(NMResult).where(NMResult.report_id.in_(ids)))
+        db.execute(delete(NMReport).where(NMReport.id.in_(ids)))
+    db.execute(delete(NMResult).where(NMResult.group_id == group_id))
+    db.execute(delete(NMCircleGroup).where(NMCircleGroup.group_id == group_id))
+    db.execute(delete(NMSettings).where(NMSettings.group_id == group_id))
+    db.flush()

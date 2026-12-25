@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from agora.core import groups as core_groups
 from agora.core.events import subscribe
 
-from . import api
+from . import api, circles
 
 
 @subscribe("user.deleted")
@@ -21,4 +21,4 @@ def on_user_deleted(db: Session, payload: dict[str, Any]) -> None:
 def on_member_left(db: Session, payload: dict[str, Any]) -> None:
     gid = payload.get("group_id")
     if gid and not core_groups.member_ids(db, gid, humans_only=True):
-        api.purge_group(db, gid)
+        circles.purge_group(db, gid)
