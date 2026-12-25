@@ -4139,6 +4139,36 @@
     "title": "NewFitIn",
     "type": "object"
    },
+   "NoteEditIn": {
+    "properties": {
+     "ai_ok": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ai Ok"
+     },
+     "text": {
+      "anyOf": [
+       {
+        "maxLength": 5000,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Text"
+     }
+    },
+    "title": "NoteEditIn",
+    "type": "object"
+   },
    "NotePatch": {
     "properties": {
      "body": {
@@ -7211,6 +7241,20 @@
      "end"
     ],
     "title": "Window",
+    "type": "object"
+   },
+   "WordingIn": {
+    "properties": {
+     "text": {
+      "maxLength": 2000,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "WordingIn",
     "type": "object"
    },
    "agora__modules__agents__router__AskIn": {
@@ -13071,8 +13115,21 @@
       "title": "K",
       "type": "integer"
      },
+     "replaces": {
+      "anyOf": [
+       {
+        "maxLength": 128,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Replaces"
+     },
      "tags": {
       "items": {
+       "maxLength": 20000,
        "type": "string"
       },
       "maxItems": 10,
@@ -13084,6 +13141,11 @@
       "minLength": 10,
       "title": "Text",
       "type": "string"
+     },
+     "wording_ok": {
+      "default": false,
+      "title": "Wording Ok",
+      "type": "boolean"
      }
     },
     "required": [
@@ -13094,6 +13156,17 @@
    },
    "agora__modules__tally__router__NoteIn": {
     "properties": {
+     "ai_ok": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ai Ok"
+     },
      "text": {
       "maxLength": 5000,
       "minLength": 1,
@@ -13105,6 +13178,26 @@
      "text"
     ],
     "title": "NoteIn",
+    "type": "object"
+   },
+   "agora__modules__tally__router__ReportIn": {
+    "properties": {
+     "details": {
+      "default": "",
+      "maxLength": 500,
+      "title": "Details",
+      "type": "string"
+     },
+     "reason": {
+      "maxLength": 64,
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "reason"
+    ],
+    "title": "ReportIn",
     "type": "object"
    },
    "agora__modules__tally__router__RespondIn": {
@@ -13148,6 +13241,11 @@
        }
       ],
       "title": "Tried"
+     },
+     "wording_ok": {
+      "default": false,
+      "title": "Wording Ok",
+      "type": "boolean"
      }
     },
     "required": [
@@ -13184,6 +13282,17 @@
        }
       ],
       "title": "Topics"
+     },
+     "topics_only": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Topics Only"
      }
     },
     "title": "SettingsIn",
@@ -81196,6 +81305,60 @@
     ]
    }
   },
+  "/v1/tally/groups": {
+   "get": {
+    "operationId": "my_groups_v1_tally_groups_get",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "additionalProperties": true,
+          "type": "object"
+         },
+         "title": "Response My Groups V1 Tally Groups Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "My Groups",
+    "tags": [
+     "tally"
+    ]
+   }
+  },
   "/v1/tally/groups/{group_id}/inbox": {
    "get": {
     "operationId": "inbox_v1_tally_groups__group_id__inbox_get",
@@ -81207,6 +81370,30 @@
       "schema": {
        "title": "Group Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -81270,6 +81457,30 @@
       "schema": {
        "title": "Group Id",
        "type": "string"
+      }
+     },
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
       }
      },
      {
@@ -81391,6 +81602,64 @@
    }
   },
   "/v1/tally/groups/{group_id}/settings": {
+   "get": {
+    "operationId": "get_settings_v1_tally_groups__group_id__settings_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "group_id",
+      "required": true,
+      "schema": {
+       "title": "Group Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Get Settings V1 Tally Groups  Group Id  Settings Get",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Settings",
+    "tags": [
+     "tally"
+    ]
+   },
    "put": {
     "operationId": "settings_v1_tally_groups__group_id__settings_put",
     "parameters": [
@@ -81460,6 +81729,76 @@
     ]
    }
   },
+  "/v1/tally/inbox/{delivery_id}/check-wording": {
+   "post": {
+    "operationId": "check_note_v1_tally_inbox__delivery_id__check_wording_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "delivery_id",
+      "required": true,
+      "schema": {
+       "title": "Delivery Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WordingIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Check Note V1 Tally Inbox  Delivery Id  Check Wording Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Check Note",
+    "tags": [
+     "tally"
+    ]
+   }
+  },
   "/v1/tally/inbox/{delivery_id}/draft": {
    "post": {
     "operationId": "draft_v1_tally_inbox__delivery_id__draft_post",
@@ -81515,6 +81854,76 @@
      }
     },
     "summary": "Draft",
+    "tags": [
+     "tally"
+    ]
+   }
+  },
+  "/v1/tally/inbox/{delivery_id}/report": {
+   "post": {
+    "operationId": "report_v1_tally_inbox__delivery_id__report_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "delivery_id",
+      "required": true,
+      "schema": {
+       "title": "Delivery Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/agora__modules__tally__router__ReportIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Report V1 Tally Inbox  Delivery Id  Report Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Report",
     "tags": [
      "tally"
     ]
@@ -81590,10 +81999,162 @@
     ]
    }
   },
+  "/v1/tally/notes/{note_id}": {
+   "delete": {
+    "operationId": "delete_note_v1_tally_notes__note_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "note_id",
+      "required": true,
+      "schema": {
+       "title": "Note Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Delete Note V1 Tally Notes  Note Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Note",
+    "tags": [
+     "tally"
+    ]
+   },
+   "put": {
+    "operationId": "edit_note_v1_tally_notes__note_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "note_id",
+      "required": true,
+      "schema": {
+       "title": "Note Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/NoteEditIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Edit Note V1 Tally Notes  Note Id  Put",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Edit Note",
+    "tags": [
+     "tally"
+    ]
+   }
+  },
   "/v1/tally/questions": {
    "get": {
     "operationId": "my_questions_v1_tally_questions_get",
     "parameters": [
+     {
+      "in": "query",
+      "name": "limit",
+      "required": false,
+      "schema": {
+       "default": 50,
+       "maximum": 100,
+       "minimum": 1,
+       "title": "Limit",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "offset",
+      "required": false,
+      "schema": {
+       "default": 0,
+       "maximum": 10000,
+       "minimum": 0,
+       "title": "Offset",
+       "type": "integer"
+      }
+     },
      {
       "in": "header",
       "name": "authorization",
@@ -81703,7 +82264,127 @@
     ]
    }
   },
+  "/v1/tally/questions/check-wording": {
+   "post": {
+    "description": "Does the text seem to name a paper, a person or a lab? Nothing is stored.",
+    "operationId": "check_wording_v1_tally_questions_check_wording_post",
+    "parameters": [
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WordingIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Check Wording V1 Tally Questions Check Wording Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Check Wording",
+    "tags": [
+     "tally"
+    ]
+   }
+  },
   "/v1/tally/questions/{question_id}": {
+   "delete": {
+    "operationId": "withdraw_v1_tally_questions__question_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "question_id",
+      "required": true,
+      "schema": {
+       "title": "Question Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Withdraw V1 Tally Questions  Question Id  Delete",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Withdraw",
+    "tags": [
+     "tally"
+    ]
+   },
    "get": {
     "operationId": "question_v1_tally_questions__question_id__get",
     "parameters": [
@@ -81758,6 +82439,66 @@
      }
     },
     "summary": "Question",
+    "tags": [
+     "tally"
+    ]
+   }
+  },
+  "/v1/tally/questions/{question_id}/close": {
+   "post": {
+    "operationId": "close_v1_tally_questions__question_id__close_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "question_id",
+      "required": true,
+      "schema": {
+       "title": "Question Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Close V1 Tally Questions  Question Id  Close Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Close",
     "tags": [
      "tally"
     ]
