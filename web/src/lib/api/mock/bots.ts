@@ -18,12 +18,12 @@ const base = (over: Partial<Bot> & Pick<Bot, "id" | "name" | "handle">): Bot => 
 });
 
 const catalogue = (): Bot[] => [
-  base({ id: "b_bridge", name: "Agora Bridge", handle: "bridge", description: "Opens chats and posts summaries to the feed.", commands: ["/summary"], help: [{ command: "/summary", text: "Summarise the topic." }] }),
-  base({ id: "b_arxiv", name: "arXiv Watcher", handle: "arxiv", description: "Posts new papers on the topics you choose.", commands: ["/arxiv"], settings_schema: SCHEDULE,
+  base({ id: "b_bridge", name: "Agora Bridge", handle: "bridge", description: "Opens chats and posts summaries to the feed.", commands: ["summary"], help: [{ command: "/summary", text: "Summarise the topic." }] }),
+  base({ id: "b_arxiv", name: "arXiv Watcher", handle: "arxiv", description: "Posts new papers on the topics you choose.", commands: ["arxiv"], settings_schema: SCHEDULE,
     help: [{ command: "/arxiv add <words>", text: "Watch new papers about these words." }], permissions: { sees: ["Commands addressed to it"], does: ["Posts new papers in the group"], warning: null } }),
-  base({ id: "b_match", name: "Matcher", handle: "matcher", description: "Suggests people for a need you describe.", commands: ["/match"] }),
+  base({ id: "b_match", name: "Matcher", handle: "matcher", description: "Suggests people for a need you describe.", commands: ["match"] }),
   base({ id: "b_quiz", name: "Journal Quiz", handle: "quiz", description: "A weekly quiz about a paper.", kind: "third_party", label: "Third-party bot (not run by Agora)",
-    commands: ["/quiz"], review: { state: "not_checked", label: "Not checked by Agora" }, settings_schema: [RECEIVE_ALL],
+    commands: ["quiz"], review: { state: "not_checked", label: "Not checked by Agora" }, settings_schema: [RECEIVE_ALL],
     permissions: { sees: ["Messages addressed to it, with the sender's name"], does: ["Replies in the group"], warning: "Run by someone outside Agora. Do not share anything you would not give them." } }),
 ];
 

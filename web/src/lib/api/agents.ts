@@ -51,6 +51,7 @@ export interface GroupAssistant {
   my_ai_opt_in: boolean;
   reads_note: string;
   replies: "topic" | "private" | "none";
+  replies_note?: string;
   commands: { command: string; label: string }[];
   skills: { name: string; version: string | number }[];
   usage: PlainUsage | null;

@@ -4,6 +4,8 @@ import { useSearchParams } from "next/navigation";
 import { agents } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { Async } from "@/components/ui";
+import { SecondOpinionButton } from "@/components/SecondOpinion";
+import { WhenEnabled } from "@/components/WhenEnabled";
 import { ActivityLog, AiSwitches, UsageBars } from "./AiSwitches";
 import { Briefs, DraftForm, Manage, SetUp, Suggestions } from "./Assistant";
 import { Prescreens } from "./Prescreens";
@@ -41,6 +43,7 @@ export function MyAi() {
         )}
       </Async>
       <ActivityLog />
+      <WhenEnabled module="secondopinion"><div className="row"><SecondOpinionButton contextKind="agent" /></div></WhenEnabled>
     </div>
   );
 }

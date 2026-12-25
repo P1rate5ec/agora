@@ -2,14 +2,15 @@
 // Name, address, commands and listing of a third-party bot. Editing starts from what is saved and sends only changes.
 import { useState } from "react";
 import type { BotIn, OwnedBot } from "@/lib/api/bots";
+import { slash } from "./BotInfo";
 
-const commandList = (s: string) => s.split(/[\s,]+/).filter(Boolean).map((c) => (c.startsWith("/") ? c : `/${c}`));
+const commandList = (s: string) => s.split(/[\s,]+/).filter(Boolean).map(slash);
 
 export function BotForm({ bot, submitLabel, busy, onSubmit }: {
   bot?: OwnedBot; submitLabel: string; busy: boolean; onSubmit: (values: BotIn) => void;
 }) {
   const [v, setV] = useState({
-    name: bot?.name ?? "", url: bot?.webhook_url ?? "", description: bot?.description ?? "", commands: (bot?.commands ?? []).join(" "), isPublic: bot?.is_public ?? false,
+    name: bot?.name ?? "", url: bot?.webhook_url ?? "", description: bot?.description ?? "", commands: (bot?.commands ?? []).map(slash).join(" "), isPublic: bot?.is_public ?? false,
   });
   return (
     <form className="stack" onSubmit={(e) => {

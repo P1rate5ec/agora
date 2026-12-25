@@ -103,7 +103,7 @@ export default function GroupPage() {
         </section>
       )}
       <GroupMembers state={members} groupId={group.id} canManage={admin} onChange={() => g.reload()} />
-      <WhenEnabled module="agents"><GroupAiPanel group={group} /></WhenEnabled>
+      <WhenEnabled module="agents"><GroupAiPanel group={group} consentShown /></WhenEnabled>
       <WhenEnabled module="bots"><GroupBots groupId={group.id} admin={admin} /></WhenEnabled>
     </>
   );

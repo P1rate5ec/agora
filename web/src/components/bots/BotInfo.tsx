@@ -2,6 +2,9 @@
 // What a bot is, what it can see and do, and its commands, in the server's own words.
 import type { Bot } from "@/lib/api/bots";
 
+/** Commands are stored without their slash. */
+export const slash = (c: string) => `/${c.replace(/^\//, "")}`;
+
 export function BotTags({ bot }: { bot: Bot }) {
   return (
     <span className="row">
@@ -23,7 +26,7 @@ export function BotAbout({ bot }: { bot: Bot }) {
         {p && p.does.length > 0 && <div><strong>What it can do</strong><ul>{p.does.map((x) => <li key={x}>{x}</li>)}</ul></div>}
         {bot.help && bot.help.length > 0 ? (
           <div><strong>Commands</strong><ul>{bot.help.map((h) => <li key={h.command}><code>{h.command}</code> {h.text}</li>)}</ul></div>
-        ) : bot.commands.length > 0 && <p className="flush">Commands: {bot.commands.join(", ")}</p>}
+        ) : bot.commands.length > 0 && <p className="flush">Commands: {bot.commands.map(slash).join(", ")}</p>}
         <p className="flush muted">Write <code>@{bot.handle}</code> in the group chat to talk to it.</p>
       </div>
     </details>

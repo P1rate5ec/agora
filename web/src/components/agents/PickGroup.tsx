@@ -6,6 +6,8 @@ import { groups } from "@/lib/api";
 import { useApi } from "@/lib/useApi";
 import { Async, EmptyState } from "@/components/ui";
 import { Select } from "@/components/kit/Select";
+import { SecondOpinionButton } from "@/components/SecondOpinion";
+import { WhenEnabled } from "@/components/WhenEnabled";
 import { GroupAiPanel } from "./GroupAiPanel";
 
 export function PickGroup() {
@@ -24,6 +26,7 @@ export function PickGroup() {
             {group && (
               <>
                 <GroupAiPanel key={group.id} group={group} />
+                <WhenEnabled module="secondopinion"><div className="row"><SecondOpinionButton contextKind="group" contextId={group.id} groupId={group.id} /></div></WhenEnabled>
                 <p className="small"><Link href={`/chats/${encodeURIComponent(group.id)}`}>Open the group page</Link></p>
               </>
             )}

@@ -12,17 +12,18 @@ import { formatAbsolute } from "@/lib/format";
 import { UsageBars } from "./AiSwitches";
 import { Outcome, useRun } from "./shared";
 
-export function GroupAiPanel({ group }: { group: Group }) {
+/** `consentShown`: the page around it already says whether the member's own messages are read. */
+export function GroupAiPanel({ group, consentShown = false }: { group: Group; consentShown?: boolean }) {
   const state = useQuery(["agents", "assistant", group.id, group.ai_policy], () => agents.assistant(group.id));
   return (
     <section className="gsection" aria-labelledby="gai-h">
       <SectionHeading id="gai-h" glyph="proxy">AI assistant</SectionHeading>
-      <Async state={state}>{(a) => <Panel a={a} onChange={(next) => state.setData(next)} />}</Async>
+      <Async state={state}>{(a) => <Panel a={a} consentShown={consentShown} onChange={(next) => state.setData(next)} />}</Async>
     </section>
   );
 }
 
-function Panel({ a, onChange }: { a: GroupAssistant; onChange: (a: GroupAssistant) => void }) {
+function Panel({ a, consentShown, onChange }: { a: GroupAssistant; consentShown: boolean; onChange: (a: GroupAssistant) => void }) {
   const { busy, error, done, run } = useRun();
   const humansOnly = a.ai_policy === "humans_only";
   return (
@@ -38,8 +39,9 @@ function Panel({ a, onChange }: { a: GroupAssistant; onChange: (a: GroupAssistan
         <>
           <div className="small">
             <p className="flush"><strong>What it can read:</strong> {a.reads_note}</p>
+            {a.replies_note && <p className="flush muted">{a.replies_note}</p>}
             {a.ai_since && <p className="flush muted">AI has been allowed here since {formatAbsolute(a.ai_since)}.</p>}
-            {!a.my_ai_opt_in && <p className="flush muted">Your own messages are left out until you turn AI on in <Link href="/agents">My AI</Link>.</p>}
+            {!a.my_ai_opt_in && !consentShown && <p className="flush muted">Your own messages are left out until you turn AI on in <Link href="/agents">My AI</Link>.</p>}
             {a.skills.length > 0 && <p className="flush muted">Added skills: {a.skills.map((s) => s.name).join(", ")}.</p>}
           </div>
           <Ask a={a} />

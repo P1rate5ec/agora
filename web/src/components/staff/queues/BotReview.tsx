@@ -36,7 +36,7 @@ function Row({ b, reload }: { b: ReviewBot; reload: () => void }) {
             run={async (v) => { await bots.suspend(b.id, v.reason!); return "Stopped."; }} onDone={reload} />}
       </>}>
       <p className="small flush">{b.description}</p>
-      {b.commands.length > 0 && <p className="small muted flush">Commands: {b.commands.join(", ")}</p>}
+      {b.commands.length > 0 && <p className="small muted flush">Commands: {b.commands.map((c) => `/${c}`).join(", ")}</p>}
     </StaffRow>
   );
 }

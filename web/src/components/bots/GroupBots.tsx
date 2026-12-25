@@ -8,7 +8,7 @@ import { useQuery } from "@/lib/useApi";
 import { BotDmButton } from "@/components/BotDmButton";
 import { ConfirmButton } from "@/components/Confirm";
 import { Avatar, BottomSheet, EmptyState, ErrorState, SectionHeading, Skeleton, SwitchRow, toast } from "@/components/kit";
-import { BotAbout, BotTags } from "./BotInfo";
+import { BotAbout, BotTags, slash } from "./BotInfo";
 import { changedSettings, initialSettings, SettingsFields } from "./SettingsFields";
 
 export const errorText = (e: unknown) => (e instanceof Error && e.message ? e.message : "That did not work. Try again.");
@@ -62,7 +62,7 @@ function BotRow({ groupId, bot, admin, onChange }: { groupId: string; bot: Insta
       {bot.description && <p className="small muted flush">{bot.description}</p>}
       {bot.paused && <p className="notice flush">{bot.paused}</p>}
       {bot.shadowed_commands && bot.shadowed_commands.length > 0 && (
-        <p className="notice flush">Another bot here already answers {bot.shadowed_commands.join(", ")}. Write @{bot.handle} to reach this one.</p>
+        <p className="notice flush">Another bot here already answers {bot.shadowed_commands.map(slash).join(", ")}. Write @{bot.handle} to reach this one.</p>
       )}
       {bot.shares_all_messages && (
         <SwitchRow label={`Share my messages with ${bot.name}`} hint="Off: it only gets what you address to it." checked={!!bot.my_messages_shared}
