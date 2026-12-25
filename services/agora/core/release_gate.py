@@ -218,8 +218,8 @@ async def _deny(scope: dict[str, Any], send: Any) -> None:
 
 
 # ---- api.py guard -----------------------------------------------------------------------------------------------
-def _exempt(name: str) -> bool:
-    return name.startswith(release.ALWAYS_API_PREFIXES)
+def _exempt(module: str, name: str) -> bool:
+    return name.startswith(release.ALWAYS_API_PREFIXES) or f"{module}.{name}" in release.ALWAYS_JOBS
 
 
 def _wrap(module: str, fn: Any) -> Any:
@@ -248,7 +248,7 @@ def guard_api(module: str) -> int:
     for name, obj in list(vars(api).items()):
         if id(obj) in job_fns:
             continue
-        if name.startswith("_") or not inspect.isfunction(obj) or _exempt(name):
+        if name.startswith("_") or not inspect.isfunction(obj) or _exempt(module, name):
             continue
         if release.module_of(obj) != module:  # imported helpers (sqlalchemy's select, core functions) stay as they are
             continue
