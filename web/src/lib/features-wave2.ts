@@ -422,19 +422,10 @@ export const WAVE2_FEATURES: Feature[] = [
     sections: [{ title: "Commission a validation", create: { label: "Create study", path: "/blindvalidation/studies", fields: [{ name: "title", label: "Title", required: true }, { name: "field", label: "Field", required: true }, { name: "price_minor", label: "Price (cents)", type: "number", required: true }, { name: "currency", label: "Currency", type: "select", options: ["CAD", "USD"] }] } }],
   },
   {
-    slug: "if-we-vanish", label: "If We Vanish", group: "Trust and deals", module: "ifwevanish", flagged: true,
+    slug: "if-we-vanish", label: "If We Vanish", group: "Trust and deals", module: "ifwevanish", flagged: true, custom: true,
     description: "An encrypted deposit released to named beneficiaries if your group stops checking in.",
     notices: [LEGAL],
-    sections: [{ title: "New deposit", create: { label: "Create deposit", path: "/ifwevanish/deposits", fields: [
-      { name: "title", label: "Title", required: true },
-      { name: "artifact_sha256", label: "File to deposit", type: "file-sha256", required: true, encryptKeyField: "key_b64",
-        hint: "Encrypted in your browser; you download the encrypted copy and store it. Agora keeps its hash and seals the key." },
-      { name: "key_b64", label: "Key", type: "key-b64" },
-      { name: "ciphertext_location", label: "Where you will store the encrypted copy (URL)", required: true, wrapKey: "uri", example: "https://example.org/deposit.enc" },
-      { name: "heartbeat_days", label: "Check-in every (days)", type: "number", required: true, initial: "30" },
-      { name: "k", label: "Release agents needed (k, at least 2)", type: "number", required: true, initial: "2", example: 2 },
-      { name: "release_agents", label: "Release agents (user ids, comma separated, at least 2)", type: "list", required: true, example: ["$user", "$user2"] },
-    ] } }],
+    sections: [],
   },
   {
     slug: "clean-title", label: "Clean Title", group: "Trust and deals", module: "cleantitle", flagged: true,
