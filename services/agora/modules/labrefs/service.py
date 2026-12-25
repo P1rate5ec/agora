@@ -1,220 +1,190 @@
-"""Two-Way References logic. Anonymity rules (see README threat model):
-
-- Counterparties see only a per-thread random participant id, a pen name and badges. Never a user id,
-  persona id, evidence type, email, or the number of people asked / who declined.
-- Anything a caller may not see answers 404 "not found", whether it exists or not.
-- An inquiry needs at least MIN_POOL eligible responders, so a lab with one or two alumni cannot be asked.
-"""
+"""Two-Way References: labs, and the claims "I worked there" (README: threat model). Anything a caller may not see
+answers 404 "not found", whether it exists or not."""
 from __future__ import annotations
 
 import os
+import re
+from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import User
+from agora.jobs import each_item
 
+from . import evidence, orcid, pool
 from .models import Affiliation, Lab
+from .timing import aware
 
-MIN_POOL = 3
-INQUIRY_DAYS = 30
-THREAD_DAYS = 14
-EVIDENCE = ("coauthorship", "email_domain", "orcid_employment")
-SCALE_QUESTIONS = ("mentoring", "hours", "authorship_fairness", "funding_stability")
-JOIN_AGAIN = ("yes", "no", "unsure")
-QUESTIONS = {
-    "mentoring": "How good was the mentoring? (1 poor - 5 excellent)",
-    "hours": "Were the expected hours sustainable? (1 no - 5 yes)",
-    "authorship_fairness": "Was authorship decided fairly? (1 no - 5 yes)",
-    "funding_stability": "Was funding stable? (1 no - 5 yes)",
-    "would_join_again": "Would you join again? (yes / no / unsure)",
-}
-DISCLAIMER = ("Private conversation under pen names. One person's experience, not a rating of the lab. "
-              "Do not share names or details that identify anyone.")
 NOT_FOUND = "not found"
+DAY = 86400
+RECHECK_AFTER = timedelta(days=30)
+PAGE = 50
+_DOMAIN = re.compile(r"^(?=.{4,200}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$")
+PUBLIC_MAIL = {"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com", "me.com",
+               "proton.me", "protonmail.com", "aol.com", "gmx.com", "gmx.net", "qq.com", "163.com", "126.com", "mail.ru",
+               "yandex.ru", "yandex.com", "zoho.com", "fastmail.com"}
 
 
 def flag_enabled() -> bool:
     return os.environ.get("AGORA_FLAG_LABREFS", "0") == "1"
 
 
-# ---------------------------------------------------------------- helpers
-def _norm_orcid(s: str | None) -> str:
-    return (s or "").strip().lower().replace("https://orcid.org/", "").replace("http://orcid.org/", "")
+def free_text_enabled() -> bool:
+    """Written messages are a second, separate switch: ready-made questions come first, free text needs legal review."""
+    return flag_enabled() and os.environ.get("AGORA_LABREFS_FREE_TEXT", "0") == "1"
 
 
-def _domain(email: str | None) -> str:
-    return (email or "").rsplit("@", 1)[-1].strip().lower() if email and "@" in email else ""
+def rate_ok(db: Session, user_id: str, action: str, limit: int, per: int = DAY) -> bool:
+    """Counts the attempt. Also holds a lock per member and action until the request ends, so two identical requests
+    at once run one after the other."""
+    from agora.modules.moderation import api as mod
+
+    return mod.allow_action(db, user_id, f"labrefs.{action}", limit, per)
 
 
-def _domain_matches(domain: str, lab_domain: str) -> bool:
-    lab_domain = (lab_domain or "").strip().lower()
-    return bool(domain and lab_domain) and (domain == lab_domain or domain.endswith("." + lab_domain))
+def check_text(value: str, what: str) -> None:
+    from agora.modules.moderation import api as mod
 
-
-def _persona(db: Session, user_id: str) -> dict[str, Any] | None:
-    try:
-        from agora.modules.profile import api as profile_api
-
-        p = profile_api.persona_for(db, user_id)
-    except Exception:  # noqa: BLE001
-        return None
-    if not p:
-        return None
-    return {"pen_name": p.get("pen_name", ""), "badges": list(p.get("badges") or [])}  # never persona_id
-
-
-def _require_persona(db: Session, user_id: str) -> dict[str, Any]:
-    p = _persona(db, user_id)
-    if p is None:
-        raise BadRequest("set and enable a pen name in your profile first")
-    return p
-
-
-def _blocked(db: Session, a: str, b: str) -> bool:
-    from agora.modules.moderation import api as mod_api
-
-    return mod_api.is_blocked(db, a, b)
-
-
-def _rate_ok(db: Session, user_id: str, action: str, limit: int, per: int) -> bool:
-    from agora.modules.moderation import api as mod_api
-
-    return mod_api.allow_action(db, user_id, f"labrefs.{action}", limit, per)
-
-
-def _check_text(text: str) -> None:
-    from agora.modules.moderation import api as mod_api
-
-    ok, _reasons = mod_api.check_text(text)
+    ok, _reasons = mod.check_text(value)
     if not ok:
-        raise BadRequest("message was not accepted by the content filter; please rephrase")
+        raise BadRequest(f"{what} was not accepted by the content filter; please rephrase")
 
 
-def _aware(dt):
-    return dt if dt.tzinfo else dt.replace(tzinfo=utcnow().tzinfo)
-
-
-class OrcidEmploymentClient:
-    """Reads employment records from ORCID. The default fake returns nothing (no network)."""
-
-    def employers(self, orcid: str) -> list[str]:  # domains or organisation names
-        return []
-
-
-_orcid_client: OrcidEmploymentClient = OrcidEmploymentClient()
-
-
-def set_orcid_client(c: OrcidEmploymentClient) -> None:
-    global _orcid_client
-    _orcid_client = c
-
-
-# ---------------------------------------------------------------- labs and affiliations
+# ---------------------------------------------------------------- labs
 def lab_view(lab: Lab) -> dict[str, Any]:
-    return {"id": lab.id, "name": lab.name, "institution_domain": lab.institution_domain}
+    return {"id": lab.id, "name": lab.name, "institution": lab.institution, "institution_domain": lab.institution_domain,
+            "open_for_questions": lab.pool_open and not lab.hidden}
 
 
-def create_lab(db: Session, user_id: str, name: str, pi_orcid: str, institution_domain: str) -> Lab:
-    if not name.strip() or not _norm_orcid(pi_orcid):
-        raise BadRequest("name and the PI's ORCID are required")
-    lab = Lab(name=name.strip(), pi_orcid=_norm_orcid(pi_orcid), institution_domain=institution_domain.strip().lower(),
-              created_by=user_id)
-    db.add(lab)
-    db.flush()
+def create_lab(db: Session, user_id: str, name: str, pi_orcid: str, institution_domain: str, institution: str = "") -> Lab:
+    """One page per lab head: adding a lab that exists gives back the existing page."""
+    name, institution = " ".join(name.split()), " ".join(institution.split())
+    head, domain = orcid.normalise(pi_orcid), institution_domain.strip().lower().rstrip(".")
+    if len(name) < 2:
+        raise BadRequest("Please give the lab's name.")
+    if not head:
+        raise BadRequest("That does not look like an ORCID iD. It has 16 digits, like 0000-0002-1825-0097.")
+    if domain and (not _DOMAIN.match(domain) or domain in PUBLIC_MAIL):
+        raise BadRequest("Please give the institution's own web domain, like university.edu.")
+    check_text(f"{name}\n{institution}", "The name")
+    if not rate_ok(db, user_id, "lab", 5):
+        raise BadRequest("You have added several labs today. Please try again tomorrow.")
+    if db.get_bind().dialect.name == "postgresql":  # two people adding the same lab at once
+        db.execute(text("SELECT pg_advisory_xact_lock(hashtext(:k))"), {"k": f"labrefs.lab:{head}"})
+    lab = db.execute(select(Lab).where(Lab.pi_orcid == head).order_by(Lab.created_at, Lab.id).limit(1)).scalar_one_or_none()
+    if lab is None:
+        lab = Lab(name=name, institution=institution, pi_orcid=head, institution_domain=domain, created_by=user_id)
+        db.add(lab)
+        db.flush()
+    elif lab.hidden:
+        raise BadRequest("This lab cannot be added.")
     return lab
 
 
-def list_labs(db: Session, q: str = "") -> list[Lab]:
-    stmt = select(Lab).order_by(Lab.name).limit(50)
-    if q:
-        stmt = stmt.where(Lab.name.ilike(f"%{q}%"))
+def list_labs(db: Session, q: str = "", limit: int = PAGE, offset: int = 0) -> list[Lab]:
+    stmt = select(Lab).where(Lab.hidden.is_(False)).order_by(Lab.name, Lab.id).limit(limit).offset(offset)
+    if q.strip():
+        like = "%" + re.sub(r"([\\%_])", r"\\\1", q.strip()) + "%"
+        stmt = stmt.where(Lab.name.ilike(like, escape="\\") | Lab.institution.ilike(like, escape="\\"))
     return list(db.execute(stmt).scalars())
 
 
 def get_lab(db: Session, lab_id: str) -> Lab:
     lab = db.get(Lab, lab_id)
-    if lab is None:
+    if lab is None or lab.hidden:
         raise NotFound(NOT_FOUND)
     return lab
 
 
-def _pi_user_ids(db: Session, lab: Lab) -> set[str]:
-    rows = db.execute(select(User.id, User.orcid).where(User.orcid.is_not(None))).all()
-    return {uid for uid, orc in rows if _norm_orcid(orc) == lab.pi_orcid}
-
-
-def _verify(db: Session, user: User, lab: Lab, evidence: str) -> bool:
-    if evidence == "email_domain":
-        return _domain_matches(_domain(user.email), lab.institution_domain)
-    if evidence == "orcid_employment":
-        if not user.orcid:
-            return False
-        found = [e.strip().lower() for e in _orcid_client.employers(_norm_orcid(user.orcid))]
-        return any(_domain_matches(e, lab.institution_domain) or e == lab.name.lower() for e in found)
-    if evidence == "coauthorship":
-        try:
-            from agora.modules.integrations import api as integ
-        except Exception:  # noqa: BLE001
-            return False
-        keys = {_norm_orcid(k) for k in integ.coauthor_keys(db, user.id)}
-        if lab.pi_orcid in keys:
-            return True
-        mine = {w.get("doi") for w in integ.works_for(db, user.id) if w.get("doi")}
-        for pi_id in _pi_user_ids(db, lab):
-            if mine & {w.get("doi") for w in integ.works_for(db, pi_id) if w.get("doi")}:
-                return True
-    return False
-
-
-def claim_affiliation(db: Session, user_id: str, lab_id: str, status: str, evidence: str) -> Affiliation:
+# ---------------------------------------------------------------- "I worked there"
+def claim_affiliation(db: Session, user_id: str, lab_id: str, status: str, kind: str,
+                      open_to_questions: bool | None = None) -> Affiliation | None:
+    """None when it could not be verified: one answer for every reason, and the attempt still counts."""
     lab = get_lab(db, lab_id)
+    if status not in ("former", "current") or kind not in evidence.EVIDENCE:
+        raise BadRequest("Please choose former or current, and how Agora can check it.")
+    if not rate_ok(db, user_id, "claim", 10):
+        raise BadRequest("You have tried this several times today. Please try again tomorrow.")
     user = db.get(User, user_id)
-    if status not in ("former", "current") or evidence not in EVIDENCE:
-        raise BadRequest("status must be former|current and evidence one of " + "|".join(EVIDENCE))
-    is_pi = user is not None and (_norm_orcid(user.orcid) == lab.pi_orcid or user_id in _pi_user_ids(db, lab))
-    if user is None or is_pi or not _verify(db, user, lab, evidence):
-        raise BadRequest("could not verify this affiliation")
-    aff = db.execute(select(Affiliation).where(Affiliation.lab_id == lab_id, Affiliation.user_id == user_id)).scalar_one_or_none()
-    if aff is None:
-        aff = Affiliation(lab_id=lab_id, user_id=user_id)
+    if user is None or evidence.own_orcid(db, user_id) == lab.pi_orcid or not evidence.holds(db, user_id, lab, kind):
+        return None
+    aff = db.execute(select(Affiliation).where(Affiliation.lab_id == lab_id, Affiliation.user_id == user_id)
+                     .limit(1)).scalar_one_or_none()
+    if aff is None:  # current members are asked only if they say so
+        aff = Affiliation(lab_id=lab_id, user_id=user_id, open_to_questions=status == "former")
         db.add(aff)
-    aff.status, aff.evidence = status, evidence
-    aff.open_to_questions = status == "former"  # current members are asked only if they opt in
+    elif status == "current" and aff.status != "current":
+        aff.open_to_questions = False
+    if open_to_questions is not None:
+        aff.open_to_questions = open_to_questions
+    aff.status, aff.evidence, aff.verified_at = status, kind, utcnow()
     db.flush()
     return aff
 
 
-def my_affiliations(db: Session, user_id: str) -> list[Affiliation]:
-    return list(db.execute(select(Affiliation).where(Affiliation.user_id == user_id)).scalars())
+def my_affiliations(db: Session, user_id: str) -> list[dict[str, Any]]:
+    rows = db.execute(select(Affiliation, Lab).join(Lab, Lab.id == Affiliation.lab_id).where(Affiliation.user_id == user_id)
+                      .order_by(Affiliation.created_at.desc())).all()
+    return [aff_view(a, lab) for a, lab in rows]
 
 
-def set_open(db: Session, user_id: str, aff_id: str, open_: bool) -> Affiliation:
+def _my_affiliation(db: Session, user_id: str, aff_id: str) -> Affiliation:
     aff = db.get(Affiliation, aff_id)
     if aff is None or aff.user_id != user_id:
         raise NotFound(NOT_FOUND)
-    aff.open_to_questions = open_
-    db.flush()
     return aff
 
 
-def aff_view(a: Affiliation) -> dict[str, Any]:
-    return {"id": a.id, "lab_id": a.lab_id, "status": a.status, "evidence": a.evidence, "open_to_questions": a.open_to_questions}
+def set_open(db: Session, user_id: str, aff_id: str, open_: bool) -> dict[str, Any]:
+    aff = _my_affiliation(db, user_id, aff_id)
+    aff.open_to_questions = open_
+    db.flush()
+    return aff_view(aff, db.get(Lab, aff.lab_id))
 
 
-def eligible_members(db: Session, lab: Lab, candidate_id: str) -> list[str]:
-    pis = _pi_user_ids(db, lab)
-    affs = db.execute(select(Affiliation).where(Affiliation.lab_id == lab.id, Affiliation.open_to_questions.is_(True))).scalars()
-    ids = [a.user_id for a in affs if a.user_id != candidate_id and a.user_id not in pis]
-    if not ids:
-        return []
-    users = db.execute(select(User).where(User.id.in_(ids))).scalars()
-    active = {u.id for u in users if u.status == "active" and not u.is_agent}
-    return [i for i in ids if i in active and not _blocked(db, candidate_id, i)]
+def remove_affiliation(db: Session, user_id: str, aff_id: str) -> None:
+    """Stops new questions. Conversations the member is in go on until they end them."""
+    db.delete(_my_affiliation(db, user_id, aff_id))
+    db.flush()
 
 
-def pool_ok(db: Session, lab_id: str, candidate_id: str) -> bool:
-    return len(eligible_members(db, get_lab(db, lab_id), candidate_id)) >= MIN_POOL
+def aff_view(a: Affiliation, lab: Lab | None) -> dict[str, Any]:
+    return {"id": a.id, "lab_id": a.lab_id, "lab_name": lab.name if lab else "", "status": a.status, "evidence": a.evidence,
+            "open_to_questions": a.open_to_questions, "verified": a.verified_at is not None}
+
+
+# ---------------------------------------------------------------- job parts
+def recheck_evidence(db: Session, limit: int = 200) -> int:
+    """Evidence can stop holding (a paper is disowned, an ORCID sign-in removed): look again every month."""
+    now, n = utcnow(), 0
+    ids = db.execute(select(Affiliation.id).where(Affiliation.verified_at.is_not(None), Affiliation.verified_at < now - RECHECK_AFTER)
+                     .order_by(Affiliation.verified_at).limit(limit)).scalars().all()
+    for aff_id in ids:
+        with each_item(db, "labrefs evidence"):
+            aff = db.get(Affiliation, aff_id)
+            lab = db.get(Lab, aff.lab_id) if aff else None
+            if aff is None or lab is None:
+                continue
+            aff.verified_at = now if evidence.holds(db, aff.user_id, lab, aff.evidence) else None  # ORCID down: raises, retried
+            n += 1
+    return n
+
+
+def publish_pools(db: Session, limit: int = 500) -> int:
+    now, n = utcnow(), 0
+    due = (Lab.pool_checked_at.is_(None)) | (Lab.pool_checked_at < now - pool.PUBLISH_EVERY)
+    for lab_id in db.execute(select(Lab.id).where(due).order_by(Lab.id).limit(limit)).scalars().all():
+        with each_item(db, "labrefs pool"):
+            lab = db.get(Lab, lab_id)
+            if lab is not None:
+                pool.publish(db, lab, now)
+                n += 1
+    return n
+
+
+def days_since(dt: Any) -> int:
+    return (utcnow() - aware(dt)).days
