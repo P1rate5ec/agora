@@ -22,8 +22,7 @@ def test_member_left_starts_private_interview_and_approved_handover(client, db, 
     ivs = client.get("/v1/handover/interviews", headers=auth(leaver)).json()
     assert len(ivs) == 1
     iid = ivs[0]["id"]
-    opened = client.get(f"/v1/handover/interviews/{iid}", headers=auth(leaver)).json()
-    assert opened["current_question"].startswith("What were you working on")
+    assert ivs[0]["current_question"].startswith("What were you working on")
     _allow_ai(client, leaver, iid)
     # Follow-up from the LLM after a substantial answer; the answer is never in the system prompt.
     fake_llm.responses.append("Where is the analysis notebook stored?")

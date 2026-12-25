@@ -1,12 +1,10 @@
-// Research tools, Discover and AI features: Front Desk (owner side), fine-tuning labs, Grant Shelf loans, Unfinished
-// Business, the ledger's agreements, Making Of, Many Hands, Missing Piece, Near-Miss, Co-op Model, data finder,
+// Research tools, Discover and AI features: Front Desk (owner side), fine-tuning labs, Grant Shelf loans, the ledger's agreements, Making Of, Many Hands, Missing Piece, Near-Miss, Co-op Model, data finder,
 // Favor Loops, Field Verdict, Folklore, agents, bots, assists and the anomaly drawer.
 import type { Extension } from "./index";
 import { act, area, button, check, choice, date, idInPath, json, list, myGroup, num, person, req, tags, text, view } from "./dsl";
 
 const F = "/frontdesk/desks/{pid}";
 const FT = "/ftlabs/engagements/{pid}";
-const HI = "/handover/interviews/{pid}";
 const LA = "/ledger/agreements/{pid}";
 const MS = "/makingof/stories/{pid}";
 const MH = "/manyhands/studies/{pid}";
@@ -98,36 +96,6 @@ export const RESEARCH: Record<string, Extension> = {
         button("Accept the lending terms", "/grantshelf/loans/{id}/accept-terms"),
         button("Say thanks", "/grantshelf/loans/{id}/thanks", { prompt: { key: "text", label: "Thank-you note" } }),
       ] }),
-    ],
-  },
-  "unfinished-business": {
-    patch: {
-      "Exit interviews": {
-        detail: [
-          view("Interview", HI),
-          act("Answer the next question", "Save answer", `${HI}/answer`, [req(area("text", "Your answer"))], { show: true }),
-          act("Draft the handover document", "Write draft", `${HI}/draft`, [], { show: true, hint: "Written by AI from your answers. You edit and approve it before anyone else sees it." }),
-          act("Edit the draft", "Save draft", `${HI}/draft`, [req(area("text", "Handover document"))], { method: "PUT" }),
-          act("Approve or discard", "Decide", `${HI}/decide`, [check("approve", "Approve and file this handover with the group")]),
-        ],
-      },
-      "Projects on offer": {
-        actions: [
-          button("I am interested", "/handover/offers/{id}/interest", { body: { interested: true } }),
-          button("Not for me", "/handover/offers/{id}/interest", { body: { interested: false } }),
-          button("Accept the terms", "/handover/offers/{id}/accept", { body: { accept: true } }),
-        ],
-      },
-    },
-    sections: [
-      act("A group's handovers", "Show", "/handover/groups/{group_id}/handovers", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
-      act("A group's stalled projects", "Show", "/handover/groups/{group_id}/stalled", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }], { method: "GET", show: true }),
-      act("Offer a stalled project", "Offer project", "/handover/groups/{group_id}/stalled", [
-        { ...myGroup("group_id", "Group"), required: true, inPath: true }, req(text("title", "Title")), area("summary", "Where it stands"),
-        tags("skills", "Skills needed"), req(text("credit_offered", "Credit offered", { hint: "For example: first authorship on the paper." })),
-      ], { show: true }),
-      act("Find people for a stalled project", "Find matches", "/handover/stalled/{project_id}/match", [idInPath("project_id", "Project id")], { show: true }),
-      act("Offer terms to a match", "Send terms", "/handover/stalled/{project_id}/matches/{match_id}/terms", [idInPath("project_id", "Project id"), idInPath("match_id", "Match id"), req(area("terms", "Terms"))]),
     ],
   },
   ledger: {

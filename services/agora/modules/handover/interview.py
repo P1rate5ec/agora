@@ -110,7 +110,9 @@ def _progress(iv: HandoverInterview) -> dict:
 
 def summary(db: Session, iv: HandoverInterview) -> dict:
     name = common.group_name(db, iv.group_id)
-    return {"id": iv.id, "group_id": iv.group_id, "group_name": name, "title": f"Handover notes for {name}",
+    current = _current(iv)
+    return {"current_question": iv.turns[current]["q"] if current is not None else None,
+            "id": iv.id, "group_id": iv.group_id, "group_name": name, "title": f"Handover notes for {name}",
             "status": iv.status, "progress": _progress(iv), "filed": iv.filed_text is not None,
             "updated_at": iv.updated_at.isoformat() if iv.updated_at else None}
 
@@ -123,7 +125,6 @@ def out(db: Session, iv: HandoverInterview) -> dict:
     return {
         **summary(db, iv),
         "current": current,
-        "current_question": iv.turns[current]["q"] if current is not None else None,
         "saved_answer": iv.saved_answer or "",
         "turns": [{**t, "n": i} for i, t in enumerate(iv.turns)],
         "ai": {"allowed": iv.use_ai, "available": reason is None, "reason": reason},

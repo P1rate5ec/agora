@@ -390,18 +390,6 @@
   "single": false
  },
  {
-  "name": "GET unfinished-business / Exit interviews",
-  "method": "GET",
-  "path": "/handover/interviews",
-  "single": false
- },
- {
-  "name": "GET unfinished-business / Projects on offer",
-  "method": "GET",
-  "path": "/handover/offers",
-  "single": false
- },
- {
   "name": "GET who-has-this-data / My requests",
   "method": "GET",
   "path": "/datafinder/requests",

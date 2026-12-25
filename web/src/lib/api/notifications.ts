@@ -53,6 +53,14 @@ const CUSTOM: Record<string, string> = {
   reputation: "/reputation",
 };
 
+/** Handover kinds open the matching tab; a request to write one opens that handover. */
+function handoverLink(kind: string, interviewId: string | null): string {
+  if (kind === "handover.interview" && interviewId) return `/unfinished-business/interviews/${e(interviewId)}`;
+  const tab = kind === "handover.ready" ? "documents" : kind === "handover.interest" ? "projects"
+    : kind === "handover.agreed" ? "projects" : "offers";
+  return `/unfinished-business?tab=${tab}`;
+}
+
 /** In-app link for a notification (review 736d350 #14: no notifier sets `data.link`, so derive it from the kind and
  * the ids in `data`). A same-site `data.link` ("/x", not "//host") still wins. Unknown kinds: null (title without a link). */
 export function notificationLink(n: Notification): string | null {
@@ -73,6 +81,7 @@ export function notificationLink(n: Notification): string | null {
   if (prefix === "tickles" && str(d.tickle_id)) return `/tickles/${e(str(d.tickle_id)!)}`;
   if (n.source === "feed") return "/home";
   if (n.source === "chat") return "/chats";
+  if (prefix === "handover") return handoverLink(n.kind, str(d.interview_id));
   if (PLAIN[n.kind]) return PLAIN[n.kind]!;
   if (CUSTOM[prefix]) return CUSTOM[prefix]!;
   const f = prefix ? FEATURES.find((x) => x.module === prefix) : undefined;
