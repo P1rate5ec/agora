@@ -19,7 +19,7 @@ import { SUITE as PQ_SUITE, deviceBundle, rotatePrekey, safetyNumber } from "./p
 import { receive, releaseHeld, type SyncResult } from "./receive";
 import { pgpSafetyNumber } from "./safety";
 import { retryMessage, sendMessage, type SendOptions } from "./sending";
-import { acceptKeys, contactOf, noteDirectory, reconsider, refuseKeys, setVerified, statusOf, trustedPins, wasVerified } from "./trust";
+import { acceptKeys, acceptOwn, contactOf, noteDirectory, reconsider, refuseKeys, setVerified, statusOf, trustedPins, wasVerified } from "./trust";
 import type { Alarm, ContactStatus, Conversation, HeldItem, Pin, StoredMessage, VaultState } from "./types";
 import { Vault, purgeExpired, type Loaded } from "./vault";
 
@@ -283,8 +283,15 @@ export class SecureDevice {
     const done = await this.doing(approveDevice(this.api, this.state, d));
     await this.doing(this.vault.commit((s) => {
       noteDirectory(s, s.user_id, { devices: [...trustedPins(s.contacts[s.user_id]).map(asDevice), { ...done, fingerprint: d.fingerprint }], unusable: [], hist: null, endorsed: new Set(), reset: false, broken: false, name: null }, Date.now());
-      acceptKeys(s, s.user_id, [d.fingerprint], false, Date.now());
+      acceptOwn(s, d.fingerprint);
     }));
+  }
+  /** An active device of mine that this browser does not know yet, after comparing its fingerprint. */
+  async acceptOwnDevice(fpr: string): Promise<void> {
+    let ok = false;
+    await this.doing(this.vault.commit((s) => { ok = acceptOwn(s, fpr); }));
+    if (!ok) throw new SecureError("keys_changed", "Your devices changed in the meantime. Look at the list again.");
+    await this.doing(releaseHeld(this.vault));
   }
   async revoke(deviceId: string): Promise<void> {
     await this.doing(this.api.revoke(deviceId));

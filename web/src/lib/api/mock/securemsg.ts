@@ -13,7 +13,7 @@ export interface MockDevice {
 }
 export interface MockDelivery { delivery_id: string; device_id: string; user_id: string; msg: Obj; wrapped_key: Obj | null; expires_at: string }
 interface MockGroup { conv: string; version: number; owner: string; members: Record<string, "invited" | "joined" | "declined"> }
-type Result = { hit: boolean; out?: unknown };
+type Result = { hit: boolean; out?: unknown; status?: number; error?: string };
 
 const fail = (status: number, code: string, message: string, extra: Obj = {}): never => {
   const detail = { code, message, ...extra };

@@ -8,7 +8,7 @@ import { SecureError, b64e, randomBytes, sha256Hex, utf8 } from "./base";
 import { checkBackup, type BackupData } from "./backup";
 import { MIN_PASSPHRASE } from "./kdf";
 import { makeKey, type MadeKey } from "./pgp";
-import { SUITE as PQ_SUITE, deviceBundle, newDevice, type DeviceState } from "./protocol";
+import { deviceBundle, newDevice, type DeviceState } from "./protocol";
 import { contactOf } from "./trust";
 import type { VaultState } from "./types";
 import { readHeader, Vault } from "./vault";

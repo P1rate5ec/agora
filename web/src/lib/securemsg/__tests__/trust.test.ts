@@ -176,7 +176,7 @@ describe("my own devices", () => {
 
 describe("messages are not lost when things change underway", () => {
   it("mail from a device its owner removed before I looked is still shown", async () => {
-    const { s, a, b } = await trio();
+    const { a, b } = await trio();
     const t = await direct(a, "u_bob");
     await a.send(t, "first");
     await b.sync();

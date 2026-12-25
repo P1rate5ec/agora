@@ -92,6 +92,15 @@ export function acceptKeys(s: VaultState, user: string, shown: string[], compare
   if (compared) c.verified = { fprs: trustedPins(c).map((p) => p.fpr), at: now };
   return true;
 }
+/** One of the member's own devices, after they compared its fingerprint. Their other new devices keep waiting. */
+export function acceptOwn(s: VaultState, fpr: string): boolean {
+  const c = contactOf(s, s.user_id);
+  const p = c.pins.find((x) => x.fpr === fpr && (x.state === "new" || x.state === "trusted"));
+  if (!p) return false;
+  p.state = "trusted";
+  if (!c.pins.some((x) => x.state === "new") && c.alarm === "reset") c.alarm = null;
+  return true;
+}
 /** Keep using only the devices already known: the new ones get nothing and are not believed. */
 export function refuseKeys(s: VaultState, user: string, shown: string[]): void {
   const c = contactOf(s, user);
