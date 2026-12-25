@@ -36,6 +36,7 @@ class CRAssignment(Base, IdMixin, TimestampMixin):
     reader_id: Mapped[str | None] = mapped_column(String(64), index=True)
     author_id: Mapped[str | None] = mapped_column(String(64), index=True)  # kept after the submission is deleted (avoid)
     # invited | opened | answered | expired | declined | reported (the author reported the reading)
+    # | withheld (counts as invited for the author, who blocked this reader; the reader never hears of it: readers.py)
     status: Mapped[str] = mapped_column(String(10), default="invited", index=True)
     ack_confidentiality: Mapped[bool] = mapped_column(Boolean, default=False)
     opened_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

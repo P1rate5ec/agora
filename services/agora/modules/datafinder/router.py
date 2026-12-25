@@ -12,10 +12,10 @@ from agora.core.auth import (
     get_principal,
     require_adult_human,
     require_member_human,
-    require_moderator,
 )
 from agora.core.db import get_db
 from agora.fieldlimits import CODE
+from agora.modules.staffaudit.api import staff_human
 
 from . import cards as card_svc
 from . import privacy
@@ -55,7 +55,7 @@ class DecideIn(BaseModel):
 class DealIn(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     amount_minor: int = Field(gt=0, le=1_000_000_00)
-    currency: str = Field("USD", pattern=r"^[A-Za-z]{3}$")
+    currency: str = Field("USD", max_length=CODE, pattern=r"^[A-Za-z]{3}$")
 
 
 @router.get("/config")
@@ -122,6 +122,6 @@ def deal(request_id: str, body: DealIn, p: Principal = Depends(require_adult_hum
 
 
 @router.get("/stats")
-def stats(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def stats(p: Principal = Depends(staff_human), db: Session = Depends(get_db)) -> dict:
     """Counts only."""
     return privacy.stats(db)

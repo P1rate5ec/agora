@@ -129,12 +129,14 @@ def test_a_cancelled_automatic_meeting_does_not_come_back(client, db, make_user)
     scheduler.schedule_due_sessions(db, now)
     [s] = db.query(ClubSession).all()
     first = slots.aware(s.start_at)
+    db.commit()
     assert client.post(f"{URL}/sessions/{s.id}/cancel", headers=auth(a)).status_code == 200
     for minutes in (15, 30, 60 * 24):
         scheduler.schedule_due_sessions(db, now + timedelta(minutes=minutes))
     scheduler.schedule_due_sessions(db, first + timedelta(hours=2))
     assert _starts(db, club) == [first, first + timedelta(days=7)]
     s2 = db.query(ClubSession).filter_by(status="scheduled").one()
+    db.commit()
     client.post(f"{URL}/sessions/{s2.id}/cancel", headers=auth(a))  # and again, two in a row
     scheduler.schedule_due_sessions(db, first + timedelta(days=1))
     assert len(_starts(db, club)) == 2

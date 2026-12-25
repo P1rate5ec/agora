@@ -12,10 +12,9 @@ from agora.core.notify import notify
 from agora.jobs import each_item
 
 from . import service
-from .matching import admins_to_tell, aware, human_admins, match
+from .matching import ANSWER_WITHIN, UNSEEN, admins_to_tell, aware, human_admins, match
 from .models import PMFeedback, PMInvite, PMPilot
 
-ANSWER_WITHIN = timedelta(days=14)
 REMIND_BEFORE = timedelta(days=3)  # days before the end of the window
 BATCH = 200
 
@@ -30,14 +29,14 @@ def tick(db: Session, now: datetime | None = None) -> dict[str, int]:
             if p.status == "open":
                 service.close_pilot(db, p)
                 done["closed"] += 1
-    late = select(PMInvite.pilot_id).where(PMInvite.status == "invited", PMInvite.created_at <= now - ANSWER_WITHIN)
+    late = select(PMInvite.pilot_id).where(PMInvite.status.in_(("invited", "withheld")), PMInvite.created_at <= now - ANSWER_WITHIN)
     for pid in list(db.scalars(late.distinct().limit(BATCH))):
         with each_item(db, "pilot"):
             p = service.get_pilot(db, pid, lock=True)
-            for inv in db.scalars(select(PMInvite).where(PMInvite.pilot_id == pid, PMInvite.status == "invited",
+            for inv in db.scalars(select(PMInvite).where(PMInvite.pilot_id == pid, PMInvite.status.in_(("invited", "withheld")),
                                                          PMInvite.created_at <= now - ANSWER_WITHIN)
                                   .with_for_update().execution_options(populate_existing=True)):
-                inv.status = "expired"
+                inv.status = "expired" if inv.status == "invited" else "lapsed"
                 done["expired"] += 1
             db.flush()
             if p.status == "open":
@@ -62,7 +61,7 @@ def metrics(db: Session, now: datetime | None = None) -> dict[str, Any]:
     """Counts only, over the last 180 days. Success = labs that finished with a verdict of "worked" or "partly"."""
     since = (aware(now) or utcnow()) - timedelta(days=180)
     pilots = dict(db.execute(select(PMPilot.status, func.count()).where(PMPilot.created_at >= since).group_by(PMPilot.status)).all())
-    inv = dict(db.execute(select(PMInvite.status, func.count()).where(PMInvite.created_at >= since).group_by(PMInvite.status)).all())
+    inv = dict(db.execute(select(PMInvite.status, func.count()).where(PMInvite.created_at >= since, PMInvite.status.not_in(list(UNSEEN))).group_by(PMInvite.status)).all())
     fb = dict(db.execute(select(PMFeedback.outcome, func.count()).where(PMFeedback.created_at >= since).group_by(PMFeedback.outcome)).all())
     return {"pilots": sum(pilots.values()), "pilots_opened": sum(n for s, n in pilots.items() if s != "draft"),
             "labs_invited": sum(inv.values()), "labs_accepted": inv.get("accepted", 0) + inv.get("completed", 0),

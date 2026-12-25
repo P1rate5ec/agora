@@ -22,11 +22,12 @@ from agora.core.errors import BadRequest
 from agora.core.ids import utcnow
 from agora.core.models import User
 
-from .models import MPPing, MPSettings, OpportunityAsk, TeamInvite
+from .models import MPPing, MPRequest, MPSettings, OpportunityAsk, TeamInvite
 
 WEEKLY_PING_CAP = 3  # asks per person per rolling 7 days: Missing Piece requests and "join a team?" together
 WEEKLY_TEAM_INVITE_CAP = 3
 DAY = 86_400
+WITHHELD = "withheld"  # an ask that was counted for its sender and never delivered (see `verdict`)
 
 
 def mod():
@@ -98,13 +99,16 @@ def set_pings_enabled(db: Session, user_id: str, enabled: bool) -> None:
     db.flush()
 
 
-def pings_this_week(db: Session, user_id: str, now: datetime | None = None) -> int:
-    """Asks received; offers the person made themselves from the board do not count."""
+def pings_this_week(db: Session, user_id: str, now: datetime | None = None, sender: str | None = None) -> int:
+    """Asks received; offers the person made themselves from the board do not count. For `sender`, their own withheld
+    asks use up a place as delivered ones do: the budget must not give away that they were withheld."""
     since = (now or utcnow()) - timedelta(days=7)
     pings = db.execute(select(func.count()).select_from(MPPing).where(
-        MPPing.user_id == user_id, MPPing.created_at >= since, MPPing.source != "board")).scalar_one()
+        MPPing.user_id == user_id, MPPing.created_at >= since, MPPing.source != "board",
+        (MPPing.status != WITHHELD) | MPPing.request_id.in_(select(MPRequest.id).where(MPRequest.author_id == sender)))).scalar_one()
     return pings + db.execute(select(func.count()).select_from(OpportunityAsk).where(
-        OpportunityAsk.user_id == user_id, OpportunityAsk.created_at >= since)).scalar_one()
+        OpportunityAsk.user_id == user_id, OpportunityAsk.created_at >= since,
+        (OpportunityAsk.status != WITHHELD) | (OpportunityAsk.asker_id == sender))).scalar_one()
 
 
 def team_invites_this_week(db: Session, user_id: str) -> int:
@@ -112,16 +116,23 @@ def team_invites_this_week(db: Session, user_id: str) -> int:
         TeamInvite.user_id == user_id, TeamInvite.created_at >= utcnow() - timedelta(days=7))).scalar_one()
 
 
-def may_ask(db: Session, sender: str, target: str, about: str) -> bool:
+def verdict(db: Session, sender: str, target: str, about: str) -> str:
+    """"ask", "no", or "withhold": they would be asked, but `sender` blocked or muted them. The sender is told how many
+    people were asked, never who, so their own block must not change that number: such an ask is recorded and counted
+    like any other, and never delivered."""
     m = mod()
-    if m.can_request(db, sender, target) != (True, "ok"):  # refused, or would go quietly to the filtered folder
-        return False
     user = db.get(User, target)
     if user is None or user.is_agent or not release.may_use("missingpiece", Principal(target)):
-        return False
-    if not pings_enabled(db, target) or sender in m.muted_ids(db, target) or target in m.muted_ids(db, sender):
-        return False
-    return not m.text_is_muted(m.muted_words(db, target), about)
+        return "no"
+    if m.can_request(db, sender, target, own_block=False) != (True, "ok"):  # refused, or would go quietly to the filtered folder
+        return "no"
+    if not pings_enabled(db, target) or sender in m.muted_ids(db, target) or m.text_is_muted(m.muted_words(db, target), about):
+        return "no"
+    return "withhold" if sender in m.blocked_by(db, target) or target in m.muted_ids(db, sender) else "ask"
+
+
+def may_ask(db: Session, sender: str, target: str, about: str) -> bool:
+    return verdict(db, sender, target, about) == "ask"
 
 
 def shown_to(db: Session, viewer_id: str, user_ids: Iterable[str]) -> dict[str, str]:

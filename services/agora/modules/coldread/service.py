@@ -17,7 +17,7 @@ from agora.core.ids import utcnow
 from agora.core.notify import notify
 
 from .models import CRAssignment, CRReading, CRSubmission, CRVolunteer
-from .readers import fields_of, lock_sub, match_readers, max_opens, shut
+from .readers import WAITING, fields_of, lock_sub, match_readers, max_opens, shut
 from .reading import ANSWER_DEADLINE_MINUTES, INVITE_TTL_DAYS, aware, file_report, opens_left
 from .words import MAX_MISSED, echo, key_terms
 
@@ -143,7 +143,7 @@ def author_view(db: Session, sub_id: str, user_id: str) -> dict[str, Any]:
     return {"id": s.id, "title": s.title, "abstract": s.abstract, "target": s.target, "target_field": s.target_field, "status": s.status,
             "abstract_hash": s.abstract_hash, "seal_id": s.seal_id, "readers_wanted": s.readers_wanted,
             "opened_by": sum(1 for a in asg.values() if a.opened_at is not None), "max_opens": max_opens(s),
-            "pending_readers": sum(1 for a in asg.values() if a.status in ("invited", "opened")),
+            "pending_readers": sum(1 for a in asg.values() if a.status in (*WAITING, "opened")),
             "created_at": aware(s.created_at).isoformat(), "open_until": (aware(s.created_at) + timedelta(days=OPEN_DAYS)).isoformat(),
             "readings": readings, "terms_missed_by_all": missed_by_all[:MAX_MISSED] if readings else [],
             "comparison": s.comparison, "comparison_by": s.comparison_by,
@@ -178,7 +178,9 @@ def mark_helpful(db: Session, reading_id: str, author_id: str, helpful: bool, no
     if note and not mod.check_text(note)[0]:
         raise BadRequest("the note was not accepted by the content filter")
     a.helpful = helpful
-    if helpful and a.reader_id and mod.may_reach(db, author_id, a.reader_id):
+    # Neither side knows the other yet, so neither may learn from their own block: a reader who blocks a suspect still gets
+    # the nameless thanks (a missing one would name the author).
+    if helpful and a.reader_id and mod.may_deliver(db, a.reader_id, author_id):
         if a.thanks_ok:
             a.assist_id = _assist(db, author_id, a.reader_id, note if len(note) >= 40 else f"{note} {THANKS}".strip(), s.id)
         if a.assist_id is None:
@@ -242,7 +244,7 @@ def maintenance(db: Session, now: datetime | None = None, batch: int = 500) -> d
 
     now = now or utcnow()
     late_invite, late_answer = now - timedelta(days=INVITE_TTL_DAYS), now - timedelta(minutes=ANSWER_DEADLINE_MINUTES)
-    late = (((CRAssignment.status == "invited") & (CRAssignment.created_at < late_invite))
+    late = (((CRAssignment.status.in_(WAITING)) & (CRAssignment.created_at < late_invite))
             | ((CRAssignment.status == "opened") & (CRAssignment.opened_at < late_answer)))
     done = {"expired": 0, "closed": 0, "invited": 0}
     ids = list(db.scalars(select(CRAssignment.submission_id).where(late).distinct().limit(batch)))
@@ -272,7 +274,7 @@ def outcomes(db: Session, days: int = 30) -> dict[str, int]:
     return {"days": days, "volunteers": db.scalar(select(func.count()).select_from(CRVolunteer).where(CRVolunteer.active.is_(True))) or 0,
             "submitted": n(CRSubmission), "got_a_reading": db.scalar(select(func.count(func.distinct(CRReading.submission_id))).where(
                 CRReading.created_at >= since, CRReading.ai.is_(False))) or 0,
-            "invited": n(CRAssignment), "read": n(CRAssignment, CRAssignment.status == "answered"),
+            "invited": n(CRAssignment, CRAssignment.status != "withheld"), "read": n(CRAssignment, CRAssignment.status == "answered"),
             "declined": n(CRAssignment, CRAssignment.status == "declined"), "helpful": n(CRAssignment, CRAssignment.helpful.is_(True)),
             "kept_apart": n(CRAssignment, CRAssignment.avoid.is_(True)), "ai_readings": n(CRReading, CRReading.ai.is_(True))}
 
@@ -281,7 +283,7 @@ def outcomes(db: Session, days: int = 30) -> dict[str, int]:
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     subs = list(db.scalars(select(CRSubmission.id).where(CRSubmission.author_id == user_id)))
     reads = db.execute(select(CRAssignment, CRReading.understood).outerjoin(CRReading, CRReading.assignment_id == CRAssignment.id)
-                       .where(CRAssignment.reader_id == user_id)).all()
+                       .where(CRAssignment.reader_id == user_id, CRAssignment.status != "withheld")).all()
     return {"volunteer": bool(db.scalar(select(CRVolunteer.active).where(CRVolunteer.user_id == user_id))),
             "submissions": [author_view(db, sid, user_id) for sid in subs],
             "reads": [{"assignment_id": a.id, "status": a.status, "opened_at": aware(a.opened_at).isoformat() if a.opened_at else None,
@@ -296,7 +298,7 @@ def delete_user_data(db: Session, user_id: str) -> int:
     db.execute(update(CRAssignment).where(CRAssignment.author_id == user_id).values(author_id=None))
     for a in list(db.scalars(select(CRAssignment).where(CRAssignment.reader_id == user_id))):
         a.reader_id, a.thanks_ok = None, False  # the author keeps the reading, without any link to the person
-        if a.status in ("invited", "opened"):
+        if a.status in (*WAITING, "opened"):
             a.status = "expired"
         n += 1
     n += db.execute(delete(CRVolunteer).where(CRVolunteer.user_id == user_id)).rowcount

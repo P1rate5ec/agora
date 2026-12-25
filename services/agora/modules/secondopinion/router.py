@@ -15,14 +15,14 @@ from agora.core.auth import (
     get_principal,
     require_human,
     require_member_human,
-    require_moderator,
 )
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
-from agora.fieldlimits import ID
+from agora.fieldlimits import CODE, ID
 from agora.modules.account.api import require_member
 from agora.modules.moderation import api as moderation
+from agora.modules.staffaudit.api import staff_human
 
 from . import asking, feedback, jobs, ladder, payment, service, views
 from .models import AuditEvent, Candidate, Escalation, Expert
@@ -77,7 +77,7 @@ class ReportIn(BaseModel):
 class ExpertIn(BaseModel):
     fields: list[Annotated[str, StringConstraints(max_length=100)]] = Field(min_length=1, max_length=10)
     price_minor: int = Field(default=0, ge=0, le=100_000_00)
-    currency: str = Field(default="USD", pattern=r"^[A-Za-z]{3}$")
+    currency: str = Field(default="USD", max_length=CODE, pattern=r"^[A-Za-z]{3}$")
     available: bool = True
     availability_note: str = Field(default="", max_length=300)
     institution: str = Field(default="", max_length=300)
@@ -307,6 +307,6 @@ def expert_credentials(user_id: str, p: Principal = Depends(get_principal), db: 
 
 
 @router.get("/stats")
-def stats(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+def stats(p: Principal = Depends(staff_human), db: Session = Depends(get_db)) -> dict:
     """Counts only: are questions getting answered?"""
     return jobs.stats(db)
