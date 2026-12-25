@@ -426,18 +426,6 @@
   "single": false
  },
  {
-  "name": "GET field-verdict / My standing",
-  "method": "GET",
-  "path": "/fieldverdict/me",
-  "single": true
- },
- {
-  "name": "GET field-verdict / My questions",
-  "method": "GET",
-  "path": "/fieldverdict/questions/mine",
-  "single": false
- },
- {
   "name": "GET fine-tuning-labs / Labs",
   "method": "GET",
   "path": "/ftlabs/labs",
@@ -1443,27 +1431,6 @@
   }
  },
  {
-  "name": "POST house-exam / Create an exam",
-  "method": "POST",
-  "path": "/houseexam/exams",
-  "body": {
-   "group_id": "$group",
-   "title": "example text for the contract check"
-  }
- },
- {
-  "name": "POST house-exam / Create an exam (all fields)",
-  "method": "POST",
-  "path": "/houseexam/exams",
-  "body": {
-   "group_id": "$group",
-   "title": "example text for the contract check",
-   "approved_providers": [
-    "example"
-   ]
-  }
- },
- {
   "name": "POST score / Proposals",
   "method": "POST",
   "path": "/score/proposals",
@@ -1507,24 +1474,6 @@
      }
     ]
    }
-  }
- },
- {
-  "name": "POST field-verdict / My questions",
-  "method": "POST",
-  "path": "/fieldverdict/questions",
-  "body": {
-   "field": "example text for the contract check",
-   "text": "example text for the contract check"
-  }
- },
- {
-  "name": "POST field-verdict / My questions (all fields)",
-  "method": "POST",
-  "path": "/fieldverdict/questions",
-  "body": {
-   "field": "example text for the contract check",
-   "text": "example text for the contract check"
   }
  },
  {

@@ -288,12 +288,8 @@ export const WAVE2_FEATURES: Feature[] = [
   {
     slug: "house-exam", label: "House Exam", group: "AI", module: "houseexam",
     description: "A group's private exam for AI models: questions only you know the answers to.",
-    notices: [AI],
-    sections: [{ title: "Create an exam", create: { label: "Create exam", path: "/houseexam/exams", fields: [
-      { name: "group_id", label: "Group", type: "group", required: true },
-      { name: "title", label: "Title", required: true },
-      { name: "approved_providers", label: "Approved model providers (comma separated)", type: "list" },
-    ] } }],
+    notices: [AI], custom: true,
+    sections: [],
   },
   {
     slug: "score", label: "Score", group: "AI", module: "score",
@@ -314,12 +310,8 @@ export const WAVE2_FEATURES: Feature[] = [
   {
     slug: "field-verdict", label: "Field Verdict", group: "AI", module: "fieldverdict",
     description: "Experts in a field vote blind on which AI model answers best.",
-    notices: [AI],
-    sections: [
-      { title: "My standing", list: "/fieldverdict/me", single: true },
-      { title: "My questions", list: "/fieldverdict/questions/mine", titleKeys: ["text"], metaKeys: ["field", "status"],
-        create: { label: "Add a question", path: "/fieldverdict/questions", fields: [{ name: "field", label: "Field", required: true }, { name: "text", label: "Question", type: "textarea", required: true }] } },
-    ],
+    notices: [AI], custom: true,
+    sections: [],
   },
   {
     slug: "fine-tuning-labs", label: "Fine-tuning labs", group: "AI", module: "ftlabs",

@@ -216,7 +216,6 @@ describe("the registry's item flows", () => {
     expect(titles("publishing")).toContain("/publishing/manuscripts/{pid}/preprint");
     expect(titles("publishing")).toContain("/publishing/journals/{pid}/submissions/{sid}/decision");
     expect(titles("workspaces")).toContain("/workspaces/{pid}/storage/upload-url");
-    expect(titles("house-exam")).toContain("/houseexam/exams/{pid}/runs");
     expect(titles("outside-testers")).toContain("/outsidetesters/programmes/{pid}/findings");
     expect(titles("blind-validation")).toContain("/blindvalidation/studies/{pid}/result");
     expect(titles("own-agent")).toContain("/byoagent/agents/{pid}/group-grants");

@@ -20,6 +20,8 @@ const n = (kind: string, data: Record<string, unknown> = {}, source: Notificatio
 describe("notification links (review 736d350 #14)", () => {
   it("links every common kind to its screen", () => {
     expect(notificationLink(n("connect_request", { request_id: "r1" }))).toBe("/requests");
+    expect(notificationLink(n("houseexam.run_finished", { exam_id: "ex 1", run_id: "r1" }))).toBe("/house-exam/ex%201?run=r1");
+    expect(notificationLink(n("fieldverdict.question_paused", { question_id: "q1" }))).toBe("/field-verdict?tab=questions");
     expect(notificationLink(n("escrow_funded", { deal_id: "deal_1" }))).toBe("/escrow/deal_1");
     expect(notificationLink(n("escrow_arbiter_nominated", { deal_id: "d 2" }))).toBe("/escrow/d%202");
     expect(notificationLink(n("chat.message", { group_id: "g1" }, "chat"))).toBe("/chats/g1");
