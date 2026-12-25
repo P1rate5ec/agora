@@ -100,6 +100,7 @@ def test_a_makers_own_api_through_the_worker(db, make_user, client, monkeypatch)
 
     with network(vendor):
         assert api.collect_due(db) == 1
+    db.commit()  # as the worker does
     assert seen[0].headers["authorization"] == "Bearer sk-secret" and "<untrusted" in seen[0].content.decode()
     shown = client.get(f"{V}/admin/models", headers=auth(admin, "admin")).json()["collections"][0]
     assert shown["status"] == "done" and shown["answers"] == 1 and shown["note"] == ""
