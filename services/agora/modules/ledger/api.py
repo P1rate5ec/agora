@@ -48,7 +48,7 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
     return {
         "contributions": [{"id": c.id, "group_id": c.group_id, "subject_id": c.subject_id, "kind": c.kind,
                            "description": c.description, "links": c.links, "hashes": c.hashes, "credit_roles": c.credit_roles,
-                           "corrects_id": c.corrects_id, "date": c.on.isoformat()} for c in mine],
+                           "corrects_id": c.corrects_id, "date": c.on.isoformat(), "logged_at": _c._utc(c.created_at)} for c in mine],
         "reviews": [{"contribution_id": r.contribution_id, "verdict": r.verdict, "note": r.note} for r in reviews],
         "signatures": [{"version_id": s.version_id, "signed_at": s.signed_at.isoformat(), "agreement_id": a.id, "title": a.title,
                         "version": v.version, "sections": v.sections, "content_sha256": s.content_sha256} for s, v, a in sigs],

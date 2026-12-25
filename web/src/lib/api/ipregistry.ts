@@ -40,7 +40,9 @@ export interface Title {
 export interface OwnerIn { user_id?: string | null; name?: string; share_bps: number; basis?: string }
 export interface TitleIn { item_kind: string; title: string; sha256: string; owners: OwnerIn[]; group_id?: string | null; contributor_ids: string[]; ownership_basis?: string; ledger_subject_id?: string; visibility: Visibility;
   patent_safe?: boolean; acknowledge_disclosure?: boolean }
-export interface TermsIn { licence_key: string; field_of_use?: string | null; expires_on?: string | null; custom_text?: string | null; declared?: Record<string, boolean> | null }
+export interface TermsIn { licence_key: string; field_of_use?: string | null; expires_on?: string | null; custom_text?: string | null; declared?: Record<string, boolean> | null;
+  /** Own words on a page every member can see. */
+  acknowledge_disclosure?: boolean }
 export interface Change {
   id: string; title_id: string; kind: "transfer" | "owners" | "terms" | "public"; proposed_by: string; status: "open" | "done" | "declined" | "withdrawn" | "outdated";
   payload: { to_user_id?: string; share_bps?: number; note?: string; owners?: OwnerIn[]; contributor_ids?: string[] } & Partial<TermsIn>;
@@ -61,7 +63,7 @@ export const ipregistry = {
   browse: (q: { q?: string; kind?: string; license?: string; limit?: number; offset?: number }): Records => http.get("/ipregistry/public", q),
   record: (id: string) => http.get<IpRecord>(r(id)),
   create: (body: RecordIn) => http.post<IpRecord>("/ipregistry/records", body),
-  edit: (id: string, body: Partial<Pick<RecordIn, "title" | "description" | "license" | "license_text" | "contributors" | "patent_safe">>) => http.patch<IpRecord>(r(id), body),
+  edit: (id: string, body: Partial<Pick<RecordIn, "title" | "description" | "license" | "license_text" | "contributors" | "patent_safe" | "acknowledge_disclosure">>) => http.patch<IpRecord>(r(id), body),
   remove: (id: string) => http.del<void>(r(id)),
   addVersion: (id: string, sha256: string, note: string) => http.post<IpRecord>(`${r(id)}/versions`, { sha256, note }),
   confirm: (id: string) => http.post<IpRecord>(`${r(id)}/confirm`),
@@ -93,6 +95,7 @@ export const titles = {
   setOwners: (id: string, owners: OwnerIn[], contributor_ids: string[]) => http.post<Change>(`${t(id)}/owners`, { owners, contributor_ids }),
   changes: (id: string) => http.get<{ changes: Change[] }>(`${t(id)}/changes`),
   myChanges: () => http.get<{ changes: Change[] }>("/ipregistry/changes"),
-  agree: (change: string) => http.post<Change>(`${ch(change)}/agree`),
+  /** Agreeing to show a page to everyone needs `acknowledge_disclosure`, 409 without it. */
+  agree: (change: string, acknowledge_disclosure?: boolean) => http.post<Change>(`${ch(change)}/agree`, acknowledge_disclosure === undefined ? undefined : { acknowledge_disclosure }),
   refuse: (change: string) => http.post<Change>(`${ch(change)}/refuse`),
 };

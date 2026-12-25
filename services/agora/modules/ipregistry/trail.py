@@ -38,9 +38,10 @@ def _ledger(db: Session, meta: dict, owner_id: str | None, viewer_id: str | None
     if not sid:
         return []
     entries = optional.ledger_entries(db, meta.get("ledger_subject_kind", "project"), sid)
-    return [{"at": str(e.get("date") or ""), "source": "ledger", "kind": f"contribution:{e.get('kind')}",
+    # `at` is when Agora wrote the entry down. The day its author gives is their own statement and never moves the line.
+    return [{"at": str(e.get("logged_at") or e.get("date") or ""), "source": "ledger", "kind": f"contribution:{e.get('kind')}",
              "actor_id": e.get("user_id"), "status": e.get("status"), "hashes": e.get("hashes") or [],
-             "ref": {"ledger_contribution_id": e.get("id")}} for e in ledger_visible_to(db, entries, owner_id, viewer_id)]
+             "ref": {"ledger_contribution_id": e.get("id"), "stated_date": e.get("date")}} for e in ledger_visible_to(db, entries, owner_id, viewer_id)]
 
 
 def _vault(db: Session, meta: dict, owner_id: str | None) -> list[dict]:

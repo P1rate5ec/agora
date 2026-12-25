@@ -7,6 +7,8 @@ import type { Claim } from "@/lib/api/lookthenpay";
 
 export const MAX_LOOK = 80 * 1024 * 1024;
 const MAX_JSON = 32 * 1024 * 1024;
+const MAX_ROW = 8 * 1024 * 1024;
+const MAX_COLUMNS = 10_000;
 const MISSING = new Set(["", "na", "n/a", "nan", "null", "none", "#n/a", "-"]);
 const NUMBER = /^[+-]?(\d{1,40}(\.\d{0,40})?|\.\d{1,40})([eE][+-]?\d{1,3})?$/;
 const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])([T ][0-9:.+Zz-]{4,32})?$/;
@@ -40,6 +42,7 @@ export function eachRow(text: string, sep: string, row: (cells: string[]) => voi
   let cells: string[] = [];
   let i = 0;
   const end = text.length;
+  let from = 0;
   while (i <= end) {
     let cell = "";
     if (text[i] === '"') {
@@ -64,11 +67,13 @@ export function eachRow(text: string, sep: string, row: (cells: string[]) => voi
     const atEnd = i >= end;
     const newline = !atEnd && text[i] !== sep;
     cells.push(cell);
+    if (i - from > MAX_ROW || cells.length > MAX_COLUMNS) throw new Error("a row is too large");
     if (atEnd || newline) {
       if (cells.length > 1 || cells[0] !== "") row(cells);
       cells = [];
       if (atEnd) return;
       i += text[i] === "\r" && text[i + 1] === "\n" ? 2 : 1;
+      from = i;
       if (i >= end) return;
     } else i += 1;
   }
@@ -100,18 +105,41 @@ function objects(list: unknown[], format: string): Look {
   const even = list.every((o) => { const k = Object.keys(o as object); return k.length === columns.length && k.every((x) => columns.includes(x)); });
   return { format, rows: list.length, columns, even, each: (row) => { for (const o of list) row(columns.map((c) => asText((o as Record<string, unknown>)[c]))); } };
 }
+/** JSON where a name appears twice in one object: programs disagree about which value counts, so the server refuses it. */
+export function twice(text: string): boolean {
+  const open: (Set<string> | null)[] = [];
+  let key = false; // the next string is a name
+  for (let i = 0; i < text.length; i += 1) {
+    const c = text[i];
+    if (c === '"') {
+      const from = i;
+      for (i += 1; text[i] !== '"'; i += 1) { if (i >= text.length) return false; if (text[i] === "\\") i += 1; }
+      const names = open[open.length - 1];
+      if (!key || !names) continue;
+      const name = JSON.parse(text.slice(from, i + 1)) as string;
+      if (names.has(name)) return true;
+      names.add(name);
+      key = false;
+    } else if (c === "{") { open.push(new Set()); key = true; }
+    else if (c === "[") { open.push(null); key = false; }
+    else if (c === "}" || c === "]") { open.pop(); key = false; }
+    else if (c === ",") key = !!open[open.length - 1];
+  }
+  return false;
+}
 const isObject = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
 
 function json(text: string): Look {
   const obj: unknown = JSON.parse(text);
   if (typeof obj !== "object" || obj === null) throw new Error("not a table");
+  if (twice(text)) return { format: null };
   const rows = Array.isArray(obj) ? obj : (obj as { rows?: unknown }).rows ?? [];
   const metrics = (obj as { metrics?: unknown }).metrics;
   const look: Look = Array.isArray(rows) ? (rows.every(isObject) && rows.length ? objects(rows, "json") : { format: "json", rows: rows.length }) : { format: "json" };
   return isObject(metrics) ? { ...look, metrics: metrics as Record<string, unknown> } : look;
 }
 function jsonLines(text: string): Look {
-  const rows = text.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l) as unknown);
+  const rows = text.split("\n").filter((l) => l.trim()).map((l) => { const o = JSON.parse(l) as unknown; if (twice(l)) throw new Error("a name twice"); return o; });
   if (!rows.length || !rows.every(isObject)) throw new Error("not rows");
   return objects(rows, "jsonl");
 }
@@ -142,8 +170,9 @@ export function keeps(claim: Claim, look: Look, sha256: string): boolean | null 
   const isTable = look.rows !== undefined && look.rows > 0 && !!look.columns && !!look.each;
   const cells = (names: string[] | undefined, good: (s: string) => boolean): boolean => {
     if (!isTable) return false;
+    // two columns of the same name: nobody could say which one is meant
+    if (names?.some((c) => look.columns!.filter((x) => x === c).length !== 1)) return false;
     const at = names?.map((c) => look.columns!.indexOf(c));
-    if (at?.some((i) => i < 0)) return false;
     let fine = true;
     look.each!((row) => { if (fine) fine = (at ? at.map((i) => row[i] ?? "") : row).every(good); });
     return fine;
@@ -167,7 +196,10 @@ export function keeps(claim: Claim, look: Look, sha256: string): boolean | null 
     });
     case "allowed_values": { const set = new Set(p.values ?? []); return cells([p.column ?? ""], (s) => missing(s) || set.has(s.trim())); }
     case "unique_values": { const seen = new Set<string>(); return cells([p.column ?? ""], (s) => { const t = s.trim(); if (seen.has(t)) return false; seen.add(t); return true; }); }
-    case "no_formulas": return cells(undefined, (s) => !(s !== "" && "=+-@\t\r".includes(s[0]!) && asNumber(s) === null && !missing(s)));
+    case "no_formulas": {
+      const plain = (s: string) => !(s !== "" && "=+-@\t\r".includes(s[0]!) && asNumber(s) === null && !missing(s));
+      return cells(undefined, plain) && look.columns!.every(plain);
+    }
     case "format_is": return look.format === p.format;
     case "sha256_equals": return p.sha256 === sha256;
     case "metric_at_least": case "metric_at_most": {

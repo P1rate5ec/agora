@@ -92,7 +92,7 @@ def test_publishing_needs_the_owners_who_cosigned(client, people):
     r = _call(client, "PATCH", a, f"titles/{tid}", {"visibility": "public", "acknowledge_disclosure": True})
     assert r["visibility"] == "private" and r["change"]["status"] == "open"
     _call(client, "GET", x, f"titles/{tid}", status=404)
-    _call(client, "POST", b, f"changes/{r['change']['id']}/agree")
+    _call(client, "POST", b, f"changes/{r['change']['id']}/agree", {"acknowledge_disclosure": True})
     _call(client, "GET", x, f"titles/{tid}")
 
 
@@ -145,7 +145,7 @@ def test_owner_and_term_changes_need_cosigned_owners(client, people):
 
 def test_disputes_open_close_and_block_transfers(client, db, people):
     a, b, _c, x = people
-    tid = _new(client, a, b, visibility="public")["id"]
+    tid = _new(client, a, b, visibility="public", acknowledge_disclosure=True)["id"]
     _call(client, "POST", x, f"titles/{tid}/dispute", {"statement": "mine"}, 403)
     _call(client, "POST", x, f"titles/{tid}/objections", {"statement": "I published this in 2019"})
     _call(client, "POST", x, f"titles/{tid}/objections", {"statement": "again"}, 409)
@@ -231,7 +231,7 @@ def test_silence_of_a_deleted_member_is_not_a_yes(client, db, people):
 def test_agents_only_read(client, db, people, make_user):
     a, b, _c, _x = people
     bot = make_user("Bot", is_agent=True)
-    tid = _new(client, a, b, visibility="public")["id"]
+    tid = _new(client, a, b, visibility="public", acknowledge_disclosure=True)["id"]
     _call(client, "GET", bot, f"titles/{tid}")
     for path in ("cosign", "leave", "dispute", "objections", "terms", "transfers", "owners", "versions", "derived-from"):
         _call(client, "POST", bot, f"titles/{tid}/{path}", {}, 403)

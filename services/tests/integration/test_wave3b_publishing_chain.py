@@ -57,9 +57,10 @@ def test_paper_room_to_ledger_to_preprint_to_review_to_making_of(client, make_us
     assert ag.status_code == 201, ag.text
     aid = ag.json()["id"]
     assert client.post(f"/v1/ledger/agreements/{aid}/propose", headers=ha).status_code == 200
-    assert client.post(f"/v1/ledger/agreements/{aid}/sign", headers=ho, json={}).status_code == 403
-    assert client.post(f"/v1/ledger/agreements/{aid}/sign", headers=ha, json={}).json()["activated"] is False
-    assert client.post(f"/v1/ledger/agreements/{aid}/sign", headers=hb, json={}).json()["activated"] is True
+    read = {"content_sha256": client.get(f"/v1/ledger/agreements/{aid}", headers=ha).json()["versions"][0]["content_sha256"]}
+    assert client.post(f"/v1/ledger/agreements/{aid}/sign", headers=ho, json=read).status_code == 403
+    assert client.post(f"/v1/ledger/agreements/{aid}/sign", headers=ha, json=read).json()["activated"] is False
+    assert client.post(f"/v1/ledger/agreements/{aid}/sign", headers=hb, json=read).json()["activated"] is True
     assert client.get(f"/v1/ledger/agreements/{aid}", headers=hb).json()["status"] == "active"
 
     # contribution ledger -> CRediT statement in the agreed author order; a disputed entry is left out

@@ -20,6 +20,7 @@ from . import licensing, people, titlepage
 from . import terms as T
 from . import titles as TT
 from .models import IPChange, IPTitle
+from .service import disclosure_check
 
 MAX_OPEN = 10
 
@@ -91,12 +92,14 @@ def _load(db: Session, change_id: str, user_id: str) -> tuple[IPChange, IPTitle]
     return c, t
 
 
-def agree(db: Session, change_id: str, user_id: str) -> IPChange:
+def agree(db: Session, change_id: str, user_id: str, acknowledged: bool | None = None) -> IPChange:
     c, t = _load(db, change_id, user_id)
     if c.base != _base(t) or (t.status == "disputed" and c.kind != "terms"):
         c.status = "outdated"
         db.flush()
         return c
+    if c.kind == "public":
+        disclosure_check("public", acknowledged)
     if user_id not in c.agreed:
         c.agreed = [*c.agreed, user_id]
     if set(c.agreed) >= set(c.needed):

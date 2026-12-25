@@ -12,6 +12,7 @@ import hashlib
 import os
 import re
 import shutil
+import stat
 import tempfile
 import time
 from collections.abc import Iterable
@@ -44,6 +45,20 @@ def base() -> Path:
     return Path(os.environ.get("AGORA_LTP_HELD_DIR") or os.path.join(tempfile.gettempdir(), "agora-ltp"))
 
 
+def _own_root() -> Path:
+    """The folder, made if needed. The default one sits in a shared place under a known name, so somebody else on this
+    computer could have put a link or a folder of their own there first: refuse that."""
+    root = base()
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not os.environ.get("AGORA_LTP_HELD_DIR"):
+        st = os.lstat(root)
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid():
+            raise HeldError("files cannot be kept on this server right now")
+        if st.st_mode & 0o077:
+            root.chmod(0o700)
+    return root
+
+
 def _dir(session_id: str | None) -> Path:
     if not SAFE.match(session_id or ""):
         raise HeldError("bad room id")
@@ -52,12 +67,13 @@ def _dir(session_id: str | None) -> Path:
 
 def open_dir() -> str:
     sid = new_id("ltpg")
-    _dir(sid).mkdir(mode=0o700, parents=True)
+    _own_root()
+    _dir(sid).mkdir(mode=0o700)
     return sid
 
 
 def _write(path: Path, data: bytes, mode: str) -> None:
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | (os.O_APPEND if mode == "a" else os.O_TRUNC), 0o600)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | (os.O_APPEND if mode == "a" else os.O_TRUNC) | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "wb") as f:
         f.write(data)
 
@@ -72,8 +88,7 @@ def received(session_id: str | None) -> int:
 def _room(size: int) -> None:
     if size > max_artifact_bytes() + OVERHEAD:
         raise HeldError(f"the file is larger than {max_artifact_bytes() // (1024 * 1024)} MB")
-    base().mkdir(mode=0o700, parents=True, exist_ok=True)
-    if shutil.disk_usage(base()).free < size + 512 * 1024 * 1024:
+    if shutil.disk_usage(_own_root()).free < size + 512 * 1024 * 1024:
         raise HeldError("there is no room for this file right now; try again later")
 
 

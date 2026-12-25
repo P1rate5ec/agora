@@ -21,11 +21,13 @@ def edit(db: Session, t: IPTitle, title: str | None, visibility: str | None, pat
     if title is not None:
         if not title.strip():
             raise ValueError("title is required")
+        if TT.visibility_of(t) == "public" and title.strip()[:300] != t.title:
+            disclosure_check("public", acknowledged)
         t.title = title.strip()[:300]
     was = TT.visibility_of(t)
     if visibility is not None and visibility != was:
         TT.check_visibility(visibility, t.group_id)
-        disclosure_check(meta, visibility, acknowledged)
+        disclosure_check(visibility, acknowledged)
         meta["visibility"] = visibility
         TT._event(db, t.id, "visibility_changed", actor_id, {"to": visibility})
     t.meta = meta

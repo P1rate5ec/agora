@@ -89,7 +89,7 @@ def test_going_public_is_a_decision(client, people):
 
 def test_idea_fingerprint_is_not_shown_to_outsiders(client, db, people):
     a, _b, _c, x = people
-    rid = _new(client, a, kind="idea", visibility="public")["id"]
+    rid = _new(client, a, kind="idea", visibility="public", acknowledge_disclosure=True)["id"]
     pub = _call(client, "GET", x, f"records/{rid}")
     trail_text = client.get("/v1/ipregistry/public", headers=auth(x)).text + json.dumps(pub)
     assert pub["sha256"] is None and H not in trail_text and pub["timestamp"]["at"]
@@ -125,8 +125,8 @@ def test_edit_and_delete(client, db, people):
 
 def test_public_search_hides_blocked_and_banned_owners(client, db, people):
     a, b, _c, x = people
-    _new(client, a, title="Protein folding 100%", visibility="public")
-    other = _new(client, b, title="Protein maps", kind="dataset", license="CC-BY", visibility="public")["id"]
+    _new(client, a, title="Protein folding 100%", visibility="public", acknowledge_disclosure=True)
+    other = _new(client, b, title="Protein maps", kind="dataset", license="CC-BY", visibility="public", acknowledge_disclosure=True)["id"]
     titles = lambda q: [r["title"] for r in _call(client, "GET", x, f"public?{q}")["records"]]
     assert titles("q=protein") == ["Protein maps", "Protein folding 100%"] and titles("q=100%25") == ["Protein folding 100%"]
     assert titles("kind=dataset") == titles("license=CC-BY-4.0") == titles("limit=1") == ["Protein maps"]

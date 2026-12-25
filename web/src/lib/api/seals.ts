@@ -7,7 +7,9 @@ export interface RuleIn { type: RuleType; approvers?: string[]; k?: number; not_
 export interface Rule extends RuleIn { last_check_in?: string; warned_at?: string | null }
 export interface SealPerson { user_id: string; name: string; gone: boolean }
 export interface SealView {
-  seal_id: string; owner_id: string; owner_name: string; is_owner: boolean; kind: string; title: string; sha256: string;
+  seal_id: string; owner_id: string; owner_name: string; is_owner: boolean; kind: string; title: string;
+  /** null for someone asked to open a seal that is still closed. */
+  sha256: string | null;
   meta: { title?: string; note?: string; filename?: string }; created_at: string; commit_alg: string; origin: string;
   release_policy: Rule | null; released: boolean; released_at: string | null; has_ciphertext: boolean;
   timestamp: { at: string; methods: Record<string, string>; sandbox?: boolean };

@@ -24,7 +24,8 @@ from typing import Any, BinaryIO
 MAX_FIELD = 1_000_000  # characters in one cell
 MAX_COLUMNS = 10_000
 MAX_JSON = 32 * 1024 * 1024
-MAX_LINE = 8 * 1024 * 1024
+MAX_LINE = 8 * 1024 * 1024  # characters in one row, also when quotes spread it over many lines
+MAX_MEMORY = 480 * 1024 * 1024  # the room has 512 MB: running out must be an answer ("fails"), not a killed job
 MAX_DISTINCT = 2_000_000  # rows a "no repeats" claim can cover (8 bytes per value are kept)
 MAX_CPU_S = 240
 MISSING = frozenset({"", "na", "n/a", "nan", "null", "none", "#n/a", "-"})
@@ -75,7 +76,8 @@ class Tracker:
         self.kind = a["kind"]
         names = p.get("columns") or ([p["column"]] if p.get("column") else [])
         self.index = [columns.index(c) for c in names if c in columns]
-        self.ok = len(self.index) == len(names) and (bool(names) or self.kind in ("no_missing_values", "no_formulas"))
+        # Two columns of the same name: nobody could say which one the claim is about, so it does not hold.
+        self.ok = all(columns.count(c) == 1 for c in names) and (bool(names) or self.kind in ("no_missing_values", "no_formulas"))
         self.all = not names
         self.low = float(p["min"]) if p.get("min") is not None else -math.inf
         self.high = float(p["max"]) if p.get("max") is not None else math.inf
@@ -129,8 +131,13 @@ class Rows:
             raise Unreadable("no usable header")
         self.columns = columns
         self.trackers = {str(a["id"]): Tracker(a, columns) for a in self.wanted}
+        for t in self.trackers.values():
+            if t.kind == "no_formulas":  # a spreadsheet runs a formula in the first line too
+                t.row(columns)
 
     def add(self, cells: list[str]) -> None:
+        if len(cells) > MAX_COLUMNS:
+            raise Unreadable("a row is too wide")
         self.rows += 1
         if len(cells) != len(self.columns):
             self.even = False
@@ -160,6 +167,38 @@ def _refuse_constant(_: str) -> None:
     raise Unreadable("NaN or Infinity in JSON")
 
 
+def _object(pairs: list[tuple[str, Any]]) -> dict:
+    out = dict(pairs)
+    if len(out) != len(pairs):  # readers disagree about which of the two counts
+        raise Unreadable("a name appears twice in one object")
+    return out
+
+
+def _loads(raw: bytes) -> Any:
+    return json.loads(raw.decode("utf-8-sig"), parse_constant=_refuse_constant, object_pairs_hook=_object)
+
+
+class _Lines:
+    """Lines for the CSV reader with a budget per row, so that a file that is one endless row is never held in memory."""
+
+    def __init__(self, text: io.TextIOWrapper) -> None:
+        self.text, self.used = text, 0
+
+    def __iter__(self) -> _Lines:
+        return self
+
+    def __next__(self) -> str:
+        line = self.text.readline(MAX_LINE + 1 - self.used)
+        self.used += len(line)
+        if self.used > MAX_LINE:
+            raise Unreadable("a row is too long")
+        if "\x00" in line:
+            raise Unreadable("not text")
+        if not line:
+            raise StopIteration
+        return line
+
+
 def _delimited(f: BinaryIO, assertions: list[dict]) -> dict:
     text = io.TextIOWrapper(f, encoding="utf-8-sig", errors="strict", newline="")
     try:
@@ -167,12 +206,13 @@ def _delimited(f: BinaryIO, assertions: list[dict]) -> dict:
         tab = first.count("\t") > first.count(",")
         text.seek(0)
         csv.field_size_limit(MAX_FIELD)
-        reader = csv.reader(text, delimiter="\t" if tab else ",", strict=True)
+        lines = _Lines(text)
+        reader = csv.reader(lines, delimiter="\t" if tab else ",", strict=True)
         out = Rows(assertions)
         out.header([h.strip() for h in next(reader, [])])
+        lines.used = 0
         for r in reader:
-            if any("\x00" in c for c in r):
-                raise Unreadable("not text")
+            lines.used = 0
             if r:
                 out.add(r)
         return {"format": "tsv" if tab else "csv", **out.facts()}
@@ -186,7 +226,7 @@ def _json_lines(f: BinaryIO, assertions: list[dict]) -> dict:
         if len(line) > MAX_LINE:
             raise Unreadable("line too long")
         if line.strip():
-            out.add_object(json.loads(line.decode("utf-8-sig"), parse_constant=_refuse_constant))
+            out.add_object(_loads(line))
     if not out.columns:
         raise Unreadable("no rows")
     return {"format": "jsonl", **out.facts()}
@@ -195,7 +235,7 @@ def _json_lines(f: BinaryIO, assertions: list[dict]) -> dict:
 def _json(f: BinaryIO, size: int, assertions: list[dict]) -> dict:
     if size > MAX_JSON:
         raise Unreadable("JSON file too large to check")
-    obj = json.loads(f.read().decode("utf-8-sig"), parse_constant=_refuse_constant)
+    obj = _loads(f.read())
     if not isinstance(obj, (list, dict)):
         raise Unreadable("not a table")
     facts: dict = {"format": "json"}
@@ -283,13 +323,16 @@ def evaluate(assertions: list[dict], facts: dict) -> dict[str, bool]:
     return out
 
 
-def _limit_cpu() -> None:
+def _limits() -> None:
     try:
         import resource
-
-        resource.setrlimit(resource.RLIMIT_CPU, (MAX_CPU_S, MAX_CPU_S + 5))
-    except (ImportError, ValueError, OSError):  # the container's own limits still apply
-        pass
+    except ImportError:  # the container's own limits still apply
+        return
+    for what, soft, hard in ((resource.RLIMIT_CPU, MAX_CPU_S, MAX_CPU_S + 5), (resource.RLIMIT_AS, MAX_MEMORY, MAX_MEMORY)):
+        try:
+            resource.setrlimit(what, (soft, hard))
+        except (ValueError, OSError):  # not on this system (macOS has no memory limit of this kind)
+            continue
 
 
 def main(argv: list[str]) -> int:
@@ -302,5 +345,5 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    _limit_cpu()
+    _limits()
     sys.exit(main(sys.argv[1:]))

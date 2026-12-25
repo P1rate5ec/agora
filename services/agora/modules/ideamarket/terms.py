@@ -11,6 +11,10 @@ NOTICE = ("Ideas alone are generally not legally protectable. The seal proves wh
           "a patent or other IP right. The Idea Agreement is a template that has not been reviewed for your "
           "situation, and this is not legal advice. No equity is offered or accepted in Idea Market. "
           "Agora never holds funds.")
+PUBLIC_WARNING = ("Everyone on Agora can read the title, teaser, fields and offered terms. Making something about an "
+                  "invention public can end the chance of a patent on it, in many countries at once and for good; taking "
+                  "it down later does not undo that. If a patent is possible, talk to a patent attorney or your "
+                  "institution first. This is a general note, not legal advice. Confirm that you have read it to go on.")
 DEFAULT_PCT, MAX_PCT, DEFAULT_YEARS, MAX_YEARS = 5.0, 25.0, 5, 20
 MAX_CAP_MINOR = 10**12
 KNOWN_KEYS = {"revenue_share_pct", "years", "cap_minor", "credit", "note", "amount_minor", "currency", "credit_share_pct"}
@@ -81,8 +85,9 @@ def money(minor: int, currency: str) -> str:
     return f"{minor // 100:,}.{minor % 100:02d} {currency}"
 
 
-def agreement_text(title: str, idea_sha256: str, seal_id: str, terms: dict[str, Any]) -> str:
-    """The exact text both humans sign. It names the idea by title and hash only, never its content."""
+def agreement_text(title: str, sealed: str, seal_id: str, terms: dict[str, Any]) -> str:
+    """The exact text both humans sign. It names the idea by title and sealed fingerprint only, never its content.
+    `sealed` is empty for an idea sealed without a secret code: its plain hash would let a guess be tested."""
     currency = terms.get("currency") or "USD"
     cap = f"capped at {money(terms['cap_minor'], currency)} in total" if terms.get("cap_minor") else "no cap"
     pct = float(terms.get("revenue_share_pct") or 0)
@@ -96,7 +101,7 @@ def agreement_text(title: str, idea_sha256: str, seal_id: str, terms: dict[str, 
               "Deal Card" if terms.get("amount_minor") else "none")
     lines = [
         "AGORA IDEA AGREEMENT (template v2, not lawyer-reviewed)",
-        f"Idea: \"{title}\" (SHA-256 {idea_sha256}, seal {seal_id}).",
+        f"Idea: \"{title}\" ({f'sealed fingerprint {sealed}, ' if sealed else ''}seal {seal_id}).",
         "1. The originator reveals the full idea to the builder after both have signed.",
         "2. The builder uses the idea only to build the product or work discussed, and keeps it confidential.",
         share,

@@ -6,7 +6,9 @@ whose match is `signed` (both humans signed the Idea Agreement). Every builder r
 from __future__ import annotations
 
 import hashlib
+import hmac
 import logging
+import secrets
 from typing import Any
 
 from sqlalchemy import func, or_, select
@@ -22,6 +24,7 @@ from .models import Idea, IdeaMatch, IdeaReveal, IdeaScore
 
 log = logging.getLogger("agora.ideamarket")
 MAX_ACTIVE_IDEAS = 100
+HIDDEN = ("private", "withdrawn")  # nobody but the owner (and a builder who signed) knows of it
 SCAN = 1000  # newest ideas looked at for one browse request
 
 
@@ -69,12 +72,38 @@ def _blocked(db: Session, a: str, b: str) -> bool:
         return True
 
 
-def _seal(db: Session, owner_id: str, sha: str) -> str:
+def sealed_value(full_text: str, salt: str) -> str:
+    """What is sealed and shown: only somebody with the text AND its secret code can recompute it, so a guess of the
+    text cannot be tested. The same formula as a blinded seal (seal/README.md)."""
+    content = hashlib.sha256(full_text.encode()).digest()
+    return hmac.new(bytes.fromhex(salt), b"agora-seal/v2|commit|" + content, hashlib.sha256).hexdigest()
+
+
+def local_seal_id() -> str:
+    return f"local:{secrets.token_hex(16)}"
+
+
+def _seal(db: Session, owner_id: str, value: str, salt: str) -> str:
     try:
         from agora.modules.seal import api as seal
     except ImportError:
-        return f"local-sha256:{sha[:32]}"
-    return str(seal.seal_hash(db, owner_id, sha, "ideamarket.idea", {"module": "ideamarket"})["seal_id"])
+        return local_seal_id()
+    args = (db, owner_id, value, "ideamarket.idea", {"module": "ideamarket"})
+    try:
+        return str(seal.seal_hash(*args, commit_alg=seal.COMMIT_SALTED, salt=salt)["seal_id"])
+    except seal.KeyUnavailable:  # no seal key on this server: the code stays here only (`detail` gives it to the owner)
+        return str(seal.seal_hash(*args, commit_alg=seal.COMMIT_SALTED)["seal_id"])
+
+
+def public_fingerprint(idea: Idea) -> str:
+    """The sealed value if it may be shown and signed; "" for an old idea that was sealed without a secret code."""
+    return idea.sha256 if idea.salt_enc else ""
+
+
+def _read_warning(acknowledged: bool) -> None:
+    """Nothing of an idea becomes public before its owner says they read the note about patents."""
+    if not acknowledged:
+        raise Conflict(terms.PUBLIC_WARNING)
 
 
 def limit(db: Session, user_id: str, action: str, per_day: int) -> None:
@@ -103,17 +132,23 @@ def _guard_public(full_text: str, parts: list[str], confirmed: bool) -> None:
 
 
 def create_idea(db: Session, owner_id: str, title: str, teaser: str, full_text: str, fields: list[str],
-                raw_terms: dict | None, confirm_public_overlap: bool = False) -> Idea:
+                raw_terms: dict | None, confirm_public_overlap: bool = False, publish: bool = False,
+                acknowledged: bool = False) -> Idea:
+    """Sealed and private: nobody else knows it exists until `publish` (here or later)."""
+    if publish:
+        _read_warning(acknowledged)
     clean_terms, clean_fields = terms.normalize(raw_terms), _clean_fields(fields)
     check_words("\n".join([title, teaser, clean_terms["note"], *clean_fields]), "teaser")
     _guard_public(full_text, [title, teaser, clean_terms["note"], " ".join(clean_fields)], confirm_public_overlap)
     active = db.scalar(select(func.count()).select_from(Idea).where(Idea.owner_id == owner_id, Idea.status != "withdrawn"))
     if int(active or 0) >= MAX_ACTIVE_IDEAS:
         raise Conflict(f"you can have at most {MAX_ACTIVE_IDEAS} ideas at a time")
-    sha = hashlib.sha256(full_text.encode()).hexdigest()
+    salt = secrets.token_hex(32)
+    value = sealed_value(full_text, salt)
     idea = Idea(owner_id=owner_id, title=title.strip(), teaser=teaser.strip(),
-                full_text_enc=crypto.seal_secret(full_text), fields=clean_fields, terms=clean_terms, sha256=sha,
-                seal_id=_seal(db, owner_id, sha))
+                full_text_enc=crypto.seal_secret(full_text), fields=clean_fields, terms=clean_terms, sha256=value,
+                salt_enc=crypto.seal_secret(salt), seal_id=_seal(db, owner_id, value, salt),
+                status="sealed" if publish else "private")
     db.add(idea)
     db.flush()
     events.publish(db, "ideamarket.idea_sealed", {"idea_id": idea.id, "owner_id": owner_id, "seal_id": idea.seal_id})
@@ -128,7 +163,7 @@ def get_idea(db: Session, idea_id: str, viewer_id: str) -> Idea:
     if idea.owner_id != viewer_id:
         if _blocked(db, idea.owner_id, viewer_id):
             raise NotFound("idea not found")
-        gone = idea.status == "withdrawn" or not _moderation().is_reachable(db, idea.owner_id)
+        gone = idea.status in HIDDEN or not _moderation().is_reachable(db, idea.owner_id)
         if gone and signed_match(db, idea.id, viewer_id) is None:
             raise NotFound("idea not found")
     return idea
@@ -155,7 +190,7 @@ def list_ideas(db: Session, viewer_id: str, field: str | None = None, mine: bool
                limit: int = 100) -> tuple[list[Idea], int | None]:
     """`for_me`: ideas in one of the viewer's own fields (what they can build or score)."""
     stmt = select(Idea).order_by(Idea.created_at.desc(), Idea.id)
-    stmt = stmt.where(Idea.owner_id == viewer_id) if mine else stmt.where(Idea.status != "withdrawn")
+    stmt = stmt.where(Idea.owner_id == viewer_id) if mine else stmt.where(Idea.status.not_in(HIDDEN))
     for word in q.lower().split()[:8]:
         stmt = stmt.where(or_(func.lower(Idea.title).contains(word, autoescape=True),
                               func.lower(Idea.teaser).contains(word, autoescape=True)))
@@ -179,7 +214,7 @@ def list_ideas(db: Session, viewer_id: str, field: str | None = None, mine: bool
 
 def edit_idea(db: Session, idea_id: str, owner_id: str, title: str | None = None, teaser: str | None = None,
               fields: list[str] | None = None, raw_terms: dict | None = None,
-              confirm_public_overlap: bool = False) -> Idea:
+              confirm_public_overlap: bool = False, acknowledged: bool = False) -> Idea:
     """The public part and the terms offered to NEW builders. The sealed text cannot change (post a new idea), and
     matches already open keep the terms and the agreement text they have."""
     idea = own_idea(db, idea_id, owner_id, lock=True)
@@ -194,6 +229,8 @@ def edit_idea(db: Session, idea_id: str, owner_id: str, title: str | None = None
     check_words("\n".join(public), "teaser")
     _guard_public(crypto.open_secret(idea.full_text_enc) or "", public, confirm_public_overlap)
     changed = new != (idea.title, idea.teaser, idea.fields)
+    if idea.status != "private" and (changed or new_terms.get("note") != (idea.terms or {}).get("note")):
+        _read_warning(acknowledged)
     idea.title, idea.teaser, idea.fields, idea.terms = new[0], new[1], new[2], new_terms
     if changed:  # scores and the prior-art hint were about the old wording
         idea.version, idea.prior_art = (idea.version or 1) + 1, None
@@ -217,12 +254,20 @@ def withdraw(db: Session, idea_id: str, owner_id: str) -> Idea:
     return idea
 
 
-def reopen(db: Session, idea_id: str, owner_id: str) -> Idea:
-    """Back on the market after a withdrawal, or to look for another builder after a match."""
+def reopen(db: Session, idea_id: str, owner_id: str, acknowledged: bool = False) -> Idea:
+    """Public: for the first time, after a withdrawal, or to look for another builder after a match."""
     idea = own_idea(db, idea_id, owner_id, lock=True)
+    if idea.status in HIDDEN:
+        _read_warning(acknowledged)
     idea.status = "sealed"
     db.flush()
     return idea
+
+
+def publish(db: Session, idea_id: str, owner_id: str, acknowledged: bool) -> Idea:
+    if own_idea(db, idea_id, owner_id).status not in HIDDEN:
+        raise Conflict("the idea is already public")
+    return reopen(db, idea_id, owner_id, acknowledged)
 
 
 def signed_match(db: Session, idea_id: str, builder_id: str) -> IdeaMatch | None:
@@ -249,9 +294,11 @@ def read_full_text(db: Session, idea: Idea, viewer_id: str) -> str | None:
 def run_prior_art(db: Session, idea_id: str, owner_id: str) -> Idea:
     idea = own_idea(db, idea_id, owner_id)
     client = priorart.get_client()
+    if client is not None and idea.status in HIDDEN:  # an outside service would be told about it
+        raise Conflict("this check sends the title and teaser to an outside service, so publish the idea first")
     if client is None:  # default: other members' public teasers on Agora, compared locally
         hidden = _moderation().blocked_ids(db, owner_id)
-        others = db.scalars(select(Idea).where(Idea.owner_id != owner_id, Idea.status != "withdrawn")
+        others = db.scalars(select(Idea).where(Idea.owner_id != owner_id, Idea.status.not_in(HIDDEN))
                             .order_by(Idea.created_at.desc()).limit(500))
         client = priorart.LocalPriorArtClient([{"title": o.title, "text": f"{o.title}. {o.teaser}",
                                                 "source": f"agora:idea:{o.id}"} for o in others
@@ -317,7 +364,7 @@ def remove_score(db: Session, idea_id: str, expert_id: str) -> None:
 
 def scores_given(db: Session, user_id: str) -> list[tuple[IdeaScore, Idea]]:
     rows = db.execute(select(IdeaScore, Idea).join(Idea, Idea.id == IdeaScore.idea_id)
-                      .where(IdeaScore.expert_id == user_id, Idea.status != "withdrawn")
+                      .where(IdeaScore.expert_id == user_id, Idea.status.not_in(HIDDEN))
                       .order_by(IdeaScore.updated_at.desc()).limit(200)).all()
     hidden = _moderation().blocked_ids(db, user_id)
     return [(s, i) for s, i in rows if i.owner_id not in hidden]

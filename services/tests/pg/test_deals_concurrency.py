@@ -72,7 +72,8 @@ def no_crash(out):
 
 def an_idea(db, owner):
     idea = ideas.create_idea(db, owner.id, "Quieter fans", "Blades shaped like the feathers of an owl.",
-                             "Serrate the trailing edge at one tenth of the chord.", ["acoustics"], {"amount_minor": 5000})
+                             "Serrate the trailing edge at one tenth of the chord.", ["acoustics"], {"amount_minor": 5000},
+                             publish=True, acknowledged=True)
     db.commit()
     return idea.id
 
@@ -213,3 +214,16 @@ def test_two_sweeps_and_a_check(client, db, make_user):
     p = db.scalars(select(LtpPurchase).where(LtpPurchase.id == pid).execution_options(populate_existing=True)).one()
     assert p.state in ("exchanged", "refunded", "expired")
     assert [h["step"] for h in p.history].count("refunded") <= 1
+
+
+def test_publishing_and_withdrawing_an_idea_at_once_leaves_one_clear_answer(db, make_user):
+    owner = make_user()
+    idea = ideas.create_idea(db, owner.id, "Quieter fans", "Blades shaped like the feathers of an owl.",
+                             "Serrate the trailing edge at one tenth of the chord.", ["acoustics"], None)
+    db.commit()
+    iid, uid = idea.id, owner.id
+    assert idea.status == "private"
+    out = race(*[lambda s: ideas.publish(s, iid, uid, True), lambda s: ideas.withdraw(s, iid, uid)] * 2)
+    assert won(out)
+    db.expire_all()
+    assert db.get(Idea, iid).status in ("sealed", "withdrawn")

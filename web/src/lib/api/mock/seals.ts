@@ -45,7 +45,7 @@ function settle(s: S): void {
 const person = (u: string) => ({ user_id: u, name: nameOf(u), gone: u === "u_old" });
 function view(s: S, me: string): Obj {
   const owner = s.owner === me, r = s.rule, approvers = r?.approvers ?? [];
-  return { seal_id: s.id, owner_id: s.owner, owner_name: nameOf(s.owner), is_owner: owner, kind: "document", title: s.title, sha256: s.sha256, created_at: s.at,
+  return { seal_id: s.id, owner_id: s.owner, owner_name: nameOf(s.owner), is_owner: owner, kind: "document", title: s.title, sha256: owner || s.released ? s.sha256 : null, created_at: s.at,
     meta: owner ? { title: s.title, ...(s.note ? { note: s.note } : {}), ...(s.filename ? { filename: s.filename } : {}) } : { title: s.title },
     commit_alg: s.alg, origin: "member", release_policy: r, released: !!s.released, released_at: s.released, has_ciphertext: s.payload !== null,
     timestamp: { at: s.at, methods: { local_chain: "complete" }, chain_seq: s.seq, chain_entry_hash: s.entry },

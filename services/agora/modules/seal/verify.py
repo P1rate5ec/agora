@@ -4,8 +4,12 @@ so a third party can copy this file and run: `python verify.py bundle.json <file
 It checks: (1) the content hash equals the sealed value (for a blinded seal, through the secret code in the file),
 (2) the hash-chain entry recomputes and commits to that value, (3) Agora's Ed25519 signature on the entry, against the
 public key you give (get it from Agora, not from the file) or, without one, against the key inside the file,
-(4) that an RFC 3161 token contains the hash (its signature: `openssl ts -verify`), (5) the state of the OpenTimestamps
-proof (`ots` client). A file that says "sandbox" carries a test timestamp, which proves nothing.
+(4) that an RFC 3161 token contains the hash (its signature: `openssl ts -verify`), (5) that the OpenTimestamps proof
+leads from the hash to a Bitcoin block (whether the block has that merkle root: `ots verify`, or any block explorer).
+
+"ok" says the numbers fit together. Only "made_by_agora": true says that Agora made the file: anybody can invent a chain
+entry with an old date and sign it with a key of their own. It needs Agora's public key, so without one it stays null and
+this program ends with code 3, not 0. A file that says "sandbox" carries a test timestamp, which proves nothing.
 """
 from __future__ import annotations
 
@@ -115,8 +119,8 @@ def _content(bundle: dict, expected: str, given: str) -> dict:
 
 def verify_bundle(bundle: dict, content: bytes | None = None, sha256_hex: str | None = None,
                   public_keys: list[str] | None = None) -> dict:
-    """Return {"ok": bool, "checks": [{"name", "ok", "detail"}]}. Give the content or its sha256 hex. Never raises on
-    a malformed file: it fails the check instead."""
+    """Return {"ok": bool, "made_by_agora": bool | None, "checks": [{"name", "ok", "detail"}]}. Give the content or its
+    sha256 hex. `made_by_agora` is None without `public_keys`. Never raises on a malformed file: it fails the check."""
     bundle = _obj(bundle)
     checks: list[dict] = []
     expected = _hex(bundle.get("sha256"))
@@ -138,17 +142,98 @@ def verify_bundle(bundle: dict, content: bytes | None = None, sha256_hex: str | 
     if not any(c["name"] == "local_chain" for c in checks):
         checks.append({"name": "local_chain", "ok": False, "detail": "bundle has no chain entry"})
     sig = _obj(bundle.get("signature"))
-    if sig or public_keys is not None:
+    genuine = False
+    if not sig:
+        checks.append({"name": "signature", "ok": False,
+                       "detail": "the file is not signed, so nothing shows that Agora made it or when"})
+    else:
         key = str(sig.get("public_key") or "").lower()
         known = public_keys is None or key in [k.lower() for k in public_keys]
         good = bool(entry) and ed25519_ok(key, f"agora-seal-signature/v1|{entry}".encode(), str(sig.get("signature") or ""))
-        checks.append({"name": "signature", "ok": good and known, "detail":
+        genuine = good and known
+        checks.append({"name": "signature", "ok": genuine, "detail":
                        "signature is not valid" if not good else "signed with a key that is not Agora's" if not known
                        else "signed with one of Agora's published keys" if public_keys is not None
-                       else "signature is valid for the key inside the file; compare that key with Agora's published keys"})
+                       else "the signature fits the key inside the file, which anybody could have made; compare that key with Agora's "
+                            "published keys"})
     checks += [c for c in (_external(p, expected) for p in proofs) if c]
     required = ("content_hash", "local_chain", "signature", "rfc3161")
-    return {"ok": all(c["ok"] for c in checks if c["name"] in required), "checks": checks}
+    return {"ok": all(c["ok"] for c in checks if c["name"] in required),
+            "made_by_agora": genuine if public_keys is not None else None, "checks": checks}
+
+
+def bitcoin_blocks(ots_file: bytes, digest: bytes) -> list[tuple[int, str]]:
+    """(height, merkle root) of every Bitcoin attestation an .ots file reaches from `digest`; ValueError when malformed."""
+    head = b"\x00OpenTimestamps\x00\x00Proof\x00\xbf\x89\xe2\xe8\x84\xe8\x92\x94\x01\x08" + digest
+    if not ots_file.startswith(head) or len(ots_file) > 100_000:
+        raise ValueError("not an OpenTimestamps file for this hash")
+    data, pos, blocks = ots_file, len(head), []
+
+    def take(n: int) -> bytes:
+        nonlocal pos
+        if pos + n > len(data):
+            raise ValueError("truncated")
+        pos += n
+        return data[pos - n:pos]
+
+    def number() -> int:
+        out = shift = 0
+        while shift <= 35:
+            b = take(1)[0]
+            out |= (b & 0x7F) << shift
+            if b < 0x80:
+                return out
+            shift += 7
+        raise ValueError("number too large")
+
+    todo = [digest]  # messages whose steps are still to be read, the last one first
+    while todo:
+        msg = todo.pop()
+        while True:
+            tag = take(1)[0]
+            if tag == 0xFF:  # a fork: this branch now, the rest of the same message after it
+                if len(todo) > 200:
+                    raise ValueError("too deep")
+                todo.append(msg)
+                tag = take(1)[0]
+            if tag == 0x00:
+                kind, end = take(8), number() + pos
+                if kind == bytes.fromhex("0588960d73d71901"):
+                    blocks.append((number(), msg[::-1].hex()))
+                    if len(msg) != 32 or pos != end:
+                        raise ValueError("malformed block attestation")
+                take(end - pos)
+                break
+            if tag in (0xF0, 0xF1):
+                extra = take(number())
+                if not extra:
+                    raise ValueError("empty step")
+                msg = msg + extra if tag == 0xF0 else extra + msg
+            elif tag == 0x08:
+                msg = hashlib.sha256(msg).digest()
+            elif tag == 0x02:
+                msg = hashlib.sha1(msg, usedforsecurity=False).digest()
+            else:
+                raise ValueError("unknown step")
+            if len(msg) > 4096:
+                raise ValueError("message too long")
+    if pos != len(data):
+        raise ValueError("unexpected bytes")
+    return blocks
+
+
+def _ots(data: dict, expected: str, test: str) -> dict:
+    out = {"name": "opentimestamps", "ok": False}
+    if not data.get("ots_b64"):
+        return {**out, "detail": f"no Bitcoin block yet; download a new proof file in a day or two{test}"}
+    try:
+        blocks = bitcoin_blocks(base64.b64decode(str(data["ots_b64"])), bytes.fromhex(expected))
+    except ValueError:
+        blocks = []
+    if not blocks:
+        return {**out, "detail": f"the OpenTimestamps proof does not lead from this hash to a Bitcoin block{test}"}
+    return {**out, "ok": True, "detail": f"leads to Bitcoin block {blocks[0][0]}, if that block's merkle root is "
+                                         f"{blocks[0][1]}; compare it, or use `ots verify`{test}"}
 
 
 def _external(p: dict, expected: str) -> dict | None:
@@ -160,11 +245,10 @@ def _external(p: dict, expected: str) -> dict | None:
         except ValueError:
             ok = False
         return {"name": "rfc3161", "ok": ok, "detail": (
-            "TSA token contains the hash; check its signature with `openssl ts -verify`" if ok
+            "the token contains the hash; who signed it is not checked here, use `openssl ts -verify`" if ok
             else "TSA token does not contain the hash") + test}
     if p.get("method") == "opentimestamps":
-        return {"name": "opentimestamps", "ok": p.get("status") == "complete",
-                "detail": f"status {str(p.get('status'))[:20]}; verify with the `ots` client{test}"}
+        return _ots(data, expected, test)
     if p.get("method") == "sandbox":
         return {"name": "sandbox", "ok": False, "detail": "a test timestamp: it proves nothing"}
     return None
@@ -183,6 +267,9 @@ def main(argv: list[str]) -> int:
         with open(target, "rb") as fh:  # type: ignore[assignment]
             result = verify_bundle(bundle, content=fh.read(), public_keys=keys)  # type: ignore[arg-type]
     print(json.dumps(result, indent=2))
+    if result["ok"] and not keys:
+        print("NOT PROVEN: give Agora's public key to check that Agora made this file.", file=sys.stderr)
+        return 3
     return 0 if result["ok"] else 1
 
 

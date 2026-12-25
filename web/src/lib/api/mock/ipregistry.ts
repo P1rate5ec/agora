@@ -69,12 +69,12 @@ function record(r: R, me: string): IpRecord {
 const list = (rows: R[], me: string) => ok({ statement: STATEMENT, records: rows.map((r) => record(r, me)) });
 const people = (rows: Obj[], owner: string, before: Contributor[] = []): Contributor[] => rows.map((c) => { const uid = (c.user_id as string) ?? null;
   return contributor(uid, String(c.name ?? ""), !uid ? "named" : uid === owner ? "confirmed" : before.find((x) => x.user_id === uid)?.state ?? "waiting", (c.roles as string[]) ?? []); });
-const refusesPublic = (safe: boolean, b: Obj, now: Visibility) => b.visibility === "public" && now !== "public" && (b.acknowledge_disclosure === false || (safe && b.acknowledge_disclosure !== true));
+const refusesPublic = (b: Obj, now: Visibility) => b.visibility === "public" && now !== "public" && b.acknowledge_disclosure !== true;
 
 function recordRoutes(method: string, path: string, b: Obj, me: string, q: Obj): Res {
   if (path === "/ipregistry/records" && method === "GET") return list(records.filter((r) => r.owner_id === me), me);
   if (path === "/ipregistry/records" && method === "POST") {
-    if (refusesPublic(!!b.patent_safe, b, "private")) return fail(409, DISCLOSURE);
+    if (refusesPublic(b, "private")) return fail(409, DISCLOSURE);
     const at = nowIso(), sha = String(b.sha256);
     const r: R = { id: newId("ip"), owner_id: me, kind: b.kind as R["kind"], title: String(b.title), description: String(b.description ?? ""), sha256: sha, seal_id: newId("seal"), timestamp: { at, methods: { local_chain: "complete" } }, license: String(b.license),
       license_text: (b.license_text as string) ?? null, contributors: people((b.contributors as Obj[]) ?? [], me), visibility: b.visibility as Visibility, group_id: (b.group_id as string) ?? null, patent_safe: !!b.patent_safe, version: 1, created_at: at,
@@ -110,11 +110,15 @@ function recordRoutes(method: string, path: string, b: Obj, me: string, q: Obj):
     return ok(record(r, me));
   }
   if (method === "PATCH" && sub === "visibility") {
-    if (refusesPublic(r.patent_safe, b, r.visibility)) return fail(409, DISCLOSURE);
+    if (refusesPublic(b, r.visibility)) return fail(409, DISCLOSURE);
     Object.assign(r, { visibility: b.visibility, group_id: b.group_id ?? r.group_id });
     return ok(record(r, me));
   }
   if (method === "PATCH" && !sub) {
+    const { acknowledge_disclosure: yes, ...rest } = b;
+    const reworded = (["title", "description", "license_text"] as const).some((k) => b[k] !== undefined && (b[k] ?? "") !== (r[k] ?? ""));
+    if (r.visibility === "public" && reworded && yes !== true) return fail(409, DISCLOSURE);
+    b = rest;
     if (b.contributors) b.contributors = people(b.contributors as Obj[], me, r.contributors);
     Object.assign(r, Object.fromEntries(Object.entries(b).filter(([, v]) => v !== undefined && v !== null)));
     return ok(record(r, me));
@@ -172,6 +176,7 @@ function titleRoutes(method: string, path: string, b: Obj, me: string, q: Obj): 
     const c = changes.find((x) => x.id === cm[1]);
     if (!c || !c.needed.includes(me)) return fail(404, "change not found");
     if (c.status !== "open") return fail(409, "this change is no longer open");
+    if (cm[2] === "agree" && c.kind === "public" && b.acknowledge_disclosure !== true) return fail(409, DISCLOSURE);
     if (cm[2] === "refuse") c.status = c.proposed_by === me ? "withdrawn" : "declined";
     else { c.agreed = [...new Set([...c.agreed, me])]; if (c.needed.every((u) => c.agreed.includes(u))) apply(titleRows.find((t) => t.id === c.title_id)!, c); }
     return ok(showChange(c, me));
@@ -180,7 +185,7 @@ function titleRoutes(method: string, path: string, b: Obj, me: string, q: Obj): 
   if (path === "/ipregistry/titles" && method === "GET") return out(titleRows.filter((t) => party(t, me)));
   if (path === "/ipregistry/titles/public") return out(titleRows.filter((t) => t.visibility === "public" && (!q.kind || t.item_kind === q.kind) && t.title.toLowerCase().includes(String(q.q ?? "").toLowerCase())).slice(Number(q.offset ?? 0)));
   if (path === "/ipregistry/titles" && method === "POST") {
-    if (refusesPublic(!!b.patent_safe, b, "private")) return fail(409, DISCLOSURE);
+    if (refusesPublic(b, "private")) return fail(409, DISCLOSURE);
     const at = nowIso(), owners = (b.owners as T["owners"]).map((o) => ({ user_id: o.user_id ?? null, name: o.name ?? "", share_bps: o.share_bps, basis: o.basis ?? "" }));
     if (owners.reduce((n, o) => n + o.share_bps, 0) !== 10000) return fail(422, "shares must add up to 100 percent");
     const t: T = { id: newId("ti"), item_kind: b.item_kind as T["item_kind"], title: String(b.title), sha256: String(b.sha256), visibility: b.visibility as Visibility, group_id: (b.group_id as string) ?? null, created_by: me, ownership_basis: String(b.ownership_basis ?? ""),
@@ -205,7 +210,7 @@ function titleRoutes(method: string, path: string, b: Obj, me: string, q: Obj): 
   const show = (extra: Obj = {}) => ok({ ...title(t, me), ...extra }), owner = t.owners.some((o) => o.user_id === me);
   if (method === "GET") {
     if (!sub) return show();
-    if (sub === "terms") return ok({ terms: [...t.terms].reverse() });
+    if (sub === "terms") return ok({ terms: [...t.terms].reverse().filter((x) => x.active || party(t, me)) });
     if (sub === "history") return ok({ history: t.history, people: namesOf(t.history.map((h) => String(h.actor_id))) });
     if (sub === "changes") return ok({ changes: changes.filter((c) => c.title_id === t.id && (party(t, me) || c.needed.includes(me))).map((c) => showChange(c, me)) });
     return MISS;
@@ -223,7 +228,7 @@ function titleRoutes(method: string, path: string, b: Obj, me: string, q: Obj): 
   if (!owner) return fail(403, "only the title's owners can do this");
   if (method === "DELETE" && sub.startsWith("derived-from/")) { t.edges = t.edges.filter((e) => e.id !== sub.split("/")[1]); log(t, "derived_from_removed", me); return ok(); }
   if (method === "PATCH") {
-    if (refusesPublic(t.patent_safe || !!b.patent_safe, b, t.visibility)) return fail(409, DISCLOSURE);
+    if (refusesPublic(b, t.visibility) || (t.visibility === "public" && b.title && b.title !== t.title && b.acknowledge_disclosure !== true)) return fail(409, DISCLOSURE);
     if (b.title) t.title = String(b.title);
     if (b.patent_safe !== undefined) t.patent_safe = !!b.patent_safe;
     if (b.visibility === "public" && t.visibility !== "public") { const c = propose(t, me, "public", {}); return typeof c === "string" ? fail(409, c) : show({ change: showChange(c, me) }); }
@@ -237,6 +242,7 @@ function titleRoutes(method: string, path: string, b: Obj, me: string, q: Obj): 
     t.edges.push(e); log(t, "derived_from_added", me);
     return ok(e);
   }
+  if (sub === "terms" && t.visibility === "public" && String(b.custom_text ?? "").trim() && b.acknowledge_disclosure !== true) return fail(409, DISCLOSURE);
   const kind = ({ terms: "terms", transfers: "transfer", owners: "owners" } as const)[sub as "terms"];
   if (!kind) return MISS;
   const c = propose(t, me, kind, b as Change["payload"]);

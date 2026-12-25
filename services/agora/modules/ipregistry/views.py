@@ -84,10 +84,19 @@ def title_dict(db: Session, t: IPTitle, viewer_id: str | None = CREATOR_VIEW) ->
     return out
 
 
+def _no_private_parent(db: Session, h: dict[str, Any], viewer_id: str | None) -> dict[str, Any]:
+    """A source this viewer may not open is not named by id in the history either."""
+    pid = h["data"].get("parent_title_id")
+    parent = db.get(IPTitle, pid) if pid and viewer_id != CREATOR_VIEW else None
+    if parent is None or TT.can_view(db, parent, viewer_id):
+        return h
+    return {**h, "data": {**h["data"], "parent_title_id": None}}
+
+
 def history(db: Session, t: IPTitle, viewer_id: str | None, kinds: tuple[str, ...] | None = None) -> list[dict[str, Any]]:
     """Listed people see who said what; the group sees events without the words of an objection; outsiders see a short
     public list without references."""
-    rows = TT.history(db, t.id, kinds)
+    rows = [_no_private_parent(db, h, viewer_id) for h in TT.history(db, t.id, kinds)]
     if viewer_id == CREATOR_VIEW or TT.is_party(t, viewer_id):
         return rows
     signed = set(t.cosigned_by or []) | {t.created_by}

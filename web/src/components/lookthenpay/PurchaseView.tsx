@@ -4,7 +4,8 @@ import { useEffect, useState, type ChangeEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { CardTitle, toast } from "@/components/kit";
 import { PageHeader } from "@/components/ui";
-import { download, encryptFile, sha256Hex } from "@/lib/browserCrypto";
+import { download, encryptFile } from "@/lib/browserCrypto";
+import { fingerprintFile } from "@/lib/evidence/fingerprint";
 import { lookThenPay, type Purchase } from "@/lib/api/lookthenpay";
 import { useApi } from "@/lib/useApi";
 import type { GlyphName } from "@/lib/glyphs";
@@ -28,7 +29,7 @@ function HandOver({ p, onChange }: { p: Purchase; onChange: Change }) {
         setStep("Comparing with your listing…");
         const max = p.upload?.max_bytes ?? 200 * 1024 * 1024;
         if (f.size > max) throw new Error(`This file is larger than ${fileSize(max)}.`);
-        if ((await sha256Hex(f)) !== p.artifact_sha256) {
+        if ((await fingerprintFile(f)) !== p.artifact_sha256) {
           throw new Error(`This is not the file you listed. Even one changed character makes it a different file.${p.descriptor.file_name ? ` Look for the original ${p.descriptor.file_name}.` : ""}`);
         }
         setStep("Encrypting on this device…");

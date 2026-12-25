@@ -4,11 +4,11 @@ export class WrongFile extends Error {}
 
 export async function openPackage(blob: Blob, keyB64: string, sha256: string): Promise<Uint8Array<ArrayBuffer>> {
   const bytes = new Uint8Array(typeof blob.arrayBuffer === "function" ? await blob.arrayBuffer() : await new Response(blob).arrayBuffer());
-  const raw = Uint8Array.from(atob(keyB64), (c) => c.charCodeAt(0));
   let plain: ArrayBuffer;
   try {
+    const raw = Uint8Array.from(atob(keyB64), (c) => c.charCodeAt(0));
     const key = await crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["decrypt"]);
-    plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.slice(0, 12) }, key, bytes.slice(12));
+    plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes.subarray(0, 12) }, key, bytes.subarray(12));
   } catch {
     throw new WrongFile("The download did not open. It may have been cut off: try again.");
   }

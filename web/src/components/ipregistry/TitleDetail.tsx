@@ -7,6 +7,7 @@ import { BottomSheet } from "@/components/kit/BottomSheet";
 import { SwitchRow } from "@/components/kit/Controls";
 import { ErrorLine, Field, Next, SealedAt, Technical, useAct } from "@/components/evidence/parts";
 import { PeoplePicker, type Person } from "@/components/evidence/PeoplePicker";
+import { PublicNote } from "@/components/evidence/PublicNote";
 import s from "@/components/evidence/evidence.module.css";
 import { ITEM_LABEL, VISIBILITY_LABEL, titles, type IpSettings, type Licence, type Title } from "@/lib/api/ipregistry";
 import { formatDay } from "@/lib/format";
@@ -21,13 +22,16 @@ import { PersonTag, ShareFields, TermsFields, emptyTerms, percent, bps, sharePro
 type Sheet = null | "terms" | "shares" | "transfer" | "see" | "version" | "source";
 interface Panel { t: Title; done: (note: string) => void }
 
-function TermsSheet({ t, done, licences }: Panel & { licences: Record<string, Licence> }) {
+function TermsSheet({ t, done, licences, warning }: Panel & { licences: Record<string, Licence>; warning: string }) {
   const [v, setV] = useState<TermsForm>({ ...emptyTerms, key: t.terms?.licence_key ?? "CC-BY-4.0", text: t.terms?.custom_text ?? "", field: String(t.terms?.properties.field_of_use ?? "") });
+  const [read, setRead] = useState(false);
+  const words = t.visibility === "public" && v.key === "custom" && !!v.text.trim();
   const { busy, error, setError, run } = useAct();
   return (
-    <form className="stack" aria-label="Terms" noValidate onSubmit={(e) => { e.preventDefault(); const bad = termsProblem(v); if (bad) return setError(bad); void run(async () => { const out = await titles.setTerms(t.id, toTerms(v)); done(out.change ? "Sent to the other owners" : "Terms attached"); }); }}>
+    <form className="stack" aria-label="Terms" noValidate onSubmit={(e) => { e.preventDefault(); const bad = termsProblem(v) ?? (words && !read ? "Read the note about patents and tick the box first." : null); if (bad) return setError(bad); void run(async () => { const out = await titles.setTerms(t.id, { ...toTerms(v), ...(words ? { acknowledge_disclosure: read } : {}) }); done(out.change ? "Sent to the other owners" : "Terms attached"); }); }}>
       <TermsFields value={v} onChange={setV} licences={licences} />
       {t.terms && <p className="small muted flush">New terms count from now on. What people already received under the old ones usually stays under those.</p>}
+      {words && <PublicNote warning={warning} checked={read} onChange={setRead} title="Every member can read your terms" label="I have read this. Show them" />}
       <ErrorLine text={error} />
       <div><button className="btn btn-primary" disabled={busy}>Attach these terms</button></div>
     </form>
@@ -141,7 +145,7 @@ export function TitleDetail({ t, settings, meId, reload }: { t: Title; settings:
       </section>
       <p className="small muted">{t.statement}</p>
       <BottomSheet open={sheet !== null} onClose={() => setSheet(null)} width={600} title={{ terms: "Terms", shares: "Change the shares", transfer: "Give my share to someone", see: "Who can see it", version: "Add a new version", source: "Add a source" }[sheet ?? "terms"]}>
-        {sheet === "terms" && (licences.data ? <TermsSheet t={t} done={done} licences={licences.data} /> : <ErrorLine text={licences.error} />)}
+        {sheet === "terms" && (licences.data ? <TermsSheet t={t} done={done} licences={licences.data} warning={settings.disclosure_warning} /> : <ErrorLine text={licences.error} />)}
         {sheet === "shares" && <SharesSheet t={t} done={done} />}
         {sheet === "transfer" && <TransferSheet t={t} done={done} meId={meId} />}
         {sheet === "source" && <SourceForm t={t} done={done} licences={licences.data ?? {}} />}

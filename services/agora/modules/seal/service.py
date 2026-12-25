@@ -79,8 +79,8 @@ def seal_payload(db: Session, owner_id: str, payload: bytes, kind: str, meta: di
 
 
 def seal_hash(db: Session, owner_id: str, sha256_hex: str, kind: str, meta: dict | None = None,
-              release_policy: dict | None = None) -> Seal:
-    return _create(db, owner_id, sha256_hex, kind, meta, release_policy, None)
+              release_policy: dict | None = None, commit_alg: str = COMMIT_PLAIN, salt: str | None = None) -> Seal:
+    return _create(db, owner_id, sha256_hex, kind, meta, release_policy, None, commit_alg, salt=salt)
 
 
 def proofs_for(db: Session, seal_id: str) -> list[Proof]:

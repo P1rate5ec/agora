@@ -2,9 +2,11 @@
 import Link from "next/link";
 import { ConfirmButton } from "@/components/Confirm";
 import { ErrorLine, State, useAct } from "@/components/evidence/parts";
+import { PublishButton } from "@/components/evidence/PublicNote";
 import s from "@/components/evidence/evidence.module.css";
-import { titles, type Change } from "@/lib/api/ipregistry";
+import { ipregistry, titles, type Change } from "@/lib/api/ipregistry";
 import { formatDay } from "@/lib/format";
+import { useApi } from "@/lib/useApi";
 import { licenceName } from "./words";
 import { percent } from "./fields";
 
@@ -21,6 +23,8 @@ const DONE: Record<Exclude<Change["status"], "open">, string> = { done: "Done", 
 /** A change that needs several people's yes. */
 export function ChangeCard({ c, onDone, meId }: { c: Change; onDone: () => void; meId?: string }) {
   const { busy, error, run } = useAct();
+  const ask = c.kind === "public" && c.status === "open" && c.my_answer_needed;
+  const note = useApi(() => (ask ? ipregistry.settings().then((x) => x.disclosure_warning) : Promise.resolve(null)), [ask]);
   const open = c.needed.filter((u) => !c.agreed.includes(u)).map((u) => (u === meId ? "you" : c.people[u] ?? "Former member"));
   const act = async (fn: () => Promise<unknown>, done: string) => { if (await run(fn, done)) onDone(); };
   return (
@@ -30,7 +34,8 @@ export function ChangeCard({ c, onDone, meId }: { c: Change; onDone: () => void;
       {c.status !== "open" ? <State tone="quiet" k={c.status === "done" ? "done" : "stop"}>{DONE[c.status]}</State> : <p className={s.meta}>Asked {formatDay(c.created_at)}. Waiting for {open.join(", ")}.</p>}
       <ErrorLine text={error} />
       {c.status === "open" && <div className={s.actions}>
-        {c.my_answer_needed && <><ConfirmButton label="Agree" className="" danger={false} yesLabel="Agree" disabled={busy} question={c.kind === "transfer" ? "Agree? The share moves as soon as everyone asked has agreed." : "Agree? It applies as soon as everyone asked has agreed."} onConfirm={() => act(() => titles.agree(c.id), "Agreed")} />
+        {ask && <PublishButton label="Agree" yesLabel="Agree to make it public" className="btn" busy={busy || !note.data} warning={note.data ?? ""} onYes={() => act(() => titles.agree(c.id, true), "Agreed")} />}
+        {c.my_answer_needed && <>{!ask && <ConfirmButton label="Agree" className="" danger={false} yesLabel="Agree" disabled={busy} question={c.kind === "transfer" ? "Agree? The share moves as soon as everyone asked has agreed." : "Agree? It applies as soon as everyone asked has agreed."} onConfirm={() => act(() => titles.agree(c.id), "Agreed")} />}
           <button type="button" className="btn" disabled={busy} onClick={() => void act(() => titles.refuse(c.id), "Declined")}>Say no</button></>}
         {!c.my_answer_needed && (!meId || c.proposed_by === meId) && <button type="button" className="btn btn-sm" disabled={busy} onClick={() => void act(() => titles.refuse(c.id), "Taken back")}>Take it back</button>}
       </div>}

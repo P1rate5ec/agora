@@ -32,13 +32,16 @@ The same key derives the Ed25519 key (`signing.py`) that signs chain entries in 
 - `rfc3161` (off unless `AGORA_SEAL_TSA_URL`): the answer is accepted only after checking status, imprint, nonce, time, message
   digest, signature and that the certificate is a timestamping one (`rfc3161.py`). `trusted` is true only with a chain to
   `AGORA_SEAL_TSA_CA_FILE`; otherwise the proof says the authority was not checked.
-- `opentimestamps` (off unless `AGORA_SEAL_OTS_CALENDARS`): parsed (`ots.py`), pending until a Bitcoin attestation arrives, exported
-  as a normal `.ots` file. Agora does not look up the block; the proof gives height and expected merkle root.
+- `opentimestamps` (off unless `AGORA_SEAL_OTS_CALENDARS`): the calendar gets `sha256(value + 16 random bytes)`, never the
+  sealed value. Its first reply is only a promise. The upgrade asks for the commitment *inside* that reply, at the calendar
+  the reply names if that is one of the standard ones (otherwise at the configured one). `complete` only when a Bitcoin
+  attestation is parsed (`ots.py`, strict: nothing the standard client would refuse), exported as a normal `.ots` file.
+  Agora does not look up the block; the proof gives height and expected merkle root for anyone to compare.
 - `sandbox` (`AGORA_SEAL_SANDBOX_TIMESTAMP=1`, never in production): a labelled TEST timestamp; proofs carrying one (or one that came
   through an injected transport) say `"sandbox": true`.
 - Sealing never waits for the network: outside stamps are fetched by an after-commit side effect and retried by the job.
   The real transport is used only with `AGORA_SEAL_TIMESTAMP_NETWORK=true`.
-- Job (hourly): `api.upgrade_pending_proofs(db)` retries outside stamps fairly and runs due release rules.
+- Job (hourly, `seal.upgrade_pending_proofs` in `agora/jobs.py`, run by the jobs worker): `api.upgrade_pending_proofs(db)` retries outside stamps fairly and runs due release rules.
 
 ## Release policies (`policy.py`)
 - `{"type": "all_of" | "k_of_n", "approvers": [ids], "k": int, "not_before": iso | None, "recipients": [ids]}`; no approvers +
@@ -48,20 +51,23 @@ The same key derives the Ed25519 key (`signing.py`) that signs chain entries in 
 - No policy = never released (the owner can always read their own content). Release is final and announced once.
 - An approver whose account is deleted becomes a placeholder: the rule stays as strict, and the owner may name a
   replacement for someone who is gone, never for someone who can still approve.
-- Recipients are not told a seal exists before it opens. Approvers see title, owner and rule; never the note or the code.
+- Recipients are not told a seal exists before it opens. Approvers see title, owner and rule, never the note or the code;
+  the sealed value, its chain link, `verify` and the proof file only once it is open (a plain hash can be guessed).
 - Seals of other modules (`origin="system"`) are listed for their owner, but approved, opened and erased only by that module.
 Events: `seal.created` {seal_id, owner_id, kind, sha256}, `seal.released` {seal_id, owner_id, kind} (once).
 
 ## api.py
 - `seal_payload(db, owner_id, payload: bytes, kind, meta=None, store_ciphertext=False, release_policy=None) -> dict`
-- `seal_hash(db, owner_id, sha256_hex, kind, meta=None, release_policy=None) -> dict` (raises ValueError on bad hash/policy)
+- `seal_hash(db, owner_id, sha256_hex, kind, meta=None, release_policy=None, commit_alg="sha256", salt=None) -> dict` (ValueError on
+  bad hash/policy). For short or guessable content: `seal_hash(..., salted_commitment(sha, salt), ..., commit_alg=COMMIT_SALTED, salt=salt)`
 - `get_seal(db, seal_id) -> dict | None`
 - `verify_payload(db, seal_id, payload: bytes) -> bool`, `verify_hash(db, seal_id, sha256_hex) -> bool`
 - `approve_release(db, seal_id, user_id) -> dict` (LookupError if missing, PermissionError if not an approver)
 - `is_released(db, seal_id) -> bool`
 - `release_payload(db, seal_id) -> bytes | None` (plaintext once released; caller checks who may receive it)
 - `owner_payload(db, seal_id, user_id) -> bytes | None`
-- `proof_bundle(db, seal_id) -> dict | None`; `verify_bundle(bundle, content=None, sha256_hex=None) -> {"ok", "checks"}`
+- `proof_bundle(db, seal_id) -> dict | None`; `verify_bundle(bundle, content=None, sha256_hex=None, public_keys=None) -> {"ok",
+  "made_by_agora", "checks"}` (`ok` = the numbers fit; only `made_by_agora: true` says who made it, and needs the keys)
 - `verify_chain(db) -> {"ok", "length", "head", "broken_at"}`; `upgrade_pending_proofs(db, limit=200) -> int`
 - `export_user_data(db, user_id) -> dict`; `delete_user_data(db, user_id) -> int`
 
@@ -78,12 +84,13 @@ has_ciphertext, timestamp {at, methods {method: status}, chain_seq, chain_entry_
 - `POST|DELETE /seal/{id}/approve` approve / take back while closed (human approver)
 - `POST /seal/{id}/approvers/replace` {old_user_id, new_user_id}; `POST /seal/{id}/check-in`
 - `POST /seal/{id}/verify` {sha256} -> {matches}; `GET /seal/{id}/proof` proof file; `GET /seal/{id}/payload` content (base64)
-- `POST /seal/verify-bundle` {bundle, sha256?} checks against Agora's keys, + `in_agora_chain`
+- `POST /seal/verify-bundle` {bundle, sha256?} `ok` only when signed by Agora's key or found in its chain; + `made_by_agora`, `in_agora_chain`
 
 ## Offline verification
 `python verify.py proof.json <file-or-sha256> [agora-public-key-hex]` needs only the Python standard library. It checks the
-content (through the blinding), the chain entry and Agora's signature. A proof without a trusted signature shows only that
-the numbers fit together, not that Agora made it. RFC 3161 and OpenTimestamps parts are for `openssl ts -verify` / `ots`.
+content (through the blinding), the chain entry, Agora's signature and the path of the OpenTimestamps proof to its block.
+Exit code 0 needs Agora's key; without it a file that fits together ends with 3, because anybody could have made and dated
+it. An unsigned file fails. Who signed an RFC 3161 token is for `openssl ts -verify`, the block itself for `ots verify`.
 
 ## Deletion and export
 Erasing (or deleting the account) removes content, keys, code, title, note and rule; the sealed value and its chain entry
@@ -92,4 +99,5 @@ Events consumed: `user.deleted` {user_id}.
 
 ## Known limits
 A server operator could rebuild the whole chain and re-sign it; only an outside timestamp (or a member's saved chain
-head / proof file) protects against that. Publishing the chain head outside is not done yet.
+head / proof file) protects against that. With outside timestamps on, every seal gets its own; the chain head itself is not
+published elsewhere.

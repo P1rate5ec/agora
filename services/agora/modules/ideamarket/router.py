@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -36,6 +36,12 @@ class IdeaIn(BaseModel):
     fields: list[Name] = Field(default_factory=list, max_length=12)
     terms: dict[str, Any] | None = None
     confirm_public_overlap: bool = False  # the owner read the leak warning and wants the passage public
+    publish: bool = False  # default: private, only the owner knows of it
+    acknowledge_disclosure: bool = False  # the owner read the note about patents; needed for anything public
+
+
+class PublishIn(BaseModel):
+    acknowledge_disclosure: bool = False
 
 
 class IdeaPatch(BaseModel):
@@ -44,6 +50,7 @@ class IdeaPatch(BaseModel):
     fields: list[Name] | None = Field(None, max_length=12)
     terms: dict[str, Any] | None = None
     confirm_public_overlap: bool = False
+    acknowledge_disclosure: bool = False  # needed when words that others can read change
 
 
 class ScoreIn(BaseModel):
@@ -93,7 +100,7 @@ class LeakIn(BaseModel):
 @router.post("/ideas")
 def create_idea(body: IdeaIn, p: AdultHuman, db: DB) -> dict:
     idea = service.create_idea(db, p.user_id, body.title, body.teaser, body.full_text, body.fields, body.terms,
-                               body.confirm_public_overlap)
+                               body.confirm_public_overlap, body.publish, body.acknowledge_disclosure)
     return detail(db, idea, p.user_id)
 
 
@@ -108,7 +115,8 @@ def list_ideas(p: Anyone, db: DB, field: Annotated[str | None, Query(max_length=
 
 
 @router.get("/ideas/{idea_id}")
-def get_idea(idea_id: str, p: Anyone, db: DB) -> dict:
+def get_idea(idea_id: str, p: Anyone, db: DB, response: Response) -> dict:
+    response.headers["Cache-Control"] = "no-store"  # may carry the sealed text
     return detail(db, service.get_idea(db, idea_id, p.user_id), p.user_id, p.is_agent)
 
 
@@ -116,7 +124,7 @@ def get_idea(idea_id: str, p: Anyone, db: DB) -> dict:
 def edit_idea(idea_id: str, body: IdeaPatch, p: AdultHuman, db: DB) -> dict:
     """Owner: the public part and the terms for new builders. The sealed text never changes."""
     idea = service.edit_idea(db, idea_id, p.user_id, body.title, body.teaser, body.fields, body.terms,
-                             body.confirm_public_overlap)
+                             body.confirm_public_overlap, body.acknowledge_disclosure)
     return detail(db, idea, p.user_id)
 
 
@@ -126,9 +134,15 @@ def withdraw(idea_id: str, p: Human, db: DB) -> dict:
 
 
 @router.post("/ideas/{idea_id}/reopen")
-def reopen(idea_id: str, p: AdultHuman, db: DB) -> dict:
-    """Owner: back on the market after a withdrawal or a match."""
-    return card(db, service.reopen(db, idea_id, p.user_id), p.user_id)
+def reopen(idea_id: str, p: AdultHuman, db: DB, body: PublishIn | None = None) -> dict:
+    """Owner: back on the market after a withdrawal (public again: needs the acknowledgement) or a match."""
+    return card(db, service.reopen(db, idea_id, p.user_id, bool(body and body.acknowledge_disclosure)), p.user_id)
+
+
+@router.post("/ideas/{idea_id}/publish")
+def publish(idea_id: str, body: PublishIn, p: AdultHuman, db: DB) -> dict:
+    """Owner: show the public part (never the sealed text) to everyone."""
+    return card(db, service.publish(db, idea_id, p.user_id, body.acknowledge_disclosure), p.user_id)
 
 
 @router.post("/ideas/{idea_id}/report")

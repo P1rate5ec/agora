@@ -8,7 +8,9 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import member, service, timestamping
+from .crypto import KeyUnavailable
 from .models import Seal, SealPerson
+from .service import COMMIT_SALTED, salted_commitment
 from .verify import verify_bundle as verify_bundle  # noqa: PLC0414 - re-export
 
 
@@ -23,10 +25,12 @@ def seal_payload(db: Session, owner_id: str, payload: bytes, kind: str, meta: di
 
 
 def seal_hash(db: Session, owner_id: str, sha256_hex: str, kind: str, meta: dict | None = None,
-              release_policy: dict | None = None) -> dict:
+              release_policy: dict | None = None, commit_alg: str = service.COMMIT_PLAIN, salt: str | None = None) -> dict:
     """Hash-only seal: the content never reaches the server. Seals made here belong to the calling module: their
-    approvals and release go through this file, not through the member routes."""
-    return _out(db, service.seal_hash(db, owner_id, sha256_hex, kind, meta, release_policy))
+    approvals and release go through this file, not through the member routes. For short or guessable content pass
+    `salted_commitment(sha256, salt)` with `commit_alg=COMMIT_SALTED`; `salt` is kept encrypted for the owner's proof file
+    (`KeyUnavailable` when this server has no key)."""
+    return _out(db, service.seal_hash(db, owner_id, sha256_hex, kind, meta, release_policy, commit_alg, salt))
 
 
 def get_seal(db: Session, seal_id: str) -> dict | None:
@@ -121,6 +125,8 @@ def delete_user_data(db: Session, user_id: str) -> int:
 
 
 __all__ = [
+    "COMMIT_SALTED",
+    "KeyUnavailable",
     "approve_release",
     "delete_user_data",
     "export_user_data",
@@ -130,6 +136,7 @@ __all__ = [
     "proof_bundle",
     "release_payload",
     "rewrap_keys",
+    "salted_commitment",
     "seal_hash",
     "seal_payload",
     "upgrade_pending_proofs",

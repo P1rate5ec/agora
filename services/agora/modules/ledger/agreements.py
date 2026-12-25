@@ -211,7 +211,9 @@ def sign(db: Session, agreement_id: str, user_id: str, version: int | None = Non
     if user_id not in v.parties:
         raise Forbidden("you are not a party to this version")
     digest = text.content_sha256(a, v)
-    if content_sha256 and content_sha256 != digest:
+    if not content_sha256:
+        raise BadRequest("open the agreement first: content_sha256 of the text you are signing is required")
+    if content_sha256 != digest:
         raise Conflict("the text changed since you opened it; read it again before you sign")
     if any(s.user_id == user_id for s in signatures(db, v.id)):
         raise Conflict("already signed")
@@ -280,8 +282,10 @@ def agreement_dict(db: Session, a: LedgerAgreement, include_versions: bool = Tru
     if not include_versions:
         return out
     member = viewer_id is None or groups.is_member(db, a.group_id, viewer_id)
+    if not member:  # how it ended is the group's own business once someone has left
+        out.update(end_reason="", ended_by=a.ended_by if a.ended_by == viewer_id else None)
     out["versions"] = []
-    ids: set[str] = {a.created_by, *([a.ended_by] if a.ended_by else [])}
+    ids: set[str] = {a.created_by, *([out["ended_by"]] if out["ended_by"] else [])}
     versions = _versions(db, a.id) if member else readable(db, a.id, viewer_id or "")[1]
     signed_here: list[str] = []
     for v in versions:

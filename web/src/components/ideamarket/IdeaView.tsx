@@ -5,9 +5,11 @@ import { useState, type FormEvent } from "react";
 import { ConfirmButton } from "@/components/Confirm";
 import { CardTitle, EmptyState, SegmentedControl, toast } from "@/components/kit";
 import { Async, PageHeader } from "@/components/ui";
-import { ideaMarket, type IdeaDetailWire, type IdeaMatch } from "@/lib/api/ideamarket";
+import { ideaMarket, PUBLIC_WARNING, type IdeaDetailWire, type IdeaMatch } from "@/lib/api/ideamarket";
 import { formatDay } from "@/lib/format";
 import { useApi, type ApiState } from "@/lib/useApi";
+import { Technical } from "@/components/evidence/parts";
+import { PublishButton } from "@/components/evidence/PublicNote";
 import { Facts, NextStep, Person, Problem, ReportButton, useAction, One } from "@/components/deals/parts";
 import { MatchCard, ScoreSummary } from "./Cards";
 import { LegalNotice } from "./IdeaForm";
@@ -93,7 +95,7 @@ function PriorArtBox({ d, onDone }: { d: IdeaDetailWire; onDone: () => void }) {
       ) : d.mine ? null : <p className="muted" style={{ margin: 0 }}>The originator has not run this check.</p>}
       <p className="small muted" style={{ margin: 0 }}>An automatic comparison of the public teasers only. It is not a prior-art or patent search.</p>
       <Problem error={a.error} />
-      {d.mine && d.status !== "withdrawn" && <div><button className="btn btn-sm" type="button" disabled={a.busy} onClick={() => void a.run(() => ideaMarket.priorArt(d.id)).then((good) => good && onDone())}>{a.busy ? "Comparing…" : pa ? "Compare again" : "Compare with other ideas"}</button></div>}
+      {d.mine && d.status !== "withdrawn" && d.status !== "private" && <div><button className="btn btn-sm" type="button" disabled={a.busy} onClick={() => void a.run(() => ideaMarket.priorArt(d.id)).then((good) => good && onDone())}>{a.busy ? "Comparing…" : pa ? "Compare again" : "Compare with other ideas"}</button></div>}
     </section>
   );
 }
@@ -144,12 +146,13 @@ function OwnerBox({ d, reload }: { d: IdeaDetailWire; reload: () => void }) {
   return (
     <section className="card stack" aria-label="Manage this idea">
       <CardTitle as="h2">Your idea</CardTitle>
-      <p className="small" style={{ margin: 0 }}>{d.status === "sealed" ? "Members can read the teaser, score it and offer to build it." : d.status === "matched" ? "You have a builder. The idea takes no new offers." : "Only you, and builders who already signed, can see it."}</p>
+      <p className="small" style={{ margin: 0 }}>{d.status === "private" ? "Only you can see this. Post it when you want scores or a builder." : d.status === "sealed" ? "Members can read the teaser, score it and offer to build it." : d.status === "matched" ? "You have a builder. The idea takes no new offers." : "Only you, and builders who already signed, can see it."}</p>
       <div className="row">
         {d.status !== "withdrawn" && <Link className="btn btn-sm" href={`/idea-market/${encodeURIComponent(d.id)}/edit`}>Edit teaser and terms</Link>}
         {d.status === "matched" && <ConfirmButton label="Look for another builder" danger={false} yesLabel="Open it again" question="Your signed agreement stays as it is. Others can offer to build the idea too." onConfirm={() => act(() => ideaMarket.reopen(d.id))} />}
-        {d.status === "withdrawn" ? <button type="button" className="btn btn-sm" disabled={a.busy} onClick={() => void act(() => ideaMarket.reopen(d.id))}>Put it back on the market</button>
-          : <ConfirmButton label="Withdraw" yesLabel="Withdraw the idea" question="It disappears for everyone else and unsigned matches end. A builder who has signed can still read it." onConfirm={() => act(() => ideaMarket.withdraw(d.id))} />}
+        {(d.status === "private" || d.status === "withdrawn") && <PublishButton label={d.status === "private" ? "Post it on the market" : "Put it back on the market"} yesLabel="Make it public" className="btn btn-sm btn-primary" busy={a.busy} warning={d.public_warning ?? PUBLIC_WARNING}
+          onYes={() => act(() => (d.status === "private" ? ideaMarket.publish(d.id, true) : ideaMarket.reopen(d.id, true)))} />}
+        {d.status !== "withdrawn" && d.status !== "private" && <ConfirmButton label="Withdraw" yesLabel="Withdraw the idea" question="It disappears for everyone else and unsigned matches end. A builder who has signed can still read it." onConfirm={() => act(() => ideaMarket.withdraw(d.id))} />}
       </div>
       <Problem error={a.error} />
     </section>
@@ -169,16 +172,17 @@ function Body({ d, state }: { d: IdeaDetailWire; state: ApiState<IdeaDetailWire>
         <section className="card stack" aria-label="The full idea">
           <CardTitle as="h2">The full idea</CardTitle>
           {d.full_text_visible && d.full_text
-            ? <><div className="deal-seal deal-text">{d.full_text}</div><p className="small muted" style={{ margin: 0 }}>{d.mine ? "Only you can read this, and builders after both of you have signed." : "Opened to you under the signed Idea Agreement. Keep it confidential."}</p></>
+            ? <><div className="deal-seal deal-text">{d.full_text}</div><p className="small muted" style={{ margin: 0 }}>{d.mine ? "Only you can read this, and builders after both of you have signed." : "Opened to you under the signed Idea Agreement. Keep it confidential."}</p>
+              {d.sha256 && d.secret_code && <Technical rows={[["Sealed fingerprint", d.sha256], ["Secret code", d.secret_code]]} />}</>
             : <p className="muted" style={{ margin: 0 }}>Sealed. It is opened to a builder when both have signed the Idea Agreement.</p>}
         </section>
-        {d.mine && <Builders d={d} matches={matches} />}
-        <section className="card stack" aria-label="Expert scores">
+        {d.mine && d.status !== "private" && <Builders d={d} matches={matches} />}
+        {d.status !== "private" && <section className="card stack" aria-label="Expert scores">
           <CardTitle as="h2">Scores</CardTitle>
           <ScoreSummary scores={d.scores} />
           {d.mine ? <Notes id={d.id} /> : <ScoreForm key={`${d.version}-${d.my_score?.updated_at}`} d={d} onDone={state.reload} />}
-        </section>
-        <PriorArtBox d={d} onDone={state.reload} />
+        </section>}
+        {d.status !== "private" && <PriorArtBox d={d} onDone={state.reload} />}
       </div>
       <div className="stack">
         {d.mine ? <OwnerBox d={d} reload={reload} /> : <OfferBox d={d} matches={matches} />}

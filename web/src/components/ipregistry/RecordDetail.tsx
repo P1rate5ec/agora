@@ -6,6 +6,7 @@ import { ConfirmButton } from "@/components/Confirm";
 import { BottomSheet } from "@/components/kit/BottomSheet";
 import { SwitchRow } from "@/components/kit/Controls";
 import { ErrorLine, Field, FilePick, Next, SealedAt, State, Technical, fileName, useAct, type HashedFile } from "@/components/evidence/parts";
+import { PublicNote } from "@/components/evidence/PublicNote";
 import s from "@/components/evidence/evidence.module.css";
 import { ITEM_LABEL, VISIBILITY_LABEL, ipregistry, type IpRecord, type IpSettings } from "@/lib/api/ipregistry";
 import { download } from "@/lib/browserCrypto";
@@ -40,13 +41,16 @@ function EditRecord({ r, settings, onDone }: { r: IpRecord; settings: IpSettings
   const [custom, setCustom] = useState(r.license_text ?? "");
   const [who, setWho] = useState<Named[]>(r.contributors.map((c) => ({ user_id: c.user_id, name: c.display_name, roles: c.roles.join(", ") })));
   const [safe, setSafe] = useState(r.patent_safe);
+  const [read, setRead] = useState(false);
+  const words = r.visibility === "public" && (title.trim() !== r.title || about !== r.description || (lic === "custom" ? custom : "") !== (r.license_text ?? ""));
   const { busy, error, setError, run } = useAct();
   return (
     <form className="stack" aria-label="Edit this record" noValidate onSubmit={(e) => {
       e.preventDefault();
       if (!title.trim()) return setError("Give it a name.");
       if (lic === "custom" && !custom.trim()) return setError("Write your terms.");
-      void run(async () => onDone(await ipregistry.edit(r.id, { title: title.trim(), description: about, license: lic, license_text: lic === "custom" ? custom : null, contributors: toContributors(who), patent_safe: safe })), "Saved");
+      if (words && !read) return setError("Read the note about patents and tick the box first.");
+      void run(async () => onDone(await ipregistry.edit(r.id, { title: title.trim(), description: about, license: lic, license_text: lic === "custom" ? custom : null, contributors: toContributors(who), patent_safe: safe, ...(words ? { acknowledge_disclosure: read } : {}) })), "Saved");
     }}>
       <Field id="er-t" label="Name"><input id="er-t" type="text" maxLength={300} value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
       <Field id="er-d" label="Description"><textarea id="er-d" rows={3} maxLength={20_000} value={about} onChange={(e) => setAbout(e.target.value)} /></Field>
@@ -54,6 +58,7 @@ function EditRecord({ r, settings, onDone }: { r: IpRecord; settings: IpSettings
       <LicencePicker name="er-lic" value={lic} onChange={setLic} options={settings.licenses} custom={custom} onCustom={setCustom} />
       {lic !== r.license && <p className="small muted flush">New terms count from now on. What people already received under the old ones usually stays under those.</p>}
       <SwitchRow label="Patent-safe mode" hint="Ask again every time before this becomes public." checked={safe} onChange={(e) => setSafe(e.target.checked)} />
+      {words && <PublicNote warning={settings.disclosure_warning} checked={read} onChange={setRead} title="Every member can read the new words" label="I have read this. Show them" />}
       <ErrorLine text={error} />
       <div><button className="btn btn-primary" disabled={busy}>{busy ? "Saving…" : "Save"}</button></div>
     </form>

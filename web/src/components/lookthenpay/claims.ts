@@ -28,7 +28,7 @@ export function describeClaim(a: Pick<Claim, "kind" | "params">): string {
     case "allowed_values": return `“${p.column}” holds only ${quoted(p.values ?? [])}`;
     case "unique_values": return `No repeated values in “${p.column}”`;
     case "no_formulas": return "No spreadsheet formulas in the cells";
-    case "format_is": return `The file is a ${FORMAT_WORDS[p.format ?? ""] ?? p.format}`;
+    case "format_is": return `The file is a ${FORMAT_WORDS[p.format ?? ""] ?? p.format}${["csv", "tsv", "json", "jsonl"].includes(p.format ?? "") ? "" : ", judged by its first bytes only"}`;
     case "sha256_equals": return `The file's checksum is ${(p.sha256 ?? "").slice(0, 12)}…`;
     case "metric_at_least": return `The result “${p.metric}” in the file is at least ${n(p.min ?? 0)}`;
     case "metric_at_most": return `The result “${p.metric}” in the file is at most ${n(p.max ?? 0)}`;
@@ -47,7 +47,7 @@ export const CLAIM_HELP: Record<ClaimKind, string> = {
   allowed_values: "One value per line. Empty cells are not looked at.",
   unique_values: "Useful for ids. Two empty cells count as a repeat.",
   no_formulas: "Nothing in the table can run when it is opened in a spreadsheet program.",
-  format_is: "Read from the content of the file, not from its name.",
+  format_is: "Read from the content of the file, not from its name. Tables and JSON are read in full; of other kinds only the first bytes are looked at.",
   sha256_equals: "",
   metric_at_least: "For JSON files with a “metrics” part, for example {\"metrics\": {\"accuracy\": 0.93}}.",
   metric_at_most: "For JSON files with a “metrics” part, for example {\"metrics\": {\"error\": 0.07}}.",
