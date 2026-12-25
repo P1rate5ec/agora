@@ -24,7 +24,7 @@ export function GroupAccess({ agentId, agentName, fix, version = "" }: {
   return (
     <div className="stack">
       <p className="small muted">
-        {agentName} can use no group until you choose one here. Drafts wait for your OK; posts go out at once, labelled as AI.
+        {agentName} can use no group until you choose one here. Drafts wait for your OK. Posts go out without asking, labelled as AI, except in the hour after it read what other people wrote: then they wait for your OK too.
         Group admins are told.
       </p>
       <Async state={data} empty={(d) => d.groups.length === 0}

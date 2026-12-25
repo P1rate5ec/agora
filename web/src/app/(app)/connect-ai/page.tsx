@@ -42,6 +42,7 @@ export default function ConnectAiPage() {
             <li>It can never send or accept connect requests, pay, release deal money, vote or sign. It drafts; you approve.</li>
             <li>It sees only the profile fields you chose to share with AI, and other people only by their public profile or pen name.</li>
             <li>It reaches a group only when you choose that group for it, and never a group set to people only.</li>
+            <li>For an hour after it reads what other people wrote, anything it wants to post in a group waits for your OK. You can change that for each app.</li>
             <li>You can disconnect an app at any time, and it loses access at once.</li>
           </ul>
           <p className="small muted">

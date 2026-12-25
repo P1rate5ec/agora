@@ -1,5 +1,5 @@
 /** Mock of /v1/agents and the approvals list of /v1/byoagent. State resets with resetAgents(). */
-import type { Activity, AiSettings, Approval, Brief, GroupAssistant, PlainUsage, Prescreen, Room, RoomInvite } from "../agents";
+import type { Activity, AiSettings, Approval, Brief, GroupAssistant, Memory, PlainUsage, Prescreen, Room, RoomInvite } from "../agents";
 import type { MockHit } from "./bots";
 
 type Obj = Record<string, unknown>;
@@ -23,6 +23,8 @@ interface State {
   invites: RoomInvite[];
   assistants: Record<string, boolean>;
   activity: Activity[];
+  memory: Memory[];
+  notice: string | null;
 }
 
 function seed(): State {
@@ -41,6 +43,12 @@ function seed(): State {
     }],
     assistants: { g_bayes: true },
     activity: [{ action: "approval.created", action_label: "Drafted something for you", agent_name: "Ada's assistant", group_name: "Bayesian Methods Reading Group", at: at(-2) }],
+    notice: null,
+    memory: [
+      { id: "mem_1", group_name: "Bayesian Methods Reading Group", private: false, earlier: null, updated_at: at(-3), kept_until: at(24 * 89),
+        turns: [{ who: "you", text: "Which prior did we settle on?" }, { who: "assistant", text: "A half-normal on the scale." }] },
+      { id: "mem_2", group_name: "Sparse Counts Lab", private: true, earlier: "You asked about zero-inflated models before.", updated_at: at(-50), kept_until: at(24 * 87), turns: [] },
+    ],
   };
 }
 let s = seed();
@@ -100,7 +108,16 @@ export function agentsMock(method: string, path: string, body: unknown, query: O
   }
   if (path === "/agents/overview") {
     return ok({ ai_opt_in: s.settings.ai_opt_in, personal_agent: s.personal, pending_approvals: [...s.approvals, ...s.outside].filter((a) => a.status === "pending").length,
-      room_invites: s.invites.length, usage: usage() });
+      room_invites: s.invites.length, usage: usage(), notice: s.notice });
+  }
+  if (path === "/agents/memory") {
+    if (method === "DELETE") { const cleared = s.memory.length; s.memory = []; return ok({ cleared }); }
+    return ok(s.memory);
+  }
+  if ((m = /^\/agents\/memory\/([^/]+)$/.exec(path)) && method === "DELETE") {
+    if (!s.memory.some((x) => x.id === m![1])) return fail(404, "That is already cleared.");
+    s.memory = s.memory.filter((x) => x.id !== m![1]);
+    return ok({ cleared: 1 });
   }
   if (path === "/agents/audit") return ok(s.activity);
   if ((m = /^\/agents\/groups\/([^/]+)\/(assistant|ask)$/.exec(path))) {

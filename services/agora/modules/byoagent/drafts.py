@@ -87,6 +87,11 @@ def draft_group_post(db: Session, p: AgentPrincipal, a: dict) -> dict:
                   ("group_id", "topic", "text"))
 
 
+def waiting_post(db: Session, p: AgentPrincipal, group_id: str, message: str, topic: str) -> dict:
+    """A post the AI wanted to make itself, waiting for its owner instead (posting.hold; already checked by the caller)."""
+    return _draft(db, p, "post", {"group_id": group_id, "text": message, "topic": topic}, ("group_id", "topic", "text"))
+
+
 def draft_question(db: Session, p: AgentPrincipal, a: dict) -> dict:
     title, body = " ".join(a["title"].split()), (a.get("body") or "").strip()
     community = forum.community_for(db, p.owner_id, a.get("community") or "")

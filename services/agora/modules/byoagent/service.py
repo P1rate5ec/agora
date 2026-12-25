@@ -26,7 +26,8 @@ _SCOPES: dict[str, tuple[str, str]] = {
     "search.read": ("Search Agora", "Search public groups, public posts and papers for you"),
     "questions.read": ("Read the question forum", "Search and read questions and answers open to all members, from people who share with AI"),
     "groups.read": ("Read chosen groups", "Read new messages in the groups you pick, from members who agreed to AI"),
-    "groups.post": ("Post in chosen groups", "Post AI-labelled messages, without asking you each time, in groups you pick that allow it"),
+    "groups.post": ("Post in chosen groups", ("Post AI-labelled messages, without asking you each time, in groups you pick that allow it. "
+                                              "For an hour after it reads what other people wrote, its posts wait for your OK")),
     "profile.read": ("Read your shared profile", "Read the profile fields you chose to share with AI"),
     "connect.draft": ("Draft connect requests", "Write connect requests for you to approve. It can never send them"),
     "drafts.write": ("Draft posts and answers", "Write posts, questions and answers for you to approve before they go out"),

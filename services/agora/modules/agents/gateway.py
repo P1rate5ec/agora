@@ -1,9 +1,8 @@
 """The one production path to the model (`agora.core.llm.get_llm()` is called only here).
 
-Every call is checked, in order, against: the operator kill switch "agents" (tripwire), the provider policy
-(confidential material only to a provider the operator confirmed as zero-retention), the rate limit, and the
-budget of each scope it is charged to (owner, group, or the system budget for calls no person or group pays for),
-reserved atomically before the call and settled after it (see `complete`). After the call one `Usage` row and one
+Every call is checked, in order, against: the provider policy (`check_provider_policy`), the operator kill switch
+"agents" (tripwire), the budget of each scope it is charged to (owner, group, or the system budget for calls no person or
+group pays for, and always the overall limit, spendcap.py) and the rate limit. Budgets are reserved atomically before the call and settled after it (see `complete`). After the call one `Usage` row and one
 audit row are written in their own short transaction: metadata only (purpose, tier, model, token counts), never
 prompt or answer text. Callers keep untrusted text out of `system` (see `runtime.build_messages`).
 """
@@ -12,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import os
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 
 from fastapi import HTTPException
@@ -26,13 +25,15 @@ from agora.core import llm as core_llm
 from agora.core.db import get_engine
 from agora.core.llm import FakeLLM, LLMResult, get_llm
 
+from . import spendcap
 from .failures import AIUnavailable, LLMError, unavailable
 from .models import Agent, BudgetCounter, Usage
 
 log = logging.getLogger("agora.agents.gateway")
 
 SYSTEM_SCOPE = ("system", "system")
-ZERO_RETENTION_ENV = "AGORA_LLM_ZERO_RETENTION"
+ZERO_RETENTION_ENV = "AGORA_LLM_ZERO_RETENTION"  # 1: a signed agreement says the provider keeps nothing
+STANDARD_RETENTION_ENV = "AGORA_LLM_STANDARD_RETENTION_OK"  # 1: the operator accepts the provider's standard terms
 
 
 class Paused(HTTPException):
@@ -42,7 +43,12 @@ class Paused(HTTPException):
 
 class ProviderRefused(HTTPException):
     def __init__(self, why: str) -> None:
-        super().__init__(status_code=503, detail=f"AI provider policy: {why}")
+        super().__init__(status_code=503, detail=why)
+
+
+# "provider policy" is what signedskills looks for: this material could go out with the member's consent.
+SEALED = "AI provider policy: this may only go to an AI company that keeps nothing, and Agora has no such agreement yet."
+NOT_CONFIRMED = "AI is not available here yet. Agora has not confirmed how the AI company handles members' text."
 
 
 def agents_paused(db: Session | None) -> bool:
@@ -68,10 +74,16 @@ def hosted_provider() -> bool:
 
 
 def check_provider_policy(confidential: bool) -> None:
-    """Confidential member material (sealed secrets, unpublished questions) goes only to a hosted provider the
-    operator has confirmed, by setting AGORA_LLM_ZERO_RETENTION=1, keeps no data and does not train on it."""
-    if confidential and hosted_provider() and os.environ.get(ZERO_RETENTION_ENV) != "1":
-        raise ProviderRefused("confidential material needs a provider confirmed as zero-retention")
+    """All member content counts as confidential. A hosted provider gets none of it until the operator says which terms
+    apply: AGORA_LLM_ZERO_RETENTION=1 (a signed agreement: nothing is kept) or AGORA_LLM_STANDARD_RETENTION_OK=1 (the
+    provider's standard terms, which keep text for a while, are acceptable). Material a caller marks `confidential`
+    (sealed secrets, unpublished questions) needs the first; the second is not enough."""
+    if not hosted_provider() or os.environ.get(ZERO_RETENTION_ENV) == "1":
+        return
+    if os.environ.get(STANDARD_RETENTION_ENV) != "1":
+        raise ProviderRefused(NOT_CONFIRMED)
+    if confidential:
+        raise ProviderRefused(SEALED)
 
 
 # Hosted models think before they answer and the provider counts that against its output limit. The core client asks for
@@ -157,11 +169,12 @@ def _periods() -> tuple[str, str]:
     return f"d:{now.date().isoformat()}", f"m:{now.strftime('%Y-%m')}"
 
 
-def _counter_id(s: Session, scope_type: str, scope_id: str, period: str, seed: dict) -> str:
+def _counter_id(s: Session, scope_type: str, scope_id: str, period: str, used: Callable[[], dict]) -> str:
     cond = (BudgetCounter.scope_type == scope_type, BudgetCounter.scope_id == scope_id, BudgetCounter.period == period)
     found = s.scalar(select(BudgetCounter.id).where(*cond))
     if found:
         return found
+    seed = used()
     row = BudgetCounter(scope_type=scope_type, scope_id=scope_id, period=period, tokens=seed["tokens"], usd=seed["usd"])
     try:
         with s.begin_nested():
@@ -173,8 +186,9 @@ def _counter_id(s: Session, scope_type: str, scope_id: str, period: str, seed: d
 
 
 def _adjust(s: Session, ids: list[str], tokens: int, usd: float) -> None:
-    if ids and (tokens or usd):
-        s.execute(update(BudgetCounter).where(BudgetCounter.id.in_(ids))
+    """`ids` in the order `reserve` took them, one row at a time: the same lock order everywhere, so no deadlock."""
+    for cid in ids if tokens or usd else ():
+        s.execute(update(BudgetCounter).where(BudgetCounter.id == cid)
                   .values(tokens=BudgetCounter.tokens + tokens, usd=BudgetCounter.usd + usd)
                   .execution_options(synchronize_session=False))
 
@@ -188,12 +202,13 @@ def reserve(db: Session | None, limits: dict[tuple[str, str], dict], tokens: int
     applied: list[str] = []
     failed: tuple[str, str] | None = None
     with _ledger(db) as s:
-        for scope_type, scope_id in sorted(limits):  # a fixed lock order: no deadlock between concurrent calls
-            lim, used = limits[(scope_type, scope_id)], rt.usage_totals(s, scope_type, scope_id)
-            for name, period, max_tok, max_usd, seed in (
-                    ("daily", day, lim["daily_tokens"], lim["daily_usd"], used["day"]),
-                    ("monthly", month, lim["monthly_tokens"], lim["monthly_usd"], used["month"])):
-                cid = _counter_id(s, scope_type, scope_id, period, seed)
+        # A fixed lock order: no deadlock between concurrent calls. The overall limit, which every call shares, comes last.
+        for scope_type, scope_id in sorted(limits, key=lambda x: (x == spendcap.SCOPE, x)):
+            lim = limits[(scope_type, scope_id)]
+            for name, period, key in (("daily", day, "day"), ("monthly", month, "month")):
+                max_tok, max_usd = lim[f"{name}_tokens"], lim[f"{name}_usd"]
+                cid = _counter_id(s, scope_type, scope_id, period,
+                                  lambda t=scope_type, i=scope_id, k=key: rt.usage_totals(s, t, i)[k])
                 res = s.execute(update(BudgetCounter)
                                 .where(BudgetCounter.id == cid, BudgetCounter.tokens + tokens <= max_tok,
                                        BudgetCounter.usd + usd <= max_usd)
@@ -254,6 +269,7 @@ def complete(db: Session | None, *, purpose: str, system: str, messages: list[di
         scopes.append(("asker", hashlib.sha256(f"{group_id}:{actor_id}".encode()).hexdigest()))
     if is_system:
         scopes = [SYSTEM_SCOPE]
+    scopes.append(spendcap.SCOPE)
     if db is None:
         with _ledger(None) as s:
             require_not_paused(s)
@@ -265,7 +281,12 @@ def complete(db: Session | None, *, purpose: str, system: str, messages: list[di
     ask_for, cap = output_caps(tier, max_tokens, hosted_provider())
     est_in = (sum(len(m["content"]) for m in messages) + len(system)) // 4
     est_tokens, est_usd = est_in + cap, rt.estimate_cost(tier, est_in, cap)
-    counters = reserve(db, limits, est_tokens, est_usd)
+    try:
+        counters = reserve(db, limits, est_tokens, est_usd)
+    except rt.BudgetExceeded as exc:
+        if exc.scope == spendcap.SCOPE[0]:
+            spendcap.watch(db, refused=exc.period)
+        raise
     if count_rate:
         try:
             ratelimit.take(db, ratelimit.key_for(agent.id if agent else None, owner_id, purpose))
@@ -297,6 +318,8 @@ def complete(db: Session | None, *, purpose: str, system: str, messages: list[di
                 detail |= {"model": result.model, "tokens": used_in + used_out}
             rt.audit(s, agent, "llm.failed" if failure else "llm.call", actor_id=actor_id, group_id=group_id,
                      owner_id=owner_id, detail=detail | ({"why": failure} if failure else {}))
+        if result is not None:
+            spendcap.watch(db)
     if failure:
         raise AIUnavailable(failure, retryable=True)
     return result.text.strip()

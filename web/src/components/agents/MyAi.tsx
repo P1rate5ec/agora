@@ -9,6 +9,7 @@ import { WhenEnabled } from "@/components/WhenEnabled";
 import { ActivityLog, AiSwitches, UsageBars } from "./AiSwitches";
 import { Briefs, DraftForm, Manage, SetUp, Suggestions } from "./Assistant";
 import { Prescreens } from "./Prescreens";
+import { Memories } from "./Memories";
 import { Card } from "./shared";
 
 export function MyAi() {
@@ -20,6 +21,7 @@ export function MyAi() {
       <Async state={overview}>
         {(o) => (
           <>
+            {o.notice && <p role="status" className="notice flush">{o.notice}</p>}
             <Card title="Waiting for you">
               <p className="small flush">{o.pending_approvals ? `${o.pending_approvals} AI draft${o.pending_approvals === 1 ? "" : "s"} to read.` : "No AI drafts to read."}
                 {o.room_invites ? ` ${o.room_invites} study room invitation${o.room_invites === 1 ? "" : "s"}.` : ""}</p>
@@ -42,6 +44,7 @@ export function MyAi() {
           </>
         )}
       </Async>
+      <Memories />
       <ActivityLog />
       <WhenEnabled module="secondopinion"><div className="row"><SecondOpinionButton contextKind="agent" /></div></WhenEnabled>
     </div>

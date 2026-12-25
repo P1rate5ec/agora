@@ -1,9 +1,14 @@
 from __future__ import annotations
 
+from datetime import timedelta
+
+from sqlalchemy import select
+
 from agora.core import groups as core_groups
+from agora.core.ids import utcnow
 from agora.core.sideeffects import drain as drain_side_effects
 from agora.modules.byoagent import api, service
-from agora.modules.byoagent.models import ByoAudit
+from agora.modules.byoagent.models import ByoAgent, ByoAudit
 from tests.agents.chat_helpers import post
 from tests.conftest import auth
 
@@ -152,7 +157,10 @@ def test_groups_policy_read_post(client, make_user, db, chat):
     assert not call(client, tok, "read_group_messages", {"group_id": gr.id})["isError"]
     assert call(client, tok, "read_group_messages", {"group_id": gh.id})["isError"]
     assert call(client, tok, "read_group_messages", {"group_id": foreign.id})["isError"]
-    # posting
+    # posting: an hour after the AI last read what members wrote, it posts on its own again (test_posting_after_reading.py)
+    db.expire_all()
+    db.scalar(select(ByoAgent).where(ByoAgent.id == a["id"])).read_members_at = utcnow() - timedelta(minutes=61)
+    db.commit()
     ok = call(client, tok, "post_group_message", {"group_id": gp.id, "text": "hello team"})
     assert not ok["isError"]
     last = chat.get_messages(gp.zulip_channel_id)[-1]["content"]

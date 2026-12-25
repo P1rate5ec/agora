@@ -19,14 +19,14 @@ def authenticate_agent_token(db: Session, token: str) -> AgentPrincipal | None:
     return service.authenticate(db, token)
 
 
-def agent_has_group_grant(db: Session, agent_id: str, group_id: str, scope: str = "draft") -> bool:
+def agent_has_group_grant(db: Session, agent_id: str, group_id: str, scope: str | None = None) -> bool:
     """True only if this external agent (byoagent_agents.id or its users.id) may use `group_id` with `scope`
     ("read" | "post" | "draft") right now: active agent, active grant with that scope, owner still a member,
-    group open, group ai_policy allows it, kill switch "agents" off. `scope` defaults to "draft" for agents.approvals, which
-    re-checks the grant before executing an owner-approved draft (the owner posts it as themselves, labelled AI-drafted)."""
+    group open, group ai_policy allows it, kill switch "agents" off. Without `scope`: may its owner approve a
+    draft of it there ("draft", or "post", whose messages wait for approval after reading: posting.py). agents.approvals re-checks the grant before executing an owner-approved draft (the owner posts it as themselves, labelled AI-drafted)."""
     from . import grants
 
-    return grants.agent_has_group_grant(db, agent_id, group_id, scope)
+    return any(grants.agent_has_group_grant(db, agent_id, group_id, s) for s in ([scope] if scope else ["draft", "post"]))
 
 
 def agent_is_active(db: Session, agent_id: str, owner_id: str | None = None) -> bool:

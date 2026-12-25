@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from agora.core import events
 from agora.core import groups as core_groups
+from agora.core.auth import Principal, require_adult_human
 from agora.core.errors import BadRequest, Conflict, Forbidden, NotFound
 from agora.core.ids import utcnow
 from agora.core.models import Group, User
@@ -30,7 +31,7 @@ from .gateway import require_not_paused
 from .models import APPROVAL_POLICY_VERSION, Agent, Approval
 
 log = logging.getLogger("agora.agents")
-__all__ = ["approve", "cancel_pending", "consume", "execute", "listing", "public_view", "reject"]
+__all__ = ["approve", "cancel_pending", "consume", "execute", "listing", "public_view", "reject", "require_adult_to_spend"]
 
 TARGET_KEY = {"post": "group_id", "intro_note": "target_user_id", "connect_request": "target_user_id",
               "accept_request": "request_id"}
@@ -101,6 +102,13 @@ def check_length(action: str, text: str) -> None:
         raise BadRequest("the post is empty")
     if action in ("intro_note", "connect_request") and len(text) > MAX_NOTE:
         raise BadRequest(f"a note can be at most {MAX_NOTE} characters")
+
+
+def require_adult_to_spend(db: Session, p: Principal, approval_id: str) -> None:
+    """For every route that approves: 403 when this would spend money and the member is not a checked adult (18+)."""
+    row = db.get(Approval, approval_id)
+    if row is not None and row.owner_id == p.user_id and row.action == "spend":
+        require_adult_human(p, db)
 
 
 def screen_text(text: str) -> None:

@@ -92,6 +92,12 @@ x-agora-bridges: &agora-bridges
   AGORA_FEED_LINK_DONE_URL: ${PUBLIC_SCHEME}://app.${DOMAIN}/  # gets ?feed=linked or ?feed=error&reason=...
   AGORA_JITSI_BASE_URL: ${PUBLIC_SCHEME}://meet.${DOMAIN}
   AGORA_ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+  # Hosted AI runs only after one of these is 1 (docs/RUNBOOK.md "Before AI is switched on"), and never past the overall
+  # limits in US dollars (a limit saved on the staff screen wins).
+  AGORA_LLM_STANDARD_RETENTION_OK: ${AGORA_LLM_STANDARD_RETENTION_OK:-}
+  AGORA_LLM_ZERO_RETENTION: ${AGORA_LLM_ZERO_RETENTION:-}
+  AGORA_AI_DAILY_USD: ${AGORA_AI_DAILY_USD:-2}
+  AGORA_AI_MONTHLY_USD: ${AGORA_AI_MONTHLY_USD:-20}
   # Human Zulip realm admin for the endpoints Zulip refuses to bots (creating bots).
   AGORA_ZULIP_ADMIN_EMAIL: ${AGORA_ZULIP_ADMIN_EMAIL:-}
   AGORA_ZULIP_ADMIN_API_KEY: ${AGORA_ZULIP_ADMIN_API_KEY:-}

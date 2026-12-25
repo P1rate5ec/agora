@@ -14,7 +14,9 @@ _LABELS = {
     "token.created": "Got an access key", "token.revoked": "Access key removed", "group_grant.created": "Given access to a group",
     "group_grant.revoked": "Lost access to a group", "oauth.approved": "Connected", "oauth.disconnected": "Disconnected",
     "oauth.permissions_changed": "Permissions changed", "oauth.refresh_reuse": "Signed out for safety", "a2a.turn": "Compared interests with another AI",
-    "a2a.completed": "Finished comparing interests", "owner.signed_out_everywhere": "Signed out everywhere"}
+    "a2a.completed": "Finished comparing interests", "post.held": "Wanted to post in a group: waits for your OK",
+    "posting.direct": "You let it post without asking after reading messages", "posting.ask": "You made it ask before posting after reading",
+    "owner.signed_out_everywhere": "Signed out everywhere"}
 _OUTCOMES = {"denied": " (not allowed)", "limited": " (limit reached)", "error": " (did not work)"}
 
 

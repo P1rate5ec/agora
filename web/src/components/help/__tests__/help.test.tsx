@@ -108,7 +108,9 @@ describe("legal drafts", () => {
     expect(t).toMatch(/misleading advertising/);
     const pv = legalText(PRIVACY);
     expect(pv).toMatch(/do not store your date of birth/);
-    expect(pv).toMatch(/zero-data-retention/);
+    expect(pv).toMatch(/AI provider, Anthropic/);
+    expect(pv).toMatch(/deletes requests and answers within 30 days/);
+    expect(pv).not.toMatch(/zero-data-retention|don't store your content/);  // only with a signed agreement
     expect(pv).toMatch(/30-day grace period/);
     expect(pv).toMatch(/Law 25/);
     expect(pv).toMatch(/sub-processors are: \[TBD by lawyer/);

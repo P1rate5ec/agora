@@ -17,7 +17,19 @@ from agora.core.db import get_db, session_factory
 from agora.core.errors import NotFound
 from agora.fieldlimits import ITEMS, NAME, Text
 
-from . import a2a, a2a_shapes, activity, approvals, grants, group_access, mcp, oauth_urls, protocol, service
+from . import (
+    a2a,
+    a2a_shapes,
+    activity,
+    approvals,
+    grants,
+    group_access,
+    mcp,
+    oauth_urls,
+    posting,
+    protocol,
+    service,
+)
 from .models import ByoAgent, ByoToken
 from .service import AgentPrincipal
 
@@ -80,7 +92,8 @@ class TokenIn(BaseModel):
 
 def _agent_out(a: ByoAgent) -> dict[str, Any]:
     return {"id": a.id, "user_id": a.user_id, "name": a.name, "description": a.description, "status": a.status,
-            "is_ai": True, "created_at": a.created_at, "revoked_at": a.revoked_at, "last_used_at": a.last_used_at}
+            "is_ai": True, "created_at": a.created_at, "revoked_at": a.revoked_at, "last_used_at": a.last_used_at,
+            "after_reading": posting.mode(a)}
 
 
 def _token_out(t: ByoToken) -> dict[str, Any]:
@@ -107,6 +120,22 @@ def list_agents(p: Principal = Depends(require_member_human), db: Session = Depe
 @router.delete("/agents/{agent_id}")
 def revoke_agent(agent_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return service.saved(db, _agent_out(service.revoke_agent(db, p.user_id, agent_id)))
+
+
+class PostingIn(BaseModel):
+    after_reading: Literal["ask", "direct"]
+    understood: bool = False  # the owner read posting.DIRECT_WARNING
+
+
+@router.get("/posting-warning")
+def posting_warning(p: Principal = Depends(require_member_human)) -> dict:
+    return {"text": posting.DIRECT_WARNING}
+
+
+@router.put("/agents/{agent_id}/posting")
+def set_posting(agent_id: str, body: PostingIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    """What happens when this AI wants to post within an hour of reading text by other members: I approve it, or it goes out."""
+    return service.saved(db, _agent_out(posting.set_mode(db, p.user_id, agent_id, body.after_reading, body.understood)))
 
 
 @router.post("/agents/{agent_id}/tokens", status_code=201)
@@ -146,8 +175,12 @@ class ApproveDraftIn(BaseModel):
 @router.post("/approvals/{approval_id}/{decision}")
 def decide(approval_id: str, decision: Literal["approve", "reject"], body: ApproveDraftIn | None = None, p: Principal = Depends(require_member_human),
            db: Session = Depends(get_db)) -> dict:
-    """Third-pass audit N5: the owner must have passed the age check. Every approval action (post, connect request,
-    question, answer, Home post) is member tier; none is a paid action, so 18+ is not needed."""
+    """Third-pass audit N5: the owner must have passed the age check. Spending money needs an adult (18+), as on the agents
+    route: both lists show the same drafts."""
+    from agora.modules.agents.approvals import require_adult_to_spend
+
+    if decision == "approve":
+        require_adult_to_spend(db, p, approval_id)
     return service.saved(db, approvals.decide(db, p.user_id, approval_id, decision == "approve", body.text if body else None))
 
 
@@ -274,6 +307,12 @@ def agent_card(agent_id: str, request: Request, a2a_version: str | None = Header
     return a2a_shapes.agent_card(a, oauth_urls.base_url(), a2a_version)
 
 
+def _a2a(db: Session, p: AgentPrincipal, agent_id: str, body: Any, version: str | None) -> dict:
+    out = a2a.handle(db, p, agent_id, body, version)
+    posting.note_read(db, p.agent_id)  # the answer carries what another member wrote about themselves
+    return out
+
+
 @router.post("/a2a/{agent_id}")
 async def a2a_endpoint(agent_id: str, request: Request, p: AgentPrincipal = Depends(get_agent_principal), db: Session = Depends(get_db)) -> Response:
     version = request.headers.get("a2a-version") or request.query_params.get("A2A-Version")
@@ -282,7 +321,7 @@ async def a2a_endpoint(agent_id: str, request: Request, p: AgentPrincipal = Depe
     except ValueError:
         out = a2a_shapes.error(None, -32700, "parse error")
     else:
-        out = await run_in_threadpool(lambda: service.saved(db, a2a.handle(db, p, agent_id, body, version)))
+        out = await run_in_threadpool(lambda: service.saved(db, _a2a(db, p, agent_id, body, version)))
     return Response(protocol.dumps(out), media_type="application/json")
 
 

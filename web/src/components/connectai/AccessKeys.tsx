@@ -13,6 +13,7 @@ import { CopyField } from "./CopyField";
 import { Disclosure } from "./Disclosure";
 import { GroupAccess } from "./GroupAccess";
 import { PermissionBoxes } from "./PermissionBoxes";
+import { PostingRule } from "./PostingRule";
 
 export interface FreshKey { name: string; token: string }
 const said = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
@@ -113,6 +114,11 @@ export function KeyHolder({ agent, scopes, onChange }: { agent: OwnAgent; scopes
       <Disclosure label="Groups it can use" about={agent.name}>
         <GroupAccess agentId={agent.id} agentName={agent.name} fix="To change that, make a new key with the permission." />
       </Disclosure>
+      {keys.data?.some((k) => live(k) && k.scopes.includes("groups.post")) && (
+        <Disclosure label="Posting after reading" about={agent.name}>
+          <PostingRule agentId={agent.id} agentName={agent.name} value={agent.after_reading ?? "ask"} onSaved={onChange} />
+        </Disclosure>
+      )}
       <Disclosure label="What it did" about={agent.name}><Activity agentId={agent.id} /></Disclosure>
       <div>
         <ConfirmButton label="Remove this AI" question={`Remove ${agent.name} and all its keys?`} yesLabel="Yes, remove"

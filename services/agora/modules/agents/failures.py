@@ -74,9 +74,9 @@ def unavailable(exc: BaseException) -> AIUnavailable:
 
 def plain(exc: BaseException) -> str:
     """A sentence for a member (chat reply, background job result) for any failure."""
-    from .gateway import Paused, ProviderRefused
+    from .gateway import Paused
 
-    if isinstance(exc, Paused | ProviderRefused):
+    if isinstance(exc, Paused):
         return "AI features are paused right now. Please try again later."
     if isinstance(exc, HTTPException) and isinstance(exc.detail, str) and exc.detail:
         text = exc.detail

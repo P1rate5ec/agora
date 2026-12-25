@@ -17,7 +17,7 @@ export interface VerdictModels { models: { id: string; label: string; vendor: st
 export interface ReportedSurvey { id: string; title: string; description: string; status: string; reports: number; questions: unknown[]; sponsored: boolean }
 export interface SkillVersion { version_id: string; name: string; version: string; description: string; installs: number; status: string }
 export interface OperatorTask { id: string; workspace_id: string; action: string; details: Record<string, unknown> }
-export type BudgetScope = "owner" | "group" | "system";
+export type BudgetScope = "owner" | "group" | "system" | "global";
 export interface AiBudget { daily_tokens: number; monthly_tokens: number; daily_usd: number; monthly_usd: number }
 export interface BudgetView { budget: AiBudget; used: Record<"day" | "month", { tokens: number; usd: number }> }
 

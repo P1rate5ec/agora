@@ -205,3 +205,29 @@ describe("access keys", () => {
     expect(await screen.findByText("You have no access keys.")).toBeInTheDocument();
   });
 });
+
+describe("posting after reading other people's messages", () => {
+  it("asks first by default; posting without asking takes the warning and a second step", async () => {
+    byoagentMock.setPermissions("gr_1", ["groups.read", "groups.post"]);
+    const set = vi.spyOn(byoagent, "setPosting");
+    render(<ConnectAiPage />);
+    await screen.findByRole("heading", { name: /Claude/ });
+    await click("Posting after reading: Claude");
+    expect(screen.getByText(/its group posts wait for your OK/)).toBeInTheDocument();
+    expect(await screen.findByText(/could trick it/)).toBeInTheDocument();
+    await click("Let it post without asking");
+    expect(set).not.toHaveBeenCalled();
+    await click("Yes, let it post");
+    expect(set).toHaveBeenCalledWith("ag_1", "direct", true);
+    expect(await screen.findByText(/Claude posts without asking, even right after reading/)).toBeInTheDocument();
+    await click("Ask me first");
+    expect(set).toHaveBeenLastCalledWith("ag_1", "ask", false);
+    expect(await screen.findByText(/its group posts wait for your OK/)).toBeInTheDocument();
+  });
+
+  it("is not shown for an app that cannot post", async () => {
+    render(<ConnectAiPage />);
+    await screen.findByRole("heading", { name: /Claude/ });
+    expect(screen.queryByRole("button", { name: "Posting after reading: Claude" })).toBeNull();
+  });
+});

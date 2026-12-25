@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_adult_human, require_human, require_member_human
+from agora.core.auth import Principal, get_principal, require_human, require_member_human
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.ids import utcnow
@@ -18,7 +18,7 @@ from agora.fieldlimits import ID, ITEMS, TEXT, Text
 from agora.modules.staffaudit import api as staffaudit
 
 from . import approvals as approval_rules
-from . import assistant, lifecycle, people, personal, prescreens, rooms, usage
+from . import assistant, gateway, lifecycle, memory_view, people, personal, prescreens, rooms, usage
 from . import runtime as rt
 from .approval_view import iso
 from .models import Approval, Brief, RoomSeat
@@ -59,7 +59,18 @@ def overview(p: Principal = Depends(require_human), db: Session = Depends(get_db
     asked = db.scalar(select(func.count(RoomSeat.id)).where(RoomSeat.owner_id == p.user_id, RoomSeat.status == "invited")) or 0
     return {"ai_opt_in": rt.has_opted_in(db, p.user_id), "personal_agent": _agent_out(agent) if agent else None,
             "pending_approvals": pending, "room_invites": len(rooms.invites(db, p.user_id)) if asked else 0,
-            "usage": usage.plain(db, "owner", p.user_id)}
+            "usage": usage.plain(db, "owner", p.user_id), "notice": _why_not(db)}
+
+
+def _why_not(db: Session) -> str | None:
+    """Why no AI answers for anyone right now, in one sentence, or None."""
+    if gateway.agents_paused(db):
+        return "AI features are paused right now. Please try again later."
+    try:
+        gateway.check_provider_policy(False)
+    except gateway.ProviderRefused as exc:
+        return str(exc.detail)
+    return None
 
 
 @router.get("/settings")
@@ -89,24 +100,36 @@ def my_usage(p: Principal = Depends(get_principal), db: Session = Depends(get_db
 
 
 class BudgetIn(BaseModel):
-    daily_tokens: int | None = Field(default=None, ge=0)
-    monthly_tokens: int | None = Field(default=None, ge=0)
-    daily_usd: float | None = Field(default=None, ge=0)
-    monthly_usd: float | None = Field(default=None, ge=0)
+    daily_tokens: int | None = Field(default=None, ge=0, le=2_000_000_000)
+    monthly_tokens: int | None = Field(default=None, ge=0, le=2_000_000_000)
+    daily_usd: float | None = Field(default=None, ge=0, le=100_000, allow_inf_nan=False)
+    monthly_usd: float | None = Field(default=None, ge=0, le=100_000, allow_inf_nan=False)
+
+
+SHARED_SCOPES = {"system": "system", "global": "all"}  # these exist once
+
+
+def _scope_id(scope_type: str, scope_id: str) -> str:
+    if scope_id != SHARED_SCOPES.get(scope_type, scope_id):
+        raise NotFound("no such AI limit")
+    return scope_id
 
 
 @router.get("/budgets/{scope_type}/{scope_id}")
-def read_budget(scope_type: Literal["owner", "group", "system"], scope_id: str, p: Principal = Depends(staffaudit.admin_human),
+def read_budget(scope_type: Literal["owner", "group", "system", "global"], scope_id: str, p: Principal = Depends(staffaudit.admin_human),
                 db: Session = Depends(get_db)):
-    """Admin: the AI limits of one member, group or the whole system, and what was used today and this month."""
+    """Admin: the AI limits of one member, one group, Agora's own jobs ("system/system") or everything together
+    ("global/all"), and what was used today and this month."""
+    _scope_id(scope_type, scope_id)
     staffaudit.record(db, p, "agents.budget_view", [scope_id] if scope_type == "owner" else [], (f"budget_{scope_type}", scope_id))
     return {"budget": rt.budget_for(db, scope_type, scope_id), "used": rt.usage_totals(db, scope_type, scope_id),
             "plain": usage.plain(db, scope_type, scope_id)}
 
 
 @router.put("/budgets/{scope_type}/{scope_id}")
-def put_budget(scope_type: Literal["owner", "group", "system"], scope_id: str, body: BudgetIn, p: Principal = Depends(staffaudit.admin_human),
+def put_budget(scope_type: Literal["owner", "group", "system", "global"], scope_id: str, body: BudgetIn, p: Principal = Depends(staffaudit.admin_human),
                db: Session = Depends(get_db)):
+    _scope_id(scope_type, scope_id)
     staffaudit.record(db, p, "agents.set_budget", [scope_id] if scope_type == "owner" else [], (f"budget_{scope_type}", scope_id))
     return rt.set_budget(db, scope_type, scope_id, **body.model_dump())
 
@@ -114,6 +137,24 @@ def put_budget(scope_type: Literal["owner", "group", "system"], scope_id: str, b
 @router.get("/audit")
 def my_audit(p: Principal = Depends(get_principal), db: Session = Depends(get_db)):
     return lifecycle.audit_rows(db, p.user_id)
+
+
+# ---------- what assistants remember of me ----------
+
+@router.get("/memory")
+def my_memory(p: Principal = Depends(require_human), db: Session = Depends(get_db)):
+    """What group assistants remember of my own questions to them, by group."""
+    return memory_view.listing(db, p.user_id)
+
+
+@router.delete("/memory")
+def clear_memory(p: Principal = Depends(require_human), db: Session = Depends(get_db)):
+    return {"cleared": memory_view.forget_all(db, p.user_id)}
+
+
+@router.delete("/memory/{memory_id}", status_code=204)
+def clear_one_memory(memory_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> None:
+    memory_view.forget_one(db, p.user_id, memory_id)
 
 
 # ---------- group assistant ----------
@@ -258,9 +299,7 @@ class DecideIn(BaseModel):
 @router.post("/approvals/{approval_id}/approve")
 def approve(approval_id: str, body: DecideIn | None = None, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)):
     """Do it, once, as shown. Spending money needs an adult (18+)."""
-    row = db.get(Approval, approval_id)
-    if row is not None and row.owner_id == p.user_id and row.action == "spend":
-        require_adult_human(p, db)
+    approval_rules.require_adult_to_spend(db, p, approval_id)
     done = personal.decide(db, p.user_id, approval_id, True, body.text if body else None)
     if (why := approval_rules.not_done(db, approval_id)) is not None:
         raise BadRequest(why)  # rolls back: the draft stays waiting instead of being used up
