@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io' show Directory;
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -44,13 +45,16 @@ class FakeBackend {
   AgoraServices services({String token = 'dev:alice', TokenStore? store, PushService? push,
       TokenProvider? tokenProvider, SecureMessages? secure}) {
     final tokens = tokenProvider ?? DevTokenProvider(token);
+    final keys = store ?? MemoryTokenStore();
+    final api = JsonHttp(baseUrl: Uri.parse('http://api.test'), tokens: tokens, client: client);
     return AgoraServices(
       tokens: tokens,
-      store: store,
+      store: keys,
       push: push,
       chat: chat,
-      secure: secure,
-      agora: AgoraClient(JsonHttp(baseUrl: Uri.parse('http://api.test'), tokens: tokens, client: client)),
+      // A phone where secure messages are not set up: the folder does not exist.
+      secure: secure ?? SecureMessages(api, keys, folder: () async => Directory('${Directory.systemTemp.path}/agora-none')),
+      agora: AgoraClient(api),
       mastodon: MastodonClient(JsonHttp(baseUrl: Uri.parse('http://social.test'), tokens: tokens, client: client)),
     );
   }
