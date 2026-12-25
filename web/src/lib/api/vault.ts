@@ -2,6 +2,8 @@
 import { http } from "./http";
 import type { Envelope, EntryBody } from "@/lib/vault/crypto";
 
+/** When the entry's sealed value was stamped. `methods`: Agora's own record ("local_chain") and outside time services. */
+export interface SealTime { at: string; methods: Record<string, string>; chain_seq?: number; chain_entry_hash?: string }
 export interface VaultEntry {
   id: string;
   kind: string;
@@ -11,7 +13,10 @@ export interface VaultEntry {
   commitment_legacy?: boolean;
   seal_id: string | null;
   created_at: string;
-  timestamp: string | null;
+  /** null until the entry is stamped (a job retries when stamping was not possible at once) */
+  timestamp: SealTime | null;
+  /** live shares, in lists only */
+  active_shares?: number;
   encrypted_meta: { nonce: string; ct: string } | null;
   ciphertext?: string;
   nonce?: string;
@@ -22,9 +27,15 @@ export interface VaultShare {
   entry_id: string;
   owner_id: string;
   recipient_id: string;
+  recipient_name?: string;
+  owner_name?: string;
+  created_at?: string;
+  /** how often the encrypted copy was delivered to the recipient */
+  views?: number;
+  last_viewed_at?: string | null;
   expires_at: string;
   revoked_at: string | null;
-  state: "active" | "expired" | "revoked";
+  state: "active" | "expired" | "revoked" | "unavailable";
   view_only: boolean;
   watermark_id: string;
   recipient_fingerprint?: string | null;
@@ -65,6 +76,9 @@ export interface ShareContent {
   notice: string;
   recipient_key_changed?: boolean;
 }
+export interface AccessEvent { user_id: string; name?: string; share_id: string | null; action: string; at: string }
+export interface VaultLimits { max_content_bytes: number; max_share_days: number }
+export const ENTRY_PAGE = 50;
 const e = encodeURIComponent;
 
 export const vault = {
@@ -80,15 +94,18 @@ export const vault = {
   verifyKey: (userId: string, fingerprint: string) => http.post<KeyFingerprint>(`/vault/keys/${e(userId)}/verify`, { fingerprint }),
   unverifyKey: (userId: string) => http.del<{ verified: boolean }>(`/vault/keys/${e(userId)}/verify`),
   create: (body: EntryBody) => http.post<VaultEntry>("/vault/entries", body),
-  list: () => http.get<VaultEntry[]>("/vault/entries"),
+  limits: () => http.get<VaultLimits>("/vault/limits"),
+  list: (limit = ENTRY_PAGE, offset = 0) => http.get<VaultEntry[]>("/vault/entries", { limit, offset }),
   get: (id: string) => http.get<VaultEntry>(`/vault/entries/${e(id)}`),
   remove: (id: string) => http.del<{ deleted: boolean }>(`/vault/entries/${e(id)}`),
+  /** After a key change: my copy of the entry key, locked to my current key. */
+  rewrap: (id: string, owner_wrapped_key: Envelope) => http.put<VaultEntry>(`/vault/entries/${e(id)}/owner-key`, { owner_wrapped_key }),
   proof: (id: string) => http.get<Record<string, unknown>>(`/vault/entries/${e(id)}/proof`),
   share: (id: string, recipient_id: string, wrapped_key: Envelope, expires_in_hours: number,
     opts: { recipient_fingerprint?: string; acknowledge_key_change?: boolean } = {}) =>
     http.post<VaultShare>(`/vault/entries/${e(id)}/shares`, { recipient_id, wrapped_key, expires_in_hours, ...opts }),
   shares: (id: string) => http.get<VaultShare[]>(`/vault/entries/${e(id)}/shares`),
-  accessLog: (id: string) => http.get<{ user_id: string; share_id: string | null; action: string; at: string }[]>(`/vault/entries/${e(id)}/access-log`),
+  accessLog: (id: string) => http.get<AccessEvent[]>(`/vault/entries/${e(id)}/access-log`),
   revoke: (shareId: string) => http.post<VaultShare>(`/vault/shares/${e(shareId)}/revoke`),
   sharedWithMe: () => http.get<VaultShare[]>("/vault/shared-with-me"),
   openShare: (shareId: string) => http.get<ShareContent>(`/vault/shares/${e(shareId)}/content`),

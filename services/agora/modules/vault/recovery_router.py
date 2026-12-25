@@ -2,7 +2,7 @@
 an AI agent can never back up, recover, approve or cancel."""
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -28,11 +28,11 @@ class BackupIn(BaseModel):
 
 class ShareIn(BaseModel):
     contact_id: str = Field(max_length=64)
-    envelope: dict
+    envelope: dict[str, Any]
 
 
 class ContactsIn(BaseModel):
-    threshold: int
+    threshold: int = Field(ge=2, le=recovery.MAX_CONTACTS)
     shares: list[ShareIn] = Field(max_length=recovery.MAX_CONTACTS)
 
 
@@ -41,7 +41,7 @@ class RequestIn(BaseModel):
 
 
 class ApproveIn(BaseModel):
-    envelope: dict
+    envelope: dict[str, Any]
 
 
 def _call(fn, *args):
@@ -105,6 +105,13 @@ def delete_contacts(p: Member, db: DB) -> dict:
 @router.get("/recovery/held")
 def held(p: Member, db: DB) -> list[dict]:
     return recovery.held_for_others(db, p.user_id)
+
+
+@router.delete("/recovery/held/{owner_id}")
+def stop_holding(owner_id: str, p: Member, db: DB) -> dict:
+    if not recovery.stop_holding(db, p.user_id, owner_id):
+        raise NotFound("you hold no recovery piece for this member")
+    return {"held": False}
 
 
 # ---------- recovery requests ----------

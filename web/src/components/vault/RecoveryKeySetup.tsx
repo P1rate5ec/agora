@@ -15,8 +15,10 @@ type Pending = { key: Uint8Array; text: string; bundle: RecoveryBundle; ask: num
  * Make (or replace) the recovery key. The key is generated here, shown once, and the backup is uploaded only after the
  * member types one group back. The server gets ciphertext and a key check, never the key.
  */
-export function RecoveryKeySetup({ userId, backup, onChange }: {
+export function RecoveryKeySetup({ userId, memberId, backup, onChange }: {
   userId: string;
+  /** the Agora member id the backup is bound to */
+  memberId: string;
   backup: StoredBackup | null;
   onChange: (b: StoredBackup | null, key?: Uint8Array) => void;
 }) {
@@ -43,10 +45,11 @@ export function RecoveryKeySetup({ userId, backup, onChange }: {
   function confirm(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!pending) return;
-    const typed = String(new FormData(e.currentTarget).get("group") ?? "").trim().toUpperCase();
+    // the same forgiving reading as when the key is typed for a restore
+    const typed = String(new FormData(e.currentTarget).get("group") ?? "").replace(/[\s-]/g, "").toUpperCase().replace(/[IL]/g, "1").replace(/O/g, "0");
     void run(async () => {
       if (typed !== keyGroups(pending.text)[pending.ask]) throw new Error("That group does not match. Check what you saved.");
-      const saved = await vaultBackup.putBackup(await encryptBackup(pending.key, userId, pending.bundle));
+      const saved = await vaultBackup.putBackup(await encryptBackup(pending.key, memberId, pending.bundle));
       onChange(saved, pending.key);
       setPending(null);
       return "Recovery key saved. Keep it somewhere safe: Agora cannot show it again or reset it.";

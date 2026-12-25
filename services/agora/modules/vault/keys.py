@@ -77,7 +77,10 @@ def set_key(db: Session, user_id: str, public_key: str, expected_fingerprint: st
     """Register the first key, or replace the current one under the H8 rules. Returns (row, replaced)."""
     if not is_valid_public_key(public_key):
         raise ValueError("public_key must be base64 of a 32-byte X25519 public key")
-    row = get_key(db, user_id)
+    from .service import lock_key, lock_member
+
+    lock_member(db, user_id)  # two devices registering at once: the second one sees the first one's key
+    row = lock_key(db, user_id)
     new_fp = fingerprint(public_key)
     if row is None:
         row = VaultKey(user_id=user_id, public_key=public_key)
@@ -131,7 +134,7 @@ def _announce(db: Session, user_id: str, old_fp: str, new_fp: str) -> None:
     notify(db, user_id, "security.vault_key_changed", "Your vault key was replaced",
            f"A new vault key (fingerprint {short}…) was registered for your account. If this was not you, change "
            "your password, sign out other sessions and tell your connections not to share with the new key.",
-           {"fingerprint": new_fp, "previous_fingerprint": old_fp})
+           {"fingerprint": new_fp, "previous_fingerprint": old_fp, "link": "/vault"})
     name = _name(db, user_id)
     for cid in _connections(db, user_id):
         notify(db, cid, "vault.contact_key_changed", f"{name}'s vault key changed",
@@ -142,7 +145,8 @@ def _announce(db: Session, user_id: str, old_fp: str, new_fp: str) -> None:
     for oid in owners:
         notify(db, oid, "security.vault_recovery_contact_key_changed", f"{name} changed their vault key",
                "They hold one of your recovery shares, wrapped to their old key. If they no longer have it, "
-               "choose your trusted contacts again in Settings > Vault recovery.", {"contact_id": user_id})
+               "choose your trusted contacts again in Settings > Vault recovery.",
+               {"contact_id": user_id, "link": "/settings/account#vault-recovery"})
     events.publish(db, "vault.key_changed", {"user_id": user_id, "fingerprint": new_fp,
                                              "previous_fingerprint": old_fp})
 
@@ -175,6 +179,9 @@ def fingerprint_info(db: Session, viewer: str, k: VaultKey) -> dict:
 def verify(db: Session, viewer: str, k: VaultKey, fp: str) -> dict:
     if fp.lower() != fingerprint(k.public_key):
         raise KeyConflict("that fingerprint is not this member's current key")
+    from .service import lock_member
+
+    lock_member(db, viewer)
     v = _verification(db, viewer, k.user_id)
     if v is None:
         db.add(VaultKeyVerification(viewer_id=viewer, subject_id=k.user_id, fingerprint=fp.lower()))

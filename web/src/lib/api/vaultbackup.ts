@@ -9,7 +9,7 @@ export interface RecoveryContacts {
   threshold: number | null;
   matches_backup: boolean;
   updated_at: string | null;
-  contacts: { contact_id: string; display_name: string }[];
+  contacts: { contact_id: string; display_name: string; can_help?: boolean }[];
 }
 export interface HeldShare { owner_id: string; display_name: string; threshold: number; since: string }
 export interface RecoveryRequest {
@@ -45,6 +45,8 @@ export const vaultBackup = {
   getContacts: () => http.get<RecoveryContacts>("/vault/recovery/contacts"),
   deleteContacts: () => http.del<{ deleted: boolean }>("/vault/recovery/contacts"),
   held: () => http.get<HeldShare[]>("/vault/recovery/held"),
+  /** Stop being someone's trusted contact: my piece is deleted and they are told. */
+  stopHolding: (owner: string) => http.del<{ held: boolean }>(`/vault/recovery/held/${e(owner)}`),
   createRequest: (temp_public_key: string) => http.post<RecoveryRequest>("/vault/recovery/requests", { temp_public_key }),
   myRequest: () => http.get<RecoveryRequest | null>("/vault/recovery/requests/mine"),
   incoming: () => http.get<IncomingRequest[]>("/vault/recovery/requests/incoming"),

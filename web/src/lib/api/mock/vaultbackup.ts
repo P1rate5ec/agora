@@ -1,4 +1,6 @@
 /** In-memory mock of the vault key recovery routes. Stores only what the client sends, like the real server. */
+import { mockName } from "./vault";
+
 type Obj = Record<string, unknown>;
 type Out = { hit: boolean; out?: unknown; status?: number; error?: string };
 const DAY = 86_400_000;
@@ -28,7 +30,7 @@ function view(r: Obj): Obj {
   const rs = responses.filter((x) => x.request_id === r.id);
   const approved = rs.filter((x) => x.decision === "approved");
   return { ...r, approvals: approved.length, released: released(r), shares: released(r) ? approved.map((x) => x.envelope) : [],
-    contacts: (set?.shares ?? []).map((s) => ({ contact_id: s.contact_id, display_name: s.contact_id,
+    contacts: (set?.shares ?? []).map((s) => ({ contact_id: s.contact_id, display_name: mockName(s.contact_id),
       state: rs.find((x) => x.contact_id === s.contact_id)?.decision ?? "pending" })) };
 }
 
@@ -56,11 +58,17 @@ export function vaultBackupMock(method: string, path: string, body: unknown, me:
     if (method === "DELETE") { delete sets[me]; return ok({ deleted: true }); }
     const s = sets[me];
     return ok({ threshold: s?.threshold ?? null, matches_backup: !!s && s.key_check === backups[me]?.key_check, updated_at: s ? new Date().toISOString() : null,
-      contacts: (s?.shares ?? []).map((x) => ({ contact_id: x.contact_id, display_name: x.contact_id })) });
+      contacts: (s?.shares ?? []).map((x) => ({ contact_id: x.contact_id, display_name: mockName(x.contact_id), can_help: true })) });
   }
   if (method === "GET" && path === "/vault/recovery/held") {
     return ok(Object.entries(sets).filter(([, s]) => s.shares.some((x) => x.contact_id === me))
-      .map(([owner, s]) => ({ owner_id: owner, display_name: owner, threshold: s.threshold, since: new Date().toISOString() })));
+      .map(([owner, s]) => ({ owner_id: owner, display_name: mockName(owner), threshold: s.threshold, since: new Date().toISOString() })));
+  }
+  if (method === "DELETE" && (m = /^\/vault\/recovery\/held\/([^/]+)$/.exec(path))) {
+    const s = sets[m[1]!];
+    if (!s?.shares.some((x) => x.contact_id === me)) return err(404, "you hold no recovery piece for this member");
+    s.shares = s.shares.filter((x) => x.contact_id !== me);
+    return ok({ held: false });
   }
   if (method === "POST" && path === "/vault/recovery/requests") {
     if (!sets[me]) return err(409, "you have no trusted contacts set up");
@@ -78,7 +86,7 @@ export function vaultBackupMock(method: string, path: string, body: unknown, me:
   if (method === "GET" && path === "/vault/recovery/requests/incoming") {
     return ok(reqs.filter((r) => isOpen(r) && !responses.some((x) => x.request_id === r.id && x.contact_id === me)).flatMap((r) => {
       const share = sets[String(r.owner_id)]?.shares.find((s) => s.contact_id === me);
-      return share ? [{ id: r.id, owner_id: r.owner_id, display_name: r.owner_id, created_at: r.created_at, expires_at: r.expires_at,
+      return share ? [{ id: r.id, owner_id: r.owner_id, display_name: mockName(r.owner_id), created_at: r.created_at, expires_at: r.expires_at,
         temp_public_key: r.temp_public_key, my_envelope: share.envelope }] : [];
     }));
   }

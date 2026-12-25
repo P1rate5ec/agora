@@ -9,6 +9,8 @@ import {
 import type { Identity } from "@/lib/vault/crypto";
 import { Feedback, isNotFound, NewPassphraseFields, readNewPassphrase, storeRecoveredIdentity, useAction } from "./recoveryShared";
 
+const STATE = { pending: "has not answered yet", approved: "approved", declined: "declined" };
+
 async function fetchBackup() {
   try {
     return await vaultBackup.getBackup();
@@ -18,8 +20,11 @@ async function fetchBackup() {
   }
 }
 
+/** `userId` files keys on this device; `memberId` is what backups and shares are bound to (older ones used `userId`). */
+interface Props { userId: string; memberId: string; iterations?: number }
+
 /** Lost device: restore the vault key with the recovery key, or with help from trusted contacts. */
-export function RecoveryRestore({ userId, iterations }: { userId: string; iterations?: number }) {
+export function RecoveryRestore({ userId, memberId, iterations }: Props) {
   const { busy, err, note, run } = useAction();
 
   function withKey(e: FormEvent<HTMLFormElement>) {
@@ -28,7 +33,7 @@ export function RecoveryRestore({ userId, iterations }: { userId: string; iterat
     void run(async () => {
       const pass = readNewPassphrase(fd);
       const key = await parseRecoveryKey(String(fd.get("rkey") ?? ""));
-      const bundle = await decryptBackup(key, userId, await fetchBackup());
+      const bundle = await decryptBackup(key, [memberId, userId], await fetchBackup());
       return storeRecoveredIdentity(userId, bundle, pass, iterations);
     });
   }
@@ -49,13 +54,13 @@ export function RecoveryRestore({ userId, iterations }: { userId: string; iterat
       </details>
       <details>
         <summary>Restore with help from my trusted contacts</summary>
-        <SocialRecovery userId={userId} iterations={iterations} />
+        <SocialRecovery userId={userId} memberId={memberId} iterations={iterations} />
       </details>
     </div>
   );
 }
 
-function SocialRecovery({ userId, iterations }: { userId: string; iterations?: number }) {
+function SocialRecovery({ userId, memberId, iterations }: Props) {
   const { busy, err, note, run } = useAction();
   const [req, setReq] = useState<RecoveryRequest | null>(null);
   const [temp, setTemp] = useState<Identity | null>(null);
@@ -80,8 +85,9 @@ function SocialRecovery({ userId, iterations }: { userId: string; iterations?: n
     void run(async () => {
       const pass = readNewPassphrase(fd);
       if (!req || !temp) throw new Error("This recovery request was not started on this device");
-      const key = await combineShares(req.shares, temp, userId);
-      const bundle = await decryptBackup(key, userId, await fetchBackup());
+      const backup = await fetchBackup();
+      const key = await combineShares(req.shares, temp, [memberId, userId], backup.key_check);
+      const bundle = await decryptBackup(key, [memberId, userId], backup);
       const msg = await storeRecoveredIdentity(userId, bundle, pass, iterations);
       await vaultBackup.complete(req.id);
       await clearTempIdentity(userId);
@@ -115,12 +121,13 @@ function SocialRecovery({ userId, iterations }: { userId: string; iterations?: n
             <p role="alert" className="alert alert-warning">A vault recovery request for your account is open but was not started on this
               device. If it was not you, cancel it now and change your sign-in details.</p>
           )}
-          {code && <p>Safety code for your contacts: <strong data-testid="safety-code" style={{ fontSize: "1.2em" }}>{code}</strong></p>}
+          {code && <p>Safety code for your contacts: <strong data-testid="safety-code" style={{ fontSize: "1.2em" }}>{code}</strong>
+            <br /><span className="small muted">Call each contact, or meet them, and read it out. They need all 25 digits. Do not send it by message.</span></p>}
           <p className="small">{req.approvals} of {req.threshold} approvals.{" "}
-            {req.released ? "The waiting period is over." : `Shares are released after ${formatAbsolute(req.release_at)}.`}{" "}
+            {req.released ? "The waiting period is over." : `You can finish after ${formatAbsolute(req.release_at)}.`}{" "}
             The request ends {formatDay(req.expires_at)}.</p>
           <ul className="small">
-            {req.contacts.map((c) => <li key={c.contact_id}>{c.display_name || c.contact_id}: {c.state}</li>)}
+            {req.contacts.map((c) => <li key={c.contact_id}>{c.display_name || "A former member"}: {STATE[c.state]}</li>)}
           </ul>
           {req.released && temp && req.approvals >= req.threshold && (
             <form onSubmit={finish} className="stack" aria-label="Finish recovery">

@@ -12,7 +12,7 @@ import {
   encryptBackup, generateRecoveryKey, formatRecoveryKey, makeShareEnvelopes, revealIdentity, rewrapShare, safetyCode,
   type RecoveryBundle,
 } from "@/lib/crypto/recovery";
-import { b64e, exportIdentity, generateIdentity, loadWrappedIdentity, saveWrappedIdentity, type Envelope, type Identity } from "@/lib/vault/crypto";
+import { b64e, exportIdentity, forgetWrappedIdentity, generateIdentity, loadWrappedIdentity, saveWrappedIdentity, type Envelope, type Identity } from "@/lib/vault/crypto";
 import { VaultRecoverySection } from "../KeyBackup";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/settings", useSearchParams: () => new URLSearchParams() }));
@@ -123,6 +123,29 @@ describe("Vault recovery settings", () => {
     expect((await loadWrappedIdentity("u_ada"))?.public_key).toBe(old.publicKeyB64);
   }, 30_000);
 
+  it("binds backups to the Agora member id, not the sign-in id, and still opens older ones", async () => {
+    setSession(devSession("signin-id-1"));
+    const old = await generateIdentity();
+    const bundle: RecoveryBundle = { v: 1, created: "", vault: await revealIdentity(await exportIdentity(old, PASS, 1000), PASS) };
+    const key = generateRecoveryKey();
+    vaultMock("PUT", "/vault/keys/me", { public_key: old.publicKeyB64 }, "u_ada");
+    for (const boundTo of ["u_ada", "signin-id-1"]) {
+      await forgetWrappedIdentity("signin-id-1");
+      vaultBackupMock("PUT", "/vault/keys/me/backup", await encryptBackup(key, boundTo, bundle), "u_ada");
+      const user = userEvent.setup();
+      const view = renderSection();
+      await user.click(await screen.findByText("Restore with my recovery key"));
+      const form = screen.getByRole("form", { name: "Restore with recovery key" });
+      await user.type(within(form).getByLabelText("Recovery key"), await formatRecoveryKey(key));
+      await user.type(within(form).getByLabelText(/^New passphrase/), "new device pass");
+      await user.type(within(form).getByLabelText("Repeat new passphrase"), "new device pass");
+      await user.click(within(form).getByRole("button", { name: "Restore my vault key" }));
+      expect(await screen.findByText(/Vault key restored on this device\. Open/, {}, { timeout: 10_000 })).toBeInTheDocument();
+      expect((await loadWrappedIdentity("signin-id-1"))?.public_key).toBe(old.publicKeyB64);
+      view.unmount();
+    }
+  }, 30_000);
+
   it("recovers with trusted contacts after the waiting period", async () => {
     const old = await generateIdentity();
     const w = await exportIdentity(old, PASS, 1000);
@@ -147,7 +170,7 @@ describe("Vault recovery settings", () => {
       vaultBackupMock("POST", `/vault/recovery/requests/${req.id}/approve`, { envelope: env }, `u_c${i}`);
     }
     await user.click(screen.getByRole("button", { name: "Refresh" }));
-    expect(await screen.findByText(/2 of 2 approvals\. Shares are released after/)).toBeInTheDocument();
+    expect(await screen.findByText(/2 of 2 approvals\. You can finish after/)).toBeInTheDocument();
     expect(screen.queryByRole("form", { name: "Finish recovery" })).toBeNull();
     mockEndRecoveryWait();
     await user.click(screen.getByRole("button", { name: "Refresh" }));
@@ -174,7 +197,7 @@ describe("Vault recovery settings", () => {
     const card = await screen.findByRole("article", { name: /Recovery request from u_bob/ });
     expect(within(card).getByText(/Only approve after you have called/)).toBeInTheDocument();
     await user.click(within(card).getByLabelText(/I spoke to/));
-    await user.type(within(card).getByLabelText(/Safety code/), "0000 0000");
+    await user.type(within(card).getByLabelText(/Safety code/), "00000 00000 00000 00000 00000");
     await user.type(within(card).getByLabelText("Your vault passphrase"), PASS);
     await user.click(within(card).getByRole("button", { name: "Approve" }));
     expect(await within(card).findByText(/safety code does not match/)).toBeInTheDocument();

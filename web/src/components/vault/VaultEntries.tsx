@@ -1,185 +1,158 @@
 "use client";
-import { Select } from "@/components/kit/Select";
-import { formatAbsolute } from "@/lib/format";
-import { useState, type FormEvent } from "react";
-import { requests, vault } from "@/lib/api";
-import type { VaultEntry } from "@/lib/api/vault";
+import { useState } from "react";
+import { ENTRY_PAGE, vault, type VaultEntry } from "@/lib/api/vault";
 import { useApi } from "@/lib/useApi";
-import { useAuth } from "@/lib/auth/AuthProvider";
-import { decryptEntry, decryptMeta, encryptEntry, unwrapKey, wrapKey, type Identity } from "@/lib/vault/crypto";
-import { timeAgo, EmptyState, StatusTag } from "@/components/ui";
-import { downloadJson } from "./download";
-import { Watermarked } from "./Watermarked";
+import { decryptMeta, unwrapKey, wrapKey, type Identity } from "@/lib/vault/crypto";
+import { openContent, previewKind, readMeta, type FileInfo, type OpenedContent } from "@/lib/vault/entries";
+import { Async, EmptyState } from "@/components/ui";
 import { ConfirmButton } from "@/components/Confirm";
-import { KeyCheck, type KeyState } from "./KeyCheck";
-import { Skeleton, ErrorState } from "@/components/kit";
+import { formatAbsolute } from "@/lib/format";
+import { ContentView } from "./ContentView";
+import { EarlierKey } from "./EarlierKey";
+import { EntryHistory } from "./EntryHistory";
+import { EntryProof, isStamped, ProofCheck } from "./EntryProof";
+import { KIND_LABELS, NewEntry } from "./NewEntry";
+import { ShareForm } from "./ShareForm";
 
-interface Opened { id: string; title: string; text: string }
+/** An entry with what this browser could read of it. `key` null: locked with another key, or damaged. */
+interface Row extends VaultEntry { key: Uint8Array<ArrayBuffer> | null; title: string; file: FileInfo | null }
+type Panel = "share" | "history" | "proof";
+
+/** Titles are encrypted too: read them here with each entry's own key (the list carries no content). */
+async function readable(e: VaultEntry, id: Identity): Promise<Row> {
+  try {
+    const key = await unwrapKey(e.owner_wrapped_key!, id);
+    const m = readMeta(e.encrypted_meta ? await decryptMeta(e.encrypted_meta, key) : {});
+    return { ...e, key, title: m.title, file: m.file };
+  } catch {
+    return { ...e, key: null, title: "", file: null };
+  }
+}
 
 export function VaultEntries({ identity }: { identity: Identity }) {
-  const { session } = useAuth();
+  const [older, setOlder] = useState<Row[]>([]);
+  const [end, setEnd] = useState(false);
+  const load = async (offset: number) => Promise.all((await vault.list(ENTRY_PAGE, offset)).map((e) => readable(e, identity)));
   const list = useApi(async () => {
-    const entries = await vault.list();
-    // Titles are encrypted too: decrypt them locally with each entry's key.
-    return Promise.all(entries.map(async (e) => ({ ...e, title: await titleOf(e, identity) })));
+    const first = await load(0);
+    setOlder([]);
+    setEnd(first.length < ENTRY_PAGE);
+    return first;
   }, [identity.publicKeyB64]);
-  const [opened, setOpened] = useState<Opened | null>(null);
-  const [sharing, setSharing] = useState<string | null>(null);
+  const [opened, setOpened] = useState<{ id: string; content: OpenedContent } | null>(null);
+  const [panel, setPanel] = useState<{ id: string; what: Panel } | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const rows = [...(list.data ?? []), ...older];
+  const locked = rows.filter((r) => !r.key);
 
-  async function create(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const form = e.currentTarget;
-    const fd = new FormData(form);
-    setBusy(true);
+  async function act(fn: () => Promise<void>) {
     setErr(null);
+    setNote(null);
     try {
-      const { body } = await encryptEntry(String(fd.get("content")), identity.publicKeyB64, { title: String(fd.get("title") || "") || undefined, kind: String(fd.get("kind") || "idea") });
-      await vault.create(body);
-      form.reset();
-      list.reload();
+      await fn();
     } catch (x) {
-      setErr(x instanceof Error ? x.message : "Could not save");
-    } finally {
-      setBusy(false);
+      setErr(x instanceof Error ? x.message : "Something went wrong");
     }
   }
-  async function open(e: VaultEntry & { title: string }) {
-    setErr(null);
+  const open = (r: Row) => act(async () => {
+    const full = await vault.get(r.id);
     try {
-      const full = await vault.get(e.id);
-      const k = await unwrapKey(full.owner_wrapped_key!, identity);
-      setOpened({ id: e.id, title: e.title, text: await decryptEntry(full.ciphertext!, full.nonce!, k) });
-    } catch (x) {
-      setErr(x instanceof Error ? `Could not decrypt: ${x.message}` : "Could not decrypt");
+      setOpened({ id: r.id, content: await openContent({ ...full, ciphertext: full.ciphertext!, nonce: full.nonce! }, r.key!) });
+    } catch {
+      throw new Error("This entry could not be decrypted. It may be damaged.");
     }
-  }
-  async function proof(id: string) {
-    try {
-      downloadJson(`agora-proof-${id}.json`, await vault.proof(id));
-    } catch (x) {
-      setErr(x instanceof Error ? x.message : "No proof yet");
-    }
-  }
-  async function remove(id: string) {
-    await vault.remove(id).catch((x: unknown) => setErr(x instanceof Error ? x.message : "Failed"));
+  });
+  const remove = (r: Row) => act(async () => {
+    await vault.remove(r.id);
+    if (opened?.id === r.id) setOpened(null);
+    setPanel(null);
     list.reload();
+  });
+  const loadMore = async () => {
+    setMore(true);
+    await act(async () => {
+      const next = await load(rows.length);
+      setOlder((o) => [...o, ...next]);
+      setEnd(next.length < ENTRY_PAGE);
+    });
+    setMore(false);
+  };
+  async function moveToCurrentKey(old: Identity): Promise<number> {
+    let n = 0;
+    for (const r of locked) {
+      const key = await unwrapKey(r.owner_wrapped_key!, old).catch(() => null);
+      if (!key) continue;
+      await vault.rewrap(r.id, await wrapKey(key, identity.publicKeyB64));
+      n += 1;
+    }
+    if (n) {
+      setNote(n === 1 ? "Done. That entry opens with your current key now." : `Done. ${n} entries open with your current key now.`);
+      list.reload();
+    }
+    return n;
   }
+  const toggle = (id: string, what: Panel) => setPanel((p) => (p?.id === id && p.what === what ? null : { id, what }));
 
   return (
     <div className="stack">
+      <NewEntry identity={identity} onSaved={(stamped) => {
+        setErr(null);
+        setNote(stamped ? "Encrypted, saved and time-stamped." : "Encrypted and saved. The time stamp follows in a few minutes.");
+        list.reload();
+      }} />
+      {note && <p role="status" className="alert">{note}</p>}
       {err && <p role="alert" className="alert alert-error">{err}</p>}
-      <form className="card stack" onSubmit={create} aria-label="New vault entry">
-        <h2>New entry</h2>
-        <div className="field"><label htmlFor="ve-title">Title (encrypted)</label><input id="ve-title" name="title" type="text" /></div>
-        <div className="field">
-          <label htmlFor="ve-kind">Kind</label>
-          <Select id="ve-kind" name="kind" options={[{ value: "idea", label: "idea" }, { value: "data", label: "data" }, { value: "method", label: "method" }]} />
-        </div>
-        <div className="field"><label htmlFor="ve-content">Content</label><textarea id="ve-content" name="content" required /></div>
-        <button className="btn btn-primary" disabled={busy}>{busy ? "Encrypting…" : "Encrypt and seal"}</button>
-      </form>
-      {opened && <Watermarked text={`${opened.title ? `${opened.title}\n\n` : ""}${opened.text}`} watermark="owner copy" viewer={session?.userId ?? "you"} onClose={() => setOpened(null)} />}
-      <section className="card" aria-label="My entries">
-        <h2>My entries</h2>
-        {list.error ? <ErrorState message={list.error} onRetry={list.reload} />
-          : list.loading || !list.data ? <Skeleton variant="row" count={3} label="Loading vault entries" />
-          : list.data.length === 0 ? <EmptyState k="storehouse" text="Nothing here yet. Your first entry is sealed with a timestamp when you save it." />
-          : (
-            <ul className="stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
-              {list.data.map((e) => (
-                <li key={e.id} className="stack" style={{ gap: 6 }}>
-                  <div className="spread">
+      {locked.length > 0 && <EarlierKey count={locked.length} onKey={moveToCurrentKey} />}
+      {opened && <ContentView content={opened.content} heading="Untitled entry" onClose={() => setOpened(null)} />}
+      <section className="card stack" aria-labelledby="ve-h">
+        <h2 id="ve-h">My entries</h2>
+        <Async state={list} skeleton="row" skeletonCount={3} empty={(d) => d.length === 0}
+          emptyState={<EmptyState k="storehouse" title="Your vault is empty" text="Save an idea, a method or a file above. It is encrypted here and gets a time stamp." />}>
+          {() => (
+            <ul className="vault-rows">
+              {rows.map((r) => {
+                const name = r.title || r.file?.name || "Untitled entry";
+                const on = (w: Panel) => panel?.id === r.id && panel.what === w;
+                const tab = (w: Panel, label: string) => (
+                  <button type="button" className="btn btn-sm" aria-expanded={on(w)} aria-label={`${label}: ${name}`} onClick={() => toggle(r.id, w)}>{label}</button>
+                );
+                return (
+                  <li key={r.id} className="stack">
                     <div>
-                      <strong>{e.title || "Untitled entry"}</strong>
+                      <div className="vault-row-title">{r.key ? name : "Locked with an earlier key"}</div>
                       <div className="row small muted">
-                        <span className="tag">{e.kind}</span>
-                        <span title={e.sha256}>sha256 {e.sha256.slice(0, 12)}…</span>
-                        <span>sealed {e.timestamp ? timeAgo(e.timestamp) : "pending"}</span>
+                        <span>{KIND_LABELS[r.kind] ?? "Entry"}</span>
+                        <span>{isStamped(r) ? `Stamped ${formatAbsolute(r.timestamp!.at)}` : "Waiting for its time stamp"}</span>
+                        {!!r.active_shares && <span>{r.active_shares === 1 ? "Shared with one person" : `Shared with ${r.active_shares} people`}</span>}
                       </div>
                     </div>
                     <div className="row">
-                      <button className="btn btn-sm" onClick={() => open(e)}>View</button>
-                      <button className="btn btn-sm" onClick={() => setSharing(sharing === e.id ? null : e.id)}>Share</button>
-                      <button className="btn btn-sm" onClick={() => proof(e.id)}>Download proof</button>
-                      <ConfirmButton label="Delete" yesLabel="Delete" question="Delete this entry and all its shares? The seal (a bare hash) stays as evidence." onConfirm={() => remove(e.id)} />
+                      {r.key && <button type="button" className="btn btn-sm" aria-label={`Open: ${name}`} onClick={() => void open(r)}>Open</button>}
+                      {r.key && tab("share", "Share")}
+                      {tab("history", "History")}
+                      {r.key && tab("proof", "Proof")}
+                      <ConfirmButton label="Delete" yesLabel="Delete" onConfirm={() => remove(r)}
+                        question={`Delete ${r.key ? `"${name}"` : "this entry"}? It cannot be brought back, and everyone you shared it with loses it. Only the time stamp stays, which reveals nothing by itself.`} />
                     </div>
-                  </div>
-                  {sharing === e.id && <ShareForm entryId={e.id} identity={identity} onDone={() => setSharing(null)} />}
-                </li>
-              ))}
+                    {panel?.id === r.id && (
+                      <div className="vault-panel">
+                        {on("share") && r.key && <ShareForm entryId={r.id} entryKey={r.key} myPublicKey={identity.publicKeyB64}
+                          savesCopy={!!r.file && previewKind({ file: r.file, bytes: new Uint8Array() }) === "none"} onChanged={list.reload} />}
+                        {on("history") && <EntryHistory entryId={r.id} />}
+                        {on("proof") && <EntryProof entry={r} identity={identity} />}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
+        </Async>
+        {!end && rows.length > 0 && <div><button type="button" className="btn btn-sm" disabled={more} onClick={() => void loadMore()}>{more ? "Loading…" : "Show older entries"}</button></div>}
       </section>
-    </div>
-  );
-}
-
-async function titleOf(e: VaultEntry, id: Identity): Promise<string> {
-  if (!e.encrypted_meta) return "";
-  try {
-    const full = await vault.get(e.id);
-    const k = await unwrapKey(full.owner_wrapped_key!, id);
-    return String((await decryptMeta(e.encrypted_meta, k)).title ?? "");
-  } catch {
-    return "";
-  }
-}
-
-function ShareForm({ entryId, identity, onDone }: { entryId: string; identity: Identity; onDone: () => void }) {
-  const conns = useApi(() => requests.connections(), []);
-  const shares = useApi(() => vault.shares(entryId), [entryId]);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [rid, setRid] = useState<string>("");
-  const [keyState, setKeyState] = useState<KeyState | null>(null);
-  const [ack, setAck] = useState(false);
-  const recipient = rid || conns.data?.[0]?.user_id || "";
-  const recipientName = conns.data?.find((c) => c.user_id === recipient)?.display_name ?? "This connection";
-  async function share(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const fd = new FormData(e.currentTarget);
-    const hours = Number(fd.get("hours"));
-    try {
-      if (!keyState) throw new Error("This connection has not set up a vault key yet");
-      if (keyState.inconsistent) throw new Error("This key failed its fingerprint check; not shared");
-      if (keyState.needsAck && !ack) throw new Error("Their key changed: compare the safety number, then tick the box to share");
-      const full = await vault.get(entryId);
-      const k = await unwrapKey(full.owner_wrapped_key!, identity);
-      // wrap to exactly the key whose fingerprint is shown above; the server refuses if it changed meanwhile
-      await vault.share(entryId, recipient, await wrapKey(k, keyState.publicKey), hours,
-        { recipient_fingerprint: keyState.fingerprint, acknowledge_key_change: keyState.needsAck && ack });
-      setMsg("Shared: view-only, watermarked, expiring.");
-      shares.reload();
-    } catch (x) {
-      setMsg(x instanceof Error ? x.message : "Could not share");
-    }
-  }
-  return (
-    <div className="card stack">
-      <form onSubmit={share} className="row" aria-label="Share entry">
-        <label htmlFor={`sh-${entryId}`} className="sr-only">Connection</label>
-        <Select id={`sh-${entryId}`} name="recipient" required value={recipient} onChange={(v) => { setRid(v); setAck(false); setKeyState(null); }} options={(conns.data ?? []).map((c) => ({ value: String(c.user_id), label: c.display_name }))} />
-        <label htmlFor={`hr-${entryId}`} className="sr-only">Expires after</label>
-        <Select id={`hr-${entryId}`} name="hours" defaultValue="72" options={[{ value: "24", label: "24 hours" }, { value: "72", label: "3 days" }, { value: "168", label: "7 days" }, { value: "720", label: "30 days" }, { value: "2160", label: "90 days (max)" }]} />
-        <button className="btn btn-sm btn-primary" disabled={!conns.data?.length || !keyState || keyState.inconsistent || (keyState.needsAck && !ack)}>Share</button>
-        <button type="button" className="btn btn-sm" onClick={onDone}>Close</button>
-      </form>
-      {conns.data?.length === 0 && <p className="small muted">You can only share with connections.</p>}
-      {recipient && <KeyCheck userId={recipient} name={recipientName} myPublicKey={identity.publicKeyB64} onState={setKeyState} />}
-      {keyState?.needsAck && (
-        <label className="row small">
-          <input type="checkbox" checked={ack} onChange={(ev) => setAck(ev.target.checked)} /> I compared the safety number with {recipientName}; share with their new key
-        </label>
-      )}
-      {msg && <p role="status" className="small">{msg}</p>}
-      {(shares.data ?? []).map((s) => (
-        <div key={s.id} className="row small">
-          <span>{s.recipient_id}</span><StatusTag status={s.state} />
-          {s.recipient_key_changed && <span className="tag" title="They replaced the key this share was wrapped to; share again if they cannot open it">key changed</span>}<span className="muted">until {formatAbsolute(s.expires_at)}</span>
-          {s.state === "active" && <button className="btn btn-sm" onClick={() => vault.revoke(s.id).then(shares.reload)}>Revoke</button>}
-        </div>
-      ))}
+      <ProofCheck />
     </div>
   );
 }

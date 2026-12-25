@@ -16,7 +16,7 @@ const MAX = 5;
  * Choose 3 to 5 connections. The recovery key is split here (Shamir) and each share is encrypted to that contact's
  * vault key before upload; no single contact (and not Agora) can rebuild the key.
  */
-export function TrustedContacts({ backup, recoveryKey, userId }: { backup: StoredBackup | null; recoveryKey: Uint8Array | null; userId: string }) {
+export function TrustedContacts({ backup, recoveryKey, memberId }: { backup: StoredBackup | null; recoveryKey: Uint8Array | null; memberId: string }) {
   const { busy, err, note, run } = useAction();
   const [current, setCurrent] = useState<RecoveryContacts | null>(null);
   const [connections, setConnections] = useState<Connection[] | null>(null);
@@ -52,17 +52,18 @@ export function TrustedContacts({ backup, recoveryKey, userId }: { backup: Store
       for (const id of picked) {
         try { keys.push({ id, publicKeyB64: (await vault.getKey(id)).public_key }); } catch (ex) {
           if (!isNotFound(ex)) throw ex;
-          missing.push(names.get(id) ?? id);
+          missing.push(names.get(id) || "someone");
         }
       }
       if (missing.length) throw new Error(`These people have not set up a vault yet: ${missing.join(", ")}. Ask them to, or pick someone else.`);
-      setCurrent(await vaultBackup.putContacts(t, await makeShareEnvelopes(key, userId, t, keys)));
+      setCurrent(await vaultBackup.putContacts(t, await makeShareEnvelopes(key, memberId, t, keys)));
       setEditing(false);
       setPicked([]);
       return "Trusted contacts saved. We let them know.";
     });
   }
 
+  const lost = (current?.contacts ?? []).filter((c) => c.can_help === false);
   const has = current && current.contacts.length > 0;
   return (
     <div className="stack">
@@ -71,8 +72,12 @@ export function TrustedContacts({ backup, recoveryKey, userId }: { backup: Store
         <>
           <p className="small">
             Any {current!.threshold} of these {current!.contacts.length} people can help you get back in:{" "}
-            {current!.contacts.map((c) => c.display_name || c.contact_id).join(", ")}.
+            {current!.contacts.map((c) => c.display_name || "a former member").join(", ")}.
           </p>
+          {lost.length > 0 && (
+            <p role="note" className="alert alert-warning">{lost.map((c) => c.display_name || "A former member").join(", ")} can no longer help, because you are not connected any more.
+              {current!.contacts.length - lost.length < (current!.threshold ?? 0) ? " Too few are left to get you back in. Choose your contacts again now." : " Choose your contacts again soon."}</p>
+          )}
           {!current!.matches_backup && <p className="alert alert-warning">These shares belong to an older recovery key. Choose your contacts again.</p>}
           <div className="row">
             <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>Change trusted contacts</button>
