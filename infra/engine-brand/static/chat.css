@@ -47,3 +47,8 @@ html.agora-embedded #help-menu,
 html.agora-embedded #gear-menu,
 html.agora-embedded .popover-menu-list-item:has(.logout_button),
 html.agora-embedded .portico-header { display: none !important; }
+/* On a phone the frame has no room for the engine's "your time zone differs" offer (a third of the screen for every new
+   member). Times are shown in the device's own zone either way; the zone can still be set in the chat settings. */
+@media (max-width: 600px) {
+  html.agora-embedded .navbar-alert-banner[data-process="time_zone_update_offer"] { display: none !important; }
+}

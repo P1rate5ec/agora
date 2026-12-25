@@ -7,12 +7,15 @@
 #   scripts/live_local.sh brand   apply the engines' Agora admin settings (also run by `test` after bootstrap)
 #   scripts/live_local.sh down    stop and delete everything (containers and data)
 #   scripts/live_local.sh all     up, test, down (down runs even if tests fail)
+# LIVE_LOCAL_ONLY="live chat" runs only those folders of services/tests in `test` (default: all of them).
+# COMPOSE_PROJECT_NAME plus the LIVE_LOCAL_*_PORT variables run a second stack beside the default one.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 COMPOSE=(docker compose -f "$ROOT/infra/live-local/compose.yml")
 PG_PORT="${LIVE_LOCAL_PG_PORT:-55433}"
 PG_BASE="postgresql+psycopg://agora:agora-test-only@127.0.0.1:${PG_PORT}"
 PY="$ROOT/services/.venv/bin"
+export PYTHONPATH="$ROOT/services${PYTHONPATH:+:$PYTHONPATH}"  # this checkout, also when the venv is shared
 # shellcheck source=lib/portable.sh
 . "$ROOT/scripts/lib/portable.sh"
 
@@ -76,6 +79,7 @@ run_tests() {
   for dir in tests/*/; do
     name="$(basename "$dir")"
     [ "$name" = "__pycache__" ] && continue
+    if [ -n "${LIVE_LOCAL_ONLY:-}" ]; then case " $LIVE_LOCAL_ONLY " in *" $name "*) ;; *) continue ;; esac; fi
     fresh_db agora_suite
     # timeout: a test that leaves a transaction open blocks the next TRUNCATE on Postgres forever.
     if ! AGORA_TEST_DATABASE_URL="$PG_BASE/agora_suite" run_timeout 900 "$PY/pytest" "$dir" -q -p no:warnings >"/tmp/live-local-$name.log" 2>&1; then

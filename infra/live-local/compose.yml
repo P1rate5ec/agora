@@ -174,8 +174,8 @@ services:
       mastodon-web: {condition: service_healthy}
 
   # Zulip: the same image as infra/docker-compose.yml, so the harness tests the version Agora runs. (It was 11.6 from
-  # Docker Hub; 11.6 opens the Welcome Bot chat on a new member's first visit, whatever link they followed; 12.6 keeps
-  # the link.)
+  # Docker Hub; 11.6 opens the Welcome Bot chat on a new member's first visit, whatever link they followed; 12.x keeps
+  # the link, and static/rewrite.js carries it through the one-time first-visit page.)
   zulip-db:
     image: zulip/zulip-postgresql:14
     environment: {POSTGRES_DB: zulip, POSTGRES_USER: zulip, POSTGRES_PASSWORD: zulip-test-only}
@@ -256,9 +256,9 @@ services:
     volumes:
       - ./zulip:/harness:ro
       # Agora engine-brand overrides (infra/engine-brand/build-overrides.sh, generated from the pinned image): an English
-      # catalog naming Agora (server pages, Welcome Bot, e-mails). The e-mail templates are not mounted here; the
-      # deployment (infra/docker-compose.yml) mounts them.
+      # catalog naming Agora (server pages, Welcome Bot, e-mails) and the e-mail templates, as in infra/docker-compose.yml.
       - ../engine-brand/zulip/locale/en:/home/zulip/deployments/current/locale/en:ro
+      - ../engine-brand/zulip/emails:/home/zulip/deployments/current/templates/zerver/emails:ro
     depends_on: [zulip-db, zulip-rabbitmq, zulip-redis, zulip-memcached, mailpit]
 
   zulip-edge:
@@ -267,9 +267,11 @@ services:
       NGINX_ENVSUBST_FILTER: "^AGORA_"
       AGORA_CHAT_EMBED: ${LIVE_LOCAL_CHAT_EMBED:-0}
       AGORA_APP_ORIGIN: ${LIVE_LOCAL_APP_ORIGIN:-http://localhost:3000}
+      AGORA_CHAT_HOST: ${LIVE_LOCAL_CHAT_HOST:-chat.localhost}
+      AGORA_CHAT_PROTO: ${LIVE_LOCAL_CHAT_PROTO:-http}
     volumes:
       - ../engine-brand/edge/embed.conf.template:/etc/nginx/templates/embed.conf.template:ro
-      - ./zulip/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./zulip/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
       - ../branding/edge/zulip-brand.conf:/etc/nginx/agora/zulip-brand.conf:ro
       - ../branding/dist-chat:/srv/agora-brand:ro   # run infra/branding/scripts/build-edge.sh first
       - ../engine-brand/edge/chat-engine.conf:/etc/nginx/agora/chat-engine.conf:ro

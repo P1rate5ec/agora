@@ -20,7 +20,7 @@ Colours, fonts, favicons, the organization icon and the feed engine's custom CSS
 | `edge/feed-engine.conf` | nginx include for the feed edge: serves `static/`; answers the mascot artwork (`/packs/assets/elephant_*`, `mascot*`, `friends-*`, mailer logos), the error-page "oops" mascot and the default avatar/header (`/avatars|headers/*/missing.png`) with neutral files; fixes the error-page title/alt; injects `feed.css` + `rewrite.js`. |
 | `edge/production.conf` | The production "engine edge" (nginx between Caddy and the engines; `chat` on :8081, `social` on :8082). Smoke-tested against the harness engines (titles, injection, redirects, avatar). |
 | `edge/identity.conf.template`, `edge/05-agora-edge-net.envsh`, `identity/` | The sign-in edge in the same container (:8083, `id.<domain>`): limits per visitor address in front of Keycloak, and the pages a refused visitor sees. Reasoning in the template; operations in docs/RUNBOOK.md; proof: `scripts/ci_local.sh edge`. |
-| `static/rewrite.js` | Injected script: replaces the engine name with "Agora" in interface text the engines compile into their JavaScript bundles (no setting reaches them): text nodes, `document.title`, `alt`/`title`/`aria-label`/`placeholder`/tooltip attributes, via a `MutationObserver`. **Never touches members' content** (messages, posts, bios, display names, channel/topic names, anything being typed): see the `skip` selectors. Also turns the URL tooltip of links to the engine help center into "Agora help". |
+| `static/rewrite.js` | Injected script: replaces the engine name with "Agora" in interface text the engines compile into their JavaScript bundles (no setting reaches them): text nodes, `document.title`, `alt`/`title`/`aria-label`/`placeholder`/tooltip attributes, via a `MutationObserver`. **Never touches members' content** (messages, posts, bios, display names, channel/topic names, anything being typed): see the `skip` selectors. Also turns the URL tooltip of links to the engine help center into "Agora help", and keeps the conversation a link named through the chat engine's one-time first-visit page (`/accounts/accept_terms/`), which would otherwise land on the Welcome Bot. |
 | `static/chat.css`, `static/feed.css` | Hide engine-branded chrome no setting reaches: chat main/help menu entries to the engine's site, "About Zulip", the server-version line, the conversation/loader logos, the onboarding video; feed mascots and links to the engine's site/apps. |
 | `SOURCE-NOTICE.txt` | AGPL-3.0 s.13 source offer for the feed engine (third-pass N20): names the exact upstream release and lists the files mounted over it. The feed edge serves it with `mastodon/` at `/agora-engine/source/`; the engine's "View source code" link (`SOURCE_BASE_URL`) and the web footer's "Source code" link lead to it via `app.<domain>/licences`. `feed.css` no longer hides the footer paragraph that holds that link. |
 | `static/help.html` | Agora help page shown instead of the engine's help center / API docs. `blank.svg`: empty image. |
@@ -53,12 +53,13 @@ With `0` (default) every chat link opens its own tab and the engine refuses ever
   `color-scheme-automatic` classes on `<html>`, `hide-left-sidebar` / `hide-right-sidebar` on `<body>`, and
   `<meta charset="UTF-8" />` in the head. If one is gone the member sees "Chats could not open here" and the new tab.
 
-Proof: `web/e2e/chat-embed.mock.mjs` (the real `embed.js` against a stand-in chat server).
+Proof: `scripts/live_embed.sh` (the real engine and sign-in server behind the production edge files) and
+`web/e2e/chat-embed.mock.mjs` (the real `embed.js` against a stand-in chat server).
 
 ## How it is wired
 
 - Harness (`infra/live-local/compose.yml`): `zulip-edge` mounts `edge/chat-engine.conf` + `static/` and includes it
-  (`infra/live-local/zulip/nginx.conf`); `mastodon-edge` the same for the feed (`infra/live-local/mastodon/nginx.conf`,
+  (`infra/live-local/zulip/nginx.conf.template`); `mastodon-edge` the same for the feed (`infra/live-local/mastodon/nginx.conf`,
   which now also sends `Accept-Encoding ""`); `zulip` mounts the catalog and e-mail templates and gets
   `SETTING_INSTALLATION_NAME=Agora`, `SETTING_NAVIGATION_TOUR_VIDEO_URL=None`, `WELCOME_EMAIL_SENDER` (via
   `ZULIP_CUSTOM_SETTINGS`) and mailpit as SMTP; `mastodon-web` and `mastodon-sidekiq` mount the locale file and mailer
@@ -67,7 +68,7 @@ Proof: `web/e2e/chat-embed.mock.mjs` (the real `embed.js` against a stand-in cha
 - Production (`infra/docker-compose.yml`, `infra/caddy/Caddyfile`): new `engine-edge` service (nginx,
   `edge/production.conf`); Caddy sends `chat.<domain>` to `engine-edge:8081` and `social.<domain>` (except streaming) to
   `engine-edge:8082`. Zulip gets the same three settings and the catalog mount; Mastodon web + sidekiq get the locale
-  and mailer mounts. The chat e-mail template mount is on: `zulip/emails` and the catalog were regenerated from the pinned 12.6 image (every template parses; `ci_local.sh compose` fails when `zulip/VERSION` and the pinned image differ). Run `mail-check.sh` on the harness after each engine upgrade.
+  and mailer mounts. The chat e-mail template mount is on: `zulip/emails` and the catalog are generated from the pinned image (`zulip/VERSION`; `ci_local.sh compose` fails when the two differ), and the harness mounts the same files, so `mail-check.sh` sends through them. Run `mail-check.sh` on the harness after each engine upgrade.
   Deploy order: `infra/branding/scripts/build-edge.sh`, `docker compose up`, then
   `ZULIP_URL=https://chat.<domain> ZULIP_HOST= ZULIP_EMAIL=<owner> ZULIP_API_KEY=<key> MASTODON_CONTAINER=<project>-mastodon-web-1 infra/engine-brand/apply.sh`.
 - Engine mail (where it goes): in production both engines send **only** through the operator's own SMTP server from

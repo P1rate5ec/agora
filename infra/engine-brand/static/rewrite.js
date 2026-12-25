@@ -109,6 +109,14 @@
       childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS,
     });
   }
+  // A member's first chat visit stops at the engine's one-time "Continue" page. Its form drops the conversation the
+  // member's link named (the part after "#") and the chat then opens on the Welcome Bot. A browser carries that part of
+  // the address over a redirect, so it is put on the form's own address.
+  document.addEventListener("submit", function (e) {
+    var form = e.target;
+    var to = form && form.getAttribute && form.getAttribute("action");
+    if (to === "/accounts/accept_terms/" && /^#narrow\/[^\s"'<>\\]+$/.test(location.hash)) form.setAttribute("action", to + location.hash);
+  }, true);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();

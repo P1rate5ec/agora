@@ -24,14 +24,17 @@ run_timeout() {
     exit($? & 127 ? 128 + ($? & 127) : $? >> 8);' "$@"
 }
 
-# kill_port <port>: stop whatever listens on that local TCP port (macOS fuser knows no ports, Linux may lack lsof).
+# kill_port <port>: stop whatever listens on that local TCP port (macOS fuser knows no ports, Linux may lack lsof) and wait
+# until it is gone: a web server that still holds open connections lingers after TERM, so KILL follows after 5 s.
 kill_port() {
-  local pid
-  if command -v lsof >/dev/null 2>&1; then
-    for pid in $(lsof -ti "tcp:$1" -sTCP:LISTEN 2>/dev/null); do kill "$pid" 2>/dev/null || true; done
-  else
-    fuser -k "$1/tcp" >/dev/null 2>&1 || true
-  fi
+  local pid pids
+  if command -v lsof >/dev/null 2>&1; then pids="$(lsof -ti "tcp:$1" -sTCP:LISTEN 2>/dev/null || true)"
+  else pids="$(fuser "$1/tcp" 2>/dev/null || true)"; fi
+  for pid in $pids; do kill "$pid" 2>/dev/null || true; done
+  for pid in $pids; do
+    for _ in 1 2 3 4 5 6 7 8 9 10; do kill -0 "$pid" 2>/dev/null || break; sleep 0.5; done
+    kill -9 "$pid" 2>/dev/null || true
+  done
 }
 
 # date_at <epoch seconds> <+format>: format a point in time (GNU `date -d @N`, BSD `date -r N`).

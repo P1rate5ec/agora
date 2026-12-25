@@ -175,7 +175,7 @@ try {
 
   // Chat engine: SSO through Keycloak
   await page.goto(`${CHAT}/login/`); await settle(page);
-  await page.locator("form[action='/accounts/login/social/oidc'] button").first().click();
+  await page.locator("form[action^='/accounts/login/social/oidc'] button").first().click();
   await page.waitForURL((u) => u.href.startsWith(KC) || (u.host === "chat.localhost" && !/^\/(login|complete|accounts)\//.test(u.pathname)), { timeout: 30000 });
   await keycloak(page);
   await page.waitForURL((u) => u.host === "chat.localhost" && !/^\/(login|complete)\//.test(u.pathname), { timeout: 30000 });
