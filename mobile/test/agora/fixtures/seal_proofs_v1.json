@@ -1,0 +1,150 @@
+{
+ "blinded": {
+  "format": "agora-seal-proof/v1",
+  "seal_id": "seal_18c1357390f342b3b47f1a117de52d22",
+  "kind": "document",
+  "sha256": "e62dd4c8902105a16671723b0d7b179f3d3ea8d74ca6b89f99a1d5cdc3f72243",
+  "hash_algorithm": "sha256",
+  "sealed_at": "2026-12-25T18:14:57.342673+00:00",
+  "blinding": {
+   "commit_alg": "hmac-sha256-salted/v1",
+   "salt": "5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a"
+  },
+  "proofs": [
+   {
+    "method": "local_chain",
+    "status": "complete",
+    "data": {
+     "seq": 1,
+     "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+     "sha256": "e62dd4c8902105a16671723b0d7b179f3d3ea8d74ca6b89f99a1d5cdc3f72243",
+     "seal_id": "seal_18c1357390f342b3b47f1a117de52d22",
+     "at": "2026-12-25T18:14:57.342673+00:00",
+     "entry_hash": "27b1a5e9d6359a34d25c5021fdd3e042337ca379eadeef9d72b0c728dab0b3ed",
+     "domain": "agora-seal-chain/v1"
+    }
+   }
+  ],
+  "sandbox": false,
+  "signature": {
+   "algorithm": "ed25519",
+   "domain": "agora-seal-signature/v1",
+   "public_key": "c547d34c37a1666d2321bf82edbcc6db6a6eb9eccc6174d8ca93326e87cf18dc",
+   "key_version": "dev-derived",
+   "test_key": true,
+   "signature": "a7a5b62ebbd0e40d3c7b751861df7faa17df64c4409b632684703107ceda73fe12503591fbbe5fed49a41a77c932ea0afddbf062101a116c09bc911535f89906"
+  },
+  "chain": {
+   "entry_seq": 1,
+   "head_seq": 2,
+   "head_hash": "b71c6f77870e9811b95368208bde81ae863e8b0b03d645f99cf11d20cf04edc5",
+   "rule": "entry_hash = sha256('agora-seal-chain/v1|seq|prev_hash|sha256|seal_id|at')"
+  },
+  "how_to_verify": "Open this file on Agora's Seals page (Check a proof) with the original file; everything is computed in the browser. By hand: recompute SHA-256 of the content (for a blinded seal, sha256 = HMAC-SHA256(salt, 'agora-seal/v2|commit|' + SHA-256 bytes)), then entry_hash from the local_chain fields, then the Ed25519 signature over 'agora-seal-signature/v1|entry_hash'. verify.py (standard library only) does all of it; `openssl ts -verify` checks rfc3161 tokens and the `ots` client checks the .ots file in opentimestamps.",
+  "statement": "This proof shows that content with this SHA-256 fingerprint existed no later than the timestamp. It is evidence of existence and timing, not a patent, copyright registration or legal advice."
+ },
+ "plain": {
+  "format": "agora-seal-proof/v1",
+  "seal_id": "seal_dd67ea045449461fa186dcd0b6f8caf7",
+  "kind": "document",
+  "sha256": "a18705787d8716cf0c21de23718aed20ade183d7e0b74c2282c1652278923929",
+  "hash_algorithm": "sha256",
+  "sealed_at": "2026-12-25T18:14:57.367704+00:00",
+  "blinding": {
+   "commit_alg": "sha256",
+   "salt": null
+  },
+  "proofs": [
+   {
+    "method": "local_chain",
+    "status": "complete",
+    "data": {
+     "seq": 2,
+     "prev_hash": "27b1a5e9d6359a34d25c5021fdd3e042337ca379eadeef9d72b0c728dab0b3ed",
+     "sha256": "a18705787d8716cf0c21de23718aed20ade183d7e0b74c2282c1652278923929",
+     "seal_id": "seal_dd67ea045449461fa186dcd0b6f8caf7",
+     "at": "2026-12-25T18:14:57.367704+00:00",
+     "entry_hash": "b71c6f77870e9811b95368208bde81ae863e8b0b03d645f99cf11d20cf04edc5",
+     "domain": "agora-seal-chain/v1"
+    }
+   }
+  ],
+  "sandbox": false,
+  "signature": {
+   "algorithm": "ed25519",
+   "domain": "agora-seal-signature/v1",
+   "public_key": "c547d34c37a1666d2321bf82edbcc6db6a6eb9eccc6174d8ca93326e87cf18dc",
+   "key_version": "dev-derived",
+   "test_key": true,
+   "signature": "c2180ad5fd5df7835531feef4b2cafb761c8914d1ab67331cbea71ff580d7b0c4b012fd299e907eccfe4d3387df9a9a106e5f501066d7e0e6226a91da240fd0e"
+  },
+  "chain": {
+   "entry_seq": 2,
+   "head_seq": 2,
+   "head_hash": "b71c6f77870e9811b95368208bde81ae863e8b0b03d645f99cf11d20cf04edc5",
+   "rule": "entry_hash = sha256('agora-seal-chain/v1|seq|prev_hash|sha256|seal_id|at')"
+  },
+  "how_to_verify": "Open this file on Agora's Seals page (Check a proof) with the original file; everything is computed in the browser. By hand: recompute SHA-256 of the content (for a blinded seal, sha256 = HMAC-SHA256(salt, 'agora-seal/v2|commit|' + SHA-256 bytes)), then entry_hash from the local_chain fields, then the Ed25519 signature over 'agora-seal-signature/v1|entry_hash'. verify.py (standard library only) does all of it; `openssl ts -verify` checks rfc3161 tokens and the `ots` client checks the .ots file in opentimestamps.",
+  "statement": "This proof shows that content with this SHA-256 fingerprint existed no later than the timestamp. It is evidence of existence and timing, not a patent, copyright registration or legal advice."
+ },
+ "keys": {
+  "algorithm": "ed25519",
+  "domain": "agora-seal-signature/v1",
+  "keys": [
+   {
+    "key_version": "dev-derived",
+    "public_key": "c547d34c37a1666d2321bf82edbcc6db6a6eb9eccc6174d8ca93326e87cf18dc",
+    "current": true,
+    "test_key": true
+   }
+  ]
+ },
+ "record": {
+  "format": "agora-ip-record/v1",
+  "proof": {
+   "format": "agora-seal-proof/v1",
+   "seal_id": "seal_c97848bc0c8648c6a5896c02d90de691",
+   "kind": "ip_dataset",
+   "sha256": "a18705787d8716cf0c21de23718aed20ade183d7e0b74c2282c1652278923929",
+   "hash_algorithm": "sha256",
+   "sealed_at": "2026-12-25T18:14:57.412542+00:00",
+   "blinding": {
+    "commit_alg": "sha256",
+    "salt": null
+   },
+   "proofs": [
+    {
+     "method": "local_chain",
+     "status": "complete",
+     "data": {
+      "seq": 3,
+      "prev_hash": "b71c6f77870e9811b95368208bde81ae863e8b0b03d645f99cf11d20cf04edc5",
+      "sha256": "a18705787d8716cf0c21de23718aed20ade183d7e0b74c2282c1652278923929",
+      "seal_id": "seal_c97848bc0c8648c6a5896c02d90de691",
+      "at": "2026-12-25T18:14:57.412542+00:00",
+      "entry_hash": "f296e6bf67e6383352f1e06240ef405045599f649bc22aa52447e061e1bb00ca",
+      "domain": "agora-seal-chain/v1"
+     }
+    }
+   ],
+   "sandbox": false,
+   "signature": {
+    "algorithm": "ed25519",
+    "domain": "agora-seal-signature/v1",
+    "public_key": "c547d34c37a1666d2321bf82edbcc6db6a6eb9eccc6174d8ca93326e87cf18dc",
+    "key_version": "dev-derived",
+    "test_key": true,
+    "signature": "2950f6bfb0d190236c69ac3310fa7264c34f912c11853dc86b5f36f175d0b93b56045938faed84d2605dc70f4c3d91e2f22c4f4f589b887efa60bfa44af80602"
+   },
+   "chain": {
+    "entry_seq": 3,
+    "head_seq": 3,
+    "head_hash": "f296e6bf67e6383352f1e06240ef405045599f649bc22aa52447e061e1bb00ca",
+    "rule": "entry_hash = sha256('agora-seal-chain/v1|seq|prev_hash|sha256|seal_id|at')"
+   },
+   "how_to_verify": "Open this file on Agora's Seals page (Check a proof) with the original file; everything is computed in the browser. By hand: recompute SHA-256 of the content (for a blinded seal, sha256 = HMAC-SHA256(salt, 'agora-seal/v2|commit|' + SHA-256 bytes)), then entry_hash from the local_chain fields, then the Ed25519 signature over 'agora-seal-signature/v1|entry_hash'. verify.py (standard library only) does all of it; `openssl ts -verify` checks rfc3161 tokens and the `ots` client checks the .ots file in opentimestamps.",
+   "statement": "This proof shows that content with this SHA-256 fingerprint existed no later than the timestamp. It is evidence of existence and timing, not a patent, copyright registration or legal advice."
+  },
+  "earlier_proofs": []
+ }
+}

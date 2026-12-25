@@ -30,7 +30,7 @@ abstract final class Feature {
 
   /// Tiles in the Tools screen; the Tools button is hidden when none is enabled.
   static const tools = {overMyShoulder, secondOpinion, missingPiece, coldRead, frontDesk, vault,
-    workspaces, payments, escrow, lookThenPay, ideaMarket};
+    workspaces, payments, escrow, lookThenPay, ideaMarket, 'seal', 'ipregistry', 'cleantitle', 'ledger'};
 }
 
 /// Release-state label for a module's channel (Kimi V1 plan Phase 2 item 10): none for core and ga.

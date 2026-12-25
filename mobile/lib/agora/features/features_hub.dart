@@ -7,6 +7,7 @@ import '../money/ideamarket_screen.dart';
 import '../money/lookthenpay_screen.dart';
 import '../money/wallet_screen.dart';
 import '../screens/requests.dart' show openJitsi;
+import '../ip/ip.dart' show ipTiles;
 import '../screens/profile.dart';
 import '../services.dart';
 import '../widgets/loader.dart';
@@ -60,6 +61,7 @@ class FeaturesHub extends StatelessWidget {
         if (on.isOn(Feature.workspaces))
           const ListTile(leading: AgoraGlyph('place'), title: Text('Workspaces'),
             subtitle: Text('Opened and managed on the Agora website.')),
+        ...ipTiles(context, on),
       ];
       return Scaffold(
         appBar: AppBar(title: const Text('Tools')),

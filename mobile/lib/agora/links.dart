@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'api/agora_models.dart';
 import 'money/money_links.dart';
+import 'ip/ip.dart' show ipLink;
 import 'notifications_merge.dart' show notificationSource;
 import 'push/push.dart' show AgoraTab;
 import 'screens/group_requests.dart';
@@ -38,6 +39,7 @@ AppLink? linkFor(AgoraNotification n) {
       conversationId: conversation, topic: _id(d['topic']), messageId: int.tryParse('${d['message_id']}'));
   }
   if (moneyLink(n) case final AppLink money) return money;
+  if (ipLink(n) case final AppLink link) return link;
   final group = _id(d['group_id']);
   final prefix = n.kind.split('.').first;
   switch (n.kind) {
