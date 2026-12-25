@@ -16,13 +16,22 @@ detail responses carry `matching_enabled`.
 
 **Invariant.** `full_text` is stored encrypted (`agora.core.crypto`) and leaves the module only through
 `service.read_full_text`: the owner, or a builder whose match is `signed` (both `require_human` signatures).
+**Private first.** A new idea has status `private`: only its originator knows it exists (lists, search, ids, the similarity
+hint and invitations all leave it out). Anything that puts words in public (`publish`, `reopen` after a withdrawal, editing
+the title, teaser, fields or note of a public idea) answers 409 with a neutral note about patents (`terms.PUBLIC_WARNING`)
+until the request says `acknowledge_disclosure: true`.
+**No hash to guess on.** The sealed value (`sha256` in responses, "sealed fingerprint" in the agreement) is
+`service.sealed_value(text, secret_code)`, a blinded seal with a random code per idea (`salt_enc`, encrypted at rest). The code is
+returned with the text (`secret_code`) and nowhere else, so a signed builder can check that the text is the one named in the
+agreement, and nobody else can test a guess. Ideas from before the code show no fingerprint to anyone but their originator.
 Teaser cards, match objects, events, notifications, the escrow Deal Card and the prior-art client never carry it.
 AI agents never receive a revealed idea. Each builder read is logged (`ideamarket_reveals`, event `ideamarket.idea_revealed`).
 
 ## Steps
 | Step | Who | What holds |
 |---|---|---|
-| seal | originator | text encrypted at rest, hash sealed; `leak.copied` stops a teaser, title, field or note that repeats the text unless the originator confirms |
+| seal | originator | text encrypted at rest, blinded fingerprint sealed, private; `leak.copied` stops a teaser, title, field or note that repeats the text unless the originator confirms |
+| publish | originator | the public part only, after the note about patents |
 | score | people in one of the idea's fields | not the originator, not a builder on it; scores belong to one `version` of the teaser; the originator reads the notes without names |
 | match | builder offers, or originator invites | `invited -> proposed -> accepted -> signed`; ends as `declined`, `withdrawn` or `expired` (30 days without a move) |
 | terms | either side until both signed | every change writes a new agreement and voids the signatures |
@@ -37,11 +46,12 @@ Terms: `{revenue_share_pct=5 (0..25), years=5 (1..20), cap_minor?, credit=true, 
 ## Routes (`/v1/ideamarket`)
 | Route | Who |
 |---|---|
-| `POST /ideas {title, teaser, full_text, fields[], terms?, confirm_public_overlap?}` | adult; 409 when the public part repeats the sealed text |
+| `POST /ideas {title, teaser, full_text, fields[], terms?, confirm_public_overlap?, publish?, acknowledge_disclosure?}` | adult; private unless `publish`; 409 when the public part repeats the sealed text |
 | `POST /leak-check {public, full_text}` | human: `{copied}`; nothing is stored |
 | `GET /ideas?q=&field=&for_me=&mine=&sort=new\|score&cursor=&limit=` | any: `{items:[card], next_cursor, notice, matching_enabled}` |
 | `GET /ideas/{id}` | any: card + `full_text` (null unless allowed), `my_score`, `can_score`, `score_block` |
-| `PATCH /ideas/{id}`, `POST /ideas/{id}/withdraw`, `/reopen` | originator (public part and terms; the sealed text never changes) |
+| `POST /ideas/{id}/publish {acknowledge_disclosure}` | originator, adult; 409 without the acknowledgement or when already public |
+| `PATCH /ideas/{id}`, `POST /ideas/{id}/withdraw`, `/reopen {acknowledge_disclosure?}` | originator (public part and terms; the sealed text never changes) |
 | `POST /ideas/{id}/prior-art` | originator |
 | `POST\|DELETE /ideas/{id}/scores`; `GET /ideas/{id}/scores`; `GET /scores/mine` | scorer; originator; scorer |
 | `POST /ideas/{id}/report {reason, details?}` | others |
@@ -74,7 +84,7 @@ Published: `ideamarket.idea_sealed {idea_id, owner_id, seal_id}`, `ideamarket.in
 Consumed: `user.deleted` (ideas blanked and withdrawn, scores dropped, open matches ended).
 
 ## Other modules used (lazy, all optional)
-`seal.api.seal_hash` (hash only; falls back to `seal_id = "local-sha256:<prefix>"`), `moderation.api`
+`seal.api.seal_hash` (hash only; falls back to a random `seal_id = "local:..."`), `moderation.api`
 (`check_text`, `is_blocked`, `blocked_ids`), `matching.api.fields_of`, `referee.api.run_check` (answers only
 are stored), `escrow.api.create_deal`, `propose`, `deal_status`, `matching.api.search_people`, `account.api.is_adult`.
 

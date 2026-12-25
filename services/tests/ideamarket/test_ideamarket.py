@@ -33,7 +33,7 @@ class FakeEscrow:
 
 
 def _idea(client, owner, **over):
-    r = client.post(f"{P}/ideas", json={**BODY, **over}, headers=auth(owner))
+    r = client.post(f"{P}/ideas", json={**BODY, "publish": True, "acknowledge_disclosure": True, **over}, headers=auth(owner))
     assert r.status_code == 200, r.text
     return r.json()
 

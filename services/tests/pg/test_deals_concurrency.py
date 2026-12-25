@@ -72,7 +72,8 @@ def no_crash(out):
 
 def an_idea(db, owner):
     idea = ideas.create_idea(db, owner.id, "Quieter fans", "Blades shaped like the feathers of an owl.",
-                             "Serrate the trailing edge at one tenth of the chord.", ["acoustics"], {"amount_minor": 5000})
+                             "Serrate the trailing edge at one tenth of the chord.", ["acoustics"], {"amount_minor": 5000},
+                             publish=True, acknowledged=True)
     db.commit()
     return idea.id
 

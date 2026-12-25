@@ -19,9 +19,12 @@ class Idea(IdMixin, TimestampMixin, Base):
     full_text_enc: Mapped[str] = mapped_column(Text)  # Fernet token, never logged, never in events
     fields: Mapped[list] = mapped_column(JSONType, default=list)
     terms: Mapped[dict] = mapped_column(JSONType, default=dict)
+    # The sealed value: HMAC over the text's SHA-256 with `salt_enc` (the secret code, encrypted at rest). Rows from before
+    # the code (salt_enc NULL) hold the plain SHA-256, which nobody but the owner is shown: a guess could be tested on it.
     sha256: Mapped[str] = mapped_column(String(64))
+    salt_enc: Mapped[str | None] = mapped_column(Text, nullable=True)
     seal_id: Mapped[str] = mapped_column(String(96))
-    status: Mapped[str] = mapped_column(String(16), default="sealed", index=True)  # sealed | matched | withdrawn
+    status: Mapped[str] = mapped_column(String(16), default="private", index=True)  # private | sealed | matched | withdrawn
     prior_art: Mapped[dict | None] = mapped_column(JSONType, nullable=True)  # {novelty, similar, checked_at}
     # goes up when the title, teaser or fields change; scores and the prior-art hint belong to one version
     version: Mapped[int] = mapped_column(Integer, default=1, server_default="1")

@@ -43,7 +43,7 @@ def safe(r):
 
 
 def post(client, owner, **over):
-    return ok(client.post(f"{P}/ideas", json={**BODY, **over}, headers=auth(owner)))
+    return ok(client.post(f"{P}/ideas", json={**BODY, "publish": True, "acknowledge_disclosure": True, **over}, headers=auth(owner)))
 
 
 def interest(client, iid, user, pitch="I run a pilot line"):
@@ -113,7 +113,7 @@ def test_editing_the_teaser_makes_old_scores_history(client, db, people, monkeyp
     assert got[0]["note"] == s["note"] and got[0]["current"] and expert.id not in str(got)
     assert client.get(f"{P}/ideas/{iid}/scores", headers=auth(expert)).status_code == 404
 
-    edited = ok(client.patch(f"{P}/ideas/{iid}", json={"teaser": "A coating that keeps salt away."}, headers=auth(owner)))
+    edited = ok(client.patch(f"{P}/ideas/{iid}", json={"teaser": "A coating that keeps salt away.", "acknowledge_disclosure": True}, headers=auth(owner)))
     assert edited["version"] == 2 and edited["scores"]["count"] == 0 and edited["prior_art"] is None
     assert edited["full_text"] == SECRET and "ideamarket.rescore" in kinds(db, expert)
     mine = ok(client.get(f"{P}/scores/mine", headers=auth(expert)))["items"]
@@ -129,7 +129,7 @@ def test_only_the_owner_edits_and_the_guard_holds(client, people):
     iid = post(client, owner)["id"]
     assert client.patch(f"{P}/ideas/{iid}", json={"title": "Mine now"}, headers=auth(builder)).status_code == 404
     leaky = {"teaser": "coat the reverse osmosis membrane with a doped perovskite layer"}
-    assert client.patch(f"{P}/ideas/{iid}", json=leaky, headers=auth(owner)).status_code == 409
+    assert client.patch(f"{P}/ideas/{iid}", json={**leaky, "acknowledge_disclosure": True}, headers=auth(owner)).status_code == 409
     ok(client.post(f"{P}/ideas/{iid}/withdraw", headers=auth(owner)))
     assert client.patch(f"{P}/ideas/{iid}", json={"title": "New title"}, headers=auth(owner)).status_code == 409
 
@@ -178,7 +178,7 @@ def test_decline_and_step_back(client, db, people):
     assert act(client, mid, "decline", other).status_code == 404
     assert ok(act(client, mid, "decline", owner))["status"] == "declined"
     assert interest(client, iid, builder).status_code == 409  # no nagging about the same wording
-    ok(client.patch(f"{P}/ideas/{iid}", json={"teaser": "A new and clearer teaser."}, headers=auth(owner)))
+    ok(client.patch(f"{P}/ideas/{iid}", json={"teaser": "A new and clearer teaser.", "acknowledge_disclosure": True}, headers=auth(owner)))
     mid2 = ok(interest(client, iid, builder))["id"]
     assert ok(act(client, mid2, "withdraw", builder))["status"] == "withdrawn"
     assert act(client, mid2, "accept", owner).status_code == 409

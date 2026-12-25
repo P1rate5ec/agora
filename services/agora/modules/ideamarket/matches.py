@@ -57,7 +57,7 @@ def _not_blocked(db: Session, m: IdeaMatch) -> None:
 
 
 def _write_agreement(m: IdeaMatch, idea: Idea) -> None:
-    m.agreement = terms.agreement_text(idea.title, idea.sha256, idea.seal_id, m.terms)
+    m.agreement = terms.agreement_text(idea.title, service.public_fingerprint(idea), idea.seal_id, m.terms)
     m.agreement_sha256 = terms.agreement_hash(m.agreement)
     m.owner_signed_at = m.builder_signed_at = None
 
@@ -93,6 +93,8 @@ def suggest_builders(db: Session, idea_id: str, owner_id: str, limit: int = 10) 
 def invite(db: Session, idea_id: str, owner_id: str, builder_id: str) -> IdeaMatch:
     """Ask someone to look at the teaser. They see the terms; nothing of the sealed text. One invitation per person."""
     idea = service.own_idea(db, idea_id, owner_id, lock=True)
+    if idea.status == "private":
+        raise Conflict("publish the idea first: an invitation shows its public part")
     if idea.status != "sealed":
         raise Conflict(f"idea is {idea.status}")
     from agora.modules.account import api as account

@@ -7,6 +7,8 @@ from datetime import datetime
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from agora.core import crypto
+
 from . import matches, service
 from .models import Idea, IdeaMatch, IdeaReveal, IdeaScore
 from .views import card, flag_on
@@ -19,7 +21,7 @@ def is_enabled() -> bool:
 
 def teaser_card(db: Session, idea_id: str) -> dict | None:
     idea = db.get(Idea, idea_id)
-    return card(db, idea) if idea is not None and idea.status != "withdrawn" else None
+    return card(db, idea) if idea is not None and idea.status not in service.HIDDEN else None
 
 
 def scores(db: Session, idea_id: str) -> dict:
@@ -48,7 +50,8 @@ def export_user_data(db: Session, user_id: str) -> dict:
     def at(v: datetime | None) -> str | None:
         return v.isoformat() if v else None
 
-    return {"ideas": [{**card(db, i, user_id), "full_text": service.read_full_text(db, i, user_id)} for i in ideas],
+    return {"ideas": [{**card(db, i, user_id), "full_text": service.read_full_text(db, i, user_id),
+                       "secret_code": crypto.open_secret(i.salt_enc)} for i in ideas],
             "matches": [{"id": m.id, "idea_id": m.idea_id, "status": m.status,
                          "role": "owner" if m.owner_id == user_id else "builder",
                          "pitch": m.pitch if m.builder_id == user_id else None, "terms": m.terms,
@@ -66,6 +69,7 @@ def delete_user_data(db: Session, user_id: str) -> None:
     gone = set()
     for idea in db.scalars(select(Idea).where(Idea.owner_id == user_id)):
         idea.status, idea.teaser, idea.full_text_enc, idea.title = "withdrawn", "[deleted]", "", "[deleted]"
+        idea.salt_enc = None if idea.salt_enc is None else ""  # "" keeps it apart from a plain hash
         idea.fields, idea.prior_art, idea.terms = [], None, {**(idea.terms or {}), "note": ""}
         gone.add(f"agora:idea:{idea.id}")
     if gone:
