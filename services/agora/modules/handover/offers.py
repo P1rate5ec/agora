@@ -70,7 +70,7 @@ def offer_to_finish(db: Session, project_id: str, user_id: str) -> dict:
     """From the board: "I can finish this"."""
     from agora.modules.moderation import api as moderation
 
-    p = db.get(HandoverProject, project_id)
+    p = stalled.locked(db, project_id)
     if p is None or p.status != "open" or not p.on_board or core_groups.is_member(db, p.group_id, user_id):
         raise NotFound("listing not found")
     m = db.execute(select(HandoverMatch).where(
@@ -90,9 +90,10 @@ def _mine(db: Session, match_id: str, user_id: str) -> tuple[HandoverMatch, Hand
     m = db.get(HandoverMatch, match_id)
     if m is None or m.user_id != user_id:
         raise NotFound("offer not found")
-    p = db.get(HandoverProject, m.project_id)
+    p = stalled.locked(db, m.project_id)
     if p is None:
         raise NotFound("offer not found")
+    db.refresh(m)
     return m, p
 
 

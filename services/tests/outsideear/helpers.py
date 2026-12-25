@@ -28,7 +28,7 @@ def _work(db, user, doi, keys=()):
 @pytest.fixture
 def no_delay(monkeypatch):
     """Deliver at once: the random delays have their own tests."""
-    for name in ("OFFER_DELAY", "NUDGE_DELAY", "END_DELAY"):
+    for name in ("OFFER_DELAY", "NUDGE_DELAY", "SHOW_DELAY", "END_DELAY"):
         monkeypatch.setattr(timing, name, (0, 0))
 
 

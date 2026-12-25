@@ -8,6 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import advisers, crypto, lifecycle, service
+from .conversations import started
 from .models import Bar, Conversation, EarMessage, EarRequest, Thanks
 
 
@@ -31,6 +32,8 @@ def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
                                                   | (Conversation.adviser_id == user_id))).scalars().all()
     out_convs = []
     for c in convs:
+        if c.requester_id == user_id and not started(c):
+            continue
         role = "requester" if c.requester_id == user_id else "adviser"
         pid = c.requester_pid if role == "requester" else c.adviser_pid
         msgs = db.execute(select(EarMessage).where(EarMessage.conversation_id == c.id, EarMessage.author_pid == pid)

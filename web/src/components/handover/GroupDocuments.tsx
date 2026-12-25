@@ -39,8 +39,8 @@ function Documents({ groupId }: { groupId: string }) {
   );
 }
 
-export function GroupDocuments() {
-  const [gid, setGid] = useState("");
+export function GroupDocuments({ group = "" }: { group?: string }) {
+  const [gid, setGid] = useState(group);
   return (
     <section className="card stack" aria-label="Group documents">
       <h2>Filed handovers</h2>

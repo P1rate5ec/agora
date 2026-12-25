@@ -42,7 +42,7 @@ def file(db: Session, user_id: str, conv_id: str, reason: str, note: str, includ
     side = other_side(role)
     subject = c.adviser_id if side == "adviser" else c.requester_id
     evidence = _evidence(db, c) if include_messages else None
-    rep = EarReport(conversation_id=c.id, reported_role=side, reported_user_enc=crypto.enc(subject), reason=code,
+    rep = EarReport(conversation_id=c.id, reported_role=side, reported_user_enc=_seal(c.id, subject, user_id), reason=code,
                     note_enc=crypto.enc(note.strip()[:2000]), evidence_enc=evidence)
     try:
         with db.begin_nested():
@@ -56,6 +56,22 @@ def file(db: Session, user_id: str, conv_id: str, reason: str, note: str, includ
     if close_it:
         end(db, c)
     return {"reported": True}
+
+
+def _seal(conversation_id: str, subject: str, reporter: str) -> str:
+    """The reported account, with a fingerprint of the reporter: it names nobody, but `_outsider` recognises them."""
+    return crypto.enc(f"{subject} {crypto.person_tags(conversation_id, reporter)[0]}")
+
+
+def _subject(rep: EarReport) -> str:
+    return crypto.dec(rep.reported_user_enc).partition(" ")[0]
+
+
+def _outsider(rep: EarReport, p: Principal) -> None:
+    """Staff who were part of the conversation cannot use the staff side of its report, whichever side they were on."""
+    subject, _, reporter = crypto.dec(rep.reported_user_enc).partition(" ")
+    if p.user_id == subject or reporter in crypto.person_tags(rep.conversation_id, p.user_id):
+        raise Conflict("another staff member must handle this report")
 
 
 def _evidence(db: Session, c: Conversation) -> str:
@@ -100,6 +116,7 @@ def open_report(db: Session, p: Principal, report_id: str, reason: str, grant_id
     from agora.modules.staffaudit import api as staffaudit
 
     rep = _get(db, report_id)
+    _outsider(rep, p)
     staffaudit.break_glass(db, p, "outsideear.read_report", [], ("outsideear_report", rep.id), reason, grant_id)
     messages: list[dict[str, Any]] = []
     if rep.evidence_enc:
@@ -116,11 +133,10 @@ def resolve(db: Session, p: Principal, report_id: str, action: str) -> dict[str,
     rep = _get(db, report_id)
     if action not in ("dismiss", "remove"):
         raise BadRequest("action must be dismiss or remove")
-    subject = crypto.dec(rep.reported_user_enc)
-    if subject == p.user_id:
-        raise Conflict("another staff member must handle this report")
+    _outsider(rep, p)
+    subject = _subject(rep)
     bar = db.execute(select(Bar).where(Bar.user_id == subject)).scalar_one_or_none()
-    if action == "remove":
+    if action == "remove" and db.get(User, subject) is not None:  # an account deleted since has nothing left here
         if bar is None:
             db.add(Bar(user_id=subject, report_id=rep.id))
             db.flush()
@@ -138,8 +154,9 @@ def reveal(db: Session, p: Principal, report_id: str, reason: str, grant_id: str
     from agora.modules.staffaudit import api as staffaudit
 
     rep = _get(db, report_id)
+    _outsider(rep, p)
     staffaudit.break_glass(db, p, "outsideear.open_identity", [], ("outsideear_report", rep.id), reason, grant_id)
-    subject = crypto.dec(rep.reported_user_enc)
+    subject = _subject(rep)
     staffaudit.record(db, p, "outsideear.open_identity", [subject], ("outsideear_report", rep.id), reason)
     user = db.get(User, subject)
     return {"user_id": subject, "display_name": user.display_name if user else ""}

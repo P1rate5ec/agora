@@ -37,9 +37,9 @@ function Who({ c }: { c: EarConversation }) {
         </p>
       )}
       <p className="small muted">
-        {c.status === "open" ? `Ends ${dayOf(c.ends_on)}. Messages show the day only, and notifications arrive a little late, so neither of you can tell when the other is online.`
-          : "This conversation is over."}{" "}
-        Blocking someone on Agora does nothing here, so that it cannot reveal who anyone is. To stop, end the conversation below.
+        {c.status === "open" ? `Ends ${dayOf(c.ends_on)}. Messages show the day only and take up to 35 minutes to arrive, so neither of you can tell when the other is online.`
+          : "This conversation is over."}
+        {c.status === "open" && " Blocking someone on Agora does nothing here, so that it cannot reveal who anyone is. To stop, end the conversation below."}
       </p>
     </section>
   );
@@ -62,7 +62,7 @@ function Thread({ c, onChange }: { c: EarConversation; onChange: () => void }) {
               </li>
               {c.messages.map((m) => (
                 <li key={m.id} className={`oe-msg${m.author === c.you.pid ? " mine" : ""}`}>
-                  <span className="small muted">{m.author === c.you.pid ? "You" : c.counterpart.pen_name} · {dayOf(m.sent_on)}</span>
+                  <span className="small muted">{m.author === c.you.pid ? "You" : c.counterpart.pen_name} · {dayOf(m.sent_on)}{m.on_its_way && " · on its way"}</span>
                   <p className="oe-text">{m.body}</p>
                 </li>
               ))}

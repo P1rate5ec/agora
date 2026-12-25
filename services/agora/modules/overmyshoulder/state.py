@@ -33,8 +33,11 @@ def aware(dt: datetime | None) -> datetime | None:
     return dt.replace(tzinfo=utcnow().tzinfo)
 
 
-def get_request(db: Session, request_id: str) -> HelpRequest:
-    req = db.get(HelpRequest, request_id)
+def get_request(db: Session, request_id: str, lock: bool = False) -> HelpRequest:
+    """`lock`: for changing one person's part of a value both people write to (consent, camera notice)."""
+    if lock:
+        db.flush()
+    req = db.get(HelpRequest, request_id, with_for_update=lock, populate_existing=lock)
     if req is None:
         raise NotFound("request not found")
     return req

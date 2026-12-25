@@ -34,8 +34,15 @@ def hidden_pair(db: Session, p: HandoverProject, user_id: str) -> bool:
     return bool(_moderation().blocked_ids(db, user_id) & people)
 
 
-def project_for_member(db: Session, project_id: str, user_id: str) -> HandoverProject:
-    p = db.get(HandoverProject, project_id)
+def locked(db: Session, project_id: str) -> HandoverProject | None:
+    """The project, held until this transaction ends. Everything that changes a listing or an offer on it starts here,
+    so two people who act at the same moment take turns and the second sees what the first did."""
+    db.flush()
+    return db.get(HandoverProject, project_id, with_for_update=True, populate_existing=True)
+
+
+def project_for_member(db: Session, project_id: str, user_id: str, lock: bool = False) -> HandoverProject:
+    p = locked(db, project_id) if lock else db.get(HandoverProject, project_id)
     if p is None or not core_groups.is_member(db, p.group_id, user_id):
         raise NotFound("project not found")
     return p
@@ -52,8 +59,9 @@ def _require_manager(db: Session, p: HandoverProject, user_id: str) -> None:
 
 
 def matches_of(db: Session, project_id: str) -> list[HandoverMatch]:
+    db.flush()
     return list(db.execute(select(HandoverMatch).where(HandoverMatch.project_id == project_id)
-                           .order_by(HandoverMatch.created_at)).scalars())
+                           .order_by(HandoverMatch.created_at).execution_options(populate_existing=True)).scalars())
 
 
 def project_out(db: Session, p: HandoverProject, viewer_id: str) -> dict:
@@ -95,7 +103,7 @@ def list_for_group(db: Session, group_id: str, user_id: str) -> list[dict]:
 
 
 def find_matches(db: Session, project_id: str, user_id: str) -> dict:
-    p = project_for_member(db, project_id, user_id)
+    p = project_for_member(db, project_id, user_id, lock=True)
     if p.status != "open":
         raise Conflict("this project is not looking for anyone")
     moderation = _moderation()
@@ -132,14 +140,14 @@ def find_matches(db: Session, project_id: str, user_id: str) -> dict:
 
 
 def _match_in(db: Session, p: HandoverProject, match_id: str) -> HandoverMatch:
-    m = db.get(HandoverMatch, match_id)
+    m = db.get(HandoverMatch, match_id, populate_existing=True)
     if m is None or m.project_id != p.id or (m.status in SHOWN and hidden_pair(db, p, m.user_id)):
         raise NotFound("match not found")
     return m
 
 
 def propose_terms(db: Session, project_id: str, match_id: str, user_id: str, terms: str) -> dict:
-    p = project_for_member(db, project_id, user_id)
+    p = project_for_member(db, project_id, user_id, lock=True)
     _require_manager(db, p, user_id)
     m = _match_in(db, p, match_id)
     if p.status != "open" or m.status not in ("interested", "terms_proposed"):
@@ -157,7 +165,7 @@ def propose_terms(db: Session, project_id: str, match_id: str, user_id: str, ter
 
 
 def decline_match(db: Session, project_id: str, match_id: str, user_id: str) -> dict:
-    p = project_for_member(db, project_id, user_id)
+    p = project_for_member(db, project_id, user_id, lock=True)
     _require_manager(db, p, user_id)
     m = _match_in(db, p, match_id)
     if m.status not in ("interested", "terms_proposed"):
@@ -171,7 +179,7 @@ def decline_match(db: Session, project_id: str, match_id: str, user_id: str) -> 
 
 def close(db: Session, project_id: str, user_id: str) -> dict:
     """Withdraw the listing. Pending offers end; an agreement already made stays on record."""
-    p = project_for_member(db, project_id, user_id)
+    p = project_for_member(db, project_id, user_id, lock=True)
     _require_manager(db, p, user_id)
     if p.status == "closed":
         raise Conflict("already closed")
@@ -189,7 +197,7 @@ def close(db: Session, project_id: str, user_id: str) -> dict:
 
 def reopen(db: Session, project_id: str, user_id: str) -> dict:
     """Look again, for example when an agreement fell through. The earlier agreement stays on record."""
-    p = project_for_member(db, project_id, user_id)
+    p = project_for_member(db, project_id, user_id, lock=True)
     _require_manager(db, p, user_id)
     if p.status == "open":
         raise Conflict("already open")

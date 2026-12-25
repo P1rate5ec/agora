@@ -143,13 +143,13 @@ export function EntryForm({ editing, options, groups, onSaved, onCancel }: {
         {field("label", { label: d.scrambled ? "Name of this entry" : "Name of this entry (optional)", max: 120, example: "Cold water puzzle",
           hint: d.scrambled ? "Agora can read this name. Do not put the finding in it." : "Only shown to you, and to your group if you share it." })}
         {field("free_text", { label: "Private notes (optional)", rows: 3, max: 10000,
-          hint: d.scrambled ? "Goes only into the copy you save. Not sent to Agora." : "Never compared with anyone's." })}
+          hint: d.scrambled ? "Goes only into the copy you save. Not sent to Agora." : "Only you can read these, even when you share the entry with a group. Never compared with anyone's." })}
         {!d.scrambled && groups.length > 0 && (
           <div className="field">
             <label htmlFor="an-group">Share with a group (optional)</label>
             <Select id="an-group" value={d.group_id} onChange={(v) => set("group_id", v)}
               options={[{ value: "", label: "Nobody, only me" }, ...groups.map((g) => ({ value: g.id, label: g.name }))]} />
-            <span className="hint">Everyone in that group can read the whole entry.</span>
+            <span className="hint">Everyone in that group can read the entry, with your name. Your private notes stay with you.</span>
           </div>
         )}
       </section>

@@ -18,7 +18,7 @@ export interface EarOffer { offer_id: string; topics: string; situation: string;
 export type EarRole = "requester" | "adviser";
 export interface EarConversationRow { id: string; role: EarRole; pen_name: string; topics: string; status: "open" | "closed"; ends_on: string; unread: boolean }
 export interface EarFace { pid: string; role: EarRole; pen_name: string; badges: string[]; verified?: boolean; basis?: string }
-export interface EarMessage { id: string; author: string; role: string; body: string; sent_on: string }
+export interface EarMessage { id: string; author: string; role: string; body: string; sent_on: string; /** mine, not yet shown to the other side */ on_its_way?: boolean }
 export type ProfileThanks = "none" | "asked" | "done" | "declined";
 export interface EarConversation {
   id: string; you: EarFace; counterpart: EarFace; topics: string; situation: string; status: "open" | "closed"; ends_on: string;

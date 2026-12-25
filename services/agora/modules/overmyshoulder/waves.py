@@ -12,7 +12,7 @@ from agora.core.notify import notify
 
 from . import dispatch, jitsi
 from .models import HelpRequest, Ping
-from .state import aware, close_pings, event, open_pings, transition
+from .state import aware, close_pings, event, open_pings, ping_of, transition
 
 WAVE_MINUTES = {"high": 2, "normal": 5, "low": 15}
 MAX_WAVES = 4
@@ -61,7 +61,11 @@ def send_wave(db: Session, req: HelpRequest, now: datetime | None = None) -> int
                       {"wave": wave + 1, "next_wave_at": now + timedelta(minutes=WAVE_MINUTES[req.urgency])}):
         return 0
     for c in picks:
-        db.add(Ping(request_id=req.id, helper_id=c["user_id"], wave=req.wave))
+        again = ping_of(db, req, c["user_id"])
+        if again:
+            again.status, again.wave = "pinged", req.wave
+        else:
+            db.add(Ping(request_id=req.id, helper_id=c["user_id"], wave=req.wave))
         notify(db, c["user_id"], "overmyshoulder.ping", f"Bench help needed: {req.instrument}", req.problem,
                {"request_id": req.id, "priority": "high", "urgency": req.urgency})
     db.flush()

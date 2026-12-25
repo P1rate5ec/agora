@@ -34,6 +34,7 @@ ACCOUNT_DAYS = 14  # accounts younger than this are not matched
 OPEN_WINDOW_DAYS = 90
 MAX_NOT_YES = 3  # matches in that window a person has not said yes to; more pause new ones
 MATCH_TTL_DAYS = 60
+VOID = ("void_a", "void_b", "void_ab")  # who left before the introduction
 MESSAGE = "Someone else has logged a similar anomaly."
 NOTE = "We both logged a similar unexplained result in the Anomaly Drawer."
 
@@ -128,7 +129,7 @@ def find_matches(db: Session, now: datetime | None = None) -> int:
     from agora.jobs import commit_point, each_item
 
     now = now or utcnow()
-    for m in db.execute(select(AnomalyMatch).where(AnomalyMatch.status.in_(("pending", "introduced", "void")))).scalars().all():
+    for m in db.execute(select(AnomalyMatch).where(AnomalyMatch.status.in_(("pending", "introduced", *VOID)))).scalars().all():
         with each_item(db, "anomaly match"):
             if _expires(m) <= now:
                 m.status, m.closed_at = "closed", now
@@ -219,9 +220,9 @@ def _open(m: AnomalyMatch, *statuses: str) -> None:
 def consent(db: Session, m: AnomalyMatch, user_id: str, agree: bool) -> None:
     """Step 1. A no can become a yes while the match is open; after the introduction use `end`."""
     first = m.user_a == user_id
-    _open(m, "pending", "void")
-    if m.status == "void" and (m.consent_a if first else m.consent_b) is False:
-        raise LookupError("This match has ended.")  # this side ended it: their entry changed or is gone
+    _open(m, "pending", *VOID)
+    if _left(m, user_id):
+        raise LookupError("This match has ended.")  # their own entry changed or is gone; the other side's never shows
     if first:
         m.consent_a = agree
     else:
@@ -241,10 +242,15 @@ def share_name(db: Session, m: AnomalyMatch, user_id: str, agree: bool) -> None:
     db.flush()
 
 
+def _left(m: AnomalyMatch, user_id: str) -> bool:
+    return m.status in VOID and ("a" if m.user_a == user_id else "b") in m.status.removeprefix("void_")
+
+
 def _leave(m: AnomalyMatch, user_id: str) -> None:
-    """One side is out. Before the introduction the other side is not told (`void`); after it, the match ends."""
-    if m.status in ("pending", "void"):
-        m.status = "void"
+    """One side is out. Before the introduction the other side is not told (`VOID`); after it, the match ends."""
+    if m.status == "pending" or m.status in VOID:
+        sides = {"a" if m.user_a == user_id else "b", *(m.status.removeprefix("void_") if m.status in VOID else "")}
+        m.status = "void_" + "".join(sorted(sides))
         if m.user_a == user_id:
             m.consent_a = False
         else:
@@ -262,8 +268,10 @@ def end(db: Session, m: AnomalyMatch, user_id: str) -> None:
 def leave_all(db: Session, e: AnomalyEntry) -> None:
     """The entry changed, stopped looking for matches or is gone: its matches do not rest on it any more. Two people
     who already shared their names keep that."""
+    db.flush()
     for m in db.execute(select(AnomalyMatch).where(or_(AnomalyMatch.entry_a == e.id, AnomalyMatch.entry_b == e.id),
-                                                   AnomalyMatch.status.in_(("pending", "void", "introduced")))).scalars().all():
+                                                   AnomalyMatch.status.in_(("pending", "introduced", *VOID)))
+                        .with_for_update().execution_options(populate_existing=True)).scalars().all():
         _leave(m, e.creator_id)
     db.flush()
 
@@ -293,7 +301,7 @@ def view(db: Session, m: AnomalyMatch, viewer: str) -> dict[str, Any]:
     mine, theirs = (m.entry_a, m.entry_b) if first else (m.entry_b, m.entry_a)
     my_consent = m.consent_a if first else m.consent_b
     my_entry, other = db.get(AnomalyEntry, mine), _other(m, viewer)
-    status = "pending" if m.status == "void" else m.status
+    status = "closed" if _left(m, viewer) else "pending" if m.status in VOID else m.status
     if status in ("pending", "introduced") and _expires(m) <= utcnow():
         status = "closed"
     if status == "pending" and my_consent is False:

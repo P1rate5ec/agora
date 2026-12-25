@@ -22,7 +22,7 @@ Required: `system` (what was studied), `method`, `quantity` (what was measured),
 `other_names`, `conditions`, `magnitude`, `label`, `free_text` (private notes, never compared), `group_id`.
 Directions: up, down, appeared, missing, flat, shifted, unstable, other.
 
-An entry is read by its author and, if shared, by the members of that group. Entries too general to compare are refused.
+An entry is read by its author and, if shared, by the members of that group (never the private notes). Entries too general to compare are refused.
 
 **Two modes**
 - `server`: the words are stored and compared here.
@@ -86,7 +86,7 @@ names are shown, blocks and bans are checked once more.
 1. Both say yes: each sees the other's pen name, badges and the day their entry was logged.
 2. Both choose "Share my name": each sees the other's name and profile, and a connect request is sent.
 
-A no, a block, a deleted or changed entry looks the same to the other side as no answer yet: the match stays open until it
+Whoever changed or deleted their own entry sees the match as ended. A no, a block, a deleted or changed entry looks the same to the other side as no answer yet: the match stays open until it
 runs out after 60 days. After step 1 either side can end or report the match. Rewriting or deleting an entry, or switching off
 comparing, ends its matches unless names were already shared.
 

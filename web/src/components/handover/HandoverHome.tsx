@@ -13,7 +13,7 @@ export const HANDOVER_TABS = [
   { id: "projects", label: "Projects" }, { id: "offers", label: "Offers" },
 ];
 
-export function HandoverHome({ initial = "mine" }: { initial?: string }) {
+export function HandoverHome({ initial = "mine", group }: { initial?: string; group?: string }) {
   const [tab, setTab] = useState(HANDOVER_TABS.some((t) => t.id === initial) ? initial : "mine");
   return (
     <>
@@ -22,8 +22,8 @@ export function HandoverHome({ initial = "mine" }: { initial?: string }) {
       <Tabs base="handover" label="Unfinished Business" items={HANDOVER_TABS} value={tab} onChange={setTab} />
       <TabPanel base="handover" id={tab}>
         {tab === "mine" && <MyHandovers />}
-        {tab === "documents" && <GroupDocuments />}
-        {tab === "projects" && <Projects />}
+        {tab === "documents" && <GroupDocuments group={group} />}
+        {tab === "projects" && <Projects group={group} />}
         {tab === "offers" && <Offers />}
       </TabPanel>
     </>

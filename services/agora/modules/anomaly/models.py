@@ -57,7 +57,8 @@ class AnomalyMatch(Base, IdMixin, TimestampMixin):
     consent_b: Mapped[bool | None] = mapped_column(nullable=True)
     names_a: Mapped[bool] = mapped_column(default=False, server_default=false())  # step 2: real names
     names_b: Mapped[bool] = mapped_column(default=False, server_default=false())
-    # pending | introduced | connected | void (cannot go on; the sides are not told) | closed
+    # pending | introduced | connected | closed | void_a, void_b, void_ab: that side left before the introduction (the
+    # other side is not told, and still sees it as pending)
     status: Mapped[str] = mapped_column(String(16), default="pending")
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

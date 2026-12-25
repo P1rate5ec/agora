@@ -15,7 +15,7 @@ text from this module goes to a language model.
 2. **Someone asks**: the situation, topics, people to keep out (members picked by name in `named_people`; names,
    emails, ORCID iDs or institution web addresses in `named_parties`). No route returns who they keep out. The adviser
    sees a one-time name ("Blue Cedar 42") that belongs to this conversation only; `use_pen_name=true` shows the asker's
-   Agora pen name instead. Three questions a week, `again` included.
+   Agora pen name instead. Three questions in any seven days, `again` included.
 3. **Matching** (`service.eligible_advisers`): advisers with capacity left, ranked by `matching.api.search_people` and
    topic overlap, minus everyone tied to the requester, to a person they keep out, or to a person they blocked. This is
    the only place where the two people are looked at together: a block made later changes no answer of any route.
@@ -26,10 +26,12 @@ text from this module goes to a language model.
    compare-and-set on the offer and the question, and a unique index on `request_id`); for everyone else the offer is
    then a plain 404. The requester sees `matching`, `matched`, `no_match` (after the ten days) or `closed`, and never how
    many people were asked or passed.
-6. **Conversation**: 30 days, encrypted at rest, own participant ids, dates without a time of day. It is not on the chat
+6. **Conversation**: 30 days, encrypted at rest, own participant ids, dates without a time of day. The asker sees the
+   acceptance, and each side the other's messages, 2 to 35 minutes later (`timing.shown_at`), so reloading the page does
+   not show when the other person is there. Your own message says `on_its_way` until then. It is not on the chat
    servers, where the accounts would see each other.
 7. **It ends** when either side closes it, after 30 days, or with an account. All look the same to the other side: the
-   text is gone from both screens at once. After an account is suspended or paused, the end comes 1 to 24 hours later.
+   text is gone from both screens at once, and the adviser no longer sees the topics. After an account is suspended or paused, the end comes 1 to 24 hours later.
    `close` with `avoid=true` never matches the two again (a keyed fingerprint of the pair, kept a year).
 8. **Thank-you** (requester): a private note. For the adviser's profile, the requester confirms that this shows who they
    are, then the adviser confirms the same, and only then `assists.api.give(..., context_kind="other")` creates a signed
@@ -58,7 +60,8 @@ Anything missing, taken, withdrawn, expired or someone else's answers `404 {"det
 Only the two sides can report. The report names a side ("adviser", "requester"), not an account; the account id, the
 note and any attached messages are encrypted. Staff open a report with a reason (written to the staff log) and read note
 and messages by role. `resolve {action: "remove"}` takes the person out of Outside Ear without showing who it is;
-`dismiss` later undoes that. Only an admin can open the identity, with a reason. The general moderation queue gets a
+`dismiss` later undoes that. Only an admin can open the identity, with a reason. Staff who were
+part of the conversation, on either side, get a 409 on all three (`crypto.person_tags`: a fingerprint, not an id). The general moderation queue gets a
 system report without the reporter or anyone's words; it names the account only when an adviser is reported.
 
 ## Jobs
@@ -101,4 +104,8 @@ after a random delay, and once until the person opens the conversation.
 - **Operators.** Encryption at rest protects a stolen database copy, not text from someone who holds the key and the
   database. It is not end-to-end encryption, and the app says so.
 - **Pen names** are the same across Agora; that is why the asker's is off by default. Advisers show theirs.
+- **Someone with several checked adviser accounts** can see that one is offered a question and another is not, and guess
+  that the asker is tied to, blocked or named the second.
+- **A thank-you note goes with the asker's account**: if they delete it within the week after closing, the adviser sees
+  the note disappear. An adviser's own pen name (or an asker's, if they chose to show it) then reads "Former member".
 - **Emergencies.** Agora cannot step in; the texts point to local emergency services.

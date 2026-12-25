@@ -99,6 +99,13 @@ def dec_json(token: str) -> Any:
     return json.loads(dec(token))
 
 
+def person_tags(conversation_id: str, user_id: str) -> list[str]:
+    """Keyed fingerprints of one person in one conversation, newest key first: enough to recognise them again, and to
+    say "not this staff member", without storing who they are."""
+    who = f"{conversation_id}|{user_id}".encode()
+    return [hmac.new(k, b"outsideear-person:" + who, hashlib.sha256).hexdigest() for k in _keys()]
+
+
 def pair_tags(a: str, b: str) -> list[str]:
     """Keyed fingerprints of an unordered pair of people, newest key first. Stored instead of the two ids."""
     pair = "|".join(sorted((a, b))).encode()

@@ -9,10 +9,11 @@ import json
 import logging
 import re
 import secrets
+from datetime import timedelta
 from typing import Any
 
 from cryptography.fernet import InvalidToken
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -45,6 +46,19 @@ def rate_ok(db: Session, user_id: str, action: str, limit: int, per: int) -> boo
     return mod_api.allow_action(db, user_id, f"outsideear.{action}", limit, per)
 
 
+ASK_LIMIT, ASK_WINDOW = 3, timedelta(days=7)
+
+
+def _count_question(db: Session, user_id: str) -> None:
+    """Three questions a week. Counted from the questions themselves (kept at least a week); the shared rate limiter
+    takes the per-person lock and holds the daily part."""
+    ok = rate_ok(db, user_id, "request", ASK_LIMIT, 86400)
+    week = db.execute(select(func.count()).select_from(EarRequest).where(
+        EarRequest.requester_id == user_id, EarRequest.created_at > utcnow() - ASK_WINDOW)).scalar_one()
+    if not ok or week >= ASK_LIMIT:
+        raise Conflict("you can ask three questions a week; please try again later")
+
+
 def _tokens(s: str) -> set[str]:
     return {t for t in re.findall(r"\w+", (s or "").casefold()) if len(t) > 2 and t not in {"and", "the", "for", "with"}}
 
@@ -62,8 +76,7 @@ def create_request(db: Session, user_id: str, situation: str, topics: str, named
         raise BadRequest("describe the situation (20 to 4000 characters) and the topics")
     check_text(situation)
     check_text(topics)
-    if not rate_ok(db, user_id, "request", 3, 7 * 86400):
-        raise Conflict("you can ask three questions a week; please try again later")
+    _count_question(db, user_id)
     parties = [p.strip()[:200] for p in named_parties if p and p.strip()][:20]
     people = list(dict.fromkeys(p for p in (named_people or []) if p and p != user_id))[:20]
     return _save(db, user_id, topics.strip()[:500], situation, {"text": parties, "people": people}, verified_only, use_pen_name)
@@ -181,19 +194,21 @@ def offer_next(db: Session, req: EarRequest) -> int:
 
 
 # ---------------------------------------------------------------- the requester's side
-def get_own_request(db: Session, user_id: str, request_id: str) -> EarRequest:
-    req = db.get(EarRequest, request_id)
+def get_own_request(db: Session, user_id: str, request_id: str, lock: bool = False) -> EarRequest:
+    req = db.get(EarRequest, request_id, with_for_update=lock, populate_existing=lock)
     if req is None or req.requester_id != user_id:
         raise NotFound(NOT_FOUND)
     return req
 
 
 def request_view(db: Session, req: EarRequest) -> dict[str, Any]:
-    conv = db.execute(select(Conversation.id).where(Conversation.request_id == req.id)).scalar_one_or_none()
+    row = db.execute(select(Conversation).where(Conversation.request_id == req.id)).scalar_one_or_none()
+    # Someone accepted a moment ago: shown with a delay, so that it does not say when they were here.
+    conv = row.id if row is not None and timing.shown_at(row.created_at, row.id) <= utcnow() else None
     searching = req.search_until is not None and timing.aware(req.search_until) > utcnow()
     # Never the named parties, never how many advisers were offered or passed, and while the search runs, not that
     # nobody fits right now either (that would say something about who the advisers are).
-    status = "matching" if req.status == "no_match" and searching else req.status
+    status = "matching" if (req.status == "no_match" and searching) or (req.status == "matched" and conv is None) else req.status
     return {"id": req.id, "topics": req.topics, "situation": crypto.dec_or_note(req.situation_enc), "status": status,
             "conversation_id": conv, "asked_on": timing.day(req.created_at),
             "search_until": timing.day(req.search_until) if status == "matching" else None,
@@ -209,7 +224,7 @@ def my_requests(db: Session, user_id: str) -> list[dict[str, Any]]:
 
 
 def close_request(db: Session, user_id: str, request_id: str) -> None:
-    req = get_own_request(db, user_id, request_id)
+    req = get_own_request(db, user_id, request_id, lock=True)  # an adviser may be accepting it at this moment
     conv = db.execute(select(Conversation).where(Conversation.request_id == req.id)).scalar_one_or_none()
     if conv is not None:
         from .conversations import end
@@ -228,7 +243,7 @@ def end_request(db: Session, req: EarRequest) -> None:
 def ask_again(db: Session, user_id: str, request_id: str) -> EarRequest:
     """Same question, new advisers: whoever saw it before is not asked again."""
     crypto.require_key()
-    old = get_own_request(db, user_id, request_id)
+    old = get_own_request(db, user_id, request_id, lock=True)
     advisers.check_not_barred(db, user_id)
     if not request_view(db, old)["can_ask_again"]:
         raise Conflict("this question is still open")
@@ -236,9 +251,10 @@ def ask_again(db: Session, user_id: str, request_id: str) -> EarRequest:
         situation, named = crypto.dec(old.situation_enc), named_of(old)
     except InvalidToken:
         raise Conflict("this question can no longer be read; please write it again") from None
-    if not rate_ok(db, user_id, "request", 3, 7 * 86400):
-        raise Conflict("you can ask three questions a week; please try again later")
-    for uid in db.execute(select(Offer.adviser_id).where(Offer.request_id == old.id)).scalars().all():
+    _count_question(db, user_id)
+    same = [r.id for r in db.execute(select(EarRequest).where(EarRequest.requester_id == user_id)).scalars()
+            if r.id == old.id or crypto.dec_or_note(r.situation_enc) == situation]
+    for uid in set(db.execute(select(Offer.adviser_id).where(Offer.request_id.in_(same))).scalars()):
         avoid(db, uid, user_id)
     end_request(db, old)
     return _save(db, user_id, old.topics, situation, named, old.verified_only, old.use_pen_name)
