@@ -148,7 +148,7 @@ route group (`AppShell`: auth guard, nav).
 | Settle It | Trust and deals | `/settle-it` | `settleit` | wired (generic screen) |
 | Pro-Am Bridge | Discover | `/pro-am` | `proam` | wired (generic screen) |
 | Over My Shoulder | Research tools | `/over-my-shoulder` | `overmyshoulder` | wired (generic screen: request help, on-call toggle, accept pings, join Jitsi video) |
-| Outside Ear | Discover | `/outside-ear` | `outsideear` | wired (generic screen) |
+| Outside Ear | Discover | `/outside-ear`, `/outside-ear/[id]` | `outsideear` | wired (dedicated pages, components/outsideear) |
 | Two-Way References | Trust and deals | `/references` | `labrefs` | wired (generic screen), behind feature flag |
 | Folklore File | Research tools | `/folklore` | `folklore` | wired (generic screen), behind feature flag |
 | Race Radar | Research tools | `/race-radar` | `raceradar` | wired (generic screen) |

@@ -756,46 +756,6 @@
   ]
  },
  {
-  "section": "outside-ear / Resources",
-  "list": "/outsideear/resources",
-  "titleKeys": [
-   "name",
-   "title"
-  ],
-  "metaKeys": [
-   "region",
-   "url"
-  ]
- },
- {
-  "section": "outside-ear / My requests",
-  "list": "/outsideear/requests",
-  "titleKeys": [
-   "situation"
-  ],
-  "metaKeys": [
-   "status"
-  ],
-  "create": {
-   "method": "POST",
-   "path": "/outsideear/requests",
-   "body": {
-    "situation": "example text for the contract check",
-    "topics": "example text for the contract check"
-   }
-  }
- },
- {
-  "section": "outside-ear / Offers",
-  "list": "/outsideear/offers",
-  "titleKeys": [
-   "situation"
-  ],
-  "metaKeys": [
-   "topics"
-  ]
- },
- {
   "section": "references / Labs",
   "list": "/labrefs/labs",
   "titleKeys": [

@@ -243,8 +243,6 @@ const cases = [
   ["over-my-shoulder: request help (urgency)", ada, { slug: "over-my-shoulder", form: "Request help", values: { instrument: "Confocal microscope", problem: "Laser will not align" } }],
   ["over-my-shoulder: be a helper (PUT)", bea, { slug: "over-my-shoulder", form: "Save helper profile", method: "PUT", values: { skills_text: "Microscopes", instruments: "confocal" } }],
   ["over-my-shoulder: go on call", bea, { slug: "over-my-shoulder", form: "I'm on call", values: { minutes: 30 } }],
-  ["outside-ear: set a pen name (PUT)", ada, { slug: "outside-ear", form: "Set pen name", method: "PUT", values: { pen_name: `Heron ${RUN}` } }],
-  ["outside-ear: ask (topics)", ada, { slug: "outside-ear", form: "Ask for an outside ear", values: { situation: "My supervisor wants authorship on work they did not do.", topics: "authorship" } }],
   ["traveling-analysis: submit a package (code SHA-256, manifest)", ada, { slug: "traveling-analysis", form: "Submit a package", values: { owner_group_id: () => st.beaGroup, title: `Count by site ${RUN}`, data_ref: "soil-2026" }, files: { code_sha256: FILE } }],
   ["house-exam: create exam", ada, { slug: "house-exam", form: "Create exam", values: { group_id: G.ada, title: `Exam ${RUN}` } }],
   ["score: propose a scoring (metrics, sheet)", ada, { slug: "score", form: "Propose a scoring", values: { model_group_id: G.ada, data_group_id: () => st.beaGroup, title: `Score ${RUN}`, metrics: "accuracy" } }],

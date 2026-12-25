@@ -192,24 +192,9 @@ export const WAVE2_FEATURES: Feature[] = [
     ],
   },
   {
-    slug: "outside-ear", label: "Outside Ear", group: "Discover", module: "outsideear",
-    description: "Talk a hard situation through with an experienced adviser outside your institution.",
-    notices: ["Advisers are peers, not lawyers or counsellors. Not legal or medical advice; see the resources list for professional help."],
-    sections: [
-      { title: "Resources", list: "/outsideear/resources", titleKeys: ["name", "title"], metaKeys: ["region", "url"] },
-      { title: "Your pen name", list: "/profile/persona", single: true,
-        create: { label: "Set pen name", method: "PUT", path: "/profile/persona", fields: [
-          { name: "pen_name", label: "Pen name (advisers see this, never your name)", required: true, example: "Quiet Heron" },
-        ] } },
-      {
-        title: "My requests", list: "/outsideear/requests", titleKeys: ["situation"], metaKeys: ["status"],
-        create: { label: "Ask for an outside ear", path: "/outsideear/requests", fields: [
-          { name: "situation", label: "Situation (no names needed)", type: "textarea", required: true, hint: "20 to 4000 characters" },
-          { name: "topics", label: "Topics", required: true },
-        ] },
-      },
-      { title: "Offers", list: "/outsideear/offers", titleKeys: ["situation"], metaKeys: ["topics"] },
-    ],
+    slug: "outside-ear", label: "Outside Ear", group: "Discover", module: "outsideear", custom: true,
+    description: "Talk a hard situation through with a senior researcher outside your own circle, without your name.",
+    sections: [],
   },
   {
     slug: "references", label: "Two-Way References", group: "Trust and deals", module: "labrefs", flagged: true,

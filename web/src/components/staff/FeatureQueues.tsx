@@ -10,6 +10,7 @@ import { EmptyState, ErrorState, Skeleton, TabPanel, Tabs } from "@/components/k
 import { BusinessQueue, DeskQueue, FavorQueue, FolkloreQueue, ProamQueue, SkillQueue, SurveyQueue } from "./queues/CommunityQueues";
 import { BudgetTool, JobQueue, JournalQueue, PaymentQueue, VerdictQueue, WorkspaceQueue } from "./queues/OperationsQueues";
 import { LabQueue } from "./queues/LabQueue";
+import { OutsideEarQueue } from "./queues/OutsideEarQueue";
 import { useStaffRole } from "./staffKit";
 
 interface Queue { module: QueueModule; label: string; admin?: boolean; view: (admin: boolean) => ReactNode }
@@ -20,6 +21,7 @@ const QUEUES: Queue[] = [
   { module: "folklore", label: "Folklore", view: () => <FolkloreQueue /> },
   { module: "favorloops", label: "Favors", view: () => <FavorQueue /> },
   { module: "proam", label: "Requests", view: () => <ProamQueue /> },
+  { module: "outsideear", label: "Outside Ear", view: (a) => <OutsideEarQueue admin={a} /> },
   { module: "payments", label: "Payments", admin: true, view: () => <PaymentQueue /> },
   { module: "workspaces", label: "Servers", admin: true, view: () => <WorkspaceQueue /> },
   { module: "agents", label: "AI limits", admin: true, view: () => <BudgetTool /> },
