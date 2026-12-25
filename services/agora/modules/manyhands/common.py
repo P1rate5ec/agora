@@ -115,4 +115,4 @@ def display_names(db: Session, ids: set[str]) -> dict[str, str]:
 
 def tell(db: Session, user_id: str, kind: str, title: str, s: MHStudy) -> None:
     if user_id and user_id != GONE:
-        notify(db, user_id, f"manyhands.{kind}", title, s.title[:200], {"study_id": s.id})
+        notify(db, user_id, f"manyhands.{kind}", title, s.title[:200], {"study_id": s.id, "link": f"/many-hands/{s.id}"})
