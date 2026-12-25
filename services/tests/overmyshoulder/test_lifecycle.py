@@ -268,3 +268,20 @@ def test_second_opinion_once_and_plain_refusal_when_off(db, make_user, monkeypat
     monkeypatch.setattr(so, "escalate", lambda *a, **k: {"id": "e1"})
     service.to_secondopinion(db, rid, r.id)
     _refused(service.to_secondopinion, db, rid, r.id)
+
+
+def test_a_report_on_a_ping_does_not_show_the_reporter_whom_it_is_about(client, db, make_user):
+    r, (h, _), req = _setup(db, make_user)
+    db.commit()
+    client.post(f"{URL}/requests/{req.id}/report", headers=auth(h), json={"reason": "spam", "details": "junk"})
+    from agora.modules.moderation import api as mod
+
+    seen = client.get("/v1/moderation/reports/mine", headers=auth(h)).text + str(mod.export_user_data(db, h.id))
+    assert r.id not in seen
+
+
+def test_helper_who_accepted_reports_under_their_own_name(client, db, make_user):
+    _r, h, _, req = _matched(db, make_user)
+    db.commit()
+    client.post(f"{URL}/requests/{req.id}/report", headers=auth(h), json={"reason": "spam"})
+    assert len(client.get("/v1/moderation/reports/mine", headers=auth(h)).json()) == 1

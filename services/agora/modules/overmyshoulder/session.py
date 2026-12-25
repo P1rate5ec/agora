@@ -22,7 +22,7 @@ REPORT_LIMIT, REPORT_WINDOW = 10, 3600
 
 def acknowledge_camera(db: Session, request_id: str, user_id: str) -> HelpRequest:
     """Each person says they read what not to show on camera before they can open the call."""
-    req = get_request(db, request_id)
+    req = get_request(db, request_id, lock=True)
     party(req, user_id)
     require_live(req)
     req.camera_ack = {**(req.camera_ack or {}), user_id: True}
@@ -56,7 +56,7 @@ def recording_allowed(req: HelpRequest) -> bool:
 
 
 def set_recording_consent(db: Session, request_id: str, user_id: str, consent: bool) -> HelpRequest:
-    req = get_request(db, request_id)
+    req = get_request(db, request_id, lock=True)
     party(req, user_id)
     require_live(req)
     req.recording_consent = {**(req.recording_consent or {}), user_id: bool(consent)}
@@ -126,7 +126,11 @@ def report(db: Session, request_id: str, reporter_id: str, reason: str, details:
     if not mod.allow_action(db, reporter_id, "overmyshoulder.report", REPORT_LIMIT, REPORT_WINDOW):
         raise Conflict("too many reports; try again later")
     context = f"Over My Shoulder request. Instrument: {req.instrument}. Problem: {req.problem}"
-    mod.report(db, reporter_id, "user", target, reason, f"{details.strip()}\n\n{context}".strip())
+    text = f"{details.strip()}\n\n{context}".strip()
+    if reporter_id in (req.requester_id, req.helper_id):
+        mod.report(db, reporter_id, "user", target, reason, text)
+    else:  # only asked: "my reports" and the export would name the person, so it is filed without the reporter
+        mod.system_report(db, "user", target, reason, f"Reported by a helper who was asked. {text}", target_user_id=target)
 
 
 def fallbacks(db: Session, request_id: str, requester_id: str) -> dict[str, Any]:

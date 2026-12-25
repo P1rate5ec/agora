@@ -53,7 +53,7 @@ also erases the helper profile and the request texts.
 | POST | `/requests/{id}/no-show` | requester: ask others; counts against the helper only if they never opened the call |
 | POST | `/requests/{id}/cancel` | requester |
 | POST | `/requests/{id}/rate` `{stars, note, give_assist}` | each side once, after completion |
-| POST | `/requests/{id}/report` `{reason, details}` | requester, helper or a pinged helper; the server picks the target |
+| POST | `/requests/{id}/report` `{reason, details}` | requester, helper or a pinged helper; the server picks the target. From someone only asked it is filed without the reporter, whose "my reports" would name the person |
 | GET | `/requests/{id}/fallbacks` | requester |
 | POST | `/requests/{id}/fallback/secondopinion` | requester, once, while nobody has picked up |
 
