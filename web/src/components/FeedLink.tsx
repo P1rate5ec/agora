@@ -37,7 +37,7 @@ export function FeedLinkEmpty() {
   const { status, reconnect, err, busy, connect } = useFeedConnect(true);
   if (status.loading) return <Skeleton variant="post" count={2} label="Checking your feed" />;
   return (
-    <EmptyState glyph="voice" title={reconnect ? "Reconnect your feed" : "Connect your feed"}
+    <EmptyState glyph="voice" headingLevel={2} title={reconnect ? "Reconnect your feed" : "Connect your feed"}
       text={reconnect ? "Its sign-in expired or was turned off, so Agora paused it. Your posts, follows and saved posts are all still there."
         : "This is where you post, and where posts from the researchers you follow show up. Connecting takes one step."}
       actions={[{ label: busy ? "Opening…" : reconnect ? "Reconnect your feed" : "Connect your feed", onClick: () => { if (!busy) void connect(); } }]}>

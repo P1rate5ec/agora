@@ -14,14 +14,15 @@ function ActionButton({ a, primary }: { a: StateAction; primary: boolean }) {
 
 /** Designed empty state (redesign 5.1): a faint icon, a short title, one or two lines of guidance and up to two
  * actions (the first is primary). `compact` for inside cards and lists: a left-aligned line with outlined buttons, so a
- * screen shows one centred empty state at most. */
-export function EmptyState({ glyph = "empty", title, text, actions = [], compact = false, children }: {
-  glyph?: GlyphName; title?: ReactNode; text?: ReactNode; actions?: StateAction[]; compact?: boolean; children?: ReactNode;
+ * screen shows one centred empty state at most. `headingLevel` when the title names the section it stands in for. */
+export function EmptyState({ glyph = "empty", title, text, actions = [], compact = false, headingLevel, children }: {
+  glyph?: GlyphName; title?: ReactNode; text?: ReactNode; actions?: StateAction[]; compact?: boolean; headingLevel?: 2 | 3; children?: ReactNode;
 }) {
+  const Title = headingLevel === 2 ? "h2" : headingLevel === 3 ? "h3" : "p";
   return (
     <div className={`kit-empty${compact ? " kit-empty-compact" : ""}`}>
       <Glyph k={glyph} size={compact ? "lg" : "xl"} className="kit-empty-glyph empty-glyph" />
-      {title && <p className="kit-empty-title">{title}</p>}
+      {title && <Title className="kit-empty-title">{title}</Title>}
       {text && <p className="kit-empty-text">{text}</p>}
       {actions.length > 0 && (
         <div className="kit-empty-acts">

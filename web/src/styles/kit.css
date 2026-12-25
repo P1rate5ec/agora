@@ -88,7 +88,7 @@
 .kit-empty { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--space-2);
   padding: var(--space-7) var(--space-4); max-width: 46ch; margin: 0 auto; }
 .kit-empty-glyph { color: var(--glyph-dim); margin-bottom: var(--space-2); }
-.kit-empty-title { margin: 0; font-size: 17px; letter-spacing: -0.02em; color: var(--text); overflow-wrap: anywhere; }
+.kit-empty-title.kit-empty-title { margin: 0; font-size: 17px; line-height: 1.5; font-weight: 400; text-transform: none; letter-spacing: -0.02em; color: var(--text); overflow-wrap: anywhere; }
 .kit-empty-text { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.6; text-wrap: pretty; }
 .kit-empty-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-2); margin-top: var(--space-3); }
 /* Inside a card or a list an empty section is a quiet line that starts where the content would: small icon, words, an
@@ -97,7 +97,7 @@
   max-width: none; margin: 0; padding: var(--space-3) 0; }
 .kit-empty-compact > :not(.kit-empty-glyph) { grid-column: 2; }
 .kit-empty-compact > .kit-empty-glyph { grid-row: 1; align-self: start; margin: 2px 0 0; font-size: 20px; }
-.kit-empty-compact > .kit-empty-title { font-size: 15px; font-weight: 500; letter-spacing: 0; }
+.kit-empty-compact > .kit-empty-title.kit-empty-title { font-size: 15px; font-weight: 500; letter-spacing: 0; }
 .kit-empty-compact > .kit-empty-acts { justify-content: flex-start; }
 .kit-error { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) var(--space-4);
   border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent); border-radius: var(--radius-card);
