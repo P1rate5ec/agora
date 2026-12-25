@@ -146,7 +146,7 @@ def test_blocked_pairs_cannot_see_offer_send_or_message(client, world, db):
 
 def test_a_block_after_sending_does_not_take_away_owed_credit(client, world, db):
     sci, hob, _ = world
-    rid, cid = assigned(client, sci, hob)
+    _, cid = assigned(client, sci, hob)
     sid = send(client, cid, hob)
     mod_service.block(db, hob.id, sci.id)
     db.commit()
@@ -252,7 +252,7 @@ def test_hidden_profile_and_export_delete(client, world, db):
 
 def test_deleting_the_researcher_leaves_no_one_stuck(client, world, db):
     sci, hob, _ = world
-    rid, cid = assigned(client, sci, hob)
+    _, cid = assigned(client, sci, hob)
     send(client, cid, hob)
     events.publish(db, "user.deleted", {"user_id": sci.id})
     db.commit()

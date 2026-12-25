@@ -181,7 +181,7 @@ def test_deadline_expires_the_request_and_open_offers(client, world, db, notices
 
 def test_a_researcher_who_goes_quiet(client, world, db, notices):
     sci, hob, _ = world
-    rid, cid = assigned(client, sci, hob)
+    _, cid = assigned(client, sci, hob)
     sid = send(client, cid, hob)
     _age(db, PASubmission, sid, days=8)
     assert lifecycle.tick(db)["reminded"] == 1
@@ -216,7 +216,7 @@ def test_lists_page_and_filter(client, world):
     a = new_request(client, sci, region="CA", title="Meteor counts", required_equipment=["camera"])
     b = new_request(client, sci, region="US-CA")
     c = new_request(client, sci)
-    ids = lambda q: {r["id"] for r in get(client, f"/requests{q}", hob).json()}  # noqa: E731
+    ids = lambda q: {r["id"] for r in get(client, f"/requests{q}", hob).json()}
     assert ids("?region=CA-ON") == {a, c}
     assert ids("?equipment=camera") == {a}
     assert ids("?q=meteor") == {a}
