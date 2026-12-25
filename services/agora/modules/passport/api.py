@@ -5,7 +5,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 
-from . import allowance, service, signing
+from . import allowance, service, signing, terms
 
 
 def record_test(db: Session, agent_id: str, test_kind: str, name: str, result: str, evidence_ref: str = "", agent_version: str = "") -> str:
@@ -14,9 +14,10 @@ def record_test(db: Session, agent_id: str, test_kind: str, name: str, result: s
 
 
 def authorize_spend(db: Session, agent_id: str, amount_minor: int, purpose: str, counterparty_id: str | None,
-                    approval_id: str | None = None) -> dict[str, Any]:
-    """{"allowed": bool, "reason": str, "needs_human": bool, ...}. Reserves the amount when allowed. No money moves here."""
-    return allowance.authorize_spend(db, agent_id, amount_minor, purpose, counterparty_id, approval_id)
+                    approval_id: str | None = None, currency: str | None = None) -> dict[str, Any]:
+    """{"allowed": bool, "reason": str, "needs_human": bool, ...}. Reserves the amount when allowed. No money moves here.
+    Pass `currency` unless the purpose names it ("escrow:dataset:USD"): without it a mismatch cannot be noticed."""
+    return allowance.authorize_spend(db, agent_id, amount_minor, purpose, counterparty_id, approval_id, currency)
 
 
 def agent_id_for_user(db: Session, user_id: str) -> str | None:
@@ -36,22 +37,20 @@ def get_passport(db: Session, agent_id: str) -> dict[str, Any]:
     return service.build_passport(db, agent_id)
 
 
-def verify_passport(doc: dict[str, Any]) -> bool:
-    return signing.verify(doc)
+def verify_passport(doc: dict[str, Any], db: Session | None = None) -> bool:
+    """With `db`: the full check (signature, dates, withdrawn, agent stopped). Without: the signature only."""
+    return signing.verify(doc) if db is None else bool(service.verify(db, doc)["valid"])
 
 
 def get_terms(db: Session, kind: str, subject_id: str) -> dict[str, Any] | None:
-    """Published standing terms of a user (kind="user") or group (kind="group"), or None."""
-    return service.get_terms(db, kind, subject_id)
+    """Published standing terms of a user, group or agent (`kind`), or None. The caller checks blocks."""
+    return terms.get(db, kind, subject_id)
 
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
-    from sqlalchemy import select
+    return service.export_user_data(db, user_id)
 
-    from .models import Allowance, StandingTerms
 
-    al = db.execute(select(Allowance).where(Allowance.owner_id == user_id)).scalars().all()
-    tm = db.execute(select(StandingTerms).where(StandingTerms.published_by == user_id)).scalars().all()
-    return {"allowances": [{"agent_id": a.agent_id, "per_tx_minor": a.per_tx_minor, "per_day_minor": a.per_day_minor,
-                            "per_month_minor": a.per_month_minor, "purposes": a.purposes, "counterparties": a.counterparties} for a in al],
-            "standing_terms": [{"kind": t.subject_kind, "subject_id": t.subject_id, "offers": t.offers, "enabled": t.enabled} for t in tm]}
+def delete_user_data(db: Session, user_id: str) -> None:
+    """The same erasure `user.deleted` runs."""
+    service.erase_user(db, user_id)
