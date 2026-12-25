@@ -1,33 +1,44 @@
 """Routes: "Get a second opinion" from anywhere, the helper inbox, claim/answer/accept, expert opt-in."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel, Field
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Query
+from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from agora.core.auth import Principal, get_principal, require_human, require_member_human
+from agora.core.auth import Principal, get_principal, require_member_human, require_moderator
 from agora.core.db import get_db
 from agora.core.errors import BadRequest, NotFound
 from agora.core.models import User
 from agora.fieldlimits import ID
 from agora.modules.account.api import require_member
+from agora.modules.moderation import api as moderation
 
-from . import ladder, service, views
+from . import jobs, ladder, payment, service, views
 from .models import AuditEvent, Candidate, Escalation, Expert
 
 router = APIRouter(prefix="/secondopinion", tags=["secondopinion"])
 
+Short = Annotated[str, StringConstraints(max_length=300)]
+Reference = Annotated[str, StringConstraints(max_length=500)]
+Reason = Literal["spam", "harassment", "hate", "sexual", "violence", "self_harm", "impersonation", "scam", "minor",
+                 "other"]
+Limit = Annotated[int, Query(ge=1, le=100)]
+Offset = Annotated[int, Query(ge=0, le=100_000)]
+
 
 class EscalateIn(BaseModel):
     question: str = Field(min_length=1, max_length=8000)
-    context_kind: str = Field(default="other", max_length=64)
+    context_kind: str = Field(default="other", max_length=64, pattern=r"^[a-z_]+$")
     context_id: str | None = Field(default=None, max_length=128)
     group_id: str | None = Field(None, max_length=ID)
-    max_price_minor: int = Field(default=0, ge=0)
+    max_price_minor: int = Field(default=0, ge=0, le=100_000_00)
     deadline_minutes: int | None = Field(default=None, ge=5, le=60 * 24 * 14)
     confidential: bool = True
-    exclude_institutions: list[str] = Field(default_factory=list, max_length=20)
+    exclude_institutions: list[Short] = Field(default_factory=list, max_length=20)
 
 
 class ClaimIn(BaseModel):
@@ -37,7 +48,7 @@ class ClaimIn(BaseModel):
 class AnswerIn(BaseModel):
     text: str = Field(min_length=1, max_length=20000)
     confidence: float | None = Field(default=None, ge=0, le=1)
-    references: list[str] = Field(default_factory=list, max_length=20)
+    references: list[Reference] = Field(default_factory=list, max_length=20)
 
 
 class AcceptIn(BaseModel):
@@ -51,18 +62,19 @@ class HelpfulIn(BaseModel):
 
 
 class ReportIn(BaseModel):
-    reason: str = Field(min_length=1, max_length=200)
-    details: str = Field(default="", max_length=2000)
+    reason: Reason
+    details: str = Field(default="", max_length=1800)
 
 
 class ExpertIn(BaseModel):
-    fields: list[str] = Field(min_length=1, max_length=10)
+    fields: list[Annotated[str, StringConstraints(max_length=100)]] = Field(min_length=1, max_length=10)
     price_minor: int = Field(default=0, ge=0, le=100_000_00)
-    currency: str = Field(default="USD", max_length=8)
+    currency: str = Field(default="USD", pattern=r"^[A-Za-z]{3}$")
     available: bool = True
     availability_note: str = Field(default="", max_length=300)
     institution: str = Field(default="", max_length=300)
     accepts_confidential: bool = True
+    weekly_cap: int = Field(default=3, ge=1, le=20)
 
 
 def _visible(db: Session, escalation_id: str, user_id: str) -> tuple[Escalation, dict]:
@@ -71,6 +83,13 @@ def _visible(db: Session, escalation_id: str, user_id: str) -> tuple[Escalation,
     if esc is None or view is None:
         raise NotFound("escalation not found")
     return esc, view
+
+
+@router.get("/config")
+def config(p: Principal = Depends(get_principal)) -> dict:
+    """What this server offers now, so clients show no control the API would refuse."""
+    return {"paid": payment.paid_enabled(), "review_hours": service.REVIEW_HOURS,
+            "claim_minutes": service.CLAIM_MINUTES}
 
 
 @router.post("/escalations", status_code=201)
@@ -90,89 +109,101 @@ def escalate(body: EscalateIn, p: Principal = Depends(require_member), db: Sessi
 
 
 @router.get("/escalations/mine")
-def mine(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
+def mine(limit: Limit = 50, offset: Offset = 0, p: Principal = Depends(get_principal),
+         db: Session = Depends(get_db)) -> list[dict]:
     col = Escalation.agent_id if p.is_agent else Escalation.requester_id
-    rows = db.execute(select(Escalation).where(col == p.user_id).order_by(Escalation.created_at.desc()).limit(100)).scalars()
+    rows = db.execute(select(Escalation).where(col == p.user_id).order_by(Escalation.created_at.desc(), Escalation.id)
+                      .limit(limit).offset(offset)).scalars()
     return [views.status(db, service.advance(db, e)) for e in rows]
 
 
 @router.get("/inbox")
-def inbox(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> list[dict]:
+def inbox(limit: Limit = 50, offset: Offset = 0, p: Principal = Depends(get_principal),
+          db: Session = Depends(get_db)) -> list[dict]:
     """Questions I was asked to help with (teasers until I claim)."""
-    cands = db.execute(select(Candidate).where(Candidate.user_id == p.user_id).order_by(Candidate.created_at.desc()).limit(100)).scalars().all()
+    cands = db.execute(select(Candidate).where(Candidate.user_id == p.user_id)
+                       .order_by(Candidate.created_at.desc(), Candidate.id).limit(limit).offset(offset)).scalars().all()
+    ids = [c.escalation_id for c in cands]
+    escs = {e.id: e for e in db.execute(select(Escalation).where(Escalation.id.in_(ids))).scalars()} if ids else {}
     out = []
     for c in cands:
-        esc = db.get(Escalation, c.escalation_id)
+        esc = escs.get(c.escalation_id)
         if esc is None:
             continue
-        service.advance(db, esc)
-        out.append(views.responder_view(db, esc) if esc.claimed_by == p.user_id else views.teaser_view(esc, c))
+        esc = service.advance(db, esc)
+        out.append(views.responder_view(db, esc) if esc.claimed_by == p.user_id else views.teaser_view(db, esc, c))
     return out
 
 
 @router.get("/escalations/{escalation_id}")
 def get_one(escalation_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
-    esc = db.get(Escalation, escalation_id)
-    if esc is not None:
-        service.advance(db, esc)
+    esc, _ = _visible(db, escalation_id, p.user_id)
+    service.advance(db, esc)
     return _visible(db, escalation_id, p.user_id)[1]
 
 
 @router.post("/escalations/{escalation_id}/claim")
-def claim(escalation_id: str, body: ClaimIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+def claim(escalation_id: str, body: ClaimIn, p: Principal = Depends(require_member_human),
+          db: Session = Depends(get_db)) -> dict:
     _visible(db, escalation_id, p.user_id)
     esc = service.claim(db, escalation_id, p.user_id, body.agree_confidentiality)
     return views.responder_view(db, esc)
 
 
+@router.post("/escalations/{escalation_id}/release")
+def release(escalation_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    """The claimer gives the question back so someone else can take it."""
+    _visible(db, escalation_id, p.user_id)
+    service.release(db, escalation_id, p.user_id)
+    return {"id": escalation_id, "released": True}
+
+
 @router.post("/escalations/{escalation_id}/decline")
-def decline(escalation_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
+def decline(escalation_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     _visible(db, escalation_id, p.user_id)
     esc = service.decline(db, escalation_id, p.user_id)
     return {"id": esc.id, "declined": True}
 
 
 @router.post("/escalations/{escalation_id}/answer")
-def answer(escalation_id: str, body: AnswerIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+def answer(escalation_id: str, body: AnswerIn, p: Principal = Depends(require_member_human),
+           db: Session = Depends(get_db)) -> dict:
     _visible(db, escalation_id, p.user_id)
     esc = service.answer(db, escalation_id, p.user_id, body.text, body.confidence, body.references)
     return views.responder_view(db, esc)
 
 
 @router.post("/escalations/{escalation_id}/accept")
-def accept(escalation_id: str, body: AcceptIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def accept(escalation_id: str, body: AcceptIn, p: Principal = Depends(require_member_human),
+           db: Session = Depends(get_db)) -> dict:
     esc = service.accept(db, escalation_id, p.user_id, body.accepted, body.reason)
     return views.status(db, esc)
 
 
 @router.post("/escalations/{escalation_id}/helpful")
-def helpful(escalation_id: str, body: HelpfulIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def helpful(escalation_id: str, body: HelpfulIn, p: Principal = Depends(require_member_human),
+            db: Session = Depends(get_db)) -> dict:
     return service.mark_helpful(db, escalation_id, p.user_id, body.helpful, body.note)
 
 
 @router.post("/escalations/{escalation_id}/approve-spend")
-def approve_spend(escalation_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def approve_spend(escalation_id: str, p: Principal = Depends(require_member_human),
+                  db: Session = Depends(get_db)) -> dict:
     """The human owner approves a payment their agent could not authorise from its allowance."""
     return views.status(db, service.approve_spend(db, escalation_id, p.user_id))
 
 
 @router.post("/escalations/{escalation_id}/cancel")
-def cancel(escalation_id: str, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
+def cancel(escalation_id: str, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
     return views.status(db, service.cancel(db, escalation_id, p.user_id))
 
 
 @router.post("/escalations/{escalation_id}/report", status_code=201)
-def report(escalation_id: str, body: ReportIn, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
+def report(escalation_id: str, body: ReportIn, p: Principal = Depends(require_member_human),
+           db: Session = Depends(get_db)) -> dict:
     """Abuse report by anyone who can see the escalation (requester, asked helper, claimer)."""
-    esc, _ = _visible(db, escalation_id, p.user_id)
-    try:
-        from agora.modules.moderation import api as mod
-
-        rid = mod.report(db, p.user_id, "other", f"secondopinion:{esc.id}", body.reason, body.details)
-    except Exception:  # noqa: BLE001
-        rid = None
-    service.audit(db, esc, p.user_id, "reported", {"report_id": rid})
-    return {"report_id": rid}
+    _visible(db, escalation_id, p.user_id)
+    return {"report_id": service.report(db, escalation_id, p.user_id, body.reason, body.details)}
 
 
 @router.get("/escalations/{escalation_id}/audit")
@@ -180,28 +211,51 @@ def audit_trail(escalation_id: str, p: Principal = Depends(get_principal), db: S
     esc, _ = _visible(db, escalation_id, p.user_id)
     if p.user_id not in (esc.requester_id, esc.agent_id, esc.claimed_by):
         raise NotFound("escalation not found")
-    rows = db.execute(select(AuditEvent).where(AuditEvent.escalation_id == esc.id).order_by(AuditEvent.created_at)).scalars()
+    rows = db.execute(select(AuditEvent).where(AuditEvent.escalation_id == esc.id)
+                      .order_by(AuditEvent.created_at, AuditEvent.id).limit(200)).scalars()
+    # a report is private to the person who made it
     return [{"action": r.action, "actor_is_you": r.actor_id == p.user_id, "details": r.details,
-             "at": r.created_at.isoformat()} for r in rows]
+             "at": service.aware(r.created_at).isoformat()} for r in rows
+            if r.action != "reported" or r.actor_id == p.user_id]
 
 
 def _expert_view(db: Session, ex: Expert) -> dict:
     return {"user_id": ex.user_id, "fields": ex.fields, "price_minor": ex.price_minor, "currency": ex.currency,
             "available": ex.available, "availability_note": ex.availability_note, "institution": ex.institution,
-            "accepts_confidential": ex.accepts_confidential, "evidence": ex.evidence, "quality": ladder.quality(ex)}
+            "accepts_confidential": ex.accepts_confidential, "weekly_cap": ex.weekly_cap, "evidence": ex.evidence,
+            "verified": ladder.is_verified_expert(ex), "taken_this_week": ladder.claims_this_week(db, ex.user_id),
+            "quality": ladder.quality(ex)}
+
+
+def _my_expert(db: Session, user_id: str) -> Expert | None:
+    return db.execute(select(Expert).where(Expert.user_id == user_id)).scalar_one_or_none()
 
 
 @router.put("/expert")
-def put_expert(body: ExpertIn, p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> dict:
-    """Opt in (or update) as an outside expert. Evidence is recomputed from your imported works."""
-    ex = db.execute(select(Expert).where(Expert.user_id == p.user_id)).scalar_one_or_none()
+def put_expert(body: ExpertIn, p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> dict:
+    """Opt in (or update) as an outside expert. Evidence is recomputed from your verified works."""
+    if body.price_minor and not payment.paid_enabled():
+        raise BadRequest("paid answers are not available")
+    fields = list(dict.fromkeys(f.strip() for f in body.fields if f.strip()))
+    if not fields:
+        raise BadRequest("name at least one field")
+    ok, reasons = moderation.check_text(" ".join([*fields, body.availability_note, body.institution]))
+    if not ok:
+        raise BadRequest("text not allowed: " + ", ".join(reasons))
+    ex = _my_expert(db, p.user_id)
     if ex is None:
-        ex = Expert(user_id=p.user_id)
-        db.add(ex)
-    fields = [f.strip()[:100] for f in body.fields if f.strip()]
+        try:
+            with db.begin_nested():
+                ex = Expert(user_id=p.user_id)
+                db.add(ex)
+                db.flush()
+        except IntegrityError:  # a double submit: use the row the other one made
+            ex = _my_expert(db, p.user_id)
+            assert ex is not None
     ex.fields, ex.price_minor, ex.currency = fields, body.price_minor, body.currency.upper()
-    ex.available, ex.availability_note = body.available, body.availability_note
-    ex.institution, ex.accepts_confidential = body.institution, body.accepts_confidential
+    ex.available, ex.availability_note = body.available, body.availability_note.strip()
+    ex.institution, ex.accepts_confidential = body.institution.strip(), body.accepts_confidential
+    ex.weekly_cap = body.weekly_cap
     ex.evidence = ladder.compute_evidence(db, p.user_id, fields)
     db.flush()
     return _expert_view(db, ex)
@@ -209,23 +263,29 @@ def put_expert(body: ExpertIn, p: Principal = Depends(require_human), db: Sessio
 
 @router.get("/expert")
 def get_expert(p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
-    ex = db.execute(select(Expert).where(Expert.user_id == p.user_id)).scalar_one_or_none()
+    ex = _my_expert(db, p.user_id)
     if ex is None:
         raise NotFound("not registered as an expert")
     return _expert_view(db, ex)
 
 
 @router.delete("/expert", status_code=204)
-def delete_expert(p: Principal = Depends(require_human), db: Session = Depends(get_db)) -> None:
-    ex = db.execute(select(Expert).where(Expert.user_id == p.user_id)).scalar_one_or_none()
+def delete_expert(p: Principal = Depends(require_member_human), db: Session = Depends(get_db)) -> None:
+    ex = _my_expert(db, p.user_id)
     if ex is not None:
         db.delete(ex)
 
 
 @router.get("/experts/{user_id}")
 def expert_credentials(user_id: str, p: Principal = Depends(get_principal), db: Session = Depends(get_db)) -> dict:
-    """Public credentials of a registered expert (pen name, badges, paper evidence, quality). Blocked -> 404."""
-    ex = db.execute(select(Expert).where(Expert.user_id == user_id)).scalar_one_or_none()
-    if ex is None or user_id in ladder._blocked(db, p.user_id):
+    """Public credentials of an opted-in expert (name, paper evidence, quality). Anyone else -> 404."""
+    ex = _my_expert(db, user_id)
+    if ex is None or not moderation.may_reach(db, p.user_id, user_id):
         raise NotFound("expert not found")
     return ladder.credentials(db, user_id)
+
+
+@router.get("/stats")
+def stats(p: Principal = Depends(require_moderator), db: Session = Depends(get_db)) -> dict:
+    """Counts only: are questions getting answered?"""
+    return jobs.stats(db)

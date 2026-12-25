@@ -1,0 +1,26 @@
+"""secondopinion: weekly cap for experts. datafinder: per-card detail sharing and quiet requests.
+
+Revision ID: c5a9e2d7f104
+Revises: b8c1e5f7a2d4
+"""
+from __future__ import annotations
+
+import sqlalchemy as sa
+from alembic import op
+
+revision = "c5a9e2d7f104"
+down_revision = "b8c1e5f7a2d4"
+branch_labels = None
+depends_on = None
+
+
+def upgrade() -> None:
+    op.add_column("secondopinion_experts", sa.Column("weekly_cap", sa.Integer(), nullable=False, server_default="3"))
+    op.add_column("datafinder_cards", sa.Column("share_conditions", sa.Boolean(), nullable=False, server_default=sa.false()))
+    op.add_column("datafinder_requests", sa.Column("quiet", sa.Boolean(), nullable=False, server_default=sa.false()))
+
+
+def downgrade() -> None:
+    op.drop_column("datafinder_requests", "quiet")
+    op.drop_column("datafinder_cards", "share_conditions")
+    op.drop_column("secondopinion_experts", "weekly_cap")

@@ -19,8 +19,8 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import payment, service, views
-from .models import Answer, AuditEvent, Candidate, Escalation, Expert
+from . import jobs, privacy, service, views
+from .models import Escalation
 
 
 def escalate(db: Session, requester_id: str, question: str, context_kind: str, context_id: str | None,
@@ -29,7 +29,7 @@ def escalate(db: Session, requester_id: str, question: str, context_kind: str, c
     """Open an escalation. requester_id is the HUMAN who answers for it (an agent's owner); agent_id the stuck agent.
 
     Step 1 asks the most relevant members of `group_id` (or all the requester's groups); on time-out step 2 asks
-    verified outside experts. A price above 0 needs AGORA_FLAG_SECONDOPINION_PAID=1 (otherwise only free answers).
+    verified outside experts. A price above 0 needs AGORA_FLAG_SECONDOPINION_PAID=1 and escrow on (otherwise 400).
     Raises HTTPException subclasses (400/403/409) on bad input, rate limit or ownership failure.
     """
     esc = service.escalate(db, requester_id, question, context_kind, context_id, agent_id=agent_id, group_id=group_id,
@@ -84,38 +84,14 @@ def escalations_for_context(db: Session, context_kind: str, context_id: str) -> 
 
 
 def export_user_data(db: Session, user_id: str) -> dict[str, Any]:
-    mine = db.execute(select(Escalation).where(Escalation.requester_id == user_id)).scalars().all()
-    answers = db.execute(select(Answer).where(Answer.responder_id == user_id)).scalars().all()
-    expert = db.execute(select(Expert).where(Expert.user_id == user_id)).scalar_one_or_none()
-    asked = db.execute(select(Candidate).where(Candidate.user_id == user_id)).scalars().all()
-    return {
-        "escalations": [views.status(db, e) for e in mine],
-        "answers_given": [{"escalation_id": a.escalation_id, "text": a.text, "confidence": a.confidence,
-                           "references": a.references, "at": a.created_at.isoformat() if a.created_at else None} for a in answers],
-        "asked_to_help": [{"escalation_id": c.escalation_id, "step": c.step, "status": c.status} for c in asked],
-        "expert_profile": None if expert is None else {
-            "fields": expert.fields, "price_minor": expert.price_minor, "currency": expert.currency,
-            "available": expert.available, "institution": expert.institution, "evidence": expert.evidence},
-    }
+    return privacy.export_user_data(db, user_id)
 
 
 def delete_user_data(db: Session, user_id: str) -> None:
-    """user.deleted: redact their questions and answers (keep audit shape for counterparties), drop expert profile."""
-    for e in db.execute(select(Escalation).where(Escalation.requester_id == user_id)).scalars():
-        e.question, e.teaser, e.decision_reason = "[deleted]", "[deleted]", ""
-        if e.state in ("team", "experts", "claimed"):
-            e.state, e.step_deadline = "cancelled", None
-            payment.release_reservation(db, e, "requester deleted")
-    for a in db.execute(select(Answer).where(Answer.responder_id == user_id)).scalars():
-        a.text, a.references = "[deleted]", []
-    for row in db.execute(select(Expert).where(Expert.user_id == user_id)).scalars():
-        db.delete(row)
-    for c in db.execute(select(Candidate).where(Candidate.user_id == user_id, Candidate.status == "notified")).scalars():
-        c.status = "closed"
-    for ev in db.execute(select(AuditEvent).where(AuditEvent.actor_id == user_id)).scalars():
-        ev.actor_id = None
-    db.flush()
+    """user.deleted: redact their questions and answers, drop their expert profile and asked-to-help rows."""
+    privacy.delete_user_data(db, user_id)
 
 
-# Picked up by agora.worker: time-outs, no-shows and auto-accept.
-PERIODIC_JOBS = [("secondopinion.advance_due", advance_due, 60)]
+# Picked up by agora.worker: time-outs, no-shows and auto-accept; and yesterday's paper evidence.
+PERIODIC_JOBS = [("secondopinion.advance_due", advance_due, 60),
+                 ("secondopinion.refresh_evidence", jobs.refresh_evidence, 3600)]
