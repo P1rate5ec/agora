@@ -201,3 +201,35 @@ def test_seller_cannot_fill_the_disk(client, db, make_user, monkeypatch):
     ok(client.post(f"{L}/purchases/{p2}/file?offset=0", content=b"x", headers=auth(seller)))
     r = client.post(f"{L}/purchases/{p2}/file?offset=1", content=b"x" * 20_100, headers=auth(seller))
     assert r.status_code == 409 and "larger than" in r.json()["detail"]
+
+
+def test_purge_only_removes_what_is_over(client, db, make_user, tmp_path, monkeypatch):
+    """Runs with every feature off: expired unpaid files go, a paid file its buyer has not fetched yet stays."""
+    from agora.core import release
+
+    seller, buyer = make_user(), make_user()
+    asked = ask(client, new_listing(client, seller)["id"], buyer)["id"]
+    ok(client.post(f"{L}/purchases/{asked}/deposit", json={"key_b64": KEY_B64}, headers=auth(seller)))
+    paid = bought(client, db, seller, buyer)
+    service.run_check(db, paid, None)
+    assert service.get_purchase(db, paid).state == "exchanged"
+    db.commit()  # the seller is paid here
+    calls = len(providers.get_card_provider().calls)
+
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "launch")
+    assert not release.is_running("lookthenpay") and not release.is_running("seal")
+    assert api.purge_held(db) == {"purchases": 0, "folders": 0}
+    later = utcnow() + timedelta(days=400)
+    assert api.purge_held(db, now=later)["purchases"] == 1
+    p, q = service.get_purchase(db, asked), service.get_purchase(db, paid)
+    assert p.state == "expired" and p.wiped_at is not None and p.error is None
+    assert q.state == "exchanged" and q.wiped_at is None and held.package_path(q.ground_session_id)
+    q.history = [*q.history, {"step": "downloaded", "at": later.isoformat()}]
+    db.flush()
+    assert api.purge_held(db, now=later)["purchases"] == 1
+    assert q.wiped_at is not None and not held.package_path(q.ground_session_id)
+    assert len(providers.get_card_provider().calls) == calls
+
+    monkeypatch.setenv("AGORA_FEATURES_ENABLED", "all")
+    for x in (asked, paid):
+        assert seal.owner_payload(db, service.get_purchase(db, x).key_seal_id, service.key_owner(p if x == asked else q)) is None

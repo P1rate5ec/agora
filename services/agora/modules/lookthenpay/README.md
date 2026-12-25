@@ -59,7 +59,8 @@ A purchase carries `money` (none, waiting, held, sending, paid_out, refunded, di
 
 ## api.py
 `create_listing(...)`, `purchase_status(db, purchase_id)`, `run_check(db, purchase_id)`, `sweep(db, now=None)`,
-`export_user_data(db, user_id)`, `delete_user_data(db, user_id)`, `PERIODIC_JOBS` (`lookthenpay.sweep`, 15 min).
+`export_user_data(db, user_id)`, `delete_user_data(db, user_id)`, `PERIODIC_JOBS` (`lookthenpay.sweep`, 15 min;
+`lookthenpay.purge_held`, hourly: only removes files and keys whose time is over, touches no money and no other feature).
 
 ## Events
 Publishes `lookthenpay.listed|requested|deposited|exchanged|exchange_failed|refunded|cancelled|expired`. Consumes
