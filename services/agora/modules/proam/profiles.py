@@ -40,6 +40,13 @@ def visible_profile(db: Session, user_id: str, viewer_id: str) -> dict:
     return profile_view(db, prof, mine=mine)
 
 
+def own_note(c: PACredit) -> str:
+    """The note as the helper reads it. Why an Assist was refused is worded for the researcher ("you already...")."""
+    if c.credit_type == "assists" and not c.ledger_logged:
+        return "Your Assist has not been sent yet. The researcher can try again later."
+    return c.note
+
+
 def profile_view(db: Session, prof: PAProfile, mine: bool = True) -> dict:
     """Others see the record of accepted work; notes and unanswered submissions are the owner's own business."""
     d = {"user_id": prof.user_id, "skills": prof.skills, "equipment": prof.equipment, "region": prof.region,
@@ -48,7 +55,7 @@ def profile_view(db: Session, prof: PAProfile, mine: bool = True) -> dict:
     if not mine:
         q = q.where(PACredit.credit_type != "unreviewed")
     d["record"] = [{"title": c.title, "credit_type": c.credit_type, "at": c.created_at.isoformat(),
-                    **({"note": c.note, "ledger_logged": c.ledger_logged} if mine else {})}
+                    **({"note": own_note(c), "ledger_logged": c.ledger_logged} if mine else {})}
                    for c in db.execute(q.order_by(PACredit.created_at.desc()).limit(50)).scalars()]
     if mine:
         d["visible"] = prof.visible

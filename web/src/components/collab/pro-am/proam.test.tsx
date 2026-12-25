@@ -10,7 +10,8 @@ import { chooseOption } from "@/test/select";
 import { axeViolations } from "@/test/axe";
 import { ProAmScreen } from "./ProAmScreen";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/pro-am", useSearchParams: () => new URLSearchParams() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), usePathname: () => "/pro-am", useSearchParams: () => new URLSearchParams(search) }));
+let search = "";
 beforeEach(() => { vi.restoreAllMocks(); setMockMode(true); resetMock(); });
 afterEach(() => setMockMode(null));
 
@@ -130,5 +131,14 @@ describe("Pro-Am: a researcher", () => {
     await vi.waitFor(() => expect(decide).toHaveBeenCalledWith("ps_o1", false, "Add the sensor height"));
     expect(await within(c).findByText("Sent back")).toBeInTheDocument();
     expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe("Pro-Am: from a notification", () => {
+  it("opens the tab the link names", async () => {
+    search = "tab=requests";
+    render(<ProAmScreen />);
+    expect(await screen.findByRole("button", { name: "Post a request" })).toBeInTheDocument();
+    search = "";
   });
 });

@@ -232,3 +232,24 @@ def test_daily_limit_on_requests(client, world):
         new_request(client, sci)
     assert post(client, "/requests", sci, body()).status_code == 429
 
+
+
+def test_each_notification_opens_the_tab_where_that_person_acts(client, world):
+    sci, hob, _ = world
+    links: list[tuple[str, str]] = []
+    bodies: list[str] = []
+
+    def listen(db, payload):
+        links.append((payload["user_id"], payload["data"].get("link", "")))
+        bodies.append(payload["body"])
+
+    events._handlers["notify"].append(listen)
+    try:
+        _, cid = assigned(client, sci, hob)
+        sid = send(client, cid, hob)
+        post(client, f"/submissions/{sid}/decide", sci, {"accept": False, "note": "Try a clear night."})
+    finally:
+        events._handlers["notify"].remove(listen)
+    assert set(links) == {(sci.id, "/pro-am?tab=requests"), (hob.id, "/pro-am?tab=work")}
+    # The reason alone would not say which request it is about.
+    assert bodies[-1].endswith(": Try a clear night.") and bodies[-1] != "Try a clear night."

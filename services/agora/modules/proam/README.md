@@ -57,6 +57,10 @@ Publishes `proam.request_created`, `proam.accepted`, notifications `proam.*`. Co
 links, unaccepted data and credits removed; accepted data stays with the study without a name; their own requests close and
 their text is blanked (title kept for others' records).
 
+Notifications carry `data.link` (`/pro-am?tab=requests` for the researcher, `?tab=work` for the helper). An Assist
+refused by Assists (for example one thank-you per pair a week) is recorded as not sent and can be retried.
+Live walk: `web/e2e/collab/pro-am.live.mjs`.
+
 ## Not here
 No image upload (links only). No dispute path beyond send back / resend / take back. A test payment draft that is no
 longer wanted stays in Escrow as an unsigned draft (escrow has no cancel in its `api.py`).

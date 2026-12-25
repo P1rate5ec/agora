@@ -48,7 +48,7 @@ export interface MyClaim {
   id: string; request_id: string; status: string; title: string; available: boolean; note: string; created_at: string;
   escrow_deal_id: string | null; request_status?: string; requester_id?: string; requester_name?: string;
   deadline?: string | null; credit_type?: string; pay_amount_minor?: number | null; currency?: string;
-  can_submit?: boolean; resubmit_until?: string | null; submission?: Submission;
+  can_submit?: boolean; resubmit_until?: string | null; submission?: Submission; credit_recorded?: boolean;
 }
 export interface Offer {
   id: string; user_id: string | null; display_name: string; status: string; note: string; tier: string | null;

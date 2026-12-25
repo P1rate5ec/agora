@@ -161,7 +161,7 @@ def review(db: Session, rid: str, moderator_id: str, approve: bool, note: str) -
         end_claims(db, r, "declined", "cancelled", "A request you offered to help with was stopped by Agora staff")
     db.flush()
     common.tell(db, r.requester_id, "proam.review", r,
-                "Your request was " + ("approved" if approve else "not approved"), note[:200] or r.title[:200])
+                "Your request was " + ("approved" if approve else "not approved"), common.about(r, note))
     return r
 
 

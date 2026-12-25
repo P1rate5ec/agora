@@ -78,7 +78,7 @@ def decide(db: Session, sid: str, user_id: str, accept: bool, note: str) -> PASu
     db.flush()
     if reachable:
         common.tell(db, s.user_id, "proam.decision", r, "Your submission was " + ("accepted" if accept else "not accepted"),
-                    note[:200], submission_id=s.id)
+                    common.about(r, note), submission_id=s.id)
     return s
 
 

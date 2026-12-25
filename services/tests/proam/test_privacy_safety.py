@@ -231,6 +231,10 @@ def test_refused_assist_is_said_and_retryable(client, world, monkeypatch):
     post(client, f"/submissions/{sid}/decide", sci, {"accept": True})
     note = get(client, f"/requests/{rid}/submissions", sci).json()[0]["credit"]["note"]
     assert "already thanked" in note
+    # Those words are addressed to the researcher; the helper reads something that makes sense to them.
+    record = get(client, "/profile", hob).json()["record"][0]
+    assert "already thanked" not in record["note"] and "not been sent yet" in record["note"]
+    assert get(client, "/claims/mine", hob).json()[0]["credit_recorded"] is False
     monkeypatch.setattr(assists, "give", lambda *a, **kw: {})
     assert post(client, f"/submissions/{sid}/credit", sci).json()["recorded"] is True
 

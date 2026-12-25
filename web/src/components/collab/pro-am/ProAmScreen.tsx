@@ -1,4 +1,5 @@
 "use client";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { PreviewTag } from "@/components/FeatureScreen";
 import { TabPanel, Tabs } from "@/components/kit";
@@ -17,7 +18,14 @@ const TABS = [
 ];
 
 export function ProAmScreen() {
-  const [tab, setTab] = useState("browse");
+  const asked = useSearchParams()?.get("tab") ?? "";  // notifications link straight to the tab that needs you
+  const linked = TABS.some((t) => t.id === asked) ? asked : "";
+  const [tab, setTab] = useState(linked || "browse");
+  const [followed, setFollowed] = useState(linked);
+  if (linked !== followed) {  // another notification opened while this screen is already up
+    setFollowed(linked);
+    if (linked) setTab(linked);
+  }
   // null = no amateur profile yet, which is normal for a researcher.
   const profile = useApi(async () => {
     try {

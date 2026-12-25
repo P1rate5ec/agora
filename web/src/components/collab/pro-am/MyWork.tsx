@@ -58,6 +58,9 @@ function Claim({ c, reload }: { c: MyClaim; reload: () => void }) {
       {s?.review_note && <p className="notice">From the researcher: {s.review_note}</p>}
       {c.resubmit_until && c.status === "assigned" && <p className="small">You can send it again until {formatDay(c.resubmit_until)}.</p>}
       {c.credit_type && <p className="small muted" style={{ margin: 0 }}>Promised: {creditPromise(c)}</p>}
+      {c.status === "accepted" && c.credit_type === "assists" && <p className="small" style={{ margin: 0 }}>{c.credit_recorded
+        ? <><Link href="/assists?tab=received">Accept your Assist</Link> to show it on your profile.</>
+        : "Your Assist has not been sent yet. The researcher can try again later."}</p>}
       {c.escrow_deal_id && <p className="small"><Link href="/escrow">See the test payment draft</Link></p>}
       {c.status === "assigned" && c.credit_type === "paid" && !c.escrow_deal_id && <p className="notice">No test payment draft has been made yet. The researcher can make one.</p>}
       <div className="row">

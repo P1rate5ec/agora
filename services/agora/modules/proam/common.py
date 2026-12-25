@@ -120,6 +120,13 @@ def latest_submissions(db: Session, claim_ids: Iterable[str]) -> dict[str, PASub
     return out
 
 
+def about(r: PARequest, note: str) -> str:
+    """A notification body that says which request it is, then what was said."""
+    return (f"{r.title[:80]}: {note}" if note else r.title)[:200]
+
+
 def tell(db: Session, user_id: str, kind: str, r: PARequest, title: str, body: str = "", **data: str) -> None:
     if user_id != "deleted":
-        notify(db, user_id, kind, title, body or r.title[:200], {"request_id": r.id, **data})
+        # The notification opens the tab where this person has something to see.
+        link = "/pro-am?tab=" + ("requests" if user_id == r.requester_id else "work")
+        notify(db, user_id, kind, title, body or r.title[:200], {"request_id": r.id, "link": link, **data})

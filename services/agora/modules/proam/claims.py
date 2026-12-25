@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from agora.core.errors import BadRequest, Conflict, NotFound
 
 from . import common, profiles, rules
-from .models import PAClaim, PARequest, PASubmission
+from .models import PAClaim, PACredit, PARequest, PASubmission
 
 log = logging.getLogger("agora.proam")
 
@@ -143,12 +143,16 @@ def mine(db: Session, user_id: str, limit: int = 100, offset: int = 0) -> list[d
     ok = common.reachable_from(db, user_id, [r.requester_id for r in reqs.values()])
     who = common.names(db, ok)
     last = common.latest_submissions(db, [c.id for c in claims])
+    recorded = dict(db.execute(select(PACredit.request_id, PACredit.ledger_logged).where(
+        PACredit.user_id == user_id, PACredit.request_id.in_(rids))).all()) if rids else {}
     out = []
     for c in claims:
         r, s = reqs.get(c.request_id), last.get(c.id)
         d: dict = {"id": c.id, "request_id": c.request_id, "status": c.status, "escrow_deal_id": c.escrow_deal_id,
                    "note": c.note, "created_at": c.created_at.isoformat(), "available": False,
                    "title": "Request no longer available"}
+        if c.status == "accepted":
+            d["credit_recorded"] = bool(recorded.get(c.request_id))
         if s:
             d["submission"] = {"id": s.id, "status": s.status, "review_note": s.review_note, "metadata": s.metadata_,
                                "notes": s.notes, "links": s.links, "created_at": s.created_at.isoformat()}
