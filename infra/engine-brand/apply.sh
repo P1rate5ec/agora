@@ -13,7 +13,7 @@ set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"; ROOT="$(cd "$HERE/../.." && pwd)"
 export ZULIP_URL="${ZULIP_URL:-http://localhost:${LIVE_LOCAL_ZULIP_PORT:-58100}}"
 export ZULIP_HOST="${ZULIP_HOST-chat.localhost}"
-ZC="${ZULIP_CONTAINER:-agora-live-local-zulip-1}"; MC="${MASTODON_CONTAINER:-agora-live-local-mastodon-web-1}"
+ZC="${ZULIP_CONTAINER:-${COMPOSE_PROJECT_NAME:-agora-live-local}-zulip-1}"; MC="${MASTODON_CONTAINER:-${COMPOSE_PROJECT_NAME:-agora-live-local}-mastodon-web-1}"
 rc=0
 
 if [ -z "${ZULIP_API_KEY:-}" ]; then  # harness only: the bootstrap owner's key, read with the management shell

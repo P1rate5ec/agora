@@ -256,9 +256,9 @@ services:
     volumes:
       - ./zulip:/harness:ro
       # Agora engine-brand overrides (infra/engine-brand/build-overrides.sh, generated from the pinned image): an English
-      # catalog naming Agora (server pages, Welcome Bot, e-mails). The e-mail templates are not mounted here; the
-      # deployment (infra/docker-compose.yml) mounts them.
+      # catalog naming Agora (server pages, Welcome Bot, e-mails) and the e-mail templates, as in infra/docker-compose.yml.
       - ../engine-brand/zulip/locale/en:/home/zulip/deployments/current/locale/en:ro
+      - ../engine-brand/zulip/emails:/home/zulip/deployments/current/templates/zerver/emails:ro
     depends_on: [zulip-db, zulip-rabbitmq, zulip-redis, zulip-memcached, mailpit]
 
   zulip-edge:
