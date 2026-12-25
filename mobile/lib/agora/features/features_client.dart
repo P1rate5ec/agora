@@ -1,10 +1,16 @@
-/// Typed clients for the phone-first locked features, matched to
-/// `services/agora/modules/{overmyshoulder,secondopinion,missingpiece,matching,assists,frontdesk,coldread,vault}/router.py`
-/// as read on 2026-12-05. Workspaces and payments are view-only on mobile
-/// (purchases happen on the web by design), so no payment calls live here.
+/// Typed clients for the tools that are switched on in waves. The larger tools have their own client file
+/// (`*_api.dart`), reached from here; the small ones are matched to
+/// `services/agora/modules/{overmyshoulder,matching,assists,vault}/router.py` as read on 2026-12-05.
+/// Workspaces and payments are view-only on mobile (purchases happen on the web by design), so no payment calls live here.
 library;
 
 import '../api/json_http.dart';
+import 'cold_read_api.dart';
+import 'data_finder_api.dart';
+import 'front_desk_api.dart';
+import 'missing_piece_api.dart';
+import 'paper_rooms_api.dart';
+import 'second_opinion_api.dart';
 
 // ---------------------------------------------------------------- models
 
@@ -44,24 +50,6 @@ class VideoSession {
   final bool recordingAllowed;
 }
 
-/// Missing Piece inbox row (`missingpiece/service.py inbox`).
-class MissingPiecePing {
-  const MissingPiecePing({required this.requestId, required this.title, this.description = '',
-    this.skills = const [], this.why = '', this.myStatus = ''});
-
-  factory MissingPiecePing.fromJson(Json j) => MissingPiecePing(
-    requestId: str(j['id']), title: str(j['title']), description: str(j['description']),
-    skills: strList(j['skills']), why: j['why'] is String ? j['why'] as String : '',
-    myStatus: str(j['my_status']));
-
-  final String requestId;
-  final String title;
-  final String description;
-  final List<String> skills;
-  final String why;
-  final String myStatus;
-}
-
 /// `GET /matching/collision/current`.
 class Collision {
   const Collision({required this.optedIn, this.userId, this.displayName, this.bridge, this.week});
@@ -92,66 +80,6 @@ class AssistSummary {
 
   final int count;
   final Map<String, int> byKind;
-}
-
-/// Front Desk question as staff see it (`frontdesk/queue.py staff_question_view`).
-class DeskQuestion {
-  const DeskQuestion({required this.id, required this.text, this.status = '', this.answer});
-
-  factory DeskQuestion.fromJson(Json j) => DeskQuestion(id: str(j['id']), text: str(j['text']),
-    status: str(j['status']), answer: strOrNull(j['answer']));
-
-  final String id;
-  final String text;
-  final String status;
-  final String? answer;
-
-  /// Questions waiting for the author (queue.author_answer accepts these).
-  bool get waitingForAuthor => status == 'escalated' || status == 'dismissed';
-}
-
-class Desk {
-  const Desk({required this.id, this.title = '', this.waiting = 0});
-
-  factory Desk.fromJson(Json j) => Desk(id: str(j['id']),
-    title: str(j['title'] ?? j['name'] ?? j['slug']), waiting: integer(j['waiting']));
-
-  final String id;
-  final String title;
-  final int waiting;
-}
-
-/// Cold Read opened for reading (`coldread/service.py open_read`).
-class ColdReadOpen {
-  const ColdReadOpen({required this.assignmentId, this.title = '', this.text = '',
-    this.windowSeconds = 60, this.notice = ''});
-
-  factory ColdReadOpen.fromJson(Json j) => ColdReadOpen(assignmentId: str(j['assignment_id']),
-    title: str(j['title']), text: str(j['text']),
-    windowSeconds: j['window_seconds'] == null ? 60 : integer(j['window_seconds']),
-    notice: str(j['notice']));
-
-  final String assignmentId;
-  final String title;
-  final String text;
-  final int windowSeconds;
-  final String notice;
-}
-
-/// Second Opinion inbox row (teaser until claimed).
-class SecondOpinionItem {
-  const SecondOpinionItem({required this.id, this.state = '', this.teaser = '', this.question,
-    this.confidential = true});
-
-  factory SecondOpinionItem.fromJson(Json j) => SecondOpinionItem(id: str(j['id']),
-    state: str(j['state']), teaser: str(j['teaser']), question: strOrNull(j['question']),
-    confidential: j['confidential'] != false);
-
-  final String id;
-  final String state;
-  final String teaser;
-  final String? question;
-  final bool confidential;
 }
 
 /// Vault entry without content (`vault/service.py entry_dict`).
@@ -187,6 +115,13 @@ class FeaturesClient {
   final JsonHttp http;
   static const _v = '/v1';
 
+  late final missingPiece = MissingPieceApi(http);
+  late final secondOpinion = SecondOpinionApi(http);
+  late final frontDesk = FrontDeskApi(http);
+  late final coldRead = ColdReadApi(http);
+  late final paperRooms = PaperRoomsApi(http);
+  late final dataFinder = DataFinderApi(http);
+
   // Which features are on (GET /v1/features) lives in launch_features.dart (LaunchFeatures), the one client.
 
   // Over My Shoulder
@@ -213,25 +148,6 @@ class FeaturesClient {
   Future<VideoSession> helpSession(String id) async =>
     VideoSession.fromJson(obj(await http.get('$_v/overmyshoulder/requests/$id/session')));
 
-  // Second Opinion
-  Future<String> askSecondOpinion(String question, {String contextKind = 'other',
-      String? contextId, String? groupId}) async =>
-    str(obj(await http.post('$_v/secondopinion/escalations', body: {
-      'question': question, 'context_kind': contextKind,
-      'context_id': ?contextId, 'group_id': ?groupId}))['id']);
-
-  Future<List<SecondOpinionItem>> secondOpinionInbox() async =>
-    [for (final r in objList(await http.get('$_v/secondopinion/inbox'))) SecondOpinionItem.fromJson(r)];
-
-  // Missing Piece
-  Future<List<MissingPiecePing>> missingPieceInbox() async =>
-    [for (final r in objList(await http.get('$_v/missingpiece/inbox'))) MissingPiecePing.fromJson(r)];
-
-  /// [response] is `help` or `decline`.
-  Future<String> respondMissingPiece(String requestId, String response, {String note = ''}) async =>
-    str(obj(await http.post('$_v/missingpiece/requests/$requestId/respond',
-      body: {'response': response, 'note': note}))['status']);
-
   // Collision of the Week
   Future<Collision> collision() async =>
     Collision.fromJson(obj(await http.get('$_v/matching/collision/current')));
@@ -242,31 +158,6 @@ class FeaturesClient {
   // Assists
   Future<AssistSummary> assistsFor(String userId) async =>
     AssistSummary.fromJson(obj(await http.get('$_v/assists/user/${Uri.encodeComponent(userId)}')));
-
-  // Front Desk (author answers from the phone)
-  Future<List<Desk>> myDesks() async =>
-    [for (final d in objList(await http.get('$_v/frontdesk/desks/mine'))) Desk.fromJson(d)];
-
-  Future<List<DeskQuestion>> deskQuestions(String deskId, {String? status}) async =>
-    [for (final q in objList(await http.get('$_v/frontdesk/desks/$deskId/questions',
-      query: {'status': status}))) DeskQuestion.fromJson(q)];
-
-  Future<void> answerDeskQuestion(String deskId, String qid, String text,
-      {bool saveAsNote = false, bool publish = false}) =>
-    http.post('$_v/frontdesk/desks/$deskId/questions/$qid/answer',
-      body: {'text': text, 'save_as_note': saveAsNote, 'publish': publish});
-
-  // Cold Read
-  Future<List<Json>> coldReadInvitations() async => objList(await http.get('$_v/coldread/invitations'));
-
-  Future<ColdReadOpen> openColdRead(String assignmentId) async =>
-    ColdReadOpen.fromJson(obj(await http.post('$_v/coldread/reads/$assignmentId/open',
-      body: {'ack_confidentiality': true})));
-
-  Future<void> answerColdRead(String assignmentId, {required String about,
-      required String found, required String matters, required String confused}) =>
-    http.post('$_v/coldread/reads/$assignmentId/answer',
-      body: {'about': about, 'found': found, 'matters': matters, 'confused': confused});
 
   // Idea Vault (ciphertext only; see vault/vault_crypto.dart)
   /// `PUT /vault/keys/me`. Replacing an existing key needs [expectedFingerprint]

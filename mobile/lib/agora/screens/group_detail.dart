@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/agora_models.dart';
 import '../api/mvp_models.dart';
-import '../features/features_hub.dart' show askSecondOpinion;
+import '../features/second_opinion.dart' show askSecondOpinion;
 import '../features/launch_features.dart';
 import '../services.dart';
 import '../widgets/agora_glyph.dart';

@@ -6,7 +6,27 @@ import 'package:zulip/agora/api/matching.dart';
 import 'package:zulip/agora/api/mvp_models.dart' show NotificationPrefs;
 import 'package:zulip/agora/api/questions.dart';
 import 'package:zulip/agora/auth/sign_in_screen.dart';
+import 'package:zulip/agora/features/cold_read.dart';
+import 'package:zulip/agora/features/cold_read_api.dart';
+import 'package:zulip/agora/features/cold_read_mine.dart';
+import 'package:zulip/agora/features/cold_read_reader.dart';
+import 'package:zulip/agora/features/data_finder.dart';
 import 'package:zulip/agora/features/features_hub.dart';
+import 'package:zulip/agora/features/front_desk.dart';
+import 'package:zulip/agora/features/front_desk_api.dart';
+import 'package:zulip/agora/features/front_desk_question.dart';
+import 'package:zulip/agora/features/missing_piece.dart';
+import 'package:zulip/agora/features/missing_piece_api.dart';
+import 'package:zulip/agora/features/missing_piece_post.dart';
+import 'package:zulip/agora/features/missing_piece_request.dart';
+import 'package:zulip/agora/features/paper_clubs.dart';
+import 'package:zulip/agora/features/paper_room.dart';
+import 'package:zulip/agora/features/paper_rooms.dart';
+import 'package:zulip/agora/features/paper_rooms_api.dart';
+import 'package:zulip/agora/features/second_opinion.dart';
+import 'package:zulip/agora/features/second_opinion_api.dart';
+import 'package:zulip/agora/features/second_opinion_detail.dart';
+import 'package:zulip/agora/features/second_opinion_expert.dart';
 import 'package:zulip/agora/features/vault_screen.dart';
 import 'package:zulip/agora/screens/about.dart';
 import 'package:zulip/agora/screens/account_paused.dart';
@@ -51,6 +71,7 @@ import 'package:zulip/agora/theme.dart';
 import 'package:zulip/agora/widgets/post_list.dart';
 
 import 'everything.dart';
+import 'everything_tools.dart';
 import 'fake_http.dart';
 import 'screen_helpers.dart';
 
@@ -131,10 +152,49 @@ final Map<String, Widget Function()> _screens = {
   'about': () => const AboutAgoraScreen(),
   'tools': () => const FeaturesHub(),
   'over my shoulder': () => const OverMyShoulderScreen(),
-  'second opinion': () => const SecondOpinionScreen(),
-  'missing piece': () => const MissingPieceInboxScreen(),
-  'cold read': () => const ColdReadInvitationsScreen(),
+  for (final (i, name) in const ['mine', 'for me', 'expert'].indexed)
+    'second opinion, $name': () => SecondOpinionScreen(initialTab: i),
+  'ask for an opinion': () => const AskOpinionScreen(),
+  'an answered opinion': () => const OpinionScreen(opinionId: 'o1'),
+  'an opinion to take': () => const OpinionScreen(opinionId: 'o2'),
+  'an opinion taken': () => const OpinionScreen(opinionId: 'o3'),
+  'an opinion nobody took': () => const OpinionScreen(opinionId: 'o4'),
+  'answer an opinion': () => AnswerOpinionScreen(opinion: Opinion.fromJson(opinionJson('o3', 'helper', 'claimed', []))),
+  'expert form': () => ExpertFormScreen(expert: ExpertProfile.fromJson(expertJson)),
+  for (final (i, name) in const ['inbox', 'mine', 'board', 'teams', 'settings'].indexed)
+    'missing piece, $name': () => MissingPieceScreen(initialTab: i),
+  'post a missing piece': () => const PostPieceScreen(),
+  'a request to answer': () => const PieceRequestScreen(requestId: 'm1'),
+  'a request offered on': () => const PieceRequestScreen(requestId: 'm2'),
+  'my request': () => const PieceRequestScreen(requestId: 'm3'),
+  'close a request': () => ClosePieceScreen(request: PieceRequest.fromJson(myPieceJson('m3')),
+    helpers: [for (final h in helpersJson) PieceHelper.fromJson(h)]),
+  'cold read': () => const ColdReadScreen(),
+  'cold read, mine': () => const ColdReadScreen(initialTab: 1),
+  'cold read, reading': () => ColdReadReader(read: ColdReadOpen.fromJson(readJson('a2'))),
+  'cold read, questions': () => ColdReadReader(read: ColdReadOpen.fromJson(readJson('a2', left: 0))),
+  'hand in an abstract': () => const SubmitAbstractScreen(),
+  'my abstract': () => const SubmissionScreen(submissionId: 'cs1'),
   'front desk': () => const FrontDeskScreen(),
+  'front desk, asked': () => const FrontDeskScreen(initialTab: FrontDeskScreen.askedTab),
+  'open a desk': () => const OpenDeskScreen(),
+  'a desk': () => const DeskScreen(deskId: 'd1'),
+  'a desk, its settings': () => const DeskScreen(deskId: 'd1', initialTab: 1),
+  'a desk question': () => const DeskQuestionScreen(deskId: 'd1', questionId: 'fq1'),
+  'answer at a desk': () => AnswerDeskScreen(desk: Desk.fromJson(deskJson('d1')),
+    question: DeskQuestion.fromJson(deskQuestionJson('fq1', 'escalated'))),
+  'keep a note': () => KeepNoteScreen(desk: Desk.fromJson(deskJson('d1')),
+    question: DeskQuestion.fromJson(deskQuestionJson('fq3', 'resolved'))),
+  for (final (i, name) in const ['mine', 'open', 'clubs'].indexed)
+    'paper rooms, $name': () => PaperRoomsScreen(initialTab: i),
+  'open a paper room': () => const OpenRoomScreen(),
+  'a paper room': () => const PaperRoomScreen(roomId: 'pr1'),
+  'a paper room, outside': () => const PaperRoomScreen(roomId: 'pr2'),
+  'a journal club': () => const ClubScreen(clubId: 'pc1'),
+  'suggest a paper': () => const SuggestPaperScreen(clubId: 'pc1'),
+  'set a meeting': () => MeetingFormScreen(club: PaperClub.fromJson(clubJson())),
+  for (final (i, name) in const ['search', 'mine', 'groups'].indexed)
+    'data finder, $name': () => DataFinderScreen(initialTab: i),
   'vault': () => const VaultScreen(),
 };
 
