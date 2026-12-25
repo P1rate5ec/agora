@@ -110,32 +110,6 @@ export const MORE: Record<string, Extension> = {
       act("Let pilots be offered to my group", "Save", "/pilotmatch/groups/{group_id}/optin", [{ ...myGroup("group_id", "Group"), required: true, inPath: true }, check("enabled", "Offer us pilots"), num("monthly_cap", "At most per month", { initial: "2" })], { method: "PUT" }),
     ],
   },
-  "pro-am": {
-    patch: {
-      "Open requests": {
-        actions: [button("Take this on", "/proam/requests/{id}/claim", { prompt: { key: "note", label: "A line about how you can help" } })],
-        detail: [view("Request", "/proam/requests/{pid}")],
-      },
-      "My requests": {
-        detail: [
-          view("People who fit", "/proam/requests/{pid}/matches"),
-          list("Offers to help", "/proam/requests/{pid}/claims", { titleKeys: ["claimant_name", "user_id", "id"], metaKeys: ["status", "note"], actions: [
-            button("Accept", "/proam/claims/{id}/decide", { body: { accept: true } }), button("Decline", "/proam/claims/{id}/decide", { body: { accept: false } }),
-          ] }),
-          list("What came in", "/proam/requests/{pid}/submissions", { titleKeys: ["notes", "id"], metaKeys: ["status", "links"], actions: [
-            button("Accept", "/proam/submissions/{id}/decide", { body: { accept: true } }), button("Send back", "/proam/submissions/{id}/decide", { prompt: { key: "note", label: "What is missing" }, body: { accept: false } }),
-          ] }),
-        ],
-      },
-    },
-    sections: [
-      act("Someone's amateur profile", "Show profile", "/proam/profiles/{uid}", [idInPath("uid", "Member id")], { method: "GET", show: true }),
-      list("What I took on", "/proam/claims/mine", { titleKeys: ["request_title", "id"], metaKeys: ["status"], actions: [
-        button("Hand in", "/proam/claims/{id}/submissions", { fields: [area("notes", "Notes"), tags("links", "Links"), req(json("metadata", "Details", { initial: "{}", hint: "Where and when, as the request asks.", example: { place: "x" } }))] }),
-        button("Withdraw", "/proam/claims/{id}/withdraw", { danger: true }),
-      ] }),
-    ],
-  },
   "race-radar": {
     patch: { Fingerprints: { actions: [button("Delete", "/raceradar/fingerprints/{id}", { method: "DELETE", danger: true })] } },
     sections: [
