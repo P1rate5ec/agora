@@ -38,7 +38,7 @@ export function checkSkill(v: SkillVersion, agora: AgoraKey, gone: SignedRevocat
     ? `Agora signed that it passed ${st.tests_total === 1 ? "its test" : `all ${String(st.tests_total)} tests`}.`
     : "Agora's signature is missing or does not fit." });
 
-  const listOk = !!gone && trusted.has(gone.public_key) && verify(gone.public_key, gone.signature, revocationsMessage(gone.list));
+  const listOk = !!gone && gone.list.count === gone.list.entries.length && trusted.has(gone.public_key) && verify(gone.public_key, gone.signature, revocationsMessage(gone.list));
   const listed = !!gone?.list.entries.some((x) => x.version_id === v.version_id || x.sha256 === v.sha256);
   out.push({ id: "withdrawn", ok: listOk && !listed, text: !listOk ? "The list of withdrawn skills could not be checked."
     : listed ? "This version was withdrawn." : "It is not on Agora's signed list of withdrawn skills." });

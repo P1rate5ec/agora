@@ -33,7 +33,7 @@ function permit(e: Engagement): Engagement {
     decide: is_group_admin && e.status === "trained", hand_over: is_group_admin && e.status === "accepted", register: is_group_admin && e.status === "handed_over",
     remove_files: is_group_admin && e.status === "handed_over" && !e.files_removed_at, end: open && (is_staff || is_group_admin),
   };
-  const passed = (j: TrainingJob) => e.acceptance.mode === "manual" || e.evals.some((v) => v.job_id === j.id && v.passed && v.current);
+  const passed = (j: TrainingJob) => e.acceptance.mode === "manual" || e.evals.some((v) => v.job_id === j.id && v.passed && v.current && v.status === "confirmed");
   e.ready_to_accept = e.status === "trained" ? e.jobs.filter((j) => j.status === "succeeded" && passed(j)).map((j) => j.id) : [];
   e.as_of = new Date().toISOString();
   return e;
@@ -161,8 +161,16 @@ function engagementRoute(method: string, e: Engagement, rest: string[], b: Obj):
     case "sources": return sourceRoute(e, id, act, b);
     case "jobs": return jobRoute(e, id, act, b);
     case "evals":
-      e.evals.push({ run_id: String(b.run_id), job_id: String(b.job_id), score: 0.86, passed: true, at: new Date().toISOString(), by: ME, current: true });
-      log(e, "exam_passed");
+      if (id) {
+        const v = e.evals.find((x) => x.id === id);
+        if (!v) return err(404, "result not found");
+        Object.assign(v, { status: act === "confirm" ? "confirmed" : "refused", answered_by: ME, answer_note: String(b.note ?? ""), can_answer: false });
+        log(e, act === "confirm" ? "exam_passed" : "exam_link_refused");
+        return ok(v);
+      }
+      e.evals.push({ id: `ev_${++n}`, side: e.you_can.is_staff ? "lab" : "group", status: "waiting", answered_by: "", answer_note: "", can_answer: false,
+        run_id: String(b.run_id), job_id: String(b.job_id), score: 0.86, passed: true, at: new Date().toISOString(), by: ME, current: true });
+      log(e, "exam_linked");
       return ok(e.evals.at(-1));
     case "accept":
       e.accepted = { job_id: String(b.job_id), weights_sha256: String(b.weights_sha256), by: ME, at: new Date().toISOString(), mode: e.acceptance.mode, note: String(b.note ?? "") };

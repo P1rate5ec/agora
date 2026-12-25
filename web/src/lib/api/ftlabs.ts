@@ -45,7 +45,11 @@ export interface TrainingJob {
   created_at: string | null; started_at: string | null; finished_at: string | null; model_tag: string; result: JobResult;
 }
 export interface JobProgress { id: string; status: JobStatus; progress: number; stopping: boolean; queue_position: number | null }
-export interface ExamResult { run_id: string; job_id: string; score: number; passed: boolean; at: string; by: string; current: boolean }
+/** An exam run linked to a model by one side (group or lab). It counts once the other side confirms it. */
+export interface ExamResult {
+  id: string; side: "group" | "lab"; status: "waiting" | "confirmed" | "refused"; answered_by: string; answer_note: string; can_answer: boolean;
+  run_id: string; job_id: string; score: number; passed: boolean; at: string; by: string; current: boolean;
+}
 export interface ExamChoice { id: string; title: string; version: number; questions: number; last_run_at: string | null }
 export interface ExamRun { id: string; model_label: string; score: number; exam_version: number; created_at: string; passes: boolean; why_not: string }
 export interface Handover {
@@ -109,6 +113,8 @@ export const ftlabs = {
   exams: (id: string) => http.get<ExamChoice[]>(`${at(id)}/exams`),
   examRuns: (id: string, jid: string) => http.get<ExamRun[]>(`${at(id)}/jobs/${e(jid)}/exam-runs`),
   addResult: (id: string, run_id: string, job_id: string) => http.post<{ passed: boolean; score: number }>(`${at(id)}/evals`, { run_id, job_id }),
+  answerResult: (id: string, resultId: string, confirm: boolean, note = "") =>
+    http.post<{ status: string }>(`${at(id)}/evals/${e(resultId)}/${confirm ? "confirm" : "refuse"}`, { note }),
   accept: (id: string, b: { job_id: string; weights_sha256: string; note: string }) => http.post<Engagement>(`${at(id)}/accept`, b),
   requestChanges: (id: string, note: string) => http.post<Engagement>(`${at(id)}/request-changes`, { note }),
   handOver: (id: string, b: { weights_sha256: string; note: string }) => http.post<Handover>(`${at(id)}/handover`, b),

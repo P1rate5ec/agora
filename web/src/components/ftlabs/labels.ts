@@ -25,8 +25,9 @@ const HISTORY: Record<string, string> = {
   source_added: "Registered data", source_confirmed: "Confirmed the permission for data", source_withdrawn: "Withdrew the permission for data",
   source_unconfirmed: "Data needs a new confirmation", file_stored: "Sent a data file", training_queued: "Started training",
   training_started: "Training began", training_stopped: "Training was stopped", training_done: "Training finished", training_failed: "Training did not finish",
+  exam_linked: "Added an exam result, waiting for the other side", exam_link_refused: "Refused an exam result",
   exam_passed: "The model passed the exam", exam_failed: "The model did not pass the exam", accepted: "Accepted the model",
-  accepted_manually: "Accepted the model after the group's own check", payment_not_told: "The payment deal could not be updated",
+  accepted_manually: "Accepted the model after the group's own check", payment_separate: "Payment stays separate: both sides sign off on the deal itself",
   changes_requested: "Asked the lab for changes", handed_over: "Recorded the hand-over", ownership_registered: "Ownership was recorded",
   files_removed: "Removed the files", downloaded: "Downloaded a model file", dataset_card: "Updated the notes on the data",
   model_card: "Updated the notes on the model", declined: "Declined the request", cancelled: "Ended the project", failed: "Ended the project",
@@ -68,6 +69,8 @@ export function nextStep(e: Engagement): string {
     case "trained":
       if (e.acceptance.mode === "manual") return c.decide ? "Try the model, then accept it or ask for changes." : "The group checks the model.";
       if (e.ready_to_accept.length) return c.decide ? "The model passed the exam. Accept it or ask for changes." : "A group admin accepts the model or asks for changes.";
+      if (e.evals.some((v) => v.can_answer)) return "Look at the exam result below and say whether it belongs to this model.";
+      if (e.evals.some((v) => v.current && v.status === "waiting")) return "An exam result waits for the other side to confirm it.";
       return "Run the agreed exam on the model, then add the result.";
     case "accepted": return c.hand_over ? "Download the model and record that you received it." : "A group admin records the hand-over.";
     case "handed_over": return "All done. The model is yours.";

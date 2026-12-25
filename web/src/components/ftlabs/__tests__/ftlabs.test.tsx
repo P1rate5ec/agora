@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setMockMode } from "@/lib/api/http";
 import { resetMock } from "@/lib/api/mock/router";
 import { ftlabs, type Engagement } from "@/lib/api/ftlabs";
@@ -99,10 +99,18 @@ describe("a project, seen by the group", () => {
 
   it("accepts only after a counting exam run, then records the hand-over", async () => {
     render(<EngagementView id="fe_2" />);
-    const check = within(await card("Check the model"));
+    let check = within(await card("Check the model"));
     expect(check.getByRole("button", { name: "Accept the model" })).toBeDisabled();
     expect(await check.findByText(/Does not count. It does not carry this model's tag./)).toBeInTheDocument();
     click("Use this result", check);
+    expect(await check.findByText(/Someone from the lab has to confirm/)).toBeInTheDocument();
+    expect(check.getByRole("button", { name: "Accept the model" })).toBeDisabled(); // one side alone is not enough
+    expect(check.queryByRole("button", { name: "Yes, this model was tested" })).toBeNull();
+    const [v] = (await ftlabs.get("fe_2")).evals;
+    await ftlabs.answerResult("fe_2", v!.id, true); // the lab, on its own screen
+    cleanup();
+    render(<EngagementView id="fe_2" />);
+    check = within(await card("Check the model"));
     await waitFor(() => expect(check.getByRole("button", { name: "Accept the model" })).toBeEnabled());
     click("Accept the model", check);
     click("Accept", check);
@@ -113,6 +121,21 @@ describe("a project, seen by the group", () => {
     expect(hand.getByText("Bayesian Methods Reading Group")).toBeInTheDocument();
     click("Make the ownership record", hand);
     expect(await hand.findByText("Registered")).toBeInTheDocument();
+  });
+
+  it("lets the other side confirm or refuse a linked result, with a reason", async () => {
+    const e = seedEngagements()[1]!;
+    const waiting = { id: "ev_1", side: "group" as const, status: "waiting" as const, answered_by: "", answer_note: "", can_answer: true, run_id: "xr_2", job_id: "jb_a",
+      score: 0.86, passed: true, at: e.created_at, by: "Lin Haoran", current: true };
+    vi.spyOn(ftlabs, "get").mockResolvedValue({ ...e, evals: [waiting] });
+    const answer = vi.spyOn(ftlabs, "answerResult").mockResolvedValue({ status: "refused" });
+    render(<EngagementView id="fe_2" />);
+    const check = within(await card("Check the model"));
+    expect(await check.findByText(/Added by Lin Haoran for the group/)).toBeInTheDocument();
+    click("No", check);
+    fireEvent.change(check.getByRole("textbox", { name: "Why does it not belong to this model?" }), { target: { value: "That was the starting model." } });
+    click("Refuse", check);
+    await waitFor(() => expect(answer).toHaveBeenCalledWith("fe_2", "ev_1", false, "That was the starting model."));
   });
 
   it("asks for a sentence when the group checks the model itself", async () => {

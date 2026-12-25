@@ -22,9 +22,9 @@ export const POLL_MS = 5000;
 /** While a run waits or trains, ask only for its progress; load the whole project again once something ended. */
 function useProgress(id: string, state: ApiState<Engagement>, pollMs: number): void {
   const live = !!state.data?.jobs.some((j) => j.status === "queued" || j.status === "running");
-  const { setData, reload } = state;
+  const { setData, reload, fetching } = state;
   useEffect(() => {
-    if (!live) return;
+    if (!live || fetching) return; // a load under way is not cut off by the next look
     let on = true;
     const timer = setInterval(() => {
       if (document.visibilityState === "hidden") return;
@@ -36,7 +36,7 @@ function useProgress(id: string, state: ApiState<Engagement>, pollMs: number): v
       }).catch(() => { /* a missed look is fine; the next one comes */ });
     }, pollMs);
     return () => { on = false; clearInterval(timer); };
-  }, [id, live, pollMs, reload, setData]);
+  }, [id, live, fetching, pollMs, reload, setData]);
 }
 
 function Steps({ e }: { e: Engagement }) {

@@ -26,7 +26,11 @@ function CreateForm({ k, onDone, iterations }: { k: KeyState; onDone: () => void
     if (pass !== String(fd.get("pass2") ?? "")) { setErr("The two passphrases are not the same."); return; }
     void run(async () => {
       const { key, proof } = await createKey(k.me.user_id, pass, iterations);
-      await signedSkills.registerKey(key.public_key, proof);
+      try { await signedSkills.registerKey(key.public_key, proof); } catch (e1) {
+        // The answer may have been lost on the way back: if the account uses the new key now, go on and keep it.
+        const now = await signedSkills.myKey().catch(() => null);
+        if (now?.public_key !== key.public_key) throw e1;
+      }
       try { await saveKey(k.me.user_id, key); } catch (e2) {
         downloadJson("agora-signing-key.json", key);  // the account uses it now: do not lose the only copy
         throw new Error(`This browser could not keep the key (${problem(e2)}). It was downloaded instead: restore it from that file.`);
