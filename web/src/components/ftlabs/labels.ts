@@ -54,6 +54,12 @@ export function stepOf(e: Pick<Engagement, "status" | "sources" | "terms" | "his
 }
 
 /** What happens next, for the person reading. */
+/** The group asked for changes and no new model has come since. */
+function changesOpen(e: Engagement): boolean {
+  const last = (kind: string) => e.history.map((h) => h.kind).lastIndexOf(kind);
+  return last("changes_requested") > last("training_done");
+}
+
 export function nextStep(e: Engagement): string {
   const c = e.you_can;
   const lab = e.lab_name, group = e.group_name;
@@ -65,8 +71,9 @@ export function nextStep(e: Engagement): string {
     case "agreed":
       if (!e.sources.some((s) => s.status === "active")) return c.is_member ? "Register the data the model should learn from." : `Waiting for ${group} to register its data.`;
       return c.train ? "The plan is agreed. You can start training." : `${lab} starts the training.`;
-    case "training": return "Training is under way. You can close this page; we will notify you when it ends.";
+    case "training": return e.jobs.some((j) => j.stopping) ? "Training is being stopped. This takes a minute." : "Training is under way. You can close this page; we will notify you when it ends.";
     case "trained":
+      if (changesOpen(e)) return c.is_staff ? `${group} asked for changes (see History). Train again or change the plan.` : `You asked for changes. ${lab} trains again or proposes a new plan. You can still accept the model as it is.`;
       if (e.acceptance.mode === "manual") return c.decide ? "Try the model, then accept it or ask for changes." : "The group checks the model.";
       if (e.ready_to_accept.length) return c.decide ? "The model passed the exam. Accept it or ask for changes." : "A group admin accepts the model or asks for changes.";
       if (e.evals.some((v) => v.can_answer)) return "Look at the exam result below and say whether it belongs to this model.";

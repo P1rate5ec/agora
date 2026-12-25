@@ -178,6 +178,16 @@ describe("a project, seen by the group", () => {
   });
 });
 
+describe("what happens next", () => {
+  it("says that changes were asked for until a new model is there", () => {
+    const e = seedEngagements()[1]!;
+    const at = e.created_at;
+    const h = (...kinds: string[]) => ({ ...e, history: kinds.map((kind) => ({ kind, by: "", note: "", at })) });
+    expect(nextStep(h("training_done", "changes_requested"))).toMatch(/You asked for changes/);
+    expect(nextStep(h("training_done", "changes_requested", "training_done"))).not.toMatch(/asked for changes/);
+  });
+});
+
 describe("a project, seen by the lab", () => {
   it("writes a plan with an exam, a pass mark and settings", async () => {
     const propose = vi.spyOn(ftlabs, "propose");

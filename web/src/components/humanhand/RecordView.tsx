@@ -7,7 +7,7 @@ import { AskButton, ConfirmButton } from "@/components/Confirm";
 import { StatusTag } from "@/components/ui";
 import { downloadJson } from "@/components/vault/download";
 import { humanhand, publicCheck, type Contribution, type Evidence, type HumanRecord } from "@/lib/api/humanhand";
-import { formatDate } from "@/lib/format";
+import { formatAbsolute } from "@/lib/format";
 import { AiUseForm, ContributionForm } from "./ContributionForm";
 
 const evidenceText = (e: Evidence): string => {
@@ -51,7 +51,7 @@ export function RecordView({ record, onChange }: { record: HumanRecord; onChange
   return (
     <div className="stack">
       <p className="row">
-        <StatusTag status={record.status} label={draft ? "Draft, not sealed" : `Sealed ${formatDate(record.sealed_at ?? "")}`} />
+        <StatusTag status={record.status} label={draft ? "Draft, not sealed" : `Sealed ${formatAbsolute(record.sealed_at ?? "")}`} />
         {record.version > 1 && <span className="tag">Version {record.version}</span>}
         {record.group_name && <span className="small">Group: {record.group_name}</span>}
         {record.item && <span className="small">Registered item: {record.item.title}</span>}

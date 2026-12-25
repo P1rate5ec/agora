@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { humanhand, type Lookup } from "@/lib/api/humanhand";
 import { checkExport, MAX_FILE_BYTES, type LocalCheck } from "@/lib/humanhand/verify";
-import { formatDate } from "@/lib/format";
+import { formatAbsolute } from "@/lib/format";
 
 type Result = { local: LocalCheck; server: Lookup | null };
 
@@ -19,7 +19,7 @@ export function verdict({ local, server }: Result): { title: string; detail: str
   if (!local.ok) return { good: false, title: "Changed since it was sealed", detail: local.problems.join(" ") };
   if (!server || !(server.known || server.signature_ok)) return { good: false, title: "Not recognised", detail: "The file agrees with itself, but Agora has no record of sealing it. Treat it as unverified." };
   if (!agorasOwn(local, server)) return { good: false, title: "Changed since it was sealed", detail: "The signature or the timestamp in the file is not the one Agora made." };
-  return { good: true, title: "Unchanged since it was sealed", detail: server.sealed_at ? `Agora sealed this record ${formatDate(server.sealed_at)}.` : "It carries Agora's signature." };
+  return { good: true, title: "Unchanged since it was sealed", detail: server.sealed_at ? `Agora sealed this record on ${formatAbsolute(server.sealed_at)}.` : "It carries Agora's signature." };
 }
 
 /** Paste or choose a record file. It is checked on this device; only its fingerprint and signature are sent. */

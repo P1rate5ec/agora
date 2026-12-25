@@ -92,7 +92,7 @@ function Form({ record, categories, picks, onAdded }: { record: HumanRecord; cat
       <div className="field">
         <label htmlFor="hh-who">Who did it</label>
         <Select id="hh-who" value={who} onChange={setWho} options={[{ value: "", label: "Me" }, ...people.map((p) => ({ value: p.id, label: p.name }))]} />
-        <p className="hint">Someone else has to confirm their part before the record can be sealed.</p>
+        <p className="hint">Anyone you name has to confirm their part before the record can be sealed.</p>
       </div>
       <div className="field">
         <label htmlFor="hh-what">What kind of work</label>

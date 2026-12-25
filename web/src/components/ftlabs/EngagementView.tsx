@@ -56,7 +56,7 @@ function EndProject({ e, reload }: { e: Engagement; reload: () => void }) {
   const act = useAct(reload);
   if (!e.you_can.end) return null;
   const staffOnly = e.you_can.is_staff && !e.you_can.is_group_admin;
-  const early = e.status === "requested" || e.status === "scoped";
+  const early = (e.status === "requested" || e.status === "scoped") && !e.jobs.length; // a later version of the plan is not a new request
   return (
     <div className="stack">
       <div>{staffOnly
